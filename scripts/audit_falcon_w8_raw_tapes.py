@@ -121,6 +121,32 @@ def runtime_cadence(sram):
                 speed_gate_verified=False)
 
 
+def reconcile_cadence_profile(cadence, profile):
+    """Partition the six measured intervals on the source's single counter."""
+    intervals = [cadence["accepted_to_first_status_ticks"], *cadence["steady_intervals_ticks"]]
+    result = []
+    for row in profile["rows"]:
+        # SMOL_STEP n is the compute *after* status n-1, producing
+        # emitted ID / status n. The prefill index is the input length,
+        # not an output token index.
+        token = 0 if row["window"] == "prefill" else row["index"]
+        outer = intervals[token]
+        compute = row["compute_ticks"]
+        wrapper = row["bank_wrapper_ticks"]
+        read = row["raw_read_bracket_ticks"]
+        if not 0 < read <= wrapper <= compute <= outer:
+            raise ValueError(f"raw compute brackets exceed status cadence for emitted token {token}")
+        result.append(dict(emitted_index=token, status_interval_ticks=outer,
+                           raw_read_bracket_ticks=read,
+                           other_bank_wrapper_ticks=wrapper-read,
+                           compute_outside_bank_wrapper_ticks=compute-wrapper,
+                           outside_profiled_compute_ticks=outer-compute))
+    return dict(scope="same-counter disjoint elapsed intervals, not engine utilization",
+                sampled_intervals=result,
+                unsampled_steady_intervals=len(intervals)-len(result),
+                physical_elapsed_verified=False)
+
+
 def audit(paths, pins, *, runtime_prompt=False, profile=False, cadence=False):
     if (profile or cadence) and not runtime_prompt:
         raise ValueError("raw timing profile requires the runtime-prompt pin")
@@ -156,6 +182,8 @@ def audit(paths, pins, *, runtime_prompt=False, profile=False, cadence=False):
             if result["first_divergence"] is not None:
                 raise ValueError("cannot attribute timing to a divergent C sampler run")
             result["profile"] = runtime_profile(contents["sram"])
+            if cadence:
+                result["cadence_profile_join"] = reconcile_cadence_profile(result["cadence"], result["profile"])
     elif hashes["rom"] == RUNTIME_ROM or any(
             line.startswith(CART_PREFIX.encode()) for line in payload(contents["sram"]).split(b"\n")):
         raise ValueError("cart tokenizer capture requires the runtime-prompt profile")

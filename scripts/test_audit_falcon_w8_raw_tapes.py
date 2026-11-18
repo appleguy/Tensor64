@@ -197,6 +197,28 @@ def test_cadence_bound_to_distinct_rom_and_complete_matching_tape(tmp_path, monk
     assert measured["steady_mean_ms_nominal"] == measured["steady_max_ms_nominal"] == 750
     assert measured["steady_intervals_over_nominal_750ms"] == 0
     assert not measured["speed_gate_verified"]
+    joined = result["cadence_profile_join"]
+    assert joined["unsampled_steady_intervals"] == 26
+    assert not joined["physical_elapsed_verified"]
+    assert [row["emitted_index"] for row in joined["sampled_intervals"]] == [0, 1, 2, 10, 20, 30]
+    for i, row in enumerate(joined["sampled_intervals"]):
+        expected = 20000000 if i == 0 else 35156250
+        assert row["status_interval_ticks"] == expected
+        assert row["raw_read_bracket_ticks"] == 3900
+        assert row["other_bank_wrapper_ticks"] == 100
+        assert row["compute_outside_bank_wrapper_ticks"] == 1000
+        assert row["outside_profiled_compute_ticks"] == expected - 5000
+
+
+@pytest.mark.parametrize("token", [0, 1, 10, 30])
+def test_cadence_rejects_compute_outside_matching_interval(tmp_path, monkeypatch, token):
+    cadence = CADENCE_BURST.copy()
+    following = int(cadence[token+1].split("ticks=")[1])
+    cadence[token] = cadence[token].split("ticks=")[0] + f"ticks={following-4999}"
+    args = fixture(tmp_path, cart=(CADENCE_CART,), cadence=cadence, profile=True)
+    set_cadence_pin(monkeypatch, args[1])
+    with pytest.raises(ValueError, match=f"exceed status cadence for emitted token {token}"):
+        raw.audit(*args, runtime_prompt=True, cadence=True, profile=True)
 
 
 @pytest.mark.parametrize(("edit", "error"), [

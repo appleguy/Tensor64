@@ -202,3 +202,17 @@ The two images' receipts cannot be interchanged. There is still no physical
 capture; assertion resolution, exclusive SC64 admission, same-card bank
 proof, live origin and independent timing remain prerequisites. No
 instruction here admits a run or changes lane 957.
+
+For counter reconciliation after a capture is independently admitted and
+attributed, use both `--cadence --profile`. The sampled compute brackets
+must fit their **own** status intervals on the shared counter: prefill
+maps to emitted index 0 (not input length 14), and step `n` maps to
+the interval ending at emitted index `n`. The audit partitions each of
+these six intervals into raw read bracket, other bank wrapper, profiled
+compute outside the wrapper, and time outside profiled compute. The last
+is a residual, **not** a render-time or idle estimate; it includes any
+work not enclosed by the profile. There are no per-engine durations for
+the other 26 steady intervals. An impossible bracket fails even if the
+IDs, CRCs and separate marker formats are all valid. This is an internal
+consistency check before interpreting timing in Tick, not an independent
+physical clock or proof of the throughput target.
