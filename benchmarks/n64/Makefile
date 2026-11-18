@@ -331,6 +331,18 @@ falcon_w8:
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
 		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_PROMPT_CAP) $(FALCON_W8_ROM).z64
 
+# Separate offline build for the matched full-prompt raw-SD profile. This
+# target does not stage a bank or admit a physical run. The fixed extents
+# match falcon_w8/bank-manifest.json and the independent SD verifier.
+.PHONY: falcon_w8_raw_full
+falcon_w8_raw_full:
+	$(MAKE) BUILD_DIR=build_falcon_w8_full_sd ROM_TARGET=falcon_w8_full_sd \
+		MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
+		MODEL_FALCON_SD_TEST_FS=0 MODEL_FALCON_SD_BASE_LBA=10000000 \
+		MODEL_FALCON_SD_PACK_BYTES=103345920 MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" \
+		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
+		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=19 falcon_w8_full_sd.z64
+
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
 LDFLAGS += --wrap=debug_assert_func_f
 

@@ -557,6 +557,13 @@ static void *sd_alloc(size_t bytes)
 #error T64_FALCON_SD_BANK requires T64_FALCON_SD_PACK_BYTES
 #endif
 #include "falcon_sd_read_plan.h"
+#define FALCON_SD_PACK_SECTORS \
+    (((uint64_t)T64_FALCON_SD_PACK_BYTES + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES)
+#if !T64_FALCON_SD_TEST_FS
+_Static_assert(T64_FALCON_SD_BASE_LBA > 0u &&
+    (uint64_t)T64_FALCON_SD_BASE_LBA + FALCON_SD_PACK_SECTORS <= UINT64_C(0x100000000),
+    "Falcon raw SD extent must not wrap an LBA");
+#endif
 static uint8_t sd_card_bounce[SD_CARD_SECTOR_BYTES * SD_CARD_READ_MAX_SECTORS] __attribute__((aligned(16)));
 static uint8_t sd_card_geom[SD_CARD_SECTOR_BYTES] __attribute__((aligned(16)));
 static bool sd_card_ready;
@@ -610,6 +617,13 @@ static bool sd_card_bringup(sd_t *s)
     enable_interrupts();
     sd_card_ready = true;
     s->prof.sd_raw_ticks = 0;
+#if T64_FALCON_W8
+    /* Transport marker, not a bank integrity check. */
+    debugf("T64BENCH,FALCON_SD_RAW_READY,lba=%" PRIu32 ",sectors=%" PRIu32
+        ",logical_bytes=%" PRIu32 ",max_read_sectors=%u\n",
+        (uint32_t)T64_FALCON_SD_BASE_LBA, (uint32_t)FALCON_SD_PACK_SECTORS,
+        (uint32_t)T64_FALCON_SD_PACK_BYTES, SD_CARD_READ_MAX_SECTORS);
+#endif
     return true;
 #endif
 }
