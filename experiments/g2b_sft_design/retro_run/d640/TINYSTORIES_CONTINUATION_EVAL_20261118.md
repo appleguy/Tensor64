@@ -243,3 +243,34 @@ Do not promote the TinyStories continuation based on this check.
 Replay: `python -m experiments.t64_quality.replay_d640_engram_ablation EXPORT PRIOR_NATIVE_ROOT SOURCE_RECEIPT NEW_OUT`.
 Private result: `d640-seed1997-ce-int4-engram-ablation-20261118/receipt.json`,
 SHA-256 `9612a3a6172723d6d16f870e043842b378962ddbf160ed8ae28f358afaff2436`.
+
+### Same 24 story prompts, retained host C INT4 path
+
+Replayed all 24 raw openings from Job 36 with the same CE checkpoint and
+T75/cap128 settings, but using the exact retained INT4 export and the
+two byte-verified native binaries from the prior three-row diagnostic.
+The binaries differ only by the native Engram residual writeback
+intervention. Both arms pass independent signed-Q6 token selection checks
+at every emitted step. On each matched initial prompt the Engram K/V
+CRCs agree between arms; the active residual changes and bypass never
+writes a changed residual. The reference validation rows also reproduce
+all 24 raw tokenized prefixes exactly.
+
+| Host C INT4 | Median emitted IDs | EOS / cap | Full trajectory equal to earlier Q15 diagnostic |
+|---|---:|---:|---:|
+| Engram on | 64 | 22 / 2 | 4 / 24 |
+| Residual bypass | 20 | 23 / 1 | 22 / 24 |
+
+The two native arms have only one identical tape. This supports a robust
+length effect under C on this panel but **not** transfer of the earlier
+blind Q15 quality verdict to this export (most active trajectories differ).
+Length and a terminal EOS alone do not establish coherence or adequate
+endings. The public receipt contains only identity hashes and aggregate
+stops; 24 new blinded pairs are frozen privately, not yet rated. This is
+a previously exposed development panel, not the sealed continuation
+test, an independent general-task gate, a deployment decision, or
+physical N64 parity.
+
+Replay via `python -m experiments.t64_quality.replay_d640_engram_story_panel EXPORT NATIVE_ARMS PANEL REFERENCES TOKENIZER NEW_OUT`.
+Private packet: `d640-native-engram-story.UgK8vD/panel/` (question/key
+hashes recorded in Beads; give reviewers only `questions.jsonl`).

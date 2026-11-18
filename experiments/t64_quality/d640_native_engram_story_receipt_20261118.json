@@ -1,0 +1,29 @@
+{
+  "arms": {
+    "bypass": {
+      "file_sha256": "890cb90703f9da23bd96b51e78aa1a70219096bef72e221bf2c833cc40c140f4",
+      "stops": {
+        "cap": 1,
+        "eos": 23
+      }
+    },
+    "on": {
+      "file_sha256": "562c8a07d0abdb60a7f04c74cbd7213f10e1aaf392f179d621913bd4a008e3a3",
+      "stops": {
+        "cap": 2,
+        "eos": 22
+      }
+    }
+  },
+  "arms_sha256": "9612a3a6172723d6d16f870e043842b378962ddbf160ed8ae28f358afaff2436",
+  "cap": 128,
+  "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+  "export_sha256": "8015c65f2db8fd346185ca9a04627ea1c3d6809ba625650e20c493f86130e6e1",
+  "identical_id_pairs": 1,
+  "matched_pairs": 24,
+  "panel_sha256": "41fb27ad3b03e82ef06d3fb22a82f4122a510cb8e6a1ae7223b576e6b2fa4ea2",
+  "quality_rated": false,
+  "sampler": "native INT4 T75 / independent signed Q6 rank",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "validation_sha256": "5804a16117639cb093fe01b8b860a5172829d91537cdd29bf0aed31569736f99"
+}
