@@ -7,7 +7,9 @@ Reports PI busy/idle placement, not exclusive hardware edges.
 """
 import argparse
 import json
+import re
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,15 +40,9 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False, head_post=False, cpu_op_stamps=False):
-    from .service_catalog import price_graph, validate_insitu_softmax_kv
-    validate_insitu_softmax_kv(softmax_kv)
-    if head_post and cpu_op_stamps:
-        raise ValueError('head_post group estimates and console CPU-op stamps are alternate price sources')
-    import re
-    from . import g3_recipe
-    from .inventory import Quantity
-    from .replay import replay
+@lru_cache(maxsize=1)
+def _replay_structure(entry_gate, poll_mode, cpu_op_stamps):
+    """Reuse validated immutable topology, never per-KV prices or spans."""
     from .spec import Spec
     from .test_compiler import supported
     from .token_sequence import compile_sequence
@@ -60,13 +56,30 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
             replace(e, prerequisites=e.prerequisites + (gate,)) if re.fullmatch(r't1\.load02\.(shared|expert_allowed)', e.id)
             else e for e in graph.events))
     if poll_mode is not None:
-        if poll_mode not in ('input', 'retire', 'both'):
-            raise ValueError('poll_mode must be input, retire, both or None')
         from codesign.event_sim.g3_pi_poll import pi_poll_fences
         graph = pi_poll_fences(graph, input_before_load2=poll_mode in ('input', 'both'),
                                next_pass_poll=poll_mode in ('retire', 'both'))
-    single = SimpleNamespace(events=tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
-                                          if e.id.startswith('t0.')), complete=False, omissions=())
+    base_events = tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
+                        if e.id.startswith('t0.'))
+    if cpu_op_stamps:
+        # The measured sd_token_start CPU call precedes SD/PI, and has no event in the ordinary recipe.
+        # Base service pricing still uses the unstamped events above.
+        from .cpu_op_stamp_pricing import add_sd_token_start
+        graph = add_sd_token_start(graph)
+    return base_events, graph, replace(graph, complete=True, omissions=())
+
+
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False, head_post=False, cpu_op_stamps=False):
+    from .service_catalog import price_graph, validate_insitu_softmax_kv
+    validate_insitu_softmax_kv(softmax_kv)
+    if head_post and cpu_op_stamps:
+        raise ValueError('head_post group estimates and console CPU-op stamps are alternate price sources')
+    from .inventory import Quantity
+    from .replay import replay
+    if poll_mode not in (None, 'input', 'retire', 'both'):
+        raise ValueError('poll_mode must be input, retire, both or None')
+    base_events, graph, schedule_graph = _replay_structure(bool(entry_gate), poll_mode, bool(cpu_op_stamps))
+    single = SimpleNamespace(events=base_events, complete=False, omissions=())
     priced = price_graph(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
                          unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                          scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
@@ -76,11 +89,6 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
     if in_situ:
         from .in_situ_unpriced import price_in_situ
         priced, note = price_in_situ(single, priced)
-    if cpu_op_stamps:
-        # The measured sd_token_start CPU call precedes SD/PI, and has no event in the ordinary recipe.
-        # Insert only for this explicit evidence mode, after default graph service pricing.
-        from .cpu_op_stamp_pricing import add_sd_token_start
-        graph = add_sd_token_start(graph)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
     if cpu_events:
@@ -101,7 +109,7 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
         loads = [i for i in prices if re.fullmatch(r't\d\.load\d+\.(shared|expert)', i)]
         s_ = pi_scale(observed_pi_busy_ms, sum(prices[i].value for i in loads if i.startswith('t0.')) / TICKS_PER_MS)
         prices = {i: replace(q, value=round(q.value * s_)) if i in loads else q for i, q in prices.items()}
-    spans = replay(replace(graph, complete=True, omissions=()), {}, event_prices=prices, pi_fifo=pi_fifo)
+    spans = replay(schedule_graph, {}, event_prices=prices, pi_fifo=pi_fifo)
     by = {s.event_id: s for s in spans}
     rows = []
     for k in range(10):
