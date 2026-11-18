@@ -1,0 +1,31 @@
+{
+  "positions_including_separators": {
+    "train": 17418843,
+    "val": 378331
+  },
+  "record_counts": {
+    "empty_user": 20000,
+    "masked_terminal_eos": 1,
+    "records": 20000
+  },
+  "scope": "retained input and exact aggregate train-log match; no new inference",
+  "sha256": {
+    "d640-tokenizer.json": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+    "kdce_records.jsonl": "1050ad40d1704cebc0c8a908fb158aa385bce396a6d4360fe674ef187c7feb33",
+    "sft_log.jsonl": "53c69d1507f61f9d7f45de9f55cb48f65aa7da7602d6613b8209bee411283587",
+    "sft_open.py": "e961aaa829552814c73d98948f772da2dd25f5e17e64d22880dedb3500d93b3a",
+    "templates.py": "e00e38ee3fd5d1d9b61cfbd53517d0d1b15d60ac34bd76702504bc1563b26dd6"
+  },
+  "split_counts": {
+    "train": {
+      "eos": 19578,
+      "labels": 17340526,
+      "windows": 34022
+    },
+    "val": {
+      "eos": 421,
+      "labels": 376647,
+      "windows": 739
+    }
+  }
+}

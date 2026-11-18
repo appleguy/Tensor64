@@ -173,3 +173,19 @@ No measured gain justifies Nemotron KD at the tested weight. CE stays
 the default. These are paired item intervals for one training seed
 and teacher-forced references, not generated stop rates or evidence
 against all forms of KD. No new KD runs needed for this decision.
+
+### 23b training record audit: terminal EOS exists, but user prompts do not
+
+[Corpus replay](advanced-training/validation/ce_record_labels.json)
+with the retained launcher's tokenizer and trainer modules exactly
+reproduces 34,022 training windows, 739 validation windows, and
+17,340,526 train labels. It finds 19,578 train EOS labels (0.113% of
+supervised tokens), 421 validation EOS labels, and one masked capped
+completion overall. All 20,000 examples have an empty user turn:
+the extra epoch taught continuation of corpus documents, not
+responses conditioned on genuine user requests. This rules out a
+global missing-EOS label bug in this corpus; it does not establish
+that the data change caused the bad stops. Do not extend this
+empty-user extra epoch or fix it by increasing KD/EOS weight.
+The already scoped 23c diagnostic tests the final50k-start,
+instruction-record CE checkpoint, not a controlled A/B of data.
