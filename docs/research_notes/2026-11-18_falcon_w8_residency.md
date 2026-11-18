@@ -155,3 +155,46 @@ verify the new link, and put boundaries before/after the first full body
 read and scalar GEMV in the separately admitted bounded Ares diagnostic.
 Retain the 32/32 ID+CRC plus terminal SRAM gate and later full-prompt
 peak heap/stack evidence. No physical reservation or run was made.
+
+## Exact W8 cart-SDRAM/SD split: capacity study only
+
+This [static follow-up](../../codesign/rdram_placer/falcon_w8_hybrid_placement_receipt.json)
+uses the pinned **g32** bank rather than the older g64 layout. It reserves
+the exact retained raw-SD ROM length (1,425,408 B), an explicit 65,536 B
+allowance for hypothetical link growth, and the 318,112 B aligned legacy
+tokenizer. It only considers a single contiguous lower-cart window from
+`0x10000000`, ending no later than `0x13800000` (before the USB aperture);
+it claims no use of the upper region or actual lease/ownership of this one.
+
+Choose whole unchanged slabs to minimize **worst-case nominal raw-SD
+sector bytes**, with commands as tiebreak. Both DP cases use exact packed
+capacity. If any head slab is left cold, count one full additional
+embedding fetch in the worst case; if all 32 are resident, that embedding
+read moves to cart as well. The input embedding fetch and full tied head
+scan are distinct reads, not two copies of the live weight allocation.
+
+| Cart window | Live resident head slabs | Packed cart weight B | Worst raw-SD sector B/token | Worst raw-SD commands/token |
+|---:|---:|---:|---:|---:|
+| Existing full-SD path | 0 | 0 | 103,199,232 | 12,849 |
+| 16 MiB | 0 | 14,966,784 | 88,188,416 | 10,936 |
+| 32 MiB | 32 | 31,739,904 | 70,814,208 | 8,793 |
+| 48 MiB | 32 | 48,513,024 | 54,016,512 | 6,699 |
+| 56 MiB | 32 | 56,899,584 | **45,622,272** | **5,658** |
+
+The 56 MiB scenario moves 170 of 248 matrix slabs, leaving only
+11,616 B above the declared reserve; do not assume a new ELF, manifest,
+or uploader fits. It removes 55.8% of nominal raw-SD sector traffic by
+moving the reads to PI. That is **not a 55.8% runtime improvement**:
+neither PI segmentation/arbitration nor SD waits were measured.
+Prefill, retry, and display requests are excluded. No dual-buffer
+or peak-RDRAM fit is inferred, and the plan does not use the unsafe
+retained high slab pointer. No image or device allocation was created.
+
+Only reconsider a hybrid follow-up after the admitted one-token and
+untruncated scalar W8 controls, and then bind an actual ROM/SC64 layout
+and upload semantics, prove the held SD bank stays untouched, and
+compare exact IDs/CRCs, display bytes and raw SD + PI traces. Retain
+the simpler raw-SD baseline if safe cart admission or RDRAM fit fails.
+Replay from the repo root with
+`python -m codesign.rdram_placer.falcon_w8_hybrid_placement BANK RAW_SD_ROM --reserve-bytes 65536`;
+`--full` emits the proposed address map, not an image or command.
