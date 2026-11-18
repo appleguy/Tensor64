@@ -67,7 +67,7 @@ The continuation sticks to the prompt more, but it still rarely produces a
 coherent complete story. More cap stops and a lower point estimate for
 consistency caution against interpreting longer output as improvement in
 general coherence. This 24-item development-panel pilot, with one reviewer,
-no matched mixed-data extra-update arm, and the Fixed95 job still outstanding,
+and no matched mixed-data extra-update arm,
 does **not** justify replacing the parent or committing to a story-only recipe.
 
 ### Engram attribution
@@ -90,7 +90,23 @@ The pinned console RoPE export has 256 positions. Preflight accepted 76 of
 96 pinned development stories (133–254 positions, 15,101 text labels);
 20 exceed the export limit and are excluded without truncation or replacement. This
 is a development screen, not new unseen evidence or a console-domain replay.
-No GPU result yet; it must use an admitted GPU2 queue slot.
+Job 34 failed before scoring because the CUDA runtime lacked integer
+`baddbmm`. Job 35 used the same data, checkpoint and switches with exact
+binary64 dots for bounded integer code products and the same FP32 rounding.
+A real GPU canary passed. On this paired panel (natural log CE):
+
+| Metric | Engram on | Engram muted | Muted minus on |
+|---|---:|---:|---:|
+| Content CE, 15,101 labels | 2.490565 | 3.044274 | +0.553709 |
+| EOS CE, 76 labels | 0.171163 | 0.774689 | +0.603526 |
+
+Every scored story had higher content NLL with Engram muted (76/76).
+Result SHA-256: `5f9bcf8c4ac814dacd30feebb0688b7d8baa050418bb34f83dbec16ceac311cb`.
+This is strong evidence that the trained parent uses Engram to predict
+held-out **development** story text and endings under teacher forcing. It
+does not measure free-running coherence, unseen-source or console-domain
+transfer, physical parity, or the value of retaining Engram at equal
+training and memory cost.
 
 ### Fixed95 quality review contract
 
@@ -106,3 +122,26 @@ completeness. Freeze the rating file SHA before joining the private map.
 Report correct-and-complete, its paired transitions, premature EOS (EOS with
 incomplete answer), cap/EOT, and runaway repetition by cohort. Treat this as
 a descriptive regression check, not a held-out confirmation of a new recipe.
+
+### Matched Fixed95 result — do not promote
+
+Job 33 finished both arms. A single reviewer read all 95 blinded pairs.
+The full rating file was frozen (SHA-256
+`326e799440e5f2b34be7b07a5d0d880ee41bdebad20f1770f875ee532ff3e957`)
+before joining the private assignment and stop metadata. Correctness required
+the requested result without materially false alternatives; incompleteness
+included unfinished thoughts and omitted required deliverables.
+
+| Cohort | Correct and complete, parent → continued | Improved / regressed | Premature EOS, parent → continued | Cap, parent → continued |
+|---|---:|---:|---:|---:|
+| Gate-labelled (20) | 0 → 0 | 0 / 0 | 3 → 8 | 11 → 8 |
+| Other (75) | 1 → 1 | 1 / 1 | 15 → 16 | 31 → 35 |
+| All (95) | 1 → 1 | 1 / 1 | 18 → 24 | 42 → 43 |
+
+No runaway repetition or EOT was observed in either arm. Both arms are near
+the correctness floor, so equal totals are not evidence of equivalence.
+Together with poorer consistency on raw story continuations, there is no
+promotion case. Keep TinyStories as an easy-domain diagnostic. For the next
+recipe decision pair story-only with a vetted mixed/text curriculum at
+matched seeds, labelled tokens, schedule and sampler, and freeze an independent
+source-disjoint story set plus the existing general gate before training.
