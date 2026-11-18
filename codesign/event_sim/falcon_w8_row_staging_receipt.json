@@ -1,0 +1,206 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "baseline": {
+    "body": {
+      "bounce_copy_bytes": 1769472,
+      "commands": 10440,
+      "events": 600,
+      "macs": 74317824,
+      "payload_bytes": 83607552,
+      "sector_bytes": 83718144
+    },
+    "embedding": {
+      "bounce_copy_bytes": 8192,
+      "commands": 73,
+      "events": 2,
+      "macs": 0,
+      "payload_bytes": 589824,
+      "sector_bytes": 590336
+    },
+    "head": {
+      "bounce_copy_bytes": 262144,
+      "commands": 2336,
+      "events": 97,
+      "macs": 16777216,
+      "payload_bytes": 18874368,
+      "sector_bytes": 18890752
+    },
+    "total": {
+      "bounce_copy_bytes": 2039808,
+      "commands": 12849,
+      "events": 699,
+      "macs": 91095040,
+      "payload_bytes": 103071744,
+      "sector_bytes": 103199232
+    }
+  },
+  "embedding_cost_distribution": [
+    {
+      "bounce_copy_bytes": 576,
+      "commands": 32,
+      "payload_bytes": 576,
+      "sector_bytes": 16384,
+      "tokens": 32768
+    }
+  ],
+  "embedding_roundtrip_bytes": 18874368,
+  "evidence": "STATIC_NO_TIMING",
+  "tile_roundtrip_bytes": 102481920,
+  "tile_roundtrip_row_cap": 256,
+  "variants": [
+    {
+      "body": {
+        "bounce_copy_bytes": 83607552,
+        "commands": 145152,
+        "payload_bytes": 83607552,
+        "sector_bytes": 148635648
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 102481920,
+        "commands": 177920,
+        "payload_bytes": 102481920,
+        "sector_bytes": 182190080
+      },
+      "head": {
+        "bounce_copy_bytes": 18874368,
+        "commands": 32768,
+        "payload_bytes": 18874368,
+        "sector_bytes": 33554432
+      },
+      "row_cap": 32,
+      "staging_bytes": 27648
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 83607552,
+        "commands": 72960,
+        "payload_bytes": 83607552,
+        "sector_bytes": 112951296
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 102481920,
+        "commands": 89344,
+        "payload_bytes": 102481920,
+        "sector_bytes": 138117120
+      },
+      "head": {
+        "bounce_copy_bytes": 18874368,
+        "commands": 16384,
+        "payload_bytes": 18874368,
+        "sector_bytes": 25165824
+      },
+      "row_cap": 64,
+      "staging_bytes": 55296
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 79822848,
+        "commands": 35808,
+        "payload_bytes": 83607552,
+        "sector_bytes": 101031936
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 98697216,
+        "commands": 44000,
+        "payload_bytes": 102481920,
+        "sector_bytes": 124100608
+      },
+      "head": {
+        "bounce_copy_bytes": 18874368,
+        "commands": 8192,
+        "payload_bytes": 18874368,
+        "sector_bytes": 23068672
+      },
+      "row_cap": 128,
+      "staging_bytes": 110592
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 79822848,
+        "commands": 26688,
+        "payload_bytes": 83607552,
+        "sector_bytes": 92332032
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 98697216,
+        "commands": 32832,
+        "payload_bytes": 102481920,
+        "sector_bytes": 113303552
+      },
+      "head": {
+        "bounce_copy_bytes": 18874368,
+        "commands": 6144,
+        "payload_bytes": 18874368,
+        "sector_bytes": 20971520
+      },
+      "row_cap": 256,
+      "staging_bytes": 221184
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 29491200,
+        "commands": 15744,
+        "payload_bytes": 83607552,
+        "sector_bytes": 86630400
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 39976960,
+        "commands": 19840,
+        "payload_bytes": 102481920,
+        "sector_bytes": 106553344
+      },
+      "head": {
+        "bounce_copy_bytes": 10485760,
+        "commands": 4096,
+        "payload_bytes": 18874368,
+        "sector_bytes": 19922944
+      },
+      "row_cap": 512,
+      "staging_bytes": 442368
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 9830400,
+        "commands": 11856,
+        "payload_bytes": 83607552,
+        "sector_bytes": 84393984
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 10092544,
+        "commands": 14192,
+        "payload_bytes": 102481920,
+        "sector_bytes": 103284736
+      },
+      "head": {
+        "bounce_copy_bytes": 262144,
+        "commands": 2336,
+        "payload_bytes": 18874368,
+        "sector_bytes": 18890752
+      },
+      "row_cap": 1024,
+      "staging_bytes": 589824
+    },
+    {
+      "body": {
+        "bounce_copy_bytes": 1769472,
+        "commands": 10440,
+        "payload_bytes": 83607552,
+        "sector_bytes": 83718144
+      },
+      "body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "sector_bytes": 102608896
+      },
+      "head": {
+        "bounce_copy_bytes": 262144,
+        "commands": 2336,
+        "payload_bytes": 18874368,
+        "sector_bytes": 18890752
+      },
+      "row_cap": 1696,
+      "staging_bytes": 976896
+    }
+  ]
+}

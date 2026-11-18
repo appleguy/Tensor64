@@ -93,3 +93,47 @@ or PI traffic. The read/GEMV split is important even on TestFS: already
 begin, and the first head checkpoint is not the emitted token or final CRC.
 These counters are a capture comparison reference only. Lane 957 remains
 held; no build or guest attempt is authorized by this note.
+
+## Offline fallback if an owned full-size staging buffer cannot fit
+
+The immutable bank is group-major, not row-major: for each row tile,
+gather `32 * tile_rows` code bytes per group into the code plane and
+`4 * tile_rows` metadata bytes per group into the metadata plane. Cutting
+the slab into contiguous byte ranges and invoking the existing GEMV on
+each chunk would be incorrect. The tile is compatible with the existing
+per-row group indexing, including scale halfwords and signed modulo
+readout; keep the global row order and exact head scan/CRC order. The
+offline layout check inverted the 256-row tiles back to the original
+**102,481,920 bytes** (all body and head slabs, including padding). This
+is byte equivalence, not a linked parity trace.
+
+| Row cap | Max packed tile B | Body + full head raw sector B | Raw commands | Bounce copy B |
+|---:|---:|---:|---:|---:|
+| Full (1,696) | 976,896 | 102,608,896 | 12,776 | 2,031,616 |
+| 1,024 | 589,824 | 103,284,736 | 14,192 | 10,092,544 |
+| 512 | 442,368 | 106,553,344 | 19,840 | 39,976,960 |
+| 256 | 221,184 | 113,303,552 | 32,832 | 98,697,216 |
+| 32 | 27,648 | 182,190,080 | 177,920 | 102,481,920 |
+
+At 1,024 rows, the packed staging requirement drops **387,072 B** for
+**0.66% more sector bytes and 11.08% more commands**, before any
+timing is measured. The smaller caps buy more memory at steep request
+and copy cost. These are packed buffer sizes, not peak RDRAM: the model
+assumes one aligned tile destination, an existing bounce path, no new
+simultaneously live full-slab copy, no sector reuse, and excludes stack,
+outputs, guards, and allocators. TestFS does not issue these raw-SD
+commands.
+
+An independent optimization is input-only embedding gather. Across
+all 32,768 input rows, the exact original embedding bytes reconstruct
+from 16 code fragments and 16 metadata fragments per token (576 B),
+each wholly inside a sector for this bank. With no coalescing, this is
+32 raw commands and 16,384 sector B, down from 73 and 590,336. It does
+not reduce the later full head scan. Keep both changes out of the
+baseline first-token diagnostic: try the full allocator-owned slab
+first after authorization; reserve tiling for a measured memory shortfall,
+and gather for a separate parity/performance change. No held guest was
+built or run.
+
+Replay with `python3 -m codesign.event_sim.falcon_w8_row_staging BANK`;
+see the [checked aggregate](../../codesign/event_sim/falcon_w8_row_staging_receipt.json).
