@@ -22,7 +22,7 @@ static uint32_t hash(const void *p) { const uint32_t *a=p; uint32_t h=2166136261
 static void emit(const char *fmt,...) { char b[256]; va_list a; va_start(a,fmt); int n=vsnprintf(b,sizeof b,fmt,a); va_end(a); if(n<0 || n>=(int)sizeof b) return; uint32_t c=~crc; for(int i=0;i<n;i++) {c^=(unsigned char)b[i]; for(unsigned j=0;j<8;j++) c=(c>>1)^(0xedb88320u & (uint32_t)-(int32_t)(c&1));} crc=~c; debugf("%s",b); }
 int main(void) {
  t64_crash_recovery_install();
- t64_status_init("epilogue", "bf9d2f87");
+ t64_status_init("epilogue", T64_BUILD_SHA);
  bool usb=debug_init_usblog(); bool emu=debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000);
  unsigned errors=!(usb||emu) || get_memory_size()!=8u*1024u*1024u;
  for(unsigned i=0;i<N;i++) dots[i]=(int32_t)((i*21731u)%2770255u)-1386871;
@@ -33,7 +33,7 @@ int main(void) {
  {-3,1048576,-2,true},{-1,1048576,-1,true},{1,1048576,1,true},{3,1048576,2,true},
  {1,1048575,0,true},{1,1048577,1,true},{123456,2147483648u,0,false}};
  for(unsigned i=0;i<sizeof(edges)/sizeof(edges[0]);i++) { int32_t q=1234567; bool ok=t64_epilogue_q16(edges[i].d,edges[i].s,&q); if(ok!=edges[i].ok || (ok && q!=edges[i].q) || (!ok && q!=1234567)) errors++; }
- for(unsigned z=0;z<SCALES;z++) { scale_q31=scales[z];
+ for(unsigned z=0;z<SCALES;z++) { t64_status_data progress={.phase="scale",.token=z+1,.tokens=SCALES}; t64_status_update(&progress); scale_q31=scales[z];
  for(unsigned a=0;a<ARMS;a++) arms[a]();
  for(unsigned rep=0;rep<REPS;rep++) for(unsigned k=0;k<ARMS;k++) { unsigned a=(k+rep)%ARMS; disable_interrupts(); uint32_t b=count(); arms[a](); uint32_t e=count(); enable_interrupts(); ticks[z][rep][a]=e-b; checks[z][rep][a]=hash(a==0?(void*)control:a==2?(void*)fixed:(void*)output); if(!ticks[z][rep][a] || ticks[z][rep][a]>=0x40000000u) errors++; }
  }

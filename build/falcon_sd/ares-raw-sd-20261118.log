@@ -1,9 +1,0 @@
-sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
-2026-11-17 21:22:56.064 ares[93382:218624307] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
-Loaded falcon_sd_status_128
-Vulkan disabled: using software RDP
-T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
-T64BENCH,SMOL_ERROR,sd_card_init,1
-T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
-STATUS,capture,incomplete
-T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2

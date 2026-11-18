@@ -27,7 +27,7 @@ def main():
         if any(x.get('who')==who for x in live_reservations()): raise RuntimeError('reservation already held')
         reserve_console(who,10); reserved=True; os.environ['T64_SC64_RESERVATION_NAME']=who
         with (a.out/'raw.log').open('xb') as raw:
-            with sc64_session(who,wait_timeout=300,hold_timeout=120,preflight_ping=True,teardown_reboot=True):
+            with sc64_session(who,wait_timeout=3600,hold_timeout=120,preflight_ping=True,teardown_reboot=True):
                 port=sc64_live.choose_port(); rec['port']=port
                 cp=sc64_live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(a.rom)],timeout=30)
                 (a.out/'upload.log').write_text(cp.stdout+cp.stderr)
