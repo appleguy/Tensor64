@@ -558,8 +558,7 @@ static void *sd_alloc(size_t bytes)
 #if T64_FALCON_SD_PACK_BYTES == 0
 #error T64_FALCON_SD_BANK requires T64_FALCON_SD_PACK_BYTES
 #endif
-#define SD_CARD_SECTOR_BYTES 512u
-#define SD_CARD_READ_MAX_SECTORS 16u
+#include "falcon_sd_read_plan.h"
 static uint8_t sd_card_bounce[SD_CARD_SECTOR_BYTES * SD_CARD_READ_MAX_SECTORS] __attribute__((aligned(16)));
 static uint8_t sd_card_geom[SD_CARD_SECTOR_BYTES] __attribute__((aligned(16)));
 static bool sd_card_ready;
@@ -624,29 +623,20 @@ static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t byt
     uint64_t raw_ticks = 0;
     if (!sd_card_ready || !bytes || end > T64_FALCON_SD_PACK_BYTES) return false;
     while (bytes) {
-        uint32_t sector_offset = offset & (SD_CARD_SECTOR_BYTES - 1u);
-#if T64_FALCON_SD_TEST_FS
-        bool direct = false;
-        uint32_t sectors = (sector_offset + bytes + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES;
-#else
-        bool direct = sector_offset == 0u && bytes >= SD_CARD_SECTOR_BYTES &&
-            (((uintptr_t)out & 7u) == 0u);
-        uint32_t sectors = direct ? bytes / SD_CARD_SECTOR_BYTES :
-            (sector_offset + bytes + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES;
-#endif
-        if (sectors > SD_CARD_READ_MAX_SECTORS) sectors = SD_CARD_READ_MAX_SECTORS;
-        uint32_t read_bytes = sectors * SD_CARD_SECTOR_BYTES;
+        falcon_sd_read_chunk_t chunk = falcon_sd_read_chunk(
+            offset, bytes, (uintptr_t)out, !T64_FALCON_SD_TEST_FS);
+        uint32_t read_bytes = chunk.sectors * SD_CARD_SECTOR_BYTES;
         uint8_t *read_dst = sd_card_bounce;
         uint32_t read_start = TICKS_READ();
 #if T64_FALCON_SD_TEST_FS
-        uint32_t sector_start = offset - sector_offset;
+        uint32_t sector_start = offset - chunk.sector_offset;
         int rc = dfs_seek(s->rom, (int)sector_start, SEEK_SET) == DFS_ESUCCESS &&
             dfs_read(sd_card_bounce, 1, (int)read_bytes, s->rom) == (int)read_bytes ? 0 : -1;
 #else
         uint32_t lba = T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES;
-        read_dst = direct ? out : sd_card_bounce;
-        if (direct) data_cache_hit_writeback_invalidate(read_dst, read_bytes);
-        int rc = cart_card_rd_dram(read_dst, lba, sectors);
+        read_dst = chunk.direct ? out : sd_card_bounce;
+        if (chunk.direct) data_cache_hit_writeback_invalidate(read_dst, read_bytes);
+        int rc = cart_card_rd_dram(read_dst, lba, chunk.sectors);
 #endif
         raw_ticks += TICKS_READ() - read_start;
         if (rc != 0) {
@@ -656,12 +646,10 @@ static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t byt
         }
         data_cache_hit_invalidate(read_dst, read_bytes);
         s->prof.sd_raw_bytes += read_bytes;
-        uint32_t available = read_bytes - sector_offset;
-        uint32_t n = bytes < available ? bytes : available;
-        if (!direct) memcpy(out, sd_card_bounce + sector_offset, n);
-        offset += n;
-        out += n;
-        bytes -= n;
+        if (!chunk.direct) memcpy(out, sd_card_bounce + chunk.sector_offset, chunk.copy_bytes);
+        offset += chunk.copy_bytes;
+        out += chunk.copy_bytes;
+        bytes -= chunk.copy_bytes;
     }
     s->prof.sd_raw_ticks += raw_ticks;
     return true;
