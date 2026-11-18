@@ -4120,10 +4120,18 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #if T64_FALCON_W8_RUNTIME_PROMPT
     /* This TestFS-only arm qualifies exactly the four-lane bank's prompt 1.
      * The previous TestFS read is complete; no model PI requests are in flight. */
-    if (prompt_index != 1u || !fw8_runtime_prompt1(ids, P)) {
+    fw8_prompt_pi_stats cart_stats;
+    if (prompt_index != 1u || !fw8_runtime_prompt1(ids, P, &cart_stats)) {
         sd_log_err("w8_runtime_prompt", prompt_index);
         return false;
     }
+    sd_logf("T64BENCH,W8_PROMPT_CART,index=1,ids=%" PRIu32 ",base=%08" PRIx32
+            ",extent=%" PRIu32 ",init_reads=%" PRIu32 ",init_bytes=%" PRIu32
+            ",encode_reads=%" PRIu32 ",encode_bytes=%" PRIu32 "\n",
+            P, cart_stats.base, cart_stats.extent, cart_stats.init_reads, cart_stats.init_bytes,
+            cart_stats.encode_reads, cart_stats.encode_bytes);
+    /* Preserve the tokenizer evidence even if prefill never returns. */
+    sd_log_flush();
 #endif
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);

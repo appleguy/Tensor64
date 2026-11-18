@@ -47,28 +47,30 @@ static int fetch(void *opaque, uint32_t off, void *dest, size_t n) {
     return 1;
 }
 
-bool fw8_runtime_prompt1(uint32_t *ids, unsigned count) {
+bool fw8_runtime_prompt1(uint32_t *ids, unsigned count, fw8_prompt_pi_stats *stats) {
     static const uint8_t prompt[] =
         "\n<|im_start|>user\nWhat is gravity?<|im_end|>\n<|im_start|>assistant\n";
     uint32_t fresh[14];
     unsigned obtained = 0;
     uint32_t alias = dfs_rom_addr("model_tokenizer.bin");
     uint32_t base = alias & 0x1fffffffu;
-    if (count != 14 || !ids || !alias || (base & 1u) || !in_rom(base, ASSET_BYTES) ||
+    if (count != 14 || !ids || !stats || !alias || (base & 1u) || !in_rom(base, ASSET_BYTES) ||
             dfs_rom_size("model_tokenizer.bin") != ASSET_BYTES)
         return false;
     calls = pi_bytes = 0;
     if (!visitor_cart_init(&encoder, fetch, &base, ASSET_BYTES) ||
             encoder.count != 32768 || encoder.merges != 32001 ||
-            visitor_cart_base_extent(&encoder) != ASSET_BYTES)
+            visitor_cart_base_extent(&encoder) != ASSET_BYTES) {
+        encoder.opaque = NULL;
         return false;
+    }
     const uint32_t init_calls = calls, init_bytes = pi_bytes;
-    if (fw8_text_encode(&encoder, prompt, sizeof prompt - 1u, fresh, count, &obtained) != 0 ||
-            obtained != count || memcmp(ids, fresh, sizeof fresh) != 0)
+    int rc = fw8_text_encode(&encoder, prompt, sizeof prompt - 1u, fresh, count, &obtained);
+    encoder.opaque = NULL;
+    if (rc != 0 || obtained != count || memcmp(ids, fresh, sizeof fresh) != 0)
         return false;
     memcpy(ids, fresh, sizeof fresh);
-    debugf("T64BENCH,W8_PROMPT_CART,index=1,ids=%u,base=%08lx,extent=%u,init_reads=%lu,init_bytes=%lu,encode_reads=%lu,encode_bytes=%lu\n",
-           count, (unsigned long)base, ASSET_BYTES, (unsigned long)init_calls, (unsigned long)init_bytes,
-           (unsigned long)(calls - init_calls), (unsigned long)(pi_bytes - init_bytes));
+    *stats = (fw8_prompt_pi_stats){base, ASSET_BYTES, init_calls, init_bytes,
+                                  calls - init_calls, pi_bytes - init_bytes};
     return true;
 }

@@ -3,7 +3,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+typedef struct {
+    uint32_t base, extent, init_reads, init_bytes, encode_reads, encode_bytes;
+} fw8_prompt_pi_stats;
+
 /* Qualification fixture only. On success, ids contain the freshly encoded
- * control, which matched the same 14 bank IDs. Call with PI quiescent. */
-bool fw8_runtime_prompt1(uint32_t *ids, unsigned count);
+ * control, which matched the same 14 bank IDs, and stats are available to the
+ * caller's SRAM logger. Call with PI quiescent. */
+bool fw8_runtime_prompt1(uint32_t *ids, unsigned count, fw8_prompt_pi_stats *stats);
 #endif
