@@ -189,3 +189,23 @@ that the data change caused the bad stops. Do not extend this
 empty-user extra epoch or fix it by increasing KD/EOS weight.
 The already scoped 23c diagnostic tests the final50k-start,
 instruction-record CE checkpoint, not a controlled A/B of data.
+
+### Retained instruction CE: 23c finishes, but stopping is not a promotion
+
+23c (`38e4c269`, final50k-start seed1997 CE at 1e-4) completed all
+95 saved rows and verified the frozen input hashes. Under the same
+Python T75 partial shared-C generation path, it stopped on EOS on
+53/95 (9/20 gate-labelled, 44/75 other); no EOT. Comparing the
+[same-item stop labels](advanced-training/validation/fixed95_extra_epoch_vs_ce_s1997.json)
+to 23b, 49 cap stops became EOS and the four prior EOS stayed EOS.
+This is a practical reason to prefer reviewing 23c over repeating
+the extra epoch; these checkpoints differ in base, seed and data,
+so do not ascribe the difference to any one choice. No formal
+promotion: there is still no bound primary/greedy token trajectory,
+two-seed coherence/BPB acceptance, or exact packed-C result.
+
+For the next diagnostic, job 30 uses the retained 3e-5 CE checkpoint
+(`29fbf7cb`) with the same item order, tokenizer, sampler, cap and
+runtime. Its training base, records, epochs and seed match 23c; the
+comparison can measure generated stopping under the LR change
+without another training run. No thresholds or prompts were changed.
