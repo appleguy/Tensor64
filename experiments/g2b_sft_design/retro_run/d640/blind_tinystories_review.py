@@ -41,23 +41,23 @@ def blind(parent, continued, panel, secret):
     return rows, keys
 
 
-def summarize(key, review):
+def summarize(key, review, *, criteria=CRITERIA, joint="all_four"):
     keys, ratings = map(index, (key, review))
     if keys.keys() != ratings.keys():
         raise ValueError("review must include exactly the frozen IDs")
-    series = {c: [] for c in (*CRITERIA, "all_four")}
+    series = {c: [] for c in (*criteria, joint)}
     flags = {s: Counter() for s in ("parent", "continued")}
     for rid in sorted(keys):
         k, r = keys[rid], ratings[rid]
         if k["continued_side"] not in ("A", "B"):
             raise ValueError("invalid side")
         for side in ("A", "B"):
-            if set(r[side]) != set(CRITERIA) or any(type(v) is not bool for v in r[side].values()):
+            if set(r[side]) != set(criteria) or any(type(v) is not bool for v in r[side].values()):
                 raise ValueError("each criterion needs a Boolean rating")
         a, b = (r["B"], r["A"]) if k["continued_side"] == "A" else (r["A"], r["B"])
-        for c in CRITERIA:
+        for c in criteria:
             series[c].append((a[c], b[c]))
-        series["all_four"].append((all(a.values()), all(b.values())))
+        series[joint].append((all(a.values()), all(b.values())))
         for arm in flags:
             stop = k["stop_" + arm]
             if stop not in STOPS:
