@@ -120,7 +120,7 @@ The primary [Nintendo texture-memory chapter, §13.8](https://ultra64.ca/files/d
 
 **Cubic route.** `rsp_numerics._cubic(20040,15104)` takes signed nibble `c=-8…7`, forms `u=c<<12`, then `u3=VMULF(VMULF(u,u),u)` and a fractional multiply/accumulate by the two coefficients. The generator requires **4 dependent VU operations per 8 decoded weights [PROJ instruction count]**, not a complete **4-cycle/8-MAC** kernel. Rounding, saturation, instruction hazards, ACC reuse and final MAC remain. `w4c3_g32` costs **4.531250 ideal bpw at K=512 [PROJ]** with group/row scales.
 
-**[PC, Monad comparison only]** Same g32 GPTQ study: uniform W4 KL **0.1419**, cubic W4 **0.1149**, NF4 **0.1006**. No Falcon cubic/NF4 GPTQ result was found in the saved Falcon and quant-sweep JSON summaries. Falcon `c4_g32` is a separate mu-law grid and the existing result is RTN: KL **0.394018**, **1/30** exact PC outputs [PC, older full-context protocol]. It does not validate cubic GPTQ.
+**[PC, Monad comparison only; split provenance]** The calibrated exact-MAC/Q15 host table records uniform W4 KL **0.1419** and NF4 **0.1006**; lane `CURSOR.md` pass 45 *reports* an added cubic W4 `w4c3_g32` KL **0.1149**. The independent audit did **not** locate that cubic run's raw output/summary among the inspected saved quant-sweep results. Treat **0.1149 as a lane-reported PC result, not an independently reproduced quality measurement** until its raw receipt is linked. No Falcon cubic/NF4 GPTQ result was found in the saved Falcon and quant-sweep JSON summaries. Falcon `c4_g32` is a separate mu-law grid and the existing result is RTN: KL **0.394018**, **1/30** exact PC outputs [PC, older full-context protocol]. It does not validate cubic GPTQ.
 
 | Route | Per-8-MAC status | Quality evidence and decision |
 |---|---|---|
@@ -395,6 +395,49 @@ All rows are **Falcon body format + tied W8 row head, ctx64, FP16 KV**. Ideal bp
 **W16 caveat:** the table deliberately shows the reproducible current Tick output with missing row scales; §0 gives the metadata-corrected analytical result. The source's “physical anchor” label for W4 g64 means a legacy kernel calibration followed by Falcon extrapolation, not a full-format physical Falcon result.
 
 **Partial-stage caveat:** for cubic/C4, the known RSP subtotal includes the W8 head and omits unknown body decode; it is not a zero-cost body. NF rows retain downstream W16-GEMV assumptions but have unpriced expansion. The serial modeled sum is absent for these partial rows. LUT SP-DMA expansion factors are assumptions and even scale metadata in the simplified model; they are not packer receipts. No new physical constant was inferred from the fast microbench.
+
+## Independent first-pass source audit and deciding gaps (2026-11-18)
+
+This addendum audits the existing seven-question synthesis and does not introduce a new model run, emulator capture, hardware run, or timing calibration. The original Monad-first TASK was superseded by the owner's Falcon-H1-Tiny-90M decision; retain Monad as a comparison, not a substituted Falcon quality result. The lane's `GOAL.md` still labels T1–T7 **deep**, and the earlier `CURSOR.md` saturation rule (two consecutive topic-focused no-new-mechanism rounds and three final qualifying broad rounds) was **not demonstrated**. Later round-71 review, lead integration, and 22 host tests complete the decision draft but do not retroactively establish literature-search saturation. No format deployment or physical acceptance is inferred.
+
+### Seven-question coverage check
+
+| Owner question | Strongest directly applicable evidence | Remaining inference to test |
+|---|---|---|
+| 1. CPU/cache/PI/SP | NEC VR4300 CDE semantics [LIT]; Nintendo memory §3.6 [LIT]; corrected P3 CPU paths [PHYS] | No measured Falcon entropy/weight feeder or CPU+PI+SP end-to-end schedule; CDE is not a cart-speed multiplier |
+| 2. RDP/TLUT | SGI RDP command and Nintendo CI/TMEM rules [LIT]; four failed silicon output tests [PHYS] | CI palette expansion into a *verified* tensor byte stream and its RDRAM/DMEM round trip; no throughput credit |
+| 3. LPV/LUV and ACC | SGI packed-load/48-bit ACC semantics [LIT]; narrow W8 LPV/LUV fixtures [PHYS] | Falcon-scale group epilogues, signed extremes, shifted-ACC overflow, rotation/low-rank quality and scheduling |
+| 4. FP/nonuniform | OCP MXFP4 and QLoRA/NF4 [LIT]; Monad cubic/NF4 host comparisons [PC] | Falcon matched GPTQ quality, exact level/scale decoding and *complete* per-8 cost; BFP-e3 is not MXFP4 |
+| 5. W3/W2/ternary | Failed saved Falcon whole-body PTQ [PC]; ParetoQ/TWLA and related low-bit research [LIT] | No qualified Falcon QAT or selected-layer low-bit plan; bitmap/trellis/codebook unpack and scale overhead unpriced |
+| 6. Packed dots/MPEG | SGI VU/SU instructions [LIT]; restricted slab kernels and six supplied MPEG cases [PHYS] | Full signed-domain per-8 MAC, flags/ACC, DMEM/IMEM, DMA and downstream correctness; not a measured token gain |
+| 7. KV/recurrence | Distinct Monad scaled-KV and Falcon windowed-KV host protocols [PC]; hybrid geometry [PROJ] | Falcon per-head scaled Q15, K16/V8, independently isolated conv1d/SSM precision and recurrent error over free-run |
+
+### Monad comparison: protocol must travel with each KL
+
+| Saved evaluation | Direct result [PC] | Why it is not interchangeable |
+|---|---|---|
+| `Tensor64-Private/results/quant-sweep/g32/monad/Monad.summary.json` | W8 KL **0.001074842**, W6 **0.016658423**, W4 GPTQ **0.145273230**; 200 items / 6,254 tokens and 20 generated examples | The pinned g32/128-cap sweep, with its own scoring and packing configuration |
+| `Tensor64-Private/results/quant-sweep/Monad.summary.json` | Earlier g64 GPTQ KL **0.165177213**; 200 items / 6,254 tokens, 8 generated examples | G64 and the earlier generation cap differ; not evidence of W4 g32 or cubic behavior |
+| `docs/research_notes/2026-11-17_monad_n64_quant_analysis.md` exact-MAC/Q15 table; lane `CURSOR.md` pass 45 for cubic | W4 g32 **0.1419**, NF4 g32 **0.1006**, W6 g32 **0.0099** in the saved table; cubic `w4c3_g32` **0.1149** *reported separately* in pass 45 | Calibrated arithmetic/headroom protocol differs from older g32 JSON; the cubic raw evaluation receipt was not located in audited saved summaries, so its KL is not independently verified |
+
+The separate Monad *KV-only* host comparison supports scaled `q15_h64` and `int8_h64` under that protocol; Falcon's 24-prompt windowed experiment shows materially worse INT8 free-run agreement. Neither implies a shared production KV choice. All quality figures in this table are **[PC]**, never silicon measurements or task-answer correctness scores.
+
+### Source provenance and conflict dispositions
+
+- **[LIT, primary manuals]** NEC *VR4300-family User's Manual*, U10504EJ7V0UMJ1, 7th ed. (2000), source record `n64-reference/manuals/mips/VR430X_SOURCE_NOTES.md` (PDF SHA-256 `b7c1900f1707a4b238ebd82af1669e9628e4df4875ceabfa012a9d95b4716b75`); SGI *RSP Programmer's Guide*, cover v1.1/internal footer rev 1.0, `n64-reference/manuals/sgi/RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md` (PDF SHA-256 `6ec646ba9bd836af9aa30ae90099af55dbaf291fbd8b39ff8be5664ada3bd668`). Preserve edition discrepancy and rights restrictions. CDE, DMA setup, lane/ACC and hazards describe **programming contracts**, not measured speeds.
+- **[LIT, documented historical throughput only]** Nintendo-attributed PI manual v5.1 gives Game Pak 5 MB/s average and 50 MB/s peak (`n64-reference/manuals/nintendo/PI_HARDWARE_CONFIGURATION_SOURCE_NOTES.md`, captured HTML SHA-256 `5a53b89c5aa9f2f084808aec03dac13dbebe6eaff4168ff777939524f90445d3`). These figures are not the physical SC64 PI reference or a rate for synchronous SD service. The 1996 NU6-06-0030-001G programming manual is explicitly a draft; its `Meg/sec` typography is not an independent calibrated experiment.
+- **[Source correction]** Lane `sources/S59.md` casually attributes Legend of Elya's current ternary model to synthetic TinyStories. The saved `sources/S131_train_sophia_v8.py` instead contains an in-script, multi-persona response dataset and defaults `QAT_BITS = 0`; subsequent author-reported QAT is a separate run. Its current ternary/RSP throughput is **[EMU/author report]**, not a hardware-measured N64 transfer. The separate 64GPT author hardware reports concern a different GRU/kernel, not Falcon.
+- **[PHYS, scope-limited correction]** The older `n64-research/skills/n64-numerics/PROBES.md` flags VMULQ/VMACQ/VRNDP/VRNDN silicon support as unknown; the newer ROM `c1c8642c` records **6/6 supplied physical cases** matching Ares. This resolves *those fixtures only*, not every encoding, selector, flag, corner case or a complete useful per-8-MAC ML implementation.
+- The lane's original `sources/S1.md`, `S2.md`, `S12.md`, `S50.md`, `S80.md`, `S168.md`–`S173.md` and the pinned N64 corpus remain the source passages; the machine-readable `final-review-receipt.json` retains hashes of the local executable/pricing/quality evidence. Later higher-level reports and external papers stay labeled [LIT] or [PROJ], not silently promoted to [PHYS].
+
+### Prioritized unresolved evidence, not adopted performance
+
+1. **Next host-only quality discriminator:** locate and hash the raw pass-45 Monad cubic KL receipt, then compare selected W6 projection allocations and uniform W4 versus cubic/NF4 GPTQ on the *same* Falcon ctx64 protocol, protecting the tied W8 row head; retain exact tokens, saturation, per-prompt divergence and serialized bytes [PC/PROJ].
+2. **Full kernel correctness:** complete the actual W8 g32 body/row-head RSP oracle across signed extremes, group-scale floor, 48-bit shift/wrap, flags, boundaries and all Mamba projections. Microbench cycles/8 cannot be re-labeled as Falcon throughput [HOST-TEST then owner-controlled PHYS].
+3. **Transport and Tick:** measure or source-audit serialized SD requests, cache/PI/SP overlap, head/embedding duplication, nonmatrix operations, and the distinct CPU versus RSP service paths. Fix W16 missing scale bytes and price five uncosted nonuniform decoders before admitting their modeled speed gains [PROJ/SIM-TICK only until calibrated].
+4. **State/KV correctness:** test scaled Q15 and defined K16/V8 against FP16 on Falcon, then conv1d/history and recurrent state *separately* against FP32 full trajectories; isolate the legacy aggregate Mamba cost rather than allocating it as one GEMV [PC first].
+5. **RDP and source saturation:** require exact CI4/CI8 output and clean teardown *before* owner-authorized silicon timing. The lane has not met its original topic-by-topic search-saturation criterion; additional paper searches cannot substitute for the four target experiments above.
+
 
 ## Verification performed for this final review
 
