@@ -489,3 +489,41 @@ or automatic retry.
 Replay: `python -m experiments.g2b_sft_design.posttrain.audit_d640_packed_prompt_context
 RECORDS TOKENIZER --holdout-frac .02` in the existing Torch/tokenizers
 environment. No model weights or accelerator are needed.
+
+### A label-preserving alternative exists, but still changes training context
+
+The [offline frame plan](../../posttrain/d640_prompt_replay_receipt.json)
+keeps each example isolated, repeats the exact BOS/user/EOT/assistant
+prefix in each continuation frame, and carries a recent slice of that
+response as masked context. Original input coordinates bind each
+unmasked next-token target, so replay neither duplicates labels nor
+converts a capped answer to EOS. All three history budgets (32, 64, 128)
+fit every record on this same candidate; each preserves all
+**4,767,535 training targets**, including **19,069 original terminal
+EOS targets**, and all 92,311 validation targets.
+
+| Recent response tokens carried | Training frames | Used input positions (before padding) |
+|---:|---:|---:|
+| 32 | 24,623 | 6,004,459 |
+| 64 | 24,623 | 6,084,715 |
+| 128 | 24,623 | 6,245,227 |
+| Existing contiguous stream | 11,429 | 5,851,169 (including separators) |
+
+The 32-history case uses 2.6% more unpadded positions but **2.15× as many
+fixed-512 frames** if each is processed alone. This is a compute-budget
+warning, not a throughput measurement. A later segmented pack could
+avoid much of the padding, but would have to isolate attention, Engram
+and previous-token routing and preserve the intended position semantics.
+This reference does not send frames to the model.
+
+In every trial, 85,655 training labels see the full user prompt but a
+discontinuous response history. Keeping token targets is not keeping
+the original conditioning. A production comparison would first need a
+CPU test for position, attention, Engram and router behavior at the
+splice (including targets on the first new input), with an explicit
+loss and window budget. Do not launch or present this as a matched
+recipe improvement. The short case is the cheapest preflight candidate,
+not a recommendation to freeze at 32.
+
+Replay with `python -m experiments.g2b_sft_design.posttrain.plan_d640_prompt_replay
+RECORDS TOKENIZER` using the same candidate and Torch/tokenizers environment.
