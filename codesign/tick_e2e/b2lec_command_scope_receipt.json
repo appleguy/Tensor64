@@ -1,0 +1,254 @@
+{
+  "schema": "b2lec-command-window-v1",
+  "ares_sha256": {
+    "0": "f39ba81cbd8893f5950e5d209a85f43795215171f91cd2bd3f68cb2882f28d8c",
+    "1": "be5455bd8fcfd21b8aaa7d4f34586c635e7d7cc6dbc9111c8cf8e358dbf98dae",
+    "2": "18445ea6177643949cf023b123df49bd5c9c1cc6d58a28457ea15a38a83fee29"
+  },
+  "physical_runs": [
+    {
+      "run": 0,
+      "format": 0,
+      "sha256": "cb500fdf39b4c6c84b5618a450c10738913ff46fb9bcde10c9d0fda0548aa11e"
+    },
+    {
+      "run": 1,
+      "format": 1,
+      "sha256": "89422557c00e8bed093de162478a44785c7de1c744d68de8ca77099b27ac7ce9"
+    },
+    {
+      "run": 2,
+      "format": 2,
+      "sha256": "57108478eb0fef67ef5f2e04721d86dcb7bd6949d2494520c5917b97e8ba0d9d"
+    },
+    {
+      "run": 3,
+      "format": 2,
+      "sha256": "bb62a60e163be46af73cbfcc1e0fdc0b05dc2bcc39dbb408e35db879b07ce3ef"
+    },
+    {
+      "run": 4,
+      "format": 1,
+      "sha256": "1baf159aec274650a50305dab5390185aff92a65793577a88048e43ef7b2a6a2"
+    },
+    {
+      "run": 5,
+      "format": 0,
+      "sha256": "af9cb92ccf58f19bf075fbcc2ff17b1717f806cdbc590848fe549d8bc60788fa"
+    },
+    {
+      "run": 6,
+      "format": 0,
+      "sha256": "d88698d6f52d92c989791eb7f242b57b6269669f7c727e5d6024b92de5434a14"
+    },
+    {
+      "run": 7,
+      "format": 1,
+      "sha256": "80d1b0a411c4f984c38fec335a7ae31c86ef2e16429e912ddd6d78ac42930dcd"
+    },
+    {
+      "run": 8,
+      "format": 2,
+      "sha256": "66ae1dc86f023000180aacf2046a919cf50727117df088533342a0d9b0a9b80c"
+    },
+    {
+      "run": 9,
+      "format": 2,
+      "sha256": "a7ea8ec996f07f6ec47f524bdaedcde912fd5ebbf3184e4f6ebeaac6bb251998"
+    },
+    {
+      "run": 10,
+      "format": 1,
+      "sha256": "1bc8926e1749bb7b043efd7534dcbe009a4f56a53ecffe90f6ef707210fd6caf"
+    },
+    {
+      "run": 11,
+      "format": 0,
+      "sha256": "90b107f4d44a96735eb8550d0794dce989ba055c64eb26787f069c076f94d70f"
+    }
+  ],
+  "samples_per_run": 144,
+  "summary": {
+    "format0_fx0_mode0": {
+      "per_window_ticks": 1145.261,
+      "per_command_ticks": 400.005,
+      "per_command_k_group_ticks": 523.998,
+      "n16_group_zero_intercept_ticks": 7553.923,
+      "heldout_16_rel_pct_range": [
+        -0.5105,
+        4.7721
+      ]
+    },
+    "format0_fx0_mode1": {
+      "per_window_ticks": 1035.004,
+      "per_command_ticks": 619.835,
+      "per_command_k_group_ticks": 523.455,
+      "n16_group_zero_intercept_ticks": 10953.446,
+      "heldout_16_rel_pct_range": [
+        3.5929,
+        18.8263
+      ]
+    },
+    "format0_fx1_mode0": {
+      "per_window_ticks": 592.964,
+      "per_command_ticks": 561.519,
+      "per_command_k_group_ticks": 524.163,
+      "n16_group_zero_intercept_ticks": 9580.295,
+      "heldout_16_rel_pct_range": [
+        -11.8713,
+        -2.3667
+      ]
+    },
+    "format0_fx1_mode1": {
+      "per_window_ticks": 1644.649,
+      "per_command_ticks": 417.898,
+      "per_command_k_group_ticks": 528.237,
+      "n16_group_zero_intercept_ticks": 8359.832,
+      "heldout_16_rel_pct_range": [
+        7.4071,
+        39.3184
+      ]
+    },
+    "format0_fx2_mode0": {
+      "per_window_ticks": 614.341,
+      "per_command_ticks": 493.653,
+      "per_command_k_group_ticks": 569.28,
+      "n16_group_zero_intercept_ticks": 8521.043,
+      "heldout_16_rel_pct_range": [
+        -10.5503,
+        1.6818
+      ]
+    },
+    "format0_fx2_mode1": {
+      "per_window_ticks": 1564.341,
+      "per_command_ticks": 389.499,
+      "per_command_k_group_ticks": 558.438,
+      "n16_group_zero_intercept_ticks": 7775.221,
+      "heldout_16_rel_pct_range": [
+        1.3069,
+        33.8732
+      ]
+    },
+    "format1_fx0_mode0": {
+      "per_window_ticks": 932.203,
+      "per_command_ticks": -70.373,
+      "per_command_k_group_ticks": 52261.135,
+      "n16_group_zero_intercept_ticks": -193.763,
+      "heldout_16_rel_pct_range": [
+        -0.0883,
+        0.1511
+      ]
+    },
+    "format1_fx0_mode1": {
+      "per_window_ticks": 695.144,
+      "per_command_ticks": 140.021,
+      "per_command_k_group_ticks": 52275.758,
+      "n16_group_zero_intercept_ticks": 2916.846,
+      "heldout_16_rel_pct_range": [
+        0.0421,
+        0.5838
+      ]
+    },
+    "format1_fx1_mode0": {
+      "per_window_ticks": 507.725,
+      "per_command_ticks": 84.026,
+      "per_command_k_group_ticks": 51201.264,
+      "n16_group_zero_intercept_ticks": 1844.309,
+      "heldout_16_rel_pct_range": [
+        -0.2839,
+        0.0463
+      ]
+    },
+    "format1_fx1_mode1": {
+      "per_window_ticks": 1155.754,
+      "per_command_ticks": 141.338,
+      "per_command_k_group_ticks": 51193.662,
+      "n16_group_zero_intercept_ticks": 3422.907,
+      "heldout_16_rel_pct_range": [
+        0.08,
+        0.5443
+      ]
+    },
+    "format1_fx2_mode0": {
+      "per_window_ticks": 330.931,
+      "per_command_ticks": -152.759,
+      "per_command_k_group_ticks": 51936.342,
+      "n16_group_zero_intercept_ticks": -2132.601,
+      "heldout_16_rel_pct_range": [
+        -0.7332,
+        0.1102
+      ]
+    },
+    "format1_fx2_mode1": {
+      "per_window_ticks": 1385.29,
+      "per_command_ticks": -279.373,
+      "per_command_k_group_ticks": 51948.626,
+      "n16_group_zero_intercept_ticks": -3084.467,
+      "heldout_16_rel_pct_range": [
+        0.0619,
+        0.6279
+      ]
+    },
+    "format2_fx0_mode0": {
+      "per_window_ticks": 1015.884,
+      "per_command_ticks": 335.104,
+      "per_command_k_group_ticks": 41333.962,
+      "n16_group_zero_intercept_ticks": 6367.193,
+      "heldout_16_rel_pct_range": [
+        -0.0112,
+        0.0848
+      ]
+    },
+    "format2_fx0_mode1": {
+      "per_window_ticks": 802.851,
+      "per_command_ticks": 506.068,
+      "per_command_k_group_ticks": 41349.183,
+      "n16_group_zero_intercept_ticks": 8899.947,
+      "heldout_16_rel_pct_range": [
+        0.0492,
+        0.5754
+      ]
+    },
+    "format2_fx1_mode0": {
+      "per_window_ticks": 437.577,
+      "per_command_ticks": 473.601,
+      "per_command_k_group_ticks": 41335.91,
+      "n16_group_zero_intercept_ticks": 7994.682,
+      "heldout_16_rel_pct_range": [
+        -0.3282,
+        -0.0505
+      ]
+    },
+    "format2_fx1_mode1": {
+      "per_window_ticks": 1515.457,
+      "per_command_ticks": 331.954,
+      "per_command_k_group_ticks": 41347.359,
+      "n16_group_zero_intercept_ticks": 6819.851,
+      "heldout_16_rel_pct_range": [
+        0.1007,
+        0.8949
+      ]
+    },
+    "format2_fx2_mode0": {
+      "per_window_ticks": 536.449,
+      "per_command_ticks": 406.313,
+      "per_command_k_group_ticks": 41379.55,
+      "n16_group_zero_intercept_ticks": 7042.599,
+      "heldout_16_rel_pct_range": [
+        -0.268,
+        0.0199
+      ]
+    },
+    "format2_fx2_mode1": {
+      "per_window_ticks": 1351.167,
+      "per_command_ticks": 294.63,
+      "per_command_k_group_ticks": 41379.976,
+      "n16_group_zero_intercept_ticks": 6082.835,
+      "heldout_16_rel_pct_range": [
+        0.0119,
+        0.802
+      ]
+    }
+  },
+  "caveat": "32-row repeated command; the log field tiles counts commands, not physical 8-row tiles"
+}

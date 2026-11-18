@@ -36,13 +36,67 @@ Synthetic activations (not chained layer data); compressed payload DMA/decode no
 ## CONSOLE RESULTS (pass 2; 12 SC64 sessions ABBA 0,1,2,2,1,0 x2, one sc64_session per ROM, logs `/Volumes/NVM/Tensor64-Private/working/b2lec-console/abba/run{0..11}/console_f{fmt}.log`; runner `scripts/run_b2lec_codec_probe_physical.py`, analysis `benchmarks/n64/g3_codec_command_probe/analyze_console.py`)
 - Correctness: all 12 logs `DONE ok=1`; ring output CRC pairs (20 rec x 2 visits) bit-equal to Ares for Q4, lossless, Q3 (Q4==LL, Q3 own oracle). No block discarded.
 - Repeatability: slopes agree within 0.2% across the 4 runs per format.
-- Slopes, ticks per tile-group (32-row stripe = 16 tiles; slope vs groups 1/2/8, 11 for fixture 2), mode 0:
-  | fmt | slope/tile-group | intercept/stripe | note |
+- Slopes, ticks per 32-row command and K-group (at 16 repeated commands; slope vs groups 1/2/8, 11 for fixture 2), mode 0:
+  | fmt | slope/tile-group | intercept/16-command window | note |
   | Q4 | 524 (fx0/1), 564 (fx2, 11-group matrix) | 7.5-9.8k | body |
   | LL | 51,205-52,260 | ~0 | +51.2k decode over Q4 |
   | Q3 | 41,337-41,375 | ~7k | +40.8k decode over Q4 |
-- Scaling with tiles (2/4/8/16) is linear: Q4 ~528/tile-group + ~1.9k fixed; LL/Q3 decode scales per tile-group, i.e. the probe's serial RSP decode is paid every tile-group, NOT once per group and not overlapped.
-- Command/setup = Q4 intercept ~7.5-9.8k ticks per 32-row stripe (queue + DMA setup + Count poll); LL/Q3 intercept is absorbed by decode noise (cannot be separated).
+- Scaling with repeated commands (2/4/8/16) is linear: Q4 ~528/tile-group + ~1.9k fixed; LL/Q3 decode scales per tile-group, i.e. the probe's serial RSP decode is paid every tile-group, NOT once per group and not overlapped.
+- Q4 intercept ~7.5–9.8k ticks per 16-command batch (queue + DMA setup + Count poll; see scope correction below); LL/Q3 intercept is absorbed by decode noise (cannot be separated).
 - Decode: LL +51.2k, Q3 +40.8k ticks per tile-group = ~98x / ~78x the Q4 body. Tick's assumed +64 (LL) / +0..32 (Q3) per group is off by ~800x for THIS decoder (serial, RSP, not overlapped). Decoder as built cannot meet the 2 tok/s plan; needs a ~100x cheaper decode or only the raw-fallback/bit-pack path.
 - 608 vs 435 resolved: same paired body in a production-route ROM measures 524 (Q4 mode 0 and mode 1/PI-active agree within 1%, PI cost ~0 at this scope). 608 = unpaired body; 597 (polled) and 435 (IRQ standalone) are both different from 524 -> 435 is NOT reproduced by the production-route paired Q4 body; use 524 for paired body repricing until the 435 fixture is shown to count a different unit. Applied as `fast_paired_measured524` and `fast_*_measured_decode` scenarios in `analyze_path_2toks.py`; NOT applied as the global default.
 - Tick repricing (`python -m codesign.tick_e2e.analyze_path_2toks`, repo .venv; cadence ms/token): baseline 803.2; paired_body(435) 788.4; fast_paired(435) 670.4; **fast_paired_measured524 678.0** (+7.6 ms vs 435, body repriced); fast_q3_paired_decode64 631.1 (old assumption); **fast_q3_measured_decode 23,168; fast_ll_measured_decode 28,919** (serial non-overlapped decode upper bound; probe re-decodes per tile-group, so the real pipeline could be far less, but the decoder is ~100x the Tick budget per decoded unit). Decode, not body or PI, is the blocker.
+
+## Command-window scope correction (2026-11-18)
+
+The probe passes `commands` to the field named `tiles`: the timed loop
+enqueues **2/4/8/16 repeated 32-row RSP commands**, each with 1/2/8 (or 11)
+64-column groups. A 32-row command corresponds to four 8-row physical
+tiles. The previous 7.5–9.8k "per stripe" is a zero-groups intercept for
+an entire **16-command** batch, not a per-command cost. Dividing by 16 and then adding the result to
+each K-group, as the old sweep did, repeats the per-command cost once
+per group instead of once per command. CPU enqueue,
+sync/flush, and DMA all sit inside the Count window. The slope is per
+(command, K-group), not an exclusive compute timer.
+
+Replayed all 12 physical ABBA logs (1,728 samples), with exact format,
+terminal, Count-delta and geometry checks, all sample output CRCs, and
+20 × 2 ring CRCs per log
+against retained Ares. Q4/lossless Ares ring outputs also match. The
+[receipt](b2lec_command_scope_receipt.json) hashes all inputs. Fit each
+fixture/mode/run on cell medians as
+`window_ticks + commands × setup_ticks + commands × groups × group_ticks`.
+For Q4, medians across four PI-idle runs:
+
+| Fixture | Window ticks | Marginal command ticks | (Command, K-group) ticks | Aggregate 16-command intercept |
+|---|---:|---:|---:|---:|
+| 0 | 1,145 | 400 | 524 | 7,554 |
+| 1 | 593 | 562 | 524 | 9,580 |
+| 2 | 614 | 494 | 569 | 8,521 |
+
+These are regression coefficients, not isolated hardware costs. Holding out
+all 16-command cells and fitting 2/4/8 gives up to **11.87%** absolute Q4
+error PI-idle and **39.32%** with the PI-active mode (especially small
+group count). Lossless/Q3 remain orders of magnitude above the Q4 body
+in this serial probe. Negative fitted lossless intercepts are evidence
+against reading the coefficients as disjoint stage durations.
+
+**Tick action:** remove the invalid additive aggregate-setup scenarios
+from the decode sweep. Retain 524 as the explicit *probe-scope*
+sensitivity, not an in-situ calibration. For example, the `p00.q` replay
+already separately prices 128 × 1,024 B weight DMA, 16 scale DMAs and one
+activation DMA; `rsp_submit`, sums DMA and output DMA price zero only in
+the priced-only projection. Neither zero nor double-charging those
+events with the full probe-window intercept is defensible. The next
+separately admitted stamp must bind actual whole-matrix command enqueue,
+first SP DMA, first/last group, output DMA and retirement; use different
+group geometry as held-out. The existing
+[KeyDot/ValueDot stamp design](RSP_SP_DMA_NEXT_STAMP.md) supplies the
+inclusive/exclusive evidence contract, not a scaled-GEMV calibration.
+Until then do not promote a new command
+price or nominate serial entropy.
+
+```sh
+python3 -m codesign.tick_e2e.b2lec_command_scope /Volumes/NVM/Tensor64-Private/working \
+  | diff -u codesign/tick_e2e/b2lec_command_scope_receipt.json -
+```

@@ -1,8 +1,8 @@
 """b-7bk.24 step 1: price bitpack-only vs pipelined RSP decode on the measured 524 Q4 body.
 
 Run: python -m codesign.tick_e2e.b7bk24_decode_sweep  (needs simpy, jsonschema, pyyaml)
-Decode extra ticks are applied per streamed tile-group on the RSP resource; PI streaming of the
-next group overlaps through Tick's ring, so a pipelined decoder is just a small decode_extra.
+Decode extra ticks are applied per streamed (command, K-group) on the RSP resource.
+A smaller exposed price is a sensitivity on the existing replay, not a modeled pipeline.
 """
 import json
 from dataclasses import replace
@@ -10,7 +10,6 @@ from .analyze_path_2toks import (Scenario, make_context, run_scenario, PAIRED_BO
                                  LEGACY_PAIRED_BODY_TICKS)
 
 MEASURED_LL, MEASURED_Q3 = 51200, 40800   # serial decode over Q4 body, per tile-group
-STRIPE_SETUP = (7500, 9800)               # per 32-row stripe = 16 tile-groups
 Q3 = dict(attention_bits=3, shared_bits=3, expert_bits=3)
 LL = dict(traffic_factor='2/3', encoded_ring=True, resident_budget_bytes=524288, decode_scratch_bytes=8192)
 FAST = dict(pi_slope='5/6')
@@ -41,11 +40,11 @@ def main():
     rows = [run(ctx, 'raw_int4_524')]
     rows.append(run(ctx, 'raw_int4_legacy435', group_ticks=LEGACY_PAIRED_BODY_TICKS))
     ref = rows[0]['ms']
-    for s in STRIPE_SETUP:
-        rows.append(run(ctx, f'raw_int4_524_plus_stripe_setup{s}', group_ticks=PAIRED_BODY_TICKS + s // 16))
+    # The historical 7.5–9.8k intercept is per 16-command probe window;
+    # setup cannot be added to the production body without separating DMA and
+    # mapping actual command boundaries. See b2lec_command_scope.
     for frac, u in (('0', 0), ('0.5x', 262), ('1x', 524), ('2x', 1048)):
-        rows.append(run(ctx, f'bitpack_int3_unpack{frac}body', group_ticks=PAIRED_BODY_TICKS + u, **Q3))
-    rows.append(run(ctx, 'bitpack_int3_unpack1x_stripe9800', group_ticks=PAIRED_BODY_TICKS + 524 + 9800 // 16, **Q3))
+        rows.append(run(ctx, f'bitpack_int3_unpack{frac}body', decode_extra_group_ticks=u, **Q3))
     for tag, meas, base in (('ll', MEASURED_LL, LL), ('q3', MEASURED_Q3, Q3)):
         for div in (1, 3, 10, 100):
             rows.append(run(ctx, f'rsp_{tag}_decode_div{div}', decode_extra_group_ticks=meas // div, **base) |
