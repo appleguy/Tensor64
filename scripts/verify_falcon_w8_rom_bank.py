@@ -19,7 +19,9 @@ def require(condition, error):
         raise ValueError(error)
 
 
-def verify(rom, expected_sha=BANK_SHA, expected_size=BANK_BYTES):
+def dragonfs_lookup(rom, name):
+    """Resolve exact file path (NUL terminated) from the ROMPAK-mounted root."""
+    require(name.endswith(b"\0") and b"\0" not in name[:-1], "invalid DragonFS search path")
     # Match libdragon's early 16-byte-aligned TOC search; do not scan for
     # payload magic or a copy of the bank at an address the runtime won't use.
     require(rom[:4] == b"\x80\x37\x12\x40", "expected big-endian Z64")
@@ -33,9 +35,9 @@ def verify(rom, expected_sha=BANK_SHA, expected_size=BANK_BYTES):
     for i in range(count):
         start = toc + 16 + i * stride
         (offset,) = struct.unpack_from(">I", rom, start)
-        name, nul, _ = rom[start+4:start+stride].partition(b"\0")
-        require(name and nul and toc_end <= offset < len(rom), "invalid TOC entry")
-        files.append((offset, name))
+        member_name, nul, _ = rom[start+4:start+stride].partition(b"\0")
+        require(member_name and nul and toc_end <= offset < len(rom), "invalid TOC entry")
+        files.append((offset, member_name))
     require(len({offset for offset, _ in files}) == count, "aliased TOC entries")
     dfs = [offset for offset, name in files if name.endswith(b".dfs")]
     require(len(dfs) == 1, "expected exactly one ROMPAK .dfs")
@@ -53,7 +55,7 @@ def verify(rom, expected_sha=BANK_SHA, expected_size=BANK_BYTES):
     require(count > 0 and 8 + 16 * count == lookup_size and look + lookup_size <= paths < limit,
             "invalid DragonFS lookup header")
     target_hash = 0
-    for c in NAME[:-1]:
+    for c in name[:-1]:
         target_hash = (target_hash * 31 + c) & 0xFFFFFFFF
     matches = []
     previous = -1
@@ -61,12 +63,17 @@ def verify(rom, expected_sha=BANK_SHA, expected_size=BANK_BYTES):
         path_hash, field, data_rel, data_len = struct.unpack_from(">4I", rom, look + 8 + 16*i)
         require(path_hash >= previous, "unsorted DragonFS hash index")
         previous = path_hash
-        if path_hash != target_hash or field >> 20 != len(NAME):
+        if path_hash != target_hash or field >> 20 != len(name):
             continue
         start = paths + (field & 0xFFFFF)
-        require(start + len(NAME) <= limit, "truncated DragonFS path")
-        if rom[start:start+len(NAME)] == NAME:
+        require(start + len(name) <= limit, "truncated DragonFS path")
+        if rom[start:start+len(name)] == name:
             matches.append((base + data_rel, data_len))
+    return toc, base, look, matches
+
+
+def verify(rom, expected_sha=BANK_SHA, expected_size=BANK_BYTES):
+    toc, base, look, matches = dragonfs_lookup(rom, NAME)
     require(len(matches) == 1, "expected one DragonFS model_weights.bin lookup")
     start, length = matches[0]
     require(length == expected_size and base + 256 <= start and start + length <= look,

@@ -115,8 +115,8 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #define T64_FALCON_W8_RUNTIME_PROMPT 0
 #endif
 #if T64_FALCON_W8_RUNTIME_PROMPT
-#if !T64_FALCON_W8 || !T64_FALCON_SD_BANK || !T64_FALCON_SD_TEST_FS || defined(T64_NATIVE_SMOL)
-#error "runtime text control is a standalone W8 TestFS candidate"
+#if !T64_FALCON_W8 || !T64_FALCON_SD_BANK || defined(T64_NATIVE_SMOL)
+#error "runtime text control requires a standalone W8 SD-bank candidate"
 #endif
 #include "falcon_w8/runtime_prompt_pi.h"
 #endif
@@ -4059,6 +4059,45 @@ static void sd_dev_control_poll(uint32_t position)
 #define sd_dev_control_poll(position) ((void)(position))
 #endif
 
+#if T64_FALCON_W8_RUNTIME_PROMPT
+#if !T64_FALCON_SD_TEST_FS && (T64_FALCON_RING || T64_MODEL_HARDWARE_TELEMETRY || T64_SMOL_INTERACTIVE)
+#error "raw runtime prompt control requires single-user PI and noninteractive decode"
+#endif
+
+static inline __attribute__((always_inline)) uintptr_t sd_runtime_prompt_stack(void)
+{
+    uintptr_t sp;
+    __asm__ volatile ("move %0,$sp" : "=r"(sp));
+    if (get_memory_size() != 8u * 1024u * 1024u ||
+        (sp & 7u) || sp > 0x80800000u || sp < 0x807f8000u) {
+        sd_log_err("w8_runtime_prompt_stack", (uint32_t)sp);
+        return 0;
+    }
+    return sp;
+}
+
+#if !T64_FALCON_SD_TEST_FS
+static uint32_t sd_raw_prompt_ids[14];
+static fw8_prompt_pi_stats sd_raw_prompt_stats;
+static uintptr_t sd_raw_prompt_sp;
+
+/* Finish DFS lookups and cart DMAs at the boot timings. Once the raw bank
+ * has taken PI and selected fast SD timings, do not touch the cart encoder. */
+static bool sd_raw_prompt_before_card(void)
+{
+    sd_raw_prompt_sp = 0;
+    const uintptr_t sp = sd_runtime_prompt_stack();
+    if (!sp || benchmark_dfs_init() != DFS_ESUCCESS ||
+        !fw8_encode_prompt1(sd_raw_prompt_ids, &sd_raw_prompt_stats)) {
+        sd_log_err("w8_runtime_prompt_raw_boot", 0u);
+        return false;
+    }
+    sd_raw_prompt_sp = sp;
+    return true;
+}
+#endif
+#endif
+
 static bool sd_generate(sd_t *s, uint32_t prompt_index)
 {
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
@@ -4118,24 +4157,26 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
     }
 #if T64_FALCON_W8_RUNTIME_PROMPT
-    /* This TestFS-only arm qualifies exactly the four-lane bank's prompt 1.
-     * The previous TestFS read is complete; no model PI requests are in flight. */
-    uintptr_t prompt_sp;
-    __asm__ volatile ("move %0,$sp" : "=r"(prompt_sp));
-    const uintptr_t prompt_stack_end = 0x80800000u; /* Expansion Pak, KSEG0 */
-    const uintptr_t prompt_stack_floor = prompt_stack_end - 65536u; /* linked sbrk limit */
-    const uintptr_t prompt_stack_reserve = 32768u; /* remaining below this frame */
-    if (get_memory_size() != 8u * 1024u * 1024u ||
-        (prompt_sp & 7u) || prompt_sp > prompt_stack_end ||
-        prompt_sp < prompt_stack_floor + prompt_stack_reserve) {
-        sd_log_err("w8_runtime_prompt_stack", (uint32_t)prompt_sp);
-        return false;
-    }
+    const uintptr_t prompt_stack_floor = 0x807f0000u;
+#if T64_FALCON_SD_TEST_FS
+    /* TestFS bank lookup is synchronous and has already completed. */
+    uintptr_t prompt_sp = sd_runtime_prompt_stack();
     fw8_prompt_pi_stats cart_stats;
-    if (prompt_index != 1u || !fw8_runtime_prompt1(ids, P, &cart_stats)) {
+    if (!prompt_sp || prompt_index != 1u || !fw8_runtime_prompt1(ids, P, &cart_stats)) {
         sd_log_err("w8_runtime_prompt", prompt_index);
         return false;
     }
+#else
+    /* The raw SD bank supplies only the control, never the decoder input. */
+    const uintptr_t prompt_sp = sd_raw_prompt_sp;
+    const fw8_prompt_pi_stats cart_stats = sd_raw_prompt_stats;
+    if (!prompt_sp || prompt_index != 1u || P != 14u ||
+        memcmp(ids, sd_raw_prompt_ids, sizeof sd_raw_prompt_ids) != 0) {
+        sd_log_err("w8_runtime_prompt_raw_control", prompt_index);
+        return false;
+    }
+    memcpy(ids, sd_raw_prompt_ids, sizeof sd_raw_prompt_ids);
+#endif
     sd_logf("T64BENCH,W8_PROMPT_CART,index=1,ids=%" PRIu32 ",base=%08" PRIx32
             ",extent=%" PRIu32 ",init_reads=%" PRIu32 ",init_bytes=%" PRIu32
             ",encode_reads=%" PRIu32 ",encode_bytes=%" PRIu32
@@ -4427,6 +4468,9 @@ bool benchmark_falcon_decoder(void)
 #endif
         return false;
     }
+#endif
+#if T64_FALCON_W8_RUNTIME_PROMPT && !T64_FALCON_SD_TEST_FS
+    if (!sd_raw_prompt_before_card()) return false;
 #endif
     if (!sd_load(s)) {
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK

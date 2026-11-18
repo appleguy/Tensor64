@@ -1,0 +1,22 @@
+{
+  "dragonfs_offset": 434608,
+  "encoder_bytes": 1506868,
+  "encoder_pi_end": "0x101da1e4",
+  "encoder_pi_start": "0x1006a3b0",
+  "encoder_rom_offset": 435120,
+  "encoder_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+  "external_bank": {
+    "bytes": 103346176,
+    "expected_lba": [
+      10000000,
+      10201848
+    ],
+    "logical_bytes": 103345920,
+    "sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1"
+  },
+  "model_weights_dfs_entry": false,
+  "rom_bytes": 2998272,
+  "rom_sha256": "9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1",
+  "rompak_toc_offset": 6352,
+  "scope": "offline ROM/external file binding; not PI/SD, parity, or admission evidence"
+}

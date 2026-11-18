@@ -343,6 +343,17 @@ falcon_w8_runtime_prompt_testfs:
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
 		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=19 falcon_w8_runtime_prompt_testfs.z64
 
+# Offline candidate only: cart prompt encoded before raw SD takes PI.
+.PHONY: falcon_w8_runtime_prompt_raw
+falcon_w8_runtime_prompt_raw:
+	@test -n "$(FALCON_W8_CART_ENCODER)"
+	$(MAKE) BUILD_DIR=build_falcon_w8_runtime_prompt_raw ROM_TARGET=falcon_w8_runtime_prompt_raw \
+		FALCON_W8_RUNTIME_PROMPT=1 MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
+		MODEL_FALCON_SD_TEST_FS=0 MODEL_FALCON_SD_BASE_LBA=10000000 MODEL_FALCON_SD_PACK_BYTES=103345920 \
+		MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" MODEL_TOKENIZER_FILE="$(FALCON_W8_CART_ENCODER)" MODEL_HARDWARE_TELEMETRY=0 \
+		FALCON_EXTRA=-DT64_FALCON_RING=0 MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 \
+		SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=19 falcon_w8_runtime_prompt_raw.z64
+
 # Separate offline build for the matched full-prompt raw-SD profile. This
 # target does not stage a bank or admit a physical run. The fixed extents
 # match falcon_w8/bank-manifest.json and the independent SD verifier.
@@ -503,8 +514,8 @@ OBJS += $(BUILD_DIR)/falcon_w8_matrix.o
 endif
 endif
 ifeq ($(FALCON_W8_RUNTIME_PROMPT),1)
-ifneq ($(MODEL_FALCON_DECODER)$(MODEL_FALCON_W8)$(MODEL_FALCON_SD_BANK)$(MODEL_FALCON_SD_TEST_FS),1111)
-$(error runtime prompt fixture requires the W8 TestFS decoder)
+ifneq ($(MODEL_FALCON_DECODER)$(MODEL_FALCON_W8)$(MODEL_FALCON_SD_BANK),111)
+$(error runtime prompt fixture requires the W8 SD-bank decoder)
 endif
 ifeq ($(strip $(MODEL_TOKENIZER_FILE)),)
 $(error runtime prompt fixture requires the pinned cart encoder asset)

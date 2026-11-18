@@ -82,3 +82,41 @@ oracle, final SRAM and startup stack/PI observations. This proves one
 TestFS prompt for this exact emulator image, not raw SD, broad prompt
 coverage, physical parity, or 750 ms/token. It does not release lane 957
 or authorize accessing the console that is showing an assertion.
+
+## Separate raw-SD runtime-prompt candidate — offline only
+
+Use the libdragon environment in [RUN.md](RUN.md) and build from a clean
+output directory:
+
+```sh
+make -C benchmarks/n64 -j4 falcon_w8_runtime_prompt_raw \
+  FALCON_W8_CART_ENCODER=/absolute/path/to/falcon-encoder.bin \
+  FALCON_W8_BANK=/absolute/path/to/falcon-w8.bank
+python3 -m scripts.verify_falcon_w8_raw_prompt_rom /path/to/candidate.z64 \
+  /path/to/falcon-w8.bank \
+  --rom-sha256 9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1
+```
+
+The [offline receipt](runtime_prompt_raw_offline_receipt.json) binds the
+2,998,272-byte ROM, the 1,506,868-byte encoder at PI
+`[0x1006a3b0,0x101da1e4)`, and the separate padded W8 bank file.
+There is no DragonFS weights entry. The linked entry point checks the
+8 MiB stack window and minimum reserve, initializes DragonFS, and
+synchronously encodes before entering `sd_load`. The disassembly
+places the encoder call before raw cart initialization and its SD
+read. After raw startup, the bank's pinned prompt index 1 is only a
+control: any ID count or order mismatch stops generation; on match,
+the decoder feeds the fresh 14 IDs into prefill. No tokenization after
+raw startup is supported by this candidate.
+
+The ELF, disassembly and build log are retained in the private Falcon
+results under `runtime-prompt-raw-offline.PRWI9z/`. No emulator or
+console ran this image. Before any physical evaluation, resolve the
+current assertion, use exclusive SC64 admission, and get a separate
+successful physical `falcon_sd_verify` receipt for the exact padded
+LBA interval `[10000000,10201848)` and SHA-256 in the offline receipt.
+The raw candidate would then need its own successful terminal and
+`W8_PROMPT_CART` SRAM records, FRESH IDs and 32 IDs/32 logits CRCs
+matching the cap-19 C oracle, and PI/cache and timing evidence. The
+guarded TestFS verifier is pinned to a different image and cannot
+certify this one. Lane 957 and the earlier images stay held.

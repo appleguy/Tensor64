@@ -1,4 +1,4 @@
-/* TestFS prompt-1 qualification. No second PI user may run at this call site. */
+/* Prompt-1 qualification. No second PI user may run at this call site. */
 #include <libdragon.h>
 #include <string.h>
 #include "runtime_prompt_pi.h"
@@ -47,14 +47,13 @@ static int fetch(void *opaque, uint32_t off, void *dest, size_t n) {
     return 1;
 }
 
-bool fw8_runtime_prompt1(uint32_t *ids, unsigned count, fw8_prompt_pi_stats *stats) {
+bool fw8_encode_prompt1(uint32_t ids[14], fw8_prompt_pi_stats *stats) {
     static const uint8_t prompt[] =
         "\n<|im_start|>user\nWhat is gravity?<|im_end|>\n<|im_start|>assistant\n";
-    uint32_t fresh[14];
     unsigned obtained = 0;
     uint32_t alias = dfs_rom_addr("model_tokenizer.bin");
     uint32_t base = alias & 0x1fffffffu;
-    if (count != 14 || !ids || !stats || !alias || (base & 1u) || !in_rom(base, ASSET_BYTES) ||
+    if (!ids || !stats || !alias || (base & 1u) || !in_rom(base, ASSET_BYTES) ||
             dfs_rom_size("model_tokenizer.bin") != ASSET_BYTES)
         return false;
     calls = pi_bytes = 0;
@@ -65,12 +64,19 @@ bool fw8_runtime_prompt1(uint32_t *ids, unsigned count, fw8_prompt_pi_stats *sta
         return false;
     }
     const uint32_t init_calls = calls, init_bytes = pi_bytes;
-    int rc = fw8_text_encode(&encoder, prompt, sizeof prompt - 1u, fresh, count, &obtained);
+    int rc = fw8_text_encode(&encoder, prompt, sizeof prompt - 1u, ids, 14u, &obtained);
     encoder.opaque = NULL;
-    if (rc != 0 || obtained != count || memcmp(ids, fresh, sizeof fresh) != 0)
-        return false;
-    memcpy(ids, fresh, sizeof fresh);
+    if (rc != 0 || obtained != 14u) return false;
     *stats = (fw8_prompt_pi_stats){base, ASSET_BYTES, init_calls, init_bytes,
                                   calls - init_calls, pi_bytes - init_bytes};
+    return true;
+}
+
+bool fw8_runtime_prompt1(uint32_t *ids, unsigned count, fw8_prompt_pi_stats *stats) {
+    uint32_t fresh[14];
+    if (count != 14u || !ids || !fw8_encode_prompt1(fresh, stats) ||
+        memcmp(ids, fresh, sizeof fresh) != 0)
+        return false;
+    memcpy(ids, fresh, sizeof fresh);
     return true;
 }
