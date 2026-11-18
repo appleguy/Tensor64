@@ -99,3 +99,34 @@ than training a purported full-coverage REST arm. This analysis does not
 read model logits, establish clean-record SFT masks, or choose a trained
 vocabulary winner. Full counts and pins are in
 `experiments/g2b_sft_design/posttrain/lfm3_answer_boundaries_receipt.json`.
+
+## Actual archived SFT records and projected cache
+
+Loaded the two retained projected caches with the training module's actual
+document mask and packer. Both 4K and 8K use the same 175 records, in which
+all literal prompts and think bytes agree with the native source. Only
+58/175 answers preserve the native answer bytes (53/127 EOS, 5/48 capped);
+the archival builder cleans answers. Even records with matching literal
+bytes do not prove identical prompt framing, native context, or
+autoregressive event semantics. All 175 records also carry the historical
+`nemotron_teacher` label despite the joined LFM3 source. The builder now
+accepts explicit `--teacher-family lfm3` and records the teacher tokenizer
+hash; the historical default remains for existing Nemotron callers. The
+archived artifacts were not rewritten. Rebuild and repin both records and
+projected cache together before selecting on the corrected family.
+
+| Vocab | EOS answer rows with KD / supervised | Capped answer rows with KD / supervised | Think rows with KD | EOS rows with KD / supervised |
+|---|---:|---:|---:|---:|
+| 4K | 21,456 / 22,646 | 25,918 / 27,538 | 5,906 | 49 / 127 |
+| 8K | 18,760 / 19,854 | 22,974 / 24,440 | 5,311 | 49 / 127 |
+
+No KD lands on masked labels, the think delimiters, or the capped final
+label. All 53,329/47,094 projected rows preserved absolute target position
+and candidates through the trainer packer at window widths 128 and 512 on
+archive order. Think text and delimiters still receive CE, so this is not
+an answer-only experiment; capped final EOS is ignored as a target, not a
+claim about what separators a later packed context observes. The higher
+projected coverage is heuristic, not in tension with lower strict-start
+coverage. Label existing training as **conditional first-piece/projected
+sparse CE**, not exact or REST-preserving KD. Two aggregate payload-pin
+receipts sit beside `audit_lfm3_sft_cache.py`.

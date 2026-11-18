@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Post-training inputs for sft_open.py from the Nemotron teacher job (t-train): SFT records + token-level KD cache.
+"""Post-training inputs for sft_open.py from native teacher span jobs (t-train): SFT records + token-level KD cache.
 
 Records (one file, so the pair-aware hold-out covers both): every admitted chat-supply record, plus a teacher-written
-record `nemo:<id>` for the same prompt (sequence-level KD = CE on teacher text), pair_id = the prompt id. The tokenizer and sequence length are selectable for D640 8K.
+record `nemo:<id>` (default) or `lfm3:<id>` for the same prompt (sequence-level KD = CE on teacher text), pair_id = the prompt id. The tokenizer and sequence length are selectable for D640 8K.
 Teacher answers: finish=eos, no <think>, markdown emphasis/headings stripped (`**`, `__`, line-leading `#`), and the
 records are tokenized for the configured student sequence and may be packed across windows (templates.chat never truncates).
 
@@ -25,6 +25,7 @@ from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder
 
 SEQ = 256
 DIAG = []
+TEACHER_PROVENANCE = {'nemotron': ('nemo', 'nemotron_teacher'), 'lfm3': ('lfm3', 'lfm3_teacher')}
 EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>', '<|role_end|>'}  # last: Ling-3.0 end-of-turn
 THINK_CLOSE = b'</think>'
 MIN_THINK, MAX_THINK = 5, 40  # student tokens kept either side of THINK_START/THINK_END
@@ -58,6 +59,8 @@ def main():
     ap.add_argument('--teacher', type=Path, required=True); ap.add_argument('--supply', type=Path)
     ap.add_argument('--tokenizer', type=Path, required=True); ap.add_argument('--teacher-tokenizer', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--teacher-family', choices=TEACHER_PROVENANCE, default='nemotron',
+                    help='set lfm3 explicitly for LFM3 spans; default preserves historic Nemotron record IDs')
     ap.add_argument('--limit', type=int, default=0, help='first N teacher prompts (and only their supply pairs); 0 = all')
     ap.add_argument('--cleaned', action='store_true', help="tok-sonnet's cleaned set: its `answer` is final (cut/plain text); "
                     'truncated rows kept, KD only where our own clean decode of `ids` equals that answer')
@@ -70,6 +73,7 @@ def main():
                     'teacher boundary get the teacher distribution at the containing teacher token, conditioned on the consumed '
                     'byte prefix and renormalised; exact-boundary rows are kept unchanged')
     a = ap.parse_args()
+    prefix, source_family = TEACHER_PROVENANCE[a.teacher_family]
     stok = load_tokenizer(a.tokenizer)
     tj = json.loads(a.teacher_tokenizer.read_text())
     tvocab = {i: s for s, i in tj['model']['vocab'].items()}
@@ -332,8 +336,8 @@ def main():
                     kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, tok_bytes(all_ids[a_idx + 1:]),
                                         answer_y, len(all_ids) - 1, boundary=eos))
             prompts.append(r['id'])
-            rid = 'nemo:' + r['id']
-            rec_out.write(json.dumps({'record_id': rid, 'pair_id': r['id'], 'source_family': 'nemotron_teacher',
+            rid = prefix + ':' + r['id']
+            rec_out.write(json.dumps({'record_id': rid, 'pair_id': r['id'], 'source_family': source_family,
                                       'accepted_for_training': True, 'completion_finished': bool(eos), 'turns': turns}, ensure_ascii=False) + '\n')
             st['t_kept'] += 1
             st['t_think_kept'] += bool(think_text)
@@ -357,6 +361,8 @@ def main():
     st['kd_aligned_frac'] = round(st['kd_pos'] / max(1, st['kd_teacher_pos']), 4)
     info = {'teacher': str(a.teacher), 'supply': str(a.supply) if a.supply else None, 'limit': a.limit,
             'seq_len': a.seq_len, 'kd_keep': a.keep, 'student_vocab_size': stok.get_vocab_size(),
+            'teacher_family': a.teacher_family, 'teacher_record_prefix': prefix,
+            'teacher_tokenizer_sha256': hashlib.sha256(a.teacher_tokenizer.read_bytes()).hexdigest(),
             'student_tokenizer_sha256': hashlib.sha256(a.tokenizer.read_bytes()).hexdigest(),
             'think_span_lengths': sorted(think_lengths), **st}
     (a.out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')

@@ -1,0 +1,48 @@
+{
+  "archived_order_pack": {
+    "128": {
+      "projected_rows_preserved": 53329,
+      "windows": 506
+    },
+    "512": {
+      "projected_rows_preserved": 53329,
+      "windows": 127
+    }
+  },
+  "cohorts": {
+    "eos": {
+      "answer_native_bytes_equal": 53,
+      "documents": 127,
+      "eos_candidate_terminal": 49,
+      "projected_answer": 21456,
+      "projected_terminal": 49,
+      "projected_think": 4370,
+      "prompt_text_equal": 127,
+      "source_label_nemotron": 127,
+      "supervised_answer": 22646,
+      "supervised_delimiters": 254,
+      "supervised_terminal": 127,
+      "supervised_think": 4370,
+      "think_native_bytes_equal": 127
+    },
+    "limit": {
+      "answer_native_bytes_equal": 5,
+      "documents": 48,
+      "projected_answer": 25918,
+      "projected_think": 1536,
+      "prompt_text_equal": 48,
+      "source_label_nemotron": 48,
+      "supervised_answer": 27538,
+      "supervised_delimiters": 96,
+      "supervised_think": 1536,
+      "think_native_bytes_equal": 48
+    }
+  },
+  "hashes": {
+    "projected": "96f154c97fb7761a5b07667158b384f6e380e300e8d6bf18638278709874d7c2",
+    "raw": "9f31c07c83b478d3bfc6c077622b5b914e08f3847906c7cff0a9dd243de5eaf9",
+    "records": "3f06830e3aec34328ac636d262366eea18141e314ed25ecf88b87473ad293053",
+    "student": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+    "teacher": "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701"
+  }
+}
