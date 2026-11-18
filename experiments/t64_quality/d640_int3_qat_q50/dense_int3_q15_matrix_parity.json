@@ -1,0 +1,717 @@
+{
+  "architecture_sha256": "315ec5b67d99d98d2f25f4c19b49f1ddad15d64aab5cedce488774a0ce3b20bf",
+  "census_sha256": "06923dc72b4984d72eaec316fa5693d0febeec7bdefdbdea1c53bcfadee977ed",
+  "checkpoint_sha256": "5dab9ac97e3e1ac971667815d22500a98f8316299686c928fb4b92bfdd60d434",
+  "evidence_class": "REAL_CHECKPOINT_MATRIX_C_PARITY_ONLY",
+  "int4_reference_export_manifest_sha256": "efa305cd9d01b87259a5ec313d526710d33a918da705b8dcd02edda06479cd4e",
+  "matrices": [
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "00.bin",
+      "gemv_f32_sha256": "b0b27e193fb2dd08c21876651eefcc5ff1cb05eb527d6a7e999fbbeeea275265",
+      "gemv_q6_sha256": "d0ed033d1825cecb4045ed219e13a0c756201591a12e7a4c2319b381d205d75b",
+      "name": "blocks.0.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "47805e48f4dab44910e3fe0bf1b16a00b3b65b580e1b7a09baa963e8f1e1c0d8",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "01.bin",
+      "gemv_f32_sha256": "4c6c0e607877656739c98eeca182f330fb4cd67b7504f6c040101c7f123d0957",
+      "gemv_q6_sha256": "cb0c2d8c308c89a50698a828ce5d22f1662415d37b4b6fbb0a253697ba30caeb",
+      "name": "blocks.0.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "e369b969de1cc9962004bbc65eee4b4f64eb2335ced063b65f3503db4a5c1a56",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "02.bin",
+      "gemv_f32_sha256": "71249be5527fb693a4d25fb4584d7f54f1de4b1c8e0e00a9646f6b6a1f9475d8",
+      "gemv_q6_sha256": "01b743dae4df6c63e538bcefbc41715f6e936c729cd67ac9aa12ab7acbc0c965",
+      "name": "blocks.0.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "e21739e14dba621687ee34deeed48992978d219d01408bb05e09f6d3be84bb19",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "03.bin",
+      "gemv_f32_sha256": "840b7fc0b4957faeea1de91976624bca9060b8350e4d2dd148940f8f56dd8e68",
+      "gemv_q6_sha256": "31aa84e3250f4837b3523f6185125cf3160e40c3e24b654e32f60ea975c8b285",
+      "name": "blocks.0.shared_ffn.down_proj.weight",
+      "scales_checked": 720,
+      "sha256": "8d1ce18d31400ecf96ed1896e13825314c0f53e70ec3a42f21d8ce18b21f1a57",
+      "shape": [
+        640,
+        576
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "04.bin",
+      "gemv_f32_sha256": "f37858157ae70e91e5318a4b8ee495b7df5d09b88d80dff888556944246453d5",
+      "gemv_q6_sha256": "2926d3426206c0c21d13c6affc5c950fa8144600c613eced2605e17a4f009bda",
+      "name": "blocks.0.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "67f371d8e5b24a7ba37210dd25c55972d5d376409644904bd90cf1c968d2b1d9",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "05.bin",
+      "gemv_f32_sha256": "5515d7200948e9fad3df557c35e5b903d58dad97a6e2c450306259acf3482eac",
+      "gemv_q6_sha256": "c563e0b3e8e020d9271c70089632541716981398079fb05ac5ae12f9c17a3557",
+      "name": "blocks.0.shared_ffn.up_proj.weight",
+      "scales_checked": 720,
+      "sha256": "cd9de112c08ee239516b273abdbe4b09dda3a5c90bbbc1d160ca579c800908a7",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "06.bin",
+      "gemv_f32_sha256": "a81bb28701eb89509cc75223d265180738024e66d0fd224a2793a034095339cd",
+      "gemv_q6_sha256": "ec641db200b9595accee09fed4b28231f368ab2a9fb16a17ac48a6f740461fe1",
+      "name": "blocks.1.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "c54119a0678efa5e943989e147d7a005bbf88b1183c95edb31bcca90267f38fd",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "07.bin",
+      "gemv_f32_sha256": "667dd2c17e3f2e670d66d6eb4e4a5fa1579ef95ea31300be4670372573563d48",
+      "gemv_q6_sha256": "c5d380fcb2a09a896f8b37672e0e3207168e6033db34db35e29edca73766606f",
+      "name": "blocks.1.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "812c3cca0b59d20ee60ead23fe94809e1c84000af1d3d3f41dfe02bb881e1fcf",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "08.bin",
+      "gemv_f32_sha256": "40dfe76e5d7859c3b1ed042e17b2f372d13e9374e41e113f7c8088fa5559a139",
+      "gemv_q6_sha256": "61540b833b6292a10005b86c4b4a86fcc184e46b5eaed99800ed3b47dfe497bc",
+      "name": "blocks.1.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "110e2fbff910b73b66fe60289c776c7a854add690693d61ce2c42f20fac37d60",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "09.bin",
+      "gemv_f32_sha256": "4a15d9a6c0c985e5e923d3c2aaa4e52ccb7a89cf27f230e3f2438d300b246f36",
+      "gemv_q6_sha256": "ff981067a022277786ec6b0be3d3aede09d44fec8488f14e06f801340406d70f",
+      "name": "blocks.1.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "dac4d39c3b4309f1b3f45bb46289ab7a93d2cd65ac1ef198fa8b403e617ec432",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "10.bin",
+      "gemv_f32_sha256": "fc82d073506a8c6f0ed52ede35d14468465d8590e668c3eeba5ed84d526500fe",
+      "gemv_q6_sha256": "0803c3b992b738b5871737c6c391856e471bc5f3e9eceee2b6307be47f010f03",
+      "name": "blocks.1.shared_ffn.down_proj.weight",
+      "scales_checked": 720,
+      "sha256": "8acf2a34a384f2f1902ea5cb0a3fd8f48b6dc66e948b74968c42d04685ca86d5",
+      "shape": [
+        640,
+        576
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "11.bin",
+      "gemv_f32_sha256": "d114806950af94d1d6e9ac596285a4f9906fe59a1fd4dd7de46e7da646e2e698",
+      "gemv_q6_sha256": "c0b6341d6c949d2310dd91a94ea8e25467a411f0b13d3a45e5205cd3c34cffe8",
+      "name": "blocks.1.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "4cccf2bd027879309c751a4a4ab7c7837ea5a74e3a1b76234ccd1836b60c0355",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "12.bin",
+      "gemv_f32_sha256": "9b31c59e3e49f2d521dad89e7da4b0366e9a2f7a711d3b3557dadf7c4b77e635",
+      "gemv_q6_sha256": "ecfc72a0343a612344f889e0ddb63962b4638005e866190f5c3341548a741929",
+      "name": "blocks.1.shared_ffn.up_proj.weight",
+      "scales_checked": 720,
+      "sha256": "8e97ce406c798d86bb6ec06f1e2943779515b5720ad77fbda8386e06fe30f486",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "13.bin",
+      "gemv_f32_sha256": "ae6f756f4348880d26bcb138fe1bcfc120cd903079c0a8cdecd3c8603c0d7c3a",
+      "gemv_q6_sha256": "5ba8cfc756f191e132155f6406f2537187aa1256d92e16505d6d6785ac5ad2c0",
+      "name": "blocks.2.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "8eec0e891d5a40483a8b8e3182f7a18628bb9d2e5c11fe687a8dd9e9a25f58f2",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "14.bin",
+      "gemv_f32_sha256": "624e97ba5f24b33efa5361252d4277a434e2b3308a83c82ec1774844dce30f79",
+      "gemv_q6_sha256": "80e0c0b14f50705d3fbdd1eacb4149cf2d1f4305914c9e0f26dd7eeb69ce475d",
+      "name": "blocks.2.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "ad14b5762ed42775825485b066db8a9dd4cc4ea560d8ff4e3957394a0d256f92",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "15.bin",
+      "gemv_f32_sha256": "f02d5d2df54aafe30ddadce3f47b7651343372f3fb1073957cdf9b5fa90ddbcb",
+      "gemv_q6_sha256": "b07cab44601e87eaa1c52f0895b1d87937896cf4bd431d18b342d88094b63e46",
+      "name": "blocks.2.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "7e7a76fe3478cdb717d0afe596f4eaf963701607c58a018d3558b7ac8218a0ef",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "16.bin",
+      "gemv_f32_sha256": "4fad4b10cbc47e9cb46c297ab89f7ff72ca9aeedfaabd5ee5df3c1a8035a8c72",
+      "gemv_q6_sha256": "37f27f4cd3c68156348dde282038d27cbcb860d6c5da152de287672ed4cafb50",
+      "name": "blocks.3.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "96e52f0f77ea14505c6afc03fea760ffd330e710cc45667a6273d516b3eb3816",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "17.bin",
+      "gemv_f32_sha256": "52e45eca0c829284b86fbefa054ad1f2f4add4bdb93c151b5fe9b8d4296416da",
+      "gemv_q6_sha256": "16149e7348eb0cad32efd27f96871ddcb93aca25c4ba6a7e7eea3b55e44c49b0",
+      "name": "blocks.3.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "9416983bfcd4349b7a8de465c8176db9ac90a68bc776de6498118baa8f02410f",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "18.bin",
+      "gemv_f32_sha256": "8b00fc65ef7214c9c1656c06068bc454a489992321d27037f0216c50e1e3e2b5",
+      "gemv_q6_sha256": "515f0480f893af8f2e051b63b37a60ed88bc35f74d9892bb28d0a3be34c562ab",
+      "name": "blocks.3.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "350b48bfcb9ee802abdbc9d8fa6b3c6a5c7b7092df060ba6d52a0b094e38e17b",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "19.bin",
+      "gemv_f32_sha256": "430639e09f3fc05a4dd8d9e2302f521ac5539913438cdd3755cf0b5cf755e257",
+      "gemv_q6_sha256": "b1eba72a3c9a58d284aec230f5f808f5400eb2f41303b2c1aa5eb34153799125",
+      "name": "blocks.3.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "9c037e5c8e55bc5f53e57a86857286f81dec9a8e4428ae6fc09d98edcbe94a6f",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "20.bin",
+      "gemv_f32_sha256": "dd201b02c6044dc113b4f595860daae899734265b5e5615a476b746d8c4914b3",
+      "gemv_q6_sha256": "af345d64ff942fcf6025ad4a1f1561e2fbdf6e66572d01e8a07961bdfa47f218",
+      "name": "blocks.4.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "dd4fd4e9cce1652ea982b6184a0f18a3f983164430b561abfdb56cffa2851f0b",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "21.bin",
+      "gemv_f32_sha256": "743047224db80d428d897ecbe434f3fecf593e5b032ef6837f31a894c05310f5",
+      "gemv_q6_sha256": "4666a0dea9bdcf85553714329f2ff38b3edf4228d975a43f79a3780ec48c5894",
+      "name": "blocks.4.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "b6e21fc315a88330ce783d3881a8e9a3b9c262e622ec6abc8f8891edadffd021",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "22.bin",
+      "gemv_f32_sha256": "e47d00d68efbd037b5a26289969f7f54d6748bb5f4cb236753eaf284c9c4b764",
+      "gemv_q6_sha256": "d59d42f1f85864efd9225e379c3447d628606aefa7486c89604733bec470d190",
+      "name": "blocks.4.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "e95903e93eb000e761ca19de1d1d30950ad5fba7d793ac77a805e74cc85ea511",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "23.bin",
+      "gemv_f32_sha256": "5a930419c96dbc21f1fa8fb1e5116063dc2c3b709a07262e5b269655fec0e24f",
+      "gemv_q6_sha256": "0b636f86a85e0c7e9b0e0f4cf81908618162c9263397fe594e5c44887c431020",
+      "name": "blocks.4.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "f76952f3f9b17a5560bfcbd29c9044e18fa7a0167fbbbe73c5f4eb8fea7708d7",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "24.bin",
+      "gemv_f32_sha256": "54067b8ff648f887a86cc262d8a0132cef8eb48840a80badf5694dff9be7bd55",
+      "gemv_q6_sha256": "d8ee0dcf40bd93e899c2252662e31ddf144693220ca961b43224a515af24cd2a",
+      "name": "blocks.4.shared_ffn.down_proj.weight",
+      "scales_checked": 720,
+      "sha256": "0b079fb73c93c6c68281037784a49a009da665701a6dc86bc20356c3b593506f",
+      "shape": [
+        640,
+        576
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "25.bin",
+      "gemv_f32_sha256": "4a873818b7c31c46112df8a85c8da2636ce787526a28766e7ae34b7dccf19e28",
+      "gemv_q6_sha256": "880756986ac5dd26818eccdc7ceb0ce01a22ea149893f39e1b0cc5dfe53a1df9",
+      "name": "blocks.4.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "e8948cc1c8ab197a88332c1c7b223b2d246adb21c9c7b66fcaff9393e9944941",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "26.bin",
+      "gemv_f32_sha256": "38a6dac49be5568d1cd598b21d557351375e953eeca39439ef71e7c70e9752c1",
+      "gemv_q6_sha256": "9c30958b1478becd5025a65b39bdbc5b66c1991b02536b569bd1eaa8437c5070",
+      "name": "blocks.4.shared_ffn.up_proj.weight",
+      "scales_checked": 720,
+      "sha256": "2706ec8ab198396eb31aef19e32ac05d346582bc739631480c112e43ec07d9c7",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "27.bin",
+      "gemv_f32_sha256": "713401df3f36046722fd65dc18f213558d4ea7650593520e8d1bc81f66ab6c32",
+      "gemv_q6_sha256": "4691e362e2314c887e53a0b15d9c1d4cb9b3ecee3ebca30a4b9089e7904537cb",
+      "name": "blocks.5.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "707facb29e21eeec8de4309a55071b1732b87b26004f9d0fc3fd07b3a369da25",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "28.bin",
+      "gemv_f32_sha256": "87e3f83c62615302a1fa16de7e05e43528b82967b1069a111550d40f420c1206",
+      "gemv_q6_sha256": "baeea70f8e7b9bd0f910a75c0568ada4beb861abec3a17d4bf4ff3a3f91bd5ce",
+      "name": "blocks.5.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "1415a44f30c388e5e5db15b9e35de08f0c890cd0549bd4accedd71af5c94f083",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "29.bin",
+      "gemv_f32_sha256": "2c088f04695cb796d76c50f28e448ba1bb74c29c7959b897e4bd9a68c563ae3c",
+      "gemv_q6_sha256": "ae34c3da75bed746b5e4f44306952e054371bc04cd3b0a8842a438dfe6e69246",
+      "name": "blocks.5.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "a47e20771fc07ee8780c60c6aef9da7932275186f1a60f1b81aaa593105c7dcf",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "30.bin",
+      "gemv_f32_sha256": "97b59ee63081bb9c0acb55410101a9e85c13889a3043fb18ad512f5d14e31558",
+      "gemv_q6_sha256": "8853247a69ed67abc8f8ff1ce2884e30aa5858ae7462cabc81de53310ff85ee6",
+      "name": "blocks.5.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "5cbacaf1d5c9c25eb525e307d1b6cd5e89c3d1faee893a879717c9c3c6c2c8f3",
+      "shape": [
+        576,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "31.bin",
+      "gemv_f32_sha256": "34da10a0d532639e766deea7fd88d70890552db922e422614aff58fd8c6fd607",
+      "gemv_q6_sha256": "3f0dbecc7c9e0f5a72b1e4beb0b363ab24d89eeaedbc8ec02ae8ae1f24491ed9",
+      "name": "blocks.6.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "750b28271f155832827bc13087ed439c5abe79fc32423154c7a763d1834808da",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "32.bin",
+      "gemv_f32_sha256": "6b7109d906753cc84714a92923cf960afa44a31c9b38812be2213178251a6ed7",
+      "gemv_q6_sha256": "8ffb91dc1c27f85f2d7b01db1e6e4a5e6e7bb3c3412b2c58eb48bfea010917e7",
+      "name": "blocks.6.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "c8524efc8dad787b348b24a592e6850f98e0ceebbcf97da0a49efea6ad3d27c8",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "33.bin",
+      "gemv_f32_sha256": "172620190ae9df7ebd4626c8ccd81f229a9d88d129c35dc2c49b1f668bc3b04f",
+      "gemv_q6_sha256": "3f7fc99802efe830fe818e13a422bace80ad86741e0f5155b0f3fc86db3af0ce",
+      "name": "blocks.6.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "2bb40e0530f147f728cd489a8cc560f5f642c36f43a8c4eea9d0aea807100b8d",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "34.bin",
+      "gemv_f32_sha256": "a0c22dea019e2c65d73b2afeae978b5e3d8aa1b0a0977bf4566b326ba6865a0d",
+      "gemv_q6_sha256": "0782b659b33da0bb35e877ff8628702a92bf5b87248a2b535b5cd17c8374d5fd",
+      "name": "blocks.7.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "e40a4a9aab9659b394b31d720cf9682f70bb57fd4069d08c872c1103a2f9b193",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "35.bin",
+      "gemv_f32_sha256": "7d5eefebcc8a7b661bbf2e73a2ded3c708b07d58223494407f5d52ce12be283e",
+      "gemv_q6_sha256": "836faca36b6e089ae0ca2ac7ade421c90c204b1d23fd3018d750d9689e318afe",
+      "name": "blocks.7.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "8f91b7a4c490c5ebadc69c207fa29097a33b5e4d8aa0222c7e9051e13b2470d2",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "36.bin",
+      "gemv_f32_sha256": "01373644d8661264762c26ef2362876ac56702fea13bda0de5e34e79b7ecf42d",
+      "gemv_q6_sha256": "e3307786aa4e81942e933d6a20e05924bac41e658cae427d1ffbafc42a5a41ac",
+      "name": "blocks.7.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "630967ab2875ce0ea9047cbe058806cf40809604d1e4c43d8cb0933ae1650586",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "37.bin",
+      "gemv_f32_sha256": "08211f3f8c9338bdc5406582be42e091dbde13fdfed670739cb0bdfd63ecb083",
+      "gemv_q6_sha256": "4018f1af9a0e16b9eb112925bf474691dc409a4a7b99e09fe633cfdf31b122f9",
+      "name": "blocks.8.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "0342adcbfe7cd8ced472c383343877c868cfeee04f5e07ca2a203d169f20b682",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "38.bin",
+      "gemv_f32_sha256": "4ebf0bbf585a134e3fd924acfe0a55fec4b56b64fb453e8e8cd4b5001dd48876",
+      "gemv_q6_sha256": "58fa5b6ed2c9230711e8921019f28b4895866d2c48e807bd8735dcdf9b547194",
+      "name": "blocks.8.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "39a01ebb46b30f27f405431889203dcfb1b898d5170f8f8b2395ce5e53b0bc5c",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "39.bin",
+      "gemv_f32_sha256": "e4bf201fec8fa249bf1543fa47d972ad1a6c283340981e05c46b1207a0c8fc03",
+      "gemv_q6_sha256": "baa90cf53750246ba465ee29629b1a02f207bf9f5e07d2d90947309b7ad14a64",
+      "name": "blocks.8.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "02d9aca0689a2a76faa3b22f7532e9f346e045025fdfdb6d7e8840220669e14e",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "40.bin",
+      "gemv_f32_sha256": "518c9eea8fcb9c292a25d7ad6aed45783e75a896366cd9e09b8870650753f836",
+      "gemv_q6_sha256": "28a3ee0bbc1cac9c125ae68746844c40cf2e8d49b89fb98672b10940aabda023",
+      "name": "blocks.8.shared_ffn.down_proj.weight",
+      "scales_checked": 720,
+      "sha256": "afb92a53fee1af33e04665de72cfed89df0af79c04fe0a448e2c5f3881112699",
+      "shape": [
+        640,
+        576
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "41.bin",
+      "gemv_f32_sha256": "cc18c2b1a4eadb6e4f3ad30c4bd04d122ba8d1aaeb1ce7c884ab8344b491b407",
+      "gemv_q6_sha256": "3b85fb296e61f41c4613a272df1c6b2bf02c8973fd78616289f94e522330e51a",
+      "name": "blocks.9.attn.k_proj.weight",
+      "scales_checked": 160,
+      "sha256": "181604b97ffdce09f7085226c89934a7514698c9275cc2c9a52d943a1825a029",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "42.bin",
+      "gemv_f32_sha256": "a1bcd5ac70ba3721163e818f27553a2340d6c593edd4a52598409c49769ad490",
+      "gemv_q6_sha256": "02ab223eee3becd1a66c2457ea9a50fa4b83a87675d6dda6adc956f097204bc4",
+      "name": "blocks.9.attn.o_proj.weight",
+      "scales_checked": 640,
+      "sha256": "939efe47a16d62c5b1b5b9a5e279c125e9177d7e98b32d9358478986f5a7b33a",
+      "shape": [
+        640,
+        512
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2048,
+      "bytes": 124160,
+      "codes_checked": 327680,
+      "file": "43.bin",
+      "gemv_f32_sha256": "5f3dc22ac95fa35f5605002c648e4e0fdf8078de17c55e397e6fc641eadb9695",
+      "gemv_q6_sha256": "70c809399219b235811c9a115b6af0f03d765c249325fba3865dda52cbb0658e",
+      "name": "blocks.9.attn.q_proj.weight",
+      "scales_checked": 640,
+      "sha256": "a756f9c5baa8da262507f15823c5b1c20b222784a34a61bef121d9e2f1e8d43f",
+      "shape": [
+        512,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 512,
+      "bytes": 31040,
+      "codes_checked": 81920,
+      "file": "44.bin",
+      "gemv_f32_sha256": "818685164976a23fcc0bb3c0b18de0d5bd2ae32a717e03cf50f88b2a87e2c286",
+      "gemv_q6_sha256": "686354bf7aae4711a40aef4316a34e1875b1e5b7f6ce7436856bae944a38822a",
+      "name": "blocks.9.attn.v_proj.weight",
+      "scales_checked": 160,
+      "sha256": "66ec6daada89fee81098d80adec39f59614b28081bcf5488bc71eaa68875c041",
+      "shape": [
+        128,
+        640
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2560,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "45.bin",
+      "gemv_f32_sha256": "68ba7a6c466d53de461ef84830e5ac1a64387078a32a89b737281949fe344a5f",
+      "gemv_q6_sha256": "1f61beb499dc9ab68b17fb6450e41176f9055e8e63571caf6db0234c67ea91a5",
+      "name": "blocks.9.shared_ffn.down_proj.weight",
+      "scales_checked": 720,
+      "sha256": "c79f47749a177dfd9735e294b484be06ffc6969f398a9d8de9590c0768f5e002",
+      "shape": [
+        640,
+        576
+      ]
+    },
+    {
+      "bitwise_f32_outputs": 2304,
+      "bytes": 139680,
+      "codes_checked": 368640,
+      "file": "46.bin",
+      "gemv_f32_sha256": "8d31ba19c9ce76ed40db115444358bdcc73fe7f5aa0cd434a85452d2ebe9eb7f",
+      "gemv_q6_sha256": "3f0b4cc6a34c6df24b41b10699f517d0255dbcd25a5da742cebb178646c8952f",
+      "name": "blocks.9.shared_ffn.gate_proj.weight",
+      "scales_checked": 720,
+      "sha256": "a1232c5503386e99dc9cfd60ebbba091934982debd39a673835b916e3e8cbeb5",
+      "shape": [
+        576,
+        640
+      ]
+    }
+  ],
+  "schema": "tensor64.dense-int3-q15-tiles.v1",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "torch_version": "2.14.1"
+}

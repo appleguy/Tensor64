@@ -35,3 +35,23 @@ does not establish numerical equivalence. Before production promotion,
 retain the exact mixed INT3/INT4 packed export and regenerate a byte-exact C
 sampler reference from it. Do not spend GPU time repeating the completed
 quality gate to obtain that artifact.
+
+## Real-checkpoint packed INT3 matrices and C replay
+
+The host exporter `experiments.t64_quality.export_dense_int3_q15` retained
+all 47 hot matrices from the exact delayed-QAT checkpoint as 4,562,880 B
+of dense INT3 bitplanes and big-endian Q0.15 scales. It keeps the Q6/Q15
+scorer's FP32 code selection and signed round/clip policy, not FP16 scale
+storage and not clipping a prior INT4 export. The separate C reader checked
+all 12,042,240 codes and 23,520 scales. On four deterministic activations per
+matrix, all 80,128 reconstructed FP32 output values matched the CPU scorer
+bitwise. Integer dot scaling uses floor per tile, including negatives.
+The dense payload is 1,505,280 B smaller than the same tensor geometry in
+nibble INT4, before any mixed-bank padding or alignment.
+
+The rehashed binary manifest is `dense_int3_q15_matrix_parity.json`.
+This is matrix-level C parity with generated activations, **not**
+the mixed-bank export or end-to-end sampler result. The next gate is
+placing these replacements in a tagged format with exact nonselected INT4
+asset provenance and running the full C sampler on the resulting bank.
+No runtime files, devices, or GPU admissions changed for this test.
