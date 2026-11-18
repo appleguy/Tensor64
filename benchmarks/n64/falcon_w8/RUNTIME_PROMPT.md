@@ -21,19 +21,19 @@ symbol names depend on the path. The encoder is SHA/length checked before
 staging. The default decoder and other build targets do not use this path.
 
 Offline build receipt, 2026-11-18:
-- ROM SHA-256: `6292f3e73c1d98c5c97aac6104948e9a7d1b1ec87f941ef27a0165936f9d06d3`.
-- The ROMPAK TOC points to DragonFS at ROM offset 434,080. Its bytes match the
+- ROM SHA-256: `1b20956d39f57015b6857665d6e1b0b7f6fd9292449fe9ad2ee460f50997262b`.
+- The ROMPAK TOC points to DragonFS at ROM offset 434,336. Its bytes match the
   generated DFS SHA-256
   `32540e714d1d8e81c99d69011dc9784ca55e1f936524f2368a7b4b1803b2c0f4`.
-- The DragonFS lookup resolves `model_tokenizer.bin` to ROM offset 434,592,
+- The DragonFS lookup resolves `model_tokenizer.bin` to ROM offset 434,848,
   length 1,506,868 and SHA-256
   `07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9`.
-  Its PI range is `[0x1006a1a0, 0x101d9fd4)`, outside the USB aperture.
-- `model_weights.bin` resolves to ROM offset 1,941,920, length 103,346,176
+  Its PI range is `[0x1006a2a0, 0x101da0d4)`, outside the USB aperture.
+- `model_weights.bin` resolves to ROM offset 1,942,176, length 103,346,176
   and SHA-256
   `ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1`,
   the same bank as the previous full-prompt image.
-- The target map records `__bss_end = 0x80061898` (previous full-prompt
+- The target map records `__bss_end = 0x80061918` (previous full-prompt
   TestFS image: `0x800546b8`). The 9,920 B host-reviewed target local-frame
   bound for the tokenizer is not a whole-call-stack bound. Exact ELF disassembly adds
   main/decoder/generation frames of 160/152/1,120 B, and adapter/callback
@@ -45,8 +45,10 @@ Offline build receipt, 2026-11-18:
 The exact build disables the asynchronous Falcon ring and hardware telemetry.
 The preceding TestFS read completes synchronously, as do the tokenizer reads
 and the following SRAM flush. No tokenizer PI transaction survives to prefill.
-Before admitting this image, verify boot SP and reserve margin or add a
-runtime entry guard that fails before tokenizer PI reads.
+Before any tokenizer PI reads, the diagnostic checks the exact target SP:
+8 MiB RDRAM, aligned KSEG0 stack and at least 32 KiB below the current
+frame before the linked heap ceiling. SRAM reports SP and remaining
+reserve on success. This does not measure stack high-water usage.
 Then require the fresh-ID marker and compare the same 32 generated IDs and CRCs
 with the native oracle. No emulator, SRAM, physical PI timing, or hardware
 qualification is claimed. This image is not a reason to restart lane 957.

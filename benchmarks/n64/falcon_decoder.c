@@ -4120,6 +4120,17 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #if T64_FALCON_W8_RUNTIME_PROMPT
     /* This TestFS-only arm qualifies exactly the four-lane bank's prompt 1.
      * The previous TestFS read is complete; no model PI requests are in flight. */
+    uintptr_t prompt_sp;
+    __asm__ volatile ("move %0,$sp" : "=r"(prompt_sp));
+    const uintptr_t prompt_stack_end = 0x80800000u; /* Expansion Pak, KSEG0 */
+    const uintptr_t prompt_stack_floor = prompt_stack_end - 65536u; /* linked sbrk limit */
+    const uintptr_t prompt_stack_reserve = 32768u; /* remaining below this frame */
+    if (get_memory_size() != 8u * 1024u * 1024u ||
+        (prompt_sp & 7u) || prompt_sp > prompt_stack_end ||
+        prompt_sp < prompt_stack_floor + prompt_stack_reserve) {
+        sd_log_err("w8_runtime_prompt_stack", (uint32_t)prompt_sp);
+        return false;
+    }
     fw8_prompt_pi_stats cart_stats;
     if (prompt_index != 1u || !fw8_runtime_prompt1(ids, P, &cart_stats)) {
         sd_log_err("w8_runtime_prompt", prompt_index);
@@ -4127,9 +4138,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
     sd_logf("T64BENCH,W8_PROMPT_CART,index=1,ids=%" PRIu32 ",base=%08" PRIx32
             ",extent=%" PRIu32 ",init_reads=%" PRIu32 ",init_bytes=%" PRIu32
-            ",encode_reads=%" PRIu32 ",encode_bytes=%" PRIu32 "\n",
+            ",encode_reads=%" PRIu32 ",encode_bytes=%" PRIu32
+            ",sp=%08" PRIx32 ",stack_free=%" PRIu32 "\n",
             P, cart_stats.base, cart_stats.extent, cart_stats.init_reads, cart_stats.init_bytes,
-            cart_stats.encode_reads, cart_stats.encode_bytes);
+            cart_stats.encode_reads, cart_stats.encode_bytes,
+            (uint32_t)prompt_sp, (uint32_t)(prompt_sp - prompt_stack_floor));
     /* Preserve the tokenizer evidence even if prefill never returns. */
     sd_log_flush();
 #endif
