@@ -1,5 +1,7 @@
 # CPU data-path probe: physical console capture
 
+> **Superseded by [2026-11-17_cpu_data_path_probe.md](2026-11-17_cpu_data_path_probe.md)** (merged note, b-ypwr3, 2026-11-18): this run-0 capture is folded in there as Table P1, next to the corrected 3-repeat run (P3), the lead disposition and the CPU-role prices. Kept unchanged below for the record.
+
 Source implementation and primary probe note are on main at `a8d4a735` (`benchmarks/n64/cpu_data_path_probe`; original note `2026-11-17_cpu_data_path_probe.md`). This is a console-result supplement. Physical evidence only; rates are decimal MB/s, median of 7 samples per row/condition in one repeat.
 
 - ROM SHA256: `21d44979597ca87b2356300273384ed6a1b2443dfe50929cca9210561a37a1cf`; `T64CPU,START` build ID `abda8f52`.
