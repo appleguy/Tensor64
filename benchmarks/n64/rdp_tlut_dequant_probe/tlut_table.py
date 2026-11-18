@@ -34,4 +34,6 @@ def markdown(rows):
 if __name__ == "__main__":
     rows = parse(Path(sys.argv[1]).read_text(errors="replace"))
     print(markdown(rows))
-    raise SystemExit(0 if rows and all(r["exact"] for r in rows if r["mode"] == "copy") else 1)
+    copies = [r for r in rows if r["mode"] == "copy"]
+    raise SystemExit(0 if len(copies) == 2 and {r["fmt"] for r in copies} == {"ci4", "ci8"}
+                     and all(r["exact"] for r in copies) else 1)

@@ -2375,9 +2375,18 @@ static void sd_apply_ffn_sparsity(sd_t *s, uint32_t L, sd_eval_ctx_t *ctx)
 }
 #endif
 
+#if T64_FALCON_TOKEN_CRC
+static uint32_t sd_trace_token;
+static void sd_trace_hidden(uint32_t layer, const char *op, const float *h);
+#define SD_TRACE(L, OP, H) do { if (sd_trace_token < 3u) sd_trace_hidden((L), (OP), (H)); } while (0)
+#else
+#define SD_TRACE(L, OP, H) ((void)0)
+#endif
+
 static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
     const float *lp = sd_lp(s, L);
+    SD_TRACE(L, "input", s->h + (size_t)(P - 1u) * SD_HID);
 #if T64_LOOKAHEAD_QKV || T64_LOOKAHEAD_MAMBA_OVERLAP || T64_LOOKAHEAD_FFN
     if (P == 1) {
         sd_norm_quant(s, lp + SD_LP_LN_IN, 1);
@@ -2484,10 +2493,12 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         sd_quantize(s, s->q, SD_HID, 0);
         if (!sd_project(s, sd_tensor(s, L, SD_O), 1, s->q)) return false;
         for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+        SD_TRACE(L, "attention_residual", s->h);
 
         sd_quantize(s, s->proj + SD_SSM_DIM, SD_SSM_DIM, 0);
         if (!sd_project(s, sd_tensor(s, L, SD_OUT), 1, s->q)) return false;
         for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+        SD_TRACE(L, "mamba_residual", s->h);
 
         sd_norm_quant(s, lp + SD_LP_LN_FF, 1);
 
@@ -2522,6 +2533,7 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         sd_quantize(s, s->gate, SD_FFN, 0);
         if (!sd_project(s, sd_tensor(s, L, SD_DOWN), 1, s->q)) return false;
         for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+        SD_TRACE(L, "ffn_residual", s->h);
         return true;
     }
 #endif
@@ -2563,10 +2575,12 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         sd_quantize(s, s->q + (size_t)p * SD_HID, SD_HID, p);
     if (!sd_project(s, sd_tensor(s, L, SD_O), P, s->q)) return false;
     for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    SD_TRACE(L, "attention_residual", s->h + (size_t)(P - 1u) * SD_HID);
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM, SD_SSM_DIM, p);
     if (!sd_project(s, sd_tensor(s, L, SD_OUT), P, s->q)) return false;
     for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    SD_TRACE(L, "mamba_residual", s->h + (size_t)(P - 1u) * SD_HID);
 
     sd_norm_quant(s, lp + SD_LP_LN_FF, P);
     if (!sd_project(s, sd_tensor(s, L, SD_GATE), P, s->gate) ||
@@ -2585,6 +2599,7 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
     if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
     for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    SD_TRACE(L, "ffn_residual", s->h + (size_t)(P - 1u) * SD_HID);
     return !s->io_failed;
 }
 
@@ -2800,6 +2815,14 @@ static uint32_t sd_crc32_float(uint32_t crc, float value)
     c = (c >> 8) ^ table[(c ^ (bits >> 8)) & 0xffu];
     c = (c >> 8) ^ table[(c ^ bits) & 0xffu];
     return ~c;
+}
+
+static void sd_trace_hidden(uint32_t layer, const char *op, const float *h)
+{
+    uint32_t crc = 0;
+    for (uint32_t i = 0; i < SD_HID; ++i) crc = sd_crc32_float(crc, h[i]);
+    debugf("T64BENCH,FALCON_LAYER_CRC,token=%" PRIu32 ",layer=%" PRIu32 ",op=%s,crc=%08" PRIx32 "\n",
+           sd_trace_token, layer, op, crc);
 }
 #endif
 
@@ -4031,6 +4054,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #endif
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
+#if T64_FALCON_TOKEN_CRC
+    sd_trace_token = 0;
+#endif
     for (uint32_t L = 0; L < SD_LAYERS; ++L) {
 #if T64_EVAL_HOOKS
         if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;
@@ -4131,6 +4157,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         uint64_t diagnostic_ticks = 0;
         uint64_t ts = sd_now64();
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
+#if T64_FALCON_TOKEN_CRC
+        sd_trace_token = generated;
+#endif
         for (uint32_t L = 0; L < SD_LAYERS; ++L) {
 #if T64_EVAL_HOOKS
             if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;

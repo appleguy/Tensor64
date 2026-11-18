@@ -1,0 +1,3 @@
+# Q15 MAC follow-up (2026-11-18)
+
+Build `make -j8 -C benchmarks/n64/cpu_data_path_probe all test`, then `python3 benchmarks/n64/cpu_data_path_probe/run_ares.py --timeout 120`. Ares must report `done ok=1,fail=0`; each `q15_mac` sample has 16,384 full signed 16x16 MACs accumulated in 64 bits. Physical, only when lead confirms console restored: `python3 benchmarks/n64/cpu_data_path_probe/run_physical.py --rom benchmarks/n64/cpu_data_path_probe/cpu_data_path_probe.z64 --output <NEW_PRIVATE_DIR>`. For each solo and pisp sample compute MMAC/s = `16384 * 46.875 / ticks`; require `ok=1`, and for pisp require `pi_busy_end=1`, `sp_ok=1`, `sp_dmas>0`. Ares timing is not a physical rate.

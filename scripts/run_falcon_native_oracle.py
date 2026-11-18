@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = re.compile(r'T64BENCH,FALCON_TOKEN,n=(\d+),id=(\d+),logits_crc=([0-9a-fA-F]{8})')
+LAYER = re.compile(r'T64BENCH,FALCON_LAYER_CRC,token=(\d+),layer=(\d+),op=(\w+),crc=([0-9a-fA-F]{8})')
 
 
 def main() -> int:
@@ -41,6 +42,11 @@ def main() -> int:
         raise RuntimeError(f'native oracle emitted {len(rows)} indexed rows, expected {args.tokens}')
     oracle = out / f'expected_{args.tokens}.txt'
     oracle.write_text(''.join(f'{n} {token} {crc}\n' for n, token, crc in rows), encoding='utf-8')
+    layer_rows = LAYER.findall(log)
+    if len(layer_rows) != min(args.tokens, 3) * 24 * 4:
+        raise RuntimeError(f'incomplete layer CRC trace: {len(layer_rows)} rows')
+    (out / 'layer_crc.txt').write_text(
+        ''.join(f'{n} {layer} {op} {crc.lower()}\n' for n, layer, op, crc in layer_rows), encoding='utf-8')
     print(f'PASS native Falcon oracle tokens={len(rows)} file={oracle}')
     return 0
 

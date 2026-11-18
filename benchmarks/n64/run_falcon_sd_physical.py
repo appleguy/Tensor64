@@ -18,6 +18,7 @@ import sc64_live as live
 
 DEPLOYER = ROOT / 'dist/summercart64_payload/host-tools/sc64deployer'
 TOKEN = re.compile(r'T64BENCH,FALCON_TOKEN,n=(\d+),id=(\d+),logits_crc=([0-9a-fA-F]{8})')
+LAYER = re.compile(r'T64BENCH,FALCON_LAYER_CRC,token=(\d+),layer=(\d+),op=(\w+),crc=([0-9a-fA-F]{8})')
 
 
 def sha256(path: Path) -> str:
@@ -131,6 +132,15 @@ def run(args: argparse.Namespace) -> int:
                     raise RuntimeError('raw Falcon bank extent/SHA precheck failed; decoder withheld')
                 continue
             got = [(int(n), int(i), c.lower()) for n, i, c in TOKEN.findall(text)]
+            if args.layer_expected:
+                want_layers = [line.split() for line in args.layer_expected.read_text(encoding='utf-8').splitlines() if line.strip()]
+                got_layers = [list(row) for row in LAYER.findall(text)]
+                if got_layers != want_layers:
+                    first = next((i for i, (a, b) in enumerate(zip(got_layers, want_layers)) if a != b),
+                                 min(len(got_layers), len(want_layers)))
+                    actual = got_layers[first] if first < len(got_layers) else None
+                    expected = want_layers[first] if first < len(want_layers) else None
+                    raise RuntimeError(f'first layer CRC divergence row={first} got={actual} expected={expected}')
             if len(got) < len(rows) or got[:len(rows)] != rows:
                 first = next((i for i, (g, r) in enumerate(zip(got, rows)) if g != r), min(len(got), len(rows)))
                 raise RuntimeError(f'Falcon token/CRC mismatch or truncation: got {len(got)}/{len(rows)} rows, '
@@ -151,6 +161,7 @@ def main() -> int:
     ap.add_argument('--rom', type=Path, required=True)
     ap.add_argument('--verify-rom', type=Path, required=True)
     ap.add_argument('--expected', type=Path, required=True)
+    ap.add_argument('--layer-expected', type=Path, help='host layer CRC trace for first three tokens')
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--timeout', type=int, default=1200)
     ap.add_argument('--tokens', type=int, default=0,
