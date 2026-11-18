@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Offline 32-token acceptance checker; does not launch Ares or access the console."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+TOKEN_PREFIX = "T64BENCH,FALCON_TOKEN,"
+TOKEN = re.compile(TOKEN_PREFIX + r"n=([0-9]+),id=([0-9]+),logits_crc=([0-9a-fA-F]{8})")
+ORACLE = re.compile(r"([0-9]+) ([0-9]+) ([0-9a-fA-F]{8})")
+INIT_PREFIX = "T64BENCH,SMOL_INIT,"
+INIT = re.compile(INIT_PREFIX + r"ctx=([0-9]+),max_prompt=([0-9]+),heap_used=[0-9]+,rdram=8388608")
+TESTFS = "T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=103345920"
+DONE = "T64BENCH,SMOL_RUN_DONE,"
+ROWS = 32
+
+
+def parse_rows(matches, label):
+    rows = [(int(n), int(token), crc.lower()) for n, token, crc in matches]
+    if [r[0] for r in rows] != list(range(ROWS)) or any(not 0 <= r[1] < 32768 for r in rows):
+        raise ValueError(f"{label}: expected exactly {ROWS} ordered indexed W8 vocab rows")
+    return rows
+
+
+def compare(sram, oracle, *, context, max_prompt):
+    if len(sram) != 32768 or sram[:8] != b"T64LOG01" or sram[12:16] != b"\0" * 4:
+        raise ValueError("invalid T64LOG01 header or SRAM extent")
+    size = int.from_bytes(sram[8:12], "big")
+    # Save DMA rounds header+length up to 16 bytes; the next byte need not
+    # be copied when the write length is aligned. Never parse beyond size.
+    if not 0 < size < len(sram) - 16:
+        raise ValueError("invalid SRAM text extent")
+    payload = sram[16:16 + size]
+    if not payload.endswith(b"\n") or b"\0" in payload:
+        raise ValueError("truncated or invalid SRAM record")
+    lines = payload.decode("utf-8").split("\n")[:-1]
+    init = [i for i, row in enumerate(lines) if row.startswith(INIT_PREFIX)]
+    testfs = [i for i, row in enumerate(lines) if row.startswith("T64BENCH,FALCON_SD_TEST_FS,")]
+    terminal = [i for i, row in enumerate(lines) if row.startswith(DONE)]
+    indexed = [(i, TOKEN.fullmatch(row)) for i, row in enumerate(lines) if row.startswith(TOKEN_PREFIX)]
+    if (len(init) != 1 or len(testfs) != 1 or lines[testfs[0]] != TESTFS
+            or len(terminal) != 1 or lines[terminal[0]] != DONE + "1"
+            or not testfs[0] < init[0] < terminal[0]
+            or any(row.startswith("T64BENCH,SMOL_ERROR,") for row in lines)
+            or any(not m or not init[0] < i < terminal[0] for i, m in indexed)):
+        raise ValueError("expected a single TestFS init-to-successful-DONE run with no SMOL errors")
+    match = INIT.fullmatch(lines[init[0]])
+    if not match or tuple(map(int, match.groups())) != (context, max_prompt):
+        raise ValueError("SRAM init does not match the pinned run configuration")
+    got = parse_rows((m.groups() for _, m in indexed), "capture")
+    expected = [ORACLE.fullmatch(row) for row in oracle.decode("ascii").splitlines()]
+    if any(m is None for m in expected):
+        raise ValueError("bad host oracle row")
+    want = parse_rows((m.groups() for m in expected), "host oracle")
+    first = next(({"row": a[0], "actual": a, "expected": b}
+                  for a, b in zip(got, want) if a != b), None)
+    return {"ids_match": sum(a[1] == b[1] for a, b in zip(got, want)),
+            "crc_match": sum(a[2] == b[2] for a, b in zip(got, want)),
+            "first_divergence": first, "rows": ROWS,
+            "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing"}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    for name in ("sram", "oracle", "rom"):
+        ap.add_argument("--" + name, type=Path, required=True)
+        ap.add_argument("--" + name + "-sha256", required=True)
+    ap.add_argument("--context", type=int, required=True)
+    ap.add_argument("--max-prompt", type=int, required=True)
+    a = ap.parse_args()
+    hashes = {}
+    try:
+        if not 0 < a.max_prompt <= a.context - ROWS:
+            raise ValueError("configured context cannot cover prompt and 32 tokens")
+        sram, oracle = a.sram.read_bytes(), a.oracle.read_bytes()
+        with a.rom.open("rb") as rom:
+            hashes["rom"] = hashlib.file_digest(rom, "sha256").hexdigest()
+        hashes.update(sram=hashlib.sha256(sram).hexdigest(), oracle=hashlib.sha256(oracle).hexdigest())
+        if any(h != getattr(a, name + "_sha256") for name, h in hashes.items()):
+            raise ValueError("artifact hash differs from the independently supplied pin")
+        result = compare(sram, oracle, context=a.context, max_prompt=a.max_prompt)
+    except (ValueError, OSError) as exc:
+        print(f"No acceptance receipt: {exc}", file=sys.stderr)
+        return 2
+    result.update(sha256=hashes, context=a.context, max_prompt=a.max_prompt)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return int(result["first_divergence"] is not None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
