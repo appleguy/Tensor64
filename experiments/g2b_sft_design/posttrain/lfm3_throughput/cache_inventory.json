@@ -1,0 +1,154 @@
+{
+  "group_counts": {
+    "empty_final": 0,
+    "nonempty_final_only": 1,
+    "partial": 0,
+    "rate_and_nonempty_final": 6,
+    "rate_only": 23
+  },
+  "groups": {
+    "empty_final": {},
+    "nonempty_final_only": {
+      "fineweb_0000": {
+        "bytes": 1955424983,
+        "format": "jsonl"
+      }
+    },
+    "partial": {},
+    "rate_and_nonempty_final": {
+      "cosmopedia_0000": {
+        "bytes": 2058643812,
+        "format": "jsonl",
+        "logged_docs": 5000,
+        "logged_native_rows": 3491517
+      },
+      "dclm_0000": {
+        "bytes": 2336869394,
+        "format": "jsonl",
+        "logged_docs": 5000,
+        "logged_native_rows": 4048528
+      },
+      "dclm_0001": {
+        "bytes": 2306803473,
+        "format": "jsonl",
+        "logged_docs": 5000,
+        "logged_native_rows": 3996528
+      },
+      "fineweb_0001": {
+        "bytes": 1942896755,
+        "format": "jsonl",
+        "logged_docs": 5000,
+        "logged_native_rows": 3358003
+      },
+      "p2_0000": {
+        "bytes": 2220057562,
+        "format": "jsonl",
+        "logged_docs": 5000,
+        "logged_native_rows": 3838283
+      },
+      "retro_0000": {
+        "bytes": 3933979210,
+        "format": "jsonl",
+        "logged_docs": 4992,
+        "logged_native_rows": 6850764
+      }
+    },
+    "rate_only": {
+      "cosmopedia_0002": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3486086
+      },
+      "cosmopedia_0003": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3498361
+      },
+      "cosmopedia_0004": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3501759
+      },
+      "cosmopedia_0005": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3472381
+      },
+      "cosmopedia_0006": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3478100
+      },
+      "cosmopedia_0008": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3505561
+      },
+      "dclm_0002": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3824777
+      },
+      "dclm_0003": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3870611
+      },
+      "dclm_0004": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3877524
+      },
+      "dclm_0005": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3915534
+      },
+      "dclm_0008": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3865686
+      },
+      "fineweb_0002": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3332088
+      },
+      "fineweb_0003": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3351323
+      },
+      "fineweb_0004": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3430055
+      },
+      "fineweb_0005": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3402297
+      },
+      "fineweb_0006": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3413774
+      },
+      "fineweb_0007": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3388027
+      },
+      "p2_0001": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3594767
+      },
+      "p2_0002": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3480886
+      },
+      "p2_0003": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3634338
+      },
+      "p2_0004": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3628283
+      },
+      "p2_0005": {
+        "logged_docs": 5000,
+        "logged_native_rows": 3484747
+      },
+      "p2_0006": {
+        "logged_docs": 515,
+        "logged_native_rows": 372924
+      }
+    }
+  },
+  "rate_entries": 29,
+  "rates_sha256": "97b731046279af1ec204daa1cf4a187174ab5540b9dfff4c3ae020172b7abd3b",
+  "scope": "single-directory filename and size inventory; not KD admission"
+}
