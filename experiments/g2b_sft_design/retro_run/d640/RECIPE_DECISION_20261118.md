@@ -1,0 +1,94 @@
+# D640: next recipe decision from retained runs (2026-11-18)
+
+**Decision: score, don't train.** Preserve the final50k base and both
+existing recipe-A checkpoints. Keep plain CE as the training objective;
+recipe A is a candidate, not a promotion. Do not rerun pretraining,
+expand the current chat store, add an anti-loop objective, or repeat
+the tested projected LFM3 KD. This is D640 training evidence, not an
+alternate to the selected Falcon W8 console target.
+
+## What is actually matched
+
+- **Base**: final50k, 7,349,993,472 positions, from step 43924 on seq512
+  with 262,144 positions/update. [Final checkpoint audit](CHECKPOINT_EVALS_50000.md)
+  shows established late-position learning, but elapsed training,
+  sequence length, schedule and token batch changed together. It does
+  not justify a new seq-length sweep or altering recurrent/MoE/Engram
+  semantics. Keep this checkpoint as the immediately pre-SFT reference
+  where the training lineage agrees.
+- **Recipe A**: assistant-only CE, LR 1e-4, two epochs; keep as first
+  comparison against the same base, not a universally preferred LR.
+  Local Vault `final.pt` files rehashed against their receipts:
+  base `1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477`,
+  A seed1996 `a06bc844b27cb6dcc3fb5ab2f26747457699ff93d19cc52d4aeb2f30bf1829b1`,
+  A seed1997 `c6c717627efc587019d2fcba04f218766aa560019bedb28d13f6bad88dd42e09`.
+  Checkpoint retention proves neither a scored seed1997 generation nor
+  the checkpoint-to-generation binding for every copied artifact.
+- **KD**: the [matched one-extra-epoch comparison](advanced-training/SYNTHESIS.md)
+  starts at seed1996 A, not at final50k. Projected LFM3 KD worsens
+  panel391 reference-answer NLL by +0.01238 nats/token
+  (paired 95% interval +0.00548 to +0.01946) and reference EOS NLL by
+  +0.93 on both panels. Heldout200 answer interval crosses zero. Do not
+  merge this with the b-913l.9 own-answer table: different metric/arms,
+  missing KD s1997 cell (23d), and seeds 1998/1999 versus CE 1997
+  are not paired. Keep LFM3 for corpus scoring, not default KD.
+- **Delayed INT3**: separate deployment experiment, not an SFT improvement.
+  [Paired CPU fake-QAT](../../../t64_quality/d640_int3_qat_q50/RESULT.md)
+  passed the heldout200 +1% quality budget (+0.4350%; fixed95 +0.0297%).
+  Exact mixed packed export, regenerated C outputs and deployment
+  qualification are separate gates. Neither early QAT nor clip-only is promoted.
+
+## New evidence: generated stops are real in the saved rows, not two panels' worth
+
+The [audit](recipe_a_answer_audit.json) checks item IDs, prompts,
+references, caps, and stop summaries for the saved seed1996 A versus
+base, then checks exact row equality across panel overlap. All 95
+fixed95 rows are reused unchanged in heldout200 **in each arm**.
+
+| Saved rows | n | Base EOS | Recipe A EOS |
+|---|---:|---:|---:|
+| fixed95 | 95 | 0 | 58 (61.1%) |
+| of which gate-labelled | 20 | 0 | 12 (60.0%) |
+| heldout200 minus fixed95 | 105 | 0 | 39 (37.1%) |
+| heldout200 inclusive | 200 | 0 | 97 (48.5%) |
+
+This is meaningful mechanical stopping, not independent replication,
+factuality, or proof of tokenizer-bound EOS on the bound PREREG subset.
+The 20 `gate` labels alone don't bind the primary sampler,
+should-terminate IDs, rubric or readers. **If** these are precisely the
+bound primary trajectories and the should-terminate IDs are a subset,
+12 EOS could meet the 80% floor only with exactly 15 eligible IDs and
+all 12 EOS among them; any denominator of 16–20 fails. Do not choose a
+subset after seeing these stops. A fresh review should stratify answer
+errors by EOS vs cap so it cannot mistake short wrong answers for gains.
+
+## Release order and stop rules
+
+1. Reuse the frozen artifacts: recover the 23b fixed95 generation and
+   judge receipt if available; otherwise use only the separately admitted
+   bounded evaluation. Bind checkpoint/tokenizer/pack/sampler, item IDs,
+   caps and output hashes. 23d is a missing paired KD score, not a
+   prerequisite to plain-CE default, and never evidence for SFT promotion.
+   Don't enqueue duplicates. No admission inferred from an idle GPU.
+2. Recover exact preregistered panel and records admission/rights first.
+   For promotion, require the frozen per-seed reader/κ rule (≥0.60),
+   coherence ≥10/20, primary tokenizer EOS ≥80% on the frozen subset,
+   greedy severe repetition ≤2/20, and general fresh-EVAL BPB retention
+   ≤1.02× the immediately pre-SFT checkpoint and its absolute anchor
+   gate. Use the effective owner-bound seed/adoption amendment; the
+   retained seed1997 checkpoint is not a substitute for seed1997 receipts.
+   The original κ=0.44 from the earlier chat pilot is a warning, not an
+   imputed score for these D640 outputs.
+3. If confirmed EOS improves but relevance/facts remain weak, the next
+   training comparison, **only after a separate decision**, is matched
+   CE versus CE changing just the admitted record quality/completeness
+   filter: same base, template, optimizer, seed, and supervised-token
+   budget. Use source-backed answers and preserve task coverage; prebind
+   matched controls, contamination audit, held-out correctness and the
+   existing retention/stop guards before launch. If the failure instead
+   comes from template/EOS binding or export, fix that on CPU; no new
+   optimizer steps. Don't diagnose by tuning on fixed95.
+
+Reproduce the stop-row receipt using
+`python3 audit_recipe_a_answers.py /Volumes/Vault/Tensor64/d640-posttrain/answers`
+from this directory; no model load or GPU access.

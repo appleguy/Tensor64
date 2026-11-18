@@ -1,0 +1,35 @@
+{
+  "answers_sha256": {
+    "base/answers": "7da0b4667e9092aaaa06ead62eb0d31849307f0480e4db4e2da57f7870757299",
+    "base/answers_heldout200": "48a7e51fe95fa0ce43747a97013de0394dea545ad7fcfe38fea501139ebd2bb2",
+    "sft/answers": "371ec877481c540290f58288a6b5ae076c8835f3ffd0d055d900dee5a65094a2",
+    "sft/answers_heldout200": "8c3fd2d835e37f1a5d850fad9e3948e777b0fe6c98c34bafae44e3364ed24e63"
+  },
+  "fixed95": {
+    "base_eos": 0,
+    "items": 95,
+    "sft_eos": 58
+  },
+  "fixed95_gate_labelled": {
+    "base_eos": 0,
+    "items": 20,
+    "sft_eos": 12
+  },
+  "fixed95_other": {
+    "base_eos": 0,
+    "items": 75,
+    "sft_eos": 46
+  },
+  "heldout200": {
+    "base_eos": 0,
+    "items": 200,
+    "sft_eos": 97
+  },
+  "heldout200_minus_fixed95": {
+    "base_eos": 0,
+    "items": 105,
+    "sft_eos": 39
+  },
+  "identically_nested_rows_per_arm": 95,
+  "scope": "saved stop labels only; no promotion, correctness or on-device parity"
+}
