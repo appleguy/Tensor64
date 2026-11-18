@@ -35,7 +35,7 @@ VARIANTS = {
     "w3_vcc": ("uint3", 3, 32, "2-bit in-place plane + hi bit via scalar ctc2 VCC, vmrg"),
     "t_vcc": ("ternary 2-bit masks", 2, "row", "scalar lhu+ctc2 P/N masks, 2 vmrg/col"),
     "t5_bat": ("ternary 5 trits/byte", 1.625, "row", "luv + vmudl base-3 magic split, x folded"),
-    "w4_cmp": ("companded 4-bit s(|s|+4)", 4, 32, "vsub/vabs/vadd/vmudh decode per batch"),
+    "w4_cmp": ("companded 4-bit s*(abs(s)+4)", 4, 32, "vsub/vabs/vadd/vmudh decode per batch"),
     "w4_bfp": ("uint4 + 2^e per 32 cols", 4.5, "row", "per-batch vmudh by 2^e (block float)"),
 }
 EXACT_REQUIRED = {"w4_bat", "w4_xd", "w2_xd", "w3_vcc", "t_vcc", "t5_bat", "w4_cmp", "w4_bfp", "w16", "w8_lpv", "w8_luv"}

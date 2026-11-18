@@ -23,7 +23,7 @@ Raw data: /Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/ares_20261118
 | w3_vcc | uint3 | 3 | y | 6.951 | 3141.1 (1344.6 / 2045.0, pi) | 2-bit in-place plane + hi bit via scalar ctc2 VCC, vmrg |
 | t_vcc | ternary 2-bit masks | 2 | y | 7.081 | 2394.2 (1298.0 / 1185.5, rsp) | scalar lhu+ctc2 P/N masks, 2 vmrg/col |
 | t5_bat | ternary 5 trits/byte | 1.625 | y | 2.906 | 2062.6 (538.1 / 966.4, pi) | luv + vmudl base-3 magic split, x folded |
-| w4_cmp | companded 4-bit s(|s|+4) | 4 | y | 7.172 | 3725.4 (1384.9 / 2629.2, pi) | vsub/vabs/vadd/vmudh decode per batch |
+| w4_cmp | companded 4-bit s*(abs(s)+4) | 4 | y | 7.172 | 3725.4 (1384.9 / 2629.2, pi) | vsub/vabs/vadd/vmudh decode per batch |
 | w4_bfp | uint4 + 2^e per 32 cols | 4.5 | y | 4.143 | 3742.4 (763.3 / 2646.2, pi) | per-batch vmudh by 2^e (block float) |
 
 MPEG ops: 1.062 RSP cyc/op issue (128-op loop); vs Ares oracle: vmulq match; vmacq match; vrndp match; vrndn match; vrndp16 match; vrndn16 match
