@@ -209,3 +209,34 @@ For the next diagnostic, job 30 uses the retained 3e-5 CE checkpoint
 runtime. Its training base, records, epochs and seed match 23c; the
 comparison can measure generated stopping under the LR change
 without another training run. No thresholds or prompts were changed.
+
+### Enforce the record objective before the next admitted D640 SFT
+
+`sft_open --d640` now defaults to `--record-objective instruction`.
+Every admitted user turn in both main and extra files must contain
+non-blank text; even invisible-only turns fail. This is a hard error, not
+silent filtering or prompt invention. The optional
+`--record-objective continuation` intentionally admits only empty-user
+single pairs and is not instruction SFT. Existing `completion_finished`
+masking and preselected record exclusions are unchanged. The objective
+is recorded in training metadata and, when enabled, the execution
+record. Other existing callers that opt into neither D640 nor an objective
+keep their old behavior.
+
+CPU preflight checks:
+- All 20,000 local `kdce_records.jsonl` rows (SHA-256
+  `58da5bda2b65e4e52d14d39ba264271c7e5b76121770b7c5466b391b6bf2f682`)
+  passed continuation and failed instruction. This file is **not**
+  the byte-identical retained 23b input; the retained audit above already
+  independently classified the exact historical file.
+- All 11 local CPU-final instruction fixture rows (SHA-256
+  `558084f75f7b5f404906f2a97e18687029516b39c924ec774e865830221a7323`)
+  passed instruction and failed continuation; this is not 23c data admission.
+- The 14 CPU tests include rejecting a contaminated extra file before
+  checkpoint access and preserving historical execution-record behavior.
+
+For the next admitted experiment, require the exact record hash, use
+instruction CE at the retained learning rate as the comparator, and
+review generated stopping *and* blinded response quality before any
+promotion. The shape guard does not check prompt provenance, correctness,
+contamination, coherence or stopping, and does not authorize rerunning 23b.

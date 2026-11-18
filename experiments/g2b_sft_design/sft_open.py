@@ -18,6 +18,7 @@ import math
 import random
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 import torch
@@ -35,12 +36,39 @@ def sha16(s):
     return int(hashlib.sha256(s.encode()).hexdigest(), 16)
 
 
-def load_documents(path, tok, seq=SEQ, max_tokens=None):
+def check_record_objective(turns, objective):
+    """Do not count empty-user corpus continuation as instruction SFT."""
+    if objective not in ('instruction', 'continuation'):
+        raise ValueError('unknown record objective')
+    dialogue = turns[1:] if turns and turns[0][0] == 'system' else turns
+    if (not dialogue or len(dialogue) % 2 or
+            any(role != ('user' if i % 2 == 0 else 'assistant')
+                for i, (role, _) in enumerate(dialogue))):
+        raise ValueError('record objective needs alternating user/assistant turns')
+    users = [text for role, text in dialogue if role == 'user']
+    if any(not isinstance(text, str) for text in users):
+        raise ValueError('user turn is not text')
+    def visible(text):
+        return any(not ch.isspace() and not unicodedata.category(ch).startswith('C') for ch in text)
+    if objective == 'instruction' and not all(map(visible, users)):
+        raise ValueError('empty user turn for instruction objective; use explicit continuation for corpus-only work')
+    if objective == 'continuation' and (len(turns) != 2 or any(map(visible, users))):
+        raise ValueError('continuation objective requires exactly one empty-user/assistant pair')
+
+
+def load_documents(path, tok, seq=SEQ, max_tokens=None, *, objective=None):
     rows = [json.loads(l) for l in Path(path).read_text(encoding='utf8').splitlines() if l.strip()]
+    accepted = [r for r in rows if r.get('accepted_for_training') is not False]
+    if objective is not None:
+        if not accepted:
+            raise ValueError(f'{Path(path).name}: zero accepted records for {objective}')
+        for r in accepted:
+            try:
+                check_record_objective(r['turns'], objective)
+            except ValueError as exc:
+                raise ValueError(f"{Path(path).name}: record {r['record_id']}: {exc}") from None
     out = []
-    for r in rows:
-        if r.get('accepted_for_training') is False:
-            continue
+    for r in accepted:
         x, y = chat(tok, [(role, text) for role, text in r['turns']], max_tokens=max_tokens)
         if r.get('completion_finished') is False:
             y[-1] = IGNORE  # preserve the truncated stream; never teach an invented EOS
@@ -49,9 +77,9 @@ def load_documents(path, tok, seq=SEQ, max_tokens=None):
     return out
 
 
-def load_windows(path, tok, seq=SEQ):
+def load_windows(path, tok, seq=SEQ, *, objective=None):
     out = []
-    for w in load_documents(path, tok, seq, max_tokens=seq):
+    for w in load_documents(path, tok, seq, max_tokens=seq, objective=objective):
         n = len(w['x'])
         out.append({**w, 'x': w['x'] + [PAD] * (seq - n), 'y': w['y'] + [IGNORE] * (seq - n)})
     return out
@@ -177,6 +205,8 @@ def _train():
     ap.add_argument('--threads', type=int, default=0, help='CPU thread count (D640 defaults to 8)')
     ap.add_argument('--tokenizer', type=Path, required=True)
     ap.add_argument('--records', type=Path, required=True)
+    ap.add_argument('--record-objective', choices=('instruction', 'continuation'),
+                    help='defaults to instruction for D640; explicit continuation admits only empty-user pairs')
     ap.add_argument('--extra-records', type=Path, default=None, help='extra records, always train (val stays that of --records)')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--epochs', type=int, default=6)
@@ -202,6 +232,7 @@ def _train():
     ap.add_argument('--run-id', default=None, help='execution-record run id (default random)')
     a = ap.parse_args()
     if a.d640:
+        a.record_objective = a.record_objective or 'instruction'
         if a.seq_len != 512:
             ap.error('--d640 requires --seq-len 512')
         a.sequence_pack = True
@@ -230,11 +261,12 @@ def _train():
     tok = load_tokenizer(a.tokenizer)
     kd_cache = load_kd(a.kd_cache) if a.kd_cache else None
     def load(path):
+        objective = {"objective": a.record_objective} if a.record_objective else {}
         if a.sequence_pack:
-            return load_documents(path, tok, a.seq_len)
+            return load_documents(path, tok, a.seq_len, **objective)
         if a.seq_len == SEQ:
-            return load_windows(path, tok)
-        return load_windows(path, tok, a.seq_len)
+            return load_windows(path, tok, **objective)
+        return load_windows(path, tok, a.seq_len, **objective)
     windows = load(a.records)
     source_records = len(windows)
     train, val = split(windows, a.holdout_frac)
@@ -307,6 +339,8 @@ def _train():
     meta = {'records': source_records, 'train': len(train), 'val': len(val), 'seq_len': a.seq_len,
             'packed': a.sequence_pack, 'epochs': a.epochs, 'updates': total, 'batch': a.batch,
             'labels_train': sum(w['labels'] for w in train), 'lr': a.lr, 'base_sha': a.base_sha}
+    if a.record_objective is not None:
+        meta['record_objective'] = a.record_objective
     print(json.dumps(meta), flush=True)
     log.write(json.dumps({'meta': meta}) + '\n')
     rng = random.Random(a.seed)
