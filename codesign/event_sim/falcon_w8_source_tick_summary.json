@@ -1,0 +1,47 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "embedding_token": 783,
+  "evidence": "STATIC_SOURCE_AND_BANK; not measured service or an emulator run",
+  "prediction_ms": null,
+  "scope": "steady decode embedding to full head; excludes setup, prefill, display and retry",
+  "sections": {
+    "body": {
+      "bounce_copy_bytes": 1769472,
+      "commands": 10440,
+      "events": 600,
+      "macs": 74317824,
+      "payload_bytes": 83607552,
+      "sector_bytes": 83718144
+    },
+    "embedding": {
+      "bounce_copy_bytes": 8192,
+      "commands": 73,
+      "events": 2,
+      "macs": 0,
+      "payload_bytes": 589824,
+      "sector_bytes": 590336
+    },
+    "head": {
+      "bounce_copy_bytes": 262144,
+      "commands": 2336,
+      "events": 97,
+      "macs": 16777216,
+      "payload_bytes": 18874368,
+      "sector_bytes": 18890752
+    }
+  },
+  "source_commit": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "total": {
+    "bounce_copy_bytes": 2039808,
+    "commands": 12849,
+    "events": 699,
+    "macs": 91095040,
+    "payload_bytes": 103071744,
+    "sector_bytes": 103199232
+  },
+  "unknown": [
+    "blocking SD command service",
+    "CPU work time",
+    "actual RSP/SP DMA/PI occupancy"
+  ]
+}

@@ -51,3 +51,19 @@ and full head/CRC completion. Compare raw sector bytes separately from
 requested payload bytes, and measure CPU GEMV and SD command/read time
 separately before claiming end-to-end Tick timing or booking RSP overlap.
 Do not change the port or arithmetic before establishing exact parity.
+
+## Replayable unpriced source chronology
+
+`python3 -m codesign.event_sim.falcon_w8_source_tick BANK --token 783`
+produces 699 ordered semantic events for one representative steady
+token (the embedding input selects its head slab). Each is unpriced.
+The nominal raw-SD request loop issues **12,849** commands: 73 embedding,
+10,440 body and 2,336 full head, with at most 16 sectors each. The copy
+path accounts for **2,039,808 B** of bounce-to-slab memcpy (nominal 8-byte
+slab alignment). The original byte/MAC totals reproduce exactly. The
+[checked summary](../../codesign/event_sim/falcon_w8_source_tick_summary.json)
+is not a trace. TestFS uses its own path and these copy counts do not
+apply to it. The lowering does not price SD command waits from PI
+throughput or infer RSP/SP-DMA/PI occupancy from the CPU chronology.
+Use source event order and request counts to compare a later authorized
+capture, not to extrapolate a measured s/token today.
