@@ -1,0 +1,40 @@
+{
+  "scope": "CPU preflight recipe: 8K LFM3 CE control vs at most one projected-KD challenger; no training, no GPU command",
+  "incumbent": "ce",
+  "student": {"vocab": "8192", "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919"},
+  "shared": {
+    "base_checkpoint_sha256": null,
+    "sft_records_sha256": "3f06830e3aec34328ac636d262366eea18141e314ed25ecf88b87473ad293053",
+    "seed": 1996,
+    "epochs": 2,
+    "batch": 32,
+    "lr": 0.0001,
+    "checkpoint_selection": "final",
+    "text_bytes": null,
+    "optimizer_steps": null
+  },
+  "control": {"kd_weight": 0.0, "checkpoint_sha256": null},
+  "challenger": {"kd_weight": 0.5, "checkpoint_sha256": null,
+    "kd_cache_sha256": "69a1177f6605b6fc62df94dfd1950eb79b035183613a0ad71a671a32335f2575",
+    "teacher": {
+      "name": "LFM3-1.7B",
+      "tokenizer_sha256": "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701",
+      "model_header_sha256": "ce43a637275ad547c30e5243de067da808530ef3d6a8fc07018151435165fcf6",
+      "checkpoint_sha256": null,
+      "template_sha256": null
+    },
+    "event_semantics": {
+      "same_context": false,
+      "full_head_unfiltered_topk": false,
+      "probability_precision": "rounded-logprob",
+      "id_to_event_partition_sha256": null,
+      "topk_rank_receipt_sha256": null,
+      "tau": null,
+      "k": 32,
+      "tail_mass_upper_bound": null
+    }
+  },
+  "panel": {"abi": "eval_bpb_panel_abi_v2.json", "rows": 486, "answer_bytes": 76355},
+  "guards": {"min_bpb_gain_pct": 2.0, "ci_lower_gt_pct": 0.0, "min_clean_end_delta_pp": -2.0, "max_panel_bpb_regression_pct": 0.0},
+  "train_row_sha256_file": null
+}
