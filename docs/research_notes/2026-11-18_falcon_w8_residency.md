@@ -75,3 +75,34 @@ The read-only inventory helper is
 `codesign/rdram_placer/falcon_w8_residency.py --bank BANK --sha256 SHA --elf ELF`.
 It checks the bank digest and relevant ranges and prints the linked spans
 and source-size inventory. It does not execute, place, or certify the image.
+
+## Offline C readback for the proposed cart placement
+
+The standalone host fixture in `codesign/rdram_placer/falcon_w8_cart_fixture.py`
+extracts and hashes the exact retained bank table, rounds the 318,107 B
+asset to a 318,112 B extent (five zero bytes), and exercises a C reader
+with a synchronous mock of 16-byte-aligned PI reads. It byte-compares
+all 32,768 IDs against an independent Python piece slice, separately for
+each cap:
+
+| Display cap | Matching rows | Long pieces suppressed | Max modeled PI request bytes per piece |
+|---:|---:|---:|---:|
+| 48 B (existing behavior) | 32,768 | 89 | 96 |
+| 256 B (separate display change) | 32,768 | 0 | 288 |
+
+The larger cap does not change IDs or logits but does change display
+bytes; keep it a separate qualification. Even mode 48 uses at most a
+272 B *fixture* bounce buffer; actual guest stack high-water and cache
+coherency remain to be checked. C rejects misaligned assets, the USB
+debug aperture and the save-envelope boundary. The fixture base is
+arbitrary: it does **not** prove a DFS placement, that any target ROM
+links these sources, or that SC64 PI observed these requests. The
+numbers exclude transfer time, issue/poll cost, and arbitration.
+
+Start after the existing hold release with the 48 B behavior-preserving
+change only. Require the exact linked extent, byte digest, ROM/asset
+non-overlap, real target cache/PI handoff, and token/CRC parity before
+advertising residency or reducing the modeled SD service. Replay:
+`python3 codesign/rdram_placer/falcon_w8_cart_fixture.py --bank BANK --sha256 SHA`;
+the checked [receipt](../../codesign/rdram_placer/falcon_w8_cart_fixture_receipt.json)
+was reproduced byte-for-byte without touching the held branch.

@@ -1,0 +1,39 @@
+{
+  "aligned_bytes": 318112,
+  "asset_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8",
+  "caps": {
+    "48": {
+      "all_rows_match": 32768,
+      "all_vocab_reads_by_byte_count": {
+        "16": 47515,
+        "32": 17341,
+        "48": 53,
+        "64": 14
+      },
+      "max_aligned_pi_bytes_per_piece": 96,
+      "suppressed_long_pieces": 89
+    },
+    "256": {
+      "all_rows_match": 32768,
+      "all_vocab_reads_by_byte_count": {
+        "16": 47515,
+        "32": 17341,
+        "48": 53,
+        "64": 26,
+        "80": 47,
+        "96": 26,
+        "112": 1,
+        "128": 1,
+        "144": 1,
+        "272": 1
+      },
+      "max_aligned_pi_bytes_per_piece": 288,
+      "suppressed_long_pieces": 0
+    }
+  },
+  "logical_bytes": 318107,
+  "padded_sha256": "2c8ae77edeb861f42e0aa78ab56a28ebbdfb3ab08fcbadc21f62573f87a3b0b5",
+  "placement": "arbitrary stand-in for ROM address; validate actual linked extent separately",
+  "scope": "host-only C callback fixture; no actual PI, candidate link or ROM execution",
+  "sd_bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1"
+}
