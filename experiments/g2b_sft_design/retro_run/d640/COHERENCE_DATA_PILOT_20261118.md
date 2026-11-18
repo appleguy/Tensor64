@@ -119,3 +119,36 @@ sufficiently diverse training set. The current packer appends an ignored
 separator but does not reset the model at each document start: 195
 starts land inside a window in this diagnostic. Identical boundaries
 control where cross-document context can occur; they don't eliminate it.
+
+### Current-recipe control: distinguish task format from source
+
+The exact retained LR3e-5 sibling's instruction-record file
+(`b4e14d3a324e…`) is present in its WRX80 run `data/` directory. CPU
+replay with the frozen D640 tokenizer reproduces 45,929 accepted
+records, 13,992/698 packed train/validation windows, 4,997,712
+supervised train positions, and 6,996 two-epoch updates, matching the
+saved metadata. Train uses **69.76%** supervised nonpadding positions
+(4,997,712 / 7,163,728); none has an empty user turn, and 3,023 final EOS
+targets are masked for unfinished completions. About half the records
+are Nemotron-teacher source texts; that is provenance, not use of KD
+in this run. The saved sibling recipe reference is not fresh license,
+quality or contamination clearance for any of these records.
+
+A raw story-vs-raw v3 comparison isolates source content but is **not**
+a continuation of the current instruction recipe. A raw story arm
+against current instruction CE, both near full batches, would have
+substantially more supervised positions per update on the story side
+even when allocated sequence lengths match. For the primary
+current-recipe comparison, use instruction CE **in both arms**: vetted
+complete story continuations conditioned on approved openings versus a
+rights/holdout-reviewed representative current-recipe instruction slice.
+Match prompt and answer lengths and EOS masking before packing, and
+verify actual per-seed step and label budgets. Use raw-text story and
+general-chat evaluation for both. If separately testing raw story
+tokens as a curriculum, match against a vetted raw control and report
+a separate contrast. Don't convert instruction records to empty-user
+filler or drop arbitrary story labels to manufacture comparability.
+No final arm is frozen yet.
+
+Receipt: `incumbent_ce_geometry_20261118.json`. Replay with
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_incumbent_ce_geometry RECORDS TOKENIZER`.
