@@ -1,0 +1,20 @@
+{
+  "clean": true,
+  "collections": {
+    "control": "actual Job31 TinyStories training archive, not a representative recipe control",
+    "story": "225 publisher inventory candidates"
+  },
+  "counts": {
+    "control": 2048,
+    "panel": 12,
+    "story": 225
+  },
+  "evidence": "retrospective diagnostic only; not the two proposed matched arms or a new panel",
+  "full_publisher_inventory_sha256": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+  "hits": [],
+  "job31_sha256": "930339337008413e2a9ce6a19b05bf437c57bdcdf67d55ffce4373cd25affe74",
+  "job38_exposed_panel_sha256": "2470ce74c0996e9b80e614035238f327d58a15f8b562694ffd77165b56d53d8c",
+  "normalization": "NFKC/casefold plus Unicode alphanumeric runs (punctuation and underscores separate)",
+  "panel_parts": 12,
+  "scope": "lexical and declared-work screen only; not semantic, pretraining or rights clearance"
+}

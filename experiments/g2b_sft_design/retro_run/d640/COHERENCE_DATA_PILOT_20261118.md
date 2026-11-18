@@ -69,3 +69,27 @@ ending; a cap does not negate the first two criteria. Blind arm labels and
 reverse pair order deterministically before reading answers. This small
 panel is directional evidence only; the already observed general
 regression still prevents promotion.
+
+### Preregistration input gate: held-out overlap
+
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_split_overlap`
+requires both final training slices and the held-out panel as JSONL, each
+with a supplied SHA-256. Training rows contain `id`, `work_id`, and
+`text`; panel rows contain `id`, `work_id`, and a `parts` object of
+independently scored prompt, target, or context texts. Assign canonical
+`work_id` values across sources before calling it; a declared shared work,
+a shared normalized eight-word span, or at least four distinct four-grams
+covering half an evaluation part fails this screen. Review flagged pairs;
+do not just delete uncomfortable test items. A clean report does not catch
+all paraphrases or establish source disjointness, rights, or pretraining
+contamination. Those gates and fresh blinded EOS/general-retention panels
+are still required.
+
+The [diagnostic receipt](story_split_overlap_diagnostic_20261118.json)
+replays on exact Job31 training text (2,048 documents) and 225 paragraph
+stories reconstructed from the pinned publisher inventory, using the 12
+already-exposed Job38 prompts. Neither collection had a lexical hit. The
+Job31 records use the original source row as work ID; publisher rows use
+the edition plus article ID; Job38 prompts are independently authored.
+These are diagnostics, **not** the proposed matched data arms, a newly
+sealed panel, or authorization to train. No training files were modified.
