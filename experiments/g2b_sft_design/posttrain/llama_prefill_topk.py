@@ -8,6 +8,7 @@ logsumexp + topk(k) in torch (GPU/MPS/CPU) without materializing a second [N, V]
 import argparse
 import atexit
 import ctypes
+import hashlib
 import json
 import os
 import queue
@@ -497,6 +498,63 @@ def stop_gpu_sampler(proc) -> None:
         proc.wait(timeout=5)
 
 
+class FullHeadCapture:
+    """Bounded single-document tap of native rows before top-k or async copy."""
+
+    def __init__(self, positions, source_sha, vocab, k):
+        self.positions = frozenset(positions)
+        if (not 1 <= len(positions) <= 16 or len(self.positions) != len(positions)
+                or min(positions) < 0 or not 1 <= k <= vocab <= 1_000_000):
+            raise ValueError("invalid full-head audit plan")
+        self.vocab, self.k, self.source_sha = vocab, k, source_sha
+        self.source, self.rows = None, {}
+
+    def bind(self, group):
+        if self.source is not None or len(group) != 1:
+            raise ValueError("full-head audit requires exactly one source document")
+        doc, ids = group[0]
+        if max(self.positions) >= len(ids) - 1 or any(not 0 <= i < self.vocab for i in ids):
+            raise ValueError("capture position without next token or token outside head")
+        self.ids, self.doc = ids, doc
+        self.source = struct.pack(f"<{len(ids)}i", *ids)
+        if hashlib.sha256(self.source).hexdigest() != self.source_sha:
+            raise ValueError("scored token IDs differ from independent source pin")
+
+    def tap(self, arr, output_rows, batch_positions):
+        for batch_i, pos in enumerate(batch_positions):
+            if pos in self.positions:
+                if pos in self.rows:
+                    raise ValueError("duplicate captured position")
+                row = arr[output_rows[batch_i]]
+                if row.shape != (self.vocab,) or not np.isfinite(row).all():
+                    raise ValueError("invalid native full-head row")
+                self.rows[pos] = row.astype("<f4", copy=False).tobytes()
+
+    def seal(self, out):
+        if self.source is None or self.rows.keys() != self.positions:
+            raise ValueError("not all planned full-head rows were captured")
+        positions = sorted(self.rows)
+        logits = b"".join(self.rows[pos] for pos in positions)
+        rows = [dict(row_index=i, prefix_start=0, prefix_end=pos + 1,
+                     next_label_offset=pos + 1, next_label=self.ids[pos + 1],
+                     prefix_sha256=hashlib.sha256(self.source[:4 * (pos + 1)]).hexdigest())
+                for i, pos in enumerate(positions)]
+        manifest = dict(
+            schema="kd_fullhead_rank_audit/v1", dtype="float32_le", token_dtype="int32_le",
+            tie_policy="logit_desc_then_id_asc",
+            filter=dict(temperature=1.0, top_p=1.0, top_k=0, min_p=0.0, masked_ids=[], logit_bias=[]),
+            rows=len(rows), head_width=self.vocab, k=self.k, rows_binding=rows,
+            logits_sha256=hashlib.sha256(logits).hexdigest(), source_sha256=self.source_sha,
+            document_id=self.doc,
+            scope="native scorer capture; not independent checkpoint/template or cross-tokenizer proof",
+        )
+        out.mkdir(mode=0o700)
+        for filename, payload in (("source.i32le", self.source), ("native.f32le", logits),
+                                  ("manifest.json", (json.dumps(manifest, sort_keys=True)+"\n").encode())):
+            with os.fdopen(os.open(out / filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+                f.write(payload)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--lib", required=True, help="Path to llama.dll or libllama.dylib")
@@ -600,7 +658,18 @@ def main():
     )
     ap.add_argument("--shard-index", type=int, default=0)
     ap.add_argument("--shard-count", type=int, default=1)
+    ap.add_argument("--fullhead-out", type=Path, help="optional private, bounded native-logit audit directory")
+    ap.add_argument("--fullhead-pos", type=int, nargs="+", help="zero-based decoder input positions")
+    ap.add_argument("--fullhead-source-sha", help="independent exact int32le token-stream SHA-256")
     a = ap.parse_args()
+    capture = None
+    if any(x is not None for x in (a.fullhead_out, a.fullhead_pos, a.fullhead_source_sha)):
+        if (a.fullhead_out is None or not a.fullhead_pos or a.fullhead_source_sha is None
+                or len(a.fullhead_source_sha) != 64
+                or any(c not in "0123456789abcdef" for c in a.fullhead_source_sha)
+                or str(a.docs) == "-" or str(a.out) == "-" or a.out.exists() or a.limit or a.shard_count != 1 or a.split_long_docs
+                or a.docs_per_decode != 1 or a.prefetch_batches or a.fullhead_out.exists()):
+            ap.error("full-head capture needs a fresh directory, positions, source SHA and one unsharded document")
     def trace(message: str) -> None:
         if os.environ.get("T64_SCORE_TRACE") == "1":
             print(f"score-trace: {message}", file=sys.stderr, flush=True)
@@ -680,6 +749,8 @@ def main():
     vocab = lib.llama_model_get_vocab(model)
     n_vocab = lib.llama_vocab_n_tokens(vocab)
     bos_id = lib.llama_vocab_bos(vocab)
+    if a.fullhead_out is not None:
+        capture = FullHeadCapture(a.fullhead_pos, a.fullhead_source_sha, n_vocab, a.topk)
 
     cparams = lib.llama_context_default_params()
     cparams.n_ctx = a.max_len * a.docs_per_decode
@@ -845,6 +916,8 @@ def main():
                 )
             )
             trace(f"tokenized {len(encoded)} documents")
+            if capture is not None:
+                capture.bind(encoded)
             groups = iter_batches(encoded, a.docs_per_decode, a.n_batch)
 
         pinned_threads = False
@@ -912,6 +985,8 @@ def main():
                     arr = np.ctypeslib.as_array(
                         logits_ptr, shape=(n_chunk * n_vocab,)
                     ).reshape(n_chunk, n_vocab)
+                    if capture is not None:
+                        capture.tap(arr, output_rows, [batch.pos[i] for i in range(n_chunk)])
                     if a.async_topk:
                         # The next llama_decode overwrites the logits buffer, so
                         # snapshot it and let the worker run top-k meanwhile.
@@ -997,6 +1072,9 @@ def main():
 
         if writer_errors:
             raise RuntimeError("top-k writer failed") from writer_errors[0]
+
+    if capture is not None:
+        capture.seal(a.fullhead_out)
 
     dt_s = time.monotonic() - t0
     if gpu_sampler is not None:

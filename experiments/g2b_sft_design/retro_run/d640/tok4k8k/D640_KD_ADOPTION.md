@@ -32,3 +32,27 @@ teacher identity; the existing retained-cache provenance audit
 Replay: `python audit_d640_sft_overlap.py RECORDS_JSONL SEALED_PANEL_DIR`
 from this directory. The gate remains NO-GO/CE: an overlap check is not
 an independently certified partition, top-K distribution, or run manifest.
+
+### Native scorer capture path (no teacher run yet)
+
+The llama.cpp prefill scorer now supports an optional **bounded** raw tap:
+`--fullhead-out NEW_PRIVATE_DIR --fullhead-pos POS [POS ...]
+--fullhead-source-sha INDEPENDENT_I32LE_SHA256`, in addition to normal
+scorer arguments. Use one exact rendered document, a fresh legacy scorer
+output, no sharding, prefetch, splitting or limit, and 1–16 decoder input
+positions with known next labels. Generate the independent SHA from the
+complete expected token stream (including the actual template/BOS tokens),
+not from the capture itself. The command refuses a tokenizer/prefix drift
+relative to that pin. It copies the complete native float32 row from the
+batch-index-to-output-index map before top-K, rounding or async buffer
+reuse. It writes a raw token tape, raw logits and a final rank-audit
+manifest only for a completed capture. Default legacy scoring is unchanged.
+
+The host test passes a deliberately permuted synthetic llama output buffer
+through the real tap and then the directed-interval rank auditor; it also
+checks that a missing/NaN row or wrong token pin cannot seal usable evidence.
+This is not a real teacher receipt. The manifest alone does not bind the
+teacher weights, actual template, scorer binary/flags, or a cross-tokenizer
+event map. Next: obtain those independent pins and admission for one small
+scorer probe, then verify the native capture and rank/tail independently.
+The decision stays **CE / no KD launch**.
