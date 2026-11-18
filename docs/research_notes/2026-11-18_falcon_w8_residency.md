@@ -276,3 +276,37 @@ Replay the [host receipt](../../codesign/rdram_placer/falcon_w8_lossless_receipt
 with `python -m codesign.rdram_placer.audit_falcon_w8_lossless BANK`
 (Python 3.14.8, zlib runtime 1.2.12 for the reference run; codec builds
 can affect encoded size).
+
+## Full encoder tables: Falcon is not a drop-in visitor tokenizer
+
+The pinned Falcon-H1-Tiny-90M-Instruct tokenizer can be represented as an
+**offline** cart-reader fixture: 1,506,868 B logical (1,506,880 B aligned),
+too large for the LFM3 visitor fixture's 756,776 B slot. A new linked extent
+is needed; there is no candidate ROM or RDRAM recovery claim. The real host
+C cart reader recovered all 32,768 vocabulary pieces, all 32,001 ranked
+merges, all 524 literal added IDs and all 243 supplied ByteLevel byte IDs.
+The 13 absent bytes (C0–C1, F5–FF) cannot appear in well-formed UTF-8. The
+fixture encodes them as out-of-range sentinels, which the C reader rejects;
+it never substitutes a vocabulary ID. The existing visitor build remains
+strict by default.
+
+Of the 524 literals, **192 are ordinary added tokens**, including LaTeX
+forms such as `\boxed`; retaining just special tokens changes text IDs.
+The fixture's literal list is a membership table, not HF decode metadata:
+the retained W8 ROM display suppresses all added IDs independently and is
+unchanged. For the full text-input path, match added literals first, then
+replicate the exact Punctuation Contiguous → Unicode Split → ByteLevel
+(no internal regex or prefix space) → ASCII digit isolation sequence.
+The existing LFM3 tokenizer cannot supply these boundaries. Next gate:
+compare independently segmented and encoded UTF-8 input against the pinned
+host tokenizer on literal overlaps, punctuation, Unicode, digits and chat
+framing; then compare the resulting untruncated prompt through the same W8
+sampler. Do not load this fixture as an existing visitor asset.
+
+For cold **present-pair** reads alone, 31,558 lookups needed one 512 B hash
+page and 443 needed two in the host callback. Misses, substring/literal
+lookup, segmentation, reuse between merges, PI alignment and timing are
+not covered. This is not a per-token transport estimate.
+
+Replay with `python -m codesign.rdram_placer.falcon_w8_encode_table TOKENIZER_JSON`
+and compare the [machine receipt](../../codesign/rdram_placer/falcon_w8_encode_table_receipt.json).

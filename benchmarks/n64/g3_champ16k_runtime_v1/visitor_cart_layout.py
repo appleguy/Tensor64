@@ -22,7 +22,13 @@ def pair_hash(a, b):
     return x
 
 
-def build(doc):
+def build(doc, *, falcon_utf8_fixture=False):
+    """Build the existing layout; opt in only for the offline Falcon fixture.
+
+    The fixture stores all literal added IDs, not HF skip-special metadata.
+    It can represent missing *invalid UTF-8* byte IDs as EMPTY. Existing
+    visitor encoders do not implement the Falcon input contract.
+    """
     model = doc['model']
     if model['type'] != 'BPE' or doc['decoder']['type'] != 'ByteLevel':
         raise ValueError('expected byte-level BPE')
@@ -32,21 +38,30 @@ def build(doc):
         raise ValueError('vocabulary IDs must be contiguous')
     decoder = bytelevel_decoder()
     added = doc.get('added_tokens', [])
-    if any(not x.get('special') or x.get('single_word') or x.get('lstrip') or
+    if any((not falcon_utf8_fixture and not x.get('special')) or x.get('single_word') or x.get('lstrip') or
            x.get('rstrip') or x.get('normalized') or not x['content'].isascii() or
            not x['content'] or '\0' in x['content'] or len(x['content']) > 512 or
            x['id'] != vocab.get(x['content']) for x in added):
         raise ValueError('unsupported added-token behavior')
-    special = {x['content'] for x in added}
+    literals = {x['content'] for x in added}
     by_id = sorted(vocab, key=vocab.get)
     pool = bytearray()
     index = bytearray()
     for token in by_id:
-        piece = token.encode() if token in special else bytes(decoder[c] for c in token)
+        piece = token.encode() if token in literals else bytes(decoder[c] for c in token)
         index.extend(struct.pack('>II', len(pool), len(piece)))
         pool.extend(piece)
     inverse = {v: k for k, v in decoder.items()}
-    byte_ids = b''.join(struct.pack('>I', vocab[inverse[i]]) for i in range(256))
+    byte_ids = bytearray()
+    for i in range(256):
+        char = inverse[i]
+        if char in vocab:
+            idx = vocab[char]
+        elif falcon_utf8_fixture and (i in (0xc0, 0xc1) or i >= 0xf5):
+            idx = EMPTY
+        else:
+            raise ValueError(f'missing ByteLevel alphabet byte 0x{i:02x}')
+        byte_ids.extend(struct.pack('>I', idx))
     merges = model['merges']
     # At most 50% occupancy bounds expected probes. Empty tables still occupy
     # one whole PI block, so the reader never needs a short trailing block.

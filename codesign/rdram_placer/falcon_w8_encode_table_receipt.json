@@ -1,0 +1,33 @@
+{
+  "scope": "host C reader; no text encoder, ROM link or PI run",
+  "tokenizer_sha256": "7f4447f316d59461f0e642b4d01c2413bdfad5def8fe20178a937f35b2eb804a",
+  "asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+  "asset_bytes": 1506868,
+  "asset_aligned_bytes": 1506880,
+  "existing_visitor_fixture_slot_bytes": 756776,
+  "existing_visitor_fixture_slot_overflow_bytes": 750092,
+  "vocab_pieces_verified": 32768,
+  "literal_added_ids_verified": 524,
+  "ordinary_added_ids": 192,
+  "byte_ids_verified": 243,
+  "invalid_utf8_byte_sentinels_verified": [
+    192,
+    193,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    253,
+    254,
+    255
+  ],
+  "merge_rows_verified": 32001,
+  "cold_hash_pages_per_present_merge_histogram": {
+    "1": 31558,
+    "2": 443
+  }
+}

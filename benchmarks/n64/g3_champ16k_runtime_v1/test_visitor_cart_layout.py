@@ -39,3 +39,41 @@ def test_cart_layout():
             slot = (slot + 1) & (slots - 1)
         else:
             raise AssertionError('hash table is full')
+
+
+def test_falcon_fixture_only_allows_missing_invalid_utf8_bytes():
+    import pytest
+
+    decoder = bytelevel_decoder()
+    for byte in (0xc0, 0xf5, 0x80, 0x00, 0xf4):
+        vocab = {key: i for i, (key, v) in enumerate(
+            (item for item in decoder.items() if item[1] != byte)
+        )}
+        doc = {'model': {'type': 'BPE', 'vocab': vocab, 'merges': []},
+               'decoder': {'type': 'ByteLevel'}}
+        with pytest.raises(ValueError, match='missing ByteLevel'):
+            build(doc)
+        if byte in (0xc0, 0xf5):
+            blob = build(doc, falcon_utf8_fixture=True)
+            assert struct.unpack_from('>I', blob, HEADER.size + byte * 4) == (EMPTY,)
+        else:
+            with pytest.raises(ValueError, match='missing ByteLevel'):
+                build(doc, falcon_utf8_fixture=True)
+
+
+def test_falcon_fixture_does_not_enable_added_literals_for_existing_visitors():
+    import pytest
+
+    vocab = {key: i for i, key in enumerate(bytelevel_decoder())}
+    literal = r'\boxed'
+    vocab[literal] = len(vocab)
+    token = {'content': literal, 'id': vocab[literal], 'special': False}
+    doc = {'model': {'type': 'BPE', 'vocab': vocab, 'merges': []},
+           'decoder': {'type': 'ByteLevel'}, 'added_tokens': [token]}
+    with pytest.raises(ValueError, match='unsupported added-token'):
+        build(doc)
+    blob = build(doc, falcon_utf8_fixture=True)
+    assert struct.unpack_from('>2I', blob, len(blob) - 8) == (1, token['id'])
+    token['lstrip'] = True
+    with pytest.raises(ValueError, match='unsupported added-token'):
+        build(doc, falcon_utf8_fixture=True)
