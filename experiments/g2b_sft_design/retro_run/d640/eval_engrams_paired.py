@@ -1,6 +1,7 @@
 """Same-checkpoint Engram mute screen on the pinned TinyStories dev panel."""
 
 import argparse
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from experiments.g2b_sft_design.retro_run.d640.eval_tinystories_continuation imp
 from experiments.g2b_sft_design.templates import BOS, EOS, NAMES, PAD, document, load_tokenizer
 
 MAX_CTX = CTX  # Exact pinned rotary export has 256 positions.
+ORDER_ARMS = ("on", "without_2", "muted", "without_3")
 
 
 def prepare(rows, tok):
@@ -31,7 +33,42 @@ def prepare(rows, tok):
     return panel, excluded
 
 
-def paired(model, panel, *, device):
+@contextmanager
+def remove_order(engram, order):
+    """Mask retrieved columns at both projections, preserving native quant geometry."""
+    if (engram.training or tuple(engram.orders) != (2, 3) or order not in (2, 3)
+            or getattr(engram, "_shared_c_engram_epilogue", None) is not None):
+        raise ValueError("expected the eval-only 2/3-order shared projection fixture")
+    original = getattr(engram, "_shared_c_engram_linear", None)
+    width = engram.heads * engram.d_head
+    if not callable(original) or width <= 0 or engram.d_mem != 2 * width:
+        raise ValueError("missing or inconsistent shared Engram projection")
+    start = engram.orders.index(order) * width
+    called = []
+
+    def masked(mem, weight):
+        if mem.shape[-1] != engram.d_mem or weight.shape[-1] != engram.d_mem:
+            raise ValueError("unexpected Engram projection geometry")
+        if weight is engram.k_proj.weight:
+            called.append("k")
+        elif weight is engram.v_proj.weight:
+            called.append("v")
+        else:
+            raise ValueError("unexpected Engram projection")
+        scratch = mem.clone()
+        scratch[..., start:start + width] = 0
+        return original(scratch, weight)
+
+    engram._shared_c_engram_linear = masked
+    try:
+        yield
+        if called != ["k", "v"]:
+            raise ValueError("expected exactly one masked K/V injection")
+    finally:
+        engram._shared_c_engram_linear = original
+
+
+def paired(model, panel, *, device, per_order=False):
     import torch
     from torch.nn.functional import cross_entropy
 
@@ -49,16 +86,21 @@ def paired(model, panel, *, device):
                 inputs = torch.tensor([x], device=device, dtype=torch.long)
                 labels = torch.tensor(y, device=device, dtype=torch.long)
                 row = {"id": rid, "text_tokens": len(y) - 1}
-                # Counterbalance execution order but keep the inputs exactly paired.
-                for muted in (bool(index % 2), not bool(index % 2)):
-                    model.engram_muted = muted
-                    logits, _ = model(inputs, left_ctx=left_ctx)
+                # Cycle arm order; hold the prompt, labels and tensor shape fixed.
+                arms = ORDER_ARMS if per_order else ("on", "muted")
+                rotation = index % len(arms)
+                for arm in arms[rotation:] + arms[:rotation]:
+                    model.engram_muted = arm == "muted"
+                    intervention = (remove_order(model.engram, int(arm[-1]))
+                                    if arm.startswith("without_") else nullcontext())
+                    with intervention:
+                        logits, _ = model(inputs, left_ctx=left_ctx)
                     if logits.shape[:2] != inputs.shape:
                         raise ValueError("logit shape disagrees with teacher-forced positions")
                     losses = cross_entropy(logits[0].float(), labels, reduction="none")
                     if not torch.isfinite(losses).all():
                         raise ValueError("nonfinite teacher-forced loss")
-                    row["muted" if muted else "on"] = {
+                    row[arm] = {
                         "text_nll": losses[:-1].double().sum().item(),
                         "eos_nll": losses[-1].item(),
                     }
@@ -68,13 +110,13 @@ def paired(model, panel, *, device):
     return rows
 
 
-def summary(rows):
+def summary(rows, *, per_order=False):
     n = sum(r["text_tokens"] for r in rows)
     if not n:
         raise ValueError("no scored content tokens")
     answer = {arm: {"text_ce": sum(r[arm]["text_nll"] for r in rows) / n,
                     "eos_ce": sum(r[arm]["eos_nll"] for r in rows) / len(rows)}
-              for arm in ("on", "muted")}
+              for arm in (ORDER_ARMS if per_order else ("on", "muted"))}
     return {"stories": len(rows), "text_tokens": n, **answer,
             "delta_text_ce_muted_minus_on": answer["muted"]["text_ce"] - answer["on"]["text_ce"],
             "delta_eos_ce_muted_minus_on": answer["muted"]["eos_ce"] - answer["on"]["eos_ce"]}
@@ -85,6 +127,7 @@ def main():
     for name in ("validation", "tokenizer", "checkpoint", "rope-export", "out"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--per-order", action="store_true")
     args = parser.parse_args()
     if not all((args.validation, args.tokenizer)):
         parser.error("provide pinned validation and tokenizer")
@@ -128,13 +171,16 @@ def main():
     with exported_rope_context(model, args.rope_export), shared_c_qat(
             model, g3_attention=True, g3_ops=True, g3_head=True, g3_engram_epilogue=False,
             g3_router=True, _linear=linear_batched_fp64_ste, _device="cuda"):
-        rows = paired(model, panel, device="cuda")
+        rows = paired(model, panel, device="cuda", per_order=args.per_order)
     receipt = {
         "scope": "paired Engram inference reliance, pinned story dev panel; not generation, packed-C or training ablation",
         "checkpoint": PARENT, "validation": VALIDATION, "tokenizer": TOKENIZER,
         "rope_source": ROPE_SOURCE, "mode": "Q15/shared-C diagnostic, non-C Engram epilogue",
-        "summary": summary(rows), "rows": rows, "excluded_overlong": excluded,
+        "summary": summary(rows, per_order=args.per_order), "rows": rows, "excluded_overlong": excluded,
     }
+    if args.per_order:
+        receipt["intervention"] = ("zero selected retrieved order in both K and V projections; "
+                                   "no retraining; does not bypass table lookup or measure resources")
     with args.out.open("x") as f:
         json.dump(receipt, f, indent=2)
         f.write("\n")
