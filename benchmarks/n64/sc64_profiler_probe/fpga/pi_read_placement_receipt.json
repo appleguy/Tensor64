@@ -1,0 +1,179 @@
+{
+  "base_prf_sha256": "a443cf44af3390fd59c13459606d52ca5df650e617b92839979897f78b93f345",
+  "constrained": {
+    "clk_setup": 12,
+    "fmax_mhz": 94.589,
+    "hold_total": 0,
+    "ncd_sha256": "4d984415623f973fcd17a6e70a570ae434112d5acb8c2d406a70577d958fa1ff",
+    "net_delay_ps": {
+      "*n64_cic_clk_ff[0]*": 1704,
+      "*n64_cic_dq_ff[0]*": 2107,
+      "*n64_pi_aleh_ff[0]*": 931,
+      "*n64_pi_alel_ff[0]*": 931,
+      "*n64_pi_dq_in[0]*": 3408,
+      "*n64_pi_dq_in[10]*": 2550,
+      "*n64_pi_dq_in[11]*": 2910,
+      "*n64_pi_dq_in[12]*": 2622,
+      "*n64_pi_dq_in[13]*": 3309,
+      "*n64_pi_dq_in[14]*": 3192,
+      "*n64_pi_dq_in[15]*": 3577,
+      "*n64_pi_dq_in[1]*": 3300,
+      "*n64_pi_dq_in[2]*": 3148,
+      "*n64_pi_dq_in[3]*": 3153,
+      "*n64_pi_dq_in[4]*": 2457,
+      "*n64_pi_dq_in[5]*": 2865,
+      "*n64_pi_dq_in[6]*": 3184,
+      "*n64_pi_dq_in[7]*": 3956,
+      "*n64_pi_dq_in[8]*": 2873,
+      "*n64_pi_dq_in[9]*": 2920,
+      "*n64_pi_read_ff[0]*": 931,
+      "*n64_pi_write_ff[0]*": 1356,
+      "*n64_si_clk_ff[0]*": 1371,
+      "n64_top_inst.n64_si_inst.si_dq_in": 1318
+    },
+    "net_pass": 24,
+    "net_total": 24,
+    "net_violations_ns": {},
+    "other_setup": 0,
+    "par_command": "/usr/local/diamond/3.13/ispfpga/bin/lin64/par -w -l 5 -i 100 -t 27 -c 6 -e 10 -exp parUseNBR=1:parCDP=1:parCDR=1:parPathBased=ON:parASE=1 /w/map.ncd /w/out/route.ncd /w/async.prf",
+    "par_sha256": "123e7527a5abc874555759552d694fc91b1dc2e9f3ec537d72a5e972110580ca",
+    "rd_endpoint": {
+      "delay_ps": 931,
+      "sink": "R24C13C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    "setup_total": 12,
+    "slices_total": 3432,
+    "slices_used": 3318,
+    "ten_percent_slice_headroom": false,
+    "timing_pass": false,
+    "trace_sha256": "6bdc6a2ee768dc30e4b3dc90d9f99c51277cdc73e3a18a54ab6265a4f2feaa2d",
+    "worst_reported_clock_path": {
+      "sink": "memory_flash_inst/counter[2]",
+      "source": "memory_arbiter_inst/flash_mem_bus.address_1[5]",
+      "violation_ps": 572
+    }
+  },
+  "control": {
+    "clk_setup": 1,
+    "fmax_mhz": 99.99,
+    "hold_total": 0,
+    "ncd_sha256": "cd27b9531a54383de74d1f9b418223d5545bc28b53d8503c2c3070e8e877fd46",
+    "net_delay_ps": {
+      "*n64_cic_clk_ff[0]*": 1026,
+      "*n64_cic_dq_ff[0]*": 2027,
+      "*n64_pi_aleh_ff[0]*": 931,
+      "*n64_pi_alel_ff[0]*": 931,
+      "*n64_pi_dq_in[0]*": 3840,
+      "*n64_pi_dq_in[10]*": 2850,
+      "*n64_pi_dq_in[11]*": 2807,
+      "*n64_pi_dq_in[12]*": 3164,
+      "*n64_pi_dq_in[13]*": 3372,
+      "*n64_pi_dq_in[14]*": 3596,
+      "*n64_pi_dq_in[15]*": 3520,
+      "*n64_pi_dq_in[1]*": 3547,
+      "*n64_pi_dq_in[2]*": 3331,
+      "*n64_pi_dq_in[3]*": 2891,
+      "*n64_pi_dq_in[4]*": 2769,
+      "*n64_pi_dq_in[5]*": 3596,
+      "*n64_pi_dq_in[6]*": 2767,
+      "*n64_pi_dq_in[7]*": 2567,
+      "*n64_pi_dq_in[8]*": 3228,
+      "*n64_pi_dq_in[9]*": 3255,
+      "*n64_pi_read_ff[0]*": 1247,
+      "*n64_pi_write_ff[0]*": 1014,
+      "*n64_si_clk_ff[0]*": 1291,
+      "n64_top_inst.n64_si_inst.si_dq_in": 1300
+    },
+    "net_pass": 23,
+    "net_total": 24,
+    "net_violations_ns": {
+      "*n64_pi_read_ff[0]*": 0.316
+    },
+    "other_setup": 0,
+    "par_command": "/usr/local/diamond/3.13/ispfpga/bin/lin64/par -w -l 5 -i 100 -t 27 -c 6 -e 10 -exp parUseNBR=1:parCDP=1:parCDR=1:parPathBased=ON:parASE=1 /w/map.ncd /w/out/route.ncd /w/async.prf",
+    "par_sha256": "dce6d03470a8d61d0da21fe19231de7b64320a12815b7b542c01656ee380f085",
+    "rd_endpoint": {
+      "delay_ps": 1247,
+      "sink": "R25C9C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    "setup_total": 2,
+    "slices_total": 3432,
+    "slices_used": 3318,
+    "ten_percent_slice_headroom": false,
+    "timing_pass": false,
+    "trace_sha256": "b41fc7928e69590ce607eb54692abef7c39fb2636897d7069b473ca5cff5bfe8",
+    "worst_reported_clock_path": {
+      "sink": "sd_top_inst/sd_dat_inst/sd_scb.clock_stop",
+      "source": "sd_top_inst/sd_dat_inst/fifo_8kb_rx_inst/count_pipe_12",
+      "violation_ps": 1
+    }
+  },
+  "dump_sha256": {
+    "arm-r24c13c": "7b2cde22084b5160e2ca13609b963fce69b172b13fdfb37f8e2a52361a6d4966",
+    "map": "a1c27d8fbc9fe2cc24818c0ee3213076e9f926c34b2e2fa57a3c7e4433a6e8d1",
+    "route_async_seed27": "3bd62864b18162141ce625813eeff8eefd6777bd120b22e09c20e1bcd9eced38",
+    "route_async_seed47": "787a7e72f3782db1c5c763eae6d3c7f4921a4db7d9331e672c0a964888a98a37"
+  },
+  "input_map_sha256": "4ec05992662e2a737347074da5a927e4ad93ca6f4478cc9cff308d5ed1646c3c",
+  "net_delta_ps": {
+    "*n64_cic_clk_ff[0]*": 678,
+    "*n64_cic_dq_ff[0]*": 80,
+    "*n64_pi_aleh_ff[0]*": 0,
+    "*n64_pi_alel_ff[0]*": 0,
+    "*n64_pi_dq_in[0]*": -432,
+    "*n64_pi_dq_in[10]*": -300,
+    "*n64_pi_dq_in[11]*": 103,
+    "*n64_pi_dq_in[12]*": -542,
+    "*n64_pi_dq_in[13]*": -63,
+    "*n64_pi_dq_in[14]*": -404,
+    "*n64_pi_dq_in[15]*": 57,
+    "*n64_pi_dq_in[1]*": -247,
+    "*n64_pi_dq_in[2]*": -183,
+    "*n64_pi_dq_in[3]*": 262,
+    "*n64_pi_dq_in[4]*": -312,
+    "*n64_pi_dq_in[5]*": -731,
+    "*n64_pi_dq_in[6]*": 417,
+    "*n64_pi_dq_in[7]*": 1389,
+    "*n64_pi_dq_in[8]*": -355,
+    "*n64_pi_dq_in[9]*": -335,
+    "*n64_pi_read_ff[0]*": -316,
+    "*n64_pi_write_ff[0]*": 342,
+    "*n64_si_clk_ff[0]*": 80,
+    "n64_top_inst.n64_si_inst.si_dq_in": 18
+  },
+  "packing": {
+    "arm-r24c13c": {
+      "component": "n64_top_inst/n64_pi_inst/SLICE_1435",
+      "known_occupants": {
+        "R24C13C": "n64_top_inst/n64_pi_inst/SLICE_1435",
+        "R25C13D": "n64_top_inst/n64_pi_inst/SLICE_1429"
+      },
+      "site": "R24C13C"
+    },
+    "map": {
+      "component": "n64_top_inst/n64_pi_inst/SLICE_1435",
+      "known_occupants": {},
+      "site": "<unplaced>"
+    },
+    "route_async_seed27": {
+      "component": "n64_top_inst/n64_pi_inst/SLICE_1435",
+      "known_occupants": {
+        "R24C13C": "n64_top_inst/n64_pi_inst/SLICE_1420",
+        "R25C13D": "n64_top_inst/n64_pi_inst/profiler_inst/SLICE_3015"
+      },
+      "site": "R25C9C"
+    },
+    "route_async_seed47": {
+      "component": "n64_top_inst/n64_pi_inst/SLICE_1435",
+      "known_occupants": {
+        "R24C13C": "n64_top_inst/n64_pi_inst/SLICE_1435",
+        "R25C13D": "n64_top_inst/n64_pi_inst/profiler_inst/SLICE_209"
+      },
+      "site": "R24C13C"
+    }
+  },
+  "placement_change": "LOCATE COMP \"n64_top_inst/n64_pi_inst/SLICE_1435\" SITE \"R24C13C\" ;",
+  "scope": "offline matched route; no release or hardware qualification"
+}

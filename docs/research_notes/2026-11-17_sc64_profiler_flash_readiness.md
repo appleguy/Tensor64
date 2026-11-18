@@ -163,3 +163,34 @@ applied and no hardware, routing, or flash operation was performed.
 
 Replay `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_read_sites.py
 PRIVATE_FLASH_READINESS_ROOT PRIVATE_SIM_T4/booted_net_probe.twr`.
+
+### Matched CPU-only placement experiment, 2026-11-18
+
+Diamond `ncdread` identified the packed component from its logical
+M0 net and REG0 primitive in the original map. In the seed-27 control,
+the intended site was occupied by a different PI slice (ALE/decode
+logic); the unconstrained map had no fixed occupant there. We ran one
+CPU-only Diamond 3.13 route, with the same map, cost seed and PAR
+command, adding only a `LOCATE COMP` for the verified read slice. Both
+the routed NCD dump and TRACE confirmed the constraint was honored.
+
+| Seed 27 | /RD | Original NET budgets | Fmax | Internal setup errors | Reported hold errors |
+|---|---:|---:|---:|---:|---:|
+| Retained control | 1,247 ps | 23/24 | 99.990 MHz | 1 | 0 |
+| `R24C13C` LOCATE | 931 ps | **24/24** | 94.589 MHz | 12 | 0 |
+
+The worst reported internal setup violation changed from **1 ps**
+(SD RX FIFO count to clock stop) to **572 ps** (flash arbiter address
+to flash controller counter). The constrained route uses the same
+3,318/3,432 slices; **it is not a release candidate**. This separates
+the ingress problem from the global clock and area gates. It does
+not establish whether a local Q0/Q1/F0 penalty contributed; no new
+SDF was generated. Preserve this as the first all-NET timing control,
+not an image to flash or a reason to retry arbitrary seeds. The next
+comparison needs a bounded change aimed at the clock paths or mapped
+area while preserving the all-NET ingress result.
+
+Receipt: `benchmarks/n64/sc64_profiler_probe/fpga/pi_read_placement_receipt.json`.
+Replay the read-only scorer `score_pi_read_placement.py PRIVATE_FLASH_READINESS_ROOT
+PRIVATE_FLASH_READINESS_ROOT/site-ncd.rhrUhw`. There was no console, GPU,
+flash, or release packaging action.
