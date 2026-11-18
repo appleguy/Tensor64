@@ -13,6 +13,8 @@ TOKEN = re.compile(TOKEN_PREFIX + r"n=([0-9]+),id=([0-9]+),logits_crc=([0-9a-fA-
 ORACLE = re.compile(r"([0-9]+) ([0-9]+) ([0-9a-fA-F]{8})")
 INIT_PREFIX = "T64BENCH,SMOL_INIT,"
 INIT = re.compile(INIT_PREFIX + r"ctx=([0-9]+),max_prompt=([0-9]+),heap_used=[0-9]+,rdram=8388608")
+PROMPT_PREFIX = "T64BENCH,SMOL_PROMPT,"
+PROMPT = re.compile(PROMPT_PREFIX + r"index=([0-9]+),tokens=([0-9]+),label=(.+)")
 TESTFS = "T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=103345920"
 DONE = "T64BENCH,SMOL_RUN_DONE,"
 ROWS = 32
@@ -25,7 +27,9 @@ def parse_rows(matches, label):
     return rows
 
 
-def compare(sram, oracle, *, context, max_prompt):
+def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
+    if not (0 <= prompt_index < 8 and 0 < prompt_tokens <= max_prompt <= context - ROWS):
+        raise ValueError("configured prompt cannot fit the pinned 32-row window")
     if len(sram) != 32768 or sram[:8] != b"T64LOG01" or sram[12:16] != b"\0" * 4:
         raise ValueError("invalid T64LOG01 header or SRAM extent")
     size = int.from_bytes(sram[8:12], "big")
@@ -39,6 +43,7 @@ def compare(sram, oracle, *, context, max_prompt):
     lines = payload.decode("utf-8").split("\n")[:-1]
     init = [i for i, row in enumerate(lines) if row.startswith(INIT_PREFIX)]
     testfs = [i for i, row in enumerate(lines) if row.startswith("T64BENCH,FALCON_SD_TEST_FS,")]
+    prompt = [i for i, row in enumerate(lines) if row.startswith(PROMPT_PREFIX)]
     terminal = [i for i, row in enumerate(lines) if row.startswith(DONE)]
     indexed = [(i, TOKEN.fullmatch(row)) for i, row in enumerate(lines) if row.startswith(TOKEN_PREFIX)]
     if (len(init) != 1 or len(testfs) != 1 or lines[testfs[0]] != TESTFS
@@ -50,6 +55,12 @@ def compare(sram, oracle, *, context, max_prompt):
     match = INIT.fullmatch(lines[init[0]])
     if not match or tuple(map(int, match.groups())) != (context, max_prompt):
         raise ValueError("SRAM init does not match the pinned run configuration")
+    if (len(prompt) != 1 or not init[0] < prompt[0] < terminal[0]
+            or any(i <= prompt[0] for i, _ in indexed)):
+        raise ValueError("missing, duplicate or out-of-order prompt marker")
+    marker = PROMPT.fullmatch(lines[prompt[0]])
+    if not marker or tuple(map(int, marker.groups()[:2])) != (prompt_index, prompt_tokens):
+        raise ValueError("SRAM prompt index or token count does not match the pin")
     got = parse_rows((m.groups() for _, m in indexed), "capture")
     expected = [ORACLE.fullmatch(row) for row in oracle.decode("ascii").splitlines()]
     if any(m is None for m in expected):
@@ -60,6 +71,7 @@ def compare(sram, oracle, *, context, max_prompt):
     return {"ids_match": sum(a[1] == b[1] for a, b in zip(got, want)),
             "crc_match": sum(a[2] == b[2] for a, b in zip(got, want)),
             "first_divergence": first, "rows": ROWS,
+            "prompt_marker": {"index": prompt_index, "tokens": prompt_tokens},
             "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing"}
 
 
@@ -70,18 +82,19 @@ def main():
         ap.add_argument("--" + name + "-sha256", required=True)
     ap.add_argument("--context", type=int, required=True)
     ap.add_argument("--max-prompt", type=int, required=True)
+    ap.add_argument("--prompt-index", type=int, required=True)
+    ap.add_argument("--prompt-tokens", type=int, required=True)
     a = ap.parse_args()
     hashes = {}
     try:
-        if not 0 < a.max_prompt <= a.context - ROWS:
-            raise ValueError("configured context cannot cover prompt and 32 tokens")
         sram, oracle = a.sram.read_bytes(), a.oracle.read_bytes()
         with a.rom.open("rb") as rom:
             hashes["rom"] = hashlib.file_digest(rom, "sha256").hexdigest()
         hashes.update(sram=hashlib.sha256(sram).hexdigest(), oracle=hashlib.sha256(oracle).hexdigest())
         if any(h != getattr(a, name + "_sha256") for name, h in hashes.items()):
             raise ValueError("artifact hash differs from the independently supplied pin")
-        result = compare(sram, oracle, context=a.context, max_prompt=a.max_prompt)
+        result = compare(sram, oracle, context=a.context, max_prompt=a.max_prompt,
+                         prompt_index=a.prompt_index, prompt_tokens=a.prompt_tokens)
     except (ValueError, OSError) as exc:
         print(f"No acceptance receipt: {exc}", file=sys.stderr)
         return 2

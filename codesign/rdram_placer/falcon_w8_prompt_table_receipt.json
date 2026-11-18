@@ -1,0 +1,45 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "manifest_sha256": "fda9b0b0709878f7c3100d0b40998b3e8a9acc72378c1eaea66f2819d3ef4c7a",
+  "prompts": {
+    "record_table_sha256": "1cd51ef35703e0ef0a82e2e9fbfed19bdc443aec1c4c79d6279b02f15d80d6a2",
+    "single_token_ids": [
+      709,
+      709,
+      709,
+      709
+    ],
+    "token_counts": [
+      17,
+      14,
+      19,
+      15
+    ],
+    "unique_prefixes_by_cap": {
+      "1": 1,
+      "4": 1,
+      "5": 4,
+      "64": 4
+    }
+  },
+  "retained_source": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "snapshot_assets_sha256": {
+    "chat_template.jinja": "48bcdc7b00244baa76ae8fbc6fb0f2e39253809fbeaa482579200f7588de53a0",
+    "generation_config.json": "63cd0919110f23b9526ce3c724b325293dd7e8247e08f36b00dd65cb0b78788e",
+    "tokenizer.json": "7f4447f316d59461f0e642b4d01c2413bdfad5def8fe20178a937f35b2eb804a"
+  },
+  "stop_ids": [
+    11,
+    228
+  ],
+  "tokenize": {
+    "cap256_omits": 0,
+    "cap48_omits": 89,
+    "empty_pieces": 524,
+    "id_count": 32768,
+    "nonempty_native_nonspecial_pieces_suppressed": 192,
+    "source_nonspecial_added": 192,
+    "source_special_added": 332,
+    "table_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8"
+  }
+}

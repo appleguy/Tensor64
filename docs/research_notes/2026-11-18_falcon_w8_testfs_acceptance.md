@@ -7,7 +7,9 @@ capture has become a result.
 Use `scripts/audit_falcon_w8_testfs.py` for the 32-token TestFS candidate
 from `440b13f84`. It requires independently pinned SHA-256 values for ROM,
 SRAM and a native oracle containing **exactly 32 rows**. For the retained
-one-token-prompt diagnostic use `--context 64 --max-prompt 1`. The run
+one-token-prompt diagnostic use `--context 64 --max-prompt 1 --prompt-tokens 1`
+and pin `--prompt-index` independently (1 if selecting the retained host
+diagnostic’s bank slot). The run
 owner must bind the ROM and matching native W8 oracle to the same bank,
 prompt selector/truncation and numeric build contract before comparison.
 SRAM carries neither a ROM hash nor the input token IDs: the checker cannot
@@ -16,7 +18,8 @@ and oracle provenance alongside its output; checked digests alone do not
 constitute that receipt.
 
 Exit 0 requires all IDs and logits CRCs exact, with a single TestFS marker,
-matching init, indices 0..31 in order and a single exact successful DONE
+matching init, one prompt marker matching the independently pinned index
+and count, indices 0..31 in order and a single exact successful DONE
 after the last row. Exit 1 reports the first mismatch from a complete
 capture. Exit 2 writes no JSON for invalid/incomplete evidence, including an
 oversized oracle, ambiguous DONE or a torn last line. Save to a scratch
@@ -99,3 +102,34 @@ of the old ROMs. No build or run of lane 957.
 Replay from the repository root with the existing CPU quant-study Python:
 `python -m codesign.rdram_placer.audit_falcon_w8_cache BANK QCACHE --model MODEL_SAFETENSORS`.
 The checked receipt contains no weights.
+
+## Prompt and display table provenance
+
+The [offline receipt](../../codesign/rdram_placer/falcon_w8_prompt_table_receipt.json)
+binds the bank and manifest to the retained tokenizer, chat template, and
+generation config. An independent Jinja render and native tokenizer encode
+matched **all four** on-bank records, including exact IDs, labels, and
+padding (17/14/19/15 IDs). Header stops 11 and 228 are the source
+`<|end_of_text|>` and `<|im_end|>`, respectively.
+
+The held decoder takes a **left prefix** when limiting a bank prompt.
+At caps 1 through 4 the four records are indistinguishable to the model;
+cap 1 always feeds ID **709**, a newline, not user content. At cap 5
+their input prefixes first differ. Consequently matching one-token
+outputs cannot independently confirm the prompt selector or establish
+coherence. The offline SRAM checker now requires the exact observed
+index and count in the `SMOL_PROMPT` marker, ordered before any output.
+The marker does not contain actual input IDs. External ROM/bank/host
+run binding and a later admitted untruncated parity test are still required.
+
+All **32,768** byte pieces reproduce the legacy table policy, but the
+policy leaves all 524 added-token IDs empty. Only 332 are source-special;
+the other **192** decode to nonempty nonspecial text in the source
+tokenizer. The 89 overlength pieces are a separate omission. Raising the
+display cap or changing the table's transport will not restore those
+192 IDs. Preserve legacy display bytes for the first parity control;
+qualify any display correctness change separately.
+
+Replay from the repo root:
+`python -m codesign.rdram_placer.audit_falcon_w8_prompt_table BANK MODEL_SNAPSHOT MANIFEST`.
+No builds or emulator runs were performed.
