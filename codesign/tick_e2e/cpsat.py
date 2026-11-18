@@ -568,21 +568,31 @@ def solve_decomposed_g3(
         warm_start_placement=warm_placement
     )
     
-    # Fallback to decomposition solution if CP-SAT budget expired without finding an improving solution
-    if res.witness is None or res.status not in ('OPTIMAL', 'FEASIBLE'):
-        actual_makespan = max(iv.end for iv in warm_witness.values())
-        cp_bound = compute_critical_path(graph, prices)
-        gap = max(0.0, (actual_makespan - cp_bound) / float(actual_makespan))
-        res = ScheduleResult('FEASIBLE', warm_witness, actual_makespan, cp_bound,
-                             False, {}, warm_placement, optimality_gap=gap)
+    def verify_result(result: ScheduleResult) -> None:
+        verify_certified_schedule_and_placement(
+            graph, prices, result.witness, buffers=buffers, capacity=capacities,
+            placement=result.placement, claimed_makespan=result.makespan,
+            claimed_bound=result.objective_bound, claimed_gap=result.optimality_gap,
+            claimed_optimal=result.optimal, memory_spaces=memory_spaces,
+            arbitrate_pi_sp_dma=arbitrate_pi_sp_dma,
+            forbidden_icache_pairs=forbidden_icache_pairs
+        )
 
-    # Step 3: Independent verification
-    verify_certified_schedule_and_placement(
-        graph, prices, res.witness, buffers=buffers, capacity=capacities,
-        placement=res.placement, claimed_makespan=res.makespan,
-        claimed_bound=res.objective_bound, claimed_gap=res.optimality_gap,
-        claimed_optimal=res.optimal, memory_spaces=memory_spaces,
-        arbitrate_pi_sp_dma=arbitrate_pi_sp_dma,
-        forbidden_icache_pairs=forbidden_icache_pairs
-    )
-    return res
+    if res.status in ('OPTIMAL', 'FEASIBLE'):
+        verify_result(res)
+        return res
+    if res.status != 'UNKNOWN':
+        return res
+
+    # A topological placement can alias buffers that are live concurrently
+    # under replay. Only publish the fallback when the timed verifier accepts it.
+    actual_makespan = max((iv.end for iv in warm_witness.values()), default=0)
+    cp_bound = compute_critical_path(graph, prices)
+    gap = (actual_makespan - cp_bound) / actual_makespan if actual_makespan else 0.0
+    fallback = ScheduleResult('FEASIBLE', warm_witness, actual_makespan, cp_bound,
+                              False, {}, warm_placement, optimality_gap=gap)
+    try:
+        verify_result(fallback)
+    except FalseProofError:
+        return res
+    return fallback

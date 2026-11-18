@@ -421,6 +421,50 @@ class CPSATTest(unittest.TestCase):
         with self.assertRaises(FalseProofError):
             verify_certified_schedule_and_placement(graph, prices, bad_witness)
 
+    def test_decomposed_fallback_preserves_solver_status_and_checks_timed_aliasing(self):
+        from unittest.mock import patch
+        from . import cpsat
+        from .placement import Buffer, solve as place
+
+        graph = Graph((
+            Event('a', 'work', (), ('cpu',), 'test', 'a'),
+            Event('b', 'work', (), ('rsp',), 'test', 'b'),
+        ), complete=True)
+        prices = {k: Quantity(3, 'cp0_tick', 'fixture', 'fixture') for k in ('a', 'b')}
+        first = Buffer('first', 16, 16, 'a', 'a')
+        second = Buffer('second', 16, 16, 'b', 'b')
+        # The untimed order permits reuse, but replay starts both events at time 0.
+        self.assertEqual(place(graph, ('a', 'b'), [first, second], 16),
+                         {'first': 0, 'second': 0})
+        joint = cpsat.solve_decomposed_g3(graph, prices, [first, second], 16)
+        self.assertEqual((joint.status, joint.makespan), ('OPTIMAL', 7))
+
+        unknown = cpsat.ScheduleResult('UNKNOWN', None, None, None, False)
+        with patch.object(cpsat, 'solve', return_value=unknown):
+            self.assertIs(cpsat.solve_decomposed_g3(graph, prices, [first, second], 16),
+                          unknown)
+            valid = cpsat.solve_decomposed_g3(graph, prices, [first], 16)
+            self.assertEqual((valid.status, valid.makespan, valid.optimality_gap),
+                             ('FEASIBLE', 3, 0.0))
+            self.assertFalse(valid.optimal)
+
+        for status in ('INFEASIBLE', 'MODEL_INVALID'):
+            with self.subTest(status=status):
+                result = cpsat.ScheduleResult(status, None, None, None, False)
+                with patch.object(cpsat, 'solve', return_value=result):
+                    self.assertIs(cpsat.solve_decomposed_g3(graph, prices, [first], 16),
+                                  result)
+
+    def test_decomposed_fallback_can_verify_zero_makespan(self):
+        from unittest.mock import patch
+        from . import cpsat
+
+        unknown = cpsat.ScheduleResult('UNKNOWN', None, None, None, False)
+        with patch.object(cpsat, 'solve', return_value=unknown):
+            result = cpsat.solve_decomposed_g3(Graph((), complete=True), {}, [], 16)
+        self.assertEqual((result.status, result.makespan, result.optimality_gap),
+                         ('FEASIBLE', 0, 0.0))
+
     def test_decomposed_warm_start_returns_verified_schedule_and_placement(self):
         """Standard G3 spec returns verified schedule, placement, and global optimality gap."""
         from .historical_replay import compile_historical_g3_graph
