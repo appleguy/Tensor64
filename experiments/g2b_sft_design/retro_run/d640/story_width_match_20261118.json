@@ -1,0 +1,674 @@
+{
+  "all": {
+    "drift_caps": {
+      "0": {
+        "maximum_pair_count": 82,
+        "one_assignment": {
+          "aligned_eos": 82,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              },
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              }
+            ],
+            "1997": [
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              },
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              }
+            ],
+            "42": [
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              },
+              {
+                "batches": 8,
+                "control_labels": 11223,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 11223
+              }
+            ]
+          },
+          "mask_position_disagreements": 0,
+          "max_abs_per_record_supervised_gap": 0,
+          "supervised_control": 11223,
+          "supervised_story": 11223,
+          "synchronized_windows": true,
+          "windows": 32,
+          "windows_with_label_count_drift": 0
+        },
+        "story_editions": {
+          "pg:30272": 2,
+          "pg:45384": 17,
+          "supplement:25322": 1,
+          "supplement:374": 62
+        }
+      },
+      "16": {
+        "maximum_pair_count": 180,
+        "one_assignment": {
+          "aligned_eos": 180,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 21,
+                "control_labels": 33611,
+                "max_abs_batch_label_gap": 168,
+                "story_labels": 31193
+              },
+              {
+                "batches": 21,
+                "control_labels": 33618,
+                "max_abs_batch_label_gap": 152,
+                "story_labels": 31199
+              }
+            ],
+            "1997": [
+              {
+                "batches": 21,
+                "control_labels": 33565,
+                "max_abs_batch_label_gap": 152,
+                "story_labels": 31159
+              },
+              {
+                "batches": 21,
+                "control_labels": 33599,
+                "max_abs_batch_label_gap": 155,
+                "story_labels": 31168
+              }
+            ],
+            "42": [
+              {
+                "batches": 21,
+                "control_labels": 33682,
+                "max_abs_batch_label_gap": 164,
+                "story_labels": 31280
+              },
+              {
+                "batches": 21,
+                "control_labels": 33567,
+                "max_abs_batch_label_gap": 150,
+                "story_labels": 31183
+              }
+            ]
+          },
+          "mask_position_disagreements": 2509,
+          "max_abs_per_record_supervised_gap": 16,
+          "supervised_control": 34849,
+          "supervised_story": 32370,
+          "synchronized_windows": true,
+          "windows": 87,
+          "windows_with_label_count_drift": 86
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 4,
+          "pg:18442": 4,
+          "pg:30272": 7,
+          "pg:45384": 34,
+          "supplement:25322": 3,
+          "supplement:374": 126,
+          "supplement:potter": 2
+        }
+      },
+      "4": {
+        "maximum_pair_count": 156,
+        "one_assignment": {
+          "aligned_eos": 156,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 18,
+                "control_labels": 27386,
+                "max_abs_batch_label_gap": 32,
+                "story_labels": 26956
+              },
+              {
+                "batches": 18,
+                "control_labels": 27360,
+                "max_abs_batch_label_gap": 37,
+                "story_labels": 26927
+              }
+            ],
+            "1997": [
+              {
+                "batches": 18,
+                "control_labels": 27405,
+                "max_abs_batch_label_gap": 35,
+                "story_labels": 26979
+              },
+              {
+                "batches": 18,
+                "control_labels": 27317,
+                "max_abs_batch_label_gap": 34,
+                "story_labels": 26882
+              }
+            ],
+            "42": [
+              {
+                "batches": 18,
+                "control_labels": 27401,
+                "max_abs_batch_label_gap": 36,
+                "story_labels": 26967
+              },
+              {
+                "batches": 18,
+                "control_labels": 27391,
+                "max_abs_batch_label_gap": 34,
+                "story_labels": 26960
+              }
+            ]
+          },
+          "mask_position_disagreements": 490,
+          "max_abs_per_record_supervised_gap": 4,
+          "supervised_control": 28197,
+          "supervised_story": 27755,
+          "synchronized_windows": true,
+          "windows": 74,
+          "windows_with_label_count_drift": 71
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 3,
+          "pg:18442": 2,
+          "pg:30272": 6,
+          "pg:45384": 32,
+          "supplement:25322": 2,
+          "supplement:374": 109,
+          "supplement:potter": 2
+        }
+      },
+      "512": {
+        "maximum_pair_count": 240,
+        "one_assignment": {
+          "aligned_eos": 240,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 31,
+                "control_labels": 58714,
+                "max_abs_batch_label_gap": 745,
+                "story_labels": 43486
+              },
+              {
+                "batches": 31,
+                "control_labels": 58755,
+                "max_abs_batch_label_gap": 759,
+                "story_labels": 43515
+              }
+            ],
+            "1997": [
+              {
+                "batches": 31,
+                "control_labels": 58742,
+                "max_abs_batch_label_gap": 819,
+                "story_labels": 43493
+              },
+              {
+                "batches": 31,
+                "control_labels": 58744,
+                "max_abs_batch_label_gap": 922,
+                "story_labels": 43299
+              }
+            ],
+            "42": [
+              {
+                "batches": 31,
+                "control_labels": 58721,
+                "max_abs_batch_label_gap": 731,
+                "story_labels": 43271
+              },
+              {
+                "batches": 31,
+                "control_labels": 58717,
+                "max_abs_batch_label_gap": 694,
+                "story_labels": 43468
+              }
+            ]
+          },
+          "mask_position_disagreements": 15717,
+          "max_abs_per_record_supervised_gap": 230,
+          "supervised_control": 60157,
+          "supervised_story": 44440,
+          "synchronized_windows": true,
+          "windows": 127,
+          "windows_with_label_count_drift": 127
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+          "joseph-jacobs_indian-fairy-tales": 1,
+          "pg:18442": 7,
+          "pg:30272": 12,
+          "pg:45384": 38,
+          "supplement:25322": 3,
+          "supplement:374": 159,
+          "supplement:potter": 2
+        }
+      },
+      "8": {
+        "maximum_pair_count": 164,
+        "one_assignment": {
+          "aligned_eos": 164,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 19,
+                "control_labels": 29400,
+                "max_abs_batch_label_gap": 76,
+                "story_labels": 28387
+              },
+              {
+                "batches": 19,
+                "control_labels": 29389,
+                "max_abs_batch_label_gap": 70,
+                "story_labels": 28378
+              }
+            ],
+            "1997": [
+              {
+                "batches": 19,
+                "control_labels": 29332,
+                "max_abs_batch_label_gap": 76,
+                "story_labels": 28318
+              },
+              {
+                "batches": 19,
+                "control_labels": 29456,
+                "max_abs_batch_label_gap": 74,
+                "story_labels": 28447
+              }
+            ],
+            "42": [
+              {
+                "batches": 19,
+                "control_labels": 29502,
+                "max_abs_batch_label_gap": 73,
+                "story_labels": 28493
+              },
+              {
+                "batches": 19,
+                "control_labels": 29636,
+                "max_abs_batch_label_gap": 76,
+                "story_labels": 28613
+              }
+            ]
+          },
+          "mask_position_disagreements": 1083,
+          "max_abs_per_record_supervised_gap": 8,
+          "supervised_control": 30182,
+          "supervised_story": 29139,
+          "synchronized_windows": true,
+          "windows": 78,
+          "windows_with_label_count_drift": 76
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 3,
+          "pg:18442": 3,
+          "pg:30272": 7,
+          "pg:45384": 33,
+          "supplement:25322": 2,
+          "supplement:374": 114,
+          "supplement:potter": 2
+        }
+      }
+    },
+    "eligible_works": 240,
+    "single_pass_label_ceiling_over_intact_works": 44440
+  },
+  "input_sha256": {
+    "primary": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+    "records": "b4e14d3a324e2b50fefefce467a3cd42c9fa2b861baff054ca92ad77d4149c8c",
+    "supplement": "48e0b66f926f789ebeb4a00e625650728100a10653e19d979a43e6480f4b97b7",
+    "tokenizer": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  },
+  "max_drift_rule": "masked-prefix and answer changes equal and opposite with complete EOS at identical position",
+  "scope": "cardinality bound and one deterministic mask witness; no final rights, split or balanced-budget selection",
+  "training_authorized": false,
+  "without_bierce": {
+    "drift_caps": {
+      "0": {
+        "maximum_pair_count": 20,
+        "one_assignment": {
+          "aligned_eos": 20,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              },
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              }
+            ],
+            "1997": [
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              },
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              }
+            ],
+            "42": [
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              },
+              {
+                "batches": 2,
+                "control_labels": 2742,
+                "max_abs_batch_label_gap": 0,
+                "story_labels": 2742
+              }
+            ]
+          },
+          "mask_position_disagreements": 0,
+          "max_abs_per_record_supervised_gap": 0,
+          "supervised_control": 2742,
+          "supervised_story": 2742,
+          "synchronized_windows": true,
+          "windows": 8,
+          "windows_with_label_count_drift": 0
+        },
+        "story_editions": {
+          "pg:30272": 2,
+          "pg:45384": 17,
+          "supplement:25322": 1
+        }
+      },
+      "16": {
+        "maximum_pair_count": 54,
+        "one_assignment": {
+          "aligned_eos": 54,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 7,
+                "control_labels": 11159,
+                "max_abs_batch_label_gap": 146,
+                "story_labels": 10476
+              },
+              {
+                "batches": 7,
+                "control_labels": 11191,
+                "max_abs_batch_label_gap": 127,
+                "story_labels": 10537
+              }
+            ],
+            "1997": [
+              {
+                "batches": 7,
+                "control_labels": 11288,
+                "max_abs_batch_label_gap": 110,
+                "story_labels": 10669
+              },
+              {
+                "batches": 7,
+                "control_labels": 11464,
+                "max_abs_batch_label_gap": 141,
+                "story_labels": 10790
+              }
+            ],
+            "42": [
+              {
+                "batches": 7,
+                "control_labels": 11143,
+                "max_abs_batch_label_gap": 151,
+                "story_labels": 10476
+              },
+              {
+                "batches": 7,
+                "control_labels": 11234,
+                "max_abs_batch_label_gap": 132,
+                "story_labels": 10553
+              }
+            ]
+          },
+          "mask_position_disagreements": 736,
+          "max_abs_per_record_supervised_gap": 16,
+          "supervised_control": 11992,
+          "supervised_story": 11282,
+          "synchronized_windows": true,
+          "windows": 30,
+          "windows_with_label_count_drift": 28
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 4,
+          "pg:18442": 4,
+          "pg:30272": 7,
+          "pg:45384": 34,
+          "supplement:25322": 3,
+          "supplement:potter": 2
+        }
+      },
+      "4": {
+        "maximum_pair_count": 47,
+        "one_assignment": {
+          "aligned_eos": 47,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 6,
+                "control_labels": 9297,
+                "max_abs_batch_label_gap": 32,
+                "story_labels": 9183
+              },
+              {
+                "batches": 6,
+                "control_labels": 9208,
+                "max_abs_batch_label_gap": 27,
+                "story_labels": 9094
+              }
+            ],
+            "1997": [
+              {
+                "batches": 6,
+                "control_labels": 9358,
+                "max_abs_batch_label_gap": 32,
+                "story_labels": 9236
+              },
+              {
+                "batches": 6,
+                "control_labels": 9146,
+                "max_abs_batch_label_gap": 23,
+                "story_labels": 9022
+              }
+            ],
+            "42": [
+              {
+                "batches": 6,
+                "control_labels": 9385,
+                "max_abs_batch_label_gap": 29,
+                "story_labels": 9273
+              },
+              {
+                "batches": 6,
+                "control_labels": 9218,
+                "max_abs_batch_label_gap": 23,
+                "story_labels": 9103
+              }
+            ]
+          },
+          "mask_position_disagreements": 142,
+          "max_abs_per_record_supervised_gap": 4,
+          "supervised_control": 9618,
+          "supervised_story": 9496,
+          "synchronized_windows": true,
+          "windows": 25,
+          "windows_with_label_count_drift": 24
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 3,
+          "pg:18442": 2,
+          "pg:30272": 6,
+          "pg:45384": 32,
+          "supplement:25322": 2,
+          "supplement:potter": 2
+        }
+      },
+      "512": {
+        "maximum_pair_count": 81,
+        "one_assignment": {
+          "aligned_eos": 81,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 12,
+                "control_labels": 22551,
+                "max_abs_batch_label_gap": 837,
+                "story_labels": 16362
+              },
+              {
+                "batches": 12,
+                "control_labels": 22540,
+                "max_abs_batch_label_gap": 973,
+                "story_labels": 16199
+              }
+            ],
+            "1997": [
+              {
+                "batches": 12,
+                "control_labels": 22872,
+                "max_abs_batch_label_gap": 760,
+                "story_labels": 16595
+              },
+              {
+                "batches": 12,
+                "control_labels": 22551,
+                "max_abs_batch_label_gap": 722,
+                "story_labels": 16321
+              }
+            ],
+            "42": [
+              {
+                "batches": 12,
+                "control_labels": 22529,
+                "max_abs_batch_label_gap": 885,
+                "story_labels": 16351
+              },
+              {
+                "batches": 12,
+                "control_labels": 22524,
+                "max_abs_batch_label_gap": 632,
+                "story_labels": 16267
+              }
+            ]
+          },
+          "mask_position_disagreements": 6397,
+          "max_abs_per_record_supervised_gap": 231,
+          "supervised_control": 23495,
+          "supervised_story": 17098,
+          "synchronized_windows": true,
+          "windows": 50,
+          "windows_with_label_count_drift": 49
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+          "joseph-jacobs_indian-fairy-tales": 1,
+          "pg:18442": 7,
+          "pg:30272": 12,
+          "pg:45384": 38,
+          "supplement:25322": 3,
+          "supplement:potter": 2
+        }
+      },
+      "8": {
+        "maximum_pair_count": 50,
+        "one_assignment": {
+          "aligned_eos": 50,
+          "before_validation_split_shuffle_only": {
+            "17": [
+              {
+                "batches": 6,
+                "control_labels": 9184,
+                "max_abs_batch_label_gap": 53,
+                "story_labels": 8944
+              },
+              {
+                "batches": 6,
+                "control_labels": 9243,
+                "max_abs_batch_label_gap": 54,
+                "story_labels": 8998
+              }
+            ],
+            "1997": [
+              {
+                "batches": 6,
+                "control_labels": 9255,
+                "max_abs_batch_label_gap": 54,
+                "story_labels": 9035
+              },
+              {
+                "batches": 6,
+                "control_labels": 9342,
+                "max_abs_batch_label_gap": 71,
+                "story_labels": 9077
+              }
+            ],
+            "42": [
+              {
+                "batches": 6,
+                "control_labels": 9232,
+                "max_abs_batch_label_gap": 50,
+                "story_labels": 8985
+              },
+              {
+                "batches": 6,
+                "control_labels": 9190,
+                "max_abs_batch_label_gap": 58,
+                "story_labels": 8955
+              }
+            ]
+          },
+          "mask_position_disagreements": 301,
+          "max_abs_per_record_supervised_gap": 8,
+          "supervised_control": 10380,
+          "supervised_story": 10109,
+          "synchronized_windows": true,
+          "windows": 27,
+          "windows_with_label_count_drift": 25
+        },
+        "story_editions": {
+          "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 3,
+          "pg:18442": 3,
+          "pg:30272": 7,
+          "pg:45384": 33,
+          "supplement:25322": 2,
+          "supplement:potter": 2
+        }
+      }
+    },
+    "eligible_works": 81,
+    "single_pass_label_ceiling_over_intact_works": 17098
+  }
+}

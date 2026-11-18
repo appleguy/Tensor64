@@ -277,3 +277,31 @@ Replay the [aggregate receipt](story_bedtime_supply_20261118.json) with
 `python -m experiments.g2b_sft_design.retro_run.d640.audit_story_bedtime_supply RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT BEDTIME_ROOT`.
 The final root contains the GITenberg repositories for 30272 and 20962.
 No GPU or training admission; retention remains separately unresolved.
+
+### Exact packed widths alone cannot rescue this collection
+
+Allowing up to four supervised label positions to shift per record,
+while preserving every paired record width and natural EOS position,
+raises cardinality from **82 to 156**. Without Bierce it rises from
+**20 to 47**, of which 32 are Scudder sections (not certified distinct
+plot families). The deterministic 47-pair witness has **9,496 story /
+9,618 control labels**, and 24 of 25 windows differ in label count.
+Replaying shared batch shuffles for three seeds and two epochs before
+a real validation split still leaves **112–124 fewer story labels per
+epoch**; matching width does not match optimizer exposure. The witness
+maximizes cardinality, not balance, so these gaps do not prove all
+assignments unbalanced.
+
+Removing the mask-drift cap allows all **81** eligible non-Bierce works
+to find width matches, but their absolute ceiling is **17,098 supervised
+positions in one pass**, even ignoring every control and every split or
+batch drop. The ten-edition ceiling including Bierce is **44,440**.
+Neither more mask relaxation nor better matching increases that ceiling.
+Prioritize new independent rights-vetted compact stories, and then
+freeze a representative control and match actual retained labels by
+seed and update. This does not establish a minimum effective dose or
+justify repeating passages to reach a larger token count.
+
+Replay the [aggregate receipt](story_width_match_20261118.json) with
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_width_match RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT BEDTIME_ROOT`.
+No rights clearance, final selection or trainer launch from this screen.

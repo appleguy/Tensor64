@@ -86,14 +86,7 @@ def extract(raw, tag, start, end_tag, end, last, count):
     return works
 
 
-def run(records, tokenizer, primary, supplement, additions, bedtime):
-    data = pinned(records, RECORDS)
-    pinned(tokenizer, TOKENIZER)
-    tok = load_tokenizer(tokenizer)
-    pool, _ = add_control(tok, (json.loads(row) for row in data.splitlines() if row.strip()))
-    old, _ = read_additions(additions)
-    base = list(chain(read_stories(primary, primary / "inventory.json", EDITION_SHA),
-                      read_supplement(supplement, supplement / "supplement.json"), old))
+def read_bedtime(bedtime, tok):
     books, new = {}, []
     for book, (rev, digest, *bounds) in BOOKS.items():
         path = f"{book}-h/{book}-h.htm"
@@ -111,6 +104,18 @@ def run(records, tokenizer, primary, supplement, additions, bedtime):
                            median_raw_body_tokens=lengths[len(lengths)//2],
                            raw_bodies_over_training_context=sum(n > SEQ for n in lengths),
                            instruction_fixed_prefix_tokens=len(text_ids(tok, INSTRUCTION)))
+    return books, new
+
+
+def run(records, tokenizer, primary, supplement, additions, bedtime):
+    data = pinned(records, RECORDS)
+    pinned(tokenizer, TOKENIZER)
+    tok = load_tokenizer(tokenizer)
+    pool, _ = add_control(tok, (json.loads(row) for row in data.splitlines() if row.strip()))
+    old, _ = read_additions(additions)
+    base = list(chain(read_stories(primary, primary / "inventory.json", EDITION_SHA),
+                      read_supplement(supplement, supplement / "supplement.json"), old))
+    books, new = read_bedtime(bedtime, tok)
     return dict(books=books, new_sources_first_paragraph=size_openings(tok, new, pool),
                 joint_ten_editions=size_boundaries(tok, base + new, pool),
                 joint_excluding_bierce=size_boundaries(tok, [r for r in base + new if r[0] != "supplement:374"], pool),
