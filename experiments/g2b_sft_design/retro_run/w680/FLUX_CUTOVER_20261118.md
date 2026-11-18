@@ -120,3 +120,21 @@ Exit 2 means peer capability was unavailable in at least one direction;
 exit 1, timeout or corruption also deny P2P but don't deny independent
 single-GPU use after its own checks. Save exit status and log; no
 automated retry/driver/power changes.
+
+### Read-only installed-system snapshot
+
+After independently verifying the SSH host key and completing the
+migration lane's Windows/geometry receipts, run
+`python3 flux_preflight.py --protected-serial "$P4600_SERIAL"` on
+installed `flux`, using the protected disk's serial from the verified
+Windows inventory. It gates on Ubuntu 26.04 family, installed ZFS root
+and healthy pool, present/unmounted protected disk and descendants, and
+the exact model pair with distinct GPU UUIDs/PCI addresses, disabled
+display activity and no observed CUDA compute processes. It does not
+mount or read the VHDX, change services, prove a GPU empty across time,
+or authorize a lease. Check the reported UUIDs against the admission
+receipt under the scheduling fence before launching anything; snapshot
+success is not a release receipt. Verify exact installed image and open
+module separately, and use the P2P executable only if explicitly
+admitted. Probe failures leave admission closed; do not automatically
+change settings to satisfy it.
