@@ -9,6 +9,7 @@ One new output directory per run; everything inside sc64_session.
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,7 +33,11 @@ def sha256(path: Path) -> str:
 
 
 def sd(port, out: Path, name: str, args: list[str], timeout: float = 120):
-    cp = live.deployer_cmd(port, ['sd', *args], timeout=timeout)
+    live.guard()
+    # The deployer asks "console is powered on ... Continue anyways? [y/N]"; the parked console
+    # does not touch the card, so answer y on stdin.
+    cp = subprocess.run([str(live.DEPLOYER), '-p', port, 'sd', *args], cwd=ROOT, text=True,
+                        capture_output=True, input='y\n', timeout=timeout)
     (out / f'{name}.log').write_text(f'$ sd {" ".join(args)}\nrc={cp.returncode}\n{cp.stdout}\n{cp.stderr}',
                                      encoding='utf-8')
     return cp
