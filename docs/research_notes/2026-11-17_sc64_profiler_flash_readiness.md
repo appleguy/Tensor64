@@ -109,3 +109,28 @@ win. This check neither identifies the physical coordinates nor
 establishes the external electrical margin, a boot cause, or a
 flashable image. No routing, simulator, USB or flash operation was
 performed for this audit.
+
+### Placement control: preserve the routes leaving the /RD slice
+
+The [neighbor receipt](../../benchmarks/n64/sc64_profiler_probe/fpga/retained_pi_read_neighbors.json)
+starts at the same SDF/Verilog-matched slice. It retains both corners and
+transitions for the local feedback and outgoing arcs. All three use the
+same annotated PLL-to-clock delay (worst 1,508 ps) and cell IOPATHs;
+the routing differences extend beyond the /RD input.
+
+| Image | /RD IN → M0 | Q0 → M1 (same slice) | Q1 external fanout max (2 sinks) | F0 external fanout max (3 sinks) |
+|---|---:|---:|---:|---:|
+| Booted | 931 ps | 805 ps | 1,270 ps | 1,548 ps |
+| Failed | 1,410 ps | 443 ps | 615 ps | 793 ps |
+| C1 seed 27 | 1,247 ps | 443 ps | 596 ps | 805 ps |
+
+These are route extrema, not through-path slack; the outgoing extrema
+can be at different numbered destinations. A closer /RD placement could
+give back the faster internal and outgoing routes. Score those arcs
+alongside the 24 ingress budgets and global clock setup/hold in the
+unchanged-placement control versus the constrained route. A copied
+booted slice location alone is not a demonstrated improvement. No
+place-and-route or simulator run was made, and no flash gate changes.
+
+Replay `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_read_neighbors.py
+PRIVATE_FLASH_READINESS_ROOT`.
