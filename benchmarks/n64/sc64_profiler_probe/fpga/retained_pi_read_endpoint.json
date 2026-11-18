@@ -1,0 +1,77 @@
+{
+  "logical_ports": {
+    "CLK": "clk",
+    "F0": "\\n64_top_inst/n64_pi_inst/read_opc_0",
+    "M0": "\\n64_top_inst.n64_pi_inst.n64_pi_read_ff[0]",
+    "M1": "\\n64_top_inst/n64_pi_inst/n64_pi_read_ff[1]",
+    "Q0": "\\n64_top_inst/n64_pi_inst/n64_pi_read_ff[1]",
+    "Q1": "\\n64_top_inst/n64_pi_inst/last_read"
+  },
+  "route_budget_ps": 931,
+  "routed_verilog_sha256": {
+    "booted": "3b920b55d82135c329377a7b4b14aeb25e67e6819f3005b40d98fccddd76896a",
+    "c1": "3e3f58e1820c9d2fcebde34a01a3382136e58cf18fd5f24430568cd11e1cdd02",
+    "failed": "4caa036aed53562c45d14a87d39124798687e774ed23d425b3a0591eb93c4141"
+  },
+  "routes": {
+    "booted": {
+      "delta_from_booted_budget_ps": 0,
+      "routed_sink": "n64_top_inst/n64_pi_inst/SLICE_1654/M0",
+      "transition_corner_ps": [
+        [
+          814,
+          872,
+          931
+        ],
+        [
+          814,
+          872,
+          931
+        ]
+      ],
+      "worst_ps": 931
+    },
+    "c1": {
+      "delta_from_booted_budget_ps": 316,
+      "routed_sink": "n64_top_inst/n64_pi_inst/SLICE_1435/M0",
+      "transition_corner_ps": [
+        [
+          1055,
+          1151,
+          1247
+        ],
+        [
+          1055,
+          1151,
+          1247
+        ]
+      ],
+      "worst_ps": 1247
+    },
+    "failed": {
+      "delta_from_booted_budget_ps": 479,
+      "routed_sink": "n64_top_inst/n64_pi_inst/SLICE_1658/M0",
+      "transition_corner_ps": [
+        [
+          1211,
+          1310,
+          1410
+        ],
+        [
+          1211,
+          1310,
+          1410
+        ]
+      ],
+      "worst_ps": 1410
+    }
+  },
+  "schema": "sc64-retained-read-endpoint/v1",
+  "scope": "named routed endpoint only; not external timing, boot causality, or flash approval",
+  "sdf_sha256": {
+    "booted": "f989495cf29b9f8abf9b257f916cb80eff084b986587752ecaad7a39a7d6d0a0",
+    "c1": "55fae2c509b1f56bb9824326636a0fdbe3e2fdcc11d501b30add07aa5f49d243",
+    "failed": "66b066b252da1b405d6839fda85dead3a7e27a21b54aeb789e05903b1c541846"
+  },
+  "source": "n64_pi_read_MGIOL"
+}

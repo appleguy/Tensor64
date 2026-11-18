@@ -37,7 +37,7 @@ def max_ps(edge):
     return max(v[-1] for v in edge)
 
 
-def parse_sdf(sdf, sources):
+def parse_sdf(sdf, sources, *, include_sinks=False):
     for key, val in ENV.items():
         if re.findall(rf"^  \({key} ([^\n]*)\)$", sdf, re.M) != [val]:
             raise ValueError(f"unexpected SDF {key}")
@@ -88,7 +88,8 @@ def parse_sdf(sdf, sources):
                 "sink_count": len(fanout[s]),
                 "sink_arcs_sha256": hashlib.sha256(json.dumps(
                     fanout[s], sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
-                "max_in_to_sink_ps": max(map(max_ps, fanout[s].values()))}
+                "max_in_to_sink_ps": max(map(max_ps, fanout[s].values())),
+                **({"sinks": fanout[s]} if include_sinks else {})}
             for s in sorted(sources)}
 
 

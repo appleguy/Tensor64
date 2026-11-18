@@ -87,3 +87,25 @@ and physical recovery/admission gates remain unchanged.
 
 Receipt and replay: `benchmarks/n64/sc64_profiler_probe/fpga/retained_sdf_audit.json`;
 `python benchmarks/n64/sc64_profiler_probe/fpga/audit_retained_sdf.py <flash_readiness_20261117>`.
+
+### /RD sink cross-check against routed Verilog
+
+The new [endpoint receipt](../../benchmarks/n64/sc64_profiler_probe/fpga/retained_pi_read_endpoint.json)
+joins the hash-bound SDF to the corresponding routed Verilog for each
+image. In all three, the **only** IOC-to-logic /RD sink is M0 of the
+packed PI synchronizer slice. M0 is the post-IOLOGIC
+`n64_pi_read_ff[0]` net, and Q0, M1, Q1, F0 and clock preserve the
+same logical connections to `n64_pi_read_ff[1]`, `last_read` and
+`read_opc_0`. The instance numbers differ (1654/1658/1435), but the
+function and single-sink fanout agree. Worst-corner /RD delay across
+these same logical endpoints is 0.931 / 1.410 / 1.247 ns, respectively.
+
+For an isolated next route experiment, constrain the **logical PI
+synchronizer sink** near its existing IOLOGIC and keep the stock PI
+clock/pad configuration and all 24 NET budgets fixed; do not constrain a
+stale numbered slice or treat profiler input fanout as the /RD cause.
+Compare against an untouched placement control before attributing a
+win. This check neither identifies the physical coordinates nor
+establishes the external electrical margin, a boot cause, or a
+flashable image. No routing, simulator, USB or flash operation was
+performed for this audit.
