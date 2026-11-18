@@ -91,3 +91,18 @@ The pinned console RoPE export has 256 positions. Preflight accepted 76 of
 20 exceed the export limit and are excluded without truncation or replacement. This
 is a development screen, not new unseen evidence or a console-domain replay.
 No GPU result yet; it must use an admitted GPU2 queue slot.
+
+### Fixed95 quality review contract
+
+After the matched job closes successfully, `queue/blind_fixed95_quality.py`
+checks both answer hashes and the pinned question/reference/cap sets, and
+randomizes A/B independently per exact item. The reviewer sees question,
+reference, any preregistered required details, and the two answers—but not
+arm, stop code, token count or cohort. A correct answer can use different
+wording from the reference. A complete answer fulfills the question without
+an unfinished thought; a fluent wrong answer can still be complete. Rate
+runaway repetition separately. A blank answer cannot pass correctness or
+completeness. Freeze the rating file SHA before joining the private map.
+Report correct-and-complete, its paired transitions, premature EOS (EOS with
+incomplete answer), cap/EOT, and runaway repetition by cohort. Treat this as
+a descriptive regression check, not a held-out confirmation of a new recipe.
