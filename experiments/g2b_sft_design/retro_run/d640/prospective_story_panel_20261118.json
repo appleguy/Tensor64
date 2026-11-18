@@ -1,0 +1,65 @@
+{
+  "authored_by": "Tensor64 Lead assistant",
+  "exposed_panel_sha256": "2470ce74c0996e9b80e614035238f327d58a15f8b562694ffd77165b56d53d8c",
+  "families": {
+    "causality": {
+      "count": 4,
+      "prompt_positions": [
+        26,
+        30
+      ],
+      "reference_positions": [
+        0,
+        0
+      ]
+    },
+    "continuity": {
+      "count": 4,
+      "prompt_positions": [
+        22,
+        26
+      ],
+      "reference_positions": [
+        0,
+        0
+      ]
+    },
+    "ending": {
+      "count": 4,
+      "prompt_positions": [
+        22,
+        28
+      ],
+      "reference_positions": [
+        0,
+        0
+      ]
+    },
+    "eos": {
+      "count": 12,
+      "prompt_positions": [
+        20,
+        26
+      ],
+      "reference_positions": [
+        11,
+        19
+      ]
+    },
+    "retention": {
+      "count": 12,
+      "prompt_positions": [
+        13,
+        19
+      ],
+      "reference_positions": [
+        11,
+        19
+      ]
+    }
+  },
+  "panel_sha256": "6e2d0507f3413fdb452fb1437cf503d87deb2104e31dd4308af78b874fa0f3ba",
+  "scope": "authored panel token/lexical feasibility only; not independently reviewed, train-arm audited, or approved for model evaluation",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "training_authorized": false
+}
