@@ -720,3 +720,8 @@
 - Real seq512 was already run to step 50,000 with grad_accum=32 (262,144/update). Check-only guard verifies both this and 16-accum 131,072 future option.
 - 12 posttrain tests and 3-step perf self-test pass; no new GPU actions. M1/M2 external reviews and formal saturation remain incomplete under quota exhaustion.
 - Integration to tensor64-lead via Agent Mail, bead t-train.27; next final50k fixed95 N64 review before KD.
+
+
+## Final completion — 2026-11-18T04:41:09.762860+00:00
+
+Done. Implementation/research f1512ba6; 26 tests passed. Final three-stage decision is in SYNTHESIS.md: completed seq512, plain CE selected, tested LFM3 KD parked, diagnostic-first post-coherence order. Eight-topic decision saturation and M1/M2 accepted. Lead ACK 8433 integrated the delta and closed t-train.27; prior b-75xmk preserved. Four hazards are b-9sv2e. Training already queued fixed95 generation for CE ea44c5f7. Review that result next; do not start more research rounds or duplicate jobs. See INTEGRATION.md and the first five lines of RESULT.md.

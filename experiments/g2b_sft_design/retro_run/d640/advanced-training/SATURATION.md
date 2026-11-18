@@ -39,4 +39,4 @@ One additional attempted arXiv open, 2610.15589, returned DisabledError. Its ind
 
 ## Review and integration
 
-M1_REVIEW.md records carried-forward review and the independent current audit, including the local-evidence correction. M2_REVIEW.md must verify the final closure before RESULT.md is marked done. Integration updates the existing parent t-train.27 and already closed integration bead b-75xmk; no duplicate research dispatch or integration item is created.
+M1_REVIEW.md records carried-forward review and the independent current audit, including the local-evidence correction. M2_REVIEW.md accepted final closure. Tensor64-lead acknowledged the delta in mail 8433 and closed parent t-train.27; prior b-75xmk integration is preserved. No duplicate research dispatch or integration item was created. The lead queued the selected CE checkpoint's fixed95 generation with Training and requested no further research rounds.

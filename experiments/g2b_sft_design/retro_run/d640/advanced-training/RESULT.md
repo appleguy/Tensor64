@@ -1,3 +1,13 @@
+Done: `f1512ba6` committed the final three-stage rankings, exact flags and verification tools; selected **plain CE (`--kd-weight 0`)**, with the completed 512-token cooldown preserved and post-coherence diagnostics ranked first (`SYNTHESIS.md`).
+Verify: `bash /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_all.sh` — **26/26 tests passed**, plus both launch profiles and malformed-configuration checks.
+Measured: verification **6,721.676 ms at 79.32% of one CPU core**; historical CE/KD median steps **230/320 ms**; paired panel391 answer loss favors CE by **0.012377 nats/token** (95% CI **0.005476–0.019463**, one checkpoint pair).
+Integrated: defined eight-topic saturation, **29 closing queries**, and **M1/M2 review complete**; tensor64-lead acknowledged the result (mail `8433`) and **closed `t-train.27`**. Launcher hazards are tracked in `b-9sv2e`.
+Next: review Training’s **already-queued fixed95 generated answers for CE `ea44c5f7`** to assess coherence and natural stopping.
+
+Detailed final deliverable: SYNTHESIS.md. Evidence/review closure: SATURATION.md, M1_REVIEW.md, M2_REVIEW.md, INTEGRATION.md and validation/. The first five lines are the final handoff; older rankings below are preserved only as history.
+
+## Historical record before final integration
+
 Incomplete: three concluding search rounds and verified local implementation; independent M1/M2 review, formal saturation, and final 50k coherence acceptance remain pending.
 
 Local evidence reviewed: RECIPE.md/MOE/ENGRAM/RESULT, CHECKPOINT_EVALS, SEQ512_SWITCH, architecture.json, D640_POSTTRAIN.md, trainer, and D640_COHERENCE_CURVE.md. The curve is complete in `/Volumes/NVM/Tensor64-Private/results/b-913l8-retro/D640_COHERENCE_CURVE.md` (status complete; six checkpoint rows, heldout200/fixed95/panel391 BPB and 95-prompt stop counts). Important limitation: the qualitative section shows five matched N64 prompts, with 0/5 exact reference-topic mentions at every D640 checkpoint; 5B stopped 0/95. This is a strong coherence warning, but five prompts are not a broad capability estimate. The D512 continuation uses another tokenizer and does not isolate width.

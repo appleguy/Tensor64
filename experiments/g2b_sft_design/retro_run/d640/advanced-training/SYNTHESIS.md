@@ -1,6 +1,6 @@
 # Final D640 advanced-training synthesis
 
-Status: implementation, evidence and independent M2 accepted; delta integration is the remaining completion step. This document supersedes the provisional rankings retained as history in RESULT.md.
+Status: Done. Implementation, evidence and independent M2 accepted; tensor64-lead acknowledged delta integration (mail 8433) and closed t-train.27. This document supersedes the provisional rankings retained as history in RESULT.md.
 
 ## Decision
 
@@ -185,4 +185,4 @@ The ledger now has 533 access rows and 470 unique URLs, not 533 unique opened st
 
 Existing M1 and prior integration b-75xmk are preserved; the current M1 audit and independent M2 review close the corrections without another Web dispatch. Final integration is a delta to tensor64-lead and t-train.27. Research acceptance does not claim that the selected checkpoint has passed model promotion.
 
-**Single next step:** tensor64-lead evaluates the selected CE checkpoint (ea44c5f7, t64-kd-ce/run1/sft/final.pt) with the fixed95 generated-answer/stopping rubric and exact packed-N64 comparison, then uses that one model's evidence to decide the next continuation. No new KD sweep or side-by-side training arm is proposed.
+**Single next step:** review Training's already-queued fixed95 generated answers for the selected CE checkpoint (ea44c5f7, t64-kd-ce/run1/sft/final.pt) to assess coherence and natural stopping. Lead acknowledged this queue state in mail 8433. Exact packed-N64 numerical parity remains a separate model-promotion requirement; no such parity is claimed here. The four implementation hazards are tracked by Training in b-9sv2e. No new KD sweep, research round or duplicate evaluation dispatch is proposed.

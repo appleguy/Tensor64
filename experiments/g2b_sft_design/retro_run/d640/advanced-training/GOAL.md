@@ -1,5 +1,7 @@
 # D640 advanced training concepts research
 
+Current status: Done. Defined eight-topic decision saturation and M1/M2 review are complete; implementation f1512ba6 passed 26 focused CPU tests. Tensor64-lead acknowledged delta integration in mail 8433 and closed t-train.27. Plain CE is selected; the tested LFM3 KD configuration stays parked. Read SYNTHESIS.md, SATURATION.md and INTEGRATION.md. All earlier unsaturated/pending statuses below are historical and superseded. No further research rounds or duplicate evaluation dispatches are needed.
+
 Decision: rank actionable training changes for the recurrent core + MoE + Engram D640 run across (a) single-run resume/cooldown, (b) post-training, and (c) post-coherence; identify and implement the highest-readiness supported item without touching the live run.
 
 Topics: core schedule/data (first-pass); router/z-loss/LR and Engram LR (first-pass); checkpoint averaging/curriculum (first-pass); teacher-scored KD/SFT (first-pass); post-coherence experiments (first-pass); implementation/launch readiness (first-pass).
