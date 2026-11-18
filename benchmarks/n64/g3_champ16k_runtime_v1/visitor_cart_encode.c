@@ -47,6 +47,42 @@ static unsigned super_segment(const uint8_t *s, unsigned n) {
     for (unsigned i=1;i<n;i++) if (super_match(s+i,n-i)) return i;
     return n;
 }
+/* ASCII projection of the LFM3 Split regex in the teacher-matched 2/4/8K
+ * assets. Order matters: contractions precede prefixed letters, and the
+ * whitespace/newline branch ends at the last CR/LF, not the last space. */
+static unsigned lfm3_segment(const uint8_t *s, unsigned n) {
+    if (s[0]=='\'') {
+        static const char *suffix[]={"s","t","re","ve","m","ll","d"};
+        for (unsigned i=0;i<7;i++) {
+            unsigned k=0;
+            while (suffix[i][k] && k+1<n &&
+                   (s[k+1] | 32u)==(unsigned char)suffix[i][k]) k++;
+            if (!suffix[i][k]) return k+1;
+        }
+    }
+    unsigned p=cls(s[0])!=1 && cls(s[0])!=2 && s[0]!='\r' && s[0]!='\n';
+    unsigned i=p;
+    while (i<n && cls(s[i])==1) i++;
+    if (i>p) return i;
+    if (cls(s[0])==2) {
+        i=1; while (i<n && i<3 && cls(s[i])==2) i++;
+        return i;
+    }
+    p=s[0]==' ';
+    i=p; while (i<n && cls(s[i])==3) i++;
+    if (i>p) {
+        while (i<n && (s[i]=='\r' || s[i]=='\n')) i++;
+        return i;
+    }
+    unsigned newline=0;
+    for (i=0;i<n && cls(s[i])==0;i++)
+        if (s[i]=='\r' || s[i]=='\n') newline=i+1;
+    if (newline) return newline;
+    if (i<n && i>1) return i-1;
+    return i ? i : 1;
+}
+
+enum segment_kind { BYTELEVEL, SUPERBPE, LFM3 };
 #ifdef VISITOR_SUPERBPE_HEAP
 /* Experimental until physical stack and timing validation.
  * One live heap entry per left node. Position order breaks rank ties exactly
@@ -126,20 +162,24 @@ static unsigned super_merge(visitor_cart *cart, const uint8_t *s, unsigned n,
 }
 #endif
 static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
-                                  uint32_t *out, unsigned capacity, int superbpe);
+                                  uint32_t *out, unsigned capacity, enum segment_kind kind);
 unsigned visitor_cart_encode_span(visitor_cart *cart, const uint8_t *s, size_t n,
                                   uint32_t *out, unsigned capacity) {
-    return encode_span_mode(cart,s,n,out,capacity,0);
+    return encode_span_mode(cart,s,n,out,capacity,BYTELEVEL);
 }
 static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
-                                  uint32_t *out, unsigned capacity, int superbpe) {
+                                  uint32_t *out, unsigned capacity, enum segment_kind kind) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
     unsigned count=0, off=0;
     while (off<n) {
-        unsigned len=superbpe ? super_segment(s+off,(unsigned)n-off) : segment(s+off,(unsigned)n-off), used=len;
+        const uint8_t *span=s+off;
+        unsigned rest=(unsigned)n-off;
+        unsigned len=kind==SUPERBPE ? super_segment(span,rest) :
+                     kind==LFM3 ? lfm3_segment(span,rest) : segment(span,rest);
+        unsigned used=len;
 #ifdef VISITOR_SUPERBPE_HEAP
-        if (superbpe) {
+        if (kind==SUPERBPE) {
             unsigned got=super_merge(cart,s+off,len,out+count,capacity-count);
             if (!got) return 0;
             count+=got; off+=len; continue;
@@ -167,7 +207,7 @@ static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
 }
 
 static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
-                             uint32_t *out, unsigned capacity, int superbpe) {
+                             uint32_t *out, unsigned capacity, enum segment_kind kind) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
     unsigned count=0, off=0;
@@ -187,7 +227,7 @@ static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
             }
         }
         if (first>off) {
-            unsigned got=encode_span_mode(cart,s+off,first-off,out+count,capacity-count,superbpe);
+            unsigned got=encode_span_mode(cart,s+off,first-off,out+count,capacity-count,kind);
             if (!got) return 0;
             count+=got; off=(unsigned)first;
         }
@@ -199,8 +239,11 @@ static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
 }
 
 unsigned visitor_cart_encode(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
-    return encode_mode(c,s,n,out,cap,0);
+    return encode_mode(c,s,n,out,cap,BYTELEVEL);
 }
 unsigned visitor_cart_encode_superbpe(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
-    return encode_mode(c,s,n,out,cap,1);
+    return encode_mode(c,s,n,out,cap,SUPERBPE);
+}
+unsigned visitor_cart_encode_lfm3_merge_only(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
+    return encode_mode(c,s,n,out,cap,LFM3);
 }
