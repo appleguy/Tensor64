@@ -576,3 +576,34 @@ exact labeled-token budgets and log source/length order, batch geometry,
 right-pad validity, and per-labeled-token MoE overflow; changing row
 extent or batch membership changes expert capacity behavior. No loader
 integration, optimizer-step policy, hardware timing, or launch is implied.
+
+### Right-padding preflight found a tokenizer ABI mismatch
+
+D640 SFT's tokenizer contract has **PAD=3, EOS=1**. The older opt-in MoE
+mask hard-coded 1, so merely turning it on would dispatch actual PAD and
+exclude EOS if it occurs in the input. On the 22,550 archived source
+documents before batching or separators, there were zero PAD or EOS
+inputs, zero PAD labels, and 19,451 EOS labels. This is a defect to avoid
+in the proposed bucketed path, not an explanation of that archive's EOS
+behavior. The mask is off in the retained D640 architecture.
+
+The canonical hybrid now accepts a configurable routing PAD ID, preserving
+the old default for other tokenizer ABIs. SFT refuses enabled masks with
+the wrong ID. A future explicitly masked D640 candidate must declare
+`mask_padding_in_routing=true` and `routing_pad_id=3`; no default or
+training schedule changed. Archived replay receipts still refer to their
+original loader file hashes (use their respective commits for exact
+receipt replay).
+
+A tiny CPU model with EngramV2, previous-token early routing, two recurrent
+passes and static dispatch preserved real-token logits, router auxiliary
+loss and summed CE under right padding in eval; PAD was excluded and real
+EOS input stayed valid. With forced expert contention in train mode,
+doubling the static row extent doubled capacity (2→4) and shifted valid
+assignment drops from 75% to 50%. Masking pads stops them occupying
+expert slots, **not** the tensor extent from determining total capacity.
+Two older test assertions were updated to check the long-standing static
+extent contract rather than the pre-Dynamo valid-count rule. This is a
+synthetic full-forward test, not a trained-checkpoint or QAT qualification;
+a matched run still needs per-labeled-token overflow and no all-padding
+microbatches.

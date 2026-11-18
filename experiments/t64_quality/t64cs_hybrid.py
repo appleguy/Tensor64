@@ -126,10 +126,11 @@ class T64CSConfig:
     # scales the SDPA output before o_proj. W_g stays FP (d x n_heads = 4096 MACs/step on N64). Default False = no
     # parameter, byte-identical state_dict/forward.
     attn_headwise_gate: bool = False
-    # Exclude padding tokens (token id 1, <|pad|>) from MoE dispatch, per-expert capacity, aux/balance loss and the
-    # drop metric when True. The mask is derived from input_ids inside the forward pass (no new mask parameter).
-    # Default False = legacy, byte-identical forward.
+    # Exclude the configured PAD ID from dispatch slot occupancy, router aux
+    # and the drop metric. Capacity size still uses the padded tensor extent.
+    # ID 1 preserves the existing masked tokenizer ABI; D640 SFT uses ID 3.
     mask_padding_in_routing: bool = False
+    routing_pad_id: int = 1
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -437,6 +438,9 @@ class T64CSHybrid(nn.Module):
         super().__init__()
         assert cfg.route_mode in ("per_step", "per_layer")
         self.cfg = cfg
+        if cfg.mask_padding_in_routing and (type(cfg.routing_pad_id) is not int
+                                            or not 0 <= cfg.routing_pad_id < cfg.vocab_size):
+            raise ValueError("routing_pad_id must be an in-vocabulary token ID")
         if cfg.head_tied_input and cfg.head_rank is None:
             raise ValueError("head_tied_input requires head_rank")
         self.embedding = None if cfg.head_tied_input else nn.Embedding(cfg.vocab_size, cfg.d_model)
@@ -650,7 +654,7 @@ class T64CSHybrid(nn.Module):
 
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
-        valid = input_ids.reshape(n) != 1 if cfg.mask_padding_in_routing else None
+        valid = input_ids.reshape(n) != cfg.routing_pad_id if cfg.mask_padding_in_routing else None
         # Routing capacity uses the static token extent. Using valid.sum() here
         # introduced a device-to-host synchronization and Dynamo graph break.
         n_route = n

@@ -32,6 +32,13 @@ SEQ = 256
 _REC = None  # sft_exec_record.Recorder when --execution-record is set
 
 
+def validate_sft_pad_abi(cfg):
+    # load_tokenizer pins the G2-B/D640 control IDs. A previously masked
+    # checkpoint with the old default must not silently treat EOS as PAD.
+    if cfg.mask_padding_in_routing and cfg.routing_pad_id != PAD:
+        raise ValueError(f"G2-B/D640 routing mask requires PAD ID {PAD}, not {cfg.routing_pad_id}")
+
+
 def sha16(s):
     return int(hashlib.sha256(s.encode()).hexdigest(), 16)
 
@@ -292,6 +299,7 @@ def _train():
             raise ValueError('base checkpoint lacks D640 MoE/EngramV2/prev-token/q15 contract')
     if a.d640 and tok.get_vocab_size() not in (4096, 8192):
         raise ValueError('D640 requires an 8K (frozen or LFM3) or LFM3 4K tokenizer')
+    validate_sft_pad_abi(cfg)
     apply_qat_bits(4)
     model = T64CSHybrid(cfg).to(device)
     model.set_qat_scale('q15')

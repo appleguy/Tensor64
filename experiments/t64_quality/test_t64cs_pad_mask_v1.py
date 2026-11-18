@@ -11,7 +11,7 @@ Covers, on the same reduced geometry as the SCO-635 router-capacity probe
   output), pads take no capacity slot, and the drop metric counts valid
   assignments only;
 - zeroed-router exact parity with the flag on: capacity comes from the
-  valid count (f=2.0 -> C=13 -> drop 51/64; f=1.0 -> C=7 -> drop 57/64);
+  static padded extent (f=2.0 -> C=39 -> drop 25/64; f=1.0 -> C=20 -> drop 44/64);
 - per-call telemetry reconciliation with the flag on: the mean per-call
   sum_e (valid_count_e - C)+ / n_valid equals last_stats within 1e-6;
 - an all-valid batch is bitwise identical between flag off and on.
@@ -225,16 +225,13 @@ class TestZeroedRouterParity(unittest.TestCase):
             m(x)
         return dict(m.last_stats)
 
-    def test_flag_on_capacity_from_valid_count_exact(self):
+    def test_flag_on_capacity_from_static_extent_exact(self):
         # 64 valid positions, all expert 0.
-        # f=2.0: C = ceil(2.0*64/10) = 13 -> drop 51/64 = 0.796875 (exact)
+        # The graph-safe capacity uses all 192 cells; only 64 compete.
         stats = self._run(2.0, True)
-        self.assertEqual(float(stats["expert_drop_frac"]), 0.796875)
-        # f=1.0: C = ceil(1.0*64/10) = 7 -> drop 57/64 = 0.890625 (exact).
-        # Flag off at f=1.0 would use C = ceil(192/10) = 20 over 192 ->
-        # 172/192, so this pins capacity to the valid count.
+        self.assertEqual(float(stats["expert_drop_frac"]), (64 - 39) / 64)
         stats = self._run(1.0, True)
-        self.assertEqual(float(stats["expert_drop_frac"]), 0.890625)
+        self.assertEqual(float(stats["expert_drop_frac"]), (64 - 20) / 64)
 
     def test_flag_off_uses_full_n(self):
         stats = self._run(1.0, False)
@@ -245,12 +242,12 @@ class TestZeroedRouterParity(unittest.TestCase):
 class TestReconcileFlagOn(unittest.TestCase):
     def test_per_call_sum_matches_telemetry(self):
         """Mean per-call sum_e (valid_count_e - C)+ / n_valid must equal
-        last_stats expert_drop_frac within 1e-6 (C from the valid count)."""
+        last_stats expert_drop_frac within 1e-6 (C from the static extent)."""
         m = build_model(0, flag=True)
         m.train()
         x, valid = make_input(192, "padded", 0)
         mv = int(valid.sum())  # 64
-        C = max(1, math.ceil(2.0 * mv * 1 / E))  # 13
+        C = max(1, math.ceil(2.0 * x.numel() / E))  # 39
         with KwargsRouteCapture(m) as cap:
             with torch.no_grad():
                 m(x)
