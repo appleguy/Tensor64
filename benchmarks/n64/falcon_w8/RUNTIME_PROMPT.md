@@ -217,6 +217,32 @@ IDs, CRCs and separate marker formats are all valid. This is an internal
 consistency check before interpreting timing in Tick, not an independent
 physical clock or proof of the throughput target.
 
+### External visible cadence audit — host verifier only
+
+`python -m scripts.audit_falcon_w8_display_cadence` takes the same five
+file/SHA-256 pairs as the raw tape audit (ROM, verifier ROM, bank log,
+SRAM and oracle), plus `--video`, `--video-sha256`, `--annotations`
+and `--annotations-sha256`. Exact runtime-prompt, profile and cadence
+parity must pass before the tool compares NTSC guest counter timing
+with external video status transitions. Deferred USB output timestamps
+are not live status timestamps; do not poll the AUX path during raw PI
+activity to obtain them.
+
+Use original continuous, unretimed capture from the exact independently
+admitted run, with source/clock provenance recorded separately. Review
+the selected video stream in presentation order against the original.
+The annotation JSON has `video_sha256`, `sram_sha256`, `rom_sha256`, and
+`frames`. Each row gives zero-based `before` and `first` adjacent frame
+indices and `before_phase`, `before_count`, `phase`, `count`. Record
+BOOT (count null) → PREFILL 0, PREFILL 0 → DECODE 1, and each successive
+DECODE count through 32. If a transition is not visible, including if
+DONE hides DECODE 32, this method cannot certify a complete span.
+Missing/nonmonotonic recorded frame timestamps or any gap above 50 ms
+within the span fail closed. The tool bounds prefill-to-first-status and
+31 steady status intervals; it does not infer unseen text updates,
+verify the physical origin, or pass the release speed gate. No Falcon
+video timing has been captured with this verifier.
+
 ### Reproducible host negative-path PI checks
 
 Run `python -m scripts.replay_falcon_w8_prompt_pi ROM` on either pinned
