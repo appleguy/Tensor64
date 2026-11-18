@@ -14,3 +14,24 @@ Checkpoint `/Volumes/Vault/Tensor64/d640-int3-qat-q50/final.pt`, SHA256 `5dab9ac
 Sampler SHA256: fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`; heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`; panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6d0d55715a4c`. Gate `heldout200 <= +1.0%` passed; decision adopt.
 
 The requested unquantized control after item03 was already run as queue item04, so no duplicate was added: SFT-init, 1200 steps, seed1996, same data/LR/settings, QAT disabled; heldout200 1.365022 vs INT4 1.379014 (+1.0250% INT4 effect), fixed95 1.628488 vs INT4 1.637098 (+0.5287%). GPU2 queue runner PID1700137 remains active on the standing fallback; GPU0/1 untouched.
+
+## Independent lead replay (2026-11-18)
+
+Rehashed both Vault checkpoints against their export manifests and checksum
+lists. Verified all three frozen review-set byte hashes and identity of the
+95 fixed and 391 panel score rows, then ran the canonical
+`codesign/binding_chain_750/ecz3_int3score/report_review_bpb.py` on
+`AI_Agent_Runtime/tmp/int3_qat_score/scores/int4` and
+`AI_Agent_Runtime/tmp/int3_qat_q50_score/scores/int3_qat`. The regenerated
+JSON is byte-identical to `paired_bpb.json`. The JSON key
+`int3_clipped_bits_per_byte` is the shared report's historical label, not
+evidence that this arm was clip-only.
+
+“Adopt” is the **CPU quality gate** for this delayed-QAT arm, not console or
+production admission. The paired reference is INT4 from step 50,000, not a
+matched INT4 retrain from item 05. The INT3 scorer substitutes the selected
+47 matrices in a PyTorch Q6/Q15 emulation; the export manifest explicitly
+does not establish numerical equivalence. Before production promotion,
+retain the exact mixed INT3/INT4 packed export and regenerate a byte-exact C
+sampler reference from it. Do not spend GPU time repeating the completed
+quality gate to obtain that artifact.

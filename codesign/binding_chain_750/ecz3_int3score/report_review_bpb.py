@@ -12,7 +12,33 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from experiments.g2b_sft_design.retro_run.review.review_pack import nll_table
+from experiments.g2b_sft_design.retro_run.review.review_pack import load, nll_table
+
+
+def verify_pairing(base: Path, candidate: Path) -> None:
+    """Reject comparisons where the same counts hide different scored items."""
+    def ids(path: Path, count: int) -> set[str]:
+        rows = load(path)
+        values = [row["id"] for row in rows]
+        if (len(values) != count or any(not isinstance(i, str) or not i for i in values)
+                or len(set(values)) != count):
+            raise ValueError(f"{path.name}: expected {count} unique, nonempty item IDs")
+        return set(values)
+
+    baseline_sets = base.parent / "sets"
+    candidate_sets = candidate.parent / "sets"
+    for name in ("fixed95.jsonl", "panel391_ids.jsonl", "heldout200_ids.jsonl"):
+        if (baseline_sets / name).read_bytes() != (candidate_sets / name).read_bytes():
+            raise ValueError(f"{name}: baseline and candidate review inputs differ")
+    fixed = ids(baseline_sets / "fixed95.jsonl", 95)
+    panel = ids(baseline_sets / "panel391_ids.jsonl", 391)
+    heldout = ids(baseline_sets / "heldout200_ids.jsonl", 200)
+    if not heldout <= fixed | panel or heldout & fixed & panel:
+        raise ValueError("heldout200 must select 200 unambiguous scored IDs")
+    for score in (base, candidate):
+        for name, expected in (("train_rows.jsonl", fixed), ("heldout_rows.jsonl", panel)):
+            if ids(score / name, len(expected)) != expected:
+                raise ValueError(f"{score.name}/{name}: scored IDs do not match review inputs")
 
 
 def main() -> int:
@@ -23,6 +49,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
+        verify_pairing(args.int4_score, args.clipped_score)
         base = nll_table(args.int4_score)
         clipped = nll_table(args.clipped_score)
         rows = {}
