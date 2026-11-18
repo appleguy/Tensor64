@@ -216,37 +216,38 @@ class EngramV2(nn.Module):
         else:
             result, gate = epilogue(x, k, v, self.h_norm.weight, self.k_norm.weight)
         if self.training:
-            with torch.no_grad():
-                if not self._window_primed:
-                    # A resumed checkpoint already holds the cumulative touched mask; take it as the window
-                    # baseline so the first log window counts only rows first touched by this process.
-                    for i in range(len(self.tables)):
-                        getattr(self, f"window_touched{i}").copy_(getattr(self, f"touched{i}"))
-                    self._window_primed = True
-                if fp is not None:
-                    b, s = input_ids.shape
-                    for oi in range(len(self.orders)):
-                        all_mask = None
-                        for k in range(self.heads):
-                            i = oi * self.heads + k
-                            flat_ix = idx[oi][k].reshape(-1)
-                            f = fp[oi][k].reshape(-1).to(torch.int16)
-                            fp_buf = getattr(self, f"fp{i}")
-                            old = fp_buf[flat_ix]
-                            unseen = old < 0
-                            diff = (~unseen) & (old != f)
-                            self._win_lookups[i] += float(flat_ix.numel())
-                            self._win_collisions[i] += diff.sum()
-                            mask = diff.view(b, s)
-                            all_mask = mask if all_mask is None else (all_mask & mask)
-                            fp_buf.scatter_(0, flat_ix, torch.where(unseen, f, old))
-                        self._win_positions[oi] += b * s
-                        self._win_collisions_all[oi] += all_mask.sum()
-                for i, ix in enumerate(flat):
-                    getattr(self, f"touched{i}")[ix.reshape(-1)] = True
+            self._track_rows(flat, None if fp is None else [t for per in fp for t in per])
         if getattr(self, "collect_stats", True):
             self._telemetry(gate)
         return result, gate.mean()
+
+    @torch.no_grad()
+    def _track_rows(self, rows, fingerprints=None) -> None:
+        """Shared training-only telemetry for the reference and optimized forwards."""
+        if not self._window_primed:
+            # Inherited rows are not newly touched in the first resumed window.
+            for i in range(len(self.tables)):
+                getattr(self, f"window_touched{i}").copy_(getattr(self, f"touched{i}"))
+            self._window_primed = True
+        if fingerprints is not None:
+            for oi in range(len(self.orders)):
+                all_mask = None
+                for k in range(self.heads):
+                    i = oi * self.heads + k
+                    flat_ix = rows[i].reshape(-1)
+                    f = fingerprints[i].reshape(-1).to(torch.int16)
+                    fp_buf = getattr(self, f"fp{i}")
+                    old = fp_buf[flat_ix]
+                    unseen = old < 0
+                    diff = (~unseen) & (old != f)
+                    self._win_lookups[i] += float(flat_ix.numel())
+                    self._win_collisions[i] += diff.sum()
+                    all_mask = diff if all_mask is None else (all_mask & diff)
+                    fp_buf.scatter_(0, flat_ix, torch.where(unseen, f, old))
+                self._win_positions[oi] += all_mask.numel()
+                self._win_collisions_all[oi] += all_mask.sum()
+        for i, ix in enumerate(rows):
+            getattr(self, f"touched{i}")[ix.reshape(-1)] = True
 
     @torch.no_grad()
     def _telemetry(self, gate: torch.Tensor) -> None:
@@ -271,11 +272,17 @@ class EngramV2(nn.Module):
         requires every head of the n-gram to hit a foreign owner at the same position. Same-key repeats hash
         to the same row and fingerprint, so they count as hits, not collisions. Rows inherited from a
         checkpoint have no fingerprint yet and adopt the first key seen after resume (no collision counted
-        for that first sighting), so the counters measure collisions observed by this process."""
+        for that first sighting), so the counters measure collisions observed on collection-enabled forwards
+        in this process. Zero denominators mean unsampled, not a measured zero collision rate."""
         vec = self._device_stats.detach().cpu().tolist()
         st: Dict[str, float] = {"engram_v2_gate_mean": vec[-1]}
         for b, hv in enumerate(vec[:_GATE_BINS]):
             st[f"engram_v2_gate_hist{b}"] = hv
+        lookup_counts = torch.stack((self._win_lookups, self._win_collisions)).reshape(
+            2, len(self.orders), self.heads).sum(dim=-1)
+        sampled_look, head_coll, sampled_pos, all_coll = torch.cat(
+            (lookup_counts, self._win_positions[None], self._win_collisions_all[None])
+        ).cpu().tolist()
         total_new = total_rows = total_occ = 0
         for oi, n in enumerate(self.orders):
             f_win, f_cum, rows_o = [], [], 0
@@ -296,12 +303,11 @@ class EngramV2(nn.Module):
                 total_rows += m_rows
             st[f"engram_v2_touched_frac_o{n}"] = sum(f_win) / len(f_win)
             st[f"engram_v2_touched_frac_cum_o{n}"] = sum(f_cum) / len(f_cum)
-            look = self._win_lookups[oi * self.heads:(oi + 1) * self.heads].sum()
-            coll = self._win_collisions[oi * self.heads:(oi + 1) * self.heads].sum()
-            pos = self._win_positions[oi]
-            coll_all = self._win_collisions_all[oi]
-            st[f"engram_v2_collision_single_head_o{n}"] = (coll / look).item() if look > 0 else 0.0
-            st[f"engram_v2_collision_all_heads_o{n}"] = (coll_all / pos).item() if pos > 0 else 0.0
+            look, pos = sampled_look[oi], sampled_pos[oi]
+            st[f"engram_v2_collision_lookups_o{n}"] = int(look)
+            st[f"engram_v2_collision_positions_o{n}"] = int(pos)
+            st[f"engram_v2_collision_single_head_o{n}"] = head_coll[oi] / look if look else 0.0
+            st[f"engram_v2_collision_all_heads_o{n}"] = all_coll[oi] / pos if pos else 0.0
         st["engram_v2_touched_frac"] = total_new / total_rows if total_rows else 0.0
         st["engram_v2_touched_frac_cum"] = total_occ / total_rows if total_rows else 0.0
         if reset:

@@ -506,18 +506,23 @@ def vectorized_engram_v2_indices(
     eng: nn.Module,
     input_ids: torch.Tensor,
     left_ctx: Optional[torch.Tensor] = None,
-) -> torch.Tensor:
-    """Vectorized multi-order, multi-head uint32 splitmix hash returning (num_tables, B, S) in ~6 launches instead of ~70.
+    *,
+    with_fp: bool = False,
+) -> torch.Tensor | Tuple[torch.Tensor, torch.Tensor]:
+    """Return stacked (num_tables, B, S) row ids and optionally pre-modulo fingerprints.
 
-    Caches the multiplier and modulus buffers on `eng` per device so all heads across an order are computed in parallel.
+    Caches multiplier and modulus buffers per device; computes all heads of each order in parallel.
     """
     from experiments.t64_quality.engram_v2 import engram_v2_indices, hash_multipliers
     if input_ids.device.type == "mps":
         # Preserve exact CPU fallback for MPS 64-bit integer wraparound
-        idx_nested = engram_v2_indices(
-            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed
+        result = engram_v2_indices(
+            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed, with_fp=with_fp
         )
-        return torch.stack([t for per in idx_nested for t in per], dim=0)
+        def stack(nested):
+            return torch.stack([t for per in nested for t in per], dim=0)
+
+        return tuple(stack(nested) for nested in result) if with_fp else stack(result)
 
     b, s = input_ids.shape
     orders = eng.orders
@@ -562,7 +567,7 @@ def vectorized_engram_v2_indices(
         if not torch.compiler.is_compiling():
             setattr(eng, cache_key, cached)
 
-    order_tensors = []
+    order_tensors, fingerprints = [], []
     for oi, n in enumerate(orders):
         pos_mults, final_mult, mod_rows = cached[oi]
         h = torch.zeros((heads, b, s), dtype=torch.long, device=input_ids.device)
@@ -574,7 +579,10 @@ def vectorized_engram_v2_indices(
         h = (h * final_mult) & u32
         h = h ^ (h >> 13)
         order_tensors.append(h % mod_rows)
-    return torch.cat(order_tensors, dim=0)  # (num_tables, b, s)
+        if with_fp:
+            fingerprints.append((h >> 17) & 0x7FFF)
+    idx = torch.cat(order_tensors, dim=0)
+    return (idx, torch.cat(fingerprints, dim=0)) if with_fp else idx
 
 
 def engram_v2_forward_fast(
@@ -594,20 +602,20 @@ def engram_v2_forward_fast(
     """Optimized EngramV2 forward pass with vectorized hash, in-place sparse grad, and batch row quant."""
     from experiments.t64_quality.kernel_optimizations import inplace_grad_embedding
 
-    idx_all = (
-        vectorized_engram_v2_indices(eng, input_ids, left_ctx)
-        if (use_fast_ops if use_vector_hash is None else use_vector_hash)
-        else torch.stack(
-            [
-                t
-                for per in __import__("experiments.t64_quality.engram_v2", fromlist=["engram_v2_indices"]).engram_v2_indices(
-                    input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed
-                )
-                for t in per
-            ],
-            dim=0,
+    from experiments.t64_quality.engram_v2 import engram_v2_indices
+
+    collect = getattr(eng, "collect_stats", True)
+    with_fp = eng.training and collect
+    if (use_fast_ops if use_vector_hash is None else use_vector_hash):
+        result = vectorized_engram_v2_indices(eng, input_ids, left_ctx, with_fp=with_fp)
+        idx_all, fp = result if with_fp else (result, None)
+    else:
+        result = engram_v2_indices(
+            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed, with_fp=with_fp
         )
-    )
+        rows, fingerprints = result if with_fp else (result, None)
+        idx_all = torch.stack([t for per in rows for t in per], dim=0)
+        fp = None if fingerprints is None else [t for per in fingerprints for t in per]
     emb_fn = embedding_fn or (inplace_grad_embedding if use_inplace_grad else F.embedding)
     n_tables = len(eng.tables)
 
@@ -633,11 +641,8 @@ def engram_v2_forward_fast(
         v_out = F.linear(mem, q(eng.v_proj.weight))
 
     gate = torch.sigmoid((eng.h_norm(x) * eng.k_norm(k_out)).sum(-1, keepdim=True) * eng.scale)
-    collect = getattr(eng, "collect_stats", True)
     if eng.training and (collect or not defer_touched):
-        with torch.no_grad():
-            for i in range(n_tables):
-                getattr(eng, f"touched{i}")[idx_all[i].reshape(-1)] = True
+        eng._track_rows(idx_all, fp)
     if collect:
         eng._telemetry(gate)
     return x + gate * v_out, gate.mean()

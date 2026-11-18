@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 import torch.nn.functional as F
 
@@ -105,6 +106,42 @@ def test_engram_indices_fingerprint_is_hash_derived():
     assert all(torch.equal(a, b) for pa, pb in zip(idx, plain) for a, b in zip(pa, pb))
 
 
+@pytest.mark.parametrize("vector_hash", [False, True])
+def test_fast_engram_matches_reference_sampled_collisions_after_resume(vector_hash):
+    from experiments.t64_quality.triton_kernels_v1 import engram_v2_forward_fast
+
+    spec = dict(ENGRAM_SPEC, orders=[2, 3], rows=[71, 89])
+    ref = EngramV2(d_model=16, vocab_size=64, spec=spec).train()
+    fast = EngramV2(d_model=16, vocab_size=64, spec=spec).train()
+    # Simulate an already saturated checkpoint without checkpointing fingerprints.
+    for t in range(len(ref.tables)):
+        getattr(ref, f"touched{t}").fill_(True)
+    fast.load_state_dict(ref.state_dict(), strict=True)
+    rng = torch.Generator().manual_seed(13)
+    for collect in (False, True, True):
+        ids = torch.randint(0, 64, (2, 32), generator=rng)
+        left = torch.randint(0, 64, (2, 1), generator=rng)
+        x = torch.randn(2, 32, 16, generator=rng)
+        ref.collect_stats = fast.collect_stats = collect
+        expected, _ = ref(x, ids, left)
+        result, _ = engram_v2_forward_fast(
+            fast, x, ids, left, use_inplace_grad=False, use_fast_ops=False,
+            use_vector_hash=vector_hash, defer_touched=False,
+        )
+        torch.testing.assert_close(result, expected, atol=0, rtol=0)
+        stats = fast.read_device_stats(reset=False)
+        assert stats == fast.read_device_stats() == ref.read_device_stats()
+        for n in spec["orders"]:
+            assert stats[f"engram_v2_touched_frac_o{n}"] == 0
+            assert stats[f"engram_v2_touched_frac_cum_o{n}"] == 1
+            assert stats[f"engram_v2_collision_positions_o{n}"] == (ids.numel() if collect else 0)
+            assert stats[f"engram_v2_collision_lookups_o{n}"] == (ids.numel() * ref.heads if collect else 0)
+    for n in spec["orders"]:
+        assert 0 < stats[f"engram_v2_collision_single_head_o{n}"] < 1
+        assert 0 < stats[f"engram_v2_collision_all_heads_o{n}"] < 1
+        assert fast.read_device_stats(reset=False)[f"engram_v2_collision_positions_o{n}"] == 0
+
+
 def test_telemetry_buffers_leave_state_dict_unchanged():
     eng = EngramV2(d_model=16, vocab_size=64, spec=dict(ENGRAM_SPEC))
     keys = set(eng.state_dict())
@@ -140,8 +177,12 @@ def _write_tiny_export(root: Path) -> Path:
     return data_dir
 
 
-def test_tiny_cpu_trainer_run_writes_new_fields():
-    from experiments.t64_quality import train_t64cs as trainer
+@pytest.mark.parametrize("optimized_d640", [False, True])
+def test_tiny_cpu_trainer_run_writes_new_fields(optimized_d640):
+    if optimized_d640:
+        from experiments.t64_quality import train_t64cs_d640 as trainer
+    else:
+        from experiments.t64_quality import train_t64cs as trainer
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         data_dir = _write_tiny_export(root)
@@ -152,6 +193,8 @@ def test_tiny_cpu_trainer_run_writes_new_fields():
                 "--ckpt-every", "100", "--warmup", "0", "--qat-start-frac", "1.0", "--seed", "7",
                 "--arch", json.dumps(TRAIN_ARCH), "--steps", "2",
                 "--moe-telemetry-log-only", "--device-telemetry"]
+        if optimized_d640:
+            argv += ["--engram-vector-hash", "--defer-telemetry", "--s2-no-sync"]
         previous, old_threads = sys.argv, torch.get_num_threads()
         sys.argv = argv
         torch.set_num_threads(1)
@@ -169,4 +212,8 @@ def test_tiny_cpu_trainer_run_writes_new_fields():
     assert "engram_v2_collision_all_heads_o2" in rec and "engram_v2_collision_single_head_o2" in rec
     for vec in rec["moe_expert_counts"].values():
         assert sum(vec) == 2 * 8 * TRAIN_ARCH["top_k"]
-    assert 0.0 < rec["engram_v2_touched_frac_o2"] <= 1.0
+    assert 0.0 < rec["engram_v2_touched_frac_o2"] < 1.0
+    assert rec["engram_v2_collision_positions_o2"] == 16
+    assert rec["engram_v2_collision_lookups_o2"] == 16 * ENGRAM_SPEC["heads"]
+    assert 0.0 <= rec["engram_v2_collision_single_head_o2"] < 1.0
+    assert 0.0 <= rec["engram_v2_collision_all_heads_o2"] < 1.0
