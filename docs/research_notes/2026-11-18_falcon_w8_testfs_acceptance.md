@@ -24,3 +24,48 @@ receipt and promote only after status 0 and provenance checks; never
 pre-create the canonical Beads result file. Passing the one-token diagnostic
 does not cover an untruncated prompt, decoded piece bytes, physical raw SD
 or console parity/latency. No changes to the held branch were made.
+
+## Numeric preflight: do not substitute the earlier Q15 host oracle
+
+The retained TestFS and SD ELF SHA-256s are in the
+[stack receipt](../../codesign/rdram_placer/falcon_w8_stack_slab_receipt.json).
+Their `sd_quantize.constprop.0` functions clamp to ±2047
+(TestFS instructions at `80018af0`/`80018b2c`; SD at
+`80018ab0`/`80018aec`). The ARM64 `host` binary also uses ±2047;
+`host-q15` uses ±32767 (at `0x1000040fc` inside `_sd_quantize`;
+scale immediate high halves at `0x100003fe0` are `0x44ff` and
+`0x46ff`, respectively). The
+[read-only receipt](../../codesign/rdram_placer/falcon_w8_readout_receipt.json)
+binds both binaries, terminal logs and exact 128-row oracle texts. The
+runs both log prompt index 1 with one token and context **192**. The
+first 32 outputs match in only **1 ID and 0 CRCs** between the two
+retained hosts. This comparison distinguishes the artifacts; it does
+not isolate the effect of changing the clamp. In particular, it does
+not by itself sign the bank invocation or certify the context-64 target.
+For the next authorized parity test, require a separately pinned native
+oracle with the exact context 64, 32-token build, same prompt/truncation,
+bank and numeric contract. Do not simply bless a slice of either old
+context-192 output.
+
+Offline scan of the actual bank's 2,319,360 real g32 body groups and
+32,768 tied head rows shows why **no wrap** is not the current end-to-end
+math contract. Signed shift-by-8 readout permits unshifted dots of
+−8,388,608 through +8,388,607. At ±2047 the body's largest possible
+group dot magnitude on this bank is 5,338,576 (max group L1=2,608).
+The head sums across 512 columns before the single readout: every row
+has a sign-aligned activation-box witness exceeding the positive
+limit. Row 14,500 (L1=21,807) can produce dot 44,638,929 and readout
+−1,457,336,064. This is a constructive bound, **not** a measured wrap
+rate or proof that model activations hit the witness. The largest
+universal symmetric clamp for this bank's head would be 384; do not
+substitute it or silently widen the accumulator in a layout-only candidate.
+Preserve modulo-32-bit readout in the parity control. If native and
+target diverge later, capture the first differing body's pre-readout dot
+and the tied head's pre-readout int64 dot, shifted int32 and wrap count
+as separate diagnostics, before evaluating a new quantizer.
+
+Reproduce without running any sampler:
+`python3 codesign/rdram_placer/audit_falcon_w8_readout.py --root PRIVATE_FALCON_W8_RESULTS`.
+Disassembly references use `otool -tvV` and
+`mips64-elf-objdump -d --disassemble=sd_quantize.constprop.0`.
+No rebuild, new Ares diagnosis, console run, or hold change.
