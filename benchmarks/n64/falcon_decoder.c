@@ -16,6 +16,7 @@
 #include <libdragon.h>
 #include <libcart/cart.h>
 #include <malloc.h>
+#include "common/t64_status.h"
 #include "rsp/gemv_i4.h"
 #include "rsp/mamba_scan.h"
 #include "model_trace.h"
@@ -3436,6 +3437,14 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
     uint32_t last_ticks, float logit_margin, bool done)
 {
 #ifndef T64_NATIVE_SMOL
+#if T64_FALCON_SD_BANK
+    t64_status_data status = {
+        .phase = done ? "DONE" : (tokens ? "DECODE" : "PREFILL"),
+        .token = tokens, .tokens = T64_SMOL_MAX_NEW, .last_ticks = last_ticks,
+    };
+    t64_status_update(&status);
+    (void)label; (void)text; (void)logit_margin;
+#else
 #if T64_MODEL_HARDWARE_TELEMETRY
     uint32_t render_start = TICKS_READ();
 #endif
@@ -3482,6 +3491,7 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
         (long)lrintf(logit_margin * 1000.0f), (unsigned)T64_FALCON_STATUS_INDICATOR,
         render_ticks);
 #endif
+#endif /* T64_FALCON_SD_BANK */
 #else
     (void)label; (void)text; (void)tokens; (void)last_ticks; (void)logit_margin; (void)done;
 #endif
@@ -4105,7 +4115,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         }
         text[text_len] = '\0';
         ++generated;
-        if (generated == 1u || generated % 4u == 0u)
+        if (T64_FALCON_SD_BANK || generated == 1u || generated % 4u == 0u)
             sd_render(label, text, generated, last_ticks, s->last_margin, false);
         if (generated >= T64_SMOL_MAX_NEW || pos >= T64_SMOL_MAX_CTX) break;
 
@@ -4197,7 +4207,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         generated, P, sd_hwverify_golden_match ? 1u : 0u);
 #endif
 #endif
-#ifndef T64_NATIVE_SMOL
+#if !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK
     sd_completion_effect(generated, tok, s->last_margin);
 #endif
     sd_render(label, text, generated, last_ticks, s->last_margin, true);
@@ -4234,12 +4244,13 @@ bool benchmark_falcon_decoder(void)
     static sd_t S;
     sd_t *s = &S;
     memset(s, 0, sizeof(*s));
-#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK
     t64_hwtelemetry_show_status("Loading Falcon model from ROM", 0, 0);
 #endif
 #if !defined(T64_NATIVE_SMOL)
     if (get_memory_size() < 8u * 1024u * 1024u) {
         sd_log_err("expansion_pak_required", (uint32_t)get_memory_size());
+#if !T64_FALCON_SD_BANK
         console_clear();
         printf("========================================\n");
         printf("        EXPANSION PAK REQUIRED\n");
@@ -4252,17 +4263,18 @@ bool benchmark_falcon_decoder(void)
         printf("Expansion Pak (NUS-007) to continue.\n\n");
         printf("Detected RDRAM: %" PRIu32 " bytes\n", (uint32_t)get_memory_size());
         console_render();
+#endif
         return false;
     }
 #endif
     if (!sd_load(s)) {
-#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK
         t64_hwtelemetry_show_status("Model load failed; inspect SRAM capture", 0, 0);
 #endif
         return false;
     }
     if (!sd_allocate(s)) {
-#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK
         t64_hwtelemetry_show_status("Model allocation failed; inspect SRAM capture", 0, 0);
 #endif
         return false;
@@ -4270,13 +4282,13 @@ bool benchmark_falcon_decoder(void)
 #if !defined(T64_NATIVE_SMOL)
     if (!sd_pi_qualify_profile(s)) {
         sd_log_err("pi_qualify_reference_failed", 0);
-#if T64_MODEL_HARDWARE_TELEMETRY
+#if T64_MODEL_HARDWARE_TELEMETRY && !T64_FALCON_SD_BANK
         t64_hwtelemetry_show_status("PI qualification failed even at boot timing", 0, 0);
 #endif
         return false;
     }
 #endif
-#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && !T64_FALCON_SD_BANK
     t64_hwtelemetry_show_status("Model ready; starting decode", 0, 0);
 #endif
     sd_gemv_init();

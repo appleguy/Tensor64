@@ -3126,7 +3126,13 @@ static bool t64_choose_cost_primitive_mode(void)
 int main(void)
 {
     t64_crash_recovery_install();
+#if T64_MODEL_FALCON_DECODER && T64_FALCON_SD_BANK
+    t64_status_init("FALCON SD", T64_ROM_BUILD_ID);
+    t64_status_data status = {.phase = "LOAD", .reason = "Falcon SD"};
+    t64_status_update(&status);
+#else
     t64_status_init("bench", "");
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
     /*
      * pi_calibration's independent DMA watchdog uses libdragon timers.
@@ -3135,7 +3141,7 @@ int main(void)
      */
     timer_init();
 #endif
-#if !(T64_MODEL_T64_Q1_DECODER && T64_Q1_HEADLESS)
+#if !(T64_MODEL_T64_Q1_DECODER && T64_Q1_HEADLESS) && !(T64_MODEL_FALCON_DECODER && T64_FALCON_SD_BANK)
     console_init();
 #endif
     bool usb_log = false;
@@ -3423,8 +3429,16 @@ int main(void)
     t64_hwtelemetry_flush(q1_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER
+#if !T64_FALCON_SD_BANK
     t64_hwtelemetry_show_status("Falcon model benchmark", 0, 0);
+#endif
     bool falcon_ok = benchmark_falcon_decoder();
+#if T64_FALCON_SD_BANK
+    if (!falcon_ok) {
+        t64_status_data failed = {.phase = "FAILED", .reason = "Falcon decoder"};
+        t64_status_update(&failed);
+    }
+#endif
     t64_hwtelemetry_logf("T64BENCH,FALCON_DECODER_DONE,%d\n", falcon_ok);
     t64_hwtelemetry_logf("STATUS,capture,%s\n", falcon_ok ? "passed" : "incomplete");
     debugf(falcon_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
