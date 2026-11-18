@@ -670,11 +670,19 @@ int main(void)
     sc64aux_init(NULL);
     init_fixture();
     debugf("T64BENCH,BEGIN,build=%s,clock=cop0_count_46.875MHz,rsp_cyc=ticks*4/3\n", T64_BUILD_SHA);
-    for (int v = 0; v < NV; v++) { time_variant(v); time_dma(v); }
+    for (int v = 0; v < NV; v++) {
+        t64_status_update(&(t64_status_data){.phase = "kernels", .token = (unsigned)v, .tokens = NV});
+        time_variant(v); time_dma(v);
+    }
+    t64_status_update(&(t64_status_data){.phase = "PI"});
     time_pi();
+    t64_status_update(&(t64_status_data){.phase = "dequant"});
     variant4();
+    t64_status_update(&(t64_status_data){.phase = "tile overlap"});
     tile_overlap_probe();
+    t64_status_update(&(t64_status_data){.phase = "MPEG"});
     mpeg_probe();
     debugf("T64BENCH,END,errors=%u,pass=%u\n", bench_errors, bench_errors == 0);
+    t64_status_update(&(t64_status_data){.phase = "done"});
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
