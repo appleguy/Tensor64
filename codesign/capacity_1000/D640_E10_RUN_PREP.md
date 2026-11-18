@@ -1,4 +1,50 @@
-# D640 E10 console run prep (b-a7fo.1), host side done; console run pending (rows not on card)
+# D640 E10 footprint and retained console runs (b-a7fo)
+
+## Host audit of retained exact-link evidence (2026-11-18)
+
+Read-only verification of archived ROMs and linked ELFs against the physical
+runner inputs, ELF BSS against link maps, SD extent and SHA against the
+in-session bank check, and all 128 indexed input/output IDs and logits CRCs
+against each ROM's own SHA-pinned host oracle. SRAM final/guard data and USB
+stack paint came from the same respective run directories. This was not a
+new console run.
+
+| D640 E10, ctx256, split expert ring | RDRAM high-water | Strict margin | Stack paint | Mean decode ms/token |
+|---|---:|---:|---:|---:|
+| 8K random-init, `699acd5e` | 6,939,952 B | 657,528 B | 17,232 B | 1,152.542 |
+| 16K random-init, `abdbca11` | 7,533,936 B | 63,544 B | 17,280 B | 1,160.050 |
+| 8K trained step 17,172, `14e12b4a` | 6,939,952 B | 657,528 B | 17,232 B | 1,154.328 |
+
+All three report 255 successful runtime guard checks. For each, the sampled
+peak reconciles as `8 MiB - heap arena + peak used`; stack reservation is
+already charged outside the arena. Paint measures post-start writes, not a
+proof of worst-case stack. The 8K-vs-16K random-init footprint difference
+(593,984 B) splits into 528,384 B lower heap peak, numerically equal to the
+head size difference, and 65,600 B less outside the arena, matching the
+linked BSS-end difference. This comparison is **not** a controlled A/B
+attributing every byte or the 0.65% timing difference to vocabulary alone.
+Timing here sums the individual decode token intervals at 46.875 MHz and
+excludes prefill; ignore the wrapped, core-clock estimates in the original
+run notes below.
+
+The historical 8K trained link is the admission reference. The 16K random
+link establishes fallback-geometry capacity only: it is not a drop-in
+trained fallback or tokenizer-compatible peer. Do not spend the old
+657,528 B margin as a current-link budget. A nominated trained
+primary/fallback with a changed tokenizer/controller/quantization needs its
+own exact-link ledger; runtime guard + stack remeasurement only under
+separate admission.
+
+Reproduce from the repo root (reads archives, no runner or target access):
+
+```sh
+python3 benchmarks/n64/g3_champ16k_runtime_v1/audit_d640_footprint_pair.py \
+  /Volumes/NVM/Tensor64-Private/working \
+  --nm "$HOME/.local/share/n64-toolchain/bin/mips64-elf-nm" \
+  | diff -u codesign/capacity_1000/d640_retained_footprint_receipt.json -
+```
+
+## Historical run prep (original scope: b-a7fo.1)
 
 Build: /Volumes/NVM/Tensor64-Private/working/d640-synth/build_e10_run2/g5l2 (HEAD dac9c33e + host_engram_replay D640 fix), ROM 66,813,952 B = 0x3FB8000 <= 0x3FE0000, sha256 431a5d1c4bf42c6a..., --moe-gap 4:5236544 confirmed (cart_windows check pass, read ranges end 17,104,640 in core4; no extent over 0x3800000).
 Flags: --g3-sustained --g3-physical --g3-t75 --g3-ring-regions --g3-stack-paint --g3-rows-on-sd --g3-sd-extents bank_extents.json ([[8192,838876]]) --moe-gap 4:5236544.
