@@ -152,3 +152,35 @@ No final arm is frozen yet.
 
 Receipt: `incumbent_ce_geometry_20261118.json`. Replay with
 `python -m experiments.g2b_sft_design.retro_run.d640.audit_incumbent_ce_geometry RECORDS TOKENIZER`.
+
+### Real instruction-geometry feasibility: first-paragraph conversion
+
+The three pinned paragraph-prose editions, converted by taking the first
+whole paragraph as the opening and all remaining prose as the assistant
+answer, produced **20 eligible story records and zero exact matches**
+against 33,104 eligible single-turn records in the retained instruction-CE
+train split. This uses the real tokenizer, an unmasked final EOS, at least
+eight opening and 24 answer tokens, and a 512-position context. It does
+not trim long texts or manufacture missing endings. Thirty thousand
+controls do not imply coverage of story prompt/answer shapes: all 20
+answer lengths appear in the controls, but only five prompt lengths are
+supported when counted by story record, and no joint shape exists. The earlier
+197 raw-document matches cannot be reused as evidence for this comparison.
+
+Don't start a trainer with this conversion. Next, expand the reviewed supply
+of complete compact stories with natural opening boundaries; measure useful
+control coverage and source balance before freezing either arm. If exact
+per-record matching remains empty, specify and audit a separately registered
+design that matches actual supervised exposure, EOS, context and updates,
+and reports prompt/answer position-distribution differences rather than
+calling length mismatches exact. Do not pad wording to manufacture matches.
+Both eventual arms continue from the **same pinned current CE parent**;
+the pre-SFT-parent language above is historical and does not describe the
+owner's current continuation. Neither the editions nor incumbent control
+counts establish final rights, review, or split clearance.
+
+Replay: `python -m experiments.g2b_sft_design.retro_run.d640.audit_story_instruction_supply RECORDS TOKENIZER EDITIONS_ROOT FULL_EDITION_INVENTORY INVENTORY_SHA`.
+Use the full inventory from `inventory_story_editions` (includes per-XHTML
+and extracted-text hashes), not the summarized checked-in listing. The
+[aggregate receipt](story_instruction_supply_20261118.json) contains no
+training or evaluation text.

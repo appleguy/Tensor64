@@ -1,0 +1,44 @@
+{
+  "batch_size": 4,
+  "control_geometry_candidates_by_source": {
+    "clean_v4_strict": 90,
+    "ifc12_screened_v3": 9671,
+    "nemotron_teacher": 16426,
+    "qa_factory_filter_v3_admitted": 668,
+    "s2if2_screened_v3": 1146,
+    "s3_screened_v3": 72,
+    "s4_replay3k": 171,
+    "s4_screened_v1": 3545,
+    "screened_existing_v3": 1315
+  },
+  "excluded": {
+    "no_paragraph_boundary": 209,
+    "record_over_context": 146
+  },
+  "input_sha256": {
+    "inventory": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+    "records": "b4e14d3a324e2b50fefefce467a3cd42c9fa2b861baff054ca92ad77d4149c8c",
+    "tokenizer": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  },
+  "packed_geometry_at_cardinality_upper_bound": {
+    "eos_labels": 0,
+    "full_updates_per_epoch": 0,
+    "labels": 0,
+    "nonpadding_positions": 0,
+    "windows": 0
+  },
+  "rule": "exact leading masked count and assistant token count, complete supervised EOS, first whole paragraph as opening",
+  "scope": "eligibility upper bound from three pinned editions and retained instruction-CE train records; no selection or rights/holdout decision",
+  "story_candidate_records_by_edition": {
+    "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 19,
+    "joseph-jacobs_indian-fairy-tales": 1
+  },
+  "story_matching_upper_bound": 0,
+  "story_matching_upper_bound_by_edition": {},
+  "story_records_with_marginal_or_joint_control_support": {
+    "answer_length_exists": 20,
+    "joint_shape_exists": 0,
+    "prefix_length_exists": 5
+  },
+  "training_authorized": false
+}
