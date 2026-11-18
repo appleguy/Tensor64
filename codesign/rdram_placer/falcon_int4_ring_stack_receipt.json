@@ -1,0 +1,35 @@
+{
+  "bank_sha256": "d3198d46bbbede6f75fba2d5c4ddf943902f8d9385e220d16a7086fbb0f20579",
+  "evidence": "STATIC_RING_RESERVATION_AND_ORDERED_GEOMETRY_NOT_TARGET_TRACE",
+  "initial_sp": "0x807ffff0",
+  "ordered_counterexample_not_exact_rom": {
+    "cycles": 2,
+    "first_stack_intersection": {
+      "cycle": 2,
+      "descriptor": 2,
+      "destination": [
+        "0x807d0c00",
+        "0x807f4c00"
+      ],
+      "overlap_bytes": 19456
+    },
+    "max_destination_end": "0x807fdc00",
+    "pins": 4
+  },
+  "ordered_exact_pins": {
+    "cycles": 128,
+    "first_stack_intersection": null,
+    "max_destination_end": "0x807e9800",
+    "pins": 6
+  },
+  "ring_reserved": [
+    "0x80711800",
+    "0x80800000"
+  ],
+  "ring_stack_reservation_overlap_bytes": 65536,
+  "rom_sha256": "5d513f2b2498735de44791ace740944830e2b29e279e0a797cd5f50b7bcb0cf4",
+  "stack_reserved": [
+    "0x807f0000",
+    "0x80800000"
+  ]
+}
