@@ -151,3 +151,25 @@ rejects an alternate same-size tokenizer, a missing runtime guard and a modified
 export manifest. The next qualification is an exact trained interactive
 prompt/ID/logit oracle and a fresh measured memory/stack capture on a separately
 admitted path. Nothing here changes Falcon W8 lane 957.
+
+### Trained interactive C oracle (host only)
+
+The retained CPU replay reproduced its earlier 128-output benchmark receipt
+byte-for-byte before changing the input sequence. The interactive host adapter
+then used the tokenizer bytes sliced from ROM `363056d2` and the production C
+visitor template/backend/sampler. It used the trained weights and logical Engram
+SD bank through CPU reads, not N64 code or PI transactions. Frozen HF tokenizer
+plus independent template assembly matched the 10-, 11-, and 15-ID prompts.
+An independent integer repetition-penalty argmax matched all **192/192** C
+selections on their actual Q6 vectors. All three prompts hit the product
+64-output cap; this is parity evidence, not a quality or EOS-pass claim.
+
+The private host-link directory also contains `interactive-oracle-64.json`
+(SHA-256 `53cebf6562c6395c03609ae34577c123f3a1dc0ebb49b1d4284eeb815923e7e6`)
+with positions, input/output IDs and float logits CRC32 (big-endian serialization).
+Regenerate with `run_trained_visitor_oracle.py ARCHIVE VISITOR TOKENIZER` from
+the same directory as the builder: arguments are the retained `b-ecz4` root,
+the exact host-link receipt directory, and the frozen tokenizer JSON. The
+current cap64 link does not emit per-step logit CRCs. A later diagnostic link
+must enable CRC logging without changing the 64-token cap, rebind its receipt,
+and collect a fresh Guard/stack and ID/CRC trace only after separate admission.
