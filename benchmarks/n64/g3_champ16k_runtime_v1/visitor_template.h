@@ -4,7 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { VISITOR_CONTEXT = 256, VISITOR_VOCAB = 16384 };
+#ifndef VISITOR_VOCAB_CFG
+#define VISITOR_VOCAB_CFG 16384
+#endif
+enum { VISITOR_CONTEXT = 256, VISITOR_VOCAB = VISITOR_VOCAB_CFG };
 /* Values must come from the tokenizer-bound template/ID map, never from the
  * older G1 tokenizer. encode_text must disable special-token recognition. */
 typedef struct {

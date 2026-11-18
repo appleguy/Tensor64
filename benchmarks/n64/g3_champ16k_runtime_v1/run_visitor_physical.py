@@ -66,6 +66,8 @@ def main():
     a=p.parse_args(); prompt=a.prompt.encode('ascii')
     if not prompt or len(prompt)>128 or any(c<32 or c>=127 for c in prompt): raise ValueError('ASCII printable prompt, 1..128 bytes required')
     identity=json.loads((a.build/'build_identity.json').read_text()); base=json.loads((a.base/'manifest.json').read_text())
+    if identity.get('host_only') or identity.get('trained_export_manifest_sha256') or base['g3_runtime'].get('synthetic') is False:
+        raise ValueError('trained visitor is host-only; this runner is synthetic only')
     rom=a.build/'build/e2e_decoder_v1.z64'; elf=a.build/'build/obj/e2e_decoder_v1.elf'
     if sha(rom)!=identity['rom_sha256'] or sha(elf)!=identity['elf_sha256'] or sha(a.bank)!=a.bank_sha256: raise ValueError('SHA mismatch')
     if base['rom_sha256']!=identity['base_rom_sha256'] or not json.loads((a.build/'icache_alias_check.txt').read_text())['any_overlap'] is False: raise ValueError('base/alias check')

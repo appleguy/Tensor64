@@ -118,3 +118,36 @@ The hash guard rejects a mismatched tokenizer before building. Next: bind the
 exact asset and control map into a trained D640 host-only link, and recheck its
 map and guard/stack accounting before taking any physical measurement. The
 trained 16K fallback remains unqualified.
+
+### Exact trained 8K visitor candidate: linked, not booted
+
+Opt-in `build_visitor_demo.py --trained-export-manifest ... --stack-paint`
+binds the trained step-17,172 base ROM and ELF, export manifest, tokenizer and
+control-map hashes. It retains the trained SD embedding rows and validated MoE
+gap; it does not copy the external rows into cart. The visitor sampler and model
+assert equal 8,192 ID capacity at compile time. The existing physical visitor
+runner rejects this host-only artifact before requesting device access.
+
+ROM `363056d20db4a56c161436a5efaf5e9726dbd0be9fbff90d9e68723f7434254c`
+(66,682,880 bytes) and ELF `73b613c7f218c26ca6c14402dd52ac5f1c8bb720960d5f53bc09de9ad4f18cf5`
+are retained with their map, source-tree digest, control map, and link logs in
+`Tensor64-Private/working/d640-visitor-host-link-20261118`.
+The seven link-time I-cache alias checks and relocated cart read-window checks
+passed. The actual ROM slice at offset 1,084,560 hashes to the exact 374,824-byte
+frozen tokenizer asset above.
+
+The link map and ELF agree on BSS end `0x8015d128`. Link prefix is 1,429,800 B,
+with a 65,536 B stack reserve and a 64 B heap guard. This leaves a calculated
+6,893,208 B heap arena. The compiled strict limit of 7,597,480 B allows at most
+6,102,080 B of observed heap use, **not** a measurement of what the interactive
+visitor uses. Compared with the retained benchmark link, the static prefix is
+17,072 B smaller; this does not imply the same difference in live high-water.
+Stack paint is compiled in but neither the live watermark nor the guarded peak
+has been measured. The trained 16K fallback is still unqualified.
+
+Host regression: sampler/backend tests passed under ASan/UBSan at 8K and 16K.
+Bootstrap, control-map, cart-gap and trained-binding checks passed; the last
+rejects an alternate same-size tokenizer, a missing runtime guard and a modified
+export manifest. The next qualification is an exact trained interactive
+prompt/ID/logit oracle and a fresh measured memory/stack capture on a separately
+admitted path. Nothing here changes Falcon W8 lane 957.

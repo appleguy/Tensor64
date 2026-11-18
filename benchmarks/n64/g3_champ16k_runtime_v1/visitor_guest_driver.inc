@@ -5,6 +5,7 @@
 #include "visitor_tokenizer.h"
 #include "visitor_controls.h"
 #include "tokenizer.h"
+_Static_assert((unsigned)VISITOR_VOCAB == E_VOCAB, "visitor sampler/model vocabulary mismatch");
 static void *visitor_resident;
 static uint8_t visitor_sd_history[2 * VISITOR_CONTEXT];
 static bool visitor_ready;
