@@ -1,0 +1,46 @@
+{
+  "editions": {
+    "25322": {
+      "commit": "f9ff53aee00f6b5949650923553393b2a000d512",
+      "counts": {
+        "eligible_50_to_512_positions": 1909,
+        "eligible_50_to_512_stories": 4,
+        "normalized_duplicates": 0,
+        "stories": 26,
+        "structured_excluded": 3
+      },
+      "repo": "https://github.com/GITenberg/Fables-in-Slang_25322"
+    },
+    "374": {
+      "commit": "60457945ddd7388d34f0e2bac81a42c341cb89f5",
+      "counts": {
+        "eligible_50_to_350_positions": 31936,
+        "eligible_50_to_350_stories": 158,
+        "eligible_50_to_512_positions": 39204,
+        "eligible_50_to_512_stories": 176,
+        "normalized_duplicates": 0,
+        "stories": 181,
+        "structured_excluded": 2
+      },
+      "repo": "https://github.com/GITenberg/Fantastic-Fables_374"
+    },
+    "potter": {
+      "commit": "ff968870435cc43dbfe5fc153e54f4813a0dc7d6",
+      "counts": {
+        "eligible_50_to_350_positions": 262,
+        "eligible_50_to_350_stories": 1,
+        "eligible_50_to_512_positions": 651,
+        "eligible_50_to_512_stories": 2,
+        "normalized_duplicates": 0,
+        "stories": 20,
+        "structured_excluded": 17
+      },
+      "repo": "https://github.com/standardebooks/beatrix-potter_short-fiction"
+    }
+  },
+  "full_catalog_sha256": "48e0b66f926f789ebeb4a00e625650728100a10653e19d979a43e6480f4b97b7",
+  "interpretation": "182 additional length-eligible texts, 176 from one satiric edition. This expands candidate supply, not evidence for a balanced simple-English curriculum. Illustrated prose, age, language, coherence, overlap with other arms, and matched control remain unreviewed.",
+  "scope": "isolated supplemental source screen, not joined or held-out vetted",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "training_authorized": false
+}
