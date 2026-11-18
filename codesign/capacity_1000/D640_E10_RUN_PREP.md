@@ -173,3 +173,36 @@ the exact host-link receipt directory, and the frozen tokenizer JSON. The
 current cap64 link does not emit per-step logit CRCs. A later diagnostic link
 must enable CRC logging without changing the 64-token cap, rebind its receipt,
 and collect a fresh Guard/stack and ID/CRC trace only after separate admission.
+
+### Guarded cap64 parity trace link (host only)
+
+Source review found that the earlier visitor guarded-footprint figure was only
+a budget calculation: the sustained benchmark arms and checks its heap/stack
+canaries inside `run_case`, which the visitor never calls. The new trained
+visitor arms these canaries once before the UI, verifies them before each reset
+without shrinking the arena again, and checks them on each successful step.
+The diagnostic checks them once more before freeing resident allocations.
+`--trace-parity` adds prefill IDs, per-step input IDs and float-logit CRCs,
+sampler outputs (including unrendered EOS), and guard/sample totals without
+changing the 64-output UI cap.
+
+The guarded diagnostic link is ROM
+`d298308b34ec75daa0494fe4307204ced440d687a11c9c591170fa5d87a85f7d`,
+ELF `7019932f1d19588902a5edd941dde10851a922b872d97e18ebcb0f13f403d193`,
+in `Tensor64-Private/working/d640-visitor-parity64-guarded-20261118`.
+Cart and alias gates passed; the payload is still the same 374,824-byte
+tokenizer. The linked heap arena is 6,892,568 B with at most 6,101,440 B
+usable at the strict peak limit. Neither live peak nor stack watermark was
+measured. This diagnostic deliberately adds logging overhead; it is not a
+throughput timing baseline.
+
+The rebound `interactive-oracle-64.json` SHA-256 is
+`906612abc5c3ca6b9cefc17ab5988ae5ee4bc992244c295567d029a28e34fe53`:
+all three prompt and 192 ID/CRC records reproduce the previous host receipt.
+`check_trained_visitor_trace.py LINK_IDENTITY ORACLE CAPTURE GUEST_LOG` is an
+offline content checker. The admitted capture must supply ROM, ELF, verified
+bank and raw log SHA-256 values in `CAPTURE` (`rom_sha256`, `elf_sha256`,
+`bank_sha256`, `log_sha256`). The checker also rejects missing steps,
+guard failures, peak/arena inconsistencies and bottom-edge stack results.
+Tests cover CAP and EOS order plus corrupt traces using synthetic receipts.
+This does not attest hardware, admit a runner, or bypass the physical hold.

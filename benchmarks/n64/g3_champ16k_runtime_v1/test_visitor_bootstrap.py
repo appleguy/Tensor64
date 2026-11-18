@@ -21,6 +21,14 @@ class VisitorBootstrapTest(unittest.TestCase):
         self.assertLess(bootstrap.index('rdf32be((const uint8_t *)norms_raw'), bootstrap.index('free(norms_raw);\n#else'))
         self.assertIn('if (!engram_norms) { free(norms_raw); goto failed; }', bootstrap)
         self.assertIn('if (!visitor_guest_configure()) goto failed;', bootstrap)
+        configure = result.split('static bool visitor_guest_configure(void) {', 1)[1].split('int main(void) {', 1)[0]
+        self.assertEqual(configure.count('g3_guard_init()'), 1)
+        self.assertLess(configure.index('g3_guard_init()'), configure.index('visitor_demo_configure('))
+        reset = result.split('static bool visitor_guest_reset(void *opaque) {', 1)[1].split('static bool visitor_guest_step', 1)[0]
+        self.assertNotIn('g3_guard_init()', reset)
+        self.assertLess(reset.index('g3_guard_check()'), reset.index('g3_guard_checks=0'))
+        step = result.split('static bool visitor_guest_step', 1)[1].split('static bool visitor_guest_configure', 1)[0]
+        self.assertLess(step.index('g3_guard_check()'), step.index('VISITOR,PREFILL'))
 
 if __name__ == '__main__':
     unittest.main()

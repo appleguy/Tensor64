@@ -106,6 +106,7 @@ def main():
     p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
     p.add_argument('--trained-export-manifest',type=Path,help='opt in to a manifest-bound trained D640 8K host build')
     p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    p.add_argument('--trace-parity', action='store_true',help='capture per-step IDs, CRCs and guard accounting at the standard 64-output cap')
     p.add_argument('--validate-128',action='store_true',help='diagnostic 128 outputs with logits CRC')
     token_mode=p.add_mutually_exclusive_group()
     token_mode.add_argument('--cart-tokenizer',dest='cart_tokenizer',action='store_true',help='use cart-resident tokenizer (default)')
@@ -117,6 +118,8 @@ def main():
     p.add_argument('--superbpe-heap', action='store_true', help='experimental indexed SuperBPE merge heap')
     p.add_argument('--stack-paint',action='store_true',help='instrument the visitor stack write watermark')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
+    if a.trace_parity and (not a.trained_export_manifest or a.validate_128):
+        raise ValueError('parity trace requires a trained export and the standard output cap')
     if a.cart_tokenizer_trace and not a.cart_tokenizer: raise ValueError('cart trace requires --cart-tokenizer')
     if out.exists(): raise ValueError('output must not already exist')
     meta=json.loads((base/'manifest.json').read_text())
@@ -188,6 +191,8 @@ def main():
     extra+=f"CFLAGS += -DVISITOR_VOCAB_CFG={meta['vocab_size']}\n"
     if superbpe: extra+='CFLAGS += -DVISITOR_SUPERBPE=1\n'
     if a.superbpe_heap: extra+='CFLAGS += -DVISITOR_SUPERBPE_HEAP=1\n'
+    if trained: extra+='CFLAGS += -DVISITOR_TRAINED_GUARDS=1\n'
+    if a.trace_parity: extra+='CFLAGS += -DVISITOR_TRACE_PARITY=1\n'
     if a.validate_128: extra+='CFLAGS += -DVISITOR_VALIDATE_128=1\n'
     if a.cart_tokenizer_trace: extra+='CFLAGS += -DVISITOR_CART_TRACE=1\n'
     extra+='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
@@ -209,7 +214,8 @@ def main():
         for key in ('ROM_BUILD_ID=', 'X5V6_RDRAM_LIMIT='):
             if sum(x.startswith(key) for x in cmd) != 1:
                 raise ValueError('trained build setting drift: '+key)
-        cmd = ['ROM_BUILD_ID=t64rom1:g3-visitor-d640-trained8k-v1' if x.startswith('ROM_BUILD_ID=') else
+        trace_suffix = '-parity64' if a.trace_parity else ''
+        cmd = [f'ROM_BUILD_ID=t64rom1:g3-visitor-d640-trained8k-v2{trace_suffix}' if x.startswith('ROM_BUILD_ID=') else
                f'X5V6_RDRAM_LIMIT={STRICT_RDRAM_BYTES}' if x.startswith('X5V6_RDRAM_LIMIT=') else x for x in cmd]
     env=dict(os.environ,N64_INST=meta['toolchain']['prefix'])
     if trained:
@@ -278,6 +284,7 @@ def main():
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
         'stack_paint':a.stack_paint, 'superbpe_heap':a.superbpe_heap,
         'host_only':bool(trained),'staged_source_sha256':source_sha,
+        'trained_guards':bool(trained),'trace_parity':a.trace_parity,
         'link_rdram':trained_link_rdram(elf, Path(env['N64_INST'])/'bin/mips64-elf-nm') if trained else None,
         'label':('trained D640 8K host link; physical fit not established' if trained else
                  'synthetic untrained; physical fit not established')},indent=2)+'\n')

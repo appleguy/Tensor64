@@ -1,5 +1,8 @@
 #include "visitor_backend.h"
 #include <string.h>
+#ifdef VISITOR_TRACE_PARITY
+#include <libdragon.h>
+#endif
 
 void visitor_backend_cancel(visitor_backend *b) {
     if (b && b->active) { b->driver.cancel(b->driver.opaque); b->active=false; }
@@ -33,6 +36,9 @@ int visitor_backend_next(visitor_backend *b, unsigned *id, char piece[VISITOR_PI
     if (!b->driver.step(b->driver.opaque,b->history,b->count-1,true,&q) || !q ||
         !t64_t75_select(&b->sampler,q,VISITOR_VOCAB,&token) ||
         !t64_t75_observe(&b->sampler,token)) { visitor_backend_cancel(b); return -1; }
+#ifdef VISITOR_TRACE_PARITY
+    debugf("VISITOR,SAMPLE,pos=%u,id=%u\n",b->count-1,token);
+#endif
     *id=token; b->emitted++;
     if (token==b->controls.eos) { b->eos=true; piece[0]=0; return 2; }
     const uint8_t *bytes=NULL; size_t n=b->driver.token_bytes(token,&bytes);

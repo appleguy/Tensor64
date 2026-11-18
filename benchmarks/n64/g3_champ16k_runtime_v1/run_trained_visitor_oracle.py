@@ -128,7 +128,8 @@ def main():
     original = subprocess.check_output([baseline_exe, args[0], base/'oracle/prompts.bin', *args[2:]], env=env)
     if sha(original) != RETAINED_EXPECTED_SHA:
         raise ValueError('retained host replay does not reproduce the physical benchmark oracle')
-    receipt = dict(rom_sha256=identity['rom_sha256'], cart_sha256=sha(asset),
+    receipt = dict(rom_sha256=identity['rom_sha256'], elf_sha256=identity['elf_sha256'],
+                   bank_sha256=export['files']['sol11_bank.bin']['sha256'], cart_sha256=sha(asset),
                    trained_export_manifest_sha256=file_sha(export_path),
                    retained_benchmark_oracle_sha256=sha(original),
                    host_model_source_sha256={k:file_sha(cdir/k) for k in ('host_engram_replay.c','e2e_core.c','host_binding.h')},
