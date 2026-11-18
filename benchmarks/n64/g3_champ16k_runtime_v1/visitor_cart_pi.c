@@ -5,6 +5,10 @@
 #include "visitor_cart_encode.h"
 #include "visitor_tokenizer.h"
 
+#if defined(VISITOR_LFM3) && defined(VISITOR_SUPERBPE)
+#error "visitor tokenizer modes are mutually exclusive"
+#endif
+
 #define CART_BASE 0x10000000u
 #define CART_END  0x13fe0000u
 #define USB_BEGIN 0x13800000u
@@ -62,7 +66,13 @@ int visitor_tokenizer_init(void) {
 #endif
     if (asset_base<CART_BASE || (uint64_t)asset_base+asset_size>CART_END ||
         (asset_base<USB_END && (uint64_t)asset_base+asset_size>USB_BEGIN)) return 0;
-    return visitor_cart_init(&cart,cart_read,NULL,asset_size);
+    if (!visitor_cart_init(&cart,cart_read,NULL,asset_size)) return 0;
+#ifdef VISITOR_LFM3
+    uint32_t off, count;
+    return visitor_cart_lfm3_index(&cart,&off,&count);
+#else
+    return visitor_cart_base_extent(&cart)==asset_size;
+#endif
 }
 unsigned visitor_encode_ascii(const uint8_t *s,size_t n,unsigned *out,unsigned capacity) {
     _Static_assert(sizeof(unsigned)==sizeof(uint32_t),"token ID ABI");
@@ -70,7 +80,9 @@ unsigned visitor_encode_ascii(const uint8_t *s,size_t n,unsigned *out,unsigned c
     uint64_t ticks=pi_ticks, reads=pi_reads, bytes=pi_bytes;
     uint32_t start=TICKS_READ();
 #endif
-#ifdef VISITOR_SUPERBPE
+#if defined(VISITOR_LFM3)
+    unsigned count=visitor_cart_encode_lfm3(&cart,s,n,(uint32_t *)out,capacity);
+#elif defined(VISITOR_SUPERBPE)
     unsigned count=visitor_cart_encode_superbpe(&cart,s,n,(uint32_t *)out,capacity);
 #else
     unsigned count=visitor_cart_encode(&cart,s,n,(uint32_t *)out,capacity);

@@ -82,7 +82,7 @@ static unsigned lfm3_segment(const uint8_t *s, unsigned n) {
     return i ? i : 1;
 }
 
-enum segment_kind { BYTELEVEL, SUPERBPE, LFM3 };
+enum segment_kind { BYTELEVEL, SUPERBPE, LFM3_MERGE_ONLY, LFM3 };
 #ifdef VISITOR_SUPERBPE_HEAP
 /* Experimental until physical stack and timing validation.
  * One live heap entry per left node. Position order breaks rank ties exactly
@@ -162,13 +162,16 @@ static unsigned super_merge(visitor_cart *cart, const uint8_t *s, unsigned n,
 }
 #endif
 static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
-                                  uint32_t *out, unsigned capacity, enum segment_kind kind);
+                                  uint32_t *out, unsigned capacity, enum segment_kind kind,
+                                  uint32_t rows_off, uint32_t rows_count);
 unsigned visitor_cart_encode_span(visitor_cart *cart, const uint8_t *s, size_t n,
                                   uint32_t *out, unsigned capacity) {
-    return encode_span_mode(cart,s,n,out,capacity,BYTELEVEL);
+    if (!cart || cart->size!=visitor_cart_base_extent(cart)) return 0;
+    return encode_span_mode(cart,s,n,out,capacity,BYTELEVEL,0,0);
 }
 static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
-                                  uint32_t *out, unsigned capacity, enum segment_kind kind) {
+                                  uint32_t *out, unsigned capacity, enum segment_kind kind,
+                                  uint32_t rows_off, uint32_t rows_count) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
     unsigned count=0, off=0;
@@ -176,7 +179,17 @@ static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
         const uint8_t *span=s+off;
         unsigned rest=(unsigned)n-off;
         unsigned len=kind==SUPERBPE ? super_segment(span,rest) :
-                     kind==LFM3 ? lfm3_segment(span,rest) : segment(span,rest);
+                     (kind==LFM3 || kind==LFM3_MERGE_ONLY)
+                         ? lfm3_segment(span,rest) : segment(span,rest);
+        if (kind==LFM3) {
+            uint32_t id;
+            int status=visitor_cart_lfm3_whole(cart,rows_off,rows_count,span,len,&id);
+            if (status<0) return 0;
+            if (status) {
+                if (count>=capacity) return 0;
+                out[count++]=id; off+=len; continue;
+            }
+        }
         unsigned used=len;
 #ifdef VISITOR_SUPERBPE_HEAP
         if (kind==SUPERBPE) {
@@ -210,6 +223,10 @@ static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
                              uint32_t *out, unsigned capacity, enum segment_kind kind) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
+    uint32_t rows_off=0, rows_count=0;
+    if (kind==LFM3) {
+        if (!visitor_cart_lfm3_index(cart,&rows_off,&rows_count)) return 0;
+    } else if (cart->size!=visitor_cart_base_extent(cart)) return 0;
     unsigned count=0, off=0;
     while (off<n) {
         size_t first=n, best_len=0; uint32_t best_id=0;
@@ -227,7 +244,7 @@ static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
             }
         }
         if (first>off) {
-            unsigned got=encode_span_mode(cart,s+off,first-off,out+count,capacity-count,kind);
+            unsigned got=encode_span_mode(cart,s+off,first-off,out+count,capacity-count,kind,rows_off,rows_count);
             if (!got) return 0;
             count+=got; off=(unsigned)first;
         }
@@ -245,5 +262,8 @@ unsigned visitor_cart_encode_superbpe(visitor_cart *c, const uint8_t *s, size_t 
     return encode_mode(c,s,n,out,cap,SUPERBPE);
 }
 unsigned visitor_cart_encode_lfm3_merge_only(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
+    return encode_mode(c,s,n,out,cap,LFM3_MERGE_ONLY);
+}
+unsigned visitor_cart_encode_lfm3(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
     return encode_mode(c,s,n,out,cap,LFM3);
 }

@@ -71,3 +71,37 @@ int visitor_cart_piece(visitor_cart *c, uint32_t id, uint8_t *dst, size_t cap, s
     if (n && !fetch(c,c->pool_off+off,dst,n)) return 0;
     *length=n; return 1;
 }
+
+uint32_t visitor_cart_base_extent(const visitor_cart *c) {
+    return c->special_off + 4u + 4u*c->special_count;
+}
+int visitor_cart_lfm3_index(visitor_cart *c, uint32_t *rows_off, uint32_t *count) {
+    uint8_t h[12];
+    uint32_t off=visitor_cart_base_extent(c);
+    if (!fetch(c,off,h,sizeof h) || memcmp(h,"T64LFM31",8)) return 0;
+    uint32_t n=be32(h+8), rest=c->size-off-sizeof h;
+    if ((rest%8) || n!=rest/8 || n>c->count) return 0;
+    *rows_off=off+sizeof h; *count=n;
+    return 1;
+}
+int visitor_cart_lfm3_whole(visitor_cart *c, uint32_t off, uint32_t count,
+                           const uint8_t *src, size_t n, uint32_t *id) {
+    uint32_t key=2166136261u;
+    for (size_t j=0;j<n;j++) key=(key^src[j])*16777619u;
+    uint32_t lo=0, hi=count;
+    uint8_t row[8];
+    while (lo<hi) {
+        uint32_t mid=lo+(hi-lo)/2;
+        if (!fetch(c,off+8u*mid,row,sizeof row)) return -1;
+        if (be32(row)<key) lo=mid+1; else hi=mid;
+    }
+    for (;lo<count;lo++) {
+        if (!fetch(c,off+8u*lo,row,sizeof row)) return -1;
+        if (be32(row)!=key) break;
+        uint32_t candidate=be32(row+4);
+        uint8_t bytes[512]; size_t len;
+        if (!visitor_cart_piece(c,candidate,bytes,sizeof bytes,&len)) return -1;
+        if (len==n && !memcmp(bytes,src,n)) { *id=candidate; return 1; }
+    }
+    return 0;
+}

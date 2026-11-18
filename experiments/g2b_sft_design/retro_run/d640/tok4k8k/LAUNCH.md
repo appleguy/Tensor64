@@ -194,3 +194,32 @@ confirmation against the cart piece (not hash-only matching). Re-run the
 actual flag-on reference after integrating it. Only then attempt candidate
 ROM linkage and verify the exact linked extent, target IDs, and RDRAM.
 A decode-only pass does not qualify prompt ingestion.
+
+### ASCII host ID parity with the LFM3 whole-piece appendix
+
+The optional `VISITOR_LFM3` cart adapter uses the same C1 piece and merge
+tables plus a versioned big-endian appendix: 8-byte magic `T64LFM31`, 4-byte
+record count, then sorted (FNV-1a-32, piece ID) records. It uses the fingerprint
+only to find candidates; a full byte comparison with the named C1 piece is
+required. Legacy C1 encoding rejects extended assets; the LFM3 adapter rejects
+missing/malformed appendices. An immutable tokenizer SHA is required by the
+builder and the emitted asset SHA must be bound to the candidate manifest.
+The cart reader struct is unchanged; the hot path does add temporary stack
+and cart callbacks, not a measured target RDRAM or cycle result.
+
+| LFM3 vocabulary | Appended bytes | Asset bytes | Exact ID cases / differences | Standalone bypass IDs tested |
+|---|---:|---:|---:|---:|
+| 2K | 228 | 157,964 | 3,043 / 0 | 27 |
+| 4K | 556 | 318,548 | 3,084 / 0 | 68 |
+| 8K | 1,076 | 640,604 | 3,149 / 0 | 133 |
+
+The replay adds all reachable whole-piece witnesses and exhaustive short
+strings over an ASCII boundary alphabet. Collision, truncation, mode mismatch
+and injected callback failure are checked in the host tests. Callback count
+rose about 50–64% relative to the incorrect merge-only path on this replay;
+raw callback payload changed by less than 1%. These are **host logical
+callbacks**, not aligned PI transactions or timing. See the full asset hashes
+and counts in `lfm3_cart_ascii_parity.json`. The builder and the adapter are
+available, but the retained 16K visitor build is unchanged and no candidate
+ELF/ROM has been linked. The release gate remains exact candidate image,
+DFS offset/extent, physical prompt parity, peak RDRAM, and PI timing.

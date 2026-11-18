@@ -53,7 +53,8 @@ def main():
         tmp = Path(tmp)
         (tmp/'libdragon.h').write_text(HEADER)
         (tmp/'test.c').write_text(HARNESS)
-        for flags in ([], ['-DVISITOR_CART_TRACE=1']):
+        for flags in ([], ['-DVISITOR_CART_TRACE=1'], ['-DVISITOR_LFM3=1'],
+                      ['-DVISITOR_LFM3=1', '-DVISITOR_CART_TRACE=1']):
             subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror',*flags,f'-I{tmp}',f'-I{HERE}',
                             str(tmp/'test.c'),str(HERE/'visitor_cart_reader.c'),
                             str(HERE/'visitor_cart_encode.c'),'-o',str(tmp/'test')],check=True)
