@@ -1,0 +1,343 @@
+{
+  "all_shared": {
+    "Qwen3.8-27B-UD-Q4_K_XL": {
+      "flags_true_by_teacher": {
+        "lfm3": {
+          "appearances": 353,
+          "clean_end": 245,
+          "fluent": 333,
+          "on_topic": 339
+        },
+        "ling": {
+          "appearances": 354,
+          "clean_end": 273,
+          "fluent": 338,
+          "on_topic": 345
+        },
+        "nemotron": {
+          "appearances": 353,
+          "clean_end": 268,
+          "fluent": 341,
+          "on_topic": 346
+        }
+      },
+      "matchups": {
+        "lfm3 vs ling": {
+          "first_teacher_in_A": {
+            "lfm3": 46,
+            "ling": 40
+          },
+          "first_teacher_in_B": {
+            "lfm3": 63,
+            "ling": 28
+          },
+          "side_balanced_first_teacher_minus_second_pp": 22.719141323792485,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 109,
+            "ling": 68
+          }
+        },
+        "lfm3 vs nemotron": {
+          "first_teacher_in_A": {
+            "lfm3": 32,
+            "nemotron": 49
+          },
+          "first_teacher_in_B": {
+            "lfm3": 52,
+            "nemotron": 43
+          },
+          "side_balanced_first_teacher_minus_second_pp": -5.75698505523067,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 84,
+            "nemotron": 92
+          }
+        },
+        "ling vs nemotron": {
+          "first_teacher_in_A": {
+            "ling": 25,
+            "nemotron": 64,
+            "tie": 1
+          },
+          "first_teacher_in_B": {
+            "ling": 34,
+            "nemotron": 52,
+            "tie": 1
+          },
+          "side_balanced_first_teacher_minus_second_pp": -32.01149425287356,
+          "wins_plus_losses_plus_ties": {
+            "ling": 59,
+            "nemotron": 116,
+            "tie": 2
+          }
+        }
+      },
+      "winner_side": {
+        "A": 226,
+        "B": 302,
+        "tie": 2
+      }
+    },
+    "deepseek": {
+      "flags_true_by_teacher": {
+        "lfm3": {
+          "appearances": 353,
+          "clean_end": 252,
+          "fluent": 342,
+          "on_topic": 343
+        },
+        "ling": {
+          "appearances": 354,
+          "clean_end": 304,
+          "fluent": 352,
+          "on_topic": 352
+        },
+        "nemotron": {
+          "appearances": 353,
+          "clean_end": 270,
+          "fluent": 350,
+          "on_topic": 349
+        }
+      },
+      "matchups": {
+        "lfm3 vs ling": {
+          "first_teacher_in_A": {
+            "lfm3": 45,
+            "ling": 40,
+            "tie": 1
+          },
+          "first_teacher_in_B": {
+            "lfm3": 16,
+            "ling": 73,
+            "tie": 2
+          },
+          "side_balanced_first_teacher_minus_second_pp": -28.41170457449527,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 61,
+            "ling": 113,
+            "tie": 3
+          }
+        },
+        "lfm3 vs nemotron": {
+          "first_teacher_in_A": {
+            "lfm3": 23,
+            "nemotron": 56,
+            "tie": 2
+          },
+          "first_teacher_in_B": {
+            "lfm3": 16,
+            "nemotron": 75,
+            "tie": 4
+          },
+          "side_balanced_first_teacher_minus_second_pp": -51.42300194931774,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 39,
+            "nemotron": 131,
+            "tie": 6
+          }
+        },
+        "ling vs nemotron": {
+          "first_teacher_in_A": {
+            "ling": 32,
+            "nemotron": 49,
+            "tie": 9
+          },
+          "first_teacher_in_B": {
+            "ling": 30,
+            "nemotron": 53,
+            "tie": 4
+          },
+          "side_balanced_first_teacher_minus_second_pp": -22.662835249042146,
+          "wins_plus_losses_plus_ties": {
+            "ling": 62,
+            "nemotron": 102,
+            "tie": 13
+          }
+        }
+      },
+      "winner_side": {
+        "A": 301,
+        "B": 207,
+        "tie": 22
+      }
+    }
+  },
+  "both_judges_complete_triplet_prompts": 176,
+  "both_judges_rows": 530,
+  "common_source_prompts": 177,
+  "evidence": "SOURCE_BOUND_RETAINED_MODEL_JUDGES_RUBRIC_EXCLUDES_FACTUAL_ACCURACY",
+  "identical_verdict_winner_including_tie": 340,
+  "reference_only": {
+    "Qwen3.8-27B-UD-Q4_K_XL": {
+      "flags_true_by_teacher": {
+        "lfm3": {
+          "appearances": 87,
+          "clean_end": 43,
+          "fluent": 82,
+          "on_topic": 84
+        },
+        "ling": {
+          "appearances": 88,
+          "clean_end": 51,
+          "fluent": 83,
+          "on_topic": 84
+        },
+        "nemotron": {
+          "appearances": 87,
+          "clean_end": 48,
+          "fluent": 83,
+          "on_topic": 85
+        }
+      },
+      "matchups": {
+        "lfm3 vs ling": {
+          "first_teacher_in_A": {
+            "lfm3": 9,
+            "ling": 12
+          },
+          "first_teacher_in_B": {
+            "lfm3": 16,
+            "ling": 7
+          },
+          "side_balanced_first_teacher_minus_second_pp": 12.422360248447205,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 25,
+            "ling": 19
+          }
+        },
+        "lfm3 vs nemotron": {
+          "first_teacher_in_A": {
+            "lfm3": 4,
+            "nemotron": 13
+          },
+          "first_teacher_in_B": {
+            "lfm3": 13,
+            "nemotron": 13
+          },
+          "side_balanced_first_teacher_minus_second_pp": -26.470588235294116,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 17,
+            "nemotron": 26
+          }
+        },
+        "ling vs nemotron": {
+          "first_teacher_in_A": {
+            "ling": 8,
+            "nemotron": 14
+          },
+          "first_teacher_in_B": {
+            "ling": 11,
+            "nemotron": 11
+          },
+          "side_balanced_first_teacher_minus_second_pp": -13.636363636363637,
+          "wins_plus_losses_plus_ties": {
+            "ling": 19,
+            "nemotron": 25
+          }
+        }
+      },
+      "winner_side": {
+        "A": 52,
+        "B": 79
+      }
+    },
+    "deepseek": {
+      "flags_true_by_teacher": {
+        "lfm3": {
+          "appearances": 87,
+          "clean_end": 46,
+          "fluent": 82,
+          "on_topic": 82
+        },
+        "ling": {
+          "appearances": 88,
+          "clean_end": 58,
+          "fluent": 88,
+          "on_topic": 88
+        },
+        "nemotron": {
+          "appearances": 87,
+          "clean_end": 42,
+          "fluent": 87,
+          "on_topic": 87
+        }
+      },
+      "matchups": {
+        "lfm3 vs ling": {
+          "first_teacher_in_A": {
+            "lfm3": 8,
+            "ling": 13
+          },
+          "first_teacher_in_B": {
+            "lfm3": 7,
+            "ling": 16
+          },
+          "side_balanced_first_teacher_minus_second_pp": -31.469979296066253,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 15,
+            "ling": 29
+          }
+        },
+        "lfm3 vs nemotron": {
+          "first_teacher_in_A": {
+            "lfm3": 1,
+            "nemotron": 16
+          },
+          "first_teacher_in_B": {
+            "lfm3": 5,
+            "nemotron": 20,
+            "tie": 1
+          },
+          "side_balanced_first_teacher_minus_second_pp": -72.96380090497738,
+          "wins_plus_losses_plus_ties": {
+            "lfm3": 6,
+            "nemotron": 36,
+            "tie": 1
+          }
+        },
+        "ling vs nemotron": {
+          "first_teacher_in_A": {
+            "ling": 4,
+            "nemotron": 15,
+            "tie": 3
+          },
+          "first_teacher_in_B": {
+            "ling": 9,
+            "nemotron": 11,
+            "tie": 2
+          },
+          "side_balanced_first_teacher_minus_second_pp": -29.545454545454547,
+          "wins_plus_losses_plus_ties": {
+            "ling": 13,
+            "nemotron": 26,
+            "tie": 5
+          }
+        }
+      },
+      "winner_side": {
+        "A": 60,
+        "B": 65,
+        "tie": 6
+      }
+    }
+  },
+  "sha256": {
+    "key.jsonl": "6611babef26d52521a255c7a9bf8e1fd29e61737d1e914d3f87e5bdcc6f6d78b",
+    "pairs.jsonl": "f0c09017c1283fdb25a04cc51d71874a9254be8f9efbb2c343f348d3defebfad",
+    "source:lfm3": "9f31c07c83b478d3bfc6c077622b5b914e08f3847906c7cff0a9dd243de5eaf9",
+    "source:ling": "1a3ed7f9dbcd1c5078aebd873d34cb0ad87438ee53acba364be3a830d13a7176",
+    "source:nemotron": "43271a660f6a18bc4064439f2c73be6993641b03ae7e514c393aaec5b665b02b",
+    "verdicts.jsonl": "7d4c76dd6b5819febc9c9cd5c1af415e33fd56d8fa8709f9e59290d803bb7fc9",
+    "verdicts_qwen27b.jsonl": "d89a3459d8a439d2ef07f5cc74f4832ae536b506ec1620e85119c387c5327dbf"
+  },
+  "shared_reference_pairs": 131,
+  "teacher_source_rows": {
+    "lfm3": 179,
+    "ling": 198,
+    "nemotron": 200
+  },
+  "total_pairs": 531,
+  "verdict_rows": {
+    "Qwen3.8-27B-UD-Q4_K_XL": 530,
+    "deepseek": 531
+  }
+}
