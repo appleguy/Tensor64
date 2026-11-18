@@ -116,7 +116,32 @@ current assertion, use exclusive SC64 admission, and get a separate
 successful physical `falcon_sd_verify` receipt for the exact padded
 LBA interval `[10000000,10201848)` and SHA-256 in the offline receipt.
 The raw candidate would then need its own successful terminal and
-`W8_PROMPT_CART` SRAM records, FRESH IDs and 32 IDs/32 logits CRCs
-matching the cap-19 C oracle, and PI/cache and timing evidence. The
+`W8_PROMPT_CART` SRAM records proving the fresh/control match, 32 output
+IDs/32 logits CRCs matching the cap-19 C oracle, and PI/cache and timing
+evidence. The
 guarded TestFS verifier is pinned to a different image and cannot
 certify this one. Lane 957 and the earlier images stay held.
+
+The actual cart adapter, reader and encoder were replayed as host C
+over bytes from this raw ROM at the exact linked base. The shim checked
+cart DMA alignment, extent and 64 KiB boundaries; it returned the exact
+14 expected IDs, 2 init reads / 40 B and 116 encode reads / 42,116 B.
+This is a software reference, not physical PI/cache behavior.
+
+To check collected files offline (not an instruction to gather them now):
+
+```sh
+python3 -m scripts.audit_falcon_w8_raw_tapes --runtime-prompt \
+  --rom candidate.z64 --rom-sha256 ROM_PIN \
+  --verifier-rom bank-verifier.z64 --verifier-rom-sha256 VERIFIER_PIN \
+  --bank-log bank-verifier.log --bank-log-sha256 BANK_LOG_PIN \
+  --sram decoder.sram --sram-sha256 CAPTURE_PIN \
+  --oracle expected_32.txt --oracle-sha256 ORACLE_PIN
+```
+
+Use independently recorded pins for the two distinct ROMs, captures and
+C oracle. This profile additionally requires the exact linked cart
+marker between init and prompt, matching stack arithmetic, the fresh/control
+gate, and both complete 32-row parity tapes. A passing audit does not
+establish capture origin, same-card custody, exclusive admission, or speed;
+record and verify those independently. It does not admit a run.

@@ -16,8 +16,14 @@ BANK_LOG = (
 ).encode()
 
 
-def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False):
+CART = raw.CART_PREFIX + ("index=1,ids=14,base=1006a3b0,extent=1506868,init_reads=2,"
+                          "init_bytes=40,encode_reads=116,encode_bytes=42116,"
+                          "sp=807ffa58,stack_free=64088")
+
+
+def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False, cart=()):
     rows = [*markers, SLAB, t.INIT_PREFIX + "ctx=64,max_prompt=19,heap_used=123,rdram=8388608",
+            *cart,
             t.PROMPT_PREFIX + "index=1,tokens=14,label=What is gravity?"]
     for i in range(32):
         rows.append(f"{t.EMIT_PREFIX}n={i},id={i+100},pos={i+14},logit_milli=-1,hex=20")
@@ -74,3 +80,44 @@ def test_hash_mismatch_and_crc_drift(tmp_path):
     paths["sram"].write_bytes(b"unbound capture")
     with pytest.raises(ValueError, match="sram"):
         raw.audit(paths, pins)
+
+
+def set_fixture_pins(monkeypatch, pins):
+    monkeypatch.setattr(raw, "RUNTIME_ROM", pins["rom"])
+    monkeypatch.setattr(raw, "RUNTIME_ORACLE", pins["oracle"])
+
+
+def test_runtime_profile_cannot_be_downgraded_and_requires_pin(tmp_path, monkeypatch):
+    paths, pins = fixture(tmp_path, cart=(CART,))
+    with pytest.raises(ValueError, match="fixture pins"):
+        raw.audit(paths, pins, runtime_prompt=True)
+    with pytest.raises(ValueError, match="requires the runtime"):
+        raw.audit(paths, pins)
+    set_fixture_pins(monkeypatch, pins)
+    result = raw.audit(paths, pins, runtime_prompt=True)
+    assert result["runtime_cart"]["fresh_ids_matched"] == 14
+    assert result["runtime_cart"]["base"] == "0x1006a3b0"
+    assert not result["capture_origin_verified"]
+
+
+@pytest.mark.parametrize(("cart", "error"), [
+    ((), "one raw runtime"),
+    ((CART, CART), "one raw runtime"),
+    ((CART.replace("1006a3b0", "1006a2a0"),), "linked PI replay"),
+    ((CART.replace("encode_reads=116", "encode_reads=115"),), "linked PI replay"),
+    ((CART.replace("64088", "64087"),), "stack reserve"),
+    ((CART.replace("807ffa58,stack_free=64088", "807f7ff8,stack_free=32760"),),
+     "stack reserve"),
+])
+def test_runtime_marker_fails_closed(tmp_path, monkeypatch, cart, error):
+    paths, pins = fixture(tmp_path, cart=cart)
+    set_fixture_pins(monkeypatch, pins)
+    with pytest.raises(ValueError, match=error):
+        raw.audit(paths, pins, runtime_prompt=True)
+
+
+def test_runtime_cart_wrong_position(tmp_path, monkeypatch):
+    args = fixture(tmp_path, markers=(t.RAW, CART))
+    set_fixture_pins(monkeypatch, args[1])
+    with pytest.raises(ValueError, match="between init and prompt"):
+        raw.audit(*args, runtime_prompt=True)

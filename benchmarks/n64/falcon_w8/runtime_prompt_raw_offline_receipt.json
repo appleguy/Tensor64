@@ -14,6 +14,32 @@
     "logical_bytes": 103345920,
     "sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1"
   },
+  "host_cart_replay": {
+    "encode_bytes": 42116,
+    "encode_reads": 116,
+    "extent": 1506868,
+    "ids": [
+      709,
+      227,
+      2101,
+      709,
+      4662,
+      860,
+      18126,
+      554,
+      228,
+      709,
+      227,
+      963,
+      10259,
+      709
+    ],
+    "init_bytes": 40,
+    "init_reads": 2,
+    "pi_base": "0x1006a3b0",
+    "scope": "actual cart adapter with host copy/cache shim; no PI or timing measurement",
+    "trace_sha256": "e36ba406247fbcc1b83f1d4eb4d8f09f9b687743fb7982dce58b1cf94c215162"
+  },
   "model_weights_dfs_entry": false,
   "rom_bytes": 2998272,
   "rom_sha256": "9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1",
