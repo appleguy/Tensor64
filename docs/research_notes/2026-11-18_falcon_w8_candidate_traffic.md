@@ -250,3 +250,31 @@ python -m codesign.event_sim.audit_falcon_w8_testfs_traffic \
 ```
 
 [Machine receipt](../../codesign/event_sim/falcon_w8_testfs_traffic_receipt.json).
+
+### Current 16-byte-aligned read plan, before raw admission
+
+A host-only calculator now invokes the linked decoder's C chunk planner
+on every matrix/embedding request from the pinned bank. It uses the
+actual 16-byte destination rule, rather than the older 8-byte model.
+For the aligned **default full-slab** baseline, that rule changes none
+of the historical raw aggregate totals; all 32 possible embedding slabs
+give identical aggregate geometry. The host model also independently
+reproduces the six retained TestFS payload and rounded-read counts.
+
+| Window | Raw command calls | TestFS DFS read calls (modeled) | Rounded bytes in either mode | Raw payload via bounce copy |
+|---|---:|---:|---:|---:|
+| 14-ID prefill | 13,798 | 13,774 | 110,873,600 | 2,146,304 B |
+| One steady step | 12,849 | 12,825 | 103,199,232 | 2,039,808 B |
+
+The raw branch can split a trailing partial sector from aligned direct
+payload; TestFS always uses the bounce/DFS path and can group some of
+those sectors into the prior request. Thus equal sector bytes do not
+imply equal command counts or service times. Direct raw payload accounts
+for 108,593,152 B at prefill and 101,031,936 B per steady step. Neither
+mode accounts here for startup, output text reads, error/retry behavior,
+or physical PI/cache performance. This is not the optional gather
+variant and does not modify either ROM or the live admission path.
+
+Replay from the repo root with
+`python -m codesign.event_sim.audit_falcon_w8_read_plan BANK`.
+[Machine receipt](../../codesign/event_sim/falcon_w8_read_plan_receipt.json).

@@ -1,0 +1,43 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "driver_sha256": "80e88ac9c2b33234cb488671f31ec37372a44ecfa69f4e7d11ac81e4faa2a99d",
+  "logical_scope": "14-ID prefill and single-token compute, excluding startup and token-piece reads",
+  "note": "TestFS bytes cross-check the model, not raw SD or command count on hardware",
+  "raw_sd": {
+    "embedding_slabs": 32,
+    "prefill": {
+      "bounce_payload_bytes": 2146304,
+      "direct_payload_bytes": 108593152,
+      "payload_bytes": 110739456,
+      "request_bytes": 110873600,
+      "requests": 13798
+    },
+    "steady": {
+      "bounce_payload_bytes": 2039808,
+      "direct_payload_bytes": 101031936,
+      "payload_bytes": 103071744,
+      "request_bytes": 103199232,
+      "requests": 12849
+    }
+  },
+  "read_plan_sha256": "5f506846ed61f1989076d4e003465be3cb2878e2d8ee793b30dde08835c98a6c",
+  "scope": "current host C planner, bank-derived requests; no device I/O, retries, or timing",
+  "testfs": {
+    "embedding_slabs": 32,
+    "prefill": {
+      "bounce_payload_bytes": 110739456,
+      "direct_payload_bytes": 0,
+      "payload_bytes": 110739456,
+      "request_bytes": 110873600,
+      "requests": 13774
+    },
+    "steady": {
+      "bounce_payload_bytes": 103071744,
+      "direct_payload_bytes": 0,
+      "payload_bytes": 103071744,
+      "request_bytes": 103199232,
+      "requests": 12825
+    }
+  },
+  "testfs_emulated_byte_rows_checked": 6
+}
