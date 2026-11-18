@@ -153,3 +153,23 @@ prompt, 32 ordered matching sampler token/CRC rows and positions, and both
 successful terminal markers. It emits candidate oracle text and its hash,
 not a claim about which binary generated the log. Both archived logs were
 checked and rejected on the wrong context without producing oracle text.
+
+### Verify that the TestFS ROM actually selects the pinned bank
+
+Before comparing SRAM, run
+`python -m scripts.verify_falcon_w8_rom_bank ROM --rom-sha256 INDEPENDENT_ROM_SHA`.
+This follows the early aligned [ROMPAK TOC](https://github.com/DragonMinded/libdragon/blob/trunk/src/rompak.c)
+to the sole `.dfs` image, then uses the DragonFS 2.0
+[hash/filename lookup](https://github.com/DragonMinded/libdragon/blob/trunk/src/dragonfs.c)
+for `model_weights.bin`. A matching copy at an unrelated address is not
+enough. The selected bank must match the exact SHA-256 and all 103,346,176
+padded bytes of the cache-verified bank, not just the 103,345,920 logical
+bytes logged by the decoder. Use the same bank hash in the native run pin.
+
+The [retained static receipt](../../codesign/rdram_placer/falcon_w8_rom_bank_receipt.json)
+finds that exact file 379,312 bytes into the old TestFS ROM. The physical
+SD ROM is intentionally not eligible for this check. The static receipt
+does **not** clear the old stack collision, prove which ROM Ares ran, or
+replace the build/launch and SRAM provenance requirements. Lane 957 stays
+held; use the preflight on a separately authorized corrected build before
+any new parity capture.

@@ -1,0 +1,9 @@
+{
+  "bank_bytes": 103346176,
+  "bank_rom_offset": 379312,
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "dragonfs_offset": 378800,
+  "rom_sha256": "701983cd4dfb936c29b5d42b5f9d9672f55e809cf283f112d82847f5dc40c60b",
+  "rompak_toc_offset": 6352,
+  "scope": "static ROM-to-bank binding; not run provenance or parity"
+}
