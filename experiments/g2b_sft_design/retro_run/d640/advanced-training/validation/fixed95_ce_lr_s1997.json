@@ -1,0 +1,45 @@
+{
+  "cohorts": {
+    "gate_labelled": {
+      "candidate_eos": 4,
+      "n": 20,
+      "reference_eos": 9,
+      "stops_reference_to_candidate": {
+        "cap->cap": 10,
+        "cap->eos": 1,
+        "eos->cap": 6,
+        "eos->eos": 3
+      }
+    },
+    "other": {
+      "candidate_eos": 36,
+      "n": 75,
+      "reference_eos": 44,
+      "stops_reference_to_candidate": {
+        "cap->cap": 24,
+        "cap->eos": 7,
+        "eos->cap": 15,
+        "eos->eos": 29
+      }
+    }
+  },
+  "files": {
+    "candidate_answers": {
+      "path": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/answers_fixed95/answers.jsonl",
+      "sha256": "96be38252e78a9c6203f5efbd7f41c070c0789c59f7e2c88e97c2f53990f32c4"
+    },
+    "fixed": {
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run/eval_gpu2/sets/fixed95.jsonl",
+      "sha256": "1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13"
+    },
+    "gate": {
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-eval-code/experiments/g2b_evaluation_v1/gate_panel.jsonl",
+      "sha256": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53"
+    },
+    "reference_answers": {
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/answers_fixed95/answers.jsonl",
+      "sha256": "ade5d3d5518c00aebac891559ae5361b7dac99626294c6277f74b38c6d32471f"
+    }
+  },
+  "scope": "paired descriptive saved stops; no formal EOS/coherence gate, inference, or causal claim"
+}
