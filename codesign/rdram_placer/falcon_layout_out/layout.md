@@ -4,7 +4,7 @@ Snapshot: `/Volumes/NVM/models/huggingface/hub/models--tiiuae--Falcon-H1-Tiny-90
 
 Params: 91131072 (embedding/LM head tied, counted once). Context: 64 tokens.
 
-Fixed RDRAM costs: benchmarks/n64/falcon_fp32_rom ELF falcon_fp32_rom.elf, built 2026-11-17 with libdragon N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain (text 192144, rodata 63928 incl. abiflags/ctors, data 4616, bss 183656; image 0x80000000..0x8006cbc0)
+Fixed RDRAM costs: ELF falcon_fp32_rom.elf built 2026-11-17 from benchmarks/n64/falcon_fp32_rom sources with libdragon N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain (text 192144, rodata 63928 incl. abiflags/ctors, data 4616, bss 183656; image 0x80000000..0x8006cbc0)
 
 | plan | tier | tensors | used B | capacity B | headroom B |
 | --- | --- | --- | --- | --- | --- |
