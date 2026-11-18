@@ -1,0 +1,128 @@
+{
+  "answer_sha256": "9f31c07c83b478d3bfc6c077622b5b914e08f3847906c7cff0a9dd243de5eaf9",
+  "cohorts": {
+    "eos": {
+      "2048": {
+        "equal_piece_listed": 11539,
+        "first_byte_listed": 15918,
+        "mean_captured_mass": 0.98075345,
+        "mean_equal_piece_mass": 0.37452427,
+        "mean_first_byte_mass": 0.88940047,
+        "mean_uncaptured_mass": 0.01924655,
+        "mean_unclassified_listed_mass": 0.0006393,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 15918,
+        "student_only_starts": 12524,
+        "student_text_positions": 28442,
+        "teacher_only_starts": 37,
+        "teacher_text_positions": 15955
+      },
+      "4096": {
+        "equal_piece_listed": 12960,
+        "first_byte_listed": 15914,
+        "mean_captured_mass": 0.98074729,
+        "mean_equal_piece_mass": 0.4286707,
+        "mean_first_byte_mass": 0.88944751,
+        "mean_uncaptured_mass": 0.01925271,
+        "mean_unclassified_listed_mass": 0.00063946,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 15914,
+        "student_only_starts": 8233,
+        "student_text_positions": 24147,
+        "teacher_only_starts": 41,
+        "teacher_text_positions": 15955
+      },
+      "8192": {
+        "equal_piece_listed": 14125,
+        "first_byte_listed": 15939,
+        "mean_captured_mass": 0.98079206,
+        "mean_equal_piece_mass": 0.47887366,
+        "mean_first_byte_mass": 0.88960521,
+        "mean_uncaptured_mass": 0.01920794,
+        "mean_unclassified_listed_mass": 0.00063846,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 15939,
+        "student_only_starts": 5444,
+        "student_text_positions": 21383,
+        "teacher_only_starts": 16,
+        "teacher_text_positions": 15955
+      },
+      "source": {
+        "answer_bytes_mismatch": 3,
+        "bound_answer_bytes": 74487,
+        "bound_documents": 127,
+        "bound_eos_rows": 127,
+        "bound_text_rows": 15955,
+        "documents": 130,
+        "eos_in_top32": 127,
+        "eos_top1": 119,
+        "mean_listed_eos_mass": 0.84095174,
+        "saved_mass_over_one": 1783,
+        "saved_rows": 16400
+      }
+    },
+    "limit": {
+      "2048": {
+        "equal_piece_listed": 13086,
+        "first_byte_listed": 18452,
+        "mean_captured_mass": 0.97920838,
+        "mean_equal_piece_mass": 0.34219004,
+        "mean_first_byte_mass": 0.87973791,
+        "mean_uncaptured_mass": 0.02079162,
+        "mean_unclassified_listed_mass": 7.74e-05,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 18452,
+        "student_only_starts": 15952,
+        "student_text_positions": 34404,
+        "teacher_only_starts": 28,
+        "teacher_text_positions": 18480
+      },
+      "4096": {
+        "equal_piece_listed": 14662,
+        "first_byte_listed": 18432,
+        "mean_captured_mass": 0.97918974,
+        "mean_equal_piece_mass": 0.39649007,
+        "mean_first_byte_mass": 0.87970128,
+        "mean_uncaptured_mass": 0.02081026,
+        "mean_unclassified_listed_mass": 7.748e-05,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 18432,
+        "student_only_starts": 11255,
+        "student_text_positions": 29687,
+        "teacher_only_starts": 48,
+        "teacher_text_positions": 18480
+      },
+      "8192": {
+        "equal_piece_listed": 15879,
+        "first_byte_listed": 18451,
+        "mean_captured_mass": 0.97920183,
+        "mean_equal_piece_mass": 0.44509292,
+        "mean_first_byte_mass": 0.8797261,
+        "mean_uncaptured_mass": 0.02079817,
+        "mean_unclassified_listed_mass": 7.74e-05,
+        "shared_inside_utf8_codepoint": 0,
+        "shared_text_starts": 18451,
+        "student_only_starts": 8190,
+        "student_text_positions": 26641,
+        "teacher_only_starts": 29,
+        "teacher_text_positions": 18480
+      },
+      "source": {
+        "answer_bytes_mismatch": 1,
+        "bound_answer_bytes": 79713,
+        "bound_documents": 48,
+        "bound_text_rows": 18480,
+        "documents": 49,
+        "saved_mass_over_one": 2334,
+        "saved_rows": 18864
+      }
+    }
+  },
+  "student_sha256": {
+    "2048": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+    "4096": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+    "8192": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919"
+  },
+  "teacher_sha256": "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701",
+  "tokenizers_version": "0.23.2"
+}

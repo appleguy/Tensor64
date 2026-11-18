@@ -59,3 +59,43 @@ to student starts from the same answer before calculating event intervals.
 Reproducible metadata-header and input SHA-256s, and aggregate counts:
 `experiments/g2b_sft_design/posttrain/lfm3_head_ids_receipt.json`.
 The header hash omits model tensor payload. No answer text is emitted.
+
+## Same retained answer bytes: both denominators, separately by finish
+
+Compared the three actual student tokenizer JSONs against the same 179 raw
+answer spans, without reading a sealed holdout. Reconstructed bytes from
+native teacher IDs and required exact equality to the stored answer. Four
+spans fail that check (3 EOS, 1 limit); no text was repaired or emitted. All
+175 remaining answers round-trip losslessly under each student tokenizer.
+Only ordinary text starts are included below; begin/end markers are not
+inserted to inflate coverage.
+
+| Finish | Vocab | Shared / student positions | Shared / teacher positions | Listed equal-piece mass on shared starts |
+|---|---:|---:|---:|---:|
+| EOS | 2K | 55.97% | 99.77% | 37.45% |
+| EOS | 4K | 65.90% | 99.74% | 42.87% |
+| EOS | 8K | 74.54% | 99.90% | 47.89% |
+| Limit | 2K | 53.63% | 99.85% | 34.22% |
+| Limit | 4K | 62.09% | 99.74% | 39.65% |
+| Limit | 8K | 69.26% | 99.84% | 44.51% |
+
+Saved mass represented by ordinary teacher pieces starting with the observed
+first byte averages 88.94–88.96% (EOS) and 87.97–87.98% (limit) on shared
+starts, compared with roughly 98% total listed mass. That contrast measures
+how much the two projections differ, not which loss improves quality.
+The 127 byte-bound EOS spans end in native ID 124900; that ID appears in
+all 127 saved terminal top-32 rows, ranks first in 119, and has mean listed
+mass 84.10%. This is a teacher outcome on EOS-finished spans only, not an
+EOS label for capped spans or proof of a student EOS mapping. 4,117 raw
+rows have recorded total just above one; maximum is about 1.0000503.
+The audit scales down small overshoots for descriptive summaries, not for
+certified KL or probability intervals.
+
+**Decision:** the teacher-denominator coverage is not a trainable student
+coverage number; at least 25–46% of text positions remain outside a
+same-start objective even before template, mask, and candidate semantics.
+Keep CE; prioritize source-bound SFT context and byte-event tests rather
+than training a purported full-coverage REST arm. This analysis does not
+read model logits, establish clean-record SFT masks, or choose a trained
+vocabulary winner. Full counts and pins are in
+`experiments/g2b_sft_design/posttrain/lfm3_answer_boundaries_receipt.json`.
