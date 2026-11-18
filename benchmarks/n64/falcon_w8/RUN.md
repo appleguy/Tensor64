@@ -67,3 +67,23 @@ python3 scripts/audit_falcon_w8_testfs.py \
   --oracle-sha256 149e13305a36f499c76d9f6f9e8be7b278d7cdae77c2531f3e4572d70c482ff6 \
   --context 64 --max-prompt 1 --prompt-index 1 --prompt-tokens 1
 ```
+
+### Separate raw-SD build: static preflight only
+
+The clean `6099d66fc` build with `FALCON_W8_TEST_FS=0` linked the
+allocator-owned W8 decoder and the raw SD read path. Its 1,425,408-byte
+ROM has no DragonFS `model_weights.bin` entry. The executable selects
+sector LBA 10,000,000 plus the bank-relative sector index, in at most
+16 sectors per request. For the pinned bank, the sector-rounded byte
+extent is 103,346,176 (LBA interval `[10000000,10201848)`). These are
+build-time expectations, not evidence that any card has this bank.
+
+The static ROM SHA-256 is
+`2d8b476b9f7c1dc3de5248cc9faeeca2b4d07966fe8b7991dd4fdbfb54f33297`.
+The private `rawsd-offline-20261118/` receipt (next to the TestFS
+receipts) retains the audited config, ELF and disassembly. TestFS parity
+does not qualify raw SD: first establish exclusive physical admission
+and run a separate raw-bank verifier that proves the exact interval,
+extent, bank digest and successful terminal marker. SD card behavior,
+direct-DMA cache coherence and on-console parity/latency are untested
+for this ROM. This section is not a deployment instruction.
