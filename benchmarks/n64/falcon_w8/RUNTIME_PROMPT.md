@@ -216,3 +216,24 @@ the other 26 steady intervals. An impossible bracket fails even if the
 IDs, CRCs and separate marker formats are all valid. This is an internal
 consistency check before interpreting timing in Tick, not an independent
 physical clock or proof of the throughput target.
+
+### Reproducible host negative-path PI checks
+
+Run `python -m scripts.replay_falcon_w8_prompt_pi ROM` on either pinned
+raw specimen. It verifies the offline ROM pin and resolves the encoder
+through DragonFS, then links the production C adapter, cart reader,
+segmenter and BPE against a host-only DMA shim. The shim requires
+invalidate → copy → invalidate on the same aligned bounce buffer and
+rejects DMA beyond the encoder file or across a 64 KiB boundary. The
+[receipt](host_prompt_pi_replay_receipt.json) confirms both exact
+14-ID controls, with 116/118 encode reads as appropriate, and records
+a hash over the complete ordered physical-address/length sequence
+(including the two initialization reads).
+
+On both linked assets the adapter also rejects a missing member, odd
+address, USB-aperture overlap, wrong extent, corrupted header,
+incorrect input count and a differing bank control ID. No control IDs
+are changed on these failures, and the subsequent valid call still
+passes. This tests host-observable adapter behavior only. It does not
+measure electrical or on-console PI/cache behavior, clear the console
+assertion or admit either ROM.

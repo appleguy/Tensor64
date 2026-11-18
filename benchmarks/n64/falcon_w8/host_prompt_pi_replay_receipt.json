@@ -1,0 +1,74 @@
+[
+  {
+    "base": "0x1006a3b0",
+    "dma_trace_sha256": "4f6e93c85efe6233c0ba1a129d08b30149d78f8a645c6eb38f1c69466832f22b",
+    "encode_bytes": 42116,
+    "encode_reads": 116,
+    "encoder_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+    "ids": [
+      709,
+      227,
+      2101,
+      709,
+      4662,
+      860,
+      18126,
+      554,
+      228,
+      709,
+      227,
+      963,
+      10259,
+      709
+    ],
+    "init_bytes": 40,
+    "init_reads": 2,
+    "rejection_checks": [
+      "wrong count",
+      "absent DFS member",
+      "odd address",
+      "USB aperture overlap",
+      "wrong extent",
+      "invalid encoder magic",
+      "bank control ID mismatch"
+    ],
+    "rom_sha256": "9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1",
+    "scope": "actual C adapter with host copy/cache-order shim; no device, timing, or run admission"
+  },
+  {
+    "base": "0x1006a5b0",
+    "dma_trace_sha256": "c879e793d313547e8e0c6b61e8dffbfd37f95bc7ab7c8b1ff055542d8f7908d3",
+    "encode_bytes": 42116,
+    "encode_reads": 118,
+    "encoder_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+    "ids": [
+      709,
+      227,
+      2101,
+      709,
+      4662,
+      860,
+      18126,
+      554,
+      228,
+      709,
+      227,
+      963,
+      10259,
+      709
+    ],
+    "init_bytes": 40,
+    "init_reads": 2,
+    "rejection_checks": [
+      "wrong count",
+      "absent DFS member",
+      "odd address",
+      "USB aperture overlap",
+      "wrong extent",
+      "invalid encoder magic",
+      "bank control ID mismatch"
+    ],
+    "rom_sha256": "599c288d8a94733814c944f61fa6af6f80a301536bc3d3c96c808d6a3aedd8c9",
+    "scope": "actual C adapter with host copy/cache-order shim; no device, timing, or run admission"
+  }
+]
