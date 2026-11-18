@@ -15,6 +15,11 @@ INIT_PREFIX = "T64BENCH,SMOL_INIT,"
 INIT = re.compile(INIT_PREFIX + r"ctx=([0-9]+),max_prompt=([0-9]+),heap_used=[0-9]+,rdram=8388608")
 PROMPT_PREFIX = "T64BENCH,SMOL_PROMPT,"
 PROMPT = re.compile(PROMPT_PREFIX + r"index=([0-9]+),tokens=([0-9]+),label=(.+)")
+SLAB_PREFIX = "T64BENCH,W8_HEAP_SLAB,"
+SLAB = re.compile(SLAB_PREFIX + r"start=0x([0-9a-fA-F]{8}),end=0x([0-9a-fA-F]{8}),"
+                  r"heap_top=0x([0-9a-fA-F]{8}),stack_floor=0x([0-9a-fA-F]{8})")
+W8_SLAB_BYTES = 0xEE800
+STACK_FLOOR = 0x807F0000
 TESTFS = "T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=103345920"
 DONE = "T64BENCH,SMOL_RUN_DONE,"
 ROWS = 32
@@ -52,6 +57,16 @@ def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
             or any(row.startswith("T64BENCH,SMOL_ERROR,") for row in lines)
             or any(not m or not init[0] < i < terminal[0] for i, m in indexed)):
         raise ValueError("expected a single TestFS init-to-successful-DONE run with no SMOL errors")
+    slabs = [i for i, row in enumerate(lines) if row.startswith(SLAB_PREFIX)]
+    if len(slabs) != 1 or not testfs[0] < slabs[0] < init[0]:
+        raise ValueError("expected one W8 allocator slab span before init")
+    span = SLAB.fullmatch(lines[slabs[0]])
+    if not span:
+        raise ValueError("malformed W8 allocator slab span")
+    start, end, heap_top, stack_floor = (int(value, 16) for value in span.groups())
+    if (start < 0x80000000 or start % 16 or end - start != W8_SLAB_BYTES
+            or not end <= heap_top <= stack_floor or stack_floor != STACK_FLOOR):
+        raise ValueError("W8 allocator slab span violates alignment, extent or stack ceiling")
     match = INIT.fullmatch(lines[init[0]])
     if not match or tuple(map(int, match.groups())) != (context, max_prompt):
         raise ValueError("SRAM init does not match the pinned run configuration")
@@ -72,6 +87,8 @@ def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
             "crc_match": sum(a[2] == b[2] for a, b in zip(got, want)),
             "first_divergence": first, "rows": ROWS,
             "prompt_marker": {"index": prompt_index, "tokens": prompt_tokens},
+            "observed_init_slab": {"start": start, "end": end, "heap_top": heap_top,
+                                   "stack_floor": stack_floor},
             "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing"}
 
 

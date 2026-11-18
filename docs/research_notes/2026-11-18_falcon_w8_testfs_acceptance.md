@@ -4,8 +4,9 @@ Lane 957 stays held (b-5fbif.19). This is a consumer for future evidence,
 not permission to launch Ares or touch the console. No earlier incomplete
 capture has become a result.
 
-Use `scripts/audit_falcon_w8_testfs.py` for the 32-token TestFS candidate
-from `440b13f84`. It requires independently pinned SHA-256 values for ROM,
+Use `scripts/audit_falcon_w8_testfs.py` for the corrected 32-token TestFS
+candidate described below, not either retained lane-957 ROM. It requires
+independently pinned SHA-256 values for ROM,
 SRAM and a native oracle containing **exactly 32 rows**. For the retained
 one-token-prompt diagnostic use `--context 64 --max-prompt 1 --prompt-tokens 1`
 and pin `--prompt-index` independently (1 if selecting the retained host
@@ -18,7 +19,9 @@ and oracle provenance alongside its output; checked digests alone do not
 constitute that receipt.
 
 Exit 0 requires all IDs and logits CRCs exact, with a single TestFS marker,
-matching init, one prompt marker matching the independently pinned index
+one aligned full-size `W8_HEAP_SLAB` span contained in the observed heap
+below the 8 MiB stack reservation, matching init, one prompt marker
+matching the independently pinned index
 and count, indices 0..31 in order and a single exact successful DONE
 after the last row. Exit 1 reports the first mismatch from a complete
 capture. Exit 2 writes no JSON for invalid/incomplete evidence, including an
@@ -27,6 +30,46 @@ receipt and promote only after status 0 and provenance checks; never
 pre-create the canonical Beads result file. Passing the one-token diagnostic
 does not cover an untruncated prompt, decoded piece bytes, physical raw SD
 or console parity/latency. No changes to the held branch were made.
+
+## Separate allocator-owned TestFS candidate (am-9862)
+
+Source: local branch `t64-falcon-w8-allocator-candidate-20261118`,
+commit `67311c7a` based on `440b13f84`. Only the W8 slab allocation and
+bounds check changed; numeric code/flags, bank, prompt 1/cap 1, context 64
+and max-new 32 are preserved. Build command in that checkout:
+`make -C benchmarks/n64 -j4 falcon_w8 FALCON_W8_TEST_FS=1`.
+No SD build, guest launch, old-lane changes or PR publication.
+
+- TestFS ROM SHA-256:
+  `b3fa463dc3da737a2af3a63c5557c169b5b9b1847d78d938cb4a242123f813c9`.
+  Its actual DragonFS `model_weights.bin` resolves to the unchanged
+  103,346,176-byte W8 bank, SHA-256
+  `ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1`.
+- Sibling ELF SHA-256:
+  `f862db2eb1b10025dd4f5d19f614268a74cbc31aaa689efceaef7a5c1510db03`.
+  The linked call at `0x8001ab18` is `memalign(16, 0xee800)`,
+  with a null branch. The largest pinned slab is exactly 976,896 B.
+  Linked `sbrk` starts at `0x800544d8`, rejects growth past
+  `0x807f0000` at 8 MiB, and stage 3 sets SP to `0x807ffff0`.
+  Thus a successful allocation cannot overlap the reserved stack.
+  This does not prove that all guest allocations fit or how far the
+  stack descends in practice. The build records and checks the heap
+  interval in `W8_HEAP_SLAB` before INIT.
+- Apple Clang ARM64 native oracle from the unmodified baseline decoder
+  at `440b13f84`, using the recorded exact-context plan and the same
+  padded bank. Disassembly confirms ±2047. The native executable
+  exited 0, with 32 ordered IDs and CRCs, context 64, prompt 1/cap 1
+  and both successful terminal markers. Oracle text SHA-256:
+  `149e13305a36f499c76d9f6f9e8be7b278d7cdae77c2531f3e4572d70c482ff6`.
+  This is the independently generated host side, not guest parity.
+
+Private evidence: `Tensor64-Private/results/falcon-w8/allocator-candidate-20261118/`
+contains the ROM, ELF/map, build and disassembly receipts, baseline
+native invocation and binary, oracle and artifact hash list. Both old ROM
+hashes still match their retained pins. Next evidence is a distinct,
+bounded run of the **new** hash with a fresh SRAM save and recorded
+ROM-to-run binding; do not restart lane 957. No W8 parity claim until
+all 32 IDs and CRCs, allocator marker and terminal marker are verified.
 
 ## Numeric preflight: do not substitute the earlier Q15 host oracle
 
