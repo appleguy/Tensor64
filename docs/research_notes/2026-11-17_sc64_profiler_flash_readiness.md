@@ -134,3 +134,32 @@ place-and-route or simulator run was made, and no flash gate changes.
 
 Replay `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_read_neighbors.py
 PRIVATE_FLASH_READINESS_ROOT`.
+
+### Candidate physical sites from retained TRACE
+
+The physical Connection rows resolve all 17 C1 sinks from
+`IOL_B13A.IN` to the matching slice's `M0`. The hash-pinned booted
+TRACE used a permissive report-only ceiling to print the path; its
+**observed** 931 ps, not that ceiling, is the budget.
+
+| Retained case | Slice input | /RD delay | Full C1 timing |
+|---|---|---:|---|
+| Booted profiler | `R25C13D.M0` | 931 ps | Reference only; different mapped design |
+| C1 seed 27 | `R25C9C.M0` | 1,247 ps | 99.990 MHz, 23/24 NETs |
+| C1 seed 47 | `R24C13C.M0` | 931 ps | 78.839 MHz, 18/24 NETs |
+
+Use untouched seed 27 as the matched control and **`R24C13C` as the
+first single-site perturbation**: seed 47 proves C1 used this site for
+the intended endpoint and met the /RD budget, not that any other C1
+placement can move there without conflict. The booted site was not
+visited in 17 C1 routes; leave it as a secondary candidate pending a
+site availability and packing check. Before interpreting a route,
+verify that the tool honored the constraint on the **logical** sink,
+not a numbered exported simulation cell. Keep the pinned map/PRF and
+seed fixed except for the single placement constraint. Re-score all
+24 NETs, global setup/hold, neighboring Q0/Q1/F0 routes, and utilization;
+seed 47 itself is not a release candidate. No location constraint was
+applied and no hardware, routing, or flash operation was performed.
+
+Replay `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_read_sites.py
+PRIVATE_FLASH_READINESS_ROOT PRIVATE_SIM_T4/booted_net_probe.twr`.

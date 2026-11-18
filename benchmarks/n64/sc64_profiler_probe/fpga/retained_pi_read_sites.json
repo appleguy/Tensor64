@@ -1,0 +1,227 @@
+{
+  "boot_trace_sha256": "67078d81e646cb63b7058391d0811c61a01a2ade955c025189b1261172dcfff0",
+  "booted": {
+    "delay_ps": 931,
+    "sink": "R25C13D.M0",
+    "source": "IOL_B13A.IN"
+  },
+  "booted_site_seen_on_c1": false,
+  "control": {
+    "clock_setup_errors": 1,
+    "delay_ps": 1247,
+    "fmax_mhz": 99.99,
+    "net_pass": 23,
+    "rd_pass": false,
+    "reported_hold_errors": 0,
+    "seed": 27,
+    "sink": "R25C9C.M0",
+    "source": "IOL_B13A.IN"
+  },
+  "passing_rd_sites": [
+    {
+      "clock_setup_errors": 1067,
+      "delay_ps": 931,
+      "fmax_mhz": 78.839,
+      "net_pass": 18,
+      "rd_pass": true,
+      "reported_hold_errors": 0,
+      "seed": 47,
+      "sink": "R24C13C.M0",
+      "source": "IOL_B13A.IN"
+    }
+  ],
+  "routes": [
+    {
+      "clock_setup_errors": 443,
+      "delay_ps": 1320,
+      "fmax_mhz": 89.574,
+      "net_pass": 17,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 13,
+      "sink": "R21C14D.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 455,
+      "delay_ps": 1975,
+      "fmax_mhz": 83.928,
+      "net_pass": 12,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 17,
+      "sink": "R24C28C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 236,
+      "delay_ps": 1247,
+      "fmax_mhz": 89.286,
+      "net_pass": 21,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 19,
+      "sink": "R25C18B.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 110,
+      "delay_ps": 1368,
+      "fmax_mhz": 91.726,
+      "net_pass": 19,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 23,
+      "sink": "R23C17B.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 1,
+      "delay_ps": 1247,
+      "fmax_mhz": 99.99,
+      "net_pass": 23,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 27,
+      "sink": "R25C9C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 221,
+      "delay_ps": 2520,
+      "fmax_mhz": 89.079,
+      "net_pass": 15,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 29,
+      "sink": "R17C29C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 0,
+      "delay_ps": 1207,
+      "fmax_mhz": 100.15,
+      "net_pass": 21,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 31,
+      "sink": "R25C17C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 895,
+      "delay_ps": 2022,
+      "fmax_mhz": 88.028,
+      "net_pass": 16,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 37,
+      "sink": "R17C20C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 0,
+      "delay_ps": 2043,
+      "fmax_mhz": 100.796,
+      "net_pass": 18,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 41,
+      "sink": "R10C14D.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 57,
+      "delay_ps": 1631,
+      "fmax_mhz": 94.724,
+      "net_pass": 17,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 43,
+      "sink": "R25C24C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 1067,
+      "delay_ps": 931,
+      "fmax_mhz": 78.839,
+      "net_pass": 18,
+      "rd_pass": true,
+      "reported_hold_errors": 0,
+      "seed": 47,
+      "sink": "R24C13C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 206,
+      "delay_ps": 1247,
+      "fmax_mhz": 88.511,
+      "net_pass": 17,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 53,
+      "sink": "R25C20C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 911,
+      "delay_ps": 1247,
+      "fmax_mhz": 85.551,
+      "net_pass": 19,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 59,
+      "sink": "R23C19C.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 79,
+      "delay_ps": 1247,
+      "fmax_mhz": 93.075,
+      "net_pass": 21,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 67,
+      "sink": "R22C15A.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 761,
+      "delay_ps": 1207,
+      "fmax_mhz": 84.282,
+      "net_pass": 20,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 73,
+      "sink": "R25C16D.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 256,
+      "delay_ps": 1631,
+      "fmax_mhz": 90.917,
+      "net_pass": 20,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 89,
+      "sink": "R23C22B.M0",
+      "source": "IOL_B13A.IN"
+    },
+    {
+      "clock_setup_errors": 193,
+      "delay_ps": 2369,
+      "fmax_mhz": 88.269,
+      "net_pass": 19,
+      "rd_pass": false,
+      "reported_hold_errors": 0,
+      "seed": 97,
+      "sink": "R17C24C.M0",
+      "source": "IOL_B13A.IN"
+    }
+  ],
+  "routing_inputs_sha256": {
+    "route_input/async.prf": "a443cf44af3390fd59c13459606d52ca5df650e617b92839979897f78b93f345",
+    "route_input/map.ncd": "4ec05992662e2a737347074da5a927e4ad93ca6f4478cc9cff308d5ed1646c3c"
+  },
+  "scope": "retained TRACE physical sites; no placement legality, slack, or flash qualification"
+}
