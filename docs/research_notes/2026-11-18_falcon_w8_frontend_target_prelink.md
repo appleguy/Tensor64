@@ -83,3 +83,26 @@ final caller, PI/cache callbacks and interrupts fit the inherited stack.
 Tie the map, attributed asset extent, exact encoded 14-ID control and full
 output parity to that candidate; do not reuse the pre-tokenized baseline
 receipt as runtime-encoded parity.
+
+## Stream spans instead of retaining a 1,024-element stack array
+
+The standalone encoder now consumes validated spans synchronously and lets
+cart BPE copy completed span IDs directly into the bounded output. It no
+longer stores all spans or a duplicate temporary ID array. The segmentation
+API is still available for tests. All UTF-8 is validated before invoking a
+visitor; on capacity/visitor error, the output count remains zero.
+
+With the same target compiler and flags, the conservative nested local-frame
+sum is **9,920 B**: encode 64 + UTF-8 scan 7,344 + punctuation 72 + split 88
++ digits 80 + encode visitor 48 + BPE 2,168 + reader 56. This is **16,112 B**
+below the old segmented path's 26,032 B. Local frames still omit ancestor,
+libc, PI callbacks and interrupt stack; do not use this as a guest watermark.
+The computed path includes BPE nested inside segmentation, unlike before.
+
+Full host differential totals depend on the test interpreter's Unicode
+database: the sampler takes every third scalar and all non-alphanumeric
+scalars. UCD 16.0 selected 1,016,768 in that sweep; UCD 17.0 selects
+1,013,664. This explains the 3,104-case count difference between the original
+checked-in receipt and the UCD 17.0 pre-stream baseline, which passed all
+1,036,745 selected comparisons and the four bank prompts. Compare the
+streaming rerun to the pre-stream baseline under the same UCD.

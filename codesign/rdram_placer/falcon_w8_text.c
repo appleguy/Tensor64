@@ -104,13 +104,11 @@ static unsigned match(const scan *s, unsigned i, unsigned end) {
     return w;                      /* \s+ */
 }
 
-typedef struct { fw8_span *out; unsigned cap, n; const uint8_t *text; const scan *s; } sink;
+typedef struct { fw8_span_visitor visit; void *arg; const scan *s; } sink;
 
 static int emit(sink *k, unsigned a, unsigned b, int64_t literal) {
     if (a == b) return 1;
-    if (k->n >= k->cap) return 0;
-    k->out[k->n++] = (fw8_span){k->s->off[a], (uint32_t)(k->s->off[b] - k->s->off[a]), literal};
-    return 1;
+    return k->visit(k->arg, k->s->off[a], k->s->off[b] - k->s->off[a], literal);
 }
 
 static int digits(sink *k, unsigned a, unsigned b) {
@@ -159,10 +157,8 @@ static int literal_at(const uint8_t *text, unsigned n, unsigned pos, unsigned *l
     return found;
 }
 
-int fw8_text_segment(const uint8_t *text, unsigned n, fw8_span *out, unsigned cap, unsigned *count) {
-    if (!count) return FW8_TEXT_ARGS;
-    *count = 0;
-    if ((!text && n) || (!out && cap)) return FW8_TEXT_ARGS;
+int fw8_text_visit(const uint8_t *text, unsigned n, fw8_span_visitor visit, void *arg) {
+    if ((!text && n) || !visit) return FW8_TEXT_ARGS;
     if (n > FW8_TEXT_MAX_BYTES) return FW8_TEXT_TOO_LONG;
     scan s;
     unsigned m = 0;
@@ -174,7 +170,7 @@ int fw8_text_segment(const uint8_t *text, unsigned n, fw8_span *out, unsigned ca
         p += used;
     }
     s.off[m] = (uint16_t)n;
-    sink k = {out, cap, 0, text, &s};
+    sink k = {visit, arg, &s};
     unsigned gap = 0, i = 0;
     int ok = 1;
     while (i < m && ok) { /* literal-first: leftmost, then longest */
@@ -189,7 +185,24 @@ int fw8_text_segment(const uint8_t *text, unsigned n, fw8_span *out, unsigned ca
         } else ++i;
     }
     if (ok) ok = punct(&k, gap, m);
-    if (!ok) return FW8_TEXT_SPAN_CAP;
-    *count = k.n;
-    return FW8_TEXT_OK;
+    return ok ? FW8_TEXT_OK : FW8_TEXT_SPAN_CAP;
+}
+
+typedef struct { fw8_span *out; unsigned cap, n; } span_list;
+
+static int append(void *arg, unsigned start, unsigned len, int64_t literal) {
+    span_list *s = arg;
+    if (s->n >= s->cap) return 0;
+    s->out[s->n++] = (fw8_span){start, len, literal};
+    return 1;
+}
+
+int fw8_text_segment(const uint8_t *text, unsigned n, fw8_span *out, unsigned cap, unsigned *count) {
+    if (!count) return FW8_TEXT_ARGS;
+    *count = 0;
+    if (!out && cap) return FW8_TEXT_ARGS;
+    span_list s = {out, cap, 0};
+    int rc = fw8_text_visit(text, n, append, &s);
+    if (rc == FW8_TEXT_OK) *count = s.n;
+    return rc;
 }
