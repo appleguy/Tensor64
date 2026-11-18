@@ -204,15 +204,16 @@ static void sd_stream_wait(void)
 /* ROMs over ~64 MB lose the ISViewer debug channel in emulators, so every log
  * line is also kept in a 32 KB buffer and DMA'd to cartridge SRAM; the emulator's
  * save file then carries the log out. Layout: "T64LOG01", u32 length, pad, text. */
-#include <stdarg.h>
+#include "falcon_sram_log.h"
 #define SD_LOG_BYTES 32768u
 #define SD_LOG_HEADER 16u
 static char sd_log_buf[SD_LOG_BYTES] __attribute__((aligned(16)));
 static char sd_log_mirror[1024];
-static uint32_t sd_log_len;
+static falcon_sram_log_t sd_sram_log;
 
 static void sd_log_flush(void)
 {
+    uint32_t sd_log_len = (uint32_t)sd_sram_log.length;
     memcpy(sd_log_buf, "T64LOG01", 8);
     sd_log_buf[8] = (char)(sd_log_len >> 24);
     sd_log_buf[9] = (char)(sd_log_len >> 16);
@@ -240,15 +241,12 @@ static void sd_logf(const char *fmt, ...)
     if (mirror_n > 0)
         t64_hwtelemetry_logf("%s", sd_log_mirror);
 #endif
-    if (SD_LOG_HEADER + sd_log_len + 256u < SD_LOG_BYTES) {
-        va_start(ap, fmt);
-        int n = vsnprintf(sd_log_buf + SD_LOG_HEADER + sd_log_len,
-            SD_LOG_BYTES - SD_LOG_HEADER - sd_log_len, fmt, ap);
-        va_end(ap);
-        if (n > 0) sd_log_len += (uint32_t)n;
-    }
-    if (strstr(fmt, "STEP,") || strstr(fmt, "DONE") || strstr(fmt, "ERROR") ||
-        strstr(fmt, "PREFILL,") || strstr(fmt, "INIT")) {
+    va_start(ap, fmt);
+    bool truncated = falcon_sram_log_append(&sd_sram_log, sd_log_buf + SD_LOG_HEADER,
+        SD_LOG_BYTES - SD_LOG_HEADER, fmt, ap);
+    va_end(ap);
+    if (truncated || strstr(fmt, "STEP,") || strstr(fmt, "DONE") ||
+        strstr(fmt, "ERROR") || strstr(fmt, "PREFILL,") || strstr(fmt, "INIT")) {
         sd_log_flush();
 #if T64_MODEL_HARDWARE_TELEMETRY
         t64_hwtelemetry_flush(false);
@@ -4082,6 +4080,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);
+#if T64_FALCON_W8 && T64_FALCON_SD_TEST_FS && !defined(T64_NATIVE_SMOL)
+    sd_log_flush(); /* Distinguish prompt accepted from model init only. */
+#endif
     char text[SD_TEXT_BYTES];
     uint32_t text_len = 0;
     text[0] = '\0';
@@ -4189,6 +4190,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #if T64_FALCON_TOKEN_CRC
         debugf("T64BENCH,FALCON_TOKEN,n=%" PRIu32 ",id=%" PRIu32 ",logits_crc=%08" PRIx32 "\n",
             generated, tok, s->last_logits_crc);
+#if T64_FALCON_W8 && T64_FALCON_SD_TEST_FS && !defined(T64_NATIVE_SMOL)
+        /* Capture a complete emitted-ID/CRC pair before the next long step.
+         * This is TestFS diagnostics only; its timings are not physical. */
+        sd_log_flush();
+#endif
 #endif
         output_token_hash = (output_token_hash ^ tok) * 16777619u;
         ++output_token_count;
