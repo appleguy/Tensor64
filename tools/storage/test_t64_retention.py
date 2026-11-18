@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import t64_retention as tr
@@ -100,6 +101,20 @@ class TestT64Retention(unittest.TestCase):
                 stdout=subprocess.DEVNULL,
             ).returncode
             self.assertEqual(rc, 0)
+
+    def test_send_peer_mail_uses_stdin(self):
+        rep = tr.RetentionReport(deleted_files=2, deleted_bytes=1234)
+        with tempfile.NamedTemporaryFile() as tf:
+            with mock.patch("t64_retention.subprocess.run") as run_mock:
+                tr.send_peer_mail(rep, tf.name)
+            run_mock.assert_called_once()
+            args, kwargs = run_mock.call_args
+            self.assertEqual(
+                args[0],
+                [tf.name, "send", "--fyi", "--role", "tensor64-lead", "--sender", "t64-retention"],
+            )
+            self.assertIn("freed=2 (1234 B)", kwargs["input"])
+            self.assertTrue(kwargs["text"])
 
 
 if __name__ == "__main__":

@@ -219,9 +219,17 @@ def send_peer_mail(report: RetentionReport, peer_mail_bin: str) -> None:
     msg = " | ".join(parts)
     if Path(peer_mail_bin).exists():
         subprocess.run(
-            [peer_mail_bin, "send", "--fyi", "--role", "tensor64-lead", "--sender", "t64-retention", msg],
+            [peer_mail_bin, "send", "--fyi", "--role", "tensor64-lead", "--sender", "t64-retention"],
+            input=msg + "\n",
+            text=True,
             check=False,
         )
+
+
+def default_peer_mail() -> str:
+    if sys.platform != "darwin" and Path("/usr/local/bin/peer-mail").exists():
+        return "/usr/local/bin/peer-mail"
+    return "/Volumes/NVM/AI_Coding_Projects/zagent/bin/peer-mail"
 
 
 def default_roots() -> list[Path]:
@@ -239,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--exclude", nargs="*", default=["t64-kd-ce", "models"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--notify", action="store_true")
-    ap.add_argument("--peer-mail", default="/Volumes/NVM/AI_Coding_Projects/zagent/bin/peer-mail")
+    ap.add_argument("--peer-mail", default=default_peer_mail())
     args = ap.parse_args(argv)
 
     report = RetentionReport()
