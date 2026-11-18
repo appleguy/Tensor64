@@ -4,6 +4,8 @@
 #include <libdragon.h>
 #include <inttypes.h>
 #include <string.h>
+#include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 #define W 256
 #define H 64
@@ -69,6 +71,8 @@ static uint32_t run(int mode, int fmt4, int reps)
 
 int main(void)
 {
+    t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("rdp_tlut_dequant_probe", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog();
     rdpq_init();
@@ -86,6 +90,7 @@ int main(void)
     unsigned errors = 0;
     for (int k = 0; k < 5; k++) {
         int m = cfg[k][0], f4 = cfg[k][1];
+        t64_status_update(&(t64_status_data){.phase = "tlut rows", .token = (unsigned)k, .tokens = 5});
         uint32_t t1 = run(m, f4, R1), t2 = run(m, f4, R2);
         uint32_t slope = (t2 - t1) / (R2 - R1);
         if (!slope) slope = 1;
@@ -110,5 +115,7 @@ int main(void)
                o[0], o[1], pal[code_at(f4, 0)], pal[code_at(f4, 1)]);
     }
     debugf("T64TLUT,END,errors=%u,pass=%d\n", errors, errors == 0);
+    t64_status_update(&(t64_status_data){.phase = "done", .token = 5, .tokens = 5,
+                                         .verification = errors == 0 ? "copy rows exact" : "copy rows mismatch"});
     for (;;) {}
 }
