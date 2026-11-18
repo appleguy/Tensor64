@@ -1,0 +1,70 @@
+[
+  {
+    "input_sha256": {
+      "memory/mem_bus.sv": "e510ccaf5b1ec7faca7e1913c959eb38d3d782f974c3f49a964acca7517c11d2",
+      "n64/n64_reg_bus.sv": "895c76d93ab7545196a1fb9a815f8d3dcae413f94e223a8eebb7c9202098f10c",
+      "n64/n64_scb.sv": "f34cb7291dda8da56f39a152d91db1d8c0962a0e338c479d7b67b51a84bd37e4",
+      "n64/n64_pi_fifo.sv": "f08d2e0d3ce64560c07f5149b1e9c6377d5513d43109b3b6314b906fed808951",
+      "n64/n64_profiler.sv": "80c9371cfc2f7a11e0787a62b81a059966c0611bd91602a6cbefe1ead4fe389b",
+      "n64/n64_pi.sv": "89f1d34a8e42468d8c4e071e8d1b28f33c12bb435ba5eec502063fca80d4a189"
+    },
+    "pin_phase_ns_after_clk_falling": [
+      0,
+      2,
+      4,
+      6,
+      8
+    ],
+    "synthetic_dut_clk_mhz": 100,
+    "read_low_and_high_cycles_each": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "stock_memory_halfwords_per_phase": 256,
+    "words_per_phase": 132,
+    "raw_records": 4,
+    "raw_loss": 124,
+    "alias_control": "rejected: got 0x1234007c vs expected 0x12340004",
+    "status": "ISOLATED_RTL_TB_PASS_NOT_ROUTED_OR_PHYSICAL"
+  },
+  {
+    "input_sha256": {
+      "memory/mem_bus.sv": "e510ccaf5b1ec7faca7e1913c959eb38d3d782f974c3f49a964acca7517c11d2",
+      "n64/n64_reg_bus.sv": "895c76d93ab7545196a1fb9a815f8d3dcae413f94e223a8eebb7c9202098f10c",
+      "n64/n64_scb.sv": "f34cb7291dda8da56f39a152d91db1d8c0962a0e338c479d7b67b51a84bd37e4",
+      "n64/n64_pi_fifo.sv": "f08d2e0d3ce64560c07f5149b1e9c6377d5513d43109b3b6314b906fed808951",
+      "n64/n64_profiler.sv": "b100c1b920d2dc0e6214cd79a3ce93e91fb79c4749c50acf7d48270eeb1c1ceb",
+      "n64/n64_pi.sv": "62c2ecd3449f00b1ca8c97a30fdaca8c0fb7a1056511a93d9c01370b3d2cacd9"
+    },
+    "pin_phase_ns_after_clk_falling": [
+      0,
+      2,
+      4,
+      6,
+      8
+    ],
+    "synthetic_dut_clk_mhz": 100,
+    "read_low_and_high_cycles_each": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "stock_memory_halfwords_per_phase": 256,
+    "words_per_phase": 132,
+    "raw_records": 4,
+    "raw_loss": 124,
+    "alias_control": "rejected: got 0x1234007c vs expected 0x12340004",
+    "status": "ISOLATED_RTL_TB_PASS_NOT_ROUTED_OR_PHYSICAL"
+  }
+]

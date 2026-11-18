@@ -47,16 +47,18 @@ armed across additional host and cart activity. The RTL starts a window on
 **not** divide 4 KiB into fixed-size windows. Individual window addresses,
 lengths and strobe rates are unknowable from this failed capture.
 
-The raw `records` MMIO read is likely fetching the adjacent `loss`
-halfword because of the live address/data pipeline: `n64_pi.sv`
-increments `reg_bus.address` after each read and selects
-`profiler_rdata` combinationally from that live address. The exact
-halfword phase needs a directed physical readback probe before claiming
-this particular causality is confirmed. In summary mode, the new
-host probe expects **one schema-2 record** after a completed disarm,
-ignores the unreliable raw count, and checks the record header,
-window_count and 4096 total bytes. No value is blindly clamped
-for the old raw-record mode.
+The historical `records == loss` observation is not yet explained.
+A [directed host test](paired_mmio_rtl_receipt.json) does **not** reproduce
+the adjacent-halfword alias in the retained C1 or SD-safe T5 RTL. It
+exercises paired PI strobes on the real PI controller, FIFO and profiler,
+not a direct profiler-module read. An alias is still possible on the
+routed device, via CPU/PI access timing, or on a different historical
+image; the host test does not identify the cause.
+
+In summary mode, the new host probe expects **one schema-2 record**
+after a completed disarm, ignores the unreliable raw count, and checks
+the record header, window_count and 4096 total bytes. No value is blindly
+clamped for the old raw-record mode.
 
 ## Host-only tests
 
@@ -69,3 +71,29 @@ The private `fw/rtl/n64/verify_profiler_trim.sh` additionally runs the
 304-cycle PI hookup equivalence test. Passing simulation does not replace
 a fresh Diamond place/route/TRACE timing gate or approval to power-cycle,
 build/flash, and physically capture.
+
+
+### Paired MMIO isolation test (host only)
+
+From 128 separated two-strobe ROM windows, both four-slot profilers
+produced four retained records and 124 losses without forcing state. The
+aligned CPU-word emulation at `1fff0104` returned `1234_0004`
+(captured start-address sentinel and records), and `1fff0108` returned
+`007c_0000` (loss low and high), across 64 low/high width combinations at
+each of five phases per source. The stock config and lock controls also
+passed. For both sources a negative control rewiring profiler read
+address 06 to 08 reports `1234_007c` and is rejected. This distinguishes
+the claimed alias from a good run. Only the bidirectional pad interface
+is split in scratch for the simulator; the test bench resolves pad drives.
+The test drives a synthetic 100 MHz fabric clock and stub memory/config
+responses. It neither models pad/SDF timing nor executes guest MMIO.
+
+Reproduce with `python3 audit_paired_mmio.py C1_FW_RTL SD_SAFE_T5_FW_RTL`
+from this directory, using the input digests in the receipt. The
+next admitted hardware discriminator is to emit the **uninterpreted
+32-bit** words at `1fff0104` and `1fff0108`, the selected data
+sentinel, and status (after disarm/post-write drain), with a known
+four-record/non-four-loss fixture on a positively identified image.
+Keep the failure-vs-restored stock control, output-byte checks and
+independent owner flash gate; do not reflash to collect this evidence
+without separate admission. No hardware was accessed by this audit.
