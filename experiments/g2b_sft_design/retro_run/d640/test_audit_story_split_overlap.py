@@ -48,3 +48,19 @@ def test_clean_and_missing_or_duplicate_inputs():
         audit([other(), doc("alt", other()["text"].upper())], [other()], panel())
     with pytest.raises(ValueError, match="work_id"):
         audit([{"id": "x", "text": OPENING}], [other()], panel())
+
+
+def test_boundary_leak_detected_without_eight_words_in_either_part():
+    parts = {"prompt": "The orange kettle was hidden", "reference": "behind the old wooden bench"}
+    evaluation = [dict(id="e1", work_id="test:1", parts=parts)]
+    leaked = doc("d1", "A child said orange kettle was hidden behind the old wooden object.")
+    [hit] = audit([other()], [leaked], evaluation)["hits"]
+    assert hit["reasons"] == ["normalized_8_word_prompt_reference_boundary"]
+
+
+def test_exact_normalized_doc_matches_combined_evaluation():
+    parts = {"prompt": "He asked where the boat had gone", "reference": "over to the far bank"}
+    evaluation = [dict(id="e1", work_id="test:1", parts=parts)]
+    leaked = doc("d1", "HE ASKED WHERE THE BOAT HAD GONE. Over to the far bank!")
+    [hit] = audit([leaked], [other()], evaluation)["hits"]
+    assert "exact_normalized_eval_text" in hit["reasons"]

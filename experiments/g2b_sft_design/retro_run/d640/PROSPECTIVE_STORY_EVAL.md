@@ -32,3 +32,26 @@ training arms, semantic contamination or parent exposure. Keep panel and
 references out of training manifests. Requires independent content review,
 audit against both exact training arms, wider retention confirmation, and
 a separate launch gate. No launch is authorized by this receipt.
+
+### Bounded source-overlap replay
+
+The overlap gate now checks exact normalized training-document equality
+against a panel part or a joined prompt/reference, and catches normalized
+eight-word spans that cross the prompt/reference boundary even if
+neither individual part contains the span. This matters for free text
+which entered training as one document. The existing four-gram
+containment, per-part eight-word and declared-work checks still apply.
+
+The [diagnostic receipt](prospective_story_panel_overlap_diagnostic_20261118.json)
+screens all 36 sealed rows (60 parts) against **2,048 Job31 training
+documents, 96 Job31 validation documents, and 407 publisher candidates**
+from the two pinned inventories. It flagged no matches. Each publisher
+document was reconstructed at its pinned revision and verified against
+both the catalog's source-file and extracted-text hashes. Input details
+and replay are retained privately in `d640-panel-leak.XYx1EZ`. No
+panel text was published or used as training input.
+
+This does not clear the unknown incumbent recipe slice or certify
+original parent pretraining, provenance, semantic disjointness, or
+rights. Repeat on both final manifests before any admission, and keep
+independent review and broader retention as separate gates.

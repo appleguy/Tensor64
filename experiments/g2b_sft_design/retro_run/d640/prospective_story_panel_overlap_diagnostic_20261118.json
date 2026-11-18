@@ -1,0 +1,45 @@
+{
+  "file_sha256": {
+    "job31_train": "930339337008413e2a9ce6a19b05bf437c57bdcdf67d55ffce4373cd25affe74",
+    "job31_validation": "5804a16117639cb093fe01b8b860a5172829d91537cdd29bf0aed31569736f99",
+    "panel": "6e2d0507f3413fdb452fb1437cf503d87deb2104e31dd4308af78b874fa0f3ba",
+    "publisher_inventory": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+    "publisher_supplement": "48e0b66f926f789ebeb4a00e625650728100a10653e19d979a43e6480f4b97b7"
+  },
+  "reports": [
+    {
+      "clean": true,
+      "collection_roles": {
+        "control": "job31_train",
+        "story": "publisher_inventory"
+      },
+      "counts": {
+        "control": 2048,
+        "panel": 36,
+        "story": 225
+      },
+      "hits": [],
+      "normalization": "NFKC/casefold plus Unicode alphanumeric runs (punctuation and underscores separate)",
+      "panel_parts": 60,
+      "scope": "lexical and declared-work screen only; not semantic, pretraining or rights clearance"
+    },
+    {
+      "clean": true,
+      "collection_roles": {
+        "control": "job31_validation",
+        "story": "publisher_supplement"
+      },
+      "counts": {
+        "control": 96,
+        "panel": 36,
+        "story": 182
+      },
+      "hits": [],
+      "normalization": "NFKC/casefold plus Unicode alphanumeric runs (punctuation and underscores separate)",
+      "panel_parts": 60,
+      "scope": "lexical and declared-work screen only; not semantic, pretraining or rights clearance"
+    }
+  ],
+  "scope": "four bounded diagnostic inputs versus sealed candidate panel; not matched training arms or parent coverage",
+  "training_authorized": false
+}

@@ -45,13 +45,23 @@ def audit(story, control, panel):
         raise ValueError("both train arms and the independent panel must be nonempty")
     index4, index8, works = defaultdict(set), defaultdict(set), defaultdict(set)
     totals, seen = {}, set()
+    exact, boundary8 = defaultdict(set), defaultdict(set)
     for row in panel:
         eid, work, parts = fields(row, "panel", panel=True)
         if eid in seen:
             raise ValueError("duplicate panel ID")
         seen.add(eid)
         works[work].add(eid)
+        if "prompt" in parts and "reference" in parts:
+            prompt, reference = parts["prompt"], parts["reference"]
+            # Score only actual boundary-spanning grams here; independent
+            # prompt/reference matches remain separately indexed.
+            for n in range(1, 8):
+                if len(prompt) >= n and len(reference) >= 8 - n:
+                    boundary8[prompt[-n:] + reference[:8 - n]].add(eid)
+            exact[prompt + reference].add(eid)
         for name, part in parts.items():
+            exact[part].add(eid)
             grams = shingles(part, 4)
             totals[(eid, name)] = len(grams)
             for gram in grams:
@@ -72,7 +82,11 @@ def audit(story, control, panel):
             local = defaultdict(set)
             for eid in works[work]:
                 local[eid].add("same_declared_work")
+            for eid in exact.get(part, ()):
+                local[eid].add("exact_normalized_eval_text")
             for gram in shingles(part, 8):
+                for eid in boundary8.get(gram, ()):
+                    local[eid].add("normalized_8_word_prompt_reference_boundary")
                 for eid, _ in index8.get(gram, ()):
                     local[eid].add("normalized_8_word_span")
             shared = defaultdict(int)
