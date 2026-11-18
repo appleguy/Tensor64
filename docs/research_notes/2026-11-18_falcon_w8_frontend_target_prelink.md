@@ -38,6 +38,17 @@ Account for their linked sections, padding and startup residency rather than
 calling all tokenizer overhead cart-only. Do not treat the sum of object sizes
 as the ELF span.
 
+## Strict compile fixed; integration still open
+
+The minimal initialization change is now tracked with the frontend. All four
+target objects pass the strict command below without relaxing any warning.
+A VR4300 relocatable prelink resolves the internal encoder, segmenter, cart
+reader and BPE symbols; only libc `memcmp`, `memcpy` and `memmove` remain
+undefined. Reported stack frames are unchanged. The prelink omits the runtime
+caller, PI callbacks, ROM layout and interrupt stack; it is not a guest build
+or a high-water receipt. The replay below describes the original red/green
+comparison; use the prior revision for the original strict error.
+
 ## Replay
 
 From the repository root, use a new scratch directory, and preserve the

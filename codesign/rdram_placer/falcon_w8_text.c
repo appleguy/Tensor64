@@ -178,8 +178,9 @@ int fw8_text_segment(const uint8_t *text, unsigned n, fw8_span *out, unsigned ca
     unsigned gap = 0, i = 0;
     int ok = 1;
     while (i < m && ok) { /* literal-first: leftmost, then longest */
-        unsigned len;
-        int64_t id;
+        /* Match outputs are ignored on a miss; initialize for target GCC. */
+        unsigned len = 0;
+        int64_t id = -1;
         if (s.cp[i] < 0x80 && literal_at(text, n, s.off[i], &len, &id)) {
             unsigned e = i;
             while (s.off[e] < s.off[i] + len) ++e;
