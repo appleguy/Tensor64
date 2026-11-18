@@ -1,0 +1,187 @@
+{
+ "ref_raw_int4_ms": 677.97664,
+ "breakeven_decode_ticks_per_group": {
+  "ll": 90,
+  "ll_vs_bitpack_int3_unpack1x": 536,
+  "q3": 60,
+  "q3_vs_bitpack_int3_unpack1x": 523
+ },
+ "rows": [
+  {
+   "name": "raw_int4_524",
+   "ms": 677.97664,
+   "pi_bytes": 13786880,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 590.230528,
+    "rsp": 304.511317,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "raw_int4_legacy435",
+   "ms": 670.351595,
+   "pi_bytes": 13786880,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 590.230528,
+    "rsp": 252.806827,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "bitpack_int3_unpack0body",
+   "ms": 644.63456,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 304.511317,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "bitpack_int3_unpack0.5xbody",
+   "ms": 781.550869,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 449.386837,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "bitpack_int3_unpack1xbody",
+   "ms": 918.467179,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 594.262357,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "bitpack_int3_unpack2xbody",
+   "ms": 1204.925376,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 884.013397,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   }
+  },
+  {
+   "name": "rsp_ll_decode_div1",
+   "ms": 28918.535787,
+   "pi_bytes": 8667200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 371.084075,
+    "rsp": 28616.063317,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 51200
+  },
+  {
+   "name": "rsp_ll_decode_div3",
+   "ms": 10043.799147,
+   "pi_bytes": 8667200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 371.084075,
+    "rsp": 9741.326677,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 17066
+  },
+  {
+   "name": "rsp_ll_decode_div10",
+   "ms": 3438.138987,
+   "pi_bytes": 8667200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 371.084075,
+    "rsp": 3135.666517,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 5120
+  },
+  {
+   "name": "rsp_ll_decode_div100",
+   "ms": 903.005931,
+   "pi_bytes": 8667200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 371.084075,
+    "rsp": 587.626837,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 512
+  },
+  {
+   "name": "rsp_q3_decode_div1",
+   "ms": 23167.751787,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 22865.279317,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 40800
+  },
+  {
+   "name": "rsp_q3_decode_div3",
+   "ms": 8127.239787,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 7824.767317,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 13600
+  },
+  {
+   "name": "rsp_q3_decode_div10",
+   "ms": 2871.150869,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 2560.588117,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 4080
+  },
+  {
+   "name": "rsp_q3_decode_div100",
+   "ms": 857.847744,
+   "pi_bytes": 10387200,
+   "load": {
+    "cpu": 304.567701,
+    "pi": 444.708395,
+    "rsp": 530.118997,
+    "sd_usb": 0.0,
+    "sp_dma": 57.921579
+   },
+   "decode_extra": 408
+  }
+ ]
+}
