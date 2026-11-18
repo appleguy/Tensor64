@@ -237,3 +237,30 @@ are changed on these failures, and the subsequent valid call still
 passes. This tests host-observable adapter behavior only. It does not
 measure electrical or on-console PI/cache behavior, clear the console
 assertion or admit either ROM.
+
+### Cold prompt hash-page cache screen (no target cache change)
+
+`python -m scripts.audit_falcon_w8_prompt_cache ROM MANIFEST` reads the
+encoder bytes from either pinned linked ROM, reproduces all four manifest
+prompt ID sequences through host C, and filters only the current
+single-page reader's hash-page misses through a hypothetical extra cold
+LRU. Both real linked PI bases are applied, including 64 KiB packet splits.
+Prompt #1 is the runtime-controlled prompt; the other three are host
+workloads, not new target prompt support. Init and scalar byte-ID reads
+are unaffected.
+
+| Prompt #1 configuration | Raw / cadence PI packets | Read bytes |
+|---|---:|---:|
+| Existing (C adapter baseline) | 116 / 118 | 42,116 |
+| 4 extra pages (2 KiB payload) | 109 / 111 | 38,532 |
+| 8 extra pages (4 KiB payload) | 82 / 83 | 24,708 |
+| 16 extra pages (8 KiB payload) | 82 / 83 | 24,708 |
+
+Eight pages remove 34–44 raw-ROM packets on these four cold prompts
+without considering cache metadata, page copies, or cycle costs. Sixteen
+save at most two more raw-ROM packets. This can only affect **prompt
+startup**, not the matrix traffic per generated token. Keep the parity
+candidate unchanged. Revisit an 8-page cache only if admitted target
+telemetry finds prompt encode is a material bottleneck and the linked
+memory budget can absorb the space. See the
+[machine receipt](../../../codesign/rdram_placer/falcon_w8_prompt_cache_receipt.json).

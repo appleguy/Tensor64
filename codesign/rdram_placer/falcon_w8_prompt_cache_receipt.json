@@ -1,0 +1,314 @@
+[
+  {
+    "base": "0x1006a3b0",
+    "encoder_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+    "evidence": "Exact linked asset and C text IDs; cold LRU filter of C hash-page misses only. Not implemented cache, hardware, timing, or predicted speedup.",
+    "rom_sha256": "9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1",
+    "rows": [
+      {
+        "ids": 17,
+        "projections": {
+          "0": {
+            "byte_id_reads": 30,
+            "page_fetches": 58,
+            "pi_bytes": 29816,
+            "pi_packets": 89
+          },
+          "16": {
+            "byte_id_reads": 30,
+            "page_fetches": 33,
+            "pi_bytes": 17016,
+            "pi_packets": 64
+          },
+          "2": {
+            "byte_id_reads": 30,
+            "page_fetches": 57,
+            "pi_bytes": 29304,
+            "pi_packets": 88
+          },
+          "4": {
+            "byte_id_reads": 30,
+            "page_fetches": 51,
+            "pi_bytes": 26232,
+            "pi_packets": 82
+          },
+          "8": {
+            "byte_id_reads": 30,
+            "page_fetches": 34,
+            "pi_bytes": 17528,
+            "pi_packets": 65
+          }
+        },
+        "prompt": 0,
+        "trace_sha256": "8180116d42215e9d2fad8c499e71c039451ca2addef9693c12315be4eef34874"
+      },
+      {
+        "ids": 14,
+        "projections": {
+          "0": {
+            "byte_id_reads": 33,
+            "page_fetches": 82,
+            "pi_bytes": 42116,
+            "pi_packets": 116
+          },
+          "16": {
+            "byte_id_reads": 33,
+            "page_fetches": 48,
+            "pi_bytes": 24708,
+            "pi_packets": 82
+          },
+          "2": {
+            "byte_id_reads": 33,
+            "page_fetches": 81,
+            "pi_bytes": 41604,
+            "pi_packets": 115
+          },
+          "4": {
+            "byte_id_reads": 33,
+            "page_fetches": 75,
+            "pi_bytes": 38532,
+            "pi_packets": 109
+          },
+          "8": {
+            "byte_id_reads": 33,
+            "page_fetches": 48,
+            "pi_bytes": 24708,
+            "pi_packets": 82
+          }
+        },
+        "prompt": 1,
+        "trace_sha256": "520f81b5c59fd0764ce7eb394187c1328a9153f21435ed0cf2eeca5ab85cf646"
+      },
+      {
+        "ids": 19,
+        "projections": {
+          "0": {
+            "byte_id_reads": 45,
+            "page_fetches": 94,
+            "pi_bytes": 48308,
+            "pi_packets": 140
+          },
+          "16": {
+            "byte_id_reads": 45,
+            "page_fetches": 59,
+            "pi_bytes": 30388,
+            "pi_packets": 105
+          },
+          "2": {
+            "byte_id_reads": 45,
+            "page_fetches": 91,
+            "pi_bytes": 46772,
+            "pi_packets": 137
+          },
+          "4": {
+            "byte_id_reads": 45,
+            "page_fetches": 75,
+            "pi_bytes": 38580,
+            "pi_packets": 121
+          },
+          "8": {
+            "byte_id_reads": 45,
+            "page_fetches": 61,
+            "pi_bytes": 31412,
+            "pi_packets": 107
+          }
+        },
+        "prompt": 2,
+        "trace_sha256": "2df23feec23e99b4ac721ce46e82bc14d4dc06cce6914d9041c0504b49af065a"
+      },
+      {
+        "ids": 15,
+        "projections": {
+          "0": {
+            "byte_id_reads": 43,
+            "page_fetches": 112,
+            "pi_bytes": 57516,
+            "pi_packets": 156
+          },
+          "16": {
+            "byte_id_reads": 43,
+            "page_fetches": 68,
+            "pi_bytes": 34988,
+            "pi_packets": 112
+          },
+          "2": {
+            "byte_id_reads": 43,
+            "page_fetches": 110,
+            "pi_bytes": 56492,
+            "pi_packets": 154
+          },
+          "4": {
+            "byte_id_reads": 43,
+            "page_fetches": 94,
+            "pi_bytes": 48300,
+            "pi_packets": 138
+          },
+          "8": {
+            "byte_id_reads": 43,
+            "page_fetches": 68,
+            "pi_bytes": 34988,
+            "pi_packets": 112
+          }
+        },
+        "prompt": 3,
+        "trace_sha256": "cb24b3ef4a28f9ac3274e7d135add86e56ad5d4351ac9b93966a4f171d910be2"
+      }
+    ]
+  },
+  {
+    "base": "0x1006a5b0",
+    "encoder_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+    "evidence": "Exact linked asset and C text IDs; cold LRU filter of C hash-page misses only. Not implemented cache, hardware, timing, or predicted speedup.",
+    "rom_sha256": "599c288d8a94733814c944f61fa6af6f80a301536bc3d3c96c808d6a3aedd8c9",
+    "rows": [
+      {
+        "ids": 17,
+        "projections": {
+          "0": {
+            "byte_id_reads": 30,
+            "page_fetches": 58,
+            "pi_bytes": 29816,
+            "pi_packets": 92
+          },
+          "16": {
+            "byte_id_reads": 30,
+            "page_fetches": 33,
+            "pi_bytes": 17016,
+            "pi_packets": 65
+          },
+          "2": {
+            "byte_id_reads": 30,
+            "page_fetches": 57,
+            "pi_bytes": 29304,
+            "pi_packets": 91
+          },
+          "4": {
+            "byte_id_reads": 30,
+            "page_fetches": 51,
+            "pi_bytes": 26232,
+            "pi_packets": 85
+          },
+          "8": {
+            "byte_id_reads": 30,
+            "page_fetches": 34,
+            "pi_bytes": 17528,
+            "pi_packets": 67
+          }
+        },
+        "prompt": 0,
+        "trace_sha256": "8180116d42215e9d2fad8c499e71c039451ca2addef9693c12315be4eef34874"
+      },
+      {
+        "ids": 14,
+        "projections": {
+          "0": {
+            "byte_id_reads": 33,
+            "page_fetches": 82,
+            "pi_bytes": 42116,
+            "pi_packets": 118
+          },
+          "16": {
+            "byte_id_reads": 33,
+            "page_fetches": 48,
+            "pi_bytes": 24708,
+            "pi_packets": 83
+          },
+          "2": {
+            "byte_id_reads": 33,
+            "page_fetches": 81,
+            "pi_bytes": 41604,
+            "pi_packets": 117
+          },
+          "4": {
+            "byte_id_reads": 33,
+            "page_fetches": 75,
+            "pi_bytes": 38532,
+            "pi_packets": 111
+          },
+          "8": {
+            "byte_id_reads": 33,
+            "page_fetches": 48,
+            "pi_bytes": 24708,
+            "pi_packets": 83
+          }
+        },
+        "prompt": 1,
+        "trace_sha256": "520f81b5c59fd0764ce7eb394187c1328a9153f21435ed0cf2eeca5ab85cf646"
+      },
+      {
+        "ids": 19,
+        "projections": {
+          "0": {
+            "byte_id_reads": 45,
+            "page_fetches": 94,
+            "pi_bytes": 48308,
+            "pi_packets": 142
+          },
+          "16": {
+            "byte_id_reads": 45,
+            "page_fetches": 59,
+            "pi_bytes": 30388,
+            "pi_packets": 106
+          },
+          "2": {
+            "byte_id_reads": 45,
+            "page_fetches": 91,
+            "pi_bytes": 46772,
+            "pi_packets": 139
+          },
+          "4": {
+            "byte_id_reads": 45,
+            "page_fetches": 75,
+            "pi_bytes": 38580,
+            "pi_packets": 123
+          },
+          "8": {
+            "byte_id_reads": 45,
+            "page_fetches": 61,
+            "pi_bytes": 31412,
+            "pi_packets": 108
+          }
+        },
+        "prompt": 2,
+        "trace_sha256": "2df23feec23e99b4ac721ce46e82bc14d4dc06cce6914d9041c0504b49af065a"
+      },
+      {
+        "ids": 15,
+        "projections": {
+          "0": {
+            "byte_id_reads": 43,
+            "page_fetches": 112,
+            "pi_bytes": 57516,
+            "pi_packets": 158
+          },
+          "16": {
+            "byte_id_reads": 43,
+            "page_fetches": 68,
+            "pi_bytes": 34988,
+            "pi_packets": 113
+          },
+          "2": {
+            "byte_id_reads": 43,
+            "page_fetches": 110,
+            "pi_bytes": 56492,
+            "pi_packets": 156
+          },
+          "4": {
+            "byte_id_reads": 43,
+            "page_fetches": 94,
+            "pi_bytes": 48300,
+            "pi_packets": 140
+          },
+          "8": {
+            "byte_id_reads": 43,
+            "page_fetches": 68,
+            "pi_bytes": 34988,
+            "pi_packets": 113
+          }
+        },
+        "prompt": 3,
+        "trace_sha256": "cb24b3ef4a28f9ac3274e7d135add86e56ad5d4351ac9b93966a4f171d910be2"
+      }
+    ]
+  }
+]
