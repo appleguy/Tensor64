@@ -212,3 +212,41 @@ summing phases. This archive does not advance the held SRAM parity gate.
 Replay `python3 -m codesign.event_sim.audit_falcon_w8_native_timing RESULTS_ROOT`
 where the root contains `host/native.stderr` and `host-q15/native.stderr`.
 See the [checked receipt](../../codesign/event_sim/falcon_w8_native_timing_receipt.json).
+
+## Accepted full-prompt Ares: six guest traffic rows reconcile
+
+The later [accepted TestFS run](../../benchmarks/n64/falcon_w8/ares-full-prompt-parity.json)
+used all 14 IDs at bank prompt index 1 and matched the independent C
+sampler on all 32 output IDs and CRCs. A read-only audit of its independently
+pinned SRAM and oracle now checks both byte counters at **every emitted
+profile sample**. No new model or emulator execution was needed.
+
+| Sampled window | Guest bank API bytes | Guest sector-rounded DFS request bytes |
+|---|---:|---:|
+| 14-ID prefill (once) | 110,739,456 | 110,873,600 |
+| Steps 1, 2, 10, 20, 30 (each) | 103,071,744 | 103,199,232 |
+
+All six rows exactly match the source/bank request accounting above.
+These counters stop before output token-piece reads and exclude startup
+and UI. In this ROM, the misleadingly named `SD_PI_RAW` row comes from
+the **DFS seek/read bracket**, not a cart command or physical SD transfer.
+The retained guest counters obey `inner <= bank wrapper <= compute window`
+and `forward + head = compute window`, and report zero charged RSP
+ticks in these six rows. Do not add nested brackets or convert them into
+hardware rate, Ares host elapsed time, or headroom versus 750 ms. The
+match qualifies request-byte scope across one long prefill and five
+steady samples, not full-run timing, command count or live raw-SD
+verification. In a later admitted raw run, bind the distinct transport
+marker and exact card/ROM/bank receipts before interpreting those fields.
+
+Replay from the repo root:
+
+```sh
+p=/Volumes/NVM/Tensor64-Private/results/falcon-w8
+c="$p/fullprompt-candidate-20261118/ares-headless-01"
+python -m codesign.event_sim.audit_falcon_w8_testfs_traffic \
+  "$p/bank/falcon-w8.bank" "$c/capture.sram" "$c/expected_32.txt" \
+  benchmarks/n64/falcon_w8/ares-full-prompt-parity.json
+```
+
+[Machine receipt](../../codesign/event_sim/falcon_w8_testfs_traffic_receipt.json).

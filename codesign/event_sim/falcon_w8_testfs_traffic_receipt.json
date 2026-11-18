@@ -1,0 +1,81 @@
+{
+  "accepted_testfs_rom_sha256": "d067a1a6b5b3fa4f0a955e92b934d464780a3e8c1dcac21bdbdec3434fe1253b",
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "boundaries": "prefill and sampled steady compute include matrix/embedding reads, exclude token-piece read, UI and startup",
+  "capture_sha256": {
+    "capture.sram": "b2629b5c9d67438a8156a58621b5faa717ee6551ac9cdb5bbb2c77f05800ad72",
+    "expected_32.txt": "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672"
+  },
+  "matched_rows": 6,
+  "raw_named_marker": "SD_PI_RAW is a DFS seek/read bracket in TestFS, not raw SD",
+  "rows": [
+    {
+      "guest_bank_wrapper_ticks": 1498427422,
+      "guest_dfs_read_bracket_ticks": 1012319328,
+      "guest_forward_ticks": 15996385238,
+      "guest_head_ticks": 475480008,
+      "guest_total_ticks": 16471865246,
+      "n": 14,
+      "payload_bytes": 110739456,
+      "scope": "prefill",
+      "testfs_sector_read_bytes": 110873600
+    },
+    {
+      "guest_bank_wrapper_ticks": 1394936335,
+      "guest_dfs_read_bracket_ticks": 942271527,
+      "guest_forward_ticks": 2197801846,
+      "guest_head_ticks": 475476102,
+      "guest_total_ticks": 2673277948,
+      "n": 1,
+      "payload_bytes": 103071744,
+      "scope": "step",
+      "testfs_sector_read_bytes": 103199232
+    },
+    {
+      "guest_bank_wrapper_ticks": 1394924371,
+      "guest_dfs_read_bracket_ticks": 942261714,
+      "guest_forward_ticks": 2198244328,
+      "guest_head_ticks": 475474710,
+      "guest_total_ticks": 2673719038,
+      "n": 2,
+      "payload_bytes": 103071744,
+      "scope": "step",
+      "testfs_sector_read_bytes": 103199232
+    },
+    {
+      "guest_bank_wrapper_ticks": 1394909883,
+      "guest_dfs_read_bracket_ticks": 942272169,
+      "guest_forward_ticks": 2202755601,
+      "guest_head_ticks": 475474408,
+      "guest_total_ticks": 2678230009,
+      "n": 10,
+      "payload_bytes": 103071744,
+      "scope": "step",
+      "testfs_sector_read_bytes": 103199232
+    },
+    {
+      "guest_bank_wrapper_ticks": 1394872847,
+      "guest_dfs_read_bracket_ticks": 942270510,
+      "guest_forward_ticks": 2208367525,
+      "guest_head_ticks": 475472082,
+      "guest_total_ticks": 2683839607,
+      "n": 20,
+      "payload_bytes": 103071744,
+      "scope": "step",
+      "testfs_sector_read_bytes": 103199232
+    },
+    {
+      "guest_bank_wrapper_ticks": 1394897120,
+      "guest_dfs_read_bracket_ticks": 942272352,
+      "guest_forward_ticks": 2214202191,
+      "guest_head_ticks": 475471724,
+      "guest_total_ticks": 2689673915,
+      "n": 30,
+      "payload_bytes": 103071744,
+      "scope": "step",
+      "testfs_sector_read_bytes": 103199232
+    }
+  ],
+  "scope": "accepted Ares TestFS only; no physical SD, PI, or CPU throughput measurement",
+  "timing": "guest CP0 brackets, nested not additive; not Ares host wall time"
+}
