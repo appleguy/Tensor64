@@ -444,7 +444,7 @@ class _LeaseHeld(Exception):
 
 
 def _lease_seat() -> str:
-    return os.environ.get("T64_SEAT") or os.environ.get("T64_LEASE_HOLDER") or "t64-hw-sonnet"
+    return os.environ.get("T64_SEAT") or os.environ.get("T64_LEASE_HOLDER") or "t64-console"
 
 
 def _lease_acquire(action: str) -> dict | None:
