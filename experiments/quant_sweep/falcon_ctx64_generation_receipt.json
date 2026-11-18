@@ -1,0 +1,92 @@
+{
+  "cohorts": {
+    "heldout": {
+      "formats": {
+        "alloc_b4": {
+          "exact": 0,
+          "first_token_diff": 100,
+          "longer": 1,
+          "mean_common_prefix": 0.0,
+          "position_match": 0.00839079874373992,
+          "shorter": 2,
+          "strict_prefix_only": 0
+        },
+        "w6_g32_exact": {
+          "exact": 12,
+          "first_token_diff": 6,
+          "longer": 1,
+          "mean_common_prefix": 16.18,
+          "position_match": 0.49275031950117826,
+          "shorter": 1,
+          "strict_prefix_only": 0
+        },
+        "w8_g32_exact": {
+          "exact": 65,
+          "first_token_diff": 1,
+          "longer": 0,
+          "mean_common_prefix": 29.57,
+          "position_match": 0.8566953856811541,
+          "shorter": 1,
+          "strict_prefix_only": 0
+        }
+      },
+      "prompts": 100,
+      "w8_vs_w6_exact": {
+        "both": 10,
+        "neither": 33,
+        "w6_only": 2,
+        "w8_only": 55
+      }
+    },
+    "pc": {
+      "formats": {
+        "alloc_b4": {
+          "exact": 0,
+          "first_token_diff": 30,
+          "longer": 11,
+          "mean_common_prefix": 0.0,
+          "position_match": 0.01296296296296296,
+          "shorter": 1,
+          "strict_prefix_only": 0
+        },
+        "w6_g32_exact": {
+          "exact": 6,
+          "first_token_diff": 2,
+          "longer": 4,
+          "mean_common_prefix": 10.266666666666667,
+          "position_match": 0.44501053832839177,
+          "shorter": 3,
+          "strict_prefix_only": 0
+        },
+        "w8_g32_exact": {
+          "exact": 19,
+          "first_token_diff": 1,
+          "longer": 3,
+          "mean_common_prefix": 21.6,
+          "position_match": 0.7766339869281046,
+          "shorter": 1,
+          "strict_prefix_only": 0
+        }
+      },
+      "prompts": 30,
+      "w8_vs_w6_exact": {
+        "both": 5,
+        "neither": 10,
+        "w6_only": 1,
+        "w8_only": 14
+      }
+    }
+  },
+  "scope": "matched saved prompt keys; generated IDs only; not task accuracy, stop reason or ROM parity",
+  "sha256": {
+    "alloc_b4.gens.jsonl": "9e47c5790dc73750493b14e05f8f16c58735fb1f8adfefd51c757bad1a86f32c",
+    "alloc_b4.items.gens.jsonl": "80926569371022b53a041583e09b025fcdfe082722edc7ad8f6fb87fc2de4ebb",
+    "fp32.gens.jsonl": "d0aa0fdd153fa1291615142ee83c3e10a1ea0945a598c359b1092fa943c6cd52",
+    "fp32.items.gens.jsonl": "0e250ec2ff5c789dbccc401ff8d72b2dbc27661579a416072f7adc30dd53d9fc",
+    "summary.ctx64.json": "fdfec31992ac384bb0fff485092c2c1353c8b231a97a0ed565d81000e3776b8b",
+    "w6_g32_exact.gens.jsonl": "de1763da45cecacfde1bbf4aec1df5d4cb6081254fbe8593565a7a6730f17425",
+    "w6_g32_exact.items.gens.jsonl": "26b6e67befcae51e54f5cee27be0bc63071e00fb80494c6d6978ded089f39973",
+    "w8_g32_exact.gens.jsonl": "e2536ebc6fb679209ec0cb01ebddb1a8e01038ed0e9768a150b78fb7a7970f2b",
+    "w8_g32_exact.items.gens.jsonl": "87bb92c33edb3b41f4659219dc8a62e0914ed3d46ccdf420de766281e220b3c4"
+  }
+}

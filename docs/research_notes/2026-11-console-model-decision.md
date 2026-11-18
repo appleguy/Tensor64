@@ -49,7 +49,58 @@ The low-bit research synthesis (`2026-11-17_low_bit_quant_small_lms.md`, 85e968b
 3. GPTQ W4 as the baseline.
 4. Mixed W3, exploratory.
 
-## Open work that picks the weight format
+## Decision evidence and implementation gates (2026-11-18)
+
+**PC, exact archived ctx64 outputs.** A [read-only paired replay](../../experiments/quant_sweep/falcon_ctx64_generation_receipt.json)
+recomputes the saved comparisons from token IDs, matching prompt keys rather
+than file positions. On the 100 held-out prompts W8 matched the FP32
+reference exactly 65 times and W6 12 times: 10 both, **55 W8-only**, 2
+W6-only and 33 neither. On the 30 PC prompts the corresponding split was
+5 both, **14 W8-only**, 1 W6-only and 10 neither. The tested 4-bpw mix
+changed the very first token on all 130 prompts. The W8 advantage over W6
+is not explained by a pure length difference after identical shared
+prefixes (zero such rows in either format). This is fidelity to FP32 on
+these prompts, not factual-accuracy grading or a hardware result. The
+older per-row RTN NaNs had a separate cause: FP16 scales underflowed to
+zero; the host sweep now floors them at `2^-14`. See the
+[ctx64 quantization study](2026-11-18_falcon_n64_quant_analysis.md).
+
+**Physical kernel evidence, not full-model price.** The retained
+[console microbench](2026-11-17_console_quant_microbench.md) measured
+bit-exact W8 LPV and LUV at 1.426 and 1.427 RSP clocks per 8 MACs in
+its low-bit fixture. The separate earlier 8×128 slab probe observed
+183.777 clocks for LPV versus 152.98 in the instruction-only Tick
+model (+20.13% relative to Tick). These receipts support W8 as an RSP
+primitive, not an exact or timed implementation of Falcon's g32 scale
+epilogue, tied head or raw-SD path. Older fast-but-inexact W4 rows are
+not valid alternatives; even the exact W4 cross-DMEM microkernel is a
+tile result, not a quality result. Failed RDP TLUT readback earns no
+throughput credit. Keep b-m0wu8 open for the specifically scoped physical
+variants and matched Tick comparisons.
+
+**The selected W8 image is not a 750 ms solution.** The nominal
+5,693.43 ms Tick row above is an abstract overlapped PI/SP/RSP price;
+do not normalize a serialized SD/CPU implementation to it. The exact
+[transport screen](../../codesign/rdram_placer/falcon_w8_transport_gate_receipt.json)
+shows 82,608,128 external code bytes even if all 8 MiB RDRAM hold codes and
+metadata, padding and compute are free. That would require 110.14 MB/s
+effective service for 750 ms. Neither fitting a cart/SD split nor speeding
+up an isolated RSP tile removes that requirement. Keep the chosen format
+for parity; reopen the speed plan only with a measured transport/compute
+alternative or an independently qualified quality-preserving reduction
+in bytes read.
+
+**Release trigger.** b-5fbif.19 / lane 957 remains held. The retained
+ROMs are not eligible because the staging slab overlaps the reserved
+stack, and the failed Ares session did not return complete SRAM. Resume
+only on explicit admission for a corrected TestFS build and independent
+ctx64 C sampler, or compare externally supplied, provenance-bound
+capture without a restart. Require 32 ordered IDs and 32 logits CRCs with
+terminal SRAM evidence before claiming parity. The one-token diagnostic
+is byte/layout isolation, not a meaningful prompt quality test; raw SD
+and silicon timing are later gates. See the [acceptance contract](2026-11-18_falcon_w8_testfs_acceptance.md).
+
+## Historical questions from before the format choice
 
 1. Falcon 8-bit per-row RTN produces only `<|pad|>` in the PC study, and int8_pc and int4_g64 give NaN in the quant sweep. 8-bit g32 is fine (KL 0.0022). Find the cause before trusting any Falcon low-bit number.
 2. Quality-aware Falcon quantization tuned to N64 numerics: per-layer sensitivity, mixed precision, outlier handling, rotation, and low-bit formats where Falcon tolerates them. This takes over the Monad analysis (b-5fbif.8, which finishes as an input).
