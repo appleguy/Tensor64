@@ -2,7 +2,7 @@
 """Physical Falcon W8 raw-SD run: bank verifier, then full-prompt decoder with SRAM tape download.
 
 One new output directory per run. The decode stage only runs after the bank verifier
-transcript passes verify_bank_capture for LBA 10,000,000 / 201,848 sectors.
+transcript passes verify_bank_capture for the manifest extent / 201,848 sectors.
 """
 import argparse
 import hashlib
@@ -18,7 +18,19 @@ from sc64_lock import sc64_session, require_rom_status
 import sc64_live as live
 from run_falcon_sd_physical import capture
 
-LBA, SECTORS = 10000000, 201848
+EXTENTS = Path('/Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/extents.json')
+SECTORS = 201848
+
+
+def load_extent(path: Path = EXTENTS) -> int:
+    """First LBA of the bank from the FAT extent manifest (guest-measured by run_falcon_w8_extents_physical.py)."""
+    ex = json.loads(path.read_text())['extents']
+    if len(ex) != 1 or ex[0]['sectors'] != SECTORS:
+        raise RuntimeError(f'fragmented bank ({len(ex)} extents): the raw reader supports one extent only')
+    return ex[0]['lba']
+
+
+LBA = load_extent()
 BANK_SHA = 'ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1'
 
 
