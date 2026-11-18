@@ -60,20 +60,25 @@ def price_measured_cpu(graph, existing_prices: dict, path: Path) -> tuple[dict, 
     data, digest = verified_merge(path)
     events_by_operation: dict[str, list] = {}
     for e in graph.events:
-        if e.service_ref is not None and e.id not in existing_prices:
+        if e.service_ref is not None:
             events_by_operation.setdefault(e.operation, []).append(e)
     candidates = dict(existing_prices)
     priced_groups = []
     withheld = []
     for operation, cls in EXACT_OPERATIONS.items():
-        candidates_for_class = events_by_operation.get(operation, [])
+        # Geometry is checked against every service event of the class, including
+        # ones the catalog already prices (a04f3a41 prices G3 ordered_softmax_quant).
+        all_for_class = events_by_operation.get(operation, [])
+        candidates_for_class = [e for e in all_for_class if e.id not in existing_prices]
         observed = data["cpu_class_candidates"][cls]
         service = observed["service_aggregate"]
         physical_calls = service["calls"]
-        model_calls = len(candidates_for_class)
+        model_calls = len(all_for_class)
         if model_calls * TIMED_TOKENS != physical_calls:
             raise ValueError(f"{operation} not same call geometry: model={model_calls}, "
                              f"physical per token={physical_calls / TIMED_TOKENS}")
+        if not candidates_for_class:
+            continue  # class already priced by the catalog; nothing left to condition
         ticks = int(service["ticks"])
         if ticks <= 0 or type(physical_calls) is not int or physical_calls <= 0:
             raise ValueError(f"{cls} invalid physical aggregate")
@@ -99,7 +104,7 @@ def price_measured_cpu(graph, existing_prices: dict, path: Path) -> tuple[dict, 
                               "source": observed["capture"], "exclusive": False})
     for operation, cls in UNRESOLVED_OPERATIONS.items():
         service=data["cpu_class_candidates"][cls]["service_aggregate"]
-        model_calls=len(events_by_operation.get(operation, []))
+        model_calls=sum(1 for e in events_by_operation.get(operation, []) if e.id not in candidates)
         obs_calls=service["calls"] / TIMED_TOKENS
         withheld.append({"operation": operation, "class": cls, "model_unpriced_calls": model_calls,
                          "physical_calls_per_token_all_callsites": obs_calls,

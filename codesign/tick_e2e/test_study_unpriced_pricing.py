@@ -96,9 +96,12 @@ class CalibrationScopeTest(unittest.TestCase):
                             scaled_group_profile='synthetic-resident',
                             numerics_profile='synthetic-warm',dma_profile='pi_idle_lower')
         prices,records,skipped=price_new_services(graph,catalog.prices)
-        self.assertEqual(len(catalog.prices),69775)
+        # a04f3a41 prices 261 G3 events (ordered_softmax_quant 160, activation_quant
+        # 80, rope 20, input_pi 1): 69775+261.
+        self.assertEqual(len(catalog.prices),70036)
         self.assertEqual(len(records),19590)
-        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),2472)
+        # Same 261 events move from unpriced to catalog-priced: 2472-261.
+        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),2211)
         by_op=Counter(r['operation'] for r in records)
         for op,n in [('sp_input_dma_activation',6721),('sp_output_dma',3908),
                      ('sp_input_dma_scales_2d',0),('sp_input_dma_attention_vector',640),

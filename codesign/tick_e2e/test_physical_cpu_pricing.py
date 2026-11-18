@@ -20,7 +20,9 @@ class PhysicalCpuEvidenceTest(unittest.TestCase):
         g=expand_all(compile_g3_reference(),overlap=True)
         catalog=price_graph(g,**PROFILES)
         prices,note=price_measured_cpu(g,catalog.prices,SOURCE)
-        self.assertEqual(note["new_conditional_events"],320)
+        # a04f3a41 prices the 160 ordered_softmax_quant events from the console
+        # capture, so only checked_ordered_add is still an unpriced exact class.
+        self.assertEqual(note["new_conditional_events"],160)
         self.assertFalse(note["certificate_valid"])
         self.assertIsNone(note["physical_cpu_exclusive_utilization_percent"])
         route=note["route_causality"]
@@ -33,7 +35,9 @@ class PhysicalCpuEvidenceTest(unittest.TestCase):
         self.assertGreater(a["remaining_unpriced"],0)
         self.assertEqual(len(a["graph_omissions"]),9)
         matched={x["operation"]:x for x in note["priced_groups"]}
-        self.assertEqual(set(matched),{"ordered_softmax_quant","checked_ordered_add"})
+        # a04f3a41 catalog-prices ordered_softmax_quant, leaving only the ordered
+        # V-add class for the physical merge to conditionally price.
+        self.assertEqual(set(matched),{"checked_ordered_add"})
         self.assertEqual({x["events_conditionally_priced"] for x in matched.values()},{160})
         ops={x["operation"] for x in note["withheld_groups"]}
         self.assertIn("rsp_submit",ops)

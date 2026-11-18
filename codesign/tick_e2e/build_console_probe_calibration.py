@@ -94,12 +94,41 @@ def cpu_ops(path=None):
             for r in csv.DictReader((path or OPS_CSV).open()) if r['run'] == 'avg']
 
 
+def cpu_op_exclusive():
+    """b-7bk.8.18.1 CPU-exclusive remainders of the nested engram/rank-head stamps.
+
+    Kept in the generated record so a regeneration cannot silently drop the
+    ABBA r2/r3 overlap derivation that cpu_op_stamp_pricing.py asserts.
+    """
+    import importlib.util
+    import sys
+    if str(HERE.parents[1]) not in sys.path:
+        sys.path.insert(0, str(HERE.parents[1]))
+    spec = importlib.util.spec_from_file_location('derive_op_overlap', HERE / 'b7bk818' / 'derive_op_overlap.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    logs = [PRIVATE.parent / ('results/b-7bk8181-cpu-op-prices/log-%d-t.txt' % i) for i in (2, 3)]
+    by_run = [mod.derive(p) for p in logs]
+    values = {k: statistics.mean(r[k] for r in by_run) for k in by_run[0]}
+    return {'evidence': 'PHYSICAL-CONSOLE-CAPTURE; ABBA trace runs r2/r3; no fitted residual',
+            'method': 'subtract interval union of RSP COMMAND, already-priced CPU rsp_submit/cache_writeback, and nested argmax from enclosing op stamp',
+            'derivation': 'codesign/tick_e2e/b7bk818/derive_op_overlap.py',
+            'trace_logs': [str(p) for p in logs],
+            'runs': len(by_run),
+            'engram_cpu_exclusive_ms': values['engram_cpu_exclusive_ms'],
+            'engram_excluded_nested_ms': values['engram_excluded_nested_ms'],
+            'head_rank_cpu_exclusive_ms': values['head_rank_cpu_exclusive_ms'],
+            'post_logits_head_excluded_nested_ms': values['post_logits_head_excluded_nested_ms'],
+            'kv_dependent': False}
+
+
 def main():
     rec = {'schema': 'tensor64-console-probe-v1', 'evidence': 'PHYSICAL-CONSOLE-CAPTURE', 'ticks_per_ms': TICKS_PER_MS,
            'cpu_capture_dir': str(CPU_DIR), 'sp_capture_dir': str(SP_DIR),
            'cpu': cpu_shapes(), 'sp_dma_geometry2': sp_shapes(),
            'cpu_events_token127': cpu_events(), 'cpu_events_csv': str(EVENTS_CSV),
            'cpu_ops_token127': cpu_ops(), 'cpu_ops_csv': str(OPS_CSV),
+           'cpu_ops_token127_exclusive': cpu_op_exclusive(),
            # b-7bk.8.20: ops incl. PI fast set/clear (17/18); pos40 = prefill-regime trace (no PI fast/logits), its idx0 span fields are the untraced timed token
            'cpu_ops_pos127_b7bk820': cpu_ops(OPS_DIR820 / 'pos127_ops.csv'), 'cpu_ops_pos40_b7bk820': cpu_ops(OPS_DIR820 / 'pos40_ops.csv'), 'cpu_ops_pos190_b7bk820': cpu_ops(OPS_DIR820 / 'pos190_ops.csv'),
            'scope': 'warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples'}

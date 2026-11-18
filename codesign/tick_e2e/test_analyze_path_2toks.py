@@ -137,9 +137,11 @@ class ReplaySensitivityTest(unittest.TestCase):
         base = run_scenario(c, Scenario('baseline', 'test'))
         fast = run_scenario(c, Scenario('fast', 'test', pi_slope='5/6'))
         zero = run_scenario(c, Scenario('zero', 'test', pi_zero=True))
-        self.assertAlmostEqual(base['cadence_ms'], 774.559509, places=5)
-        # ebcee019's zero-PI expectation is stale; its priced-only replay is 459.871509 ms.
-        self.assertAlmostEqual(zero['cadence_ms'], 459.871509, places=5)
+        # a04f3a41 prices the remaining G3 services (softmax, activation_quant,
+        # rope, input_pi), lengthening the priced-only replay: 774.559509 -> 803.202112.
+        self.assertAlmostEqual(base['cadence_ms'], 803.202112, places=5)
+        # Same a04f3a41 repricing moves the zero-PI anchor 459.871509 -> 655.783531.
+        self.assertAlmostEqual(zero['cadence_ms'], 655.783531, places=5)
         self.assertGreater(base['cadence_ms'], fast['cadence_ms'])
         self.assertGreater(fast['cadence_ms'], zero['cadence_ms'])
         self.assertEqual(base['traffic']['original_logical_bytes'],

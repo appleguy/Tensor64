@@ -41,9 +41,13 @@ class RspCommandPhysicalTest(unittest.TestCase):
         old=audit_coverage(g,cat.prices,candidates)
         priced,note=apply_rsp_command_envelope(g,candidates,DEFAULT)
         newer=audit_coverage(g,cat.prices,priced)
-        self.assertEqual(old["remaining_unpriced"],2152)
+        # a04f3a41 catalog-prices 261 G3 events (-261) while the physical merge no
+        # longer supplies 160 ordered_softmax_quant candidates (+160): 2152-261+160.
+        self.assertEqual(old["remaining_unpriced"],2051)
         self.assertEqual(newer["remaining_unpriced"],old["remaining_unpriced"])
-        self.assertEqual(newer["candidate_priced"],19910)
+        # 19910 - 160: the ordered_softmax_quant candidates now come from the
+        # catalog (a04f3a41), not from the physical CPU merge.
+        self.assertEqual(newer["candidate_priced"],19750)
         self.assertEqual(len(newer["graph_omissions"]),9)
         self.assertFalse(newer["certificate_valid"])
         self.assertEqual(note["command_instances"],{"K":320,"V":320})

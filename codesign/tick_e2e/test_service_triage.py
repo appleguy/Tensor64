@@ -65,7 +65,8 @@ class ServiceTriageTest(unittest.TestCase):
         groups = group_services(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
         prices = price_graph(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
         self.assertEqual(sum(g['count'] for g in groups if g['status'] == 'UNPRICED'), len(prices.unpriced))
-        self.assertEqual(len(prices.unpriced), 6433)
+        # a04f3a41 prices the one G3 input_pi service under cold profiles: 6433-1.
+        self.assertEqual(len(prices.unpriced), 6432)
         for op in ('tile_epilogue', 'cache_invalidate'):
             g = next(g for g in groups if g['operation'] == op and g['status'] == 'REUSED')
             self.assertIn('explicit profile=', g['reason'])
