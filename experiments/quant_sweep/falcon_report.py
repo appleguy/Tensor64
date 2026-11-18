@@ -42,12 +42,17 @@ def variant_table(out: Path) -> list[str]:
     for k, v in sorted(summ.items(), key=lambda kv: kv[1].get('kl', 9e9)):
         s = v['spec']
         b = v.get('bytes') or (v.get('tick') or {}).get('bytes')
-        qb = (v.get('info') or {}).get('quant_bytes')
         t = v.get('tick') or {}
-        lines.append(f"| {k} | {s['fmt']}{'+had' if s.get('had') == '1' else ''} | {s['q']}{'+ol' + s['ol'] if float(s.get('ol', 0)) > 0 else ''} "
+        # Outlier overhead is not represented by the uniform Tick model.
+        unpriced = float(s.get('ol', 0)) > 0
+        price = 'unpriced' if unpriced else (f"{t['token_ms']:,.0f}" if 'token_ms' in t else 'unpriced')
+        if s.get('had') == '1':
+            price = 'stale; recompute'
+        size = 'unpriced' if unpriced else (f"{b:,}" if b else 'unpriced')
+        lines.append(f"| {k} | {s['fmt']}{'+had' if s.get('had') == '1' else ''} | {s['q']}{'+ol' + str(s['ol']) if unpriced else ''} "
                      f"| {s['kv']} | {s['ssm']} | {v['bpb']:.4f} | {v['bpb'] - fp['bpb']:+.4f} | {v.get('kl', float('nan')):.4f} "
                      f"| {v.get('top1', 0):.3f} | {v.get('pc_match', 0):.3f} / {v.get('pc_exact', 0)} "
-                     f"| {qb or b or 0:,} | {t.get('token_ms', 0):,.0f} | {t.get('bound', '')} | {t.get('fits', '')} |")
+                     f"| {size} | {price} | {t.get('bound', '') if not unpriced else 'unpriced'} | {t.get('fits', '') if not unpriced else 'unknown'} |")
     return lines
 
 

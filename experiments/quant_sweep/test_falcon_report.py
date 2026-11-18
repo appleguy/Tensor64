@@ -23,3 +23,13 @@ def test_total_budget_and_incomplete_grid():
 if __name__ == '__main__':
     test_total_budget_and_incomplete_grid()
     print('ok test_total_budget_and_incomplete_grid')
+
+
+def test_variant_table_outlier_and_missing_price(tmp_path):
+    import json
+    row = {'spec': {'fmt': 'w4_g64', 'q': 'gptq', 'ol': 8.0, 'kv': 'fp32', 'ssm': 'fp32'},
+           'bpb': 1.3, 'kl': 0.4, 'tick': {'bytes': 10, 'token_ms': 2, 'fits': 'resident'}}
+    (tmp_path / 'summary.A.json').write_text(json.dumps({'fp32': {'bpb': 1.2}, 'outlier': row}))
+    table = '\n'.join(R.variant_table(tmp_path))
+    assert 'gptq+ol8.0' in table
+    assert 'unpriced | unpriced | unpriced | unknown' in table
