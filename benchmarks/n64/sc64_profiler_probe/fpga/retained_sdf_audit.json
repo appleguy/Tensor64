@@ -1,0 +1,2373 @@
+{
+  "corner_order": [
+    "min",
+    "typ",
+    "max"
+  ],
+  "lpf_sha256": "a0e6cdce349061fb229fd1542787d6cd51303f4b1651bf8a13feba503246d8a9",
+  "nets": {
+    "*n64_cic_clk_ff[0]*": {
+      "booted_limit_ps": 2559,
+      "deltas_from_booted_ps": {
+        "c1": -1533,
+        "failed": -1227
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 2559,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "a5be8020b0290a215098fa41fa7adba8ef92c8b4dff8a205722552c3c7022d9d",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 1026,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "de616affa3c7bf2d90b5e9d9b9245b2482177a929981c8048677602e65020a13",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1332,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "9b2e405c69be92c3c325619141f6ef28ee58e3d15f4d8051846f4769bc7268e9",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_cic_clk_MGIOL"
+    },
+    "*n64_cic_dq_ff[0]*": {
+      "booted_limit_ps": 2882,
+      "deltas_from_booted_ps": {
+        "c1": -855,
+        "failed": -1868
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 2882,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "21e5b9bfaae3a0e8190c406a606ab457a6bf4e4f62105e301046e0d958a6c16e",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2027,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "47b64f1390198bb2acec25c0fabce9b798c7969be1f4b18ca40cdb9a060ec6bf",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1014,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "38d0b6e64239a6e2be8d5f18fa731c02b8592fb962d060fc2297048eb618dd8f",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_cic_dq_MGIOL"
+    },
+    "*n64_pi_aleh_ff[0]*": {
+      "booted_limit_ps": 1332,
+      "deltas_from_booted_ps": {
+        "c1": -401,
+        "failed": 66
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 1332,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "b64e40d2ab1d779d26f364a3156d067f56281ef92939c902671e37236dc44b4b",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 931,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "18dbc083fa58ae22137e8392f44213b7e31368ad45fcdd5232b24be5da20e039",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1398,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "073c2567de8278587a7758ac3b86f09f8cb80ee7635dd217bebc4c3fb4b9a3b8",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_aleh_MGIOL"
+    },
+    "*n64_pi_alel_ff[0]*": {
+      "booted_limit_ps": 1026,
+      "deltas_from_booted_ps": {
+        "c1": -95,
+        "failed": 714
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 1026,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "dd3895e420bdd8fc26494b33695685950c2a37f9d49383d00106d159b8a39568",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 931,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "a874c2387b095ce2a59206da1d8244be8443d524a3a8caf7c721a16198df0ea1",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1740,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "697893fef4f6b49cc482ee69023e583a9188f8ad17fd47aa9d5c714418849d22",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_alel_MGIOL"
+    },
+    "*n64_pi_dq_in[0]*": {
+      "booted_limit_ps": 4500,
+      "deltas_from_booted_ps": {
+        "c1": -660,
+        "failed": -445
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 4500,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "e4209e9ed206893bee8fe92075f93025df6efde57a7111461fa5f4c62b9a0b35",
+          "sink_count": 18
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3840,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "fa257e49c4e0f08ba90042b31e7401aa66d8a080c1b58b15cc5b03c8d603b3cf",
+          "sink_count": 14
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4055,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "5b4624c12431f0e80250a1ae81724f59bf5db64ec0f0027ffa779a3d6c39f1df",
+          "sink_count": 17
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[0]_MGIOL"
+    },
+    "*n64_pi_dq_in[10]*": {
+      "booted_limit_ps": 3441,
+      "deltas_from_booted_ps": {
+        "c1": -591,
+        "failed": 410
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3441,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1bbcf21cde57f5b624e790328db5f49b94bb7f4b6e904cc6604124370f63250c",
+          "sink_count": 25
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2850,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "789d53c2ccdef919abb492758c3687dbf7662889550cacdae22a81bcc392c8de",
+          "sink_count": 17
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3851,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "9df960a276e62940b1c5119f6dfec9aa7473137da93b21d9a61f2a8013c884cd",
+          "sink_count": 21
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[10]_MGIOL"
+    },
+    "*n64_pi_dq_in[11]*": {
+      "booted_limit_ps": 3669,
+      "deltas_from_booted_ps": {
+        "c1": -862,
+        "failed": -374
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3669,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1e9ceb919ea4eb8cd53541a3a4bf77c1773c0703fda87b60c7e2fddae013eb75",
+          "sink_count": 19
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2807,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "8c13127e4143fad1731ff2f19a2aa28245a4ae643785c0974fe58abb8af50d51",
+          "sink_count": 15
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3295,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "7c1cd973a779ca6a6a7723ebb4700eb70b08a28071a747904167603c9fb0b0ad",
+          "sink_count": 18
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[11]_MGIOL"
+    },
+    "*n64_pi_dq_in[12]*": {
+      "booted_limit_ps": 3750,
+      "deltas_from_booted_ps": {
+        "c1": -586,
+        "failed": -33
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3750,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "5619ab9d4dae3544e658db81eb8ddad9eb684ca78e9d2608033ef7fb3f8d519e",
+          "sink_count": 15
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3164,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "29b3aa3c0097465f640ea527da3889be6e3bb458d2001598c3fbe31f9bf0fd86",
+          "sink_count": 17
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3717,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "8076c172e7bbe39b16a42f0e5d7542758889dc424186271908ef2c145e1a3d64",
+          "sink_count": 15
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[12]_MGIOL"
+    },
+    "*n64_pi_dq_in[13]*": {
+      "booted_limit_ps": 3765,
+      "deltas_from_booted_ps": {
+        "c1": -393,
+        "failed": 138
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3765,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "4c4b32934191c8c83fd1f9486920a9a51293fb0556973fca014a7c10f39fb4de",
+          "sink_count": 12
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3372,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1a7140ebb15bab1b6b65e473bef1b9b2a938e100b4971f9fda4e2afecb43a533",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3903,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "03847ba8d38e62e8e9216caf3201d486679149851c3e9959f136136827812642",
+          "sink_count": 12
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[13]_MGIOL"
+    },
+    "*n64_pi_dq_in[14]*": {
+      "booted_limit_ps": 4289,
+      "deltas_from_booted_ps": {
+        "c1": -693,
+        "failed": -254
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 4289,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c4f4caf7bfc434d85f549b354dba6dee315d217b80256b29e45f8a05e2f9645e",
+          "sink_count": 12
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3596,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "75d36728421e36d1ec286e2d8575079d6e52eb98711e4c149e0b38ca29c23c66",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4035,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "ed8f922d252d2ff808ffcfbd505a7f6519bac614476cc1c47ff25c6a7e17c9d4",
+          "sink_count": 12
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[14]_MGIOL"
+    },
+    "*n64_pi_dq_in[15]*": {
+      "booted_limit_ps": 3664,
+      "deltas_from_booted_ps": {
+        "c1": -144,
+        "failed": 1441
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3664,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "b238437b09a1106af3015325051b989a6a5d8d9b7806c9e7dbe06ba9f3be9e2f",
+          "sink_count": 14
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3520,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "096d75b83a87c3eb2f73a24aada73eaf0bae01c3a6d69601c99b94f60ec4b625",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 5105,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c8a4336ee4104e95da9fd6289ce2d07487f128a61b021855c1a7d88af53bae1c",
+          "sink_count": 15
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[15]_MGIOL"
+    },
+    "*n64_pi_dq_in[1]*": {
+      "booted_limit_ps": 3759,
+      "deltas_from_booted_ps": {
+        "c1": -212,
+        "failed": 593
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3759,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "b56a0343a3985485b23633321c56d3cc5d755b1676508a219806eed7e203a220",
+          "sink_count": 24
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3547,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "ad53b36ea1b4b1211936bc279d530c0175b9a915231fd955c35326400fbf4aa6",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4352,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "8518b09a3d6a33d4641e655ebd7f6321deecd07715087b6cb98965a1243025d1",
+          "sink_count": 24
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[1]_MGIOL"
+    },
+    "*n64_pi_dq_in[2]*": {
+      "booted_limit_ps": 3490,
+      "deltas_from_booted_ps": {
+        "c1": -159,
+        "failed": 1462
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3490,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "d89267ea85a99f6a633068ed83b9eebec4543627dff218b44630241b0b882ff0",
+          "sink_count": 17
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3331,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "808a4833179f3f3ff51b1fa4a2033bbb22627cc35219fd87b231d3c1b956e606",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4952,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1d413643e90d709a37c4e329ba3d1329c9b04d8b70aba9705f03f50e3a1ccb9a",
+          "sink_count": 17
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[2]_MGIOL"
+    },
+    "*n64_pi_dq_in[3]*": {
+      "booted_limit_ps": 3565,
+      "deltas_from_booted_ps": {
+        "c1": -674,
+        "failed": 534
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3565,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "6c723b88f0d38ccb7b2e8a17a3eb7d9a1a20de854213f592a4b83e191b0e144a",
+          "sink_count": 18
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2891,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1dc2b5157f92e493ed4d042a49e9e99c8d966b223eeede36d33810ca7c5aa131",
+          "sink_count": 12
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4099,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "eaa64fbe21fc973877138ab6fc20a069fe55ebba6c18b203c1e94518eff9f94b",
+          "sink_count": 18
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[3]_MGIOL"
+    },
+    "*n64_pi_dq_in[4]*": {
+      "booted_limit_ps": 2803,
+      "deltas_from_booted_ps": {
+        "c1": -34,
+        "failed": 680
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 2803,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "33a78eda36a3bb5ac931139c6186d4e06b2b2bc77186dabda60e91053256ac0a",
+          "sink_count": 16
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2769,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1d18932946df8a9702dc0cff857e8cc1dea529d69ab82f041e69f9a35e9fa986",
+          "sink_count": 11
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3483,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c98cef65eee85f3e3b20118223d880a628cfb4a50a69b4bd8b2e39df81d594ef",
+          "sink_count": 15
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[4]_MGIOL"
+    },
+    "*n64_pi_dq_in[5]*": {
+      "booted_limit_ps": 3630,
+      "deltas_from_booted_ps": {
+        "c1": -34,
+        "failed": 257
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3630,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c689c24a050fa7bf6f4b355e92a89efa90f46042269a6630a088f39e627d1e6e",
+          "sink_count": 16
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3596,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "5cb057fc00abc81498c04618f306a72a17a7b75cc04cd133087234e25935bc6e",
+          "sink_count": 13
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3887,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "2aac343efa24ed54ecd5d757389746e6dea62fc7e9b536b373defc8cfd12ed2f",
+          "sink_count": 16
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[5]_MGIOL"
+    },
+    "*n64_pi_dq_in[6]*": {
+      "booted_limit_ps": 4082,
+      "deltas_from_booted_ps": {
+        "c1": -1315,
+        "failed": -95
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 4082,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "55ff97e8d9f5244d71d595992f965ab588abe99391d3884b4735fe6d73a0b1ac",
+          "sink_count": 14
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2767,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "9fab2a80cf5ed5015fe672db50ccb184cc6b489e83f0a063fe840a48cf46dc3f",
+          "sink_count": 16
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3987,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "1504f0e5adf6b394d17b02d97b9000c24133d6a860957dbb69a2f42564a544e4",
+          "sink_count": 16
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[6]_MGIOL"
+    },
+    "*n64_pi_dq_in[7]*": {
+      "booted_limit_ps": 4244,
+      "deltas_from_booted_ps": {
+        "c1": -1677,
+        "failed": 255
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 4244,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "3720e038b68169fcc748f31cc8db6c7ff545bcebcccac939959fd2c17919fb79",
+          "sink_count": 15
+        },
+        "c1": {
+          "max_in_to_sink_ps": 2567,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "ffc920f2dde0a11b23bdebe1b213a1a5393087b990e3c5467e82669510f74b00",
+          "sink_count": 15
+        },
+        "failed": {
+          "max_in_to_sink_ps": 4499,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "4b82da34d28c0831a318474f6afec73e16ebe57097a6509126c7117068b2a44a",
+          "sink_count": 17
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[7]_MGIOL"
+    },
+    "*n64_pi_dq_in[8]*": {
+      "booted_limit_ps": 3524,
+      "deltas_from_booted_ps": {
+        "c1": -296,
+        "failed": 252
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3524,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "46870cdbcde750694da5f336d09c7cc097b36370c00ad6e8a0367daf546dd04b",
+          "sink_count": 16
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3228,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "5f502209680aada95115535c64dff00cd2057c8a1f981e746f2d540a498d5126",
+          "sink_count": 15
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3776,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "ce88e3227861ebfc35e12be5c5ec22324b0cd7eb0538b4e4760936348c274d64",
+          "sink_count": 15
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[8]_MGIOL"
+    },
+    "*n64_pi_dq_in[9]*": {
+      "booted_limit_ps": 3986,
+      "deltas_from_booted_ps": {
+        "c1": -731,
+        "failed": -392
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 3986,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "0709a416129deb4344ab3378e640035b04e51daf29bd3f6f64520187da3ba083",
+          "sink_count": 18
+        },
+        "c1": {
+          "max_in_to_sink_ps": 3255,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "e8c25e831e4d1bb9573ffc97368d0fcb364496e224f26e4ff27d912c35e97185",
+          "sink_count": 15
+        },
+        "failed": {
+          "max_in_to_sink_ps": 3594,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "a7f91bccbdda962faa92dc74539be122d3b5fe1fd03591192f6f53122b170cd4",
+          "sink_count": 16
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_ad[9]_MGIOL"
+    },
+    "*n64_pi_read_ff[0]*": {
+      "booted_limit_ps": 931,
+      "deltas_from_booted_ps": {
+        "c1": 316,
+        "failed": 479
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 931,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c2c75cdea717e372f9092290c8b88ba0cecb1ebc3c078fb205c91a6213256e5f",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 1247,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "749018ed8aa3192ef2d1ad0dc8753260f543400190ab1a9e7ecbfbd7f358d826",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1410,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "c570acb64e3e2a09f5a9684d0742b980a932dbf85bda2dd11bcde1f842d6cc98",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_read_MGIOL"
+    },
+    "*n64_pi_write_ff[0]*": {
+      "booted_limit_ps": 1973,
+      "deltas_from_booted_ps": {
+        "c1": -959,
+        "failed": 0
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 1973,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "6b9c04406e9219f8446b5380e1c1555a37c41dbf65a82405aa4551334059ee6c",
+          "sink_count": 1
+        },
+        "c1": {
+          "max_in_to_sink_ps": 1014,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "f47ab2dde05cdd62e18b66b152baee17644f99cc2c7807184a43aca0a9b5da00",
+          "sink_count": 1
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1973,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              316,
+              322,
+              329
+            ],
+            [
+              316,
+              322,
+              329
+            ]
+          ],
+          "sink_arcs_sha256": "a36af5a95d0e44cfb3e6aa02fc811ca54997cc3ee516927276eb591d6f0cd01e",
+          "sink_count": 1
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_pi_write_MGIOL"
+    },
+    "*n64_si_clk_ff[0]*": {
+      "booted_limit_ps": 2066,
+      "deltas_from_booted_ps": {
+        "c1": -775,
+        "failed": -603
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 2066,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "5df00023f262671b73da6111c3139d6f8fae90fa4cc2f0d7312aaf533b85b049",
+          "sink_count": 4
+        },
+        "c1": {
+          "max_in_to_sink_ps": 1291,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "5f6dae732fe57651d003bb808482cb5bb5bb494229ac4ff8c7a5bf29b1345a39",
+          "sink_count": 4
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1463,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "7bb018a8a084cbdcd80bb7be965fbff9171d76fc170c72539e8c6edd55fede3e",
+          "sink_count": 4
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_si_clk_MGIOL"
+    },
+    "n64_top_inst.n64_si_inst.si_dq_in": {
+      "booted_limit_ps": 1765,
+      "deltas_from_booted_ps": {
+        "c1": -465,
+        "failed": -29
+      },
+      "images": {
+        "booted": {
+          "max_in_to_sink_ps": 1765,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "486973c78827c9f9ec01b4041276fc071eb9ada3742bdfeee2b70e8cb63f8dc2",
+          "sink_count": 7
+        },
+        "c1": {
+          "max_in_to_sink_ps": 1300,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "d402e023fdb0de843fd4f50d9492575cf2c43bd05cd942921acc35ab7841361c",
+          "sink_count": 7
+        },
+        "failed": {
+          "max_in_to_sink_ps": 1736,
+          "pad_iopath_ps": [
+            [
+              1007,
+              1069,
+              1132
+            ],
+            [
+              1007,
+              1069,
+              1132
+            ]
+          ],
+          "paddi_to_di_ps": [
+            [
+              297,
+              307,
+              318
+            ],
+            [
+              297,
+              307,
+              318
+            ]
+          ],
+          "sink_arcs_sha256": "0cff9e33917b7a091acd08a328a30650c53ff7a1cca4bcd9b39215de3fef53d1",
+          "sink_count": 7
+        }
+      },
+      "ingress_equal": true,
+      "source": "n64_si_dq_MGIOL"
+    }
+  },
+  "schema": "retained-sc64-sdf/v1",
+  "scope": "annotated arcs only; not setup/hold or boot causality",
+  "sdf_sha256": {
+    "booted": "f989495cf29b9f8abf9b257f916cb80eff084b986587752ecaad7a39a7d6d0a0",
+    "c1": "55fae2c509b1f56bb9824326636a0fdbe3e2fdcc11d501b30add07aa5f49d243",
+    "failed": "66b066b252da1b405d6839fda85dead3a7e27a21b54aeb789e05903b1c541846"
+  },
+  "transition_order": [
+    "rise",
+    "fall"
+  ]
+}

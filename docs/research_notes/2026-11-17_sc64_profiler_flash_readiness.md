@@ -60,3 +60,30 @@ and failed images; fidelity, not runtime, is the current simulation
 blocker. Revisit a tool installation only if runtime prevents execution
 of a better discriminating fixture. Zero reported hold errors here
 does not prove external pad timing or make an image flashable.
+
+### Retained SDF ingress decomposition (2026-11-18)
+
+An independent hash-bound replay of the three retained Diamond annotations
+(booted, failed, and trimmed C1 seed 27) resolves all 24 constraint nets to
+their physical pad cell, PADDI-to-IOLOGIC DI arc, and IOLOGIC IN-to-logic
+fanout. All 24 booted maximum fanout delays exactly reproduce the clean LPF
+ceilings. The **pad IOPATH and PADDI-to-DI** triplets, for both transitions at
+all three annotated corners, are identical across all three artifacts for
+**24/24** nets. The failed artifact exceeds 13 of the booted maxima, led by AD2
+**+1.462 ns**, AD15 **+1.441 ns**, ALEL **+0.714 ns**, and AD4 **+0.680 ns**;
+/RD is **+0.479 ns**. These are extrema over each complete routed fanout,
+not the prior comparison of specific corresponding routes. Fanout sizes
+also change, so an extreme difference does not necessarily identify the
+same sink across images.
+
+C1 seed 27 exceeds only **/RD (+0.316 ns, 1.247 vs 0.931 ns)**; it agrees
+with the clean TRACE NET audit but still fails internal setup and the slice
+headroom requirement. The annotated regression localizes after IOLOGIC on
+these artifacts, making /RD placement and routed fanout a sharper offline
+target than changing pad assignments. It establishes neither the external
+PI arrival/setup/hold envelope nor causality for the failed physical boot.
+No same-corner shipped-stock SDF is retained in this packet. Flash hold
+and physical recovery/admission gates remain unchanged.
+
+Receipt and replay: `benchmarks/n64/sc64_profiler_probe/fpga/retained_sdf_audit.json`;
+`python benchmarks/n64/sc64_profiler_probe/fpga/audit_retained_sdf.py <flash_readiness_20261117>`.
