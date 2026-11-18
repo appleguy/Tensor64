@@ -1,0 +1,36 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "blocks_by_width_1_to_8": {
+    "body": [
+      64,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2319296
+    ],
+    "head": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      23877,
+      500411
+    ]
+  },
+  "codes_verified": 90996736,
+  "crossing_bytes_after_free_residency": 83577196,
+  "encoded_bytes": 91965804,
+  "evidence": "HOST_CODE_ROUND_TRIP_AND_CONDITIONAL_TRANSPORT_ONLY",
+  "free_encoded_residency_bytes": 8388608,
+  "optimistic_width_table_bytes": 1066368,
+  "packed_code_payload_bytes": 90899436,
+  "pi_reference_budget_bytes": 14601000,
+  "shared_pi_reference_bytes_per_s": 19468000,
+  "shortfall_at_pi_reference_bytes": 68976196,
+  "target_ms": 750
+}

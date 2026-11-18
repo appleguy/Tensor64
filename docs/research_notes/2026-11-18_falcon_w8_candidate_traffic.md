@@ -278,3 +278,25 @@ variant and does not modify either ROM or the live admission path.
 Replay from the repo root with
 `python -m codesign.event_sim.audit_falcon_w8_read_plan BANK`.
 [Machine receipt](../../codesign/event_sim/falcon_w8_read_plan_receipt.json).
+
+### Exact signed bit-width packing is not a useful W8 transport path
+
+The pinned bank's 90,996,736 true signed codes round-tripped bit-exactly
+in host-packed blocks of 32. Of 2,319,360 body blocks, **2,319,296 need
+the full 8 bits** and 64 fit in 1 bit; every other body width is empty.
+Of 524,288 tied-head blocks, 23,877 fit in 7 bits and the rest need 8.
+The payload saves just **97,300 bytes (0.107%)** even with free width
+signaling. A single optimistic dense 3-bit width tag per block grows
+the code representation to 91,965,804 B before scales, alignment,
+indices or rereads. At the existing 19.468 MB/s PI reference and with
+all 8 MiB of RDRAM granted to these codes, it still misses the 750 ms
+transport budget by 68,976,196 B. This is a scenario, not a measured
+rate or an impossibility result for other codecs. Do not spend an RSP
+or ROM slot on signed min-width packing; there is no transport benefit
+large enough to justify a decoder. This does not change the W8 quality
+baseline or give permission to use lower-bit approximations in its
+exact-parity path.
+
+Replay: `python -m codesign.rdram_placer.audit_falcon_w8_signed_width BANK`.
+[Machine receipt](../../codesign/rdram_placer/falcon_w8_signed_width_receipt.json).
+No replacement bank, ROM execution or physical action.
