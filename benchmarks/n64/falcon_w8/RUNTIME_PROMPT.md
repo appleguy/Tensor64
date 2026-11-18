@@ -49,6 +49,13 @@ Before any tokenizer PI reads, the diagnostic checks the exact target SP:
 8 MiB RDRAM, aligned KSEG0 stack and at least 32 KiB below the current
 frame before the linked heap ceiling. SRAM reports SP and remaining
 reserve on success. This does not measure stack high-water usage.
-Then require the fresh-ID marker and compare the same 32 generated IDs and CRCs
-with the native oracle. No emulator, SRAM, physical PI timing, or hardware
-qualification is claimed. This image is not a reason to restart lane 957.
+The one-shot Ares run for this exact image booted and emitted the fresh-ID
+marker before prefill. Its early SRAM SHA-256 is
+`38aff00452e2ee5b4e1d55cb5cd7b382d663c27fdcfe5c681d605e597eab6c4f`.
+Ares reported SP `0x807ffa58` (64,088 B above the heap ceiling). The 2
+init reads / 40 B and 116 encode reads / 42,116 B match the host callback
+replay at the exact linked PI base. These are transaction counts, not timings.
+
+Final acceptance requires successful DONE and the same 32 generated IDs and
+CRCs as the native oracle. The early snapshot does not establish final parity,
+physical PI timing, or hardware qualification. Lane 957 remains held.
