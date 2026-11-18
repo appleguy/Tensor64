@@ -48,7 +48,19 @@ def build_asset(tok_path):
 
 
 def derived_ledger(tok_sha, blob, rom_offset):
+    """Check a proposed asset against a *fixture slot*, not a candidate link."""
     ledger = json.loads(BASE_LEDGER.read_text())
+    slot = ledger['tokenizer_cart_asset']
+    if (type(rom_offset) is not int or rom_offset % 16 or not blob
+            or rom_offset < slot['rom_offset']
+            or rom_offset + len(blob) > slot['rom_offset'] + slot['bytes']):
+        raise ValueError('tokenizer must fit the 16-byte-aligned visitor cart fixture slot')
+    ledger['candidate_layout_scope'] = {
+        'evidence_class': 'HOST_FIXTURE_ONLY',
+        'parent_tokenizer_sha256': ledger['tokenizer_sha256'],
+        'slot': slot,
+        'build_and_capture_identity': 'inherited visitor fixture; not measured or linked with this tokenizer',
+    }
     ledger['tokenizer_sha256'] = tok_sha
     ledger['tokenizer_cart_asset'] = {'rom_offset': rom_offset, 'bytes': len(blob)}
     ledger['tokenizer_cart_asset_sha256'] = sha(blob)
@@ -159,7 +171,7 @@ def main():
     ap.add_argument('--heldout-dir', type=Path)
     ap.add_argument('--lines', type=int, default=1000)
     ap.add_argument('--rom-offset', type=int, default=None,
-                    help='default: the solved v2 ledger fixture offset')
+                    help='16-byte-aligned offset inside the solved visitor fixture slot')
     a = ap.parse_args()
     base = json.loads(BASE_LEDGER.read_text())
     rom_offset = a.rom_offset if a.rom_offset is not None else base['tokenizer_cart_asset']['rom_offset']
@@ -170,11 +182,12 @@ def main():
         tok_path = TOK_ROOT / str(v) / 'tokenizer.json'
         doc, blob = build_asset(tok_path)
         tok_sha = sha(tok_path.read_bytes())
-        (a.out / f'tok{v}.t64tokc1').write_bytes(blob)
         ledger = derived_ledger(tok_sha, blob, rom_offset)
+        (a.out / f'tok{v}.t64tokc1').write_bytes(blob)
         (a.out / f'ledger_{v}.json').write_text(json.dumps(ledger, indent=1) + '\n')
         verdict = check_ledger(ledger)
         rec = {'tokenizer_sha256': tok_sha, 'asset_sha256': sha(blob), 'rom_offset': rom_offset,
+               'layout_scope': ledger['candidate_layout_scope'],
                'costs': byte_costs(v, blob), 'check_ledger': verdict['verdict'],
                'errors': verdict['errors']}
         if lines:

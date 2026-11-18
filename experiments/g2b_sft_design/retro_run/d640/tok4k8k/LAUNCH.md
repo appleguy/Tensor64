@@ -143,6 +143,9 @@ Tool: `codesign/rdram_placer/tokenizer_cart_asset.py` (tests: `test_tokenizer_ca
 | tokenizer sha8 | b6dca7ac | 5d42c7c3 | 4918b865 |
 | asset sha256 (first 16) | 5ba1aa45ededd042 | 115b863de26bb3d2 | b9f78b5e4d2b42b4 |
 | SC64 bytes | 157,736 | 317,992 | 639,528 |
+| headroom in the visitor fixture slot only | 599,040 B | 438,784 B | 117,248 B |
+| C reader replay: token IDs decoded (1,000 lines per size) | 42,906 | 35,440 | 30,384 |
+| C reader replay: decoded bytes / mismatches | 120,543 / 0 | 120,543 / 0 | 120,543 / 0 |
 | merges / hash slots | 2,548 / 8,192 | 5,865 / 16,384 | 13,253 / 32,768 |
 | of which hash table / index / pool | 131,072 / 16,384 / 9,180 | 262,144 / 32,768 / 21,980 | 524,288 / 65,536 / 48,604 |
 | RDRAM bytes, cart-resident | 564 (reader state) | 564 | 564 |
@@ -152,7 +155,9 @@ Tool: `codesign/rdram_placer/tokenizer_cart_asset.py` (tests: `test_tokenizer_ca
 | untied head 128 x (640+V) INT4 / INT8 | 168 KiB / 336 KiB | 296 KiB / 592 KiB | 552 KiB / 1,104 KiB |
 | emb + head INT4 / INT8 | 808 KiB / 1,616 KiB | 1,576 KiB / 3,152 KiB | 3,112 KiB / 6,224 KiB |
 
-Reading: with the tokenizer on the cart (cart_sdram) the RDRAM slack changes only by the 564 B reader state, for any of the three sizes; the asset costs SC64 space (0.15 to 0.61 MB, versus the 16K prior's 756,776). Resident tables would not fit the 8K student's slack. Embedding and head bytes are raw weights (no scales/codebook) and are the only vocab-dependent model cost; INT4 8K to 4K saves 1,536 KiB, 4K to 2K 768 KiB. Not run: the real ROM link and placement (the ledger is the v2 fixture with only the tokenizer asset and sha swapped; rom_offset is the fixture's, to be set by the solver at ROM build).
+Reading: with the tokenizer on the cart (cart_sdram) the RDRAM slack changes only by the 564 B reader state, for any of the three sizes; the asset costs SC64 space (0.15 to 0.61 MB, versus the 16K prior's 756,776). Under the inherited visitor slack estimate, resident 8K tables would leave just 33,316 B before other candidate allocations. This is not a D640 fit or overflow measurement. Embedding and head bytes are raw weights (no scales/codebook) and are the only vocab-dependent model cost; INT4 8K to 4K saves 1,536 KiB, 4K to 2K 768 KiB.
+
+The candidate ledger is **HOST_FIXTURE_ONLY**: it rejects offsets outside the 756,776 B visitor fixture slot starting at ROM byte 5,343,264, and requires 16-byte alignment. The linked identities and physical samples are the visitor's, not the candidate's; `PASS_LEDGER_V2_LIMITED` is not a D640 ROM or SC64 admission result. The host replay checks ID-to-bytes decode only. The D640 release evidence still needs the candidate ELF/ROM, final tokenizer offset and non-overlap/byte-bound proof, and parity and memory measurements tied to that same image.
 
 ### 2K cost row: bytes/token and N64 head/softmax time (b-856u0)
 

@@ -55,10 +55,22 @@ def check_ledger(ledger):
         cart = ledger.get('tokenizer_cart_asset')
         location = ledger.get('tokenizer_location')
         if location == 'cart_sdram':
-            if (not isinstance(cart, dict) or not isinstance(cart.get('bytes'), int)
-                or cart['bytes'] <= 0 or cart.get('rom_offset', 0) < 0 or
+            if (not isinstance(cart, dict) or type(cart.get('bytes')) is not int
+                or cart['bytes'] <= 0 or type(cart.get('rom_offset')) is not int
+                or cart['rom_offset'] < 0 or
                 names & tables):
                 bad('cart tokenizer missing, invalid or duplicated in RDRAM')
+            scope = ledger.get('candidate_layout_scope')
+            if scope is not None:
+                slot = scope.get('slot') if isinstance(scope, dict) else None
+                if (not isinstance(slot, dict) or scope.get('evidence_class') != 'HOST_FIXTURE_ONLY'
+                        or not isinstance(cart, dict)
+                        or any(type(region.get(k)) is not int
+                               for region in (slot, cart) for k in ('rom_offset', 'bytes'))
+                        or not 0 <= slot['rom_offset'] <= cart['rom_offset']
+                        or slot['rom_offset'] % 16 or cart['rom_offset'] % 16
+                        or not 0 < cart['bytes'] <= slot['rom_offset'] + slot['bytes'] - cart['rom_offset']):
+                    bad('candidate tokenizer exceeds aligned fixture slot')
         elif location == 'rdram':
             if cart is not None or not tables <= names:
                 bad('legacy tokenizer tables missing or cart asset unexpectedly present')
@@ -113,8 +125,10 @@ def check_ledger(ledger):
         elif stack and stack.get('measured_highwater_bytes') is not None:
             bad('unproven stack high-water')
     verdict = 'FAIL' if errors else ('PASS_LEDGER_V2_LIMITED' if ledger.get('ledger_version') == 'visitor-v2' else 'PASS_PARTITION_ONLY')
-    return {'verdict': verdict, 'errors': errors,
-            'note': 'No heap arena addresses/lifetimes or deployment fit certified; source-derived review rows and post-startup stack paint are explicitly limited.'}
+    note = 'No heap arena addresses/lifetimes or deployment fit certified; source-derived review rows and post-startup stack paint are explicitly limited.'
+    if 'candidate_layout_scope' in ledger:
+        note += ' Candidate layout is a host fixture check, not a candidate ROM link or measurement.'
+    return {'verdict': verdict, 'errors': errors, 'note': note}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
