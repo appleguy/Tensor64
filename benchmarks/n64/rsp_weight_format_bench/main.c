@@ -357,6 +357,7 @@ static void time_pi(void)
         bench_errors++;
         return;
     }
+    base = (base & 0x1fffffffu) | 0x10000000u;
     for (int v = 0; v < NV; v++) {
         unsigned bytes = wbytes[v];
         enum { N = 64 };
@@ -368,6 +369,7 @@ static void time_pi(void)
             wait_pi_dma();
             total += TICKS_READ() - t0;
         }
+        data_cache_hit_invalidate(pi_dest, bytes);
         unsigned errors = 0;
         for (unsigned j = 0; j < bytes; j++)
             if (pi_dest[j] != (uint8_t)j) errors++;

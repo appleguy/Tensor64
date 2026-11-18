@@ -32,6 +32,7 @@ def capture_lines(child, sink, seconds):
     counts = {k: 0 for k in EXPECTED}
     legacy_failures = set()
     tile_cases = set()
+    unexpected = []
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         ready, _, _ = select.select([child.stdout.fileno()], [], [], 0.25)
@@ -61,7 +62,7 @@ def capture_lines(child, sink, seconds):
                for marker in ("PI", "DEQUANT", "TILEOVERLAP")):
             err = re.search(r"(?:^|,)errors=(\d+)", line)
             if err and int(err[1]):
-                raise RuntimeError("unexpected transfer/dequant/tile error")
+                unexpected.append(line.strip())
             if "T64BENCH,TILEOVERLAP," in line:
                 maxerr = re.search(r"(?:^|,)max_err=([0-9]+(?:\.[0-9]+)?)", line)
                 case = re.search(r"(?:^|,)mode=(serial|burst|striped),d=(256|512),"
@@ -78,8 +79,8 @@ def capture_lines(child, sink, seconds):
                 break
         if "T64BENCH,END," in line:
             totals = re.search(r"(?:^|,)errors=(\d+),pass=(\d+)", line)
-            if (not totals or int(totals[1]) != len(legacy_failures)
-                    or int(totals[2]) != int(not legacy_failures)):
+            if (not totals or int(totals[1]) != len(legacy_failures) + len(unexpected)
+                    or int(totals[2]) != int(not legacy_failures and not unexpected)):
                 raise RuntimeError("unexpected END error total; raw capture retained")
             break
     missing = {k: (want, counts[k]) for k, want in EXPECTED.items() if counts[k] != want}
@@ -87,6 +88,8 @@ def capture_lines(child, sink, seconds):
         raise RuntimeError(f"missing/extra T64BENCH markers {missing}; raw capture retained")
     if tile_cases != TILE_CASES:
         raise RuntimeError(f"missing tile cases: {sorted(TILE_CASES - tile_cases)}")
+    if unexpected:
+        raise RuntimeError(f"unexpected transfer/dequant/tile errors: {len(unexpected)}; raw capture retained")
     return counts
 
 
