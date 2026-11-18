@@ -116,6 +116,44 @@ using `--cache` and `--docs` for the archived `lfm3_top32_1m.jsonl` and
 `mix8k_fineweb_1m.input.jsonl` in private `working/b-856u0`, and
 `--teacher`/`--students` matching the receipt hashes.
 
+#### Existing prefix arms are prefixes of matched 8K, not of the LFM3 teacher
+
+On the same 226 documents, checked strictly by reconstructed byte positions:
+
+| Parent tokenizer | Child | Missing parent starts | Docs with at least one crossing | Parent text token occurrences with both ends aligned |
+|---|---|---:|---:|---:|
+| Actual LFM3 teacher | 2K rank prefix | 74 / 804,469 | 38 | 804,328 / 804,469 |
+| Actual LFM3 teacher | 4K rank prefix | 482 / 804,469 | 138 | 803,514 / 804,469 |
+| Matched 8K | 2K rank prefix | 0 / 1,002,885 | 0 | 1,002,885 / 1,002,885 |
+| Matched 8K | 4K rank prefix | 0 / 1,002,885 | 0 | 1,002,885 / 1,002,885 |
+
+The 8K-parent rows support in-sample nesting, not a universal guarantee.
+The actual LFM3 teacher rows refute nesting: on the constructed string
+apostrophe + two periods + newline (`"'..\n"`), LFM3 token starts are
+`[0,2]`, while both prefixes start at `[0,1,3]`. The student token
+spanning bytes [1,3) crosses the teacher boundary. The scorer's LFM3
+probabilities cannot be relabeled as probabilities of an 8K-tokenized model.
+The [refinement receipt](prefix_refinement_audit_20261118.json) also verifies
+that both prefix configs rebuild exactly from matched 8K (effective merges
+2,787 and 6,283; ranks before filtering 3,149 and 6,732).
+
+On this source, the prefix variants have higher **same-byte support**, not
+exact event probabilities:
+
+| Child | Common / student text positions | Mean same-byte mass (full softmax) | Relative to top-32 |
+|---|---:|---:|---:|
+| 2K rank prefix | 804,395 / 1,195,427 (67.29%) | 60.96% | 68.71% |
+| 4K rank prefix | 803,987 / 1,070,688 (75.09%) | 68.74% | 78.11% |
+
+Absolute mass lifts vs their matched-size counterparts are only +0.32 and
++1.50 points. [Mass receipt](prefix_mass_audit_20261118.json) uses the same
+scorer and estimator as the matched table above. These measurements do not
+score off-trajectory continuations, unscored tail mass, or EOS. Keep the
+existing CE default and treat prefix as a separate control, not a drop-in
+event-exact KD arm. A future exact-event claim needs the actual probability
+source and segmentation contract to agree, with evidence for unmatched
+events/tail and a held-out paired CE comparison before promotion.
+
 #### Historical estimates (superseded; not evidence of exact KD)
 
 `exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Historical shifted sample: 804,243 teacher positions (226 FineWeb docs, 1.0M mix8k source tokens, `/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl` from t64-teacher-score; result `proj_1m.json` beside it). Earlier 35k-position Nemotron-style sample gave 0.777/0.687/0.589, so web text projects better than think text.

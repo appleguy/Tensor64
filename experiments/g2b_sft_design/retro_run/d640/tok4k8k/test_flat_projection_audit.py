@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from .flat_projection_audit import byte_vocab, confirmed_rows, starts
+from experiments.g2b_sft_design.retro_run.d640.tok4k8k.flat_projection_audit import byte_vocab, confirmed_rows, starts
 
 
 class FlatProjectionTest(unittest.TestCase):

@@ -1,0 +1,109 @@
+{
+  "source_sha256": "43b6ebf068fe1cdd25d608aad1d8246483aea3c10ce98f6f04dd918da2eb6f99",
+  "documents": 226,
+  "tokenizer_sha256": {
+    "teacher": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689",
+    "matched8k": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919",
+    "prefix2k": "2626ed461bd07dd7917083ab4e53597927197e8d26a175c0f5060cba1b0c2550",
+    "prefix4k": "14fa86b09bda73b939c967e51b7cf5f5fa58b2de2562ca394608e8c457d406be",
+    "matched2k": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+    "matched4k": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f"
+  },
+  "tokenizers_version": "0.23.3",
+  "rank_prefix_merges": {
+    "prefix2k": {
+      "before_filter": 3149,
+      "after_filter": 2787
+    },
+    "prefix4k": {
+      "before_filter": 6732,
+      "after_filter": 6283
+    }
+  },
+  "pairs": {
+    "teacher->prefix2k": {
+      "parent_positions": 804469,
+      "missing_parent_starts": 74,
+      "docs_with_crossing": 38,
+      "fully_refinable_occurrences": 804328,
+      "refined_parent_types": 22389,
+      "parent_types_with_multiple_observed_expansions": 0
+    },
+    "teacher->prefix4k": {
+      "parent_positions": 804469,
+      "missing_parent_starts": 482,
+      "docs_with_crossing": 138,
+      "fully_refinable_occurrences": 803514,
+      "refined_parent_types": 22362,
+      "parent_types_with_multiple_observed_expansions": 0
+    },
+    "teacher->matched2k": {
+      "parent_positions": 804469,
+      "missing_parent_starts": 1556,
+      "docs_with_crossing": 190,
+      "fully_refinable_occurrences": 801365,
+      "refined_parent_types": 22298,
+      "parent_types_with_multiple_observed_expansions": 1
+    },
+    "teacher->matched4k": {
+      "parent_positions": 804469,
+      "missing_parent_starts": 1661,
+      "docs_with_crossing": 200,
+      "fully_refinable_occurrences": 801166,
+      "refined_parent_types": 22286,
+      "parent_types_with_multiple_observed_expansions": 3
+    },
+    "matched8k->prefix2k": {
+      "parent_positions": 1002885,
+      "missing_parent_starts": 0,
+      "docs_with_crossing": 0,
+      "fully_refinable_occurrences": 1002885,
+      "refined_parent_types": 6922,
+      "parent_types_with_multiple_observed_expansions": 0
+    },
+    "matched8k->prefix4k": {
+      "parent_positions": 1002885,
+      "missing_parent_starts": 0,
+      "docs_with_crossing": 0,
+      "fully_refinable_occurrences": 1002885,
+      "refined_parent_types": 6922,
+      "parent_types_with_multiple_observed_expansions": 0
+    },
+    "matched8k->matched2k": {
+      "parent_positions": 1002885,
+      "missing_parent_starts": 4515,
+      "docs_with_crossing": 218,
+      "fully_refinable_occurrences": 993955,
+      "refined_parent_types": 6905,
+      "parent_types_with_multiple_observed_expansions": 3
+    },
+    "matched8k->matched4k": {
+      "parent_positions": 1002885,
+      "missing_parent_starts": 3251,
+      "docs_with_crossing": 220,
+      "fully_refinable_occurrences": 996469,
+      "refined_parent_types": 6910,
+      "parent_types_with_multiple_observed_expansions": 5
+    }
+  },
+  "synthetic_witness": {
+    "text": "'..\n",
+    "teacher_starts": [
+      0,
+      2
+    ],
+    "prefix2k_starts": [
+      0,
+      1,
+      3
+    ],
+    "prefix4k_starts": [
+      0,
+      1,
+      3
+    ],
+    "missing_teacher_starts": [
+      2
+    ]
+  }
+}
