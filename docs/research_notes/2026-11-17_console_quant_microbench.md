@@ -1,5 +1,29 @@
 # Physical RSP weight-format microbench
 
+## 2026-11-18 low-bit physical run
+
+SC64 capture `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_20261118T0512Z/capture.log` (ROM SHA-256 `c1c8642cf5f010a4dc8f89da8eaca1855cdf0cd67c9429995451314d175d963c`); emulator comparison `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/ares_20261118T011142Z.log`. The first physical run found a PI fixture read error; cart-address normalization and post-DMA invalidation fixed it in the second run. All 15 PI rows and 12 overlap rows passed on the second run. The four older W4 kernels remain inexact.
+
+| Variant | Exact on silicon | Silicon cycles/8 MAC | Ares cycles/8 MAC |
+|---|---|---:|---:|
+| w16 | yes | 1.427 | 1.429 |
+| w8_lpv | yes | 1.426 | 1.428 |
+| w8_luv | yes | 1.427 | 1.430 |
+| w4_serial | no | 4.912 | 4.914 |
+| w4_grouped | no | 2.788 | 2.790 |
+| w4_swpipe | no | 3.076 | 3.075 |
+| w4_dualfill | no | 3.289 | 3.288 |
+| w4_bat | yes | 3.171 | 3.174 |
+| w4_xd | yes | 1.583 | 1.572 |
+| w2_xd | yes | 1.819 | 1.821 |
+| w3_vcc | yes | 6.952 | 6.951 |
+| t_vcc | yes | 7.083 | 7.081 |
+| t5_bat | yes | 2.905 | 2.906 |
+| w4_cmp | yes | 7.170 | 7.172 |
+| w4_bfp | yes | 4.140 | 4.143 |
+
+MPEG VMULQ, VMACQ, VRNDP, VRNDN and 16-bit variants matched the Ares oracle 6/6; silicon 1.061 RSP cycles/op, Ares 1.062. Silicon END reports pass=0 for the four known inexact kernels.
+
 Run: 2026-11-17 20:31:54–20:31:57 UTC on SC64 SCv2 (`SC64A9NQ69`); ROM emitted `T64BENCH,END`.
 Source: bench/Tick commit `e04969d1`; ROM build tag `4cd732fd`; ROM SHA-256 `5fc672db45acb1bd72a4c63df347a95a427608227446b990d50db79add9f8973`; ELF SHA-256 `ff961a82df271a7a334e29d93f810c993094cc9c81ff7ebcdaa013792fbf40a7`.
 Capture: `/Volumes/NVM/Tensor64-Private/working/console_quant_microbench_20261117T203153Z` (`guest_usb.bin`, decoded `guest_usb.log`, `capture.json`, `tick_compare.json`).
