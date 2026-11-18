@@ -223,3 +223,24 @@ and counts in `lfm3_cart_ascii_parity.json`. The builder and the adapter are
 available, but the retained 16K visitor build is unchanged and no candidate
 ELF/ROM has been linked. The release gate remains exact candidate image,
 DFS offset/extent, physical prompt parity, peak RDRAM, and PI timing.
+
+### Linked VR4300 fixtures (offline; not model ROMs)
+
+`link_lfm3_cart_fixture.py` links the real libdragon PI adapter and embeds
+the host-verified LFM3 asset in separate, tokenizer-only ROMs. It checks
+that the ROM boot TOC points to the exact DragonFS image and that the named
+directory and fast-lookup entries agree on the asset's bytes and extent.
+
+| Vocabulary | ROM size | Linked tokenizer interval [start, end), bytes | Built-in ID probes |
+|---|---:|---:|---:|
+| 2K | 294,912 | [135,216, 293,180) | 28 |
+| 4K | 458,752 | [136,000, 454,548) | 69 |
+| 8K | 786,432 | [137,232, 777,836) | 134 |
+
+The linked symbol table shows 564 B for the reader and 512 B for the PI
+bounce buffer; GCC reports individual stack frames (including 2,216 B
+for the span encoder and 648 B for the exact-match lookup), not measured
+peak stack or a whole-model RDRAM budget. The ROMs contain the probe
+expectations but have not been booted. The fixtures do not provide a
+candidate model link, on-target ID/PI telemetry, or deployment approval.
+See `lfm3_cart_link_fixtures.json` for the artifact identities.

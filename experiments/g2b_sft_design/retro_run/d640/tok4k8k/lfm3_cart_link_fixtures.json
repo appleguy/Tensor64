@@ -1,0 +1,157 @@
+{
+  "common": {
+    "evidence_class": "LINKED_TOKENIZER_FIXTURE_NOT_BOOTED",
+    "gcc": "mips64-elf-gcc (GCC) 16.2.0",
+    "individual_compiler_frames": {
+      "cart_read": {
+        "bytes": 120,
+        "compiler_class": "static"
+      },
+      "cls": {
+        "bytes": 0,
+        "compiler_class": "static"
+      },
+      "demo_token_bytes": {
+        "bytes": 64,
+        "compiler_class": "static"
+      },
+      "encode_mode.part.0": {
+        "bytes": 688,
+        "compiler_class": "static"
+      },
+      "encode_span_mode.part.0": {
+        "bytes": 2216,
+        "compiler_class": "static"
+      },
+      "main": {
+        "bytes": 2136,
+        "compiler_class": "static"
+      },
+      "super_match": {
+        "bytes": 40,
+        "compiler_class": "static"
+      },
+      "visitor_cart_base_extent": {
+        "bytes": 0,
+        "compiler_class": "static"
+      },
+      "visitor_cart_byte_id": {
+        "bytes": 48,
+        "compiler_class": "static"
+      },
+      "visitor_cart_encode": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_encode_lfm3": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_encode_lfm3_merge_only": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_encode_span": {
+        "bytes": 80,
+        "compiler_class": "static"
+      },
+      "visitor_cart_encode_superbpe": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_init": {
+        "bytes": 88,
+        "compiler_class": "static"
+      },
+      "visitor_cart_lfm3_index": {
+        "bytes": 64,
+        "compiler_class": "static"
+      },
+      "visitor_cart_lfm3_whole": {
+        "bytes": 648,
+        "compiler_class": "static"
+      },
+      "visitor_cart_pair": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_piece": {
+        "bytes": 56,
+        "compiler_class": "static"
+      },
+      "visitor_cart_special_id": {
+        "bytes": 48,
+        "compiler_class": "static"
+      },
+      "visitor_encode_ascii": {
+        "bytes": 48,
+        "compiler_class": "static"
+      },
+      "visitor_tokenizer_init": {
+        "bytes": 64,
+        "compiler_class": "static"
+      }
+    },
+    "libdragon_sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+    "linked_symbols_bytes": {
+      "visitor_cart_encode_lfm3": 88,
+      "visitor_cart_lfm3_index": 300,
+      "visitor_cart_lfm3_whole": 636,
+      "visitor_encode_ascii": 48,
+      "visitor_tokenizer_init": 248
+    },
+    "named_static_symbols_bytes": {
+      "asset_base": 4,
+      "asset_size": 4,
+      "bounce": 512,
+      "cart": 564
+    }
+  },
+  "results": [
+    {
+      "asset_bytes": 157964,
+      "asset_rom_end_exclusive": 293180,
+      "asset_rom_offset": 135216,
+      "asset_sha256": "9a5e627a228399e3d8623c2646f1baac01fcd382d18c6be56a3ed71a7e73788c",
+      "dfs_rom_offset": 134704,
+      "elf_sha256": "922440b7f2384bcf552687616ea299a061f4a1a8f3cf069a7e8d50be9cd8c138",
+      "fixture_expected_token_ids": 52,
+      "fixture_probe_cases": 28,
+      "rom_bytes": 294912,
+      "rom_sha256": "a90235cb05e991a7fc285c4081de986cefa7a8750fba29e72927ebc64d07f215",
+      "toc_rom_offset": 6352,
+      "tokenizer_sha256": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+      "vocab": 2048
+    },
+    {
+      "asset_bytes": 318548,
+      "asset_rom_end_exclusive": 454548,
+      "asset_rom_offset": 136000,
+      "asset_sha256": "61fd320f9921cf569cd8ba840a590c16ab7093f77e89ce87cf7659914d965fcd",
+      "dfs_rom_offset": 135488,
+      "elf_sha256": "133a9e46854f3d926819a0fa69dc452a433d6173ba237431f93cf5c9572370a8",
+      "fixture_expected_token_ids": 92,
+      "fixture_probe_cases": 69,
+      "rom_bytes": 458752,
+      "rom_sha256": "f2dbd17b662cb56e667658396e40b12959fb3dc2951d369a5e8bc12fb6db4760",
+      "toc_rom_offset": 6352,
+      "tokenizer_sha256": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+      "vocab": 4096
+    },
+    {
+      "asset_bytes": 640604,
+      "asset_rom_end_exclusive": 777836,
+      "asset_rom_offset": 137232,
+      "asset_sha256": "7f21ec927eec0cd908a6ff9374e46623dbe9b67eefbd143806dc3d028577fb51",
+      "dfs_rom_offset": 136720,
+      "elf_sha256": "cca4103cb3cd89f9b8bc0da7d1deec3d061e41dfe7b7ea2103ad9d27f9297c21",
+      "fixture_expected_token_ids": 152,
+      "fixture_probe_cases": 134,
+      "rom_bytes": 786432,
+      "rom_sha256": "a763d3c7ee07a57209946a1102e47f01ede502cbc2062bb03d19391999eb50c2",
+      "toc_rom_offset": 6352,
+      "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919",
+      "vocab": 8192
+    }
+  ]
+}
