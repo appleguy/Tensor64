@@ -66,3 +66,40 @@ timing closure. Keep the SD/MCU initialization RAM and original PI NET
 limits; require full-design comparison plus existing functional,
 timing and owner admission gates. No private source, bitstream, or
 cartridge was changed.
+
+## Follow-up: whole-module state transition and readback proof
+
+The isolated **shared increment only** arm now has a full source-level
+transition proof, not just the arithmetic identity above. Yosys elaborates
+both pinned versions and maps their 64×16 record RAMs to state vectors for
+the proof only. The checker pairs every positive-edge DFF by exact named Q
+bits, cuts out each DFF, and presents its current value as the same
+arbitrary input in both circuits. It compares each next-state bit and every
+MMIO read-data bit, with no host-transaction, strobe, reset, or current-state
+legality constraints. This proves equal cycle-by-cycle behavior from equal
+defined state, including arbitrary identical initial RAM contents.
+
+| RTL | Compared state | Compared readback |
+|---|---:|---:|
+| [SD-safe 48-bit](shared_increment_transition_sd.json) | 93 vectors / 1,602 bits, including all 1,024 RAM bits | 16 bits |
+| [Public 64-bit](shared_increment_transition_public.json) | 93 vectors / 1,698 bits, including all 1,024 RAM bits | 16 bits |
+
+The SD-safe candidate digest exactly matches the earlier 802 LUT4 / 111
+carry result. A deliberately wrong late-end arm ignores the strobe in the
+capture selector. With an earlier strobe already seen, no strobe on the
+raw-window end edge and a count of `0xfffffffe`, the checker finds the
+baseline retaining `0xfffffffe` and the mutant wrapping to zero. A wrong
+source digest is rejected. Host integrated raw, both 4 KiB summary cases,
+and both decode tests pass; the exact SD-safe baseline and candidate also
+pass both summary cases and the raw/summary same-edge boundary test.
+
+```sh
+python3 prove_shared_profiler_state.py /path/to/pinned/n64_profiler.sv
+```
+
+This abstracts the RAM to logical flip-flops, not physical EBR behavior
+during power-up/read-write collisions. It does not prove stock-vs-profiler
+PI equivalence, clock/CDC margins, SD boot or mapped/full-design timing.
+Do not substitute it for admitted full-design testing, actual Diamond
+MAP/TRACE limits or the independent owner flash gate. No bitstream was
+built or flashed.
