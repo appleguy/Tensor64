@@ -59,3 +59,14 @@ replay at the exact linked PI base. These are transaction counts, not timings.
 Final acceptance requires successful DONE and the same 32 generated IDs and
 CRCs as the native oracle. The early snapshot does not establish final parity,
 physical PI timing, or hardware qualification. Lane 957 remains held.
+
+After the existing process exits, audit its immutable launch, native oracle,
+terminal receipt, and final SRAM with:
+
+```sh
+python3 -m scripts.audit_falcon_w8_runtime_prompt /path/to/ares-headless-01
+```
+
+The verifier rejects missing terminal evidence, a misplaced runtime marker,
+a linked PI or stack mismatch, and divergence in any token ID or logits CRC.
+It is pinned to this specific guarded image and one-shot launch.
