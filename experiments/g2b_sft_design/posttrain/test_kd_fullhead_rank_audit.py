@@ -155,3 +155,34 @@ def test_claims_checked_against_recomputation():
     with pytest.raises(AuditError):  # float-only path (no certification) still rejects wrong claims
         m['claims']['0']['tail'] = 0.5
         run(lb, sb, m, certify_digits=None)
+
+
+@pytest.mark.parametrize('digits', [30, 50, 90])
+def test_serialized_intervals_enclose_exact_uniform_rationals(digits):
+    from fractions import Fraction
+
+    _, sb, m = make()
+    lb = np.zeros((2, V), dtype='<f4').tobytes()
+    m['logits_sha256'] = sha(lb)
+    m['k'] = 2
+    for r in run(lb, sb, m, certify_digits=digits)['per_row']:
+        for metric, exact in [('retained_mass', Fraction(1, 3)),
+                              ('tail', Fraction(2, 3)), ('tau', Fraction(1, 6))]:
+            interval = r['certified_interval'][metric]
+            assert Fraction(interval['lo']) < exact < Fraction(interval['hi'])
+
+
+def test_nonuniform_intervals_against_high_precision_reference():
+    from decimal import localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 160
+        r = run(*make(), certify_digits=50)['per_row']
+        for row, receipt in zip(LOGITS, r):
+            vals = sorted((Decimal(float(x)) for x in row), reverse=True)
+            e = [(x - vals[0]).exp() for x in vals]
+            z = sum(e)
+            for metric, exact in [('retained_mass', sum(e[:K]) / z),
+                                  ('tail', sum(e[K:]) / z), ('tau', e[K-1] / z)]:
+                bounds = receipt['certified_interval'][metric]
+                assert Decimal(bounds['lo']) <= exact <= Decimal(bounds['hi'])

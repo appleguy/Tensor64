@@ -5,7 +5,7 @@ int32 token-stream bytes that identify each row. Nothing is read from rounded
 top-K caches. Does not run a model, touch a trainer, or change the KD gate.
 
 Two arithmetic labels are reported and never mixed:
-  float64_arithmetic: numpy/math float64, flushes exp() below ~1e-308 to zero.
+  float64_arithmetic: numpy/math float64; tiny exponentials may underflow to zero.
   certified_interval: Decimal at pinned precision, outward-widened bounds.
 Certification is refused (not guessed) when precision/context is not pinned.
 Tie policy: descending logit, ties broken by ascending token id.
@@ -13,7 +13,7 @@ Tie policy: descending logit, ties broken by ascending token id.
 import hashlib
 import json
 import math
-from decimal import Context, Decimal, Inexact, Rounded, localcontext
+from decimal import Context, Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN
 
 import numpy as np
 
@@ -83,20 +83,39 @@ def _float_row(row, order, k):
 
 
 def _certified_row(row, order, k, digits):
-    ctx = Context(prec=digits, Emin=-10**7, Emax=10**7, traps=[])
+    ctx = Context(prec=digits, Emin=-10**7, Emax=10**7, rounding=ROUND_HALF_EVEN)
+    down = ctx.copy()
+    up = ctx.copy()
+    down.rounding = ROUND_FLOOR
+    up.rounding = ROUND_CEILING
+    # Decimal(float(binary32)) is exact. exp is correctly rounded to nearest
+    # by Decimal, so its adjacent representables bound each exact exp endpoint.
     m = Decimal(float(row[order[0]]))
-    with localcontext(ctx):
-        e = [(Decimal(float(row[i])) - m).exp() for i in range(len(row))]
-        z = sum(e, Decimal(0))
-        top = sum((e[i] for i in order[:k]), Decimal(0))
-        rest = sum((e[i] for i in order[k:]), Decimal(0))
-        tau = e[order[k - 1]]
-        # every exp/add carries <= ~2 relative ulps of 10^-digits; widen by 10^-(digits-10)
-        d = Decimal(10) ** -(digits - 10)
-        lo = lambda v, w: max(v / w * (1 - 4 * d), Decimal(0)) if v else Decimal(0)
-        hi = lambda v, w: v / w * (1 + 4 * d)
-        return {name: dict(lo=format(lo(v, z), '.20e'), hi=format(hi(v, z), '.20e'))
-                for name, v in (('retained_mass', top), ('tail', rest), ('tau', tau))}
+    lo = [Decimal(0), Decimal(0)]
+    hi = [Decimal(0), Decimal(0)]
+    for rank, i in enumerate(order):
+        x = Decimal(float(row[i]))
+        if x == m:
+            l = h = Decimal(1)
+        else:
+            l = ctx.next_minus(ctx.exp(down.subtract(x, m)))
+            h = ctx.next_plus(ctx.exp(up.subtract(x, m)))
+        group = int(rank >= k)
+        lo[group] = down.add(lo[group], l)
+        hi[group] = up.add(hi[group], h)
+        if rank == k - 1:
+            tau_lo, tau_hi = l, h
+    z_lo = down.add(*lo)
+    z_hi = up.add(*hi)
+
+    def interval(l, h):
+        # str() preserves all digits; formatting with a fixed precision could
+        # round both endpoints inward or collapse them to the same value.
+        return dict(lo=str(down.divide(l, z_hi)),
+                    hi=str(min(Decimal(1), up.divide(h, z_lo))))
+
+    return dict(retained_mass=interval(lo[0], hi[0]), tail=interval(lo[1], hi[1]),
+                tau=interval(tau_lo, tau_hi))
 
 
 def audit(logit_bytes, source_bytes, manifest, *, pinned_head_width, pinned_logits_sha256,
@@ -128,7 +147,7 @@ def audit(logit_bytes, source_bytes, manifest, *, pinned_head_width, pinned_logi
         cert_refusal = 'no precision pinned'
     elif not isinstance(certify_digits, int) or certify_digits < MIN_DIGITS:
         cert_refusal = f'precision < {MIN_DIGITS} digits not represented'
-    elif float(logits.max() - logits.min()) > MAX_SPAN:
+    elif float(logits.max()) - float(logits.min()) > MAX_SPAN:
         cert_refusal = 'logit span exceeds the exp context'
 
     out_rows = []
@@ -150,7 +169,7 @@ def audit(logit_bytes, source_bytes, manifest, *, pinned_head_width, pinned_logi
             _check_claim(c, rec, f)
     return dict(schema=SCHEMA, rows=n_rows, head_width=v, k=k, tie_policy=TIE_POLICY,
                 arithmetic_labels=dict(float64_arithmetic='not certified; rounding unbounded by this tool',
-                                       certified_interval=('decimal precision %d, outward widened' % certify_digits
+                                       certified_interval=('decimal precision %d, directed interval' % certify_digits
                                                            if cert_refusal is None else None)),
                 certification='certified_interval' if cert_refusal is None else 'refused: ' + cert_refusal,
                 historical_cache_certified=False, per_row=out_rows)
@@ -163,8 +182,10 @@ def _check_claim(c, rec, f):
             iv = rec.get('certified_interval', {}).get(name)
             if iv is not None:
                 # a float64 claim is one rounded double: allow 1 ulp around the interval
-                slack = Decimal(math.ulp(float(c[name])))
-                ok = Decimal(iv['lo']) - slack <= Decimal(float(c[name])) <= Decimal(iv['hi']) + slack
+                v = float(c[name])
+                ok = (math.isfinite(v) and 0 <= v <= 1
+                      and Decimal(math.nextafter(v, -math.inf)) <= Decimal(iv['hi'])
+                      and Decimal(iv['lo']) <= Decimal(math.nextafter(v, math.inf)))
             else:  # float-only: relative float64 slack, not a certificate
                 ok = math.isclose(c[name], f[name], rel_tol=1e-9, abs_tol=0.0) or c[name] == f[name]
             _need(ok, f'claimed {name} not supported by recomputation')
