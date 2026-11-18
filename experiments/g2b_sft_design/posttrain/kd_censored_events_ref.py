@@ -18,6 +18,7 @@ class CensoredKL:
     captured: np.ndarray
     tail_can_enter: np.ndarray
     tail: float
+    event_upper: np.ndarray | None = None
 
 
 def _ids(values, size):
@@ -27,14 +28,35 @@ def _ids(values, size):
     return result.astype(np.intp)
 
 
+def _bounded_waterfill(p, lower, upper):
+    # The one dual scale satisfies sum(clip(scale * P, lower, upper))=1.
+    # Work in log-space so tiny positive student probabilities are safe.
+    logp = np.log(p)
+    lo, hi = -48., -float(logp.min()) + 1.
+    for _ in range(90):
+        mid = (lo + hi) / 2
+        q = np.clip(np.exp(np.minimum(logp + mid, 0.)), lower, upper)
+        if math.fsum(q) < 1.:
+            lo = mid
+        else:
+            hi = mid
+    return np.clip(np.exp(np.minimum(logp + hi, 0.)), lower, upper)
+
+
 def lower_bound_kl(student_event_probs, teacher_id_to_event, top_ids, top_probs,
-                   *, atol=1e-8):
+                   *, atol=1e-8, exact_topk_ranks=False):
     """Minimize KL(Q||P) over all completions of full-normalized cached mass.
 
     Each event gets its captured mass as a lower bound. Only events with an
-    omitted teacher ID can receive any of the remaining mass. We deliberately
-    do not use rank/order caps on individual omitted IDs, so the result is a
-    lower bound even when the particular witness violates those caps.
+    omitted teacher ID can receive any of the remaining mass. By default
+    rank caps are unknown: the witness need not be realizable at ID level.
+
+    exact_topk_ranks requires an unfiltered, exact full-normalized true top-K
+    row. Then each omitted ID is at most the smallest listed probability.
+    The resulting event caps are sufficient as well as necessary because
+    the partition assigns each head ID to exactly one event. Return the
+    sharp minimum, not the true KL unless the event masses are identified.
+    Do not use this flag for rounded or approximate cache rows.
     """
     p = np.asarray(student_event_probs, dtype=np.float64)
     if (p.ndim != 1 or not len(p) or not np.isfinite(p).all() or np.any(p <= 0)
@@ -48,20 +70,35 @@ def lower_bound_kl(student_event_probs, teacher_id_to_event, top_ids, top_probs,
             or not np.isfinite(probs).all() or np.any(probs < 0)):
         raise ValueError('invalid cached probability row')
     total = math.fsum(probs)
-    if total > 1 + atol:
+    # The certified path permits float64 arithmetic error, not tolerance
+    # for serialized cache rounding or a missing full-head residual.
+    roundoff = 8 * np.finfo(np.float64).eps
+    mass_atol = roundoff if exact_topk_ranks else atol
+    if total > 1 + mass_atol:
         raise ValueError('cached teacher mass exceeds one')
     if total > 1 or len(ids) == len(mapping):
-        if not math.isclose(total, 1, rel_tol=0, abs_tol=atol):
+        if not math.isclose(total, 1, rel_tol=0, abs_tol=mass_atol):
             raise ValueError('complete head does not sum to one')
         probs = probs / total
         total = 1.
     captured = np.bincount(mapping[ids], weights=probs, minlength=len(p))
     omitted = np.ones(len(mapping), dtype=bool)
     omitted[ids] = False
-    free = np.bincount(mapping[omitted], minlength=len(p)) > 0
+    omitted_counts = np.bincount(mapping[omitted], minlength=len(p))
+    free = omitted_counts > 0
     tail = 1 - total
+    upper = None
     q = captured.copy()
-    if tail:
+    if exact_topk_ranks:
+        capacity = omitted_counts * probs.min()
+        # A true top-K row can hide no more than this total mass. Only
+        # absorb floating arithmetic error, not cache rounding tolerances.
+        if tail > math.fsum(capacity) + roundoff:
+            raise ValueError('cached teacher tail cannot fit exact top-K rank caps')
+        upper = captured + np.minimum(capacity, tail)
+        if tail:
+            q = _bounded_waterfill(p, captured, upper)
+    elif tail:
         # KKT: Q_i=max(captured_i, scale*P_i) on the tail-reachable
         # events. Release events by increasing captured/P threshold.
         order = np.flatnonzero(free)
@@ -77,4 +114,4 @@ def lower_bound_kl(student_event_probs, teacher_id_to_event, top_ids, top_probs,
                 break
     nonzero = q > 0
     value = math.fsum(q[nonzero] * (np.log(q[nonzero]) - np.log(p[nonzero])))
-    return CensoredKL(max(value, 0.), q, captured, free, tail)
+    return CensoredKL(max(value, 0.), q, captured, free, tail, upper)

@@ -130,3 +130,34 @@ projected coverage is heuristic, not in tension with lower strict-start
 coverage. Label existing training as **conditional first-piece/projected
 sparse CE**, not exact or REST-preserving KD. Two aggregate payload-pin
 receipts sit beside `audit_lfm3_sft_cache.py`.
+
+## Exact top-K ranks can sharpen the lower bound
+
+When a score-time receipt certifies a **true full-head, unfiltered top-K**
+row with exact probabilities, each omitted ID has probability no
+greater than the smallest retained probability `tau` (ties allowed).
+For a certified disjoint full-head event map, let `m_i` be the number
+of omitted IDs in event i. Then the exact feasible event set is
+`a_i <= Q_i <= a_i + min(tail, m_i*tau)`, with `sum Q_i = 1`.
+The upper constraints are sufficient: independently split each
+event's assigned tail among its `m_i` omitted IDs, none exceeding
+`tau`. An infeasible total capacity rejects the claimed row. This
+does not identify the true distribution if multiple completions remain.
+
+The opt-in CPU reference minimizes `KL(Q || P)` over this box-constrained
+simplex with a single dual scale: `Q_i = clip(scale*P_i, lower_i, upper_i)`.
+A finite synthetic counterexample has a zero relaxed bound but a strictly
+positive rank-capped bound, because the event preferred by the student
+has only one omitted ID. An independent discrete enumeration matches
+the capped solution on a separate fixture. The reference preserves
+its original relaxed default.
+
+Do not enable the exact-rank option on current LFM3 or Nemotron
+caches: the former still lacks a certified same-context event map,
+and the retained log-probabilities are rounded; comparisons with
+uncertainty would need certified probability intervals. A future cache
+pilot should bind the full-head mask, normalization, rank boundary,
+probability precision and complete ID→event partition before counting
+how often the sharper lower bound is informative. This is a CPU
+identification test, not validation of the KD objective, corpus
+quality, or a teacher promotion. Plain CE remains the control.
