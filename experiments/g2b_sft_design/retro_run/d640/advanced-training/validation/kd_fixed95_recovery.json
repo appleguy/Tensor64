@@ -1,0 +1,16 @@
+{
+  "files": {
+    "/srv/wNVM/AI_Agent_Runtime/t64-d640-eval-code/experiments/g2b_evaluation_v1/gate_panel.jsonl": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53",
+    "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run/eval_gpu2/sets/fixed95.jsonl": "1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13",
+    "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/answers_fixed95/ANSWERS_READABLE.md": "460f74d362c805dcd2ae0a331604eaf8e8da992bbf6fd344c7062f3eb063bada",
+    "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/answers_fixed95/answers.jsonl": "e46373ff2aa7665c2cb22a086fabcaba9a37127f4e9b40c72aaf36a2bfc3a02b",
+    "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/answers_fixed95/summary.json": "e41844a6010d96f02390ecbeed07e09fcbe92a76349660ea9c43bd8b9b516e78"
+  },
+  "items": 95,
+  "scope": "completed saved generation; no correctness or parity claim",
+  "stop_counts": {
+    "cap": 91,
+    "eos": 4,
+    "eot": 0
+  }
+}
