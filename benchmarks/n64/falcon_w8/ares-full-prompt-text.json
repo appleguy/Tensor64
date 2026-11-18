@@ -1,0 +1,15 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "checked_pieces": 32,
+  "emitted_bytes": 156,
+  "emitted_utf8_sha256": "5e81d06bf4795d0e60b7143e1000e1db71ce66df4a9e52af05d63bd3b146d3b2",
+  "guest_buffer_bytes": 156,
+  "guest_buffer_changed": false,
+  "reconstructed_guest_buffer_sha256": "5e81d06bf4795d0e60b7143e1000e1db71ce66df4a9e52af05d63bd3b146d3b2",
+  "scope": "retained TestFS logged pieces and reconstructed guest string; not pixels, runtime encoding, raw SD or silicon",
+  "sha256": {
+    "candidate.z64": "d067a1a6b5b3fa4f0a955e92b934d464780a3e8c1dcac21bdbdec3434fe1253b",
+    "capture.sram": "b2629b5c9d67438a8156a58621b5faa717ee6551ac9cdb5bbb2c77f05800ad72",
+    "expected_32.txt": "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672"
+  }
+}

@@ -47,6 +47,20 @@ For read-only re-verification use that receipt's independent ROM, SRAM and
 native oracle pins with `--context 64 --max-prompt 19 --prompt-index 1
 --prompt-tokens 14`. The bounded run is terminal; do not rerun lane 957.
 
+The separate [text-byte receipt](ares-full-prompt-text.json) reuses those
+pins, reads the bank through the actual ROM's DragonFS lookup, checks the
+14 bank prompt IDs and label, and verifies all 32 logged hex pieces
+against the bank's token table. They combine to 156 UTF-8 bytes; none
+changes under the guest's ASCII substitution or length cap for this
+fixture. This reconstructs the expected guest text buffer; it does not
+observe rendering, measure general text quality, or test runtime encoding.
+
+```sh
+p=/Volumes/NVM/Tensor64-Private/results/falcon-w8/fullprompt-candidate-20261118
+python3 -m scripts.audit_falcon_w8_text "$p/ares-headless-01" \
+  benchmarks/n64/falcon_w8/ares-full-prompt-parity.json
+```
+
 ### Accepted cap-1 receipt
 
 The original run files (including the independent native build and verifier
