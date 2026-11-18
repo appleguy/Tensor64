@@ -1,6 +1,7 @@
 import pytest
 
 from codesign.tick_e2e.b7bk820 import replay_aligned_pair as a
+from codesign.tick_e2e.b7bk820 import screen_aligned_steady as s
 from codesign.tick_e2e.compare_pi_timeline import replay_phases
 
 
@@ -43,3 +44,21 @@ def test_alignment_refuses_unmatched_captures(alter, result):
 def test_physical_profile_refuses_extrapolation(kv):
     with pytest.raises(ValueError, match="KV counts"):
         replay_phases(False, kv)
+
+
+def test_steady_screen_uses_the_whole_corrected_axis_excluding_startup(monkeypatch):
+    monkeypatch.setattr(s, "load_runs", lambda _: (list(synthetic_runs()), {"a": "pin"}))
+    calls = []
+
+    def model(kv, profile):
+        calls.append((kv, profile))
+        return 770 if kv == 191 and profile == "upper" else 750
+
+    monkeypatch.setattr(s, "existing_model", model)
+    out = s.screen(None)
+    assert calls == [(kv, p) for p in ("lower", "upper") for kv in range(129, 256)]
+    assert out["excluded_startup_index"] == 0
+    assert out["profiles"]["lower"]["all_steady"]["overruns_gt_2pct"] == 0
+    assert out["profiles"]["upper"]["middle"]["overruns_gt_2pct"] == 1
+    assert out["profiles"]["upper"]["middle"]["worst_index"] == 63
+    assert out["profiles"]["upper"]["late"]["overruns_gt_2pct"] == 0

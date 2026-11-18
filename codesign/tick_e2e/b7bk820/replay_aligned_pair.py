@@ -51,7 +51,7 @@ def audit_run(result, inputs):
     return rows
 
 
-def align(runs):
+def align(runs, indices=(0, TRACE_INDEX, COUNT - 1)):
     if len(runs) != 4:
         raise ValueError("expected 4 ABBA runs")
     tapes = [audit_run(*r) for r in runs]
@@ -66,17 +66,18 @@ def align(runs):
     if any(x != normalized[0] for x in normalized[1:]):
         raise ValueError("ABBA emitted IDs/CRCs do not agree")
     out = []
-    for idx in (0, TRACE_INDEX, COUNT - 1):
+    for idx in indices:
+        position = token_position(idx)
         plain, stamped = [
             mean(int(tapes[k][idx]["total_ticks"]) for k in arm) * 1000 / HZ
             for arm in ((0, 3), (1, 2))
         ]
-        out.append({**token_position(idx), "plain_ms": plain, "trace_arm_ms": stamped,
+        out.append({**position, "plain_ms": plain, "trace_arm_ms": stamped,
                     "trace_arm_delta_pct": 100 * (stamped - plain) / plain})
     return out
 
 
-def report(root):
+def load_runs(root):
     runs, hashes = [], {}
     for arm in ("raw-1-p", "raw-2-c", "raw-3-c", "raw-4-p"):
         pair = []
@@ -85,14 +86,22 @@ def report(root):
             pair.append(record)
             hashes[f"{arm}/{name}"] = digest
         runs.append(pair)
+    return runs, hashes
+
+
+def existing_model(kv, profile):
+    _, state = replay_phases(False, kv, poll_mode="both", observed_pi_busy_ms=715.77,
+                             group_profile=profile, cpu_events=True, cpu_op_stamps=True)
+    return state["cadence_ms"]
+
+
+def report(root):
+    runs, hashes = load_runs(root)
     rows = align(runs)
     target = next(row for row in rows if row["index"] == TRACE_INDEX)
     predictions = {}
     for profile in ("lower", "upper"):
-        _, state = replay_phases(False, target["kv_count"], poll_mode="both",
-                                 observed_pi_busy_ms=715.77, group_profile=profile,
-                                 cpu_events=True, cpu_op_stamps=True)
-        modeled = state["cadence_ms"]
+        modeled = existing_model(target["kv_count"], profile)
         residual = target["plain_ms"] - modeled
         predictions[profile] = {"modeled_ms": modeled, "residual_ms": residual,
                                 "residual_pct": 100 * residual / target["plain_ms"]}
