@@ -405,6 +405,9 @@ def build(base, d: dict, hs: dict, cache: Path, calib_ids=None):
         info['headroom_hist'] = {}
         for r in mods:
             info['headroom_hist'][str(r.headroom)] = info['headroom_hist'].get(str(r.headroom), 0) + 1
+    if c is not None:
+        mod_ids = {id(r) for r in mods}
+        info['headroom_by_module'] = {n: r.headroom for n, r in model.named_modules() if id(r) in mod_ids}
     model._rsp_mods = mods
     if SSM['fmt'] != 'fp32':
         _wrap_mamba_states(model)
@@ -468,17 +471,22 @@ def evaluate(model, tok, items, prompts, ref=None, ctx=64, full_context=False):
         lp = torch.log_softmax(lg, -1)
         nats = -lp[torch.arange(len(a)), torch.tensor(a)].sum().item()
         r = {'id': it['id'], 'src': it['src'], 'n': len(a), 'nats': nats,
+             'answer_bytes': len(it['answer'].encode('utf8')),
              'bpb': nats / math.log(2) / len(it['answer'].encode('utf8'))}
         if ref is not None:
             rl = ref['lp'][i]
             kl = (rl.exp() * (rl - lp)).sum(-1)
             r['kl'] = kl.mean().item()
-            kl_s += kl.sum().item()
-            ag_s += (rl.argmax(-1) == lp.argmax(-1)).sum().item()
+            r['kl_sum'] = kl.sum().item()
+            r['top1_correct'] = (rl.argmax(-1) == lp.argmax(-1)).sum().item()
+            kl_s += r['kl_sum']
+            ag_s += r['top1_correct']
             ntok += len(a)
         else:
             lps.append(lp)
         rows.append(r)
+        if (i + 1) % 10 == 0:
+            print(f'teacher-forced {i + 1}/{len(items)}', flush=True)
     gens, item_gens = [], []
     stops = stops_of(tok)
     for i, it in enumerate(items):
@@ -497,6 +505,11 @@ def evaluate(model, tok, items, prompts, ref=None, ctx=64, full_context=False):
             g['pc_study_fp32_identical'] = out == pr['pc_fp32_gen']
         gens.append(g)
     return rows, lps, gens, (ntok, kl_s, ag_s), item_gens
+
+
+def write_item_metrics(out: Path, name: str, rows: list[dict]) -> None:
+    """Persist the evaluated rows; cached reference runs do not invent missing rows."""
+    (out / f'{name}.items.metrics.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows))
 
 
 def summarize(rows, gens, acc, ref_run, item_gens=None):
@@ -585,6 +598,7 @@ def main():
         ref = {'lp': lps, 'gen': [g['gen_ids'] for g in gens],
                'item_gen': [g['gen_ids'] for g in item_gens], 'summary': summarize(rows, gens, acc, True)}
         torch.save(ref, reff)
+        write_item_metrics(a.out, 'fp32', rows)
         (a.out / 'fp32.gens.jsonl').write_text(''.join(json.dumps(g) + '\n' for g in gens))
         (a.out / 'fp32.items.gens.jsonl').write_text(''.join(json.dumps(g) + '\n' for g in item_gens))
         print('fp32', ref['summary'], flush=True)
@@ -608,6 +622,7 @@ def main():
         s.update(spec=d, info=info, ssm=dict(SSM), conv=dict(CONV), sat_partials=sat, partials=tot, sat_frac=sat / tot if tot else 0.0,
                  tick=tick_for(d), build_s=round(t1 - t0), eval_s=round(time.time() - t1))
         summ[d['name']] = s
+        write_item_metrics(a.out, d['name'], rows)
         (a.out / f"{d['name']}.gens.jsonl").write_text(''.join(json.dumps(g) + '\n' for g in gens))
         (a.out / f"{d['name']}.items.gens.jsonl").write_text(''.join(json.dumps(g) + '\n' for g in item_gens))
         sfile.write_text(json.dumps(summ, indent=1))
