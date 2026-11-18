@@ -156,3 +156,20 @@ result, nor a packed-C parity or correctness assessment. No
 regeneration or threshold tuning on fixed95; keep this checkpoint
 unpromoted. Audit prebound training records for complete final answers
 and terminal EOS labels before another training proposal.
+
+### Matched final50k-start seed1997: Nemotron KD stays parked
+
+23d completed both frozen panels from item06's retained checkpoint.
+The [paired score receipt](advanced-training/validation/paired_nemotron_kd_ce_s1997.json)
+compares it with the LR-matched item22 CE checkpoint, not with the
+lower-LR CE or the extra-epoch comparison. Δ = KD minus CE:
+
+| Panel | Answer NLL delta, nats/token [95% interval] | Reference EOS delta, nats [95% interval] |
+|---|---:|---:|
+| panel391 | +0.020 [+0.005, +0.034] | +0.353 [+0.301, +0.410] |
+| heldout200 | +0.039 [−0.021, +0.097] | +0.370 [+0.278, +0.463] |
+
+No measured gain justifies Nemotron KD at the tested weight. CE stays
+the default. These are paired item intervals for one training seed
+and teacher-forced references, not generated stop rates or evidence
+against all forms of KD. No new KD runs needed for this decision.

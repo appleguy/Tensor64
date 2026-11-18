@@ -1,0 +1,97 @@
+{
+  "bootstrap": {
+    "confidence": 0.95,
+    "reps": 2000,
+    "seed": 0
+  },
+  "panels": {
+    "heldout200": {
+      "answer_nats_per_token_delta": {
+        "hi": 0.09654473502380269,
+        "lo": -0.020602791856519143,
+        "mean": 0.039182961777224114
+      },
+      "candidate": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 58836,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/eval_gpu2/lead_23d_20261118/score_heldout200/heldout_rows.jsonl",
+            "sha256": "a5b64e5ed3753c9ab4ed0dc7f765b12eeef104df2804b0e9c2d42c053ae88275"
+          },
+          "summary": {
+            "bytes": 2098,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/eval_gpu2/lead_23d_20261118/score_heldout200/summary.json",
+            "sha256": "496da22df73a8ad9005655969a280954df8de8b6ed8118eaaf06662575629a53"
+          }
+        }
+      },
+      "items": 200,
+      "reference": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 58970,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_heldout200/heldout_rows.jsonl",
+            "sha256": "52ddc4c38014e3789de1b73674019764e6c7a063e8e523bf4c928e79665e04f0"
+          },
+          "summary": {
+            "bytes": 2108,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_heldout200/summary.json",
+            "sha256": "9f1f05f19533511212888128730cf66cce76ed93c9f9a99e07abdd98cb86a18e"
+          }
+        }
+      },
+      "reference_eos_nats_delta": {
+        "hi": 0.4632223265664652,
+        "lo": 0.2784174278425053,
+        "mean": 0.3701818922488019
+      }
+    },
+    "panel391": {
+      "answer_nats_per_token_delta": {
+        "hi": 0.034309023568267843,
+        "lo": 0.004723570054626992,
+        "mean": 0.019864383053529847
+      },
+      "candidate": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 117358,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/eval_gpu2/lead_23d_20261118/score_panel391/heldout_rows.jsonl",
+            "sha256": "0bd31caa02b0c0cd07c44eb57f0c399b1e9b0a7dadf545f58ef121ccd2c7c453"
+          },
+          "summary": {
+            "bytes": 2125,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997/eval_gpu2/lead_23d_20261118/score_panel391/summary.json",
+            "sha256": "e64fab972ca5f6b88cda8f82112ecd66d18d499364031599d397a8162debad18"
+          }
+        }
+      },
+      "items": 391,
+      "reference": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 117599,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_panel391/heldout_rows.jsonl",
+            "sha256": "af12d56f85fff6277495cd4a61d936a16ee53e44d0732db53c606fbfe678fc8c"
+          },
+          "summary": {
+            "bytes": 2136,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_panel391/summary.json",
+            "sha256": "c6f0a0fc9e96b7fb7041a9ac67924dd0cc2e93bdc739d37f7ba7d176030f6b6c"
+          }
+        }
+      },
+      "reference_eos_nats_delta": {
+        "hi": 0.4097609349855167,
+        "lo": 0.3006527938158311,
+        "mean": 0.353285917005909
+      }
+    }
+  },
+  "scope": "one checkpoint pair; item resampling, not seed confidence",
+  "sign": "candidate minus reference; positive is worse"
+}
