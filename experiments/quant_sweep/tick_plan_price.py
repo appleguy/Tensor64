@@ -2,18 +2,22 @@
 """Tick ms/token for Monad format plans (per-matrix weight formats + KV format), context 64 (b-5fbif.8).
 
 Mirrors codesign/event_sim/quant_decode_cost.kernel_breakdown/token_row (b-nw4x0) but per matrix, so a mixed-precision
-plan can be priced. Constants are frozen copies of that module and of checkpoint_tick.predict(Monad, ctx); when the
+plan can be priced. Other constants are frozen copies of that module and of checkpoint_tick.predict(Monad, ctx); when the
 codesign package imports (t64-event-sim venv) test_tick_plan_price.py checks they still reproduce token_row exactly.
-Labels: PI = FLOOR at MEASURED-PHYS 2.4078 ticks/B; SP DMA = MEASURED-PHYS 65.6 MB/s x 1.0427; RSP cycles/MAC per
+Labels: PI = FLOOR at MEASURED-PHYS 2.4078 ticks/B; SP DMA = MEASURED-PHYS 365.53 MB/s with PI contention; RSP cycles/MAC per
 format below (only w4_g64 0.518 is MEASURED-PHYS; the rest EXTRAPOLATED/ANALYTIC/ASSUMED as labelled);
 attention = SIM-TICK (Falcon-calibrated, extrapolated to Monad), KV bytes scale only attention_reduce; KV dequant unpriced.
 """
 from __future__ import annotations
 
 import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from codesign.event_sim.quant_decode_cost import SP_DMA_BYTES_PER_S, SP_DMA_PI_SLOWDOWN
 
 PI_TICKS_PER_BYTE, TICKS_PER_MS = 2.4078, 46875.0
-SP_DMA_BYTES_PER_S, SP_DMA_PI_SLOWDOWN = 65.6e6, 1.0427
 RSP_MHZ = 62.5
 ANCHOR = RSP_MHZ / 120.662  # 0.518 cyc/MAC MEASURED-PHYS ScaledGemv_Batch (INT4, 64-input groups)
 T_DOT, T_LOAD_VEC, T_REDUCE, T_EPI64, T_RESIDUAL = 0.125, 0.125, 0.0234, 0.0547, 0.084

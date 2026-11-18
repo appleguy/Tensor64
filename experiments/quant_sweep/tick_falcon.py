@@ -2,7 +2,7 @@
 """Tick ms/token for Falcon-H1-Tiny-90M weight-format plans at context 64 (b-5fbif.11, SIM-TICK).
 
 Per-matrix pricing, same byte/cycle model as tick_plan_price.py (b-5fbif.8) — PI FLOOR at the
-MEASURED-PHYS 2.4078 ticks/B, SP DMA at 65.6 MB/s x 1.0427, RSP cycles/MAC per format (only
+MEASURED-PHYS 2.4078 ticks/B, SP DMA at 365.53 MB/s with PI contention, RSP cycles/MAC per format (only
 w4_g64 0.518 is MEASURED-PHYS; the rest carry their own label). Fixed per-token Falcon events are
 frozen copies of codesign/event_sim/checkpoint_tick.predict(falcon, 64) for the pinned geometry
 (24 layers, d 512, 8/2 heads x 64, FFN 768, Mamba2 d_ssm 768/d_state 64/n_heads 24,
@@ -11,7 +11,9 @@ in_proj 1688x512, out_proj 512x768, vocab 32768 tied):
   Mamba2 prep/scan/gate 332.19 ms (MEASURED-PHYS aggregate)
   attention rope/dots/softmax/other 5.55 + 179.91 + 34.76 + 335.87 ms (SIM-TICK)
   attention reduce at fp16 KV 207.90 ms; it scales with KV bytes per element
-  MLP/norm/other residual 741.09 ms (SIM-TICK), vocab head 842.13 ms (MEASURED-PHYS)
+The checkpoint MLP/norm/other residual and vocab-head counter mix matrix work with
+unisolated non-matrix work and are excluded, not additive to priced matrices. Norm,
+residual and head-selection overhead remains unpriced, so this is a partial estimate.
 
 Weights overlap (max of PI, SP DMA, RSP) and attention is added, as in tick_plan_price; the
 conservative serial sum (PI + decode + fixed) is reported as token_ms_serial.
@@ -39,7 +41,7 @@ MATS = [('q_proj', 512, 512), ('k_proj', 128, 512), ('v_proj', 128, 512), ('o_pr
         ('gate_proj', 768, 512), ('up_proj', 768, 512), ('down_proj', 512, 768)]
 HEAD = ('lm_head', 32768, 512)
 
-FIXED_MS = {'mamba': 332.19, 'residual_mlp_norm': 741.09, 'head': 842.13}
+FIXED_MS = {'mamba': 332.19}  # MEASURED-PHYS non-matrix prep/scan/gate
 ATTN = {'rope': 5.55, 'dots': 179.91, 'softmax': 34.76, 'other': 335.87, 'reduce_fp16': 207.90}
 # ANALYTIC lower bound: one 8-lane instruction per eight butterfly outputs;
 # excludes normalization, shuffles, loads and stores. Blocks match RSPHad._had_bs.
@@ -108,7 +110,7 @@ def plan_cost(plan: dict, head: str = 'w8_lpv_row', kv: str = 'fp16', ctx: int =
     for k in tot:
         tot[k] += c[k] or 0.0
     attn = attention_ms(kv, ctx)
-    fixed = FIXED_MS['mamba'] + FIXED_MS['residual_mlp_norm'] + FIXED_MS['head']
+    fixed = sum(FIXED_MS.values())
     if unpriced:
         # no RSP decode price: the decoded (2-byte Q15) stream must reach DMEM, so SP DMA is a lower bound
         sp = tot['sp_ms']

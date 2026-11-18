@@ -1,6 +1,21 @@
 #!/usr/bin/env python3
 """Focused analytical timing regression; no hardware timing claim."""
 import tick_falcon as T
+from codesign.event_sim import quant_decode_cost as Q
+
+
+def test_each_matrix_and_tied_head_priced_once():
+    assert T.SP_DMA_BYTES_PER_S == Q.SP_DMA_BYTES_PER_S
+    assert T.SP_DMA_PI_SLOWDOWN == Q.SP_DMA_PI_SLOWDOWN
+    assert set(T.FIXED_MS) == {'mamba'}
+    for fmt in ('w4_g32', 'w8_g32'):
+        result = T.plan_cost({'default': fmt})
+        body = sum(T.mat_cost(fmt, out, inp)['bytes'] for _, out, inp in T.MATS) * T.LAYERS
+        head = T.mat_cost('w8_lpv_row', T.HEAD[1], T.HEAD[2])['bytes']
+        assert result['bytes'] == body + head
+        assert abs(result['pi_ms'] - (body + head) * T.PI_TICKS_PER_BYTE / T.TICKS_PER_MS) < 0.01
+        expected = result['weights_ms_overlap'] + result['attention_ms'] + T.FIXED_MS['mamba']
+        assert abs(result['token_ms'] - expected) < 0.02
 
 
 def test_hadamard_rotation_priced_per_matrix_input():
@@ -15,5 +30,7 @@ def test_hadamard_rotation_priced_per_matrix_input():
 
 
 if __name__ == '__main__':
+    test_each_matrix_and_tied_head_priced_once()
+    print('ok test_each_matrix_and_tied_head_priced_once')
     test_hadamard_rotation_priced_per_matrix_input()
     print('ok test_hadamard_rotation_priced_per_matrix_input')

@@ -2,7 +2,7 @@
 
 Console model: Falcon-H1-Tiny-90M-Instruct (owner choice, 2026-11-17, from the PC study; tensor64-lead transcript f3ae33ac).
 
-Weight format: not chosen yet. The candidates and the work that decides between them are listed below.
+Weight format: W8 g32 GPTQ body, tied W8 row head (b-5fbif.11, 2026-11-18_falcon_n64_quant_analysis.md); needs SD streaming at 96.0 MB; 6,025.63 ms/token SIM-TICK.
 
 ## Why Falcon
 
@@ -21,11 +21,11 @@ What Falcon gives up against Monad:
 |---|---:|---:|
 | 4-bit GPTQ g32 KL vs bf16 (quant sweep) | 0.145 | 0.407 |
 | 8-bit g32 KL | 0.0011 | 0.0022 |
-| Tick W4 g32, ms/token at 64 context | 3486 | 3725 |
+| Tick W4 g32, ms/token at 64 context | 3486 | 4,119.43 (W8 row head) |
 | License | Apache-2.0 | Falcon-LLM License |
 | Open pretraining data for QAT | yes (SYNTH) | no |
 
-The Tick prices come from `codesign/event_sim/results/tick_quant_format_per_token_v1.md`. Their attention component is extrapolated, not captured on the console.
+Monad Tick price: `codesign/event_sim/results/tick_quant_format_per_token_v1.md`. Falcon price: `2026-11-18_falcon_n64_quant_analysis.md`, reconciled W4 g32 body / tied W8 head; the old 3725 used an all-W4 head and different row metadata. SIM-TICK partial estimates: attention is extrapolated, matrix overlap assumed, and Falcon norms, residuals, head selection and any SD streaming latency remain unpriced; not console timings.
 
 ## Capacity bound on the format
 
@@ -57,4 +57,4 @@ The low-bit research synthesis (`2026-11-17_low_bit_quant_small_lms.md`, 85e968b
 4. Falcon's Mamba layers: the numerics of the state and conv paths on the RSP, and their Tick cost (332 ms/token at W4 g32).
 5. Console microbenchmarks for the chosen format, run by the T64 Console lane.
 
-The weight format line goes here when items 1 to 3 land.
+The chosen format is above; the remaining numerical and console validation stays open.
