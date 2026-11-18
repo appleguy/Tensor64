@@ -1,5 +1,6 @@
 """Differential-test cart BPE against the tokenizers library."""
 import ctypes as c
+import hashlib
 import json
 import os
 import random
@@ -8,15 +9,53 @@ import subprocess
 import tempfile
 from pathlib import Path
 from tokenizers import Tokenizer
+from benchmarks.n64.generate_tokenizer_asset import bytelevel_decoder
 from benchmarks.n64.g3_champ16k_runtime_v1.visitor_cart_layout import build
 from benchmarks.n64.g3_champ16k_runtime_v1.test_visitor_cart_reader import Cart, READ, ROOT, HERE
 
 
+def audit_tables(dll, cart, doc):
+    """Read every stored table entry via the same C reader as the encoder."""
+    u32p = c.POINTER(c.c_uint32)
+    dll.visitor_cart_byte_id.argtypes = [c.POINTER(Cart), c.c_uint8, u32p]
+    dll.visitor_cart_special_id.argtypes = [c.POINTER(Cart), c.c_uint32, u32p]
+    dll.visitor_cart_pair.argtypes = [c.POINTER(Cart), c.c_uint32, c.c_uint32, u32p, u32p]
+    model = doc['model']
+    vocab = model['vocab']
+    specials = {row['content'] for row in doc['added_tokens']}
+    decoder = bytelevel_decoder()
+    value, rank = c.c_uint32(), c.c_uint32()
+    piece, length = c.create_string_buffer(4096), c.c_size_t()
+    for token, token_id in vocab.items():
+        expected = token.encode() if token in specials else bytes(decoder[x] for x in token)
+        assert dll.visitor_cart_piece(c.byref(cart), token_id, piece, len(piece), c.byref(length)) == 1
+        assert piece.raw[:length.value] == expected, token_id
+    for char, byte in decoder.items():
+        assert dll.visitor_cart_byte_id(c.byref(cart), byte, c.byref(value)) == 1
+        assert value.value == vocab[char], byte
+    for index, row in enumerate(doc['added_tokens']):
+        assert dll.visitor_cart_special_id(c.byref(cart), index, c.byref(value)) == 1
+        assert value.value == row['id'], index
+    for index, merge in enumerate(model['merges']):
+        a, b = merge.split(' ') if isinstance(merge, str) else merge
+        assert dll.visitor_cart_pair(c.byref(cart), vocab[a], vocab[b], c.byref(value), c.byref(rank)) == 1
+        assert (value.value, rank.value) == (vocab[a + b], index), index
+    print(f'visitor cart table PASS: {len(vocab)} pieces, 256 byte IDs, '
+          f'{len(specials)} special IDs, {len(model["merges"])} merge IDs/ranks')
+
+
 def main():
     path = Path(os.environ.get('T64_TEST_TOKENIZER', ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json'))
-    doc = json.loads(path.read_text())
+    raw = path.read_bytes()
+    tokenizer_sha = hashlib.sha256(raw).hexdigest()
+    expected_sha = os.environ.get('T64_TEST_TOKENIZER_SHA256')
+    if expected_sha is not None and tokenizer_sha != expected_sha:
+        raise ValueError(f'tokenizer SHA-256 mismatch: {tokenizer_sha}')
+    doc = json.loads(raw)
     blob = build(doc)
-    tokenizer = Tokenizer.from_file(str(path))
+    assert blob == build(doc)
+    print(f'tokenizer sha256={tokenizer_sha}; cart bytes={len(blob)} sha256={hashlib.sha256(blob).hexdigest()}')
+    tokenizer = Tokenizer.from_str(raw.decode())
     with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as tmp:
         lib = str(Path(tmp) / 'encoder.dylib')
         subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
@@ -37,6 +76,7 @@ def main():
             return 1
         cart = Cart()
         assert dll.visitor_cart_init(c.byref(cart), read, None, len(blob))
+        audit_tables(dll, cart, doc)
         lines = Path('/Volumes/NVM/Tensor64-Private/working/tokenizer_control_v1/ce-kept-v2/kept.jsonl')
         questions = [json.loads(line)['messages'][0]['content'] for line in lines.open()]
         rng = random.Random(123)

@@ -90,3 +90,31 @@ Time: phase start->end 2,638,846,460 ticks = 28.15 s (same 93.75 MHz assumption 
 CORRECTION 2 (supersedes the ms/token figures above, including the first correction): the console tick is CP0 Count at 46,875,000 Hz, and the 32-bit phase counter wraps during the run (X5P pass-64 ticks restart at 70M), so phase end minus start is invalid. The authoritative figure is the 128 per-token receipts (T64BENCH,G3_SUSTAINED_TOKEN in run1_out/raw-1/telemetry.txt):
 Real-weights D640 8K: **1154.3 ms/generated token** (mean of 128): model stages 148.6, Engram 7.8, SD job 7.3, SD PI wait 0, other (chain PI waits, uninstrumented) 990.6.
 Pass 9 synthetic bank (same receipts method): 1152.5 ms/token (other 989.5), so real vs synthetic is +0.15%, i.e. weights do not change speed. The earlier 190.6 / 235 / 285 ms/token for passes 7-9 came from the wrapped phase delta at 93.75 MHz and are wrong; the 16K D512 trained ROM was 928.6 (TRAINED_ROM_GAP.md), so D640 E10 8K split ring is ~+226 ms/token slower than that ROM, not faster. Target 750 ms needs about -404 ms/token, nearly all in the ~990 ms chain/PI "other" bucket (PI bytes ~14.8 MB/token, ~43% PI wait per X5P). b-ecz.3 attributes that bucket.
+
+## Frozen trained 8K tokenizer: host cart parity (2026-11-18)
+
+The tokenizer named in b-ecz.4 is ByteLevel BPE with regex splitting, not the
+teacher-matched LFM3 8K tokenizer. Its exact tokenizer SHA-256 is
+`27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`.
+Two deterministic `T64TOKC1` builds yielded 374,824 bytes, SHA-256
+`3e8cefea2dfbf065663c07751f72571a600b419153be2947b078bcf95e20b635`.
+
+- The unmodified C cart reader checked all 8,192 piece byte strings, 256
+  byte-to-ID mappings, nine control IDs, and 7,927 merge result IDs and ranks.
+- The existing ByteLevel C encoder matched Hugging Face `tokenizers` 0.23.3
+  exactly for 2,407 accepted controller-ASCII samples, including every ordered
+  pair of control strings. All accepted samples decoded back to identical bytes.
+  129 out-of-domain samples were skipped; this does **not** establish Unicode
+  encoder parity. The incumbent 16K regression fixture passed separately.
+- The asset fits the inherited 756,776-byte visitor fixture cart slot with
+  381,952 bytes to spare (`PASS_LEDGER_V2_LIMITED`). This is cart space, not
+  measured RDRAM savings. It is not a trained ROM link or certification.
+
+Reproduce from the repository root with the frozen tokenizer and the sealed
+controller panel mounted. Point `T64_TEST_TOKENIZER` at the frozen JSON and
+`T64_TEST_TOKENIZER_SHA256` at the hash above, then run
+`python -m benchmarks.n64.g3_champ16k_runtime_v1.test_visitor_cart_encode`.
+The hash guard rejects a mismatched tokenizer before building. Next: bind the
+exact asset and control map into a trained D640 host-only link, and recheck its
+map and guard/stack accounting before taking any physical measurement. The
+trained 16K fallback remains unqualified.
