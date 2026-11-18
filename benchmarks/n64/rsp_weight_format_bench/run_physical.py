@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 from pathlib import Path
 import select
 import subprocess
@@ -18,11 +19,19 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ROM = HERE / "rsp_weight_format_bench.z64"
 EXPECTED = {"BEGIN": 1, "KERNEL": 15, "TILE": 30, "DMA": 15, "PI": 15,
-            "DEQUANT": 1, "HANDOFF": 32, "MPEGTIME": 1, "MPEGIN": 3, "MPEG": 6, "END": 1}
+            "DEQUANT": 1, "HANDOFF": 32, "TILEOVERLAP": 12,
+            "MPEGTIME": 1, "MPEGIN": 3, "MPEG": 6, "END": 1}
+# Four older W4 unpack/MAC kernels are knowingly inexact; their errors are
+# evidence, never evidence of success. All new tile-overlap rows MUST be exact.
+KNOWN_INEXACT = {"w4_serial", "w4_grouped", "w4_swpipe", "w4_dualfill"}
+TILE_CASES = {(mode, d, reps) for mode in ("serial", "burst", "striped")
+              for d in (256, 512) for reps in (1, 16)}
 
 
 def capture_lines(child, sink, seconds):
     counts = {k: 0 for k in EXPECTED}
+    legacy_failures = set()
+    tile_cases = set()
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         ready, _, _ = select.select([child.stdout.fileno()], [], [], 0.25)
@@ -39,17 +48,45 @@ def capture_lines(child, sink, seconds):
         sink.flush()
         if "T64BENCH,TIMEOUT," in line or "T64BENCH,CRASH," in line:
             raise RuntimeError("guest crash/timeout; raw capture retained")
+        if "T64BENCH,KERNEL," in line:
+            name = re.search(r"(?:^|,)variant=(\w+)", line)
+            failed = re.search(r"(?:^|,)errors=(\d+)", line)
+            if not name or not failed:
+                raise RuntimeError("malformed kernel correctness row")
+            if int(failed[1]):
+                if name[1] not in KNOWN_INEXACT or int(failed[1]) != 1:
+                    raise RuntimeError("unexpected kernel error: " + name[1])
+                legacy_failures.add(name[1])
+        if any("T64BENCH," + marker + "," in line
+               for marker in ("PI", "DEQUANT", "TILEOVERLAP")):
+            err = re.search(r"(?:^|,)errors=(\d+)", line)
+            if err and int(err[1]):
+                raise RuntimeError("unexpected transfer/dequant/tile error")
+            if "T64BENCH,TILEOVERLAP," in line:
+                maxerr = re.search(r"(?:^|,)max_err=([0-9]+(?:\.[0-9]+)?)", line)
+                case = re.search(r"(?:^|,)mode=(serial|burst|striped),d=(256|512),"
+                                 r"rows=8,context=64,slabs_per_tile=(2|4),rsp_reps=(16|1)(?:,|$)", line)
+                if not err or not maxerr or float(maxerr[1]) != 0.0 or not case:
+                    raise RuntimeError("whole-tile accuracy/shape missing or nonzero")
+                key = (case[1], int(case[2]), int(case[4]))
+                if key in tile_cases or key not in TILE_CASES or int(case[3]) != int(case[2]) // 128:
+                    raise RuntimeError("duplicate or inconsistent whole-tile timing case")
+                tile_cases.add(key)
         for marker in EXPECTED:
             if "T64BENCH," + marker + "," in line:
                 counts[marker] += 1
                 break
         if "T64BENCH,END," in line:
-            if "errors=0,pass=1" not in line:
-                raise RuntimeError("guest correctness failure; raw capture retained")
+            totals = re.search(r"(?:^|,)errors=(\d+),pass=(\d+)", line)
+            if (not totals or int(totals[1]) != len(legacy_failures)
+                    or int(totals[2]) != int(not legacy_failures)):
+                raise RuntimeError("unexpected END error total; raw capture retained")
             break
     missing = {k: (want, counts[k]) for k, want in EXPECTED.items() if counts[k] != want}
     if missing:
         raise RuntimeError(f"missing/extra T64BENCH markers {missing}; raw capture retained")
+    if tile_cases != TILE_CASES:
+        raise RuntimeError(f"missing tile cases: {sorted(TILE_CASES - tile_cases)}")
     return counts
 
 

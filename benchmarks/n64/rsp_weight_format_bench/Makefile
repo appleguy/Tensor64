@@ -23,9 +23,14 @@ CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 HOST_CC ?= cc
 .PHONY: all clean generate test
-test: all
+test: all $(BUILD_DIR)/test_tile_overlap_host
 	python3 predict_pipe.py --check > /dev/null
 	python3 test_lowbit.py
+	python3 test_capture.py
+	$(BUILD_DIR)/test_tile_overlap_host
+$(BUILD_DIR)/test_tile_overlap_host: test_tile_overlap.c tile_overlap_math.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I. test_tile_overlap.c -o $@
 all: rsp_weight_format_bench.z64
 	printf 'NZL' | dd of=rsp_weight_format_bench.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 generate: $(addsuffix .S,$(UCODES))
@@ -38,7 +43,7 @@ $(BUILD_DIR)/fsroot/weights.bin: gen_pi_fixture.py
 	@mkdir -p $(dir $@)
 	python3 gen_pi_fixture.py $@
 $(BUILD_DIR)/rsp_weight_format_bench.elf: $(OBJS)
-$(BUILD_DIR)/main.o: main.c
+$(BUILD_DIR)/main.o: main.c tile_overlap_math.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h

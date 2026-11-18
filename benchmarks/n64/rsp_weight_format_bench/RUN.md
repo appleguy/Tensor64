@@ -1,9 +1,10 @@
 # RUN: rsp_weight_format_bench (b-5fbif.6 low-bit formats + MPEG opcode probe)
 
-- Build + host test: `export N64_INST=$HOME/.local/share/n64-toolchain PATH=$N64_INST/bin:$PATH; make -C benchmarks/n64/rsp_weight_format_bench all test` (last line `test_lowbit ok`).
+- Build + host test: `export N64_INST=$HOME/.local/share/n64-toolchain PATH=$N64_INST/bin:$PATH; make -C benchmarks/n64/rsp_weight_format_bench all test` (last line `test_tile_overlap ok`; tests also check capture parsing and low-bit math).
 - Console (t64-console only, under its SC64 lease): `python3 benchmarks/n64/rsp_weight_format_bench/run_physical.py --execute --capture /Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_<UTC>.log`
-- Expected lines: BEGIN 1, KERNEL 15, TILE 30, DMA 15, PI 15, DEQUANT 1, HANDOFF 32, MPEGTIME 1, MPEGIN 3, MPEG 6, END 1. Run is about 2 min.
+- Expected lines: BEGIN 1, KERNEL 15, TILE 30, DMA 15, PI 15, DEQUANT 1, HANDOFF 32, TILEOVERLAP 12, MPEGTIME 1, MPEGIN 3, MPEG 6, END 1. The previous run was about 2 min; revised timing must be confirmed on silicon.
 - Parse: `python3 benchmarks/n64/rsp_weight_format_bench/lowbit_table.py <capture> [--json]` prints the format table (exact, cyc/8 MACs, Tick ms/token) and MPEG vs Ares oracle.
-- Exit 0 = every new variant exact and all six MPEG cases match Ares; exit 1 otherwise. An MPEG `DIFF` on silicon is the result to report, not a ROM fault.
-- `END pass=0` is expected: w4_serial/grouped/swpipe/dualfill are inexact (vmudl unpack clobbers ACC), kept for comparison.
+- Physical runner exit 0 means all expected marker counts, all 12 `TILEOVERLAP` rows exact, all nonlegacy kernel/transfer/dequant rows exact, and no crash/timeout. It does **not** certify the six MPEG opcode semantics; run `lowbit_table.py` separately for the Ares oracle comparison. An MPEG `DIFF` on silicon is evidence to report, not a ROM fault.
+- `TILEOVERLAP` reports serial, burst, striped for d256/d512 and RSP reps 1/16, with a separate 64-output correctness pass. Two complete tiles are ping-ponged in RDRAM; next-tile decode is overlapped with previous-tile RSP compute, but the RSP still consumes 128-column slabs sequentially through SP DMA. It measures CPU decode, cache writeback, DMA wait, residual RSP wait, cold prefill, and 64-token wall time. It excludes cartridge PI and microcode setup; Tick's kernel-only cycles cannot predict full overlap latency without calibration.
+- `END pass=0` may remain expected from the four legacy inexact W4 unpack/MAC kernels (vmudl clobbers ACC), retained for comparison. The runner accepts only those **explicitly named** legacy failures, never an inexact tile-overlap result or other unexpected error.
 - Legacy check still works: `python3 predict_pipe.py --physical <capture>`. Emulator: `python3 run_ares.py <log>` (Ares PI lines report errors; ignore).

@@ -9,6 +9,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "../common/t64_status.h"
+#include "tile_overlap_math.h"
 
 DEFINE_RSP_UCODE(rsp_wfmt_w16);
 DEFINE_RSP_UCODE(rsp_wfmt_w8_lpv);
@@ -499,6 +500,134 @@ static uint32_t pass(int mode, unsigned d, unsigned reps, int do_deq)
     return t;
 }
 
+/* Whole-tile RDRAM staging. Unlike HANDOFF above, which continually replaces one
+ * 8x128 slab, this owns TWO COMPLETE 8xd tiles in RDRAM. The RSP still loads
+ * 128-column slabs serially into 4 KiB DMEM; while it processes tile T, the CPU
+ * decodes ALL 2/4 slabs of tile T+1 into the inactive RDRAM bank.
+ *
+ * Safety: the active bank is never written until the previous tile's last
+ * RSP wait completes. No DMA is issued while RSP runs. Every prepared slab is
+ * cache-written back before it can be consumed by SP DMA. A separate validation
+ * pass checks all 8 rows of each of the 8 context tiles against an exact integer oracle.
+ */
+static uint16_t tile_src[T64_TILE_CTX_TILES][T64_TILE_MAX_SLABS]
+                        [T64_TILE_QWORDS][T64_TILE_ROWS] __attribute__((aligned(16)));
+static int16_t tile_bank[2][T64_TILE_MAX_SLABS][T64_TILE_COLS]
+                        [T64_TILE_ROWS] __attribute__((aligned(16)));
+
+typedef struct {
+    uint32_t wall, prefill, cpu_decode, cache_wb, sp_dma, rsp_wait;
+    unsigned errors;
+    double max_err;
+} tile_timing_t;
+
+static void tile_prepare(unsigned tile, unsigned slab, tile_timing_t *t)
+{
+    unsigned bank = tile & 1u;
+    uint32_t start = TICKS_READ();
+    t64_tile_decode(tile_bank[bank][slab], tile_src[tile][slab]);
+    t->cpu_decode += TICKS_READ() - start;
+    start = TICKS_READ();
+    data_cache_hit_writeback(tile_bank[bank][slab], sizeof(tile_bank[bank][slab]));
+    t->cache_wb += TICKS_READ() - start;
+}
+
+/* One 64-token context. The RSP reads the current tile; CPU only writes
+ * the *other* tile, either after the barrier (serial), all at once (burst),
+ * or in corresponding slabs while RSP is active (striped). */
+static void tile_run(unsigned d, enum t64_tile_schedule mode, unsigned reps,
+                     int verify, tile_timing_t *timing)
+{
+    unsigned ns = d / T64_TILE_COLS;
+    memset(timing, 0, sizeof(*timing));
+
+    /* Count the cold prefill separately. Exclude microcode/initial DMEM setup
+     * from both modes, and include prefill + 64-token execution in wall. */
+    uint32_t begin = TICKS_READ();
+    for (unsigned slab = 0; slab < ns; slab++) tile_prepare(0, slab, timing);
+    timing->prefill = TICKS_READ() - begin;
+    load_ctx(W16, reps, tile_bank[0][0]);
+    begin = TICKS_READ();
+    for (unsigned tile = 0; tile < T64_TILE_CTX_TILES; tile++) {
+        int64_t accumulated[T64_TILE_ROWS] = {0};
+        for (unsigned slab = 0; slab < ns; slab++) {
+            /* The active bank was fully prepared in the PREVIOUS tile.
+             * SP DMA here is blocking, never concurrent with RSP execution. */
+            uint32_t start = TICKS_READ();
+            rsp_load_data(tile_bank[tile & 1u][slab],
+                          sizeof(tile_bank[0][0]), W_OFF);
+            timing->sp_dma += TICKS_READ() - start;
+            rsp_run_async();
+            if (tile + 1u < T64_TILE_CTX_TILES) {
+                unsigned next_n = t64_tile_prepare_count(mode, slab, ns);
+                unsigned first = mode == T64_TILE_BURST ? 0u : slab;
+                for (unsigned j = 0; j < next_n; j++)
+                    tile_prepare(tile + 1u, first + j, timing);
+            }
+            start = TICKS_READ();
+            wait_halt("tile_overlap");
+            timing->rsp_wait += TICKS_READ() - start;
+            if (verify) {
+                rsp_read_data(out, 32, OUT_OFF);
+                for (unsigned row = 0; row < T64_TILE_ROWS; row++)
+                    accumulated[row] += t64_tile_output_row(out, row);
+            }
+        }
+        if (verify) {
+            for (unsigned row = 0; row < T64_TILE_ROWS; row++) {
+                int64_t expected = 0;
+                for (unsigned slab = 0; slab < ns; slab++)
+                    expected += t64_tile_reference_slab(tile_src[tile][slab], x, row);
+                int64_t difference = accumulated[row] - expected;
+                double err = (double)(difference < 0 ? -difference : difference);
+                if (err > timing->max_err) timing->max_err = err;
+                if (difference) timing->errors++;
+            }
+        }
+        if (tile + 1u < T64_TILE_CTX_TILES && mode == T64_TILE_SERIAL) {
+            for (unsigned slab = 0; slab < ns; slab++)
+                tile_prepare(tile + 1u, slab, timing);
+        }
+    }
+    timing->wall = timing->prefill + (uint32_t)(TICKS_READ() - begin);
+}
+
+static void tile_overlap_probe(void)
+{
+    static const char *const mode_name[] = {"serial", "burst", "striped"};
+    for (unsigned tile = 0; tile < T64_TILE_CTX_TILES; tile++)
+        for (unsigned slab = 0; slab < T64_TILE_MAX_SLABS; slab++)
+            t64_tile_pack(tile_src[tile][slab], tile, slab);
+
+    for (unsigned d = 256; d <= 512; d *= 2)
+        for (unsigned reps = 1; reps <= 16; reps *= 16) {
+            uint32_t serial_wall = 0;
+            for (unsigned m = T64_TILE_SERIAL; m <= T64_TILE_STRIPED; m++) {
+                tile_timing_t verified, measured;
+                tile_run(d, (enum t64_tile_schedule)m, reps, 1, &verified);
+                tile_run(d, (enum t64_tile_schedule)m, reps, 0, &measured);
+                if (m == T64_TILE_SERIAL) serial_wall = measured.wall;
+                int32_t gain_milli_pct = serial_wall ?
+                    (int32_t)((100000LL * ((int64_t)serial_wall - measured.wall))
+                              / serial_wall) : 0;
+                if (verified.errors) bench_errors++;
+                debugf("T64BENCH,TILEOVERLAP,mode=%s,d=%u,rows=8,context=64,"
+                       "slabs_per_tile=%u,rsp_reps=%u,tiles=8,wall_ticks=%" PRIu32
+                       ",ticks_per_tile=%" PRIu32 ",serial_gain_pct_x1000=%" PRId32
+                       ",prefill_ticks=%" PRIu32 ",cpu_decode_ticks=%" PRIu32
+                       ",cache_wb_ticks=%" PRIu32 ",sp_dma_wait_ticks=%" PRIu32
+                       ",rsp_wait_remaining_ticks=%" PRIu32 ",max_err=%.1f,errors=%u,"
+                       "granularity=whole_tile_rdram,sp_chunk_cols=128,handoff=poll_status,"
+                       "scope=no_pi,validation=separate_64output_pass\n",
+                       mode_name[m], d, d / T64_TILE_COLS, reps,
+                       measured.wall, measured.wall / T64_TILE_CTX_TILES,
+                       gain_milli_pct, measured.prefill, measured.cpu_decode,
+                       measured.cache_wb, measured.sp_dma, measured.rsp_wait,
+                       verified.max_err, verified.errors);
+            }
+        }
+}
+
 static void variant4(void)
 {
     /* correctness: dequant -> w16 kernel vs double reference on (n-8)*x */
@@ -544,6 +673,7 @@ int main(void)
     for (int v = 0; v < NV; v++) { time_variant(v); time_dma(v); }
     time_pi();
     variant4();
+    tile_overlap_probe();
     mpeg_probe();
     debugf("T64BENCH,END,errors=%u,pass=%u\n", bench_errors, bench_errors == 0);
     for (;;) { sc64aux_poll(); wait_ms(10); }
