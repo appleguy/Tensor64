@@ -5,7 +5,7 @@ eos_nll    = NLL of the closing EOS (reported per item mean; not in BPB).  eos_t
 clean_end  = greedy decode from the prompt (--gen-max tokens); clean if EOS is emitted before the limit and no 8-gram repeats 3+ times.
 Panels: fixed95 (question -> neutral_reference) and panel391 (prompt -> answer) from sealed-holdout-v1 (private).
 usage: eval_bpb.py --ckpt CK --tokenizer TOK [--out J] [--limit N] [--gen-max 128] [--smoke]   (--smoke: tiny random model)"""
-import argparse, hashlib, json, math, sys
+import argparse, hashlib, json, math, re, sys
 from pathlib import Path
 import torch
 import torch.nn.functional as F
@@ -21,11 +21,16 @@ EOS = T.EOS
 FILES = ('fixed95_references.jsonl', 'panel391.jsonl')
 
 
-def items(hold=HOLD):
+def panel_bytes(hold=HOLD):
+    return {f: (hold / f).read_bytes() for f in FILES}
+
+
+def items(hold=HOLD, payloads=None):
+    payloads = panel_bytes(hold) if payloads is None else payloads
     out = []
     for file, panel, question, answer in zip(FILES, ('fixed95', 'panel391'),
                                               ('question', 'prompt'), ('neutral_reference', 'answer')):
-        for i, line in enumerate((hold / file).read_text(encoding='utf-8').split('\n'), 1):
+        for i, line in enumerate(payloads[file].decode('utf-8').split('\n'), 1):
             if line:
                 r = json.loads(line)
                 out.append((f'{panel}:{i}', panel, r[question], r[answer]))
@@ -70,7 +75,7 @@ def repeats(ids, n=8, k=3):
 @torch.no_grad()
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--ckpt'); ap.add_argument('--tokenizer', required=True, type=Path); ap.add_argument('--out', type=Path)
+    ap.add_argument('--ckpt'); ap.add_argument('--ckpt-sha'); ap.add_argument('--tokenizer', required=True, type=Path); ap.add_argument('--out', type=Path)
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--gen-max', type=int, default=128)
     ap.add_argument('--device', default='cpu'); ap.add_argument('--threads', type=int, default=8); ap.add_argument('--smoke', action='store_true')
     ap.add_argument('--holdout-dir', type=Path, default=HOLD)
@@ -81,16 +86,20 @@ def main():
         ap.error('limit/gen-max must be nonnegative and audit-context positive')
     if not a.audit_only and not (a.ckpt or a.smoke):
         ap.error('specify --ckpt, --smoke or --audit-only')
+    if a.ckpt_sha is not None and (not a.ckpt or a.smoke or a.audit_only
+                                   or not re.fullmatch(r'[0-9a-f]{64}', a.ckpt_sha)):
+        ap.error('--ckpt-sha requires a trained --ckpt and a lowercase SHA-256 pin')
     torch.set_num_threads(a.threads)
     tok = T.load_tokenizer(a.tokenizer)
-    declared = items(a.holdout_dir)
+    payloads = panel_bytes(a.holdout_dir)
+    declared = items(payloads=payloads)
     if a.limit:
         declared = declared[:a.limit]
     if not declared:
         ap.error('empty evaluation panel')
     provenance = {'scoring_abi': 't64-next-label-v2', 'gen_max': a.gen_max,
                   'tokenizer_sha256': hashlib.sha256(a.tokenizer.read_bytes()).hexdigest(),
-                  'panel_sha256': {f: hashlib.sha256((a.holdout_dir / f).read_bytes()).hexdigest() for f in FILES}}
+                  'panel_sha256': {f: hashlib.sha256(data).hexdigest() for f, data in payloads.items()}}
     if a.audit_only:
         checked = [prepare(tok, r, a.audit_context, a.gen_max) for r in declared]
         print(json.dumps(dict(provenance, rows=len(checked), context=a.audit_context,
@@ -100,13 +109,20 @@ def main():
         return
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
+    checkpoint_sha = None
     if a.smoke:
         cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=512,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
                           use_engram=False, core_resident=False, n_groups=1)
         ck = None
     else:
-        ck = torch.load(a.ckpt, map_location='cpu', weights_only=False)
+        with open(a.ckpt, 'rb') as stream:
+            if a.ckpt_sha:
+                checkpoint_sha = hashlib.file_digest(stream, 'sha256').hexdigest()
+                if checkpoint_sha != a.ckpt_sha:
+                    ap.error('checkpoint differs from independent SHA-256 pin')
+                stream.seek(0)
+            ck = torch.load(stream, map_location='cpu', weights_only=False)
         cfg = T64CSConfig(**ck['arch_config'])
     if cfg.vocab_size != tok.get_vocab_size():
         sys.exit(f'vocab mismatch: model {cfg.vocab_size} tokenizer {tok.get_vocab_size()}')
@@ -147,7 +163,9 @@ def main():
     print(json.dumps(res, indent=1))
     if a.out:
         a.out.write_text(json.dumps({**provenance, 'context': cfg.max_seq_len, 'ckpt': a.ckpt,
-                                     'tokenizer': str(a.tokenizer), 'summary': res, 'rows': rows}, allow_nan=False))
+                                     'tokenizer': str(a.tokenizer), 'checkpoint_sha256': checkpoint_sha,
+                                     'evaluation_kind': 'random-smoke' if a.smoke else 'trained',
+                                     'summary': res, 'rows': rows}, allow_nan=False))
 
 
 if __name__ == '__main__':

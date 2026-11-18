@@ -79,7 +79,7 @@ $P -B experiments/g2b_sft_design/sft_open.py --d640 --seq-len 512 --sequence-pac
   --epochs 2 --lr 1e-4 --batch 32 --micro 16 --warmup 8 --holdout-frac 0.05 --seed 1996 --device cuda --compile --out $O/<arm>_kd
 # KD off: same command without --kd-cache/--kd-weight, --out $O/<arm>_nokd
 ```
-Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K projection build), all from the matching pretrain `final.pt`; `$TOK/$REC/$KD` are the table values above. (`posttrain.sh` D640_MODE is frozen-8K-only; use the commands above.)
+These are design arms, not approved jobs. Keep CE as the default; the legacy projected caches are not event-exact targets. Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K projection build), all from the matching pretrain `final.pt`; `$TOK/$REC/$KD` are the table values above. (`posttrain.sh` D640_MODE is frozen-8K-only; use the commands above.)
 
 ### 4b. LFM3 same-byte token support (b-856u0)
 
@@ -180,11 +180,32 @@ Do not use the historical rows to infer a usable KD signal or superiority of a m
 ## 5. Evaluation
 
 ```
-$P -B experiments/g2b_sft_design/retro_run/d640/tok4k8k/eval_bpb.py --ckpt <final.pt> --tokenizer <tok> --out <arm>.json --device cuda
+$P -B experiments/g2b_sft_design/retro_run/d640/tok4k8k/eval_bpb.py --ckpt "$CK" --ckpt-sha "$SHA" --tokenizer "$TOK" --out <arm>.json --device cuda
 ```
 Evaluates fixed95 and panel391 (`/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/`). Reports `answer_bpb` (sum answer-token NLL, EOS excluded, / answer UTF-8 bytes / ln 2), `tokens_per_byte`, `eos_nll`, `eos_top1`, and `clean_end_rate` (greedy decode ends in EOS with no 8-gram repeated 3+ times). Clean-ending is measured at the same deployed **token** cap, not the same number of output bytes. Also record pretrain val BPB on the retokenized val bins (bytes from `retok_manifest.json`) at matched bytes seen.
 
 Use only scorer ABI `t64-next-label-v2`: the old evaluator shifted already-aligned template labels a second time, scoring the wrong conditional answer and EOS probabilities. It also silently truncated examples while keeping their original byte denominator. V2 refuses incomplete, non-round-trip, or over-window rows before scoring. Match the two panel hashes, row keys, per-row byte lengths, context and generation cap across arms. With `--audit-only`, all three pinned tokenizers accept all 486 sealed rows over the same 76,355 answer bytes; see [the preflight receipt](eval_bpb_panel_abi_v2.json). This is not a trained quality result.
+
+For head-to-head results, supply independently recorded checkpoint SHA-256
+pins when scoring (same open file is hashed before loading) and again when
+comparing. Score the complete panels, without `--limit` or `--smoke`.
+The CPU-only paired comparator rejects missing/wrong ABI, unpinned
+checkpoints or tokenizers, and altered exact sealed row/byte identities.
+It recomputes the statistics from matched rows, not from a supplied
+aggregate:
+
+```sh
+python experiments/g2b_sft_design/retro_run/d640/tok4k8k/compare_bpb_pair.py \
+  --baseline 8k_ce.json --baseline-checkpoint-sha "$CE8_SHA" \
+  --candidate 4k_ce.json --candidate-checkpoint-sha "$CE4_SHA"
+```
+
+Check fixed95 and panel391 separately as well as the pooled result. Paired,
+panel-stratified intervals show sensitivity to item mix, not training-seed
+or corpus uncertainty. They do not select a checkpoint or change the rules
+below. Match run manifests, seed, SFT source, checkpoint stage and intended
+exposure/schedule independently; the pair tool validates scoring, not
+how either checkpoint was trained. No trained comparison has run here.
 
 ## 6. Decision rule
 
