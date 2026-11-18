@@ -95,3 +95,27 @@ provenance and complete story boundaries; for a relevant control,
 review the matched prose rather than using legal extracts or site
 navigation. The old local Gutenberg inventory is expressly diagnostic
 and cannot substitute for source/rights review.
+
+**Narrative inventory.** Scanned the exact publisher revisions for
+[Aesop in Vernon Jones's 1912 translation](https://standardebooks.org/ebooks/aesop/fables/v-s-vernon-jones),
+[Grimm in Margaret Hunt's 1884 translation](https://standardebooks.org/ebooks/jacob-grimm_wilhelm-grimm/household-tales/margaret-hunt),
+and [Joseph Jacobs's Indian Fairy Tales](https://standardebooks.org/ebooks/joseph-jacobs/indian-fairy-tales).
+The publisher identifies the editions as believed free of U.S. copyright
+restrictions and states its own editorial work is CC0
+([policy](https://standardebooks.org/about/standard-ebooks-and-the-public-domain)).
+No blanket rights certification outside that scope. Preserve edition and
+translator attribution, and verify permitted-use scope when freezing.
+
+Using whole publisher-tagged paragraph-only stories, dropping headings
+and footnote callouts, and the frozen D640 tokenizer, **225** distinct
+stories fit 50–512 positions, for **48,126** positions (193/37,070 Aesop,
+31/10,598 Grimm, 1/458 Jacobs). Only **197/36,508** fit 50–350. The
+[edition receipt](story_edition_inventory_20261118.json) pins revisions and
+counts; private full item receipt SHA-256 begins `e1e65410bb31e7e1`.
+This sizing intentionally excludes alternate markup, doesn't cut
+stories to fit, and is not proof of age/style quality, near-duplicate
+removal or independence from pretraining. About 9% of the previous
+pilot's non-padding token count is available before these further
+filters. Do not repeat this pool eleven times to reach the old budget:
+acquire more varied, bounded works or preregister a smaller effective
+budget with its own control. Keep this source out of the blind held-outs.

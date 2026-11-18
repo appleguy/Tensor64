@@ -1,0 +1,41 @@
+{
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "training_authorized": false,
+  "scope": "length and paragraph-markup feasibility only",
+  "editions": {
+    "aesop_fables_v-s-vernon-jones": {
+      "commit": "d3714f88cc628d014053e4e57b0a490fa05dd3af",
+      "counts": {
+        "eligible_length_50_to_350_positions": 31865,
+        "eligible_length_50_to_350_stories": 180,
+        "eligible_length_50_to_512_positions": 37070,
+        "eligible_length_50_to_512_stories": 193,
+        "exact_duplicates": 0,
+        "structured_or_excluded_markup": 89,
+        "tagged_articles": 284
+      }
+    },
+    "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": {
+      "commit": "68bdc1de8fd22fdd9dcfee354b3c89ebc07ec771",
+      "counts": {
+        "eligible_length_50_to_350_positions": 4643,
+        "eligible_length_50_to_350_stories": 17,
+        "eligible_length_50_to_512_positions": 10598,
+        "eligible_length_50_to_512_stories": 31,
+        "exact_duplicates": 2,
+        "structured_or_excluded_markup": 49,
+        "tagged_articles": 211
+      }
+    },
+    "joseph-jacobs_indian-fairy-tales": {
+      "commit": "77ce73546b206ed698837a0e83a5e8971fb2776d",
+      "counts": {
+        "eligible_length_50_to_512_positions": 458,
+        "eligible_length_50_to_512_stories": 1,
+        "exact_duplicates": 0,
+        "structured_or_excluded_markup": 11,
+        "tagged_articles": 29
+      }
+    }
+  }
+}
