@@ -2,7 +2,7 @@
 
 Console model: Falcon-H1-Tiny-90M-Instruct (owner choice, 2026-11-17, from the PC study; tensor64-lead transcript f3ae33ac).
 
-Weight format: W8 g32 GPTQ body, tied W8 row head (b-5fbif.11, 2026-11-18_falcon_n64_quant_analysis.md); needs SD streaming at 96.0 MB; 6,025.63 ms/token SIM-TICK.
+Weight format: W8 g32 GPTQ body, tied W8 row head (b-5fbif.11, 2026-11-18_falcon_n64_quant_analysis.md); needs SD streaming. The abstract 96.0 MB plan costs 6,025.63 ms/token in SIM-TICK; the [held W8 candidate](2026-11-18_falcon_w8_candidate_traffic.md) uses a different serialized SD/CPU path (103.20 MB of requested sectors per steady token, no verified runtime timing).
 
 ## Why Falcon
 
