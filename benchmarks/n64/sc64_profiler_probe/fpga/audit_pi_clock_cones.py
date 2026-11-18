@@ -83,7 +83,41 @@ def audit(root):
     return result
 
 
+def audit_expanded(root, expanded):
+    """Verify same input hashes and reproduce the original ten rows before extending."""
+    retained = audit(root)["constrained"]
+    prior = json.loads(Path(__file__).with_name("pi_read_placement_receipt.json").read_text())
+    arm = root / CASES["constrained"]
+    local = {
+        "route.ncd": hashlib.sha256(arm.with_suffix(".ncd").read_bytes()).hexdigest(),
+        "async.prf": hashlib.sha256((arm.parent.parent / "input/async.prf").read_bytes()).hexdigest(),
+    }
+    remote = {file: digest for digest, file in (line.split() for line in
+              (expanded / "input.sha256").read_text().splitlines())}
+    if local != remote or local["route.ncd"] != prior["constrained"]["ncd_sha256"]:
+        raise ValueError("expanded TRACE input mismatch")
+    raw = (expanded / "route.twr").read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != "b10e23158cdbd891d6ce9cffde64a4d1ead230697cf57728407622113628842f":
+        raise ValueError("expanded TRACE SHA256 mismatch")
+    report = parse(raw.decode("ascii"))
+    verify_expansion(retained, report)
+    return {"trace_sha256": digest, "input_sha256": local, **report}
+
+
+def verify_expansion(old, new):
+    if (new["errors_without_detail"] or new["verbose_cap"] <= old["verbose_cap"]
+        or any(new[k] != old[k] for k in ("items_scored", "setup_errors"))
+        or Counter(map(json.dumps, new["paths"][:len(old["paths"])]))
+        != Counter(map(json.dumps, old["paths"]))):
+        raise ValueError("expanded TRACE did not replicate and complete the original details")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
-    print(json.dumps(audit(cli.parse_args().root), indent=2, sort_keys=True))
+    cli.add_argument("--expanded", type=Path)
+    options = cli.parse_args()
+    result = (audit_expanded(options.root, options.expanded) if options.expanded
+              else audit(options.root))
+    print(json.dumps(result, indent=2, sort_keys=True))

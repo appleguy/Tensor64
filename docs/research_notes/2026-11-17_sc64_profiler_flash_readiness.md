@@ -218,3 +218,18 @@ that decision and silently change ack/start timing. Keep the 24/24 NET,
 silicon timing was run for this attribution.
 
 Replay: `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_clock_cones.py PRIVATE_FLASH_READINESS_ROOT`.
+
+**Detail-cap follow-up:** Ran Diamond TRACE only on the same routed NCD
+and PRF (both hashes verified on the CPU runner); the only report
+configuration change was `-v 10` to `-v 32`. The new report reproduced
+the first ten error rows as a multiset (two equally late rows exchanged
+order). **All 12** errors are in the flash arbiter address → controller
+counter/state path group; **11 of 12** traverse the same 2,299 ps route.
+The two additional errors are both 10 ps violations from address bit 1
+to counter bits 1 and 2. This prioritizes the flash equality/decode
+cone over a profiler-counter rewrite for this placement, but does not
+show what limiting path would replace it.
+
+Expanded receipt: `pi_clock_cones_expanded_receipt.json`; replay the
+same audit with `--expanded PRIVATE_FLASH_READINESS_ROOT/clk-trace32.mbnRrH`.
+No new map/routing, FPGA or console activity.

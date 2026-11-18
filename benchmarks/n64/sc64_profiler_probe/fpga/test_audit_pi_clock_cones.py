@@ -50,3 +50,17 @@ def test_hash_mismatch(tmp_path):
     trace.write_text(report())
     with pytest.raises(ValueError, match="SHA256 mismatch"):
         audit(tmp_path)
+
+
+def test_expansion_must_extend_same_paths_and_complete_details():
+    from audit_pi_clock_cones import verify_expansion
+
+    raw = report(cap=2)
+    detail = raw[raw.index("Error:"):raw.index("Passed:")]
+    full = parse(raw.replace("Passed:", detail + "Passed:"))
+    original = parse(report())
+    verify_expansion(original, full)
+    with pytest.raises(ValueError, match="replicate"):
+        verify_expansion(original, original)
+    with pytest.raises(ValueError, match="replicate"):
+        verify_expansion(original, {**full, "paths": [dict(full["paths"][0], source="other")]})
