@@ -1,6 +1,6 @@
 # Monad quantization tuned to N64 numerics (b-5fbif.8, 2026-11-17)
 
-DRAFT: results sections are filled in from the runs below.
+Partial study; updated 2026-11-18 from retained outputs. Falcon remains the selected console model.
 
 Scope: PleIAs/Monad (Llama, 64 layers, d 256, 4 heads x 64, FFN 768, vocab 8192 tied; 56.6M weights streamed per
 token). Host-only: PyTorch on the Mac CPU (QAT on MPS). Nothing ran on the console, the SC64 or WRX80.
@@ -12,7 +12,7 @@ Code (all under `experiments/quant_sweep/`; there is no `tools/quant_sweep.py` i
 `rsp_numerics.py` (RSP arithmetic + formats + GPTQ), `n64_sweep.py` (driver), `tick_plan_price.py` (Tick per plan),
 `alloc.py` (mixed precision), `qat_selfdistill.py` (QAT), `n64_report.py` (tables), tests `test_rsp_numerics.py`,
 `test_tick_plan_price.py`. Bulky results: `/Volumes/NVM/Tensor64-Private/results/b-5fbif8-monad-n64-quant/`
-(`summary.*.json`, `*.gens.jsonl`, `sens.*.json`, `plans/`, `qat/`, `qcache/`, `run.*.log`).
+(`summary.*.json`, `*.gens.jsonl`, `sens.*.json`, `qat/`, `qcache/`, `run.*.log`).
 
 ## N64-exact numerics emulated (`rsp_numerics.py`)
 
@@ -119,13 +119,52 @@ with the `qcache` codes for any Monad layer.
 9. **End-to-end exactness**: run 2-3 Monad layers of the chosen plan on the console from a fixed activation vector
    and compare every output word with the emulator (golden file from `rsp_gemv`), then one full token's logits.
 
-## Status: PARTIAL (run hit its $15 cap)
+## Retained weight-format results (2026-11-18 reconciliation)
 
-The promo run ended at its cap before the weight-format results, mixed-precision allocation and QAT were measured. Contract, method, Tick pricing and KV-format results above stand; the rest is open.
+Source: `summary.{F1,F2,F3,S3,Q}.json` and the corresponding generation JSONL.
+The 16 rows are Q15/exact-MAC host emulation with FP32 KV, 200 teacher-forced
+items (FP32 baseline 1.2929 bpb) and 30 prompts for greedy generation within the
+64-token **total** budget. The teacher-forced scoring path does not impose that
+64-token cap. Generation agreement aggregates match the retained per-item
+records; they measure fidelity, not answer correctness. Tick prices below
+are recomputed with current `tick_plan_price.py` and a modeled FP16 KV cache,
+not the host evaluation's FP32 KV. No price is a physical timing; NF4 omits
+LUT decode cost and is a lower bound.
 
-## Follow-up work
+| Body format | Quantizer | Tick ms/token, FP16 KV | bpb | KL | Top-1 | PC match / exact |
+|---|---|---:|---:|---:|---:|---|
+| t_g64 | GPTQ | 2,765.06 | 4.1419 | 6.8710 | 0.077 | 0.011 / 0/30 |
+| t_g64 | QAT-SD | 2,765.06 | 2.5936 | 3.1659 | 0.200 | 0.078 / 0/30 |
+| w2o_g32 | GPTQ | 2,852.59 | 2.9465 | 4.1789 | 0.133 | 0.009 / 0/30 |
+| w2o_g32 | QAT-SD | 2,852.59 | 1.9333 | 1.6554 | 0.395 | 0.157 / 0/30 |
+| w2o_g16 | GPTQ | 3,027.64 | 2.9543 | 4.1232 | 0.148 | 0.015 / 0/30 |
+| bfp3_e3_g16 | GPTQ | 3,093.28 | 1.9964 | 1.6209 | 0.407 | 0.022 / 0/30 |
+| w3_g32 | GPTQ | 3,202.69 | 1.6514 | 0.7820 | 0.565 | 0.069 / 0/30 |
+| w3o_g32 | GPTQ | 3,202.69 | 1.6733 | 1.0755 | 0.492 | 0.012 / 0/30 |
+| bfp4_e3_g16 | GPTQ | 3,443.38 | 1.4442 | 0.2888 | 0.720 | 0.257 / 0/30 |
+| w4_g64 | GPTQ | 3,465.26 | 1.3697 | 0.1958 | 0.767 | 0.347 / 0/30 |
+| nf4_g32 | GPTQ | 3,552.79 | 1.3194 | 0.1006 | 0.827 | 0.283 / 0/30 |
+| w4_g32 | GPTQ | 3,552.79 | 1.3354 | 0.1419 | 0.802 | 0.303 / 0/30 |
+| w4o_g32 | GPTQ | 3,552.79 | 1.3449 | 0.1753 | 0.783 | 0.327 / 0/30 |
+| w6_g32 | GPTQ | 4,252.99 | 1.2930 | 0.0099 | 0.943 | 0.595 / 4/30 |
+| w8_lpv_row | SGPTQ | 4,778.14 | 1.2951 | 0.0057 | 0.974 | 0.823 / 14/30 |
+| w8_g32 | GPTQ | 4,953.19 | 1.2943 | 0.0012 | 0.984 | 0.749 / 13/30 |
 
-1. Run the weight-format grid (int4/int8/mixed, GPTQ vs min-max) under N64-exact numerics on heldout200 + 30 PC prompts with `experiments/quant_sweep/n64_sweep.py`, and fill the results table.
-2. Run the Tick-budget mixed-precision allocator (`n64_report.py`) and report accuracy vs Tick price per variant, including code-entropy break-even.
-3. Run `qat_selfdistill.py` (STE/LSQ) on the best 4-bit variant and compare to GPTQ.
-4. Console confirmation of the winning format on hardware (nothing here has run on the N64).
+**Build decision:** no new Monad ROM for the 64-token target. The
+[PC study](2026-11-17_pc_study_monad_falcon.md) found that unquantized Monad
+did not finish thinking in 30/30 shipped-template examples, and prefill did
+not yield useful answers. Compression cannot fix that baseline, and the
+owner selected Falcon. If Monad is reopened for a use case with a passing
+FP32 task baseline, W8 g32 GPTQ is the fidelity control (lowest retained
+KL; W8 row is a cheaper comparator), and W4 g32 GPTQ is the low-cost
+comparison. Test INT8 per-head KV explicitly with the chosen weights and
+production MAC path; the combined W4/INT8 result in `summary.C.json` used
+float GEMV, not that path. The two ultra-low-bit QAT runs improve on their
+GPTQ baselines, but still give 0/30 exact; neither is a recommendation.
+
+## Follow-up work (only if Monad is reopened)
+
+1. Finish RTN/min-max comparisons; retained weight-format grid is GPTQ, sequential GPTQ and two QAT evaluations.
+2. Run and evaluate Tick-budget mixed precision; the three retained sensitivity pilots are 32-item runs with 16 four-layer groups and seven matrix types each, not an evaluated mixed plan. Verify code-entropy break-even on that plan rather than crediting theoretical bytes.
+3. Compare W4 QAT-SD with W4 GPTQ. The saved W3 QAT weights have no matching held-out result in the retained summaries.
+4. Use the hardware checklist above only after a quality gate passes and the owner authorizes console access.
