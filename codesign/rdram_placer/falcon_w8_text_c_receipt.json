@@ -1,0 +1,18 @@
+{
+  "bank_prompt_counts": [
+    17,
+    14,
+    19,
+    15
+  ],
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "case_rows_sha256": "4b9daefc8f77baaef00729bf9d0b0bfe3057d61ee4ff81c1e3d38b6d7af04f8d",
+  "case_tokens": 11035056,
+  "cases": 1039849,
+  "header_sha256": "9fc092700a4191d27dbef08f15f1f13a581da1bd3239890213a0ec94d1430887",
+  "malformed_rejected": 12,
+  "max_input_bytes": 1024,
+  "scope": "host-compiled C frontend + C cart BPE vs pinned HF tokenizer; not guest, ROM or PI proof",
+  "spans_checked": 2606834,
+  "tokenizer_sha256": "7f4447f316d59461f0e642b4d01c2413bdfad5def8fe20178a937f35b2eb804a"
+}
