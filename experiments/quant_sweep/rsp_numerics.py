@@ -159,6 +159,19 @@ def _q15(levels: list[float]) -> list[int]:
     return [int(round(v * 32767)) for v in levels]
 
 
+def _cubic(a: int, b: int) -> list[int]:
+    """In-lane companded int4 (no LUT): u=c<<12, u3=VMULF(VMULF(u,u),u), v=VMULF(u,a)+VMACF(u3,b) read clamp16(acc>>16).
+    a=20040, b=15104 is the least-squares fit to mirrored NF4 (4 VU ops per 8 weights)."""
+    def mulf(x, y):
+        return max(-32768, min(32767, (2 * x * y + 0x8000) >> 16))
+    out = []
+    for c in range(-8, 8):
+        u = c << 12
+        u3 = mulf(mulf(u, u), u)
+        out.append(max(-32768, min(32767, (2 * u * a + 0x8000 + 2 * u3 * b) >> 16)))
+    return out
+
+
 FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('w16_row', _uniform(16), 'row', 'row', pos=0, clip_search=False, note='W16 Q15 per-row scale (LQV)'),
     Fmt('w8_lpv_row', list(range(-127, 128)), 'row', 'row', pos=8, clip_search=False, note='W8 per-row, LPV byte<<8'),
@@ -181,6 +194,7 @@ FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('t_row', [-1, 0, 1], 'row', 'row', pos=0, absmean=True, clip_search=False, note='ternary per-row absmean (BitNet)'),
     Fmt('nf4_g32', _q15(NF4), 32, 'q6', pos=0, note='NF4 codebook g32 (needs LUT: RDP TLUT or CPU)'),
     Fmt('nf3_g32', _q15(NF3), 32, 'q6', pos=0, note='NF3 codebook g32 (needs LUT)'),
+    Fmt('w4c3_g32', _cubic(20040, 15104), 32, 'q6', pos=0, note='cubic companded int4 g32, NF4-like, computed in-lane (no LUT)'),
     Fmt('bfp4_e3_g16', _uniform(4), 16, 'shift', pos=0, ebits=3, note='block-float 4-bit mantissa, 3-bit exp / 16'),
     Fmt('bfp4_e3_g32', _uniform(4), 32, 'shift', pos=0, ebits=3, note='block-float 4-bit mantissa, 3-bit exp / 32'),
     Fmt('bfp3_e3_g16', _uniform(3), 16, 'shift', pos=0, ebits=3, note='block-float 3-bit mantissa, 3-bit exp / 16'),
