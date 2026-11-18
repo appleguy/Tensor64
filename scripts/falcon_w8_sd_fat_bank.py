@@ -10,11 +10,12 @@ import argparse
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts')]
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, park_console
 import sc64_live as live
 
 BANK = Path('/Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/falcon-w8.bank')
@@ -42,6 +43,10 @@ def main() -> int:
     ap.add_argument('--stage', choices=('inventory', 'upload'), required=True)
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--timeout', type=int, default=900)
+    ap.add_argument('--park-first', action='store_true',
+                    help='upload the idle park ROM (never touches the SD card) and reboot before the stage')
+    ap.add_argument('--deployer-reset', action='store_true',
+                    help='run `sc64deployer reset` (volatile cart state, no firmware change) before the stage')
     args = ap.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=False)
@@ -53,6 +58,13 @@ def main() -> int:
             if len(ftdi) != 1:
                 raise RuntimeError(f'expected one FTDI port; got {ftdi}')
             port = ftdi[0]
+            if args.park_first:
+                res['park_first'] = park_console(session.port)
+                time.sleep(2)
+            if args.deployer_reset:
+                rs = live.deployer_cmd(port, ['reset'], timeout=30)
+                (out / 'deployer-reset.log').write_text(f'rc={rs.returncode}\n{rs.stdout}\n{rs.stderr}', encoding='utf-8')
+                res['deployer_reset_rc'] = rs.returncode
             if args.stage == 'inventory':
                 ls = sd(port, out, 'ls-root', ['ls', '/'])
                 res['ls_root_rc'] = ls.returncode
