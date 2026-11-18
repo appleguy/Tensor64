@@ -93,3 +93,29 @@ Job31 records use the original source row as work ID; publisher rows use
 the edition plus article ID; Job38 prompts are independently authored.
 These are diagnostics, **not** the proposed matched data arms, a newly
 sealed panel, or authorization to train. No training files were modified.
+
+### Pair the two data arms before sequence packing
+
+`python -m experiments.g2b_sft_design.retro_run.d640.match_story_position_geometry`
+takes both reviewed, SHA-pinned candidate JSONLs and the frozen D640
+tokenizer. It pairs maximal numbers of whole documents of **identical**
+tokenized lengths in the 50–512 range. No padding is inserted to force
+document matches and no text is trimmed or repeated. The resulting byte
+pinned files use the same deterministic length order and therefore the
+same document starts, mask positions, and full-batch geometry under the
+same raw-document packer. Selection by length may change an arm's genre
+or source distribution; review that distribution after pairing and run
+the existing trainer exposure audit on both final files before training.
+Run the independent overlap gate on both inputs and again on final arms.
+
+The [geometry diagnostic](story_length_pairing_diagnostic_20261118.json)
+uses the 225 publisher stories versus the 1,924 eligible documents from
+the already-trained TinyStories Job31 records. It finds 197 exact pairs,
+41,262 supervised positions per arm before shuffle drops, and only
+20 complete updates per seed/epoch. The publisher side is still 173
+Aesop and 24 Grimm, with no Jacobs match. This demonstrates an exact
+geometry control, **not** a representative incumbent-text arm or a
+sufficiently diverse training set. The current packer appends an ignored
+separator but does not reset the model at each document start: 195
+starts land inside a window in this diagnostic. Identical boundaries
+control where cross-document context can occur; they don't eliminate it.

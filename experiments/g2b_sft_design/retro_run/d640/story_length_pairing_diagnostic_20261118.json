@@ -1,0 +1,22 @@
+{
+  "comparison": "matching geometry feasibility: publisher inventory vs historical Job31 TinyStories, not final treatment/control",
+  "control_candidates": 1924,
+  "diagnostic_only": true,
+  "document_starts_inside_a_window": 195,
+  "full_updates_per_epoch": 20,
+  "job31_train_sha256": "930339337008413e2a9ce6a19b05bf437c57bdcdf67d55ffce4373cd25affe74",
+  "length_order_sha256": "ad66cfd52be73d243759b57e3a483f5bc0d83fa65e9979a92ade6a614987a25d",
+  "matched_docs_per_arm": 197,
+  "nominal_windows": 81,
+  "positions_before_window_exclusions": 41459,
+  "publisher_item_receipt_sha256": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+  "scope": "exact document lengths/order only; no reset, rights, quality assessment or admission",
+  "selected_publisher_counts": {
+    "aesop_fables_v-s-vernon-jones": 173,
+    "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 24
+  },
+  "story_candidates": 225,
+  "supervised_before_batch_drop": 41262,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "training_authorized": false
+}
