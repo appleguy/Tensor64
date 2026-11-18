@@ -3,11 +3,13 @@ set -euo pipefail
 umask 077
 R=/srv/wNVM/AI_Agent_Runtime
 S=$R/t64-d640-tinystories-pilot-20261118
+Q=$R/t64-gpu2-queue
 CK=$R/t64-d640-posttrain-run-s1997-ce/sft/final.pt
 TOK=/srv/wrx-windows/E/Tensor64/d640-8k-frozen/tokenizer.json
 BASE=38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3
 GPU=GPU-67dee5f9-d668-a5de-60c4-44fc348051f3
 # Numbered queue admission occurs only after local supervisor lease verification.
+[[ -e /proc/$PPID/fd/9 && $(readlink /proc/$PPID/fd/9) == "$Q/.runner.lock" ]]
 test ! -e "$S/out"
 test "$(nvidia-smi -i "$GPU" --query-gpu=index --format=csv,noheader)" = 2
 test -z "$(nvidia-smi -i "$GPU" --query-compute-apps=pid --format=csv,noheader)"
