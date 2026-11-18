@@ -6,13 +6,13 @@ reference (single-turn only; multi-turn memory probes get an `expected` hint fro
 The judge never sees the checkpoint name. Resumable; parallel workers.
   judge.py --gen G --out OUT --judge sabi|deepseek [--url U --model M]
 """
-import argparse, json, re, sys, time, urllib.error, urllib.request
+import argparse, json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 JUDGES = {"sabi": ("http://10.0.1.194:19129/v1/chat/completions", "w680/sabi-noema-native"),
           "qwen": ("http://10.0.1.194:19459/v1/chat/completions", "w680/flash-next-hybrid2"),
-          "deepseek": ("http://10.0.0.100:19000/v1/chat/completions", "deepseek-v4.1-flash")}
+          "deepseek": (os.environ.get("DEEPSEEK_JUDGE_URL", "http://10.0.0.100:19000/v1/chat/completions"), "deepseek-v4.1-flash")}
 RUBRIC = ("You grade one reply from a small chat model that is meant to speak as an assistant in the year 2002.\n"
           "COHERENT 1: readable, grammatical, not repetitive gibberish; 0 otherwise.\n"
           "CORRECT 2: factually right (and, when a reference is given, consistent with it); 1 partly right; 0 wrong or no checkable content.\n"
