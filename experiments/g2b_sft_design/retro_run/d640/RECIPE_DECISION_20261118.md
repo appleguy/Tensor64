@@ -734,3 +734,32 @@ Never compare micro=2 against micro=16 as if only padding changed.
 Replay `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_schedule`
 with the receipt's independent records and tokenizer pins. No model run,
 optimizer, CUDA measurement or trainer integration was used.
+
+### Same-update regrouping changes trained expert acceptance at fixed capacity
+
+The [trained CPU receipt](../../posttrain/d640_regroup_dispatch_step50000_receipt.json)
+uses the first complete 32-row update from the schedule above, comparing
+the original order with a stable extent sort within that update. Both
+arms still pad **every** two-row microbatch to 512, use the same Q15
+step-50,000 checkpoint and capacity 205 per expert, and retain the same
+6,254 CE targets (24 EOS). This isolates regrouping rather than applying
+the shorter padding as a second change.
+
+All proposed top-1 expert IDs matched at every dispatch. Their **acceptance
+did not**: 334 labeled dispatches changed from accepted to dropped and
+80 from dropped to accepted (none on this update's EOS); counts are
+dispatch events across routed calls, not distinct labels. Across all
+real inputs the counts were 334 and 96. The independent first-come
+accounting agrees with measured per-micro drop statistics. At 21 label
+positions the model's vocabulary argmax changed. Update CE moved from
+2.9586994 to 2.9593160 nats/label and mean router aux from 1.1129531 to
+1.1073912.
+
+Treat regrouping as a distinct training arm even if sequence shape, CE
+denominator and proposed routes match. These are one update's CPU
+forward effects, not a population estimate or optimizer/backward result.
+For a padding-only control, preserve exact ordered micros and capacity;
+an admitted shorter/regrouped arm would need its own quality and
+throughput measurements. Replay with
+`python -m experiments.g2b_sft_design.posttrain.audit_d640_regroup_dispatch`
+and the checkpoint, records and tokenizer pins in the receipt.
