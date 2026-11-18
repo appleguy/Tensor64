@@ -105,3 +105,40 @@ A bounded CPU smoke pass (`XKD_NEMO_CLOSURES_SMOKE_14.json`) processed 14 comple
 | Mellum2 closure | 8K | 66.99% | 86.25% | 0.207 | 98.22% |
 
 Every row above uses Nemotron teacher top-32 data, not a teacher-matched closure cache. The 14-record subset shifts the mixed 4K/8K shares materially from the full-cache figures, confirming that it must not be generalized. Full four-teacher measurements remain unfulfilled.
+
+## Same-slot mass audit: bounded retained Nemotron sample (2026-11-18)
+
+Run `measure_xkd_top32.py --mass-partition --limit 64` in the runtime
+Python to replay the first 64 jointly accepted records for all three
+tokenizers. The optional audit hashes the exact input prefix consumed
+and the tokenizer files; it leaves the production target rule unchanged.
+The scanned prefix SHA-256 is
+`dd78e7c64d8bf4227a7cf962cc6ca0badf597693ecd9962766edd08e858017d4`.
+
+| Vocab | Student slots | Shared, both rules | Baseline only | Prefix-only interior | Shared retained | Interior retained | Interior listed-unrouted | Interior omitted top-32 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4K | 1,971 | 1,500 | 8 | 186 | 97.59% | 79.59% | 19.44% | 0.97% |
+| 6K | 1,807 | 1,498 | 8 | 112 | 97.54% | 81.01% | 18.03% | 0.96% |
+| 8K | 1,704 | 1,498 | 6 | 66 | 97.51% | 81.18% | 17.79% | 1.03% |
+
+The rules agree on mass at shared slots. No prefix-only boundary slots or
+interior `--keep` pruning were observed. Interior gains are new slots,
+not improved mass on existing slots. Most missing mass there is **listed
+teacher candidates excluded by the routing rule**, not teacher top-32
+omission. At an interior position, candidates incompatible with the
+observed prefix are not outcomes on the student's conditional next-token
+support. Do **not** assign `1 - retained` to student REST. A proper REST
+event needs teacher probabilities on the same conditional event space,
+including disjoint named outcomes and their complement.
+
+Selection warning: 420 of 484 records were skipped (371 hit inconsistent
+cached mass, 47 lacked final EOT, two failed UTF-8 reconstruction). A
+separate scan of the 60,156 32-distinct-candidate rows in those 484 records
+found 18,243 sums above 1 by more than 1e-6, median excess 1.56e-5,
+maximum excess 5.04e-5, none above 1e-4. This documents small overshoots,
+not their cause. No silent correction was applied. The accepted
+sample is small and filtered; the table cannot estimate corpus-wide
+coverage or trained quality. Before using this cache for mass-calibrated
+KD, validate log-probability precision at the source and rerun with a
+specified normalization/tolerance sensitivity check; separately qualify
+the conditional event map on a matched teacher and student trajectory.

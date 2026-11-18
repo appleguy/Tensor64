@@ -11,6 +11,7 @@ and reports top-32 truncation through unconditional retained mass.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -173,7 +174,45 @@ def target_summary(entries):
     return math.fsum(masses), entropy(masses)
 
 
-def record_targets(row, tok, token_bytes, path):
+def mass_partition(retained, routed, listed):
+    """Partition one teacher row's unconditional mass, not a student KL target."""
+    if not (0 <= retained <= routed + 1e-10 and routed <= listed + 1e-10
+            and 0 < listed <= 1 + 1e-6):
+        raise ValueError("inconsistent cached probability mass")
+    return (retained, max(0.0, routed - retained), max(0.0, listed - routed),
+            max(0.0, 1 - listed))
+
+
+PARTS = ("retained", "routed_pruned_by_keep", "listed_unrouted", "omitted_top32")
+
+
+def paired_partition(baseline, prefix):
+    """Keep the slot denominator explicit, including coverage added or lost."""
+    if set(baseline) - {"boundary"} or set(prefix) - {"boundary", "interior"}:
+        raise ValueError("unexpected position kind")
+    base = baseline.get("boundary", {})
+    boundary = prefix.get("boundary", {})
+    interior = prefix.get("interior", {})
+    if interior.keys() & (base.keys() | boundary.keys()):
+        raise ValueError("conflicting teacher rows for an interior student slot")
+    shared = base.keys() & boundary.keys()
+    return {
+        "shared_baseline": [base[i] for i in sorted(shared)],
+        "shared_prefix": [boundary[i] for i in sorted(shared)],
+        "baseline_only": [base[i] for i in sorted(base.keys() - shared)],
+        "prefix_only_boundary": [boundary[i] for i in sorted(boundary.keys() - shared)],
+        "prefix_only_interior": list(interior.values()),
+    }
+
+
+def put_mass(by_kind, kind, slot, mass):
+    group = by_kind.setdefault(kind, {})
+    if slot in group:
+        raise ValueError("duplicate target for one student slot")
+    group[slot] = mass
+
+
+def record_targets(row, tok, token_bytes, path, *, partitions=None):
     teacher_spans, raw_parts, pos = [], [], 0
     eos_at_end = False
     for tid in row["ids"]:
@@ -210,6 +249,10 @@ def record_targets(row, tok, token_bytes, path):
         ids, lps = all_row_ids[j], all_row_lp[j]
         probs = [math.exp(float(lp)) for lp in lps]
         topmass = math.fsum(probs)
+        if partitions is not None:
+            if len(ids) != len(probs) or len(ids) != 32 or len(set(ids)) != 32:
+                raise ValueError("partition requires 32 distinct cached candidates")
+            mass_partition(0.0, 0.0, topmass)
         total_topmass += topmass
         allow_eot = is_eos
         cpaths = [path(int(tid), allow_eot) for tid in ids]
@@ -247,6 +290,9 @@ def record_targets(row, tok, token_bytes, path):
             if mapped and compatible_mass >= MIN_MASS * topmass:
                 retained, ent = target_summary(mapped)
                 baseline.append((slot, ent, retained, topmass))
+                if partitions is not None:
+                    put_mass(partitions[0], "boundary", slot,
+                             mass_partition(retained, compatible_mass, topmass))
 
         # Prefix marginal: each student token wholly inside the observed
         # teacher-token bytes receives a conditional top-k continuation target.
@@ -257,6 +303,10 @@ def record_targets(row, tok, token_bytes, path):
             if mapped and compatible_mass >= MIN_MASS * topmass:
                 retained, ent = target_summary(mapped)
                 prefix.append((slot, ent, retained, topmass))
+                if partitions is not None:
+                    kind = "interior" if offset else "boundary"
+                    put_mass(partitions[1], kind, slot,
+                             mass_partition(retained, compatible_mass, topmass))
     return denominator, baseline, prefix, total_topmass / max(1, len(teacher_spans))
 
 
@@ -267,6 +317,8 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="first N valid records; 0 means all")
     ap.add_argument("--include-closures", action="store_true",
                     help="also measure the 4K/8K per-teacher closure tokenizers")
+    ap.add_argument("--mass-partition", action="store_true",
+                    help="audit unconditional mass on paired/added student slots; CPU only")
     a = ap.parse_args()
     token_bytes = teacher_table(a.teacher_tokenizer)
     teacher_json = json.loads(a.teacher_tokenizer.read_text(encoding="utf-8"))
@@ -286,16 +338,37 @@ def main():
         tokenizers[label] = tok
         routes[label] = encoded_paths(tok, token_bytes, teacher_size)
         stats_by_label[label] = {"records": 0, "skipped": 0, "student_slots": 0,
-                                 "baseline": [], "prefix": [], "top32_mass": []}
-    with a.input.open(encoding="utf-8") as stream:
+                                 "baseline": [], "prefix": [], "top32_mass": [],
+                                 "mass_partition": {}}
+    scanned = hashlib.sha256()
+    rejected = Counter()
+    with a.input.open(encoding="utf-8", newline="") as stream:
         for line in stream:
+            if a.mass_partition:
+                scanned.update(line.encode("utf-8"))
             if not line.strip():
                 continue
             try:
                 row = json.loads(line)
-                row_results = {label: record_targets(row, tokenizers[label], token_bytes, routes[label])
+                partition_args = {label: ({}, {}) if a.mass_partition else None for label in students}
+                row_results = {label: record_targets(row, tokenizers[label], token_bytes, routes[label],
+                                                     partitions=partition_args[label])
                                for label in students}
-            except (json.JSONDecodeError, KeyError, TypeError, ValueError, IndexError):
+                paired = ({label: paired_partition(*group) for label, group in partition_args.items()}
+                          if a.mass_partition else {})
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError, IndexError, OverflowError) as e:
+                if a.mass_partition:
+                    reason = str(e)
+                    if reason not in {
+                        "EOT is not the unique final teacher token", "unmapped special/invalid teacher token",
+                        "teacher IDs lack final EOT", "teacher IDs do not reconstruct answer exactly",
+                        "top-k rows do not align with teacher token IDs",
+                        "partition requires 32 distinct cached candidates", "inconsistent cached probability mass",
+                        "conflicting teacher rows for an interior student slot",
+                        "duplicate target for one student slot",
+                    }:
+                        reason = type(e).__name__
+                    rejected[reason] += 1
                 for stats in stats_by_label.values():
                     stats["skipped"] += 1
                 continue
@@ -306,6 +379,12 @@ def main():
                 stats["baseline"].extend(base)
                 stats["prefix"].extend(pref)
                 stats["top32_mass"].append(topmass)
+                if a.mass_partition:
+                    for name, entries in paired[label].items():
+                        total = stats["mass_partition"].setdefault(name, [0, *[0.0] * len(PARTS)])
+                        total[0] += len(entries)
+                        for j, column in enumerate(zip(*entries), 1):
+                            total[j] += math.fsum(column)
             if a.limit and stats_by_label[next(iter(students))]["records"] >= a.limit:
                 break
     for label, path in students.items():
@@ -322,10 +401,28 @@ def main():
             "prefix_teacher_mass_transferred": fmean(x[2] for x in stats["prefix"]) if stats["prefix"] else None,
             "mean_top32_teacher_mass": fmean(stats["top32_mass"]) if stats["top32_mass"] else None,
         }
+        if a.mass_partition:
+            summaries[label]["unconditional_mass_by_slot_group"] = {
+                name: {"slots": values[0], "mean": (
+                    {part: values[j] / values[0] for j, part in enumerate(PARTS, 1)}
+                    if values[0] else None)}
+                for name, values in stats["mass_partition"].items()
+            }
     digest = hashlib.sha256(a.input.read_bytes()).hexdigest() if a.input.stat().st_size < 1_000_000_000 else "large-file-hash-checked-separately"
-    print(json.dumps({"input": str(a.input), "input_bytes": a.input.stat().st_size,
-                      "input_sha256": digest, "teacher": "Nemotron",
-                      "measurement_limit": a.limit or "all-valid", "results": summaries}, indent=2))
+    result = {"input": str(a.input), "input_bytes": a.input.stat().st_size,
+              "input_sha256": digest, "teacher": "Nemotron",
+              "measurement_limit": a.limit or "all-valid", "results": summaries}
+    if a.mass_partition:
+        result["mass_partition_provenance"] = {
+            "input_scanned_prefix_sha256": scanned.hexdigest(),
+            "teacher_tokenizer_sha256": hashlib.sha256(a.teacher_tokenizer.read_bytes()).hexdigest(),
+            "student_tokenizer_sha256": {
+                name: hashlib.sha256(file.read_bytes()).hexdigest() for name, file in students.items()
+            },
+            "rejected_records_by_reason": dict(rejected),
+            "scope": "unconditional teacher route mass; not student REST or a trained quality result",
+        }
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

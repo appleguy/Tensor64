@@ -44,6 +44,33 @@ class PrefixMarginalizeTest(unittest.TestCase):
 
 
 
+class PairedMassTest(unittest.TestCase):
+    def test_distinguishes_tail_route_and_keep_losses(self):
+        parts = m.mass_partition(0.58, 0.64, 0.98)
+        for actual, wanted in zip(parts, (0.58, 0.06, 0.34, 0.02)):
+            self.assertAlmostEqual(actual, wanted)
+        self.assertAlmostEqual(sum(parts), 1.0)
+        with self.assertRaises(ValueError):
+            m.mass_partition(0.63, 0.60, 0.98)
+        with self.assertRaises(ValueError):
+            m.mass_partition(0.63, 0.64, 1.01)
+
+    def test_pairs_same_slots_instead_of_averaging_different_supports(self):
+        a = m.mass_partition(0.6, 0.7, 0.9)
+        b = m.mass_partition(0.5, 0.6, 0.9)
+        c = m.mass_partition(0.4, 0.5, 0.9)
+        base = {"boundary": {1: a, 4: b}}
+        prefix = {"boundary": {1: a, 5: b}, "interior": {2: c}}
+        self.assertEqual(m.paired_partition(base, prefix), {
+            "shared_baseline": [a], "shared_prefix": [a], "baseline_only": [b],
+            "prefix_only_boundary": [b], "prefix_only_interior": [c],
+        })
+        with self.assertRaises(ValueError):
+            m.paired_partition(base, {"interior": {4: c}})
+        with self.assertRaises(ValueError):
+            m.put_mass(base, "boundary", 4, c)
+
+
 class EncodedPathsEosCacheTest(unittest.TestCase):
     def test_eot_result_does_not_depend_on_call_order(self):
         class Tok:
