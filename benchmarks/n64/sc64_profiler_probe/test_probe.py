@@ -1,5 +1,6 @@
 import unittest
 from decode import decode
+from decode_multi import decode_multi, parse_tagged
 
 class DecoderTest(unittest.TestCase):
     def test_capture(self):
@@ -11,6 +12,27 @@ class DecoderTest(unittest.TestCase):
         self.assertEqual((r['wait'], r['failure'], r['write'], r['loss']), (True, True, True, 2))
         with self.assertRaises(ValueError): decode(meta + rec)
         with self.assertRaises(ValueError): decode(meta + 'T64PROF,DONE\n')
+
+    def test_tagged_stream_requires_real_done_and_matching_record_tag(self):
+        meta = 'T64PROF,META,tok=0,unit=akey,status=0,records=1,loss=0,waits=0,failures=0\n'
+        words = [1, 0, 12, 0, 100, 0, 0, 0, 160, 0, 0, 0, 0x4000, 0x1000, 64, 0]
+        rec = 'T64PROF,REC,tok=0,unit=akey,0,' + ','.join(f'{w:04x}' for w in words) + '\n'
+        done = 'T64PROF,DONE\n'
+        self.assertEqual(decode_multi(meta + rec + done)[0]['tag'], {'tok': '0', 'unit': 'akey'})
+        for malformed in (meta + rec, meta + rec + done.rstrip(), meta + rec + done + done,
+                          meta + done + rec, meta + rec.replace('unit=akey', 'unit=avalue') + done,
+                          meta.replace('records=1', 'records=0') + rec + done,
+                          meta.replace('status=0', 'status=2') + rec + done,
+                          meta + rec + 'T64PROF,SUMMARY,armed=0\n' + done):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                decode_multi(malformed)
+
+    def test_zero_record_unit_remains_distinct_from_missing_unit(self):
+        capture = ('T64PROF,META,tok=0,unit=norm,status=0,records=0,loss=0,waits=0,failures=0\n'
+                   'T64PROF,SUMMARY,armed=1,skipped=0\nT64PROF,DONE\n')
+        parsed = parse_tagged(capture, require_summary=True)
+        self.assertEqual(len(parsed.samples), 1)
+        self.assertFalse(parsed.windows)
 
     def test_lossless_4k_summary(self):
         meta = ('T64PROF,META,mode=0,len=4096,count=1,status=0,records=1,'

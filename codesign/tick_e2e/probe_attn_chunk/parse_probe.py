@@ -213,78 +213,33 @@ def merge_calibration(path: Path, candidate: dict) -> None:
 
 
 def decode_fpga(path: Path) -> dict:
-    from benchmarks.n64.sc64_profiler_probe.decode import decode
-    text = path.read_text(errors="replace")
-    grouped: dict[tuple[int, str], dict] = {}
-    summary = None
-    done = False
-    errors = []
-    skips = []
-    for line in tagged_lines(text, "T64PROF"):
-        f = line.split(",")
-        if f[1] == "ERROR":
-            errors.append(line)
-        elif f[1] == "SKIP":
-            item = keyvals(f[2:])
-            item["tok"] = int(item["tok"])
-            skips.append(item)
-        elif f[1] == "SUMMARY":
-            summary = keyvals(f[2:])
-        elif f[1] == "DONE":
-            done = True
-        elif f[1] == "META":
-            kv = keyvals(f[2:])
-            tok, unit = int(kv.pop("tok")), kv.pop("unit")
-            key = (tok, unit)
-            if key in grouped:
-                raise ValueError("duplicate FPGA unit " + repr(key))
-            grouped[key] = {"meta": kv, "records": []}
-        elif f[1] == "REC":
-            kv = keyvals(f[2:4])
-            key = (int(kv["tok"]), kv["unit"])
-            if key not in grouped:
-                raise ValueError("FPGA REC without META")
-            if len(f) != 21:
-                raise ValueError("FPGA record must have sixteen words")
-            grouped[key]["records"].append("T64PROF,REC," + ",".join(f[4:]))
-    if errors or not done or not summary or not grouped:
-        raise ValueError("FPGA capture has errors, no DONE, no summary, or no records: " +
-                         (errors[0] if errors else "incomplete"))
-    if "skipped" in summary:
-        if len(skips) != int(summary["skipped"]) or len(grouped) != int(summary["armed"]):
-            raise ValueError("FPGA skip/armed summary does not match emitted samples")
-        if len({(s["tok"], s["unit"]) for s in skips}) != len(skips) or any(
-            (s["tok"], s["unit"]) in grouped for s in skips
-        ):
-            raise ValueError("FPGA duplicate or contradictory skipped sample")
+    from benchmarks.n64.sc64_profiler_probe.decode_multi import natural, parse_tagged
+    data = path.read_bytes()
+    capture = parse_tagged(data.decode(errors="replace"), require_summary=True)
+    summary = capture.summary
+    unarmed = natural(summary["unarmed"])
+    hz = natural(summary["ticks_per_sec"])
+    if not unarmed or not hz:
+        raise ValueError("no unarmed profiler wall-time controls or missing clock")
     out = []
-    for (tok, unit), item in sorted(grouped.items()):
-        meta = item["meta"]
-        if int(meta["records"]) > 4:
-            raise ValueError("FPGA hardware record cap exceeded")
-        native = "T64PROF,META," + ",".join(f"{k}={v}" for k, v in meta.items()) + "\n"
-        native += "\n".join(item["records"]) + "\nT64PROF,DONE\n"
-        if int(meta["records"]) == 0:
-            continue  # Valid instrumented stage with no PI windows.
-        for row in decode(native):
-            row.update(tok=tok, unit=unit, duration_ms=row["duration_ticks"] * 1e-5,
-                       complete_window_set=int(meta["loss"]) == 0)
-            out.append(row)
-    if int(summary["unarmed"]) < 1:
-        raise ValueError("no unarmed profiler wall-time controls")
-    hz = int(summary["ticks_per_sec"])
+    for row in capture.windows:
+        row = {k: v for k, v in row.items() if k != "tag"}
+        row.update(tok=int(row["tok"]), duration_ms=row["duration_ticks"] * 1e-5,
+                   complete_window_set=row["loss"] == 0)
+        out.append(row)
+    metas = [meta for meta, _ in capture.samples.values()]
     return {
         "schema": "g3_fpga_unit_timeline_v1",
         "bitstream_sha_prefix": summary.get("bitstream"),
-        "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "unarmed_tokens": int(summary["unarmed"]),
-        "unarmed_mean_ms": int(summary["unarmed_mean_ticks"]) * 1000 / hz,
-        "armed_tokens": int(summary["armed"]),
-        "skipped_samples": skips,
-        "groups": len(grouped),
+        "source_sha256": hashlib.sha256(data).hexdigest(),
+        "unarmed_tokens": unarmed,
+        "unarmed_mean_ms": natural(summary["unarmed_mean_ticks"]) * 1000 / hz,
+        "armed_tokens": len(metas),
+        "skipped_samples": capture.skips,
+        "groups": len(metas),
         "windows": out,
-        "zero_pi_groups": sum(int(g["meta"]["records"]) == 0 for g in grouped.values()),
-        "loss_groups": sum(int(g["meta"]["loss"]) != 0 for g in grouped.values()),
+        "zero_pi_groups": sum(meta["records"] == 0 and meta["loss"] == 0 for meta in metas),
+        "loss_groups": sum(meta["loss"] != 0 for meta in metas),
     }
 
 
