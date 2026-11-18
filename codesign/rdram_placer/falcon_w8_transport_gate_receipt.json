@@ -1,0 +1,26 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "counterfactual_independent_paths": {
+    "max_total_bytes": 41739608,
+    "shortfall_bytes": 49257128,
+    "usable_cart_to_pi_bytes": 14601000,
+    "usable_sd_bytes": 18750000
+  },
+  "evidence": "CONDITIONAL_TRANSPORT_SCREEN_ONLY",
+  "granted_rdram_bytes": 8388608,
+  "pi_sdram_reference_bytes_per_s": 19468000,
+  "planned_56_mib_split": {
+    "cart_payload_bytes_per_token": 57489408,
+    "raw_sd_sector_bytes_per_token": 45622272
+  },
+  "raw_sd_rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+  "sd_scenario_bytes_per_s": 25000000,
+  "shared_pi_relaxation": {
+    "external_code_bytes": 82608128,
+    "minimum_effective_bytes_per_s": 110144171,
+    "pi_budget_bytes": 14601000,
+    "shortfall_bytes": 68007128
+  },
+  "target_ms": 750,
+  "true_dense_code_bytes": 90996736
+}

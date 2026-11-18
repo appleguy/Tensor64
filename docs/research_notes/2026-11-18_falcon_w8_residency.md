@@ -198,3 +198,47 @@ the simpler raw-SD baseline if safe cart admission or RDRAM fit fails.
 Replay from the repo root with
 `python -m codesign.rdram_placer.falcon_w8_hybrid_placement BANK RAW_SD_ROM --reserve-bytes 65536`;
 `--full` emits the proposed address map, not an image or command.
+
+## 750 ms/token transport screen: not a reason to build the hybrid yet
+
+The 56 MiB split still issues **45,622,272 B of SD sector reads** and
+**57,489,408 B of cart payload reads** per steady token, counting the
+input embedding read separately from the tied head scan. Moving a slab
+from SD to cart does not make it resident in RDRAM. Use this split for
+capacity accounting, not as a route to the target by itself.
+
+Two favorable relaxations of the full dense one-token sweep quantify
+the gap. Count only **90,996,736 B** of actual one-byte signed codes
+from the pinned bank's true matrix dimensions. Ignore metadata, padding,
+the extra embedding read, compute, commands, retries and display. Give
+weights **all 8 MiB of RDRAM**, including the bytes the real runtime
+needs for state and stack. This leaves **82,608,128 B** external.
+
+- **Shared PI path:** Delivering those external code bytes within 750 ms
+  needs **110.14 MB/s** effective transport. The separate, CRC-correct
+  [SC64 SDRAM PI control](2026-11-10_sc64_extended_flash_pi_v1.md)
+  gives **19.468 MB/s** at 256 KiB/1 MiB, or **14,601,000 B** in the time
+  budget, leaving a **68,007,128 B** gap. This is a comparison to a
+  measured reference rate, not proof that the reference is a universal
+  bus ceiling or the W8 SD rate.
+- **Hypothetical independent paths:** Even grant a full 64 MiB cart
+  cache, perfect SD/PI overlap and **25 MB/s** independent SD delivery.
+  Together the two paths plus resident RDRAM provide only **41,739,608 B**
+  per token, short by **49,257,128 B**. 25 MB/s is a favorable scenario,
+  not an observed rate on the W8 path. The
+  [existing SD contention probe](2026-10-17_sd_measured_v1.md)
+  observed serialization at its tested SD-to-RDRAM/PI settings.
+
+Keep exact scalar W8 parity as a correctness gate after release. Do not
+prioritize a cart-split implementation, faster GEMV alone, or another
+PI tuning sweep as a 750 ms path without a new budget that crosses this
+gap. A later proposal needs a demonstrated reduction in bytes traversing
+PI while preserving native codes and sampler results (for example,
+lossless transport with measured decode cost), or evidence for a faster
+transport/compute location. A different checkpoint or changed W8
+arithmetic is not parity with this control. This screen neither proves
+all exact implementations impossible nor reports measured Falcon
+throughput.
+
+Replay the [receipt](../../codesign/rdram_placer/falcon_w8_transport_gate_receipt.json):
+`python -m codesign.rdram_placer.falcon_w8_transport_gate BANK RAW_SD_ROM`.
