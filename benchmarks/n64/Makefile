@@ -331,6 +331,18 @@ falcon_w8:
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
 		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_PROMPT_CAP) $(FALCON_W8_ROM).z64
 
+# Distinct TestFS-only diagnostic; do not overwrite or relaunch a retained ROM.
+FALCON_W8_RUNTIME_PROMPT ?= 0
+.PHONY: falcon_w8_runtime_prompt_testfs
+falcon_w8_runtime_prompt_testfs:
+	@test -n "$(FALCON_W8_CART_ENCODER)" && test -n "$(FALCON_W8_BANK)"
+	$(MAKE) BUILD_DIR=build_falcon_w8_runtime_prompt_testfs ROM_TARGET=falcon_w8_runtime_prompt_testfs \
+		FALCON_W8_RUNTIME_PROMPT=1 MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
+		MODEL_FALCON_SD_TEST_FS=1 MODEL_FALCON_SD_BASE_LBA=10000000 MODEL_FALCON_SD_PACK_BYTES=103345920 \
+		MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" MODEL_TOKENIZER_FILE="$(FALCON_W8_CART_ENCODER)" \
+		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
+		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=19 falcon_w8_runtime_prompt_testfs.z64
+
 # Separate offline build for the matched full-prompt raw-SD profile. This
 # target does not stage a bank or admit a physical run. The fixed extents
 # match falcon_w8/bank-manifest.json and the independent SD verifier.
@@ -490,6 +502,27 @@ ifeq ($(MODEL_FALCON_W8),1)
 OBJS += $(BUILD_DIR)/falcon_w8_matrix.o
 endif
 endif
+ifeq ($(FALCON_W8_RUNTIME_PROMPT),1)
+ifneq ($(MODEL_FALCON_DECODER)$(MODEL_FALCON_W8)$(MODEL_FALCON_SD_BANK)$(MODEL_FALCON_SD_TEST_FS),1111)
+$(error runtime prompt fixture requires the W8 TestFS decoder)
+endif
+ifeq ($(strip $(MODEL_TOKENIZER_FILE)),)
+$(error runtime prompt fixture requires the pinned cart encoder asset)
+endif
+CFLAGS += -DT64_FALCON_W8_RUNTIME_PROMPT=1 -Ig3_champ16k_runtime_v1
+OBJS += $(BUILD_DIR)/w8_prompt_pi.o $(BUILD_DIR)/fw8_cart_reader.o \
+        $(BUILD_DIR)/fw8_text.o $(BUILD_DIR)/fw8_text_encode.o $(BUILD_DIR)/fw8_cart_bpe.o
+$(BUILD_DIR)/w8_prompt_pi.o: falcon_w8/runtime_prompt_pi.c falcon_w8/runtime_prompt_pi.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/fw8_cart_reader.o: g3_champ16k_runtime_v1/visitor_cart_reader.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/fw8_%.o: ../../codesign/rdram_placer/falcon_w8_%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+endif
+
 OBJS += $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
@@ -809,9 +842,15 @@ ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
 MODEL_TOKENIZER_ASSET = $(BUILD_DIR)/fsroot/model_tokenizer.bin
 MODEL_TOKENIZER_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TOKENIZER_FILE)))
 
+ifeq ($(FALCON_W8_RUNTIME_PROMPT),1)
+$(MODEL_TOKENIZER_ASSET): $(MODEL_TOKENIZER_FILE_DEP) $(BUILD_CONFIG_STAMP)
+	mkdir -p $(dir $@)
+	python3 -c 'from pathlib import Path; import hashlib,sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)==1506868 and hashlib.sha256(b).hexdigest()=="07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9", "Falcon encoder SHA/length mismatch"; Path(sys.argv[2]).write_bytes(b)' "$(MODEL_TOKENIZER_FILE)" "$@"
+else
 $(MODEL_TOKENIZER_ASSET): generate_tokenizer_asset.py $(MODEL_TOKENIZER_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< "$(MODEL_TOKENIZER_FILE)" "$@"
+endif
 
 $(BUILD_DIR)/$(ROM_TARGET).dfs: $(MODEL_TOKENIZER_ASSET)
 endif

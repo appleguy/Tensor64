@@ -111,6 +111,16 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #ifndef T64_FALCON_SD_TEST_FS
 #define T64_FALCON_SD_TEST_FS 0
 #endif
+#ifndef T64_FALCON_W8_RUNTIME_PROMPT
+#define T64_FALCON_W8_RUNTIME_PROMPT 0
+#endif
+#if T64_FALCON_W8_RUNTIME_PROMPT
+#if !T64_FALCON_W8 || !T64_FALCON_SD_BANK || !T64_FALCON_SD_TEST_FS || defined(T64_NATIVE_SMOL)
+#error "runtime text control is a standalone W8 TestFS candidate"
+#endif
+#include "falcon_w8/runtime_prompt_pi.h"
+#endif
+
 #if T64_FALCON_SD_TEST_FS && !T64_FALCON_SD_BANK
 #error T64_FALCON_SD_TEST_FS requires T64_FALCON_SD_BANK
 #endif
@@ -4107,6 +4117,14 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
         for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
     }
+#if T64_FALCON_W8_RUNTIME_PROMPT
+    /* This TestFS-only arm qualifies exactly the four-lane bank's prompt 1.
+     * The previous TestFS read is complete; no model PI requests are in flight. */
+    if (prompt_index != 1u || !fw8_runtime_prompt1(ids, P)) {
+        sd_log_err("w8_runtime_prompt", prompt_index);
+        return false;
+    }
+#endif
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);
 #if T64_FALCON_W8 && T64_FALCON_SD_TEST_FS && !defined(T64_NATIVE_SMOL)
