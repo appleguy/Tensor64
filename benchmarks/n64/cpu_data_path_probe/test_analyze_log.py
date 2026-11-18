@@ -89,13 +89,22 @@ class PriceTest(unittest.TestCase):
                  (("ld_line", 99.0), ("cde_sd", 50.0), ("sd_alloc", 20.0), ("dmem_sw", 60.0), ("dmem_lw", 10.0), ("cart_lw", 2.0))]
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "a.json"
+            table += [{"row": "ld_line", "cond": "pisp", "mbps_median": 70.0, "expected_invalid": False},
+                      {"row": "cde_sd", "cond": "pisp", "mbps_median": 30.0, "expected_invalid": False},
+                      {"row": "idle", "cond": "sp", "mbps_median": None, "sp_window_mbps_median": 360.0},
+                      {"row": "idle", "cond": "pisp", "mbps_median": None, "sp_window_mbps_median": 330.0},
+                      {"row": "ld_line", "cond": "pisp", "mbps_median": 70.0, "sp_window_mbps_median": 150.0}]
             p.write_text(json.dumps({"table": table}))
             emu = load_rates(p, None)
             phys = load_rates(None, p)
+            pisp = load_rates(None, p, "pisp")
         self.assertEqual(emu["read"], (34.7, "MEASURED-PHYS", emu["read"][2]))
         self.assertEqual(emu["write_cde"][:2], (50.0, "EMU"))
         self.assertEqual(phys["read"][:2], (99.0, "MEASURED-PHYS"))
-        self.assertEqual(len(roles(phys)), 8)
+        self.assertEqual(len(roles(phys, 1.0, "solo")), 8)
+        self.assertEqual(phys["sp_dma_2k"][0], 360.0)
+        self.assertEqual((pisp["read"][0], pisp["write_cde"][0], pisp["sp_dma_2k"][0]), (70.0, 30.0, 150.0))
+        self.assertEqual(pisp["dmem_write"][0], 60.0)  # DMEM and cart rows stay solo: invalid under DMA
 
 
 if __name__ == "__main__":

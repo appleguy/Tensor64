@@ -185,7 +185,7 @@ Baselines (TICK): Monad (PleIAs), ctx 64, W4 g32 RSP unpack, **3486 ms/token** =
 | rank | CPU role | promo: CPU ms / Tick price, EMU-anchored [PROMO] | recomputed on PHYS solo rates: CPU ms / Tick price [RP] | contention and numerics evidence | verdict |
 |---:|---|---|---|---|---|
 | 1 | Attention Q·K and P·V over INT8 KV on the CPU | 222–549 / **−572 to −246** | 220–546 / **−574 to −248** | KV read 59 ms at 36.22 × 1.0105. At the +PI+SP line fill (22.47) it is 93 ms, giving −539 to −212 (this note, ANALYTIC). Compute 2.10 M MAC at 13 (ANALYTIC) to 4.3 MMAC/s (PHYS scalar C GEMV; [NUM:38] 4.36 MMAC/s, 172 cyc/8 MAC). Vs Tick INT8-KV dots+reduce 794 ms (SIM-TICK). For Falcon, [NUM] keeps Q15 KV on the RSP | open, b-5fbif.13 |
-| 2 | Activation vectors written into DMEM by CPU SW instead of 512 B SP DMAs (192 KiB/token) | 2.9 / −7.1 (CPU SW 67.9 EMU) | 6 / **−4.5** (CPU SW 5.5 ms at 35.70 vs SP DMA 512 B 10.0 ms at 19.6) | Valid only between SP DMAs (DMEM rule). The 19.6 MB/s SP figure is the disputed rev4 anchor; at the physical SP rates (288–365 MB/s) the sign would reverse | marginal; re-price under b-5fbif.14 |
+| 2 | Activation vectors written into DMEM by CPU SW instead of 512 B SP DMAs (192 KiB/token) | 2.9 / −7.1 (CPU SW 67.9 EMU) | 6 / **−4.5** (CPU SW 5.5 ms at 35.70 vs SP DMA 512 B 10.0 ms at 19.6) | Valid only between SP DMAs (DMEM rule). The 19.6 MB/s SP figure is the disputed rev4 anchor; at the physical SP rates (288–365 MB/s) the sign would reverse | marginal at solo; reverses at +PI+SP (b-5fbif.14 result below) |
 | 3 | Softmax on the CPU (16,384 scores) | 49–52 / −46 to 0 | 50–54 / **−46 to +0** | Compute = Tick softmax 46.3 ms (SIM-TICK). Scores in by CPU LW from DMEM 5.5 ms (PHYS 11.87) vs SP DMA + cached read 1.8 ms; out by CPU SW 1.8 ms. −46 only if hidden under the PI stream. [NUM:41]: softmax/RMSNorm scalar tails only if the RSP is busier | keep as overlap option |
 | 4 | KV append: quantize new K,V to INT8, CDE store (32 KiB/token) | 10 / +10.3 | 10 / **+9.8** (convert 9.4 ms at 7 MB/s PHYS + CDE store 0.48 ms at 67.90) | Required work. If KV is Q15 [NUM:16] the INT8 convert drops out | required |
 | 5 | Apply W4 g32 group scales on the CPU (RSP emits per-group sums) | 495 / +0 to +599 | 482 / **+0 to +586** | 1.77 M groups. Saves only the 50 ms RSP epilogue, already hidden under PI (RSP 519 < PI 1636 ms); adds 105 ms SP DMA out | no gain |
@@ -194,7 +194,24 @@ Baselines (TICK): Monad (PleIAs), ctx 64, W4 g32 RSP unpack, **3486 ms/token** =
 | 8 | CPU LW straight from cart instead of PI DMA | n/a (wins below ~2 B) | n/a (wins below ~6.0 B at 4.85 MB/s vs PI 19.47 MB/s + 1.237 µs) | Corrupt during PI DMA (rule above) | not a role |
 | – | Numerics-study roles: DMA double-buffer scheduling, embedding row fetch (one 512-value row/token), sampling/top-k, RMSNorm/softmax scalar tails, RDP display lists if the RDP probe passes | not priced | not priced | [NUM:41]. "ms/token: 0 saved [PROJ]; the value is avoiding regressions" [NUM:43]. All are off the PI-bound critical path | adopt |
 
-The [RP] prices use solo console rates, a 1.0105 PI factor and rev4 SP DMA rates. The script's entropy-row basis text still says data movement "already exceeds the new PI time", which is false at these rates (1173 < 1309 ms). Contended pricing and that text fix are follow-up 3 (b-5fbif.14).
+The [RP] prices above use solo console rates, a 1.0105 PI factor and rev4 SP DMA rates. They are kept as the promo-vs-solo record. b-5fbif.14 replaced them in the script with `--cond solo|pi|pisp`.
+
+b-5fbif.14 result: `price_cpu_roles.py --phys aggregate.json --cond solo|pi|pisp` reads the matching P3 cells (CPU rates), the DMA-side SP window rate as the SP DMA rate (solo: idle row under SP DMA 365.53; +PI: idle row under PI+SP 338.91; +PI+SP: ld_line row under PI+SP 152.10; 2 KiB RDRAM→DMEM only, 512 B and DMEM→RDRAM unmeasured so the 2 KiB rate stands in, labelled in the rate table), and no extra PI factor. DMEM and cart rows stay solo (expected-invalid under DMA). Every basis comparison is now computed: the entropy row prints "exceeds" or "does not exceed" from the numbers, as does the SP-DMA-vs-CPU-SW row and the RSP-hidden-under-PI row. Table is PHYS-anchored; compute terms keep their ANALYTIC/SIM-TICK labels. Command: `python3 price_cpu_roles.py --phys <OUT>/aggregate.json --cond pisp`.
+
++PI+SP (production case) CPU roles, ranked by high end of the Tick price (PHYS CPU cells at +PI+SP; SP DMA 152.10 MB/s):
+
+| rank | CPU role | CPU ms/token | Tick price, ms/token (vs solo [RP] column above) | basis |
+|---:|---|---:|---:|---|
+| 1 | Attention over INT8 KV on CPU | 255–581 | −540 to −213 (solo −574 to −248) | KV read 93 ms at 22.47 MB/s; compute 13 (ANALYTIC)–4.3 (PHYS) MMAC/s; vs SIM-TICK 794 ms |
+| 2 | Softmax on CPU | 52–54 | −46 to +0 | scores via SP DMA 0.4 ms + cached read 2.9 ms; −46 only if hidden under PI |
+| 3 | Activation vectors by CPU SW into DMEM | 6 | **+4.2** (solo-table claim −4.5 reverses) | CPU SW 5.5 ms vs SP DMA 1.3 ms at 152.10 MB/s: SP DMA is faster |
+| 4 | KV append | 11 | +10.5 | CDE store 1.15 ms at 28.53 |
+| 5 | W4 group scales on CPU | 661 | +0 to +708 | read 472 ms + 47 ms SP DMA out; RSP 519 ms already under PI 1636 ms |
+| 6 | LUT dequant W4→Q15 | 7803 | +6167 | read 1417 + CDE write 3970 + LUT 2416 ms |
+| 7 | Entropy decode (20% assumed) | 2250–8290 | −62 to +6654 | data movement 2250 ms **exceeds** new PI 1309 ms at +PI+SP; best split decodes 19% |
+| 8 | CPU LW from cart | n/a | n/a | wins below ~6.0 B; not a role |
+
+Role 3 now reverses sign: the "marginal CPU SW win" depended on the rev4 19.6 MB/s SP anchor. At physical SP rates SP DMA beats CPU SW for activation vectors. Role 7's "movement exceeds PI time" is false at solo (1173 < 1309 ms), false at +PI (1238 < 1309), true at +PI+SP (2250 > 1309), as the entropy table below shows.
 
 ### Entropy decoding (owner question), both analyses combined
 
