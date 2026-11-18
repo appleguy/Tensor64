@@ -1,0 +1,115 @@
+{
+  "schema": "t64-falcon-w8-sd-v1",
+  "format": "T64FHW01",
+  "bank": {
+    "path": "falcon-w8.bank",
+    "bytes": 103346176,
+    "sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1"
+  },
+  "pack_bytes": 103345920,
+  "engram_layout": {
+    "sector_bytes": 512,
+    "start_lba": 10000000,
+    "last_lba": 10201847,
+    "sectors_needed": 201848,
+    "sector_extents": [
+      [
+        10000000,
+        201848
+      ]
+    ]
+  },
+  "model_sha256": "199e9960cd9be797579bd7dfc2b19f72e098e9c4cd3720afd50c815b48080578",
+  "cache_files": 217,
+  "prompts": [
+    {
+      "text": "In 1945 Japan",
+      "token_ids": [
+        709,
+        227,
+        2101,
+        709,
+        1003,
+        731,
+        540,
+        548,
+        543,
+        544,
+        7079,
+        228,
+        709,
+        227,
+        963,
+        10259,
+        709
+      ],
+      "rendered": "\n<|im_start|>user\nIn 1945 Japan<|im_end|>\n<|im_start|>assistant\n"
+    },
+    {
+      "text": "What is gravity?",
+      "token_ids": [
+        709,
+        227,
+        2101,
+        709,
+        4662,
+        860,
+        18126,
+        554,
+        228,
+        709,
+        227,
+        963,
+        10259,
+        709
+      ],
+      "rendered": "\n<|im_start|>user\nWhat is gravity?<|im_end|>\n<|im_start|>assistant\n"
+    },
+    {
+      "text": "Write a haiku about the sea.",
+      "token_ids": [
+        709,
+        227,
+        2101,
+        709,
+        2365,
+        774,
+        13192,
+        2686,
+        608,
+        1519,
+        784,
+        7426,
+        537,
+        228,
+        709,
+        227,
+        963,
+        10259,
+        709
+      ],
+      "rendered": "\n<|im_start|>user\nWrite a haiku about the sea.<|im_end|>\n<|im_start|>assistant\n"
+    },
+    {
+      "text": "Name three primary colors.",
+      "token_ids": [
+        709,
+        227,
+        2101,
+        709,
+        1105,
+        2705,
+        6892,
+        8826,
+        537,
+        228,
+        709,
+        227,
+        963,
+        10259,
+        709
+      ],
+      "rendered": "\n<|im_start|>user\nName three primary colors.<|im_end|>\n<|im_start|>assistant\n"
+    }
+  ]
+}

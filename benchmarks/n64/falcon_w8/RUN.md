@@ -1,0 +1,52 @@
+# Falcon W8 real-data parity: TestFS only
+
+The corrected W8 g32 GPTQ body / tied row-W8 head ROM matched its
+independently built C sampler: **32/32 token IDs and 32/32 logits CRCs**.
+Context 64, bank prompt index 1 truncated to the single input ID 709,
+max-new 32. This is the bounded Ares TestFS diagnostic, not an
+untruncated prompt, a decoded-text evaluation, a physical raw-SD run,
+or a 750 ms/token result.
+
+See [bank-manifest.json](bank-manifest.json), [ares-parity.json](ares-parity.json)
+and the [acceptance notes](../../../docs/research_notes/2026-11-18_falcon_w8_testfs_acceptance.md).
+The run used candidate source `67311c7aa`; the local integration rebuild
+has byte-identical ROM contents outside the ROMPAK ELF symbol member
+(307 source/debug bytes differ). The execution receipt pins the **actual**
+candidate ROM, not the rebuild. The W8 layer trace stays off.
+
+From Tensor64, the offline TestFS build command is:
+
+```sh
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+make -C benchmarks/n64 -j4 falcon_w8 FALCON_W8_TEST_FS=1 \
+  FALCON_W8_BANK=/Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/falcon-w8.bank
+```
+
+The original run files (including the independent native build and verifier
+receipts) are under:
+
+```text
+/Volumes/NVM/Tensor64-Private/results/falcon-w8/allocator-candidate-20261118/
+```
+
+The bounded runner source is [capture.cpp](capture.cpp). The recorded
+`ares-headless-01/launch.json` pins the Ares revision, complete compiler
+argv, build directory, binary, ROM, and run settings. The actual run command
+was `./capture candidate.z64` from a fresh run directory with no prior save,
+under an outer 1900-second supervisor; the capture program enforces its own
+1800-second bound. Do not rerun lane 957 or use its ROMs. Do not run any
+command here on physical SC64; the raw-SD W8 end-to-end route remains
+unqualified. Use the vetted retained capture for read-only replay:
+
+```sh
+p=/Volumes/NVM/Tensor64-Private/results/falcon-w8/allocator-candidate-20261118
+python3 scripts/audit_falcon_w8_testfs.py \
+  --rom "$p/ares-headless-01/candidate.z64" \
+  --rom-sha256 b3fa463dc3da737a2af3a63c5557c169b5b9b1847d78d938cb4a242123f813c9 \
+  --sram "$p/ares-headless-01/capture.sram" \
+  --sram-sha256 18edb53c5dd0dea2296c17e619aa00c3a0720fb0d236ef2cd3120488d733f774 \
+  --oracle "$p/expected_32.txt" \
+  --oracle-sha256 149e13305a36f499c76d9f6f9e8be7b278d7cdae77c2531f3e4572d70c482ff6 \
+  --context 64 --max-prompt 1 --prompt-index 1 --prompt-tokens 1
+```

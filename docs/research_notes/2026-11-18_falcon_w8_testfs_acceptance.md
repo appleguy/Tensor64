@@ -1,5 +1,18 @@
 # Falcon W8: offline acceptance for an independently supplied TestFS capture
 
+## Accepted corrected-candidate capture (2026-11-18 16:39:54Z)
+
+A distinct, bounded, fresh-save Ares run of the corrected `b3fa463d…` ROM
+exited 0 and emitted successful DONE. The pinned checker confirmed
+**32/32 token IDs and 32/32 logits CRCs**, with no divergence, against
+the independently built context-64 C sampler on the same real-data bank.
+See the [parity receipt](../../benchmarks/n64/falcon_w8/ares-parity.json)
+and the [runbook](../../benchmarks/n64/falcon_w8/RUN.md). The prior lane
+957/ROMs remain held and were not restarted. No physical SD, untruncated
+prompt, display parity, console latency, or public PR is attested.
+
+## Original gate and candidate preparation
+
 Lane 957 stays held (b-5fbif.19). This is a consumer for future evidence,
 not permission to launch Ares or touch the console. No earlier incomplete
 capture has become a result.

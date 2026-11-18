@@ -22,6 +22,13 @@
 #include "model_trace.h"
 #endif
 #include "falcon_decoder.h"
+#ifndef T64_FALCON_W8
+#define T64_FALCON_W8 0
+#endif
+#if T64_FALCON_W8
+#include "falcon_w8_matrix.h"
+#define T64_FALCON_STATE_F32 1
+#endif
 #ifndef T64_MODEL_HARDWARE_TELEMETRY
 #define T64_MODEL_HARDWARE_TELEMETRY 0
 #endif
@@ -284,11 +291,18 @@ static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
 #define SD_HD 64u
 #define SD_KVW (SD_KVH * SD_HD)
 #define SD_VOCAB 32768u
-#define SD_GROUP 64u
 #define SD_SLAB_ROWS 1696u          /* largest slab (in_proj padded to 1696 rows) */
+#if T64_FALCON_W8
+#define SD_GROUP 32u
+#define SD_MAX_GROUPS 24u
+#define SD_SLAB_BYTES (SD_SLAB_ROWS * 16u * 36u)
+#define SD_DOTS (SD_SLAB_ROWS * 24u)
+#else
+#define SD_GROUP 64u
 #define SD_MAX_GROUPS 12u
 #define SD_SLAB_BYTES (SD_SLAB_ROWS * 8u * 36u)
 #define SD_DOTS (SD_SLAB_ROWS * 8u)
+#endif
 #define SD_PER_LAYER 9u             /* in_proj, q, k, v, o, out_proj, gate, up, down */
 #define SD_TENSORS (1u + SD_LAYERS * SD_PER_LAYER)
 #define SD_PROMPT_RECORD (48u + 4u + 4u * 64u)
@@ -309,7 +323,11 @@ static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
 #define SD_LP_A (SD_LP_DT_BIAS + SD_SSM_HEADS)
 #define SD_LP_D (SD_LP_A + SD_SSM_HEADS)
 #define SD_LP_SIZE (SD_LP_D + SD_SSM_HEADS)
+#if T64_FALCON_W8
+#define SD_FILE_MAGIC "T64FHW01"
+#else
 #define SD_FILE_MAGIC "T64FHM01"
+#endif
 #ifndef T64_SMOL_MAX_CTX
 #define T64_SMOL_MAX_CTX 160u
 #endif
@@ -1049,7 +1067,14 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
     if (tensor == 0 && slab < s->pin_slabs)
         return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
-#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+#if T64_FALCON_W8
+    const sd_tensor_t *T = &s->tensors[tensor];
+    if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab[0], T->slab_bytes)) {
+        memset(s->slab[0], 0, T->slab_bytes);
+        s->io_failed = true;
+    }
+    return s->slab[0];
+#elif T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
     /* SD-bank reads are synchronous; never wait on or start the ROM PI DMA path. */
     const sd_tensor_t *T = &s->tensors[tensor];
     if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab[0], T->slab_bytes)) {
@@ -1154,7 +1179,10 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
         float a = fabsf(x[c]);
         if (a > max_abs) max_abs = a;
     }
-    float scale = max_abs == 0.0f ? 1.0f : sd_div_rne(max_abs, 32767.0f);
+    /* W8 LPV shifts codes by 8; leave four headroom bits so the tied
+     * 512-column head and g32 body do not routinely wrap the 32-bit readout. */
+    const int32_t qmax = T64_FALCON_W8 ? 2047 : 32767;
+    float scale = max_abs == 0.0f ? 1.0f : sd_div_rne(max_abs, (float)qmax);
     float inverse = sd_div_rne(1.0f, scale);
     int16_t *a = s->act + (size_t)p * cols;
     uint32_t groups = cols / SD_GROUP;
@@ -1162,8 +1190,8 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
         int32_t sum = 0;
         for (uint32_t c = 0; c < SD_GROUP; ++c) {
             long r = lrintf(x[g * SD_GROUP + c] * inverse);
-            if (r > 32767) r = 32767;
-            if (r < -32767) r = -32767;
+            if (r > qmax) r = qmax;
+            if (r < -qmax) r = -qmax;
             a[g * SD_GROUP + c] = (int16_t)r;
             sum += (int32_t)r;
         }
@@ -1449,6 +1477,17 @@ static void sd_gemv_slab_finish_async(sd_t *s, const sd_tensor_t *T, uint32_t sl
 static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     uint32_t slab_idx, uint32_t p, float *out)
 {
+#if T64_FALCON_W8
+    (void)slab_idx;
+    bool head = T == &s->tensors[0];
+    if (!falcon_w8_gemv(slab, T->slab_rows, T->cols,
+                        s->act + (size_t)p * T->cols, s->ascale[p], head, out)) {
+        s->io_failed = true;
+        return;
+    }
+    if (head) for (uint32_t r = 0; r < T->slab_rows; ++r) out[r] *= 0.078125f;
+    return;
+#endif
     const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
     const int16_t *a = s->act + (size_t)p * T->cols;
 #if T64_FALCON_RSP_EPILOGUE
@@ -1911,6 +1950,9 @@ static size_t sd_kv_idx(uint32_t layer, uint32_t which, uint32_t pos)
     return ((size_t)layer * 2u + which) * T64_SMOL_MAX_CTX + pos;
 }
 
+#if T64_FALCON_W8
+#include "falcon_w8_kv.inc"
+#else
 static int8_t *sd_kv(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
 {
     return s->kv + sd_kv_idx(layer, which, pos) * SD_KVW;
@@ -2076,6 +2118,7 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
     s->prof.attn += TICKS_READ() - t0;
 }
 #endif
+#endif /* !T64_FALCON_W8 */
 
 static float sd_silu(float x)
 {
@@ -2612,6 +2655,13 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
 {
     const sd_tensor_t *T = &s->tensors[0];
     if (token >= SD_VOCAB) return false;
+#if T64_FALCON_W8
+    uint32_t slab = token / T->slab_rows, row = token % T->slab_rows;
+    const uint8_t *data = sd_slab_acquire(s, 0, slab);
+    if (s->io_failed || !falcon_w8_embedding(data, T->slab_rows, T->cols, row, out)) return false;
+    for (uint32_t i = 0; i < T->cols; ++i) out[i] *= 0.11083984375f;
+    return true;
+#else
 #if T64_FALCON_VOCAB_SHORTLIST
     if (s->inv_perm) token = (uint32_t)s->inv_perm[token];
 #endif
@@ -2653,6 +2703,7 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
         }
     }
     return true;
+#endif /* T64_FALCON_W8 */
 }
 
 /* Final norm + tied vocabulary projection of h[last]; greedy token choice. */
@@ -3157,7 +3208,7 @@ static bool sd_load(sd_t *s)
     s->rope_theta = sd_bits_f32(sd_be32(hdr + 112));
     s->eps = sd_bits_f32(sd_be32(hdr + 116));
     s->vocab = vocab;
-    if ((int)total != rom_bytes || vocab != SD_VOCAB || hidden != SD_HID ||
+    if (((int)total != rom_bytes && !(T64_FALCON_W8 && (int)((total + 511u) & ~511u) == rom_bytes)) || vocab != SD_VOCAB || hidden != SD_HID ||
         layers != SD_LAYERS || ffn != SD_FFN || qh != SD_QH || kvh != SD_KVH ||
         hd != SD_HD || group != SD_GROUP || slab_rows != SD_SLAB_ROWS ||
         tcount != SD_TENSORS || s->prompt_count == 0 || s->prompt_count > 16u ||
@@ -3271,7 +3322,15 @@ static bool sd_load(sd_t *s)
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
-#if !defined(T64_NATIVE_SMOL) && (T64_FALCON_RING || T64_FALCON_SD_BANK)
+#if T64_FALCON_W8
+    /* Single blocking staging slab. Heap ownership prevents both the
+     * inherited top-of-RDRAM stack and later allocations from aliasing it. */
+    s->slab[0] = sd_alloc(SD_SLAB_BYTES);
+    if (!s->slab[0]) {
+        sd_log_err("w8_slab_allocation_failed", SD_SLAB_BYTES);
+        return false;
+    }
+#elif !defined(T64_NATIVE_SMOL) && (T64_FALCON_RING || T64_FALCON_SD_BANK)
     /* Keep both ROM-ring and SD-bank staging slabs in Expansion Pak Device 1;
      * the SD backend also needs these buffers outside the constrained heap. */
     if (get_memory_size() >= 8u * 1024u * 1024u) {
@@ -3282,13 +3341,19 @@ static bool sd_allocate(sd_t *s)
 #else
     s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES); /* double buffer, or the PI ring */
 #endif
+#if T64_FALCON_W8
+    s->slab[1] = s->slab[0];
+#else
     s->slab[1] = s->slab[0] + SD_SLAB_BYTES;
+#endif
 #if T64_FALCON_CACHED_ACT
     s->act = sd_alloc(P * SD_SSM_DIM * sizeof(int16_t));
 #else
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
 #endif
-#if T64_FALCON_BATCH_EPILOGUE
+#if T64_FALCON_W8
+    s->dots = sd_alloc(sizeof(int32_t));
+#elif T64_FALCON_BATCH_EPILOGUE
     s->dots = sd_alloc(4u * SD_DOTS * sizeof(int32_t));
 #elif T64_ANY_LOOKAHEAD
     s->dots = sd_alloc(2u * SD_DOTS * sizeof(int32_t));
@@ -3317,7 +3382,7 @@ static bool sd_allocate(sd_t *s)
     s->xn = sd_alloc(SD_HID * sizeof(float));
     s->conv = sd_alloc((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
     s->ssm = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
-    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW);
+    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW * (T64_FALCON_W8 ? 2u : 1u));
     s->kvs = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVH * sizeof(float));
     s->rope_cos = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
     s->rope_sin = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
@@ -4339,6 +4404,20 @@ bool benchmark_falcon_decoder(void)
     }
 #if !defined(T64_NATIVE_SMOL)
     extern void *sbrk(int);
+#if T64_FALCON_W8
+    const uintptr_t slab = (uintptr_t)s->slab[0];
+    const uintptr_t heap_top = (uintptr_t)sbrk(0);
+    /* Match the linked libdragon sbrk ceiling: top of RDRAM minus 64 KiB. */
+    const uintptr_t stack_floor = 0x80000000u + get_memory_size() - 0x10000u;
+    if (slab < 0x80000000u || slab > heap_top ||
+        (slab & 15u) || heap_top > stack_floor ||
+        SD_SLAB_BYTES > heap_top - slab) {
+        sd_log_err("w8_slab_out_of_heap_bounds", (uint32_t)slab);
+        return false;
+    }
+    debugf("T64BENCH,W8_HEAP_SLAB,start=%p,end=%p,heap_top=%p,stack_floor=%p\n",
+        (void *)slab, (void *)(slab + SD_SLAB_BYTES), (void *)heap_top, (void *)stack_floor);
+#else
     uint8_t *heap_top = (uint8_t *)sbrk(0);
     debugf("T64BENCH,HEAP_SAFETY,heap_top=%p,slab0=%p,headroom=%ld\n",
         heap_top, s->slab[0], (long)(s->slab[0] - heap_top));
@@ -4349,7 +4428,8 @@ bool benchmark_falcon_decoder(void)
 #endif
         return false;
     }
-#endif
+#endif /* T64_FALCON_W8 */
+#endif /* !T64_NATIVE_SMOL */
 #if T64_FALCON_VOCAB_SHORTLIST
     if (!sd_init_centroids(s)) {
         sd_log_err("centroids_failed", 0);

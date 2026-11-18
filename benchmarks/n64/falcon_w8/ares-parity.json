@@ -1,0 +1,50 @@
+{
+  "ares_source_revision": "b21f53493c531418e5c1909b38fbb1038b302de5",
+  "bank_manifest_sha256": "fda9b0b0709878f7c3100d0b40998b3e8a9acc72378c1eaea66f2819d3ef4c7a",
+  "candidate_source_commit": "67311c7aa23ec5b4b4506ee955c08a18829b3134",
+  "capture_binary_sha256": "c15556006e5ee1db7aaf30b4000009476faf3dd46c12623bfa921624ef36861a",
+  "capture_source_sha256": "21ad225e97b199c2de2525f56c743c8dfb148ba2fb7979f8d8febca0dd322400",
+  "context": 64,
+  "crc_match": 32,
+  "first_divergence": null,
+  "ids_match": 32,
+  "launch_receipt_sha256": "ba03bcf72e0d4ad953130183ded1d23e614a0bba79e51c53cc9c9494bf4f9b26",
+  "max_prompt": 1,
+  "native_bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "native_prompt_ids": [
+    709
+  ],
+  "native_source_commit": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "observed_init_slab": {
+    "end": 2149922064,
+    "heap_top": 2155458560,
+    "stack_floor": 2155806720,
+    "start": 2148945168
+  },
+  "prompt_marker": {
+    "index": 1,
+    "tokens": 1
+  },
+  "reconciled_rebuild": {
+    "all_bytes_outside_symbol_member_match": true,
+    "bytes": 104775680,
+    "dry_merge_tree": "e62973039f955f641a05c579ee0357d0361dd390",
+    "rom_sha256": "6be4d94b4ebb8b06be94b2882bf8d4388ace57bf440d2e7afd8da07086168416",
+    "symbol_bytes_different": 307,
+    "symbol_member_range": [
+      286032,
+      378992
+    ]
+  },
+  "rows": 32,
+  "schema": "t64-falcon-w8-ares-parity-v1",
+  "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing",
+  "sha256": {
+    "oracle": "149e13305a36f499c76d9f6f9e8be7b278d7cdae77c2531f3e4572d70c482ff6",
+    "rom": "b3fa463dc3da737a2af3a63c5557c169b5b9b1847d78d938cb4a242123f813c9",
+    "sram": "18edb53c5dd0dea2296c17e619aa00c3a0720fb0d236ef2cd3120488d733f774"
+  },
+  "start_utc": "2026-11-18T16:19:22.223026+00:00",
+  "terminal_receipt_sha256": "bb42a0883b798fc031ccc5aa94f208ff9a5c7c6c29fa8f6717cc191f0dc12ae3",
+  "terminal_utc": "2026-11-18T16:39:54.945904+00:00"
+}
