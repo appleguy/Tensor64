@@ -31,7 +31,10 @@ def sha256(path: Path) -> str:
 def capture(proc: subprocess.Popen[bytes], timeout: int, marker: bytes) -> bytes:
     data = bytearray()
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and marker not in data:
+    while time.monotonic() < deadline:
+        marker_pos = data.find(marker)
+        if marker_pos >= 0 and b'\n' in data[marker_pos:]:
+            break
         ready, _, _ = select.select([proc.stdout.fileno()], [], [], 0.25)
         if not ready:
             if proc.poll() is not None:
@@ -94,6 +97,10 @@ def run(args: argparse.Namespace) -> int:
             if cp.returncode:
                 raise RuntimeError(f'ROM upload failed: {image}')
             session.record_rom(image)
+            info = live.deployer_cmd(port, ['info'], timeout=30)
+            (args.output / f'{image.stem}-info.log').write_text(info.stdout + info.stderr, encoding='utf-8')
+            if info.returncode:
+                raise RuntimeError(f'{image.stem}: post-upload SC64 info failed')
             # sc64deployer's upload --reboot needs a guest that speaks the AUX protocol;
             # when the console is wedged or left without one it prints "no response for
             # [Halt]/[Reboot] AUX message" and the new ROM never boots.  The SC64 firmware
@@ -109,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
             try:
                 marker = b'T64BENCH,FALCON_SD_DONE,' if image == verify else b'T64BENCH,SMOL_RUN_DONE,1'
                 if image == rom and len(rows) < total_rows:
-                    marker = f'T64BENCH,FALCON_TOKEN,n={len(rows)},'.encode()
+                    marker = f'T64BENCH,FALCON_TOKEN,n={len(rows) - 1},'.encode()
                 payload = capture(proc, args.timeout, marker)
             finally:
                 live.terminate_child(proc)
