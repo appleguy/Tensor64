@@ -16,14 +16,24 @@ alternate to the selected Falcon W8 console target.
   not justify a new seq-length sweep or altering recurrent/MoE/Engram
   semantics. Keep this checkpoint as the immediately pre-SFT reference
   where the training lineage agrees.
-- **Recipe A**: assistant-only CE, LR 1e-4, two epochs; keep as first
-  comparison against the same base, not a universally preferred LR.
+- **Historical recipe A artifacts**: assistant-only sequence CE **plus
+  Nemotron-target KD**, LR 1e-4, two epochs. The plain-CE policy is
+  prospective; the retained seed1996 base-vs-A stop contrast is not
+  evidence of the isolated effect of either CE or KD.
   Local Vault `final.pt` files rehashed against their receipts:
   base `1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477`,
   A seed1996 `a06bc844b27cb6dcc3fb5ab2f26747457699ff93d19cc52d4aeb2f30bf1829b1`,
   A seed1997 `c6c717627efc587019d2fcba04f218766aa560019bedb28d13f6bad88dd42e09`.
   Checkpoint retention proves neither a scored seed1997 generation nor
-  the checkpoint-to-generation binding for every copied artifact.
+  the checkpoint-to-generation binding for every copied artifact. The
+  WRX seed1996 and 1997 logs show nonzero KD positions; 1997 queue item06
+  explicitly sets KD_WEIGHT=0.5 and saved final.pt before its score failed
+  (rc=2). Its same-seed CE control (item22) sets KD_WEIGHT=0 and has
+  completed scores (item23). Both arms use base 1676a867, seq512, 6,996
+  updates and identical record bytes (SHA b4e14d3a324e2b50fefefce467a3cd42c9fa2b861baff054ca92ad77d4149c8c).
+  The staged 23d script references item06 checkpoint c6c71762 despite its
+  stale “1998” header. The 3e-5 CE arm (items24/25) is not that LR-matched
+  control.
 - **KD**: the [matched one-extra-epoch comparison](advanced-training/SYNTHESIS.md)
   starts at seed1996 A, not at final50k. Projected LFM3 KD worsens
   panel391 reference-answer NLL by +0.01238 nats/token
@@ -67,8 +77,8 @@ errors by EOS vs cap so it cannot mistake short wrong answers for gains.
 1. Reuse the frozen artifacts: recover the 23b fixed95 generation and
    judge receipt if available; otherwise use only the separately admitted
    bounded evaluation. Bind checkpoint/tokenizer/pack/sampler, item IDs,
-   caps and output hashes. 23d is a missing paired KD score, not a
-   prerequisite to plain-CE default, and never evidence for SFT promotion.
+   caps and output hashes. 23d would fill the missing Nemotron-target KD cell against the
+   matched seed1997 CE control, not a prerequisite to plain-CE default, and never evidence for SFT promotion.
    Don't enqueue duplicates. No admission inferred from an idle GPU.
 2. Recover exact preregistered panel and records admission/rights first.
    For promotion, require the frozen per-seed reader/κ rule (≥0.60),
