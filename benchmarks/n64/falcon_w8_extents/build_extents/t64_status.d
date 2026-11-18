@@ -1,0 +1,2 @@
+build_extents/t64_status.o: ../../../benchmarks/n64/common/t64_status.c \
+ ../../../benchmarks/n64/common/t64_status.h
