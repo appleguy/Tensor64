@@ -68,15 +68,16 @@ those tests against live state or a real console.
   by searching for `sc64_session` somewhere in the file.
 * `scripts/sc64_aux_control.py` skips a new exclusive device lock on `--no-lock`
   or `T64_SC64_LOCK_HELD=1` only when passed the direct parent's live lock file
-  descriptor and matching owner metadata; it also takes an independent hold
-  guard before port discovery. Flags alone, a different descriptor and a
-  grandchild inheriting the descriptor are rejected in offline tests. This is
+  descriptor and matching owner metadata; it reuses the parent's inherited hold
+  guard after checking the guard inode and state. Offline tests reject flags
+  alone, a different device or guard inode, and a grandchild inheriting the
+  descriptors; they exercise delegated teardown while a transition is waiting.
+  This is
   cooperative delegation, not a hostile-process boundary: lock-path overrides,
   writable lock metadata and direct device access require OS/broker enforcement.
-  A pending hold transition can make the independent nested guard fail instead
-  of allowing a previously admitted parent to finish AUX teardown; delegated
-  admission-guard lifetime remains unresolved. Non-updated legacy callers
-  using `--no-lock` without passing the descriptor now fail closed.
+  Non-updated legacy callers using `--no-lock` without passing both descriptors
+  now fail closed. Other independently acquired helper guards may still fail
+  closed when a hold transition is waiting; this is not an OS broker.
 * `scripts/setup_summercart64_macos.sh` exposes direct `usb-check` and
   `usb-update` paths, including firmware backup/update. `scripts/sc64_live.py`
   exposes cart reset, upload and other hardware operations. The official

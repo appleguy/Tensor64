@@ -162,11 +162,13 @@ def main() -> int:
         except SC64LockError as exc:
             print(f"sc64_aux_control: {exc}", file=sys.stderr)
             return 2
-        # Independently hold the central read guard for the entire AUX call.
-        admission = sc64_hold.admission(timeout=0)
         try:
+            # Reuse the parent's admission flock, so a waiting transition does
+            # not prevent teardown of this already-admitted session.
+            hold_fd = int(os.environ['T64_SC64_HOLD_FD'])
+            admission = sc64_hold.delegated_admission(hold_fd)
             admission.__enter__()
-        except sc64_hold.HoldError as exc:
+        except (KeyError, ValueError, sc64_hold.HoldError) as exc:
             print(f"sc64_aux_control: {exc}", file=sys.stderr)
             return 2
 
