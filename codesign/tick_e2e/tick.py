@@ -14,7 +14,9 @@ Validation and Certification Rules:
   (e79a90fa for SFT-A run-phys1).
 - Error is computed dynamically from this run's own predicted ms against console ms under
   the profile the held-out was measured with (fast PI: pi_idle_lower). Never reads a stored diff.
-- A spec without a matching held-out or with error > 3% is EXTRAPOLATED.
+- Without a complete priced token, a matching held-out, and error <= 3%,
+  the full-token prediction is EXTRAPOLATED. A close priced-only diagnostic
+  is not physical validation.
 - When --require-validated is passed, any EXTRAPOLATED prediction raises ValidationError.
 - certified=false whenever graph_complete is false or any event is unpriced.
 - Optimality gap is reported only over the priced domain (priced_domain_optimality_gap),
@@ -104,12 +106,16 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     # Compare this graph, with its selected scheduling and non-PI prices, under
     # the held-out console's fast DOM1 profile, not the default PI price.
     pred_ms = None
+    heldout_full_token = False
     if matching_heldout is not None:
         fast_report = diagnose(graph, bounds, pricing_profiles=dict(
             CONSERVATIVE_PROFILES, numerics_profile=numerics_profile,
             dma_profile=dma_profile), fast_pi=True)
         pred_ms = fast_report['priced_only_replay_ms']
+        heldout_full_token = graph.complete and fast_report['unpriced_events'] == 0
     report['heldout_predicted_ms'] = pred_ms
+    report['heldout_prediction_scope'] = (None if matching_heldout is None else
+                                            'FULL_TOKEN' if heldout_full_token else 'PRICED_ONLY')
     report['heldout_profile'] = matching_heldout['profile'] if matching_heldout else None
     report['heldout_rom_sha'] = matching_heldout['rom_sha'] if matching_heldout else None
 
@@ -121,8 +127,8 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         report['heldout_console_ms'] = console_ms
         report['heldout_error_percent'] = error_pct
 
-        # Qualifies as VALIDATED only when computed error is within 3% of physical console measurement
-        evidence_status = 'VALIDATED' if abs(error_pct) <= 3.0 else 'EXTRAPOLATED'
+        evidence_status = ('VALIDATED' if heldout_full_token and abs(error_pct) <= 3.0
+                           else 'EXTRAPOLATED')
     else:
         report['heldout_benchmark'] = None
         report['heldout_console_ms'] = None
@@ -162,8 +168,11 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         report['certification_audit'] = audit_coverage(graph, catalog.prices, candidates, records)
 
     if require_validated and evidence_status != 'VALIDATED':
-        reason = (f"held-out error {report.get('heldout_error_percent')}% > 3.0%"
-                  if matching_heldout is not None else f"spec {spec_hash[:8]} has no matching console held-out")
+        if not heldout_full_token:
+            reason = (f"held-out replay is priced-only: graph_complete={graph.complete}, "
+                      f"{fast_report['unpriced_events']} service events unpriced")
+        else:
+            reason = f"held-out error {report['heldout_error_percent']}% exceeds ±3.0%"
         raise ValidationError(f"Unvalidated physical prediction: {reason} (status: EXTRAPOLATED)")
 
     # 2. Honest certification: certified=false whenever graph_complete is false or any event is unpriced
@@ -177,12 +186,7 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
 
     # This diagnostic replay does not run the CP-SAT proof or placement verifier.
     report['certified'] = False
-    if report['certified']:
-        report['certification_reason'] = (
-            f"Validated and certified: fully priced graph verified within 3% "
-            f"({report['heldout_error_percent']}%) on {matching_heldout['benchmark']} console runs"
-        )
-    elif not is_fully_priced:
+    if not is_fully_priced:
         coverage = (f"; measured-source candidates={audited['candidate_priced']}, "
                     f"unsupported residue={audited['remaining_unpriced']}, "
                     f"graph omissions={len(audited['graph_omissions'])}"
@@ -190,7 +194,7 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         report['certification_reason'] = (
             f"uncertified: graph_complete={is_graph_complete}, {unpriced_count} "
             f"catalog-unpriced events present{coverage}; "
-            f"held-out status {evidence_status} covers the priced domain only"
+            f"held-out status {evidence_status}; no full-token optimization proof"
         )
     else:
         report['certification_reason'] = 'uncertified: diagnostic replay has no verified optimization proof'
@@ -222,6 +226,8 @@ def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b:
             'unpriced_events': rep_a['unpriced_events'],
             'priced_only_replay_ms': ms_a,
             'evidence_status': rep_a['evidence_status'],
+            'heldout_prediction_scope': rep_a.get('heldout_prediction_scope'),
+            'heldout_error_percent': rep_a.get('heldout_error_percent'),
             'certified': rep_a['certified'],
         },
         'spec_b': {
@@ -232,6 +238,8 @@ def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b:
             'unpriced_events': rep_b['unpriced_events'],
             'priced_only_replay_ms': ms_b,
             'evidence_status': rep_b['evidence_status'],
+            'heldout_prediction_scope': rep_b.get('heldout_prediction_scope'),
+            'heldout_error_percent': rep_b.get('heldout_error_percent'),
             'certified': rep_b['certified'],
         },
         'comparison': {
@@ -248,7 +256,7 @@ def main():
     parser.add_argument('--spec', required=True, help='t64.tick.arch.v1 JSON file')
     parser.add_argument('--out', required=True, help='output directory (created)')
     parser.add_argument('--compare', default=None, help='optional second architecture spec to compare against')
-    parser.add_argument('--certify', action='store_true', help='run certified decomposition and verification')
+    parser.add_argument('--certify', action='store_true', help='audit physical service coverage (does not run CP-SAT)')
     parser.add_argument('--cpu-evidence', type=Path,
                         help='verified lever8 six-capture merged CPU/route evidence; requires --certify')
     parser.add_argument('--rsp-command-evidence', type=Path,
@@ -316,10 +324,11 @@ def main():
         'evidence_status': report['evidence_status'],
         'heldout_benchmark': report.get('heldout_benchmark'),
         'heldout_console_ms': report.get('heldout_console_ms'),
+        'heldout_prediction_scope': report.get('heldout_prediction_scope'),
         'heldout_error_percent': report.get('heldout_error_percent'),
         'schedule_verified': False,
         'placement_verified': False,
-        'optimality_gap': (0.0 if report['certified'] else None),
+        'optimality_gap': None,
         'priced_domain_optimality_gap': None,
         'certification_reason': report['certification_reason'],
         'service_coverage': ({k: report['certification_audit'][k] for k in

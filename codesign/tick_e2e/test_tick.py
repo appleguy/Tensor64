@@ -19,6 +19,7 @@ class TickEntryPointTest(unittest.TestCase):
         self.assertEqual(report['heldout_console_ms'], summary['physical_uninstrumented_reference_ms'])
         self.assertGreater(len(spans), 0)
         self.assertEqual(report['evidence_status'], 'EXTRAPOLATED')
+        self.assertEqual(report['heldout_prediction_scope'], 'PRICED_ONLY')
         self.assertIsNotNone(report['heldout_predicted_ms'])
         self.assertAlmostEqual(report['heldout_error_percent'],
                                (report['heldout_predicted_ms'] / report['heldout_console_ms'] - 1) * 100)
@@ -166,6 +167,31 @@ class TickEntryPointTest(unittest.TestCase):
             with self.assertRaises(tick.ValidationError):
                 tick.run(spec, require_validated=True)
 
+    def test_validation_requires_complete_graph_and_no_unpriced_services(self):
+        from codesign.tick_e2e.event_ir import Event, Graph
+
+        spec = Spec.parse(SPEC.read_text())
+        e = Event('e', 'work', (), ('cpu',), 'test', 'e')
+        holdout = dict(tick.find_matching_heldout(spec))
+        for complete, missing in ((False, 0), (True, 1), (True, 0)):
+            with self.subTest(complete=complete, missing=missing):
+                graph = (Graph((e,), complete=True) if complete else
+                         Graph((e,), omissions=('missing operation',)))
+                diagnostic = dict(graph_complete=complete, unpriced_events=missing,
+                                  priced_only_replay_ms=holdout['console_ms'])
+                with patch.object(tick, 'compile_token_graph', return_value=graph), \
+                        patch.object(tick, 'diagnose', return_value=diagnostic):
+                    report, _ = tick.run(spec)
+                    if complete and missing == 0:
+                        self.assertEqual(report['heldout_prediction_scope'], 'FULL_TOKEN')
+                        self.assertEqual(report['evidence_status'], 'VALIDATED')
+                        self.assertFalse(tick.run(spec, require_validated=True)[0]['certified'])
+                    else:
+                        self.assertEqual(report['heldout_prediction_scope'], 'PRICED_ONLY')
+                        self.assertEqual(report['evidence_status'], 'EXTRAPOLATED')
+                        with self.assertRaisesRegex(tick.ValidationError, 'held-out replay is priced-only'):
+                            tick.run(spec, require_validated=True)
+
     def test_compare_two_specs_labels_each_separately(self):
         """The compare of two specs labels each spec separately."""
         spec_a = Spec.parse(SPEC.read_text())
@@ -178,9 +204,12 @@ class TickEntryPointTest(unittest.TestCase):
         with patch.dict(tick.REGISTERED_HOLDOUTS, {
                 (tick.G3_REFERENCE_CANONICAL_SHA, tick.SFT_A_PHYS1_ROM_SHA): heldout}):
             cmp_data = tick.compare_specs(spec_a, spec_b, name_a='standard_g3', name_b='variant_b')
-        
+            self.assertAlmostEqual(cmp_data['spec_a']['heldout_error_percent'], 0.0)
+            with self.assertRaisesRegex(tick.ValidationError, 'held-out replay is priced-only'):
+                tick.run(spec_a, require_validated=True)
+
         self.assertEqual(cmp_data['spec_a']['name'], 'standard_g3')
-        self.assertEqual(cmp_data['spec_a']['evidence_status'], 'VALIDATED')
+        self.assertEqual(cmp_data['spec_a']['evidence_status'], 'EXTRAPOLATED')
         self.assertFalse(cmp_data['spec_a']['certified'])
         
         self.assertEqual(cmp_data['spec_b']['name'], 'variant_b')
