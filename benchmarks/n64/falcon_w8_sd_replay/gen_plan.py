@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 
 
-def unpack(trace, receipt):
+CONTRAST_SHA = "1521adf8ef4b997a6eb05324b4937e5202a38a7a4d6fc305b08fbc3dc051fd97"
+
+def unpack(trace, receipt, *, allow_contrast=False):
     if hashlib.sha256(trace).hexdigest() != receipt["trace_sha256"]:
         raise ValueError("wrong ordered trace")
     parts = [*receipt["calibration_slices"], receipt["heldout_slice"]]
@@ -28,15 +30,17 @@ def unpack(trace, receipt):
                     or direct not in (0, 1) or (direct and (skip or useful != sectors * 512))):
                 raise ValueError("invalid packed SD command")
         selections.append((part, [cmd for cmd, _ in items]))
-    if [p["window"] for p, _ in selections] != [1, 1, 1, 1, 31]:
+    cohort = [1, 1, 1, 1, 2, 3, 4, 5, 31] if allow_contrast else [1, 1, 1, 1, 31]
+    if [p["window"] for p, _ in selections] != cohort:
         raise ValueError("changed calibration or holdout window cohort")
     return selections
 
 
 def generate(trace, raw_receipt):
     receipt = json.loads(raw_receipt)
-    selections = unpack(trace, receipt)
-    lines = [f'#define REPLAY_PLAN_SHA "{hashlib.sha256(raw_receipt).hexdigest()}"',
+    digest = hashlib.sha256(raw_receipt).hexdigest()
+    selections = unpack(trace, receipt, allow_contrast=digest == CONTRAST_SHA)
+    lines = [f'#define REPLAY_PLAN_SHA "{digest}"',
              "static const cmd_t commands[] = {"]
     parts = []
     offset = 0

@@ -499,3 +499,32 @@ The [offline receipt](../../codesign/event_sim/falcon_w8_transport_identifiabili
 does not contain physical timings. Optional log parsing applies the
 existing terminal/CRC verifier; it cannot attest physical provenance,
 same-boot decoder equivalence or end-to-end time by itself.
+
+#### Supplemental full-rank transport calibration (offline build)
+
+The [contrast plan](../../codesign/event_sim/falcon_w8_calibration_contrasts_receipt.json)
+preserves the original four calibration records and entire final transport
+holdout. It adds 417 commands (3,357,696 requested bytes) from four earlier
+windows, using complete ordered logical reads. Selection maximizes the
+smallest singular value greedily on command-normalized rows, without
+looking at holdout geometry or timing. The records bind exact ordered
+command hashes and two CRCs per part. The expanded calibration and
+holdout share 13,471 unique LBAs: this is an occurrence holdout, not a
+disjoint address or media-content test.
+
+The [offline audit](../../codesign/event_sim/falcon_w8_calibration_contrast_identifiability_receipt.json)
+is rank **4/4**, but its command-normalized condition number of **4,173**
+still rules out treating fitted coefficients as reliable causal costs.
+Under a bounded relative per-slice timing perturbation around a
+per-command baseline, the four-term aggregate holdout error bound is
+**2.38×** the assumed perturbation. Neither number is a measured error.
+Keep the simple models primary and report the larger model only as a
+sensitivity comparison; retain and report the single whole-window
+holdout without refitting on it. Replicates and a separate end-to-end
+decoder capture remain necessary.
+
+The host cross-build produced an unexecuted nine-part read-only ROM at
+`/Volumes/Vault/Agentic/Tensor64/results/falcon-w8/sd-replay-contrast.VqGNZt/falcon_w8_sd_replay.z64`,
+SHA-256 `a819eb80cd5df395f2044194a149d82294b87a8bc3415d82985a25972121e7ba`.
+The generated plan matched the compiler input byte-for-byte. This is
+not console timing or permission to run, flash, or restart lane 957.

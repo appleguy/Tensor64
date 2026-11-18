@@ -9,6 +9,7 @@ import numpy as np
 from benchmarks.n64.falcon_w8_sd_replay.audit_capture import verify
 
 PLAN_SHA = "93982fefbdd0f568859f0186c62f73a98e03d7f11b61959dc29dbada68a99327"
+CONTRAST_PLAN_SHA = "1521adf8ef4b997a6eb05324b4937e5202a38a7a4d6fc305b08fbc3dc051fd97"
 TICK_HZ = 46_875_000
 TARGET_SECONDS = 0.750
 MODELS = {
@@ -49,7 +50,8 @@ def design(x, h):
 
 
 def audit(raw_plan, log=None):
-    if hashlib.sha256(raw_plan).hexdigest() != PLAN_SHA:
+    digest = hashlib.sha256(raw_plan).hexdigest()
+    if digest not in (PLAN_SHA, CONTRAST_PLAN_SHA):
         raise ValueError("wrong frozen replay plan")
     plan = json.loads(raw_plan)
     base, heldout = plan["calibration_slices"], plan["heldout_slice"]
@@ -57,10 +59,19 @@ def audit(raw_plan, log=None):
     target = np.array(feature(heldout), dtype=float)
     evidence = verify(log, raw_plan) if log is not None else None
     count = target[0]
+    # For extra calibration use relative-to-command noise weighting; retain
+    # the exact original audit semantics for the legacy cohort.
+    scale = matrix[:, 0] if digest == CONTRAST_PLAN_SHA else np.ones(len(matrix))
     results = {}
     for model, cols in MODELS.items():
         x, h = matrix[:, cols], target[list(cols)]
-        w, item = design(x, h)
+        fit_rows = x / scale[:, None]
+        fit_weights, item = design(fit_rows, h)
+        w = fit_weights / scale
+        if digest == CONTRAST_PLAN_SHA:
+            item["condition_unit_definition"] += "; each calibration row divided by its command count"
+            if item["transport_holdout_estimable"]:
+                item["holdout_weights"] = [round(float(v), 8) for v in w]
         item["features"] = [NAMES[i] for i in cols]
         if item["transport_holdout_estimable"]:
             # Worst signed slice errors of bound epsilon*time[i], evaluated
@@ -72,14 +83,14 @@ def audit(raw_plan, log=None):
                     y = np.array([r[metric] for r in arm[:-1]])
                     predicted = float(w @ y)
                     actual = arm[-1][metric]
-                    coefs = np.linalg.lstsq(x, y, rcond=1e-12)[0]
+                    coefs = np.linalg.lstsq(fit_rows, y / scale, rcond=1e-12)[0]
                     item[metric] = dict(calibration_only_prediction_ticks=round(predicted, 6),
                                         actual_heldout_ticks=actual,
                                         relative_error_vs_heldout=round((predicted-actual)/actual, 8),
                                         negative_fit_coefficients=[NAMES[i] for i,v in zip(cols,coefs,strict=True)
                                                                    if v < 0])
         results[model] = item
-    return dict(plan_sha256=PLAN_SHA, calibration_features=matrix.tolist(), holdout_features=target.tolist(),
+    return dict(plan_sha256=digest, calibration_features=matrix.tolist(), holdout_features=target.tolist(),
                 feature_names=NAMES, models=results,
                 calibration_exact_short_count_alias=(
                     "24 * short = 32 * (commands - requested_bytes/8192) - 9 * boundaries"),

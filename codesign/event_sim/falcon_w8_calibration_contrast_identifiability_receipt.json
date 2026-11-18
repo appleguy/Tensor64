@@ -1,0 +1,177 @@
+{
+  "alias_implied_holdout_short_count": 244.0,
+  "calibration_exact_short_count_alias": "24 * short = 32 * (commands - requested_bytes/8192) - 9 * boundaries",
+  "calibration_features": [
+    [
+      231.0,
+      227.4375,
+      2.0,
+      4.0
+    ],
+    [
+      213.0,
+      209.4375,
+      2.0,
+      4.0
+    ],
+    [
+      201.0,
+      198.1875,
+      2.0,
+      3.0
+    ],
+    [
+      75.0,
+      72.1875,
+      2.0,
+      3.0
+    ],
+    [
+      73.0,
+      72.0625,
+      0.0,
+      1.0
+    ],
+    [
+      121.0,
+      119.3125,
+      0.0,
+      2.0
+    ],
+    [
+      55.0,
+      54.0625,
+      0.0,
+      1.0
+    ],
+    [
+      168.0,
+      164.4375,
+      2.0,
+      4.0
+    ]
+  ],
+  "captured_log_parsed": false,
+  "decoder_cadence_verified": false,
+  "feature_names": [
+    "commands",
+    "request_8192B_equivalents",
+    "logical_read_boundaries",
+    "short_commands"
+  ],
+  "holdout_features": [
+    12851.0,
+    12597.6875,
+    250.0,
+    275.0
+  ],
+  "models": {
+    "command_plus_bytes": {
+      "columns": 2,
+      "condition_number": 260.015209,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command; each calibration row divided by its command count",
+      "features": [
+        "commands",
+        "request_8192B_equivalents"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        6.51935738,
+        7.26452263,
+        7.26662451,
+        29.42431708,
+        19.50798767,
+        12.05886896,
+        28.31826922,
+        10.05689741
+      ],
+      "rank": 2,
+      "relative_prediction_error_bound_multiplier": 1.0,
+      "transport_holdout_estimable": true
+    },
+    "per_command": {
+      "columns": 1,
+      "condition_number": 1.0,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command; each calibration row divided by its command count",
+      "features": [
+        "commands"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        6.95400433,
+        7.54166667,
+        7.99191542,
+        21.41833333,
+        22.00513699,
+        13.27582645,
+        29.20681818,
+        9.56175595
+      ],
+      "rank": 1,
+      "relative_prediction_error_bound_multiplier": 1.0,
+      "transport_holdout_estimable": true
+    },
+    "plus_logical_boundaries": {
+      "columns": 3,
+      "condition_number": 636.046289,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command; each calibration row divided by its command count",
+      "features": [
+        "commands",
+        "request_8192B_equivalents",
+        "logical_read_boundaries"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        21.59879785,
+        21.03787937,
+        38.20050988,
+        27.88932964,
+        -18.36680603,
+        -19.84947436,
+        -97.83226851,
+        16.27348327
+      ],
+      "rank": 3,
+      "relative_prediction_error_bound_multiplier": 2.41986429,
+      "transport_holdout_estimable": true
+    },
+    "plus_short_indicator": {
+      "columns": 4,
+      "condition_number": 4172.937832,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command; each calibration row divided by its command count",
+      "features": [
+        "commands",
+        "request_8192B_equivalents",
+        "logical_read_boundaries",
+        "short_commands"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        20.67478233,
+        19.53986782,
+        41.83025963,
+        30.74217667,
+        -8.66457066,
+        -28.4275637,
+        -86.90786564,
+        12.21291355
+      ],
+      "rank": 4,
+      "relative_prediction_error_bound_multiplier": 2.37766422,
+      "transport_holdout_estimable": true
+    }
+  },
+  "physical_provenance_verified": false,
+  "plan_sha256": "1521adf8ef4b997a6eb05324b4937e5202a38a7a4d6fc305b08fbc3dc051fd97",
+  "short_count_alias_holds_calibration": false,
+  "transport_only_scenario": {
+    "max_average_us_per_command": 58.36121702591238,
+    "min_decimal_MB_per_s": 137.60034133333332,
+    "target_ms": 750.0,
+    "total_nominal_tick_budget": 35156250
+  }
+}
