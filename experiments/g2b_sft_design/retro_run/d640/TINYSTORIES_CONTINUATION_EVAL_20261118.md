@@ -185,3 +185,36 @@ Private receipt directory: `d640-engram-free-run.V6MrJ3/`.
 - muted SHA-256: `a0c07b9f61e66888ec5c0287461b2170b7b5d4476306f02842113c6c3597a33c`
 - binding SHA-256: `0d2196a6682b1c1f89bb3d403c1c16ed87606f6a5466715faa882de9dea9b8be`
 - sealed blind ratings SHA-256: `c1865198e5e4366c14ef352924725c9369771f4d5d1d30b041dd0ee5f65d17ba`
+
+### Which Engram order matters for teacher-forced prediction?
+
+Job 37 reached rc=0 at 20:00:53Z. The offline audit rechecked the
+exact job 35 checkpoint, data, tokenizer and numerical bindings and
+reproduced **every** job 35 on/muted story loss exactly. Only the
+selected order's retrieved columns entering both K and V projections
+were zeroed. Lookup, tensor shapes, weights, quantization and the
+rest of inference were preserved. This is an attribution on a trained
+checkpoint, not a faster runtime or a retrained alternative.
+
+| Fixed parent intervention | Story text CE (15,101 labels) | EOS CE (76 endings) |
+|---|---:|---:|
+| Both orders on | 2.490565 | 0.171163 |
+| Remove bigram (only trigram intact) | 2.710414 | 0.390817 |
+| Remove trigram (only bigram intact) | 2.597997 | 0.291478 |
+| Bypass Engram | 3.044274 | 0.774689 |
+
+With the other order still intact, removing the bigram or trigram
+raised text CE by **0.219849** or **0.107432** nats/token and worsened
+**76/76** or **72/76** stories, respectively. Both help, the bigram more
+on this panel. The two one-order gains against complete bypass do not
+add to the joint gain; the model's projections and gate interact.
+Do not infer free-running coherence, packed-C equivalence, or a
+cost-adjusted ranking. Retain both orders in the existing checkpoint.
+
+The exact audit and private files are in `d640-engram-order.ElowdT/`;
+job 37 raw receipt SHA-256
+`8f8e5a8e6f174e92220db0c4848bce96c3d26f0b437ac1740f67d1721e7ab9f0`.
+Before changing Engram for deployment, bind full-on and bypass traces
+to an exact packed-C export, then use a source-disjoint generation
+gate and equal-budget architecture control. Repeating this dev-panel
+teacher-forced run is not a release condition.
