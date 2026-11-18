@@ -1,0 +1,63 @@
+{
+  "authorizes_training": false,
+  "direct_reuse_found": false,
+  "matches_by_panel": {
+    "fixed95": {
+      "answer": {
+        "checked_containment_fields": 59,
+        "exact_equal_fields": 0,
+        "fields": 95,
+        "normalized_contained_fields": 0,
+        "normalized_equal_fields": 0,
+        "raw_contained_fields": 0
+      },
+      "prompt": {
+        "checked_containment_fields": 88,
+        "exact_equal_fields": 0,
+        "fields": 95,
+        "normalized_contained_fields": 0,
+        "normalized_equal_fields": 0,
+        "raw_contained_fields": 0
+      }
+    },
+    "panel391": {
+      "answer": {
+        "checked_containment_fields": 391,
+        "exact_equal_fields": 0,
+        "fields": 391,
+        "normalized_contained_fields": 0,
+        "normalized_equal_fields": 0,
+        "raw_contained_fields": 0
+      },
+      "prompt": {
+        "checked_containment_fields": 386,
+        "exact_equal_fields": 0,
+        "fields": 391,
+        "normalized_contained_fields": 0,
+        "normalized_equal_fields": 0,
+        "raw_contained_fields": 0
+      }
+    }
+  },
+  "min_contained_normalized_bytes": 32,
+  "normalization": "NFC then casefold then whitespace collapse",
+  "panel_answer_bytes": 76355,
+  "panel_rows": 486,
+  "panel_sha256": {
+    "fixed95_references.jsonl": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+    "panel391.jsonl": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1"
+  },
+  "scope": "named retained SFT records only; excludes pretraining, other corpora and semantic leakage",
+  "sft_records": {
+    "blank_user_turns": 0,
+    "eligible_rows": 175,
+    "incomplete_completions": 48,
+    "nonempty_text_fields": 525,
+    "rows": 175,
+    "source_family_labels": {
+      "nemotron_teacher": 175
+    }
+  },
+  "sft_records_sha256": "3f06830e3aec34328ac636d262366eea18141e314ed25ecf88b87473ad293053",
+  "unicode_version": "16.0.0"
+}

@@ -13,3 +13,22 @@ Arms: same-tokenizer (teacher tokenizer == student) is the simple first arm; cro
 Missing forks (`REQUIRED_CERTIFIERS`): byte-verified teacher checkpoint/template; recomputed ID->event partition; recomputed full-head top-K rank/tau/tail with probability intervals; recomputed training-row hashes vs sealed panel (`leakage()` is a helper, not yet wired to bytes); hashed trained checkpoints bound to run manifests.
 Next trigger: build those certifiers (and a tokenizer-matched teacher or disjoint event map), then re-run; only then can a lease be recommended.
 Test: `pytest test_d640_kd_gate.py test_compare_bpb_pair.py` (30 pass).
+
+### Byte-derived SFT overlap screen
+
+The [aggregate receipt](d640_retained_sft_overlap_receipt.json) binds the
+recipe's exact SFT records and both ABI-v2 panel files. None of the 486
+prompts or 486 answers exactly matched any of the 525 nonempty eligible
+SFT text fields, raw or NFC/casefold/whitespace-normalized. For whole field
+containment, all 474 in-scope prompts and 450 answers at least 32
+normalized UTF-8 bytes also had zero hits. This includes supervised
+assistant reasoning and answer fields; 48 incomplete records were not
+discarded. It is an archive-only check, not evidence about paraphrases,
+unseen pretraining/extra data, teacher exposure, or a future run's exact
+training split. The records' `nemotron_teacher` family label is not
+teacher identity; the existing retained-cache provenance audit
+(`fc0fc645c`) separately compares original and projected LFM3 bytes.
+
+Replay: `python audit_d640_sft_overlap.py RECORDS_JSONL SEALED_PANEL_DIR`
+from this directory. The gate remains NO-GO/CE: an overlap check is not
+an independently certified partition, top-K distribution, or run manifest.
