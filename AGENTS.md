@@ -67,4 +67,4 @@ Mac Pro owns repository and physical-console tools.
 
 Falcon-H1-90M is a reference workload and optional regression oracle only; its gates (`c488897`, `60a76e6`) are in `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Storage
-Keep large training data, including `working/t64-corpus`, and artifacts directly needed to process it on Vault; store all other Tensor64 assets under the physical `/Volumes/NVM/Tensor64-Private` root.
+Bulk Tensor64 data goes on wNVM (`/srv/wNVM` on WRX80; owner 2026-11-17, Vault and NVM are full): training runs and checkpoints, corpora including `t64-corpus`, teacher scores and build intermediates. wNVM is RAID0, so each run's final checkpoints and all logs and text keep a second copy on Vault. Physical SC64 results and other small private assets stay under `/Volumes/NVM/Tensor64-Private`. A scheduled retention sweep quarantines a run's older intermediate checkpoints (keeping final, best and the two newest) and deletes them after 7 days; a `KEEP` file in a run dir exempts it.
