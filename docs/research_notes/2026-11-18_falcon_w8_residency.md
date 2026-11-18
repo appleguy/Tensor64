@@ -310,3 +310,30 @@ not covered. This is not a per-token transport estimate.
 
 Replay with `python -m codesign.rdram_placer.falcon_w8_encode_table TOKENIZER_JSON`
 and compare the [machine receipt](../../codesign/rdram_placer/falcon_w8_encode_table_receipt.json).
+
+### Host text input reaches the same full-prompt sampler input
+
+An independent host regex frontend isolates Falcon literals, performs the
+Falcon split sequence and sends the resulting raw UTF-8 spans to a C BPE
+loop using the verified cart reader (not the host tokenizer's merge
+implementation). Compared with the pinned tokenizer, **921 text cases
+(12,151 IDs) matched**, including all 524 literal forms, seeded mixed
+scripts/punctuation/control characters and spans to 512 B. The pinned
+chat template reproduced all four complete bank prompts (17/14/19/15 IDs).
+The 14-ID text path also binds byte-for-byte to the input of the retained
+ctx64 TestFS run that matched the C sampler on 32 IDs and 32 logits CRCs.
+That is a reproducible input join, **not a new emulator run or guest
+encoding result**.
+
+A cold mock-reader measurement on that 14-ID prompt used 82 × 512 B
+hash-page reads and 33 × 4 B index reads during C BPE. It excludes literal
+matching, asset initialization, cart alignment/bounce and all PI timing.
+The host scanner uses Python Unicode/regex data; no universal Unicode
+equivalence is claimed from the corpus screen. Port the segmentation and
+an efficient bounded literal matcher using pinned Unicode tables, rerun
+differentials on the actual C frontend, and qualify the new linked extent
+and stack/PI costs separately. The old display and lane 957 stay unchanged.
+
+Replay:
+`python -m codesign.rdram_placer.falcon_w8_text_fixture MODEL_DIR BANK MANIFEST RETAINED_TESTFS_PARITY`.
+See the [host receipt](../../codesign/rdram_placer/falcon_w8_text_fixture_receipt.json).

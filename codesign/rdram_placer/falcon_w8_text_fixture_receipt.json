@@ -1,0 +1,39 @@
+{
+  "bank_input_id_tape_sha256": "ec061b86f038c57d4ef22ddc298d3ab7c892f8af825a53036b2500b9421d2ca4",
+  "bank_manifest_sha256": "fda9b0b0709878f7c3100d0b40998b3e8a9acc72378c1eaea66f2819d3ef4c7a",
+  "bank_prompt_counts": [
+    17,
+    14,
+    19,
+    15
+  ],
+  "bank_prompt_mock_c_read_histograms": [
+    {
+      "4": 30,
+      "512": 58
+    },
+    {
+      "4": 33,
+      "512": 82
+    },
+    {
+      "4": 45,
+      "512": 94
+    },
+    {
+      "4": 43,
+      "512": 112
+    }
+  ],
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "cart_asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+  "case_rows_sha256": "c74e34fa2746bddd20dfe82a95dcfe5406cd83a9c7d25973a21880d015ee297b",
+  "case_tokens": 12151,
+  "cases": 921,
+  "chat_template_sha256": "48bcdc7b00244baa76ae8fbc6fb0f2e39253809fbeaa482579200f7588de53a0",
+  "max_test_segment_bytes": 512,
+  "retained_testfs_input_index": 1,
+  "retained_testfs_parity_sha256": "4acd2eb16ab8518aa2de8318e31b1abe1a62f5d5a6e66e797ff50cb3577416b1",
+  "scope": "host Python text segmentation and real C cart BPE; not guest or PI parity",
+  "tokenizer_sha256": "7f4447f316d59461f0e642b4d01c2413bdfad5def8fe20178a937f35b2eb804a"
+}
