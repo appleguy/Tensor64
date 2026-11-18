@@ -352,3 +352,25 @@ OUT ARCHIVED TOKENIZER`. Inputs and 190 full traces are private. The original
 staged source inventory is SHA-checked against the prior mixed-Q15 host
 receipt, then the runner patches only a fresh copy. No GPU, emulator or
 physical device was used.
+
+### Separate answer review readiness from the mechanical checks
+
+The [mechanical receipt](advanced-training/validation/native_int4_review_readiness.json)
+rehashes the exact native traces, tokenizer, panel and rubric; checks the
+dedicated IDs against the original questions, references and caps; and uses
+the existing four-word-window scorer. Native plain greedy has **0/20**
+severe outputs on the coherence panel (no more than 2 mechanically).
+This does not imply the output is coherent, correct, safe, or persona-consistent.
+Strictly **before** its cap, primary host T75 emitted native EOS on **8/15**,
+greedy on **9/15** (not a substitute for primary). The Python comparator
+recorded 8/15 EOS labels on the same IDs as native T75, but lacks token IDs.
+No EOS-at-cap changed those totals.
+
+Prepared a private, undistributed 180-answer diagnostic packet: all 60
+saved prompts outside both candidate panels, three existing outputs per
+prompt. Random opaque IDs, no source/seed/sampler/stop labels, private
+separate mapping, original semantic rubric, locked ratings before any
+unblinding. No new generation, review ratings, or scorer tuning. This
+packet cannot fill the missing formal coherence or two-seed evidence, and
+does not change either sampler, the DEV-only selection rule, or a threshold.
+Formal readers and candidate freeze remain separate decisions.
