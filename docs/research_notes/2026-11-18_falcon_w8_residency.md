@@ -1,0 +1,77 @@
+# Retained Falcon W8: tokenizer residency and full-prompt memory gap
+
+**Static inventory and one retained Ares init sample, not a new run.**
+Source: held branch `440b13f84`, explicit `falcon_w8` SD and TestFS
+targets. The worktree, ROMs and bank were read only. No device was accessed.
+
+| Retained sibling output | ROM SHA-256 | ELF static RDRAM end (exclusive) |
+|---|---|---:|
+| Raw SD | `9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d` | `0x80053118` |
+| Ares TestFS | `701983cd4dfb936c29b5d42b5f9d9672f55e809cf283f112d82847f5dc40c60b` | `0x80054478` |
+
+Each ROM contains its sibling stripped executable and DFS byte-for-byte. The
+RDRAM spans above come from the corresponding **unstripped** sibling ELF; the
+difference is 4,960 B. Both contain the stripped ELF at byte 7,424; DFS
+starts at 371,120 (SD) or 378,800 (TestFS). The padded bank is embedded
+only in TestFS, starting at byte 379,312. A filename and these sibling files are not a sealed
+run-to-ROM identity receipt.
+
+## What is resident today
+
+- FP32 Mamba state: **4,718,592 B**; FP32 convolution state: **258,048 B**.
+  Context-64 FP16 KV: **786,432 B**, plus a separate **24,576 B** scale
+  allocation. This is not the previous W8 g64 placement with a FP32-ROM ELF.
+- One **976,896 B** aliased staging slab occupies
+  `[0x80711800, 0x80800000)` in the assumed 8 MiB configuration. This is
+  separate from the heap; the SD sector bounce and geometry buffers are
+  static, already covered by the ELF span. Do not count one slab twice.
+- The raw-SD ROM does **not** contain the tokenizer asset. Its bank has a
+  decode-only table at byte **544,576**, length **318,107 B** (8 B header,
+  131,076 B offsets, 187,023 B pool). SHA-256:
+  `b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8`.
+  The TestFS ROM embeds the bank and is **not** evidence of a physical SC64
+  layout. The current raw-SD reader fetches offsets and the piece using
+  separate requests; worst-case **2,048 sector bytes** for one displayed
+  piece, excluding retries. The table is already not kept wholesale in
+  RDRAM, so moving it to SC64 primarily removes those raw-SD reads; it does
+  not recover 318,107 B of runtime RDRAM.
+- The asset has 524 zero-length entries and 89 pieces longer than the
+  current 48-byte display cap (maximum 256 B). The current reader returns
+  no display bytes for such long pieces. IDs and logits CRCs alone do not
+  cover this. A placement-only change and a display-correctness change
+  should have distinct acceptance checks.
+- The bank contains pretokenized prompt records (17, 14, 19, 15 tokens).
+  This table has no BPE merges or chat-template encoder and uses a different
+  format from the LFM3 `T64TOKC1` visitor fixtures. Host prompt preparation
+  remains required.
+
+## Why the one-token init is not a full-prompt memory receipt
+
+The retained TestFS init reports `max_prompt=1`, `heap_top=0x806ac000` and
+415,744 B between the heap break and the top-of-RDRAM slab. That is one
+initial sample, neither a full-run maximum nor a stack/heap non-overlap
+certificate. From the source's aligned allocation requests, changing the
+prefill width from 1 to 19 adds at least **243,712 B**; a truncation limit
+of 24 or more also sets a minimum allocated width of 24 and adds at least
+**311,408 B**. Subtracting just those requests leaves 172,032 B and 104,336 B
+respectively in an arithmetic subtotal before allocator effects. These are source request deltas against the sample, **not
+predicted breaks**: allocator rounding/reuse, late allocations, stack reserve
+and SD backend differences must be tied to the final candidate image.
+
+## Owner-gated handoff
+
+Keep lane 957 held. After W8 parity and release for integration, keep the
+bank immutable as the first control and place a byte-identical decode table
+in the candidate raw-SD ROM's DFS/SC64 SDRAM. Bind its actual linked offset,
+length, alignment, extent and digest to the ROM receipt; route only the
+table reads to cart PI. First compare every ID-to-piece result against the
+controlled source contract, including empty, long and sector-edge pieces.
+Then check a complete untruncated prompt against the matching host C sampler,
+with IDs, logits CRCs and display decoding reported separately. Require
+startup-to-terminal heap/stack/slab bounds and raw SD/PI traces from that
+image before declaring physical residency or timing.
+
+The read-only inventory helper is
+`codesign/rdram_placer/falcon_w8_residency.py --bank BANK --sha256 SHA --elf ELF`.
+It checks the bank digest and relevant ranges and prints the linked spans
+and source-size inventory. It does not execute, place, or certify the image.
