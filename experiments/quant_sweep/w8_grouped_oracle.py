@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """Independent host oracle for complete W8 g32 GEMV and tied row-W8 readout.
 
-Evidence: HOST-TEST / source-derived, never silicon conformance or timing.
-Primary semantics: SGI RSP Programmer's Guide (cover v1.1, footers rev1.0),
-LPV p188, VMADH pp264-265, VMUDH pp275-276, ACC/VSAR entries. Pinned PDF
-6ec646ba; private corpus source notes retain the full digest and edition caveat.
+Evidence: HOST-TEST / corroborated emulator-source contract, not silicon proof.
+SGI RSP Guide (cover v1.1, footers rev1.0; PDF 6ec646ba) documents LPV high-byte
+placement (p188) and shifted multiply narratives (pp264/275), but its VMADH/
+VMUDH pseudocode (pp265/276) truncates product/ACC widths, and VSAR pp315-316
+specifies selectors 0/1/2 plus ACC writes. Those passages conflict with the
+executable implementations; this oracle does not claim literal conformance.
+Adopted arithmetic: Ares 47bab688e68c, ares/n64/rsp/interpreter-vpu.cpp,
+accumulatorGet/Set (87-95), LPV (215-223), VMADH (907-933), VMUDH (1079-1100),
+VSAR (1418-1425); pinned manifest sco145-av-20261029, file SHA 563e7d8a.
+VSAR is independently corroborated by CEN64 e0641c8452a3 rsp/vfunctions.c,
+RSP_VSAR (412-426): read-only selectors 8/9/10, zero for other selectors.
+These are inspected implementation sources, not emulator executions or a
+resolution of the manual's hardware provenance. Full pins/dispositions are
+in the lane's continuation/w8-oracle/source-audit.json and RESULT.md.
 Implementation interfaces: benchmarks/n64/falcon_w8_matrix.{c,h},
 scripts/export_falcon_w8.py and experiments/quant_sweep/rsp_numerics.py.
 
