@@ -1,0 +1,140 @@
+{
+  "artifact_sha256": {
+    "raw-1-p/inputs.json": "3fa924fe96bc993e7f15b312ed7327ef04214357628a9c99d9b0e5a2107f6235",
+    "raw-1-p/result.json": "e08fffc605baaf8b335639853df7c9f90513abfd3657602248accaa7b5decc21",
+    "raw-2-c/inputs.json": "0d1376e7c6492a9600586da81562d04082a71d7a5bc0ab8578f91a9a49a673e1",
+    "raw-2-c/result.json": "ad599f45d3b0aa38f695793bb332d853695671825983759695f4f320b682facd",
+    "raw-3-c/inputs.json": "0d1376e7c6492a9600586da81562d04082a71d7a5bc0ab8578f91a9a49a673e1",
+    "raw-3-c/result.json": "32db80ea35243e6c23f6ad620ef9db136349171fb1fb13798072bb0b1349dc34",
+    "raw-4-p/inputs.json": "3fa924fe96bc993e7f15b312ed7327ef04214357628a9c99d9b0e5a2107f6235",
+    "raw-4-p/result.json": "665776f442aa8352f5ebf6617f1aa29602c5d661a9f880b17dfa007456e4fd1e"
+  },
+  "elapsed_target": "mean of both plain ROM arms at each exact runtime KV; no extrapolation",
+  "excluded_startup_index": 0,
+  "index_ranges_half_open": {
+    "all_steady": [
+      1,
+      128
+    ],
+    "late": [
+      112,
+      128
+    ],
+    "middle": [
+      56,
+      72
+    ],
+    "steady_early": [
+      1,
+      16
+    ]
+  },
+  "profiles": {
+    "lower": {
+      "all_steady": {
+        "mean_residual_pct": -0.7750026094699939,
+        "model_mean_ms": 793.3626616272966,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 787.2613655013123,
+        "positions": 127,
+        "underruns_gt_2pct": 0,
+        "worst_index": 82,
+        "worst_residual_pct": -1.0883656422094459
+      },
+      "exact_traced_token": {
+        "mean_residual_pct": -0.9968364726350094,
+        "model_mean_ms": 791.7019306666666,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 783.8878506666666,
+        "positions": 1,
+        "underruns_gt_2pct": 0,
+        "worst_index": 63,
+        "worst_residual_pct": -0.9968364726350094
+      },
+      "late": {
+        "mean_residual_pct": -0.6686468887627087,
+        "model_mean_ms": 812.3482453333334,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 806.952582,
+        "positions": 16,
+        "underruns_gt_2pct": 0,
+        "worst_index": 127,
+        "worst_residual_pct": -0.8615715429617687
+      },
+      "middle": {
+        "mean_residual_pct": -1.014949944730913,
+        "model_mean_ms": 791.8012586666666,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 783.845618,
+        "positions": 16,
+        "underruns_gt_2pct": 0,
+        "worst_index": 70,
+        "worst_residual_pct": -1.0813365177973169
+      },
+      "steady_early": {
+        "mean_residual_pct": -0.4203041337787835,
+        "model_mean_ms": 780.7662250666666,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 777.4983672888889,
+        "positions": 15,
+        "underruns_gt_2pct": 0,
+        "worst_index": 13,
+        "worst_residual_pct": -0.5138453757043058
+      }
+    },
+    "upper": {
+      "all_steady": {
+        "mean_residual_pct": -1.1772275333115356,
+        "model_mean_ms": 796.5292230551181,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 787.2613655013123,
+        "positions": 127,
+        "underruns_gt_2pct": 0,
+        "worst_index": 127,
+        "worst_residual_pct": -1.6349639279466417
+      },
+      "exact_traced_token": {
+        "mean_residual_pct": -1.2631058543531004,
+        "model_mean_ms": 793.789184,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 783.8878506666666,
+        "positions": 1,
+        "underruns_gt_2pct": 0,
+        "worst_index": 63,
+        "worst_residual_pct": -1.2631058543531004
+      },
+      "late": {
+        "mean_residual_pct": -1.4452840138092042,
+        "model_mean_ms": 818.6153386666666,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 806.952582,
+        "positions": 16,
+        "underruns_gt_2pct": 0,
+        "worst_index": 127,
+        "worst_residual_pct": -1.6349639279466417
+      },
+      "middle": {
+        "mean_residual_pct": -1.2812336727255962,
+        "model_mean_ms": 793.888512,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 783.845618,
+        "positions": 16,
+        "underruns_gt_2pct": 0,
+        "worst_index": 70,
+        "worst_residual_pct": -1.3473610712328006
+      },
+      "steady_early": {
+        "mean_residual_pct": -0.6887617178907024,
+        "model_mean_ms": 782.8534784,
+        "overruns_gt_2pct": 0,
+        "plain_mean_ms": 777.4983672888889,
+        "positions": 15,
+        "underruns_gt_2pct": 0,
+        "worst_index": 13,
+        "worst_residual_pct": -0.7822114748999246
+      }
+    }
+  },
+  "qualification": "only index 63 is stamped in both trace arms; other rows cannot identify causes",
+  "scope": "offline physical elapsed screen vs the repeated plain ROM; not fit, per-token trace, or certification"
+}

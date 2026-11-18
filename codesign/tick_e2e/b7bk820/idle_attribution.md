@@ -65,3 +65,27 @@ physical work was performed for this analysis.
 Replay from the Tensor64 checkout:
 `python -m codesign.tick_e2e.b7bk820.replay_aligned_pair /Volumes/NVM/Tensor64-Private/results/b-7bk820-tick-probe/p2`.
 Source hashes and numerical values are in `aligned_pair_receipt.json`.
+
+## Pass 4: all 127 steady positions of the retained plain ROM (no refit)
+
+The full exact-axis replay finished successfully. For each position, the
+target is the mean of the two **plain-ROM** repeats at the same runtime KV
+count. The two trace-ROM repeats bind the IDs/CRCs and the stamped row;
+we do not score trace-ROM elapsed as the plain target. Startup index 0
+(the first PI-fast switch) is excluded.
+
+| Existing profile | Plain mean | Replay mean | Pooled residual | Worst single residual | Outside ±2% |
+|---|---:|---:|---:|---:|---:|
+| lower | 787.261 ms | 793.363 ms | −0.775% | −1.088% (idx82 / KV210) | 0/127 |
+| upper | 787.261 ms | 796.529 ms | −1.177% | −1.635% (idx127 / KV255) | 0/127 |
+
+The historical bin-mean misses do not reproduce in this exact-axis p2
+screen. This removes them as a reason to add or tune a CPU cost against
+this capture, not as a reason to discard the older separate comparison.
+Keep both r10 profiles unchanged. The next predictive gate is independent
+ROM/end-to-end evidence at matched KV and PI regime; the only jointly
+stamped steady index here (63/KV191) is not a per-window attribution at the
+other 126 positions, a held-out ROM, or a Falcon timing measurement.
+
+Replay: `python -m codesign.tick_e2e.b7bk820.screen_aligned_steady /Volumes/NVM/Tensor64-Private/results/b-7bk820-tick-probe/p2`.
+See `aligned_steady_receipt.json` for source hashes and aggregate results.

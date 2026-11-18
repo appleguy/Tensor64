@@ -33,7 +33,7 @@ def screen(root):
                              for name, (a, b) in BANDS.items()}
         profiles[profile]["exact_traced_token"] = summarize(
             [r for r in rows if r["index"] == TRACE_INDEX], model)
-    return {"scope": "offline same-ROM physical elapsed screen; not fit, per-token trace, or certification",
+    return {"scope": "offline physical elapsed screen vs the repeated plain ROM; not fit, per-token trace, or certification",
             "artifact_sha256": hashes, "excluded_startup_index": first["index"],
             "index_ranges_half_open": BANDS, "profiles": profiles,
             "elapsed_target": "mean of both plain ROM arms at each exact runtime KV; no extrapolation",
