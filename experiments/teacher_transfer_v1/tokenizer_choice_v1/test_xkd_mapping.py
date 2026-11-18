@@ -45,6 +45,16 @@ class PrefixMarginalizeTest(unittest.TestCase):
 
 
 class PairedMassTest(unittest.TestCase):
+    def test_legacy_rounding_uses_independent_tail_only_within_envelope(self):
+        rounded = (0.75002, 0.25001)
+        adjusted = m.rounded_mass_sensitivity(rounded, 0.0)
+        self.assertAlmostEqual(sum(adjusted), 1.0)
+        self.assertAlmostEqual(adjusted[0] / adjusted[1], rounded[0] / rounded[1])
+        adjusted = m.rounded_mass_sensitivity((0.7, 0.28), 0.02)
+        self.assertAlmostEqual(sum(adjusted), 0.98)
+        with self.assertRaisesRegex(ValueError, "do not intersect"):
+            m.rounded_mass_sensitivity((0.7, 0.28), 0.1)
+
     def test_distinguishes_tail_route_and_keep_losses(self):
         parts = m.mass_partition(0.58, 0.64, 0.98)
         for actual, wanted in zip(parts, (0.58, 0.06, 0.34, 0.02)):

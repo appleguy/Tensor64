@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import hashlib
+from itertools import islice
 import json
 import math
 from pathlib import Path
@@ -186,6 +187,27 @@ def mass_partition(retained, routed, listed):
 PARTS = ("retained", "routed_pruned_by_keep", "listed_unrouted", "omitted_top32")
 
 
+def rounded_mass_sensitivity(probs, tail):
+    """Test a legacy four-decimal logp/five-decimal tail rounding model.
+
+    A common scale selects one total from the intersection of two mass
+    intervals. It preserves relative listed weights; it cannot recover the
+    original per-candidate probabilities or distribution of the tail.
+    """
+    total = math.fsum(probs)
+    if not (math.isfinite(total) and total > 0 and
+            math.isfinite(tail) and 0 <= tail < 1):
+        raise ValueError("invalid legacy mass input")
+    # exp(rounded_logp - 0.00005) <= source probability <=
+    # exp(rounded_logp + 0.00005). Tail is rounded independently.
+    lo = max(total * math.exp(-0.00005), 1 - tail - 0.000005, 0.0)
+    hi = min(total * math.exp(0.00005), 1 - tail + 0.000005, 1.0)
+    if lo > hi + 1e-12:
+        raise ValueError("legacy logp and tail rounding envelopes do not intersect")
+    selected = min(hi, max(lo, 1 - tail))
+    return [p * (selected / total) for p in probs]
+
+
 def paired_partition(baseline, prefix):
     """Keep the slot denominator explicit, including coverage added or lost."""
     if set(baseline) - {"boundary"} or set(prefix) - {"boundary", "interior"}:
@@ -212,7 +234,7 @@ def put_mass(by_kind, kind, slot, mass):
     group[slot] = mass
 
 
-def record_targets(row, tok, token_bytes, path, *, partitions=None):
+def record_targets(row, tok, token_bytes, path, *, partitions=None, rounding_sensitivity=False):
     teacher_spans, raw_parts, pos = [], [], 0
     eos_at_end = False
     for tid in row["ids"]:
@@ -240,6 +262,8 @@ def record_targets(row, tok, token_bytes, path, *, partitions=None):
     all_row_ids, all_row_lp = row["top"]
     if len(all_row_ids) != len(row["ids"]) or len(all_row_lp) != len(row["ids"]):
         raise ValueError("top-k rows do not align with teacher token IDs")
+    if rounding_sensitivity and len(row["tail"]) != len(teacher_spans):
+        raise ValueError("tail rows do not align with teacher token IDs")
     by_start = {start: i for i, (start, _, _) in enumerate(student)}
     baseline, prefix = [], []
     # Student token slots plus one EOS slot.
@@ -248,6 +272,8 @@ def record_targets(row, tok, token_bytes, path, *, partitions=None):
     for j, (start, end, actual_tid, is_eos) in enumerate(teacher_spans):
         ids, lps = all_row_ids[j], all_row_lp[j]
         probs = [math.exp(float(lp)) for lp in lps]
+        if rounding_sensitivity:
+            probs = rounded_mass_sensitivity(probs, float(row["tail"][j]))
         topmass = math.fsum(probs)
         if partitions is not None:
             if len(ids) != len(probs) or len(ids) != 32 or len(set(ids)) != 32:
@@ -319,7 +345,15 @@ def main():
                     help="also measure the 4K/8K per-teacher closure tokenizers")
     ap.add_argument("--mass-partition", action="store_true",
                     help="audit unconditional mass on paired/added student slots; CPU only")
+    ap.add_argument("--rounded-mass-sensitivity", action="store_true",
+                    help="use the legacy rounding envelope and recorded tail (audit only)")
+    ap.add_argument("--scan-limit", type=int, default=0,
+                    help="stop after this many input lines, including rejects; 0 means unlimited")
     a = ap.parse_args()
+    if a.rounded_mass_sensitivity and not a.mass_partition:
+        ap.error("--rounded-mass-sensitivity requires --mass-partition")
+    if a.scan_limit < 0:
+        ap.error("--scan-limit cannot be negative")
     token_bytes = teacher_table(a.teacher_tokenizer)
     teacher_json = json.loads(a.teacher_tokenizer.read_text(encoding="utf-8"))
     teacher_size = max(teacher_json["model"]["vocab"].values()) + 1
@@ -343,7 +377,7 @@ def main():
     scanned = hashlib.sha256()
     rejected = Counter()
     with a.input.open(encoding="utf-8", newline="") as stream:
-        for line in stream:
+        for line in islice(stream, a.scan_limit or None):
             if a.mass_partition:
                 scanned.update(line.encode("utf-8"))
             if not line.strip():
@@ -352,7 +386,8 @@ def main():
                 row = json.loads(line)
                 partition_args = {label: ({}, {}) if a.mass_partition else None for label in students}
                 row_results = {label: record_targets(row, tokenizers[label], token_bytes, routes[label],
-                                                     partitions=partition_args[label])
+                                                     partitions=partition_args[label],
+                                                     rounding_sensitivity=a.rounded_mass_sensitivity)
                                for label in students}
                 paired = ({label: paired_partition(*group) for label, group in partition_args.items()}
                           if a.mass_partition else {})
@@ -366,6 +401,8 @@ def main():
                         "partition requires 32 distinct cached candidates", "inconsistent cached probability mass",
                         "conflicting teacher rows for an interior student slot",
                         "duplicate target for one student slot",
+                        "invalid legacy mass input", "tail rows do not align with teacher token IDs",
+                        "legacy logp and tail rounding envelopes do not intersect",
                     }:
                         reason = type(e).__name__
                     rejected[reason] += 1
@@ -420,6 +457,9 @@ def main():
                 name: hashlib.sha256(file.read_bytes()).hexdigest() for name, file in students.items()
             },
             "rejected_records_by_reason": dict(rejected),
+            "scan_limit": a.scan_limit or None,
+            "mass_mode": ("legacy_rounding_sensitivity" if a.rounded_mass_sensitivity
+                          else "strict_legacy_values"),
             "scope": "unconditional teacher route mass; not student REST or a trained quality result",
         }
     print(json.dumps(result, indent=2))

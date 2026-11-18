@@ -142,3 +142,38 @@ coverage or trained quality. Before using this cache for mass-calibrated
 KD, validate log-probability precision at the source and rerun with a
 specified normalization/tolerance sensitivity check; separately qualify
 the conditional event map on a matched teacher and student trajectory.
+
+### Fixed-prefix sensitivity to cache serialization
+
+The checked-in producer `kd_engine_v1/nemotron_gen_cache.py` rounds each
+candidate log-probability to four decimals. It computes the tail from the
+server values *before* logp rounding, then rounds that scalar to five
+decimals. This source explains the scale of the overshoots; it is not
+a claim that the original server logits are available. The optional
+audit intersects the logp-rounding total-mass envelope with the
+tail-rounding envelope and [0,1]. It chooses a compatible total and
+scales all listed weights by the same factor. Incompatible rows are
+rejected, never silently clipped into valid training targets.
+
+Replay strict and sensitivity modes on the identical 484-line input
+prefix using `--mass-partition --scan-limit 484`, with
+`--rounded-mass-sensitivity` added only for the second run. Both receipts
+have the same scanned-prefix and tokenizer hashes. Strict accepted
+64 records; sensitivity accepted **430**, with 47 missing EOS, two
+UTF-8 reconstruction failures and five records outside the rounding
+envelope. The samples differ in acceptance; do not attribute the
+difference in their average retained mass to rescaling alone.
+
+| Vocab | Shared slots | Baseline only | Prefix-only interior | Interior retained | Interior listed-unrouted | Interior omitted top-32 |
+|---|---:|---:|---:|---:|---:|---:|
+| 4K | 38,587 | 670 | 8,672 | 85.75% | 14.04% | 0.21% |
+| 6K | 38,457 | 691 | 5,869 | 85.54% | 14.26% | 0.20% |
+| 8K | 38,386 | 703 | 4,236 | 85.79% | 14.01% | 0.20% |
+
+The conclusion survives the sensitivity check: both rules agree on
+shared slots, and the gap at new interior slots is mostly listed
+mass excluded by routing, **not** omitted top-32 mass. Do not turn it
+into student REST. This is bounded offline analysis, not recovered
+logits or authorization to use these targets in a trainer. For a
+new calibrated cache, retain full API precision, verify closure per
+row, and qualify the conditional event map separately.
