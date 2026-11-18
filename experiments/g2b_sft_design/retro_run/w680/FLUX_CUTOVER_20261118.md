@@ -87,3 +87,36 @@ not treat live media or a transient SSH banner as cutover.
    admit a competing job. No forced termination by default. Log issuer,
    scope, expiry, queue state and release evidence. Keep WRX80 GPU2
    lease and WRX80 GPU0/1 outside W680 lease-back entirely.
+
+### P2P acceptance executable
+
+[`flux_peer_canary.cu`](flux_peer_canary.cu) is a bounded diagnostic,
+not a service. Compile on a supported CUDA/compiler/OS combination
+(`nvcc -std=c++17 -arch=sm_86 -Xcompiler=-Wall,-Wextra,-Werror -o flux-peer-canary flux_peer_canary.cu`;
+use an explicit supported `-ccbin` if necessary). CUDA 13.5.37 with
+g++-13 built a Linux ELF and passed missing/duplicate-argument exit-64
+checks on WRX80 without touching a GPU. CUDA 12.8 was incompatible with
+that host's default GCC/glibc headers; do not bypass its compiler guard.
+W680 device behavior has not been tested.
+
+Only after verified installed Linux, both GPUs idle, and one exclusive
+two-UUID canary lease, record the open driver/module evidence and
+topology, then run from the Linux checkout, setting the two variables
+from the lease in its allowed order:
+
+```bash
+CUDA_VISIBLE_DEVICES="$GPU_A,$GPU_B" timeout --kill-after=10s 90s \
+    ./flux-peer-canary "$GPU_A" "$GPU_B"
+```
+
+Each direction verifies a 32 MiB pinned-host staged control separately;
+the peer measurement executes a kernel on the source GPU that writes
+the destination GPU's allocation directly, then checks every word.
+This cannot accidentally qualify an implicit host-staged CUDA copy.
+Rates are sequential per-direction payload rates, not simultaneous
+duplex throughput or production speed. Require exit zero and both
+`direct_peer_write_verified=1` receipts before enabling a peer path.
+Exit 2 means peer capability was unavailable in at least one direction;
+exit 1, timeout or corruption also deny P2P but don't deny independent
+single-GPU use after its own checks. Save exit status and log; no
+automated retry/driver/power changes.
