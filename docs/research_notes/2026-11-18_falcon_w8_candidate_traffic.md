@@ -351,7 +351,7 @@ schedule, not a hardware observation. No ROM was launched.
 ### Matched full-size service cases (offline)
 
 The [case receipt](../../codesign/event_sim/falcon_w8_calibration_cases_receipt.json)
-selects **17** exact 16-sector occurrences from the first steady window:
+selects **16** exact 16-sector occurrences from the first steady window:
 early/middle/late in each embedding, body and head branch where present
 (the embedding has only one full-size bounced occurrence). Every
 case pins both full-sector and useful-byte CRCs from the exact bank.
@@ -366,9 +366,37 @@ Historical physical SD probes cover 1/2/4/8/32 random sectors under
 `(5,5,15,1)` and different locality, so they cannot fill the dominant
 16-sector class. Likewise the raw-bank SHA precheck proves extent
 contents, not timing. The cases are an offline measurement contract,
-not a runnable ROM or authorized probe. A later admitted run needs
+not authorization to run the probe. A later admitted run needs
 repeated contiguous-order tests and independent wall time for
 whole-token validation; these samples alone cannot validate Tick.
 
 Replay with `python -m codesign.event_sim.falcon_w8_calibration_cases
 BANK ORDERED_COMMAND_CSV`.
+
+### Read-only SD16 calibration ROM — built, not booted
+
+`benchmarks/n64/falcon_w8_sd_service` builds a separate ROM from the pinned
+receipt, not from the lane 957 workspace. The **16** cases consist of one
+embedding bounce case plus three cases in each of the other five phase/branch
+groups. Each case has four paired rounds (direct/bounce, bounce/direct,
+direct/bounce, bounce/direct), **128 timed arms** in total. Every arm gets the
+same-LBA primer; USB rows are emitted only after the batch. The probe preserves
+the decoder's SD initialization and PI tuple and checks the tuple before and
+after measured reads. It records cart-only Count, decoder-compatible raw Count
+(including direct pre-DMA writeback), and wrapper Count (also including
+invalidation and useful-byte copy if bounced). Both CRCs are checked outside the
+timed intervals; the host auditor rejects any failed, incomplete, reordered or
+wrong-bank capture. The transport control uses aligned scratch, not the decoder's
+actual caller address. Invalidation, CRC inspection, and batch ordering affect
+cache/card state differently from a real stream. Instrumentation cost is not
+subtracted.
+
+An isolated native-toolchain build produced ROM SHA-256
+`58b10621c808376e09d4d6f99cb1c5d010ddf1107f70a3ca3a18d24c11fe0abb` at
+`Tensor64-Private/results/falcon-w8/sd-service.yuenqd/falcon_w8_sd_service.z64`.
+Build with `N64_INST` and the toolchain `bin` on `PATH`, using `make all` from
+an isolated source copy and `PLAN=/absolute/path/to/falcon_w8_calibration_cases_receipt.json`.
+Offline capture tests use synthetic ticks and cannot support any latency claim.
+No device access, candidate retry, or physical result. Before using samples
+to price Tick, require an admitted measured capture with pinned bank and ROM,
+then separate contiguous-stream and held-out whole-token validation.
