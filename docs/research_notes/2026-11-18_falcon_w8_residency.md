@@ -106,3 +106,52 @@ advertising residency or reducing the modeled SD service. Replay:
 `python3 codesign/rdram_placer/falcon_w8_cart_fixture.py --bank BANK --sha256 SHA`;
 the checked [receipt](../../codesign/rdram_placer/falcon_w8_cart_fixture_receipt.json)
 was reproduced byte-for-byte without touching the held branch.
+
+## Release blocker: retained stack and first body slab overlap
+
+The earlier heap/slab check is **not** a valid memory safety gate for either
+retained W8 ROM. This later read-only audit confirms a conflict, not merely
+an unknown stack bound:
+
+- In both exact ROMs, the actual stage-3 boot bytes load detected memory
+  size from `0xA4000000` and set SP to memory size plus `0x7ffffff0` in the
+  application's jump delay slot (`0x1130..0x1140` in the ROM). For 8 MiB,
+  app entry SP is **`0x807ffff0`**. The linked `_start` leaves SP alone;
+  `main` uses the inherited downward-growing stack. This matches
+  [libdragon's stage-3 loader](https://github.com/DragonMinded/libdragon/blob/trunk/boot/loader.c#L352-L393).
+- Both linked `sbrk` routines cap heap growth at memory size plus
+  `0x7fff0000`, leaving **[`0x807f0000`, `0x80800000`)** above it.
+  Both actual Falcon code paths instead assign the slab base using memory
+  size plus `0x7ff11800`: **`0x80711800`**. They do not subtract the stack
+  reservation. An init check against the heap break alone cannot detect
+  this conflict.
+- The pinned bank's initial embedding read is 589,824 B and stops at
+  `0x807a1800`, below the stack. The initial body input-projection slab
+  is 976,896 B and ends at `0x80800000`: all **65,536 B** of the reserved
+  stack region lie inside that destination. Both raw SD and TestFS use
+  the same destination geometry. The linked TestFS main and decoder
+  save registers on that inherited stack, so the target is not merely
+  overwriting unused high memory.
+
+The [hash-bound receipt](../../codesign/rdram_placer/falcon_w8_stack_slab_receipt.json)
+can be reproduced with `python3 codesign/rdram_placer/audit_falcon_w8_stack_slab.py
+--rom-root RETAINED_BENCHMARKS_N64 --bank BANK`. The artifact and address
+evidence establishes an unsafe layout, **not** the historical Ares exit
+cause: there is still no sealed capture proving execution reached this
+transfer or that these exact ROM bytes were running.
+
+Do not rerun either old ROM. After explicit owner release, prefer an
+allocator-owned slab that cannot overlap the inherited stack, or an
+explicit fixed reservation below `0x807f0000` **with the allocator
+capped below that reservation**. Merely lowering a raw pointer and
+repeating the one-time heap check does not protect later allocations.
+For the fixed alternative the slab would be
+[`0x80701800`, `0x807f0000`); the retained P=1 heap break leaves
+350,208 B before that alternative slab. Subtracting the earlier P=19
+and P=24 request deltas leaves 106,496 B and 38,800 B respectively,
+before allocator overhead/late allocations. Neither is a measured
+full-prompt fit. Preserve the bank and GEMV math as controls, independently
+verify the new link, and put boundaries before/after the first full body
+read and scalar GEMV in the separately admitted bounded Ares diagnostic.
+Retain the 32/32 ID+CRC plus terminal SRAM gate and later full-prompt
+peak heap/stack evidence. No physical reservation or run was made.

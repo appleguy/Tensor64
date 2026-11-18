@@ -1,0 +1,54 @@
+[
+  {
+    "alternative_below_stack_not_linked_or_tested": [
+      "0x80701800",
+      "0x807f0000"
+    ],
+    "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+    "evidence": "STATIC_STACK_SLAB_CONFLICT_NOT_HISTORICAL_EXIT_CAUSE",
+    "first_body_destination": [
+      "0x80711800",
+      "0x80800000"
+    ],
+    "first_body_stack_overlap_bytes": 65536,
+    "first_embedding_destination": [
+      "0x80711800",
+      "0x807a1800"
+    ],
+    "first_embedding_stack_overlap_bytes": 0,
+    "flavor": "testfs",
+    "initial_sp": "0x807ffff0",
+    "rom_sha256": "701983cd4dfb936c29b5d42b5f9d9672f55e809cf283f112d82847f5dc40c60b",
+    "sibling_elf_sha256": "e719f56e7fbc6cae9d4f958c397cf1041477770ca002afb63ced6868045b52e4",
+    "stack_reserved": [
+      "0x807f0000",
+      "0x80800000"
+    ]
+  },
+  {
+    "alternative_below_stack_not_linked_or_tested": [
+      "0x80701800",
+      "0x807f0000"
+    ],
+    "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+    "evidence": "STATIC_STACK_SLAB_CONFLICT_NOT_HISTORICAL_EXIT_CAUSE",
+    "first_body_destination": [
+      "0x80711800",
+      "0x80800000"
+    ],
+    "first_body_stack_overlap_bytes": 65536,
+    "first_embedding_destination": [
+      "0x80711800",
+      "0x807a1800"
+    ],
+    "first_embedding_stack_overlap_bytes": 0,
+    "flavor": "sd",
+    "initial_sp": "0x807ffff0",
+    "rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+    "sibling_elf_sha256": "9d1a27ad2f5544b4a6a757da0f7c3be59300ead1db92fc54887d098ad41a87b2",
+    "stack_reserved": [
+      "0x807f0000",
+      "0x80800000"
+    ]
+  }
+]
