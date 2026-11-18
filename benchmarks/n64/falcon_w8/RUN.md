@@ -23,6 +23,23 @@ make -C benchmarks/n64 -j4 falcon_w8 FALCON_W8_TEST_FS=1 \
   FALCON_W8_BANK=/Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/falcon-w8.bank
 ```
 
+### Full-prompt follow-up (offline build and native oracle only)
+
+Add `FALCON_W8_FULL_PROMPT=1` to the command above to build the separate
+`falcon_w8_full_testfs.z64`. This flag is rejected unless TestFS is enabled.
+It keeps context 64 and max-new 32; the cap is 19 (longest prompt in the
+pinned bank), so all 14 IDs at prompt index 1 reach prefill. The cap-1
+diagnostic above is unchanged. Cap-19 native rows were generated independently
+from source `440b13f84`; the oracle sha256 is
+`45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672`.
+The staged ROM and proof files are under
+`/Volumes/NVM/Tensor64-Private/results/falcon-w8/fullprompt-candidate-20261118/`.
+No cap-19 guest outcome is claimed. A new run must independently verify
+the heap marker, prompt marker and full terminal tape using
+`--context 64 --max-prompt 19 --prompt-index 1 --prompt-tokens 14`.
+
+### Accepted cap-1 receipt
+
 The original run files (including the independent native build and verifier
 receipts) are under:
 

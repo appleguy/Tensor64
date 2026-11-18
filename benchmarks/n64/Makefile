@@ -315,15 +315,21 @@ FALCON_W8_BANK ?= /Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/falcon-w8
 FALCON_W8_PACK_BYTES ?= 103345920
 FALCON_W8_LBA ?= 10000000
 FALCON_W8_TEST_FS ?= 0
-FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd)
+FALCON_W8_FULL_PROMPT ?= 0
+# The exact pinned W8 bank's longest prompt is 19. Avoid the decoder's
+# cap>=24 built-in scratch floor, and keep separate build/ROM outputs.
+FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),falcon_w8_full_testfs,$(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd))
+FALCON_W8_PROMPT_CAP = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),19,1)
 .PHONY: falcon_w8
 falcon_w8:
+	@if [ "$(FALCON_W8_FULL_PROMPT)" = 1 ] && [ "$(FALCON_W8_TEST_FS)" != 1 ]; then \
+		echo "Full-prompt candidate is Ares TestFS only" >&2; exit 2; fi
 	$(MAKE) BUILD_DIR=build_$(FALCON_W8_ROM) ROM_TARGET=$(FALCON_W8_ROM) \
 		MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
 		MODEL_FALCON_SD_TEST_FS=$(FALCON_W8_TEST_FS) MODEL_FALCON_SD_BASE_LBA=$(FALCON_W8_LBA) \
 		MODEL_FALCON_SD_PACK_BYTES=$(FALCON_W8_PACK_BYTES) MODEL_WEIGHTS_FILE=$(FALCON_W8_BANK) \
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
-		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1 $(FALCON_W8_ROM).z64
+		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_PROMPT_CAP) $(FALCON_W8_ROM).z64
 
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
 LDFLAGS += --wrap=debug_assert_func_f
