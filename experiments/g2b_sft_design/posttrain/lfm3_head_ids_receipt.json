@@ -1,0 +1,48 @@
+{
+  "answer": {
+    "cohorts": {
+      "eos": {
+        "documents": 130,
+        "rows": 16400,
+        "suffix_listed_rows": 0,
+        "suffix_listed_slots": 0,
+        "suffix_observed_ids": 0
+      },
+      "limit": {
+        "documents": 49,
+        "rows": 18864,
+        "suffix_listed_rows": 0,
+        "suffix_listed_slots": 0,
+        "suffix_observed_ids": 0
+      }
+    },
+    "sha256": "9f31c07c83b478d3bfc6c077622b5b914e08f3847906c7cff0a9dd243de5eaf9"
+  },
+  "architecture": "lfm3",
+  "config_sha256": "8c6ae8b8f6d88c87cfb98cf4b5e34e943d0ee07e24215c4121b3159a46e1399d",
+  "control_ids": {
+    "bos": 124894,
+    "eos": 124900,
+    "pad": 124893
+  },
+  "fineweb": {
+    "cohorts": {
+      "fineweb": {
+        "documents": 226,
+        "rows": 804469,
+        "suffix_listed_rows": 0,
+        "suffix_listed_slots": 0,
+        "suffix_observed_ids": 0
+      }
+    },
+    "sha256": "120b87cfe8e4670dc40d6ea9f711ab2161ef8901e4ad2cc9a52485f365dfe471"
+  },
+  "gguf_tied_output": true,
+  "head_width": 128000,
+  "hf_id_count": 125033,
+  "hf_piece_mismatch_count": 0,
+  "model_header_sha256": "ce43a637275ad547c30e5243de067da808530ef3d6a8fc07018151435165fcf6",
+  "synthetic_suffix_count": 2967,
+  "synthetic_suffix_gguf_type": 5,
+  "tokenizer_sha256": "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701"
+}

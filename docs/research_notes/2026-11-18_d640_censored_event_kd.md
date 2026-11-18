@@ -34,3 +34,28 @@ set. Report student-position coverage separately from teacher-position
 coverage. If there is not enough informative coverage, stop rather than
 making a REST claim from first-piece IDs. Keep CE as control; no trainer
 change, model call, new data, GPU, or SC64 action.
+
+## Native teacher vocabulary evidence
+
+The retained LFM3 Q8_0 GGUF declares a tied 128,000-row head. All 125,033
+explicit HF token strings match its per-ID table byte-for-byte; GGUF IDs
+125033–127999 are the 2,967 numbered `[PAD<i>]` suffix entries, each type 5.
+These are distinct from the declared padding control (124893); BOS is 124894
+and EOS is 124900 in both metadata sets. This classifies the suffix in this
+GGUF, **not** the runtime logit mass, byte-emission semantics, or end-of-turn
+semantics of other control IDs. Do not map the suffix to ordinary text or EOS.
+
+On the retained nonsealed answer-span cache (130 EOS, 49 limit; respectively
+16,400 and 18,864 rows) and separately the 226-document FineWeb flat cache
+(804,469 raw saved rows), no suffix ID occurs as a listed K32 candidate or
+observed ID. This cannot establish zero suffix mass: the FineWeb scorer
+normalizes the full native logit row before top-K. Neither the answer cache
+masking policy nor the complete event partition is certified by this scan.
+Keep the suffix's omitted mass unresolved until actual score-time treatment
+is pinned. For the next coverage gate, use the answer cohort only, keep
+EOS- and limit-finished spans separate, and bind the emitted native ID bytes
+to student starts from the same answer before calculating event intervals.
+
+Reproducible metadata-header and input SHA-256s, and aggregate counts:
+`experiments/g2b_sft_design/posttrain/lfm3_head_ids_receipt.json`.
+The header hash omits model tensor payload. No answer text is emitted.
