@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'g2b_sft_design/ret
 from tiny_published_score import load, prompt_ids  # noqa: E402
 
 ALL = ['fp32', 'w8', 'w6', 'w4', 'w4_noexc', 'w4_gptq']
+LEGACY = {'int8_pc': (8, 0), 'int4_g64': (4, 64)}  # b-5fbif.11 re-runs of the old per-row / g64 variants (group 0 = per output row)
 GROUP = 32
 BITS = {'w8': 8, 'w6': 6, 'w4': 4, 'w4_noexc': 4, 'w4_gptq': 4}
 
@@ -27,10 +28,12 @@ def linears(model):
             and not n.endswith('lm_head')]
 
 
-def gq(w, bits):
-    """symmetric, one fp16 scale per GROUP consecutive weights (flattened), codes -2^(b-1)..2^(b-1)-1 (scale uses qmax=2^(b-1)-1)"""
+def gq(w, bits, group=GROUP):
+    """symmetric, one fp16 scale per `group` consecutive weights (flattened; group 0 = per output row), codes -2^(b-1)..2^(b-1)-1
+    (scale uses qmax=2^(b-1)-1). The scale is floored at 2**-14 (fp16 min normal): a group with absmax/q below fp16's subnormal
+    range (6e-8) otherwise rounds to scale 0 and 0/0 = NaN (Falcon mamba.in_proj layers 11, 22 each have 2 such rows)."""
     q = 2 ** (bits - 1) - 1
-    g = w.float().reshape(-1, GROUP)
+    g = w.float().reshape(w.shape[0], -1) if group == 0 else w.float().reshape(-1, group)
     s = (g.abs().amax(-1, keepdim=True) / q).clamp_min(2 ** -14).half().float()
     return (torch.round(g / s).clamp(-q - 1, q) * s).reshape(w.shape)
 
@@ -49,6 +52,10 @@ def build(path, variant, calib):
     emb = [model.get_input_embeddings().weight] + [m.weight for n, m in model.named_modules() if n.endswith('lm_head') and isinstance(m, torch.nn.Linear)]
     emb = list({id(p): p for p in emb}.values())  # tied head shares the embedding tensor
     with torch.no_grad():
+        if variant in LEGACY:
+            b, gs = LEGACY[variant]
+            for _, m in lins:
+                m.weight.copy_(gq(m.weight, b, gs)); led[pn[id(m.weight)]] = (m.weight.numel(), b, m.weight.numel() // gs if gs else m.weight.shape[0])
         if variant in ('w8', 'w6', 'w4', 'w4_noexc'):
             for _, m in lins:
                 m.weight.copy_(gq(m.weight, BITS[variant])); rec(m.weight, BITS[variant])
