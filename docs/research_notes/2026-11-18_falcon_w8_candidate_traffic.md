@@ -300,3 +300,26 @@ exact-parity path.
 Replay: `python -m codesign.rdram_placer.audit_falcon_w8_signed_width BANK`.
 [Machine receipt](../../codesign/rdram_placer/falcon_w8_signed_width_receipt.json).
 No replacement bank, ROM execution or physical action.
+
+## Tick request ledger through all 32 displayed tokens
+
+The offline [trajectory receipt](../../codesign/event_sim/falcon_w8_trajectory_tick_receipt.json)
+uses the pinned C-sampler ID/CRC tape and applies the current C read planner
+to the original bank. For steady row `i`, it uses row `i-1`'s output ID for
+the embedding slab, but row `i`'s output ID for the display lookup.
+Candidate raw and cadence ROM identities are listed; no raw ROM ran.
+
+Across the 14-ID prefill plus 31 steady rows, nominal compute issues
+412,117 raw requests for **3,310,049,792 sector bytes**. The 32 display
+lookups add 64 requests and **34,304 sector bytes** (29 × 1,024 B and
+3 × 1,536 B). The resulting **156 useful piece bytes** also agree with the
+retained TestFS text receipt; TestFS does not validate the raw sector or
+command counts. Neither ROM's tokenizer-to-cart startup or display/status
+CPU cost is in these counts.
+
+Do not attribute unexplained cadence ticks to output lookup or treat this
+ledger as a speed measurement. It makes the display correction explicit
+when comparing future raw counters and shows why display caching is not
+a 750 ms/token transport strategy. The request service, CPU/PI overlap and
+independent wall clock remain unpriced. Replay with
+`python -m codesign.event_sim.falcon_w8_trajectory_tick BANK EXPECTED_32`.
