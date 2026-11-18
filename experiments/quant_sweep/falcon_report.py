@@ -21,6 +21,7 @@ TYPES = [m[0] for m in T.MATS]
 SHAPE = {n: (o, i) for n, o, i in T.MATS}
 BODY_PARAMS = sum(o * i for _, o, i in T.MATS) * T.LAYERS
 BASE = 'w8_g32'
+EXPECTED_SENS = frozenset({'w4_g64', 'w3_g32', 'w2o_g16'})
 
 
 def variant_table(out: Path) -> list[str]:
@@ -78,9 +79,11 @@ def block_cost(f: str) -> float:
 
 
 def allocate(out: Path, target: float, sens: dict) -> dict | None:
-    choices = [BASE] + [f for f in sens]
-    need = {f: sens[f] for f in sens}
-    if any(any(f'block{li}' not in d for li in range(T.LAYERS)) for d in need.values()):
+    # Refuse incomplete grids; a missing format is not evidence for excluding it.
+    if not EXPECTED_SENS.issubset(sens):
+        return None
+    need = {f: sens[f] for f in sorted(EXPECTED_SENS)}
+    if any('base' not in d or any(f'block{li}' not in d for li in range(T.LAYERS)) for d in need.values()):
         return None
     us = []
     for li in range(T.LAYERS):
@@ -88,7 +91,10 @@ def allocate(out: Path, target: float, sens: dict) -> dict | None:
         for f, d in need.items():
             opts[f] = (d[f'block{li}']['kl'] - d['base']['kl'], block_cost(f))
         us.append((li, opts))
-    budget = BODY_PARAMS * target / 8 * T.PI_TICKS_PER_BYTE / T.TICKS_PER_MS
+    # Target is total packed bits per weight, including the tied head and all scales.
+    head = T.mat_cost('w8_lpv_row', T.HEAD[1], T.HEAD[2])
+    total_params = BODY_PARAMS + T.HEAD[1] * T.HEAD[2]
+    budget = (total_params * target / 8 - head['bytes']) * T.PI_TICKS_PER_BYTE / T.TICKS_PER_MS
 
     def pick(lam):
         sel = {k: min(o, key=lambda f: o[f][0] + lam * o[f][1]) for k, o in us}
@@ -118,7 +124,8 @@ def allocate(out: Path, target: float, sens: dict) -> dict | None:
     for f in plan.values():
         hist[f] = hist.get(f, 0) + 1
     return {'plan': str(pf), 'predicted_dkl_additive': round(dkl, 4), 'body_pi_ms': round(ms, 1),
-            'budget_ms': round(budget, 1), 'formats': hist,
+            'body_budget_ms': round(budget, 1), 'target_total_bpw': target,
+            'within_budget': r['bytes'] * 8 <= total_params * target, 'formats': hist,
             'tick': {k: r[k] for k in ('bpw', 'bytes', 'token_ms', 'bound', 'fits', 'pi_ms', 'rsp_ms')}}
 
 
