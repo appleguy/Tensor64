@@ -44,3 +44,36 @@ console jobs or GPU jobs are part of the receipt. The existing guest still
 does not consume T64MOE31; target kernel/layout linkage and a matching
 target trace are separate next gates. This D640 work does not lift the
 Falcon W8 hold.
+
+## Offline VR4300 guest fixture
+
+The opt-in stager now links a separate D640 ROM that reads `T64M31P1`.
+This wire leaves dense INT3 and scales unchanged; the remaining 23 shared
+INT4 matrices, 100 expert records, head and Engram projection use the
+incumbent paired RSP code layout. Masked operations use VR4300 C Q6
+arithmetic at both GEMV dispatch paths (including shared FFN tiles);
+unmasked compute retains the staged RSP path. Both shared DMA completion
+paths invalidate the CPU-read bytes before reuse. No whole-matrix widening
+buffer is required.
+
+```sh
+python -m experiments.t64_quality.link_d640_mixed_guest \
+  "$STAGED_G5L2" "$MIXED/manifest.json" "$FRESH_PRIVATE_OUT" \
+  aeac0d009e59310c9c81014c69455dbaeca83a2a5e19338a6f5cb21de902a9d0
+```
+
+Use only the final checked receipt, not an intermediate ROM. An initial
+unpadded link put layer/expert and head bytes in the SC64 USB debug window.
+The final linker audit checks the boot TOC, both DragonFS indexes and all exact
+payloads, then confirms no runtime-read span intersects USB debug or save
+windows. The verified ROM is 66,093,056 bytes including a 6,553,664-byte
+unread gap. This gap is cart padding, not model bytes or allocated RDRAM.
+SHA-256: `ca05ecc40c93817dd426581cac192a64b18962d714e902682ad3370c8e7360c5`.
+
+The receipt identifies the two required SD sidecars and their compiled
+bindings. Media was **not** staged. This is a fallback correctness fixture,
+not the INT3 RSP performance path; it has not been booted. Next: under
+admission separate from Falcon lane 957, bind real media to the receipt,
+capture complete `G3_SUSTAINED_TOKEN` records, and compare all 128
+`index,input,id,crc` fields to the native trace before making a parity,
+timing or peak-RDRAM claim.
