@@ -669,3 +669,26 @@ Sequence-side work still shrinks; it needs an admitted device measurement.
 Keep the same sampled row membership and order for that measurement; a
 separate full-length-bucket training arm must measure overflow from its
 changed grouping and justify its optimizer and auxiliary-loss weighting.
+
+### Matched-capacity Q15 backward is close, not bit-exact
+
+The [backward receipt](../../posttrain/d640_bucket_gradients_step50000_receipt.json)
+reuses the exact two 128-bucket rows from the forward probe (126 labels,
+two EOS). Both arms use capacity 205 for all 20 dispatches and eager
+CPU FP32/Q15 straight-through gradients with SFT's summed CE divided
+by label count plus 0.01 router auxiliary loss. Loss matches exactly;
+the backward pass does **not** match bit-for-bit.
+
+All 139 parameter tensors have finite gradients in both arms. Across
+929,994,368 elements, 85,731,785 differ at the bit level as measured by
+nonzero numerical difference, and three change zero/nonzero support.
+The global relative L2 error is **3.75e-7**, the worst per-tensor
+relative L2 error is **1.64e-6**, and the largest scalar error is
+**4.17e-7**. The Engram group has no zero/nonzero support changes
+and relative L2 error 5.31e-7. This is CPU roundoff-scale evidence on one
+matched pair, not proof of CUDA BF16/compiled backward, clipping and
+optimizer parity, or the effects of changing batch membership.
+
+Replay with `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_gradients`
+using the same input paths and SHA-256 flags as the forward replay.
+No optimizer was constructed and no weights changed.

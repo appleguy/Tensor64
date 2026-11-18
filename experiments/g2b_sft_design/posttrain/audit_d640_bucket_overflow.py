@@ -120,18 +120,8 @@ def dispatch_shapes(model, capacity, original_capacity):
     return dict(capacity_matched=elements(capacity), extent_default=elements(original_capacity))
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    for name in ("checkpoint", "records", "tokenizer"):
-        p.add_argument(name, type=Path)
-        p.add_argument("--" + name + "-sha", required=True)
-    p.add_argument("--matched-capacity", action="store_true", help="hold capacity at the 512-row control value")
-    a = p.parse_args()
-    for name in ("checkpoint", "records", "tokenizer"):
-        if digest(getattr(a, name)) != getattr(a, name + "_sha"):
-            raise ValueError(f"{name} digest mismatched")
-    torch.set_num_threads(4)
-    ck = torch.load(a.checkpoint, map_location="cpu", mmap=True, weights_only=True)
+def load_model(checkpoint):
+    ck = torch.load(checkpoint, map_location="cpu", mmap=True, weights_only=True)
     cfg = T64CSConfig(**ck["arch_config"])
     if (ck["qat_scale"] != "q15" or cfg.top_k != 1 or cfg.num_experts != 10 or not cfg.engram_v2
             or cfg.d_model != 640 or cfg.vocab_size != 8192 or cfg.moe_route_source != "prev_token_early"
@@ -151,6 +141,22 @@ def main():
     for blk in model.blocks:
         blk.experts.dispatch_mode = "static"
     model.train()
+    return model, ck["step"]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ("checkpoint", "records", "tokenizer"):
+        p.add_argument(name, type=Path)
+        p.add_argument("--" + name + "-sha", required=True)
+    p.add_argument("--matched-capacity", action="store_true", help="hold capacity at the 512-row control value")
+    a = p.parse_args()
+    for name in ("checkpoint", "records", "tokenizer"):
+        if digest(getattr(a, name)) != getattr(a, name + "_sha"):
+            raise ValueError(f"{name} digest mismatched")
+    torch.set_num_threads(4)
+    model, step = load_model(a.checkpoint)
+    cfg = model.cfg
     docs = sft_open.load_documents(a.records, load_tokenizer(a.tokenizer), objective="instruction")
     train, _ = sft_open.split(docs, HOLDOUT)
     results = {}
@@ -179,7 +185,7 @@ def main():
     print(json.dumps(dict(
         scope="four deterministic two-row CPU no-grad matched batches, not an epoch estimate",
         checkpoint_sha256=a.checkpoint_sha, records_sha256=a.records_sha, tokenizer_sha256=a.tokenizer_sha,
-        step=ck["step"], torch=torch.__version__, history=32, holdout_frac=HOLDOUT,
+        step=step, torch=torch.__version__, history=32, holdout_frac=HOLDOUT,
         trials=results, **({"capacity_policy": "match 512 rows using a CPU observation hook only"}
                            if a.matched_capacity else {}),
     ), indent=2, sort_keys=True, allow_nan=False))
