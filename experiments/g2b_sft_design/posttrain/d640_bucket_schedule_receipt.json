@@ -1,0 +1,193 @@
+{
+  "batch": 32,
+  "history": 32,
+  "holdout_frac": 0.02,
+  "loader_sha256": "d372450c4d513ad4e641a6e3cdb69347b0911fa27d86f82b0d24360e68e36ea3",
+  "records_sha256": "b89461965e2dd9a1d92e5278d55efc4a97a907ec064fddaf623ce0965d819e77",
+  "scope": "offline archived frame geometry, not a historical training replay or admitted schedule",
+  "seed": 1997,
+  "seq": 512,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "train": {
+    "dropped_tail": {
+      "eos": 12,
+      "labels": 3078,
+      "rows": 15
+    },
+    "micros": {
+      "2": {
+        "arms": {
+          "fixed": {
+            "micros": 12304,
+            "micros_by_extent": {
+              "512": 12304
+            },
+            "positions": 12599296,
+            "zero_label_micros": 0
+          },
+          "regrouped_within_update": {
+            "micros": 12304,
+            "micros_by_extent": {
+              "64": 90,
+              "128": 2483,
+              "256": 5157,
+              "512": 4574
+            },
+            "positions": 7971328,
+            "zero_label_micros": 0
+          },
+          "same_micro_order": {
+            "micros": 12304,
+            "micros_by_extent": {
+              "64": 4,
+              "128": 632,
+              "256": 4460,
+              "512": 7208
+            },
+            "positions": 9826816,
+            "zero_label_micros": 0
+          }
+        },
+        "denominators": {
+          "eos": 19057,
+          "labels": 4764457,
+          "real_positions": 6000667
+        },
+        "micro": 2,
+        "regrouping": {
+          "changed_micro_row_sets": 10114,
+          "changed_ordered_micros": 12043
+        },
+        "updates": 769
+      },
+      "4": {
+        "arms": {
+          "fixed": {
+            "micros": 6152,
+            "micros_by_extent": {
+              "512": 6152
+            },
+            "positions": 12599296,
+            "zero_label_micros": 0
+          },
+          "regrouped_within_update": {
+            "micros": 6152,
+            "micros_by_extent": {
+              "64": 3,
+              "128": 1100,
+              "256": 2576,
+              "512": 2473
+            },
+            "positions": 8266496,
+            "zero_label_micros": 0
+          },
+          "same_micro_order": {
+            "micros": 6152,
+            "micros_by_extent": {
+              "128": 20,
+              "256": 1030,
+              "512": 5102
+            },
+            "positions": 11513856,
+            "zero_label_micros": 0
+          }
+        },
+        "denominators": {
+          "eos": 19057,
+          "labels": 4764457,
+          "real_positions": 6000667
+        },
+        "micro": 4,
+        "regrouping": {
+          "changed_micro_row_sets": 6056,
+          "changed_ordered_micros": 6124
+        },
+        "updates": 769
+      },
+      "8": {
+        "arms": {
+          "fixed": {
+            "micros": 3076,
+            "micros_by_extent": {
+              "512": 3076
+            },
+            "positions": 12599296,
+            "zero_label_micros": 0
+          },
+          "regrouped_within_update": {
+            "micros": 3076,
+            "micros_by_extent": {
+              "128": 334,
+              "256": 1293,
+              "512": 1449
+            },
+            "positions": 8925184,
+            "zero_label_micros": 0
+          },
+          "same_micro_order": {
+            "micros": 3076,
+            "micros_by_extent": {
+              "256": 84,
+              "512": 2992
+            },
+            "positions": 12427264,
+            "zero_label_micros": 0
+          }
+        },
+        "denominators": {
+          "eos": 19057,
+          "labels": 4764457,
+          "real_positions": 6000667
+        },
+        "micro": 8,
+        "regrouping": {
+          "changed_micro_row_sets": 3075,
+          "changed_ordered_micros": 3076
+        },
+        "updates": 769
+      },
+      "16": {
+        "arms": {
+          "fixed": {
+            "micros": 1538,
+            "micros_by_extent": {
+              "512": 1538
+            },
+            "positions": 12599296,
+            "zero_label_micros": 0
+          },
+          "regrouped_within_update": {
+            "micros": 1538,
+            "micros_by_extent": {
+              "256": 741,
+              "512": 797
+            },
+            "positions": 9564160,
+            "zero_label_micros": 0
+          },
+          "same_micro_order": {
+            "micros": 1538,
+            "micros_by_extent": {
+              "256": 2,
+              "512": 1536
+            },
+            "positions": 12591104,
+            "zero_label_micros": 0
+          }
+        },
+        "denominators": {
+          "eos": 19057,
+          "labels": 4764457,
+          "real_positions": 6000667
+        },
+        "micro": 16,
+        "regrouping": {
+          "changed_micro_row_sets": 1538,
+          "changed_ordered_micros": 1538
+        },
+        "updates": 769
+      }
+    },
+    "rows": 24623
+  }
+}

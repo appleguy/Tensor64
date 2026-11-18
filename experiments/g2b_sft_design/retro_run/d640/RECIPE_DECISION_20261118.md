@@ -692,3 +692,45 @@ optimizer parity, or the effects of changing batch membership.
 Replay with `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_gradients`
 using the same input paths and SHA-256 flags as the forward replay.
 No optimizer was constructed and no weights changed.
+
+### Preserve microbatch membership before crediting bucket savings
+
+The [schedule receipt](../../posttrain/d640_bucket_schedule_receipt.json)
+replays the same SHA-pinned archive using 32-history independent frames,
+one seed-1997 shuffle and 32 rows per update. This is a candidate geometry
+test, **not** the historical seed-1997 CE schedule. The current complete-batch
+policy leaves 15 rows (3,078 labels and 12 EOS) in the tail. All arms use
+the identical 769 full updates and train-label denominators: 4,764,457
+labels and 19,057 EOS in scope. Deliberately handling the tail is separate;
+do not report these scheduled counts as full inventory coverage.
+
+| Rows per microbatch | Same ordered micros: fewer padded positions | Regroup only within each update | Regrouped micros with changed row sets |
+|---:|---:|---:|---:|
+| 2 | 22.01% | 36.73% | 82.20% |
+| 4 | 8.62% | 34.39% | 98.44% |
+| 8 | 1.37% | 29.16% | 99.97% |
+| 16 | 0.07% | 24.09% | 100.00% |
+
+Each microbatch pads only to its largest member's bucket. Sorting by
+extent **within** an update minimizes these positions for common row
+extents at fixed microbatch width; unlike global sorting, it leaves the
+optimizer-update membership, order and CE denominator intact. It still
+changes which rows contend for each expert's slots. In `sft_open.py` CE
+is already divided by the **update's** label count, while router aux is
+averaged over micros. The balance term is a product of per-micro route
+frequencies and mean probabilities; matching the update label count or
+reweighting its micros cannot in general recover the prior result.
+
+The earlier 38.1% isolated-row fit therefore is not a gain for the
+existing batch schedule. At micro=2, qualify **22.01%** position reduction
+with unchanged micros and fixed capacity first, on an admitted device;
+this is a sequence-side geometry metric, not a throughput forecast.
+At micro=16, order-preserving shortening saves practically nothing and
+does not merit a dedicated run on these bytes. If pursuing the regrouped
+arm, first compare fixed-capacity route drops for each supervised token
+(including EOS) and aux/gradient changes on identical 32-row updates.
+Never compare micro=2 against micro=16 as if only padding changed.
+
+Replay `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_schedule`
+with the receipt's independent records and tokenizer pins. No model run,
+optimizer, CUDA measurement or trainer integration was used.
