@@ -311,7 +311,7 @@ def main():
     ap.add_argument('--bank-sha256', help='usb-bank: expected SHA-256 of the exact padded image')
     ap.add_argument('--rows-lba', type=int, help='rows extent LBA (G3_SD_ROWS_LBA build constant; default 1048576)')
     ap.add_argument('--guard-lba', type=int, action='append', default=[], help='usb: extra sector(s) hashed before/after (bank first/last)')
-    ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
+    ap.add_argument('--dry-run', action='store_true', help='usb: do not write target sectors; still accesses SC64 hardware, initializes SD and may reboot/park the console; not offline')
     ap.add_argument('--park', help='usb: SD-idle ROM to upload+boot first (releases the N64-side SD lock)')
     ap.add_argument('--yes', action='store_true', help='required for device mode: overwrites sectors on the device')
     a = ap.parse_args()
