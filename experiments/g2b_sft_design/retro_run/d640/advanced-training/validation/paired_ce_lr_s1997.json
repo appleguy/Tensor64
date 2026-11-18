@@ -1,0 +1,97 @@
+{
+  "bootstrap": {
+    "confidence": 0.95,
+    "reps": 2000,
+    "seed": 0
+  },
+  "panels": {
+    "heldout200": {
+      "answer_nats_per_token_delta": {
+        "hi": -0.10037756103305183,
+        "lo": -0.2305195894954592,
+        "mean": -0.16044840533900856
+      },
+      "candidate": {
+        "checkpoint": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 58917,
+            "path": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/eval_gpu2/score_heldout200/heldout_rows.jsonl",
+            "sha256": "01e4fa94c36da5f14730427d7df4b3f4130744ce715f2b1e2f20b506cdb7558f"
+          },
+          "summary": {
+            "bytes": 2116,
+            "path": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/eval_gpu2/score_heldout200/summary.json",
+            "sha256": "00e6d0c5d97bf26941460139994937284271ac9d93bd535fcaa657f65c51e956"
+          }
+        }
+      },
+      "items": 200,
+      "reference": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 58970,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_heldout200/heldout_rows.jsonl",
+            "sha256": "52ddc4c38014e3789de1b73674019764e6c7a063e8e523bf4c928e79665e04f0"
+          },
+          "summary": {
+            "bytes": 2108,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_heldout200/summary.json",
+            "sha256": "9f1f05f19533511212888128730cf66cce76ed93c9f9a99e07abdd98cb86a18e"
+          }
+        }
+      },
+      "reference_eos_nats_delta": {
+        "hi": 0.3725089803757146,
+        "lo": 0.18510881158057602,
+        "mean": 0.27357796363998205
+      }
+    },
+    "panel391": {
+      "answer_nats_per_token_delta": {
+        "hi": -0.16315437289644016,
+        "lo": -0.19261729331067134,
+        "mean": -0.1778998843872729
+      },
+      "candidate": {
+        "checkpoint": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 117369,
+            "path": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/eval_gpu2/score_panel391/heldout_rows.jsonl",
+            "sha256": "217276eee788ee4873ae47be533609699818a23608d663aeb3f569ba99df0783"
+          },
+          "summary": {
+            "bytes": 2141,
+            "path": "/srv/wNVM/datasets/tensor64/t64-d640-posttrain-run-s1997-ce-lr3e5/eval_gpu2/score_panel391/summary.json",
+            "sha256": "d6476468a7e5e09cd0efa50ea19e3c238d819235e75aa79481ffef489d0eacd1"
+          }
+        }
+      },
+      "items": 391,
+      "reference": {
+        "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/sft/final.pt",
+        "files": {
+          "rows": {
+            "bytes": 117599,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_panel391/heldout_rows.jsonl",
+            "sha256": "af12d56f85fff6277495cd4a61d936a16ee53e44d0732db53c606fbfe678fc8c"
+          },
+          "summary": {
+            "bytes": 2136,
+            "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run-s1997-ce/eval_gpu2/score_panel391/summary.json",
+            "sha256": "c6f0a0fc9e96b7fb7041a9ac67924dd0cc2e93bdc739d37f7ba7d176030f6b6c"
+          }
+        }
+      },
+      "reference_eos_nats_delta": {
+        "hi": 0.38560897039006586,
+        "lo": 0.29471206474487127,
+        "mean": 0.3383658910182107
+      }
+    }
+  },
+  "scope": "one checkpoint pair; item resampling, not seed confidence",
+  "sign": "candidate minus reference; positive is worse"
+}

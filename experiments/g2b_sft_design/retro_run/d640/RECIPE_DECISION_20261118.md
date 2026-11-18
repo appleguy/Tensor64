@@ -102,3 +102,27 @@ errors by EOS vs cap so it cannot mistake short wrong answers for gains.
 Reproduce the stop-row receipt using
 `python3 audit_recipe_a_answers.py /Volumes/Vault/Tensor64/d640-posttrain/answers`
 from this directory; no model load or GPU access.
+
+### Paired CE learning-rate evidence (saved seed-1997 arms)
+
+Queue items 22/23 (CE at 1e-4) and 24/25 (CE at 3e-5) use the
+same final50k base, records SHA, seed, two epochs and 6,996 updates.
+The 3e-5 and 1e-4 scored exports bind checkpoints `29fbf7cb` and
+`38e4c269`, respectively. Replay on the saved rows checked matching
+item IDs, mismatch partners, and supervised counts, and reconstructed
+the saved summary means. Item-bootstrap deltas are 3e-5 minus 1e-4:
+
+| Panel | Answer NLL delta, nats/token [95% interval] | Reference EOS delta, nats [95% interval] |
+|---|---:|---:|
+| panel391 | −0.178 [−0.193, −0.163] | +0.338 [+0.295, +0.386] |
+| heldout200 | −0.160 [−0.231, −0.100] | +0.274 [+0.185, +0.373] |
+
+The lower LR is the better **reference-answer likelihood** candidate,
+not an across-metric winner. Worse reference-terminal EOS NLL is not a
+measured generated-stop rate. Keep the 1e-4 seed1997 arm as the
+matched KD control; retain the 3e-5 arm as a candidate for a separately
+bound fixed-template generated-answer evaluation before any LR decision.
+Do not rerun training to settle this with the already saved checkpoints.
+Both item panels can share data, and the intervals don't quantify
+variation over training seeds. CPU replay: `paired_score_delta.py`
+and [receipt](advanced-training/validation/paired_ce_lr_s1997.json).

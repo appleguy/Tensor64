@@ -47,8 +47,8 @@ def number(value, label, integer=False):
     return value
 
 
-def read_arm(root, panel):
-    folder = Path(root) / "score" / ("score_" + panel)
+def read_arm(root, panel, *, score_subdir="score"):
+    folder = Path(root) / score_subdir / ("score_" + panel)
     raw, row_source = read_source(folder / "heldout_rows.jsonl")
     rows = {}
     for line_number, line in enumerate(raw.splitlines(), 1):
@@ -186,6 +186,17 @@ def caveats(scorer_source=None, sft_source=None, kd_builder_source=None,
     return result, sources
 
 
+def require_paired(kd, ce, panel):
+    if kd.keys() != ce.keys():
+        raise ValueError(f"{panel}: unequal item ID sets")
+    for key, row in kd.items():
+        if row["mismatch_id"] != ce[key]["mismatch_id"]:
+            raise ValueError(f"{panel}/{key}: mismatched question pairing differs")
+        for condition in CONDITIONS:
+            if row[condition]["n"] != ce[key][condition]["n"]:
+                raise ValueError(f"{panel}/{key}/{condition}: token counts differ")
+
+
 def audit(kd_root, ce_root, panels=("panel391", "heldout200"), reps=2000, seed=0, **context):
     if reps < 40:
         raise ValueError("bootstrap reps must be at least 40")
@@ -207,14 +218,7 @@ def audit(kd_root, ce_root, panels=("panel391", "heldout200"), reps=2000, seed=0
             raise ValueError("invalid panel name")
         kd, ks, kp = read_arm(kd_root, panel)
         ce, cs, cp = read_arm(ce_root, panel)
-        if kd.keys() != ce.keys():
-            raise ValueError(f"{panel}: unequal item ID sets")
-        for key, row in kd.items():
-            if row["mismatch_id"] != ce[key]["mismatch_id"]:
-                raise ValueError(f"{panel}/{key}: mismatched question pairing differs")
-            for condition in CONDITIONS:
-                if row[condition]["n"] != ce[key][condition]["n"]:
-                    raise ValueError(f"{panel}/{key}/{condition}: token counts differ")
+        require_paired(kd, ce, panel)
         nll = [r["own"]["ans_nats"] / r["own"]["n"]
                - ce[k]["own"]["ans_nats"] / ce[k]["own"]["n"] for k, r in kd.items()]
         eos = [r["own"]["eos_nats"] - ce[k]["own"]["eos_nats"] for k, r in kd.items()]
