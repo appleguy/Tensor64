@@ -1,0 +1,498 @@
+{
+  "evidence": "HOST_ADAPTER_REQUESTS_NOT_TARGET_PI_TIMING",
+  "independent_cold_prompts": true,
+  "sizes": {
+    "2048": {
+      "asset_rom_offset": 144176,
+      "asset_sha256": "9a5e627a228399e3d8623c2646f1baac01fcd382d18c6be56a3ed71a7e73788c",
+      "cache_page_variants": {
+        "128": {
+          "all_probes": {
+            "cases": 35,
+            "max_transfer_bytes": 9928,
+            "max_transfer_calls": 235,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 25856,
+              "hash_calls": 202,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 385,
+              "token_ids": 177,
+              "transfer_bytes": 38894,
+              "transfer_calls": 1800
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 9928,
+            "max_transfer_calls": 235,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 25856,
+              "hash_calls": 202,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 150,
+              "transfer_bytes": 30426,
+              "transfer_calls": 831
+            }
+          },
+          "single_piece_probes": {
+            "cases": 27,
+            "max_transfer_bytes": 320,
+            "max_transfer_calls": 36,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 201,
+              "token_ids": 27,
+              "transfer_bytes": 8468,
+              "transfer_calls": 969
+            }
+          }
+        },
+        "256": {
+          "all_probes": {
+            "cases": 35,
+            "max_transfer_bytes": 18120,
+            "max_transfer_calls": 233,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 50432,
+              "hash_calls": 197,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 385,
+              "token_ids": 177,
+              "transfer_bytes": 63470,
+              "transfer_calls": 1795
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 18120,
+            "max_transfer_calls": 233,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 50432,
+              "hash_calls": 197,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 150,
+              "transfer_bytes": 55002,
+              "transfer_calls": 826
+            }
+          },
+          "single_piece_probes": {
+            "cases": 27,
+            "max_transfer_bytes": 320,
+            "max_transfer_calls": 36,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 201,
+              "token_ids": 27,
+              "transfer_bytes": 8468,
+              "transfer_calls": 969
+            }
+          }
+        },
+        "512": {
+          "all_probes": {
+            "cases": 35,
+            "max_transfer_bytes": 35016,
+            "max_transfer_calls": 233,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 98304,
+              "hash_calls": 192,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 385,
+              "token_ids": 177,
+              "transfer_bytes": 111342,
+              "transfer_calls": 1790
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 35016,
+            "max_transfer_calls": 233,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 98304,
+              "hash_calls": 192,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 150,
+              "transfer_bytes": 102874,
+              "transfer_calls": 821
+            }
+          },
+          "single_piece_probes": {
+            "cases": 27,
+            "max_transfer_bytes": 320,
+            "max_transfer_calls": 36,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 201,
+              "token_ids": 27,
+              "transfer_bytes": 8468,
+              "transfer_calls": 969
+            }
+          }
+        }
+      },
+      "expected_header_sha256": "0a63f03aaf2a365d7d270424af0bb0d907ab3c4b4bec55f062ecd21498b8b11b",
+      "rom_sha256": "84355643b248eed864a45631adff3fce980665018ba8adb677274a4d3dda94ef"
+    },
+    "4096": {
+      "asset_rom_offset": 144944,
+      "asset_sha256": "61fd320f9921cf569cd8ba840a590c16ab7093f77e89ce87cf7659914d965fcd",
+      "cache_page_variants": {
+        "128": {
+          "all_probes": {
+            "cases": 76,
+            "max_transfer_bytes": 10160,
+            "max_transfer_calls": 249,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 26112,
+              "hash_calls": 204,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 715,
+              "token_ids": 217,
+              "transfer_bytes": 53092,
+              "transfer_calls": 3407
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 10160,
+            "max_transfer_calls": 249,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 26112,
+              "hash_calls": 204,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 149,
+              "transfer_bytes": 31066,
+              "transfer_calls": 881
+            }
+          },
+          "single_piece_probes": {
+            "cases": 68,
+            "max_transfer_bytes": 334,
+            "max_transfer_calls": 38,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 531,
+              "token_ids": 68,
+              "transfer_bytes": 22026,
+              "transfer_calls": 2526
+            }
+          }
+        },
+        "256": {
+          "all_probes": {
+            "cases": 76,
+            "max_transfer_bytes": 18736,
+            "max_transfer_calls": 248,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 51712,
+              "hash_calls": 202,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 715,
+              "token_ids": 217,
+              "transfer_bytes": 78692,
+              "transfer_calls": 3405
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 18736,
+            "max_transfer_calls": 248,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 51712,
+              "hash_calls": 202,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 149,
+              "transfer_bytes": 56666,
+              "transfer_calls": 879
+            }
+          },
+          "single_piece_probes": {
+            "cases": 68,
+            "max_transfer_bytes": 334,
+            "max_transfer_calls": 38,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 531,
+              "token_ids": 68,
+              "transfer_bytes": 22026,
+              "transfer_calls": 2526
+            }
+          }
+        },
+        "512": {
+          "all_probes": {
+            "cases": 76,
+            "max_transfer_bytes": 36144,
+            "max_transfer_calls": 248,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 100352,
+              "hash_calls": 197,
+              "hash_split_continuations": 1,
+              "prompt_bytes": 715,
+              "token_ids": 217,
+              "transfer_bytes": 127332,
+              "transfer_calls": 3400
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 36144,
+            "max_transfer_calls": 248,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 100352,
+              "hash_calls": 197,
+              "hash_split_continuations": 1,
+              "prompt_bytes": 184,
+              "token_ids": 149,
+              "transfer_bytes": 105306,
+              "transfer_calls": 874
+            }
+          },
+          "single_piece_probes": {
+            "cases": 68,
+            "max_transfer_bytes": 334,
+            "max_transfer_calls": 38,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 531,
+              "token_ids": 68,
+              "transfer_bytes": 22026,
+              "transfer_calls": 2526
+            }
+          }
+        }
+      },
+      "expected_header_sha256": "635f09e69dad167fc03f2febd7458b9c3758b1c3acb0f59550c29dfda1cac2a2",
+      "rom_sha256": "471c4235464e2cdcdde0495ffdee2070af0107b4a97544ed447efbfbe5744749"
+    },
+    "8192": {
+      "asset_rom_offset": 146112,
+      "asset_sha256": "7f21ec927eec0cd908a6ff9374e46623dbe9b67eefbd143806dc3d028577fb51",
+      "cache_page_variants": {
+        "128": {
+          "all_probes": {
+            "cases": 141,
+            "max_transfer_bytes": 10640,
+            "max_transfer_calls": 264,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 26880,
+              "hash_calls": 210,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1276,
+              "token_ids": 274,
+              "transfer_bytes": 76244,
+              "transfer_calls": 5986
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 10640,
+            "max_transfer_calls": 264,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 26880,
+              "hash_calls": 210,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 141,
+              "transfer_bytes": 32074,
+              "transfer_calls": 917
+            }
+          },
+          "single_piece_probes": {
+            "cases": 133,
+            "max_transfer_bytes": 346,
+            "max_transfer_calls": 40,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1092,
+              "token_ids": 133,
+              "transfer_bytes": 44170,
+              "transfer_calls": 5069
+            }
+          }
+        },
+        "256": {
+          "all_probes": {
+            "cases": 141,
+            "max_transfer_bytes": 19600,
+            "max_transfer_calls": 263,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 53248,
+              "hash_calls": 208,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1276,
+              "token_ids": 274,
+              "transfer_bytes": 102612,
+              "transfer_calls": 5984
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 19600,
+            "max_transfer_calls": 263,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 53248,
+              "hash_calls": 208,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 141,
+              "transfer_bytes": 58442,
+              "transfer_calls": 915
+            }
+          },
+          "single_piece_probes": {
+            "cases": 133,
+            "max_transfer_bytes": 346,
+            "max_transfer_calls": 40,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1092,
+              "token_ids": 133,
+              "transfer_bytes": 44170,
+              "transfer_calls": 5069
+            }
+          }
+        },
+        "512": {
+          "all_probes": {
+            "cases": 141,
+            "max_transfer_bytes": 37776,
+            "max_transfer_calls": 263,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 104960,
+              "hash_calls": 205,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1276,
+              "token_ids": 274,
+              "transfer_bytes": 154324,
+              "transfer_calls": 5981
+            }
+          },
+          "init_bytes": 52,
+          "init_calls": 3,
+          "public_multilingual_probes": {
+            "cases": 8,
+            "max_transfer_bytes": 37776,
+            "max_transfer_calls": 263,
+            "totals": {
+              "byte_map_bytes": 692,
+              "byte_map_calls": 173,
+              "hash_bytes": 104960,
+              "hash_calls": 205,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 184,
+              "token_ids": 141,
+              "transfer_bytes": 110154,
+              "transfer_calls": 912
+            }
+          },
+          "single_piece_probes": {
+            "cases": 133,
+            "max_transfer_bytes": 346,
+            "max_transfer_calls": 40,
+            "totals": {
+              "byte_map_bytes": 0,
+              "byte_map_calls": 0,
+              "hash_bytes": 0,
+              "hash_calls": 0,
+              "hash_split_continuations": 0,
+              "prompt_bytes": 1092,
+              "token_ids": 133,
+              "transfer_bytes": 44170,
+              "transfer_calls": 5069
+            }
+          }
+        }
+      },
+      "expected_header_sha256": "a341f089aa0a66bec1b390065f3ca223a4e379f63759554f76780ee9c658065e",
+      "rom_sha256": "d1cf1aa99e74fd9c990d72fe52c52eab42fd35048f2923b8c5579d783647c4f3"
+    }
+  }
+}

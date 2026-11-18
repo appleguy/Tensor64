@@ -273,3 +273,33 @@ the RDRAM budget, not the cart asset. The fixtures were **not booted**. Host
 callback totals are not PI timing. Do not promote these links until admitted
 target replay and measured peak RDRAM; the controller/trained-model link
 remains separate.
+
+### Count the linked cart adapter's transactions before target admission
+
+The offline [request receipt](lfm3_cart_pi_requests.json) runs the real C
+PI adapter and LFM3 UTF-8 reader against exact bytes from the three linked,
+unbooted fixtures. The stub rejects unaligned transfers, bank crossings and
+reserved-window access. All 35/76/141 built-in oracle cases pass for every
+reader variant. Each prompt starts with an empty hash cache; init is reported
+separately (3 transactions, 52 B). No ROM, ABI, or production reader changed.
+
+| Vocab | 512 B stock calls / bytes | 256 B trial calls / bytes | 128 B trial calls / bytes |
+|---:|---:|---:|---:|
+| 2K | 821 / 102,874 | 826 / 55,002 | 831 / 30,426 |
+| 4K | 874 / 105,306 | 879 / 56,666 | 881 / 31,066 |
+| 8K | 912 / 110,154 | 915 / 58,442 | 917 / 32,074 |
+
+Totals above are for eight public synthetic ASCII/UTF-8 prompts (184 input
+bytes), not a workload latency estimate. The 128 B trial cuts requested
+transfer bytes about 70–71%, with 5–10 extra DMA requests, and would remove
+384 source-level bytes from the one-page hash cache. The 256 B trial is a
+middle point. Prioritize **128 B versus stock** for an eventual paired
+target test. Compare total encode wall and PI wait at matched fetch
+addresses, cache state and timing, report actual linked and peak RDRAM,
+and retain exact ID checks; smaller bursts may pay a per-command penalty.
+Do not combine with a new byte-map cache in the same comparison. Both
+trials patched the copied reader only in a host temporary directory;
+no candidate was linked or booted.
+
+Reproduce from the repository with
+`.venv/bin/python -m benchmarks.n64.g3_champ16k_runtime_v1.audit_lfm3_fixture_pi /Volumes/NVM/Tensor64-Private/results/lfm3-utf8-cart-link-fixtures-20261118`.
