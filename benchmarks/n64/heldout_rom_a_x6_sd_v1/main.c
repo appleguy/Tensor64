@@ -10,6 +10,7 @@
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sd_probe_geometry.h"
 #include "sol5_video.h"
 
@@ -260,6 +261,7 @@ static void log_stages(unsigned p, const char *scope, unsigned tokens, const uin
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("heldout_rom_a_x6_sd_v1", "");
     debug_init_usblog();
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();

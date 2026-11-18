@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include "../../crash_recovery.h"
+#include "../../common/t64_status.h"
 #include "../../sc64aux.h"
 #include "images.h"
 #define DMEM ((volatile uint32_t *)0xa4000000u)
@@ -44,6 +45,7 @@ static bool measure(unsigned id,unsigned role,row *r) {
 }
 int main(void) {
  t64_crash_recovery_install();
+ t64_status_init("rsp_vu", "");
  debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000); rsp_init();
  unsigned done=0, errors=0;
  for(unsigned rep=0;rep<REPS && !errors;rep++) for(unsigned id=0;id<VU_CASES && !errors;id++) for(unsigned order=0;order<2;order++) {

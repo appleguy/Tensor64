@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "sol7_layout.h"
 #include "sol7a_tile_adapter.h"
@@ -81,6 +82,7 @@ static int one_case(uint32_t ovl,int mode,uint16_t scale) {
 }
 int main(void) {
     t64_crash_recovery_install(); /* MUST be first executable statement. */
+    t64_status_init("sol7a_guest", "");
     debug_init_emulog();
     debug_init_usblog();
     debugf("T64BENCH,SOL7A_START\n");

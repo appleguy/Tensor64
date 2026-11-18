@@ -304,6 +304,8 @@ def stage_sources(source: Path, ref: str) -> dict[str, str]:
         OWN + "Makefile": ROOT / OWN / "Makefile",
         OWN + "host_oracle.c": ROOT / OWN / "host_oracle.c",
         N64 + "sd_probe_geometry.h": ROOT / N64 / "sd_probe_geometry.h",
+        N64 + "common/t64_status.c": ROOT / N64 / "common/t64_status.c",
+        N64 + "common/t64_status.h": ROOT / N64 / "common/t64_status.h",
         CORE + "sol5_video.h": ROOT / "benchmarks/n64/sol5_pipeline_v1/sol5_video.h",
     }
     for rel, path in own_map.items():

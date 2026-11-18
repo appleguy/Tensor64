@@ -9,7 +9,7 @@ CFLAGS += -DT64_ROM_BUILD_ID=\"$(ROM_BUILD_ID)\" -I$(PROJECT_ROOT)/benchmarks/n6
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_ROM_TITLE = "T64 SOL6 Shape Bench"
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/gemv_i4.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/rsp_gemv.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/gemv_i4.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/rsp_gemv.o
 all: sol6_shape_bench.z64
 sol6_shape_bench.z64: $(BUILD_DIR)/sol6_shape_bench.elf
 $(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c
@@ -27,6 +27,11 @@ $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c
 $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/t64_status.o: $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.c $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 -include $(wildcard $(BUILD_DIR)/*.d)
 # rsp_gemv.o comes from n64.mk's %.S rule (rsp* prefix -> RSP ucode); an explicit
 # $(CC) rule here would assemble the overlay as VR4300 code.

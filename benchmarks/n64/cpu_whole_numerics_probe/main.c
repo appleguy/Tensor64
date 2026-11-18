@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "../kernels/t64_kernels.h"
 
@@ -40,7 +41,9 @@ static int sample(unsigned op,unsigned n,unsigned rep) {
     return ok;
 }
 int main(void) {
-    t64_crash_recovery_install(); debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
+    t64_crash_recovery_install();
+    t64_status_init("cpu_whole_numerics_probe", "");
+    debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
     wait_ms(3000); bool ok=true; const unsigned sizes[]={256,512,768,1024};
     for(unsigned op=0;op<4;op++) for(unsigned s=0;s<4;s++) for(unsigned r=0;r<REPS;r++) { ok &= sample(op,sizes[s],r); sc64aux_poll(); }
     debugf("T64NUM,DONE,ok=%u\n",(unsigned)ok);

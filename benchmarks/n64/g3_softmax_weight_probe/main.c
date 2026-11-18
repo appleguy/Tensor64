@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "softmax_weight.h"
 
@@ -35,7 +36,9 @@ static int sample(unsigned pat, unsigned n, unsigned rep) {
     return ok;
 }
 int main(void) {
-    t64_crash_recovery_install(); debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
+    t64_crash_recovery_install();
+    t64_status_init("g3_softmax_weight_probe", "");
+    debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
     wait_ms(3000); bool ok=true; const unsigned sizes[]={32,64,128,200,256};
     for(unsigned pat=0;pat<3;pat++) for(unsigned s=0;s<5;s++) for(unsigned r=0;r<REPS;r++) { ok &= sample(pat,sizes[s],r); sc64aux_poll(); }
     debugf("T64SW,DONE,ok=%u\n",(unsigned)ok);

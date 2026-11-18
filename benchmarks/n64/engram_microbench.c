@@ -28,6 +28,7 @@
 #include "engram_reference.h"
 #include "hardware_telemetry.h"
 #include "crash_recovery.h"
+#include "common/t64_status.h"
 #include "sd_probe_stats.h"
 #include "rsp/gemv_i4.h"
 
@@ -76,6 +77,7 @@ static void log_stats(const char *name, uint32_t bytes, const t64_sd_stats_t *st
 bool t64_engram_microbench_run(bool expansion_pak)
 {
     t64_crash_recovery_install();
+    t64_status_init("engram_microbench", "");
     t64_hwtelemetry_logf(
         "META,schema=24,kind=engram_microbench,ticks_per_second=%" PRIu32
         ",expansion_pak=%d,trials=%u,row_bytes=%u,total_rows=%u,useful_bytes=%u\n",

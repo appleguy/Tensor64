@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "../kernels/t64_kernels.h"
 #include "q6_contract.h"
@@ -300,6 +301,7 @@ static bool run_candidate(unsigned fixture, unsigned m, unsigned schedule,
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("rsp_multipos_q6", "");
     debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(Q6_BOOT_LISTENER_WAIT_MS);

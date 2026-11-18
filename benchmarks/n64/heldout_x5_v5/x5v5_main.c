@@ -7,6 +7,7 @@
 #include "x5v5_common.h"
 #include "../kernels/t64_kernels.h"
 #include "crash_recovery.h"
+#include "../common/t64_status.h"
 #include "sol5_video.h"
 #include "sd_probe_geometry.h"
 #include "x5v5_chain.h"
@@ -1020,6 +1021,7 @@ fail:
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("heldout_x5_v5", "");
     debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();
     w7_log("META,schema=heldout_x5_v5\n");
     w7_log("T64BENCH,W7_BUILD,id=%s\n", T64_ROM_BUILD_ID);

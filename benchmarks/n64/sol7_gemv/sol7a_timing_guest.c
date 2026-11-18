@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "sol7_layout.h"
 #include "sol7a_full_pack.h"
@@ -135,6 +136,7 @@ static bool run_shape(uint32_t ovl,unsigned si) {
 }
 int main(void) {
     t64_crash_recovery_install(); /* mandatory first executable statement */
+    t64_status_init("sol7a_timing_guest", "");
     debug_init_emulog();
     debug_init_usblog();
     sc64aux_init(NULL);

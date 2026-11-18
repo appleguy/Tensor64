@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "cases_gen.h"
+#include "../common/t64_status.h"
 
 #ifndef PROBE_BUILD_ID
 #define PROBE_BUILD_ID "unbuilt"
@@ -237,6 +238,7 @@ static void emit_rows(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rsp_opcode_probe", "");
     bool usb = debug_init_usblog();
     debug_init_emulog();
     VI_CONTROL = 0;

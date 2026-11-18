@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "cases_gen.h"
+#include "../common/t64_status.h"
 
 #ifndef PAIR_BUILD_ID
 #define PAIR_BUILD_ID "unbuilt"
@@ -178,6 +179,7 @@ static void emit_rows(void)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable statement; local no-timing-write implementation. */
+    t64_status_init("rsp_pairing_ident_probe", "");
     bool usb=debug_init_usblog();
     debug_init_emulog();
     VI_CONTROL=0; /* Disable scanout only; no VI refresh/sync or memory timing changes. */

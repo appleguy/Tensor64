@@ -3,10 +3,12 @@
 #include "sol5_swiglu_rsp.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("sol5_swiglu", "");
     debug_init_usblog();
     sc64aux_init(NULL);
     sol5_swiglu_rsp_init();

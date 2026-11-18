@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "cases_gen.h"
 
@@ -75,6 +76,7 @@ static void pi_read(uint32_t out[4])
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("numerics_bench_v1", "");
     bool usb=debug_init_usblog();
     bool emulator_log=debug_init_emulog();
     sc64aux_init(NULL);

@@ -10,6 +10,7 @@
 #include "hardware_telemetry.h"
 #include "sc64aux.h"
 #include "crash_recovery.h"
+#include "../common/t64_status.h"
 #include "sol5_video.h"
 #include "x5_ring_sched.h"
 #include "heldout_x5_expected.h"
@@ -580,6 +581,7 @@ fail:
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("heldout_x5_pingpong_v3", "");
     debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();
     t64_hwtelemetry_logf("META,schema=heldout_x5_pingpong_v3\n");
     t64_hwtelemetry_logf("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals\n");

@@ -96,6 +96,11 @@ def staged_source(source: Path) -> dict[str, str]:
     geo = (ROOT / N64 / "sd_probe_geometry.h").read_bytes()
     (source / N64).mkdir(parents=True, exist_ok=True); (source / N64 / "sd_probe_geometry.h").write_bytes(geo)
     hashes[N64 + "sd_probe_geometry.h"] = w7.sha256(geo)
+    (source / N64 / "common").mkdir(parents=True, exist_ok=True)
+    for cname in ("t64_status.c", "t64_status.h"):
+        cdata = (ROOT / N64 / "common" / cname).read_bytes()
+        (source / N64 / "common" / cname).write_bytes(cdata)
+        hashes[N64 + "common/" + cname] = w7.sha256(cdata)
     for name in ("hardware_telemetry.c", "hardware_telemetry.h", "sc64aux.c", "sc64aux.h", "crash_recovery.c", "crash_recovery.h"):
         live, staged = ROOT / N64 / name, source / N64 / name
         if not staged.exists() or staged.read_bytes() != live.read_bytes():

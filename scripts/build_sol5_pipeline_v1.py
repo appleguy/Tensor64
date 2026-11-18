@@ -166,10 +166,11 @@ def main():
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     original={p:git_bytes(ref,p) for p in PINNED};files=dict(original)
     # Match the working harness's shared crash/AUX hook in a source-bound copy.
-    recovery_names=['crash_recovery.c','crash_recovery.h','sc64aux.c','sc64aux.h']
+    recovery_names=['crash_recovery.c','crash_recovery.h','sc64aux.c','sc64aux.h','common/t64_status.c','common/t64_status.h']
     for name in recovery_names:files[N64+name]=(ROOT/N64/name).read_bytes()
-    mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
+    mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/main.o',1)
     mk+='\n$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+    mk+='\n$(BUILD_DIR)/t64_status.o: $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.c $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.h\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
     if '--wrap=debug_assert_func_f' not in mk:mk+='\nLDFLAGS += --wrap=debug_assert_func_f\n'
     files[CORE+'Makefile']=mk.encode()
     original_core=files[CORE+'e2e_core.c']

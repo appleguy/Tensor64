@@ -15,7 +15,7 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/probe_main.o \
+OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/probe_main.o \
 	$(BUILD_DIR)/sol5_swiglu_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu.o
 
 .PHONY: all generate-lut host-test native clean
@@ -57,5 +57,10 @@ $(BUILD_DIR)/sol5_swiglu_rsp.o: sol5_swiglu_rsp.c sol5_swiglu_rsp.h sol5_swiglu.
 
 clean:
 	rm -rf $(BUILD_DIR) sol5_swiglu_probe.z64 sol5_swiglu_probe.elf sol5_swiglu_probe.map
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 -include $(wildcard $(BUILD_DIR)/*.d)

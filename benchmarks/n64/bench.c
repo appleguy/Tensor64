@@ -65,6 +65,7 @@
 #include "sc64aux.h"
 #endif
 #include "crash_recovery.h"
+#include "common/t64_status.h"
 #if T64_MODEL_HARDWARE_TELEMETRY
 #include "hardware_telemetry.h"
 #undef debugf
@@ -3125,6 +3126,7 @@ static bool t64_choose_cost_primitive_mode(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("bench", "");
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
     /*
      * pi_calibration's independent DMA watchdog uses libdragon timers.

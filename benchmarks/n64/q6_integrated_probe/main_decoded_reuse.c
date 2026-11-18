@@ -4,6 +4,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "contract.h"
 #include <oracle_generated.h>
@@ -243,6 +244,7 @@ static bool run(unsigned slot,unsigned phase,unsigned rep,unsigned f,unsigned m,
 static uint32_t random32(uint32_t *s) { *s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return *s; }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("q6_decoded_reuse", "");
     debug_init_usblog();sc64aux_init(NULL);
     /* Explicit layout cap: never let RSPQ heap allocation reach the live stack. */
     __heap_top=(char *)0x80180000;

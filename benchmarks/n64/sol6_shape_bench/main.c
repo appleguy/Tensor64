@@ -8,6 +8,7 @@
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sol5_pipeline_v1/sol6_adapter.h"
 
 DEFINE_RSP_UCODE(rsp_gemv);
@@ -59,4 +60,6 @@ static void edge_case(void){unsigned rows=32,cols=1024;size_t cb=rows*cols/2,sb=
  "sol5",
 #endif
  ref[0],out[0],mismatch);}
-int main(void){t64_crash_recovery_install();debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();t64_hwtelemetry_logf("META,schema=sol6_shape_bench_v3\n");guarded=memalign(64,RAW_BYTES+2*GUARD);if(!guarded)goto done;memset(guarded,0xa5,RAW_BYTES+2*GUARD);data_cache_hit_writeback_invalidate(guarded,RAW_BYTES+2*GUARD);raw=(uint16_t*)(guarded+GUARD);rspq_init();overlay_id=rspq_overlay_register(&rsp_gemv);/* hold 3 s so the deployer debug listener attaches before the first T64SHAPE line (v6 lost 512x512+128x512 on USB) */wait_ms(3000);for(unsigned i=0;i<SHAPES;i++)run_shape(i);edge_case();{bool pass=all_exact&&all_guards&&guards();SHAPE_LOG("T64SHAPE,DONE,pass=%u\n",pass?1:0);}done:t64_hwtelemetry_flush(true);for(;;){sc64aux_poll();wait_ms(10);}return 0;}
+int main(void){t64_crash_recovery_install();
+t64_status_init("sol6_shape_bench", "");
+debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();t64_hwtelemetry_logf("META,schema=sol6_shape_bench_v3\n");guarded=memalign(64,RAW_BYTES+2*GUARD);if(!guarded)goto done;memset(guarded,0xa5,RAW_BYTES+2*GUARD);data_cache_hit_writeback_invalidate(guarded,RAW_BYTES+2*GUARD);raw=(uint16_t*)(guarded+GUARD);rspq_init();overlay_id=rspq_overlay_register(&rsp_gemv);/* hold 3 s so the deployer debug listener attaches before the first T64SHAPE line (v6 lost 512x512+128x512 on USB) */wait_ms(3000);for(unsigned i=0;i<SHAPES;i++)run_shape(i);edge_case();{bool pass=all_exact&&all_guards&&guards();SHAPE_LOG("T64SHAPE,DONE,pass=%u\n",pass?1:0);}done:t64_hwtelemetry_flush(true);for(;;){sc64aux_poll();wait_ms(10);}return 0;}

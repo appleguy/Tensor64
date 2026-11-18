@@ -13,7 +13,7 @@ include $(N64_INST)/include/n64.mk
 N64_ROM_TITLE = "T64 RSP Opcode Probe"
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 LDFLAGS += --wrap=debug_assert_func_f
-OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/recovery.o $(BUILD_DIR)/microcode.o
+OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/microcode.o
 
 .PHONY: all generate host-test clean FORCE
 all: t64_rsp_opcode_probe.z64
@@ -40,5 +40,10 @@ host-test:
 
 clean:
 	rm -rf $(BUILD_DIR) t64_rsp_opcode_probe.z64
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 -include $(wildcard $(BUILD_DIR)/*.d)

@@ -3,6 +3,7 @@
  * crash recovery stay on the existing probe path. */
 #define main t64_ras_original_readonly_main
 #include "main.c"
+#include "../common/t64_status.h"
 #undef main
 
 #ifndef T64_LADDER_KIND
@@ -660,6 +661,7 @@ static int run_ri_refresh_probe(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rdram_ras_probe", "");
 #if T64_LADDER_KIND == LADDER_PAK_SLOW
     return run_pak_slow_control();
 #elif T64_LADDER_KIND == LADDER_RI_REFRESH

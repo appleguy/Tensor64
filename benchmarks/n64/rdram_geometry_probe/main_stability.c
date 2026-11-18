@@ -1,6 +1,7 @@
 /* Read-only RDRAM state snapshots; the default matrix entry point stays intact. */
 #define main t64_rdram_geometry_matrix_main_unused
 #include "main.c"
+#include "../common/t64_status.h"
 #undef main
 
 #ifndef T64_RDGEO_SOURCE_COMMIT
@@ -136,6 +137,7 @@ static void __attribute__((noreturn)) run_state_stability(bool usb_log)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rdram_geometry_probe", "");
     bool usb = debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(3000);

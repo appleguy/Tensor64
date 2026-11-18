@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "cases_gen.h"
 
@@ -75,6 +76,7 @@ static void pi_read(uint32_t out[4])
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("cpu_pipeline_ident_probe", "");
     bool usb=debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(3000);

@@ -10,7 +10,7 @@ CFLAGS += -I$(BUILD_DIR) -DPROBE_BUILD_ID='"$(PROBE_BUILD_ID)"'
 include $(N64_INST)/include/n64.mk
 N64_ROM_TITLE = "T64 Numerics CPU"
 LDFLAGS += --wrap=debug_assert_func_f -Map=$(BUILD_DIR)/probe.map
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/measure.o $(BUILD_DIR)/kernels.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/measure.o $(BUILD_DIR)/kernels.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/sc64aux.o
 
 .PHONY: all
 all: numerics_cpu_probe.z64
@@ -35,3 +35,7 @@ $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/numerics_cpu_probe.elf: $(OBJS)
 numerics_cpu_probe.z64: $(BUILD_DIR)/numerics_cpu_probe.elf
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@

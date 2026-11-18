@@ -30,7 +30,7 @@ OBJS = $(BUILD_DIR)/kernel_bench_main.o \
        $(BUILD_DIR)/utils.o \
        $(BUILD_DIR)/hardware_telemetry.o \
        $(BUILD_DIR)/sc64aux.o \
-       $(BUILD_DIR)/crash_recovery.o \
+       $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o \
        $(BUILD_DIR)/rsp_scaled_i4.o \
        $(BUILD_DIR)/rsp_attention_kv.o
 
@@ -49,6 +49,11 @@ $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+
+$(BUILD_DIR)/t64_status.o: $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.c $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 

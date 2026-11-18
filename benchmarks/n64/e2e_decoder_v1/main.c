@@ -9,6 +9,7 @@
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 #if T64_GATE_PA
 #include <libcart/cart.h>
@@ -240,6 +241,7 @@ static bool log_stages(unsigned p, const char *scope, unsigned tokens, const uin
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("e2e_decoder_v1", "");
     debug_init_usblog();
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "../sc64aux.h"
 #include "q6_contract.h"
 #include "q6_mailbox_wire.h"
@@ -332,6 +333,7 @@ static void run_sequence(unsigned m, unsigned schedule, unsigned repeat)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("rsp_multipos_q6_trace", "");
     debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(Q6_TRACE_BOOT_LISTENER_WAIT_MS);

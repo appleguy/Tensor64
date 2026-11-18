@@ -443,7 +443,7 @@ endif
 ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
 endif
-OBJS += $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
 ifeq ($(MODEL_COST_PRIMITIVES),1)
@@ -777,4 +777,9 @@ clean:
 	rm -rf $(BUILD_DIR) $(ROM_TARGET).z64 tensor64_bench.z64 codesign_calibration.z64 tensor64_prompt_demo.z64
 
 .PHONY: all clean prompt_demo
+
+$(BUILD_DIR)/t64_status.o: common/t64_status.c common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 -include $(wildcard $(BUILD_DIR)/*.d)

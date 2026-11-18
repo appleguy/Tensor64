@@ -14,7 +14,7 @@ LDFLAGS += -e,t64_stack_entry
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
 OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i4.o \
-       $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+       $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o \
        $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_scaled_i4_prod.o
 
 .PHONY: all host-check candidate-check startup-check address-check
@@ -69,5 +69,10 @@ address-check: $(BUILD_DIR)/rsp_multipos_q6.o
 startup-check: $(BUILD_DIR)/rsp_multipos_q6_candidate.elf
 	@$(N64_GCCPREFIX_TRIPLET)readelf -h $< | grep -Eq 'Entry point address:[[:space:]]+0x80000400'
 	@$(N64_NM) -n $< | grep -Eq '^80000400 T t64_stack_entry$$'
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 -include $(wildcard $(BUILD_DIR)/*.d)

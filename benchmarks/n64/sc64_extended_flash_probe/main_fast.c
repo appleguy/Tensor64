@@ -4,6 +4,7 @@
 #include <malloc.h>
 #include <libdragon.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #define TPS 46875000u
 #define R32(a) (*(volatile uint32_t *)(a))
 #define DRAM R32(0xA4600000u)
@@ -40,6 +41,7 @@ static bool read_one(uint32_t base, uint32_t off, uint32_t n, unsigned pwd, unsi
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("sc64_flash_fast", "");
     if (!debug_init_usblog()) return 1;
     buf=memalign(64,MAX_BYTES); if (!buf) { debugf("FLASH_ERROR,alloc\n"); return 1; }
     const uint32_t sizes[]={4096,16384,65536,262144,1048576};

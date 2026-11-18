@@ -13,7 +13,7 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 all: cpu_whole_numerics_probe.z64
 	printf 'NZL' | dd of=$< bs=1 seek=59 conv=notrunc 2>/dev/null
 cpu_whole_numerics_probe.z64: $(BUILD_DIR)/cpu_whole_numerics_probe.elf
-$(BUILD_DIR)/cpu_whole_numerics_probe.elf: $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/norm_quant.o $(BUILD_DIR)/swiglu.o
+$(BUILD_DIR)/cpu_whole_numerics_probe.elf: $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/norm_quant.o $(BUILD_DIR)/swiglu.o
 $(BUILD_DIR)/main.o: main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -29,4 +29,9 @@ $(BUILD_DIR)/norm_quant.o: ../kernels/norm_quant.c
 $(BUILD_DIR)/swiglu.o: ../kernels/swiglu.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 -include $(wildcard $(BUILD_DIR)/*.d)

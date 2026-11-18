@@ -8,6 +8,7 @@
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -232,6 +233,7 @@ static void sweep_attention_gqa(void) {
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("kernel_bench", "");
     debug_init_usblog();
     sc64aux_init(NULL);
     t64_hwtelemetry_init();
