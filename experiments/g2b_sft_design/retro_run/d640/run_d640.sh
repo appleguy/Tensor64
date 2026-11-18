@@ -27,6 +27,7 @@ SEQ_LEN=${SEQ_LEN:-256}
 GRAD_ACCUM=${GRAD_ACCUM:-32}
 PERF_COALESCE=${PERF_COALESCE:-}
 PRINT_CONFIG=0
+BATCH_SIZE=16
 TRAIN_ARGS=()
 while (($#)); do
   case "$1" in
@@ -35,10 +36,13 @@ while (($#)); do
     --d640-grad-accum) GRAD_ACCUM=$2; shift 2 ;;
     --d640-perf-coalesce) PERF_COALESCE=$2; shift 2 ;;
     --d640-print-config) PRINT_CONFIG=1; shift ;;
+    --batch-size) BATCH_SIZE=${2:-}; TRAIN_ARGS+=("$1" "${2:-}"); shift $(($# > 1 ? 2 : 1)) ;;
+    --batch-size=*) BATCH_SIZE=${1#*=}; TRAIN_ARGS+=("$1"); shift ;;
     --) shift; TRAIN_ARGS+=("$@"); break ;;
     *) TRAIN_ARGS+=("$1"); shift ;;
   esac
 done
+[[ "$BATCH_SIZE" =~ ^[0-9]+$ ]] && ((BATCH_SIZE > 0)) || { echo "invalid --batch-size: $BATCH_SIZE" >&2; exit 2; }
 case "$TRAINER" in
   train_t64cs_d640.py|train_t64cs_d640_perf.py) ;;
   *) echo "unsupported D640 trainer: $TRAINER" >&2; exit 2 ;;
@@ -58,12 +62,12 @@ elif [ "$TRAINER" = train_t64cs_d640_perf.py ]; then
 fi
 if ((PRINT_CONFIG)); then
   ((GRAD_ACCUM % EFFECTIVE_COALESCE == 0)) || { echo "grad_accum must be divisible by perf_coalesce" >&2; exit 2; }
-  EFFECTIVE_BATCH=$((16 * EFFECTIVE_COALESCE))
+  EFFECTIVE_BATCH=$((BATCH_SIZE * EFFECTIVE_COALESCE))
   EFFECTIVE_ACCUM=$((GRAD_ACCUM / EFFECTIVE_COALESCE))
   TOKENS_PER_UPDATE=$((EFFECTIVE_BATCH * SEQ_LEN * EFFECTIVE_ACCUM))
   TOKENS_PER_FORWARD=$((EFFECTIVE_BATCH * SEQ_LEN))
   printf 'trainer=%s seq_len=%s batch_size=%s grad_accum=%s perf_coalesce=%s effective_batch=%s effective_grad_accum=%s tokens_per_forward=%s tokens_per_update=%s\n' \
-    "$TRAINER" "$SEQ_LEN" 16 "$GRAD_ACCUM" "${PERF_COALESCE:-$([ "$TRAINER" = train_t64cs_d640_perf.py ] && echo 2 || echo off)}" \
+    "$TRAINER" "$SEQ_LEN" "$BATCH_SIZE" "$GRAD_ACCUM" "${PERF_COALESCE:-$([ "$TRAINER" = train_t64cs_d640_perf.py ] && echo 2 || echo off)}" \
     "$EFFECTIVE_BATCH" "$EFFECTIVE_ACCUM" "$TOKENS_PER_FORWARD" "$TOKENS_PER_UPDATE"
   exit 0
 fi
@@ -74,7 +78,7 @@ train() {
   /home/tech/t64-venv/bin/python experiments/t64_quality/$TRAINER \
     --data-dir ${DATA:-$T/mix8k} --save-dir "$SAVE" \
     --tokenizer $FROZEN/tokenizer.json --arch-file "$ARCH" "${INIT_ARGS[@]}" \
-    --seed 1996 --steps ${STEPS:-50000} --batch-size 16 --seq-len "$SEQ_LEN" --grad-accum "$GRAD_ACCUM" "${PERF_ARGS[@]}" \
+    --seed 1996 --steps ${STEPS:-50000} --batch-size "$BATCH_SIZE" --seq-len "$SEQ_LEN" --grad-accum "$GRAD_ACCUM" "${PERF_ARGS[@]}" \
     --mix ${MIX:-fineweb=0.17,tinystories=0.53,instruct=0.30} --no-persona-eval --device cuda \
     --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 100 \
     --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 \
@@ -86,6 +90,10 @@ train() {
     --torch-profile-dir "$SAVE/profile" --torch-profile-step 20 --pause-file "$SAVE/PAUSE" "${TRAIN_ARGS[@]}"
 }
 step() { tail -1 "$SAVE/progress.jsonl" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["step"])' 2>/dev/null || echo 0; }
+# Tokens per optimizer update = batch x seq x grad-accum (coalescing leaves it unchanged). After a mid-run
+# seq-length switch set TOK_BASE_STEP/TOK_BASE_TOKENS (e.g. 43924 and $((43924*131072))) to the switch point.
+TOKENS_PER_UPDATE_LIVE=$((BATCH_SIZE * SEQ_LEN * GRAD_ACCUM))
+tokens_done() { echo $(( ${TOK_BASE_TOKENS:-0} + ($(step) - ${TOK_BASE_STEP:-0}) * TOKENS_PER_UPDATE_LIVE )); }
 label() { python3 -c 'import sys; t=int(sys.argv[1]); print(f"{t//10**9}B" if t % 10**9 == 0 else f"{t//10**6}M")' "$1"; }
 
 while :; do
@@ -94,8 +102,8 @@ while :; do
   rm -f "$SAVE/PAUSE" "$SAVE/PAUSED"
   WATCH=
   if [ "$REVIEW_EVERY" -gt 0 ]; then   # arm PAUSE once the next review milestone has been trained past
-    NEXT=$(( ($(step) * 131072 / REVIEW_EVERY + 1) * REVIEW_EVERY ))
-    ( until [ $(( $(step) * 131072 )) -ge $NEXT ]; do sleep 120; done; echo $NEXT > "$SAVE/REVIEW_AT"; touch "$SAVE/PAUSE" ) & WATCH=$!
+    NEXT=$(( ($(tokens_done) / REVIEW_EVERY + 1) * REVIEW_EVERY ))
+    ( until [ "$(tokens_done)" -ge $NEXT ]; do sleep 120; done; echo $NEXT > "$SAVE/REVIEW_AT"; touch "$SAVE/PAUSE" ) & WATCH=$!
   fi
   set +e; train "$@"; RC=$?; set -e
   [ -z "$WATCH" ] || kill $WATCH 2>/dev/null || :
