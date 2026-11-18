@@ -133,13 +133,55 @@ def lower(tensors: list[Entry], token: int):
             "prediction_ms": None, "sections": sections, "total": total, "events": events}
 
 
+def milestone_deltas(events):
+    """Counters between first-token boundaries, relative to embedding entry.
+
+    The payload/MAC columns describe both backends. Only the raw SD backend
+    has the listed raw sector/command/bounce work. No filesystem or setup I/O
+    (including directory reads) is included.
+    """
+    marks = (
+        ("embedding_read", "embedding", "read_slab"),
+        ("embedding_row", "embedding", "decode_and_scale_row"),
+        ("first_body_read", "layer00", "read_slab"),
+        ("first_body_gemv", "layer00", "scalar_w8_gemv"),
+        ("body_done", "layer23", "ffn_residual"),
+        ("first_head_crc", "head", "greedy_and_logits_crc"),
+    )
+    fields = ("payload_bytes", "sector_bytes", "commands", "bounce_copy_bytes", "macs")
+    cursor = 0
+    delta = Counter()
+    result = {}
+    last_head_crc = max((e["index"] for e in events if e["op"] == "greedy_and_logits_crc"), default=-1)
+    for expected_index, event in enumerate(events):
+        if event["index"] != expected_index or event["after"] != (expected_index - 1 if expected_index else None):
+            raise ValueError("expected sequential source events")
+        for field in fields:
+            delta[field] += event.get(field, 0)
+        if cursor < len(marks) and (event["phase"], event["op"]) == marks[cursor][1:]:
+            label = marks[cursor][0]
+            cursor += 1
+        elif cursor == len(marks) and event["index"] == last_head_crc:
+            label = "full_head_crc"
+        else:
+            continue
+        result[label] = dict(last_event=event["index"], **delta)
+        delta.clear()
+    if tuple(result) != tuple(m[0] for m in marks) + ("full_head_crc",) or delta:
+        raise ValueError("incomplete source-token milestones")
+    return result
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("bank", type=Path)
     ap.add_argument("--token", type=int, required=True)
     ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--milestones", action="store_true", help="include first-token counter deltas")
     a = ap.parse_args()
     result = lower(entries(a.bank.read_bytes()), a.token)
+    if a.milestones:
+        result["milestone_deltas"] = milestone_deltas(result["events"])
     if a.summary:
         del result["events"]
     print(json.dumps(result, indent=2, sort_keys=True))

@@ -2,6 +2,64 @@
   "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
   "embedding_token": 783,
   "evidence": "STATIC_SOURCE_AND_BANK; not measured service or an emulator run",
+  "milestone_deltas": {
+    "body_done": {
+      "bounce_copy_bytes": 1761280,
+      "commands": 10319,
+      "last_event": 601,
+      "macs": 73449472,
+      "payload_bytes": 82630656,
+      "sector_bytes": 82740736
+    },
+    "embedding_read": {
+      "bounce_copy_bytes": 8192,
+      "commands": 73,
+      "last_event": 0,
+      "macs": 0,
+      "payload_bytes": 589824,
+      "sector_bytes": 590336
+    },
+    "embedding_row": {
+      "bounce_copy_bytes": 0,
+      "commands": 0,
+      "last_event": 1,
+      "macs": 0,
+      "payload_bytes": 0,
+      "sector_bytes": 0
+    },
+    "first_body_gemv": {
+      "bounce_copy_bytes": 0,
+      "commands": 0,
+      "last_event": 4,
+      "macs": 868352,
+      "payload_bytes": 0,
+      "sector_bytes": 0
+    },
+    "first_body_read": {
+      "bounce_copy_bytes": 8192,
+      "commands": 121,
+      "last_event": 3,
+      "macs": 0,
+      "payload_bytes": 976896,
+      "sector_bytes": 977408
+    },
+    "first_head_crc": {
+      "bounce_copy_bytes": 8192,
+      "commands": 73,
+      "last_event": 605,
+      "macs": 524288,
+      "payload_bytes": 589824,
+      "sector_bytes": 590336
+    },
+    "full_head_crc": {
+      "bounce_copy_bytes": 253952,
+      "commands": 2263,
+      "last_event": 698,
+      "macs": 16252928,
+      "payload_bytes": 18284544,
+      "sector_bytes": 18300416
+    }
+  },
   "prediction_ms": null,
   "scope": "steady decode embedding to full head; excludes setup, prefill, display and retry",
   "sections": {

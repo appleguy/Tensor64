@@ -67,3 +67,29 @@ apply to it. The lowering does not price SD command waits from PI
 throughput or infer RSP/SP-DMA/PI occupancy from the CPU chronology.
 Use source event order and request counts to compare a later authorized
 capture, not to extrapolate a measured s/token today.
+
+### First-token checkpoints
+
+Add `--summary --milestones` for counters **since the prior checkpoint**,
+starting at entry to embedding (not at boot or SMOL_INIT). Indices are
+zero-based source events, not timestamp samples. Verified against the pinned
+bank for all 32 choices of embedding slab; the counters are invariant even
+though the embedding LBA changes.
+
+| Checkpoint (after operation) | Last event | Requested payload B | Raw-SD sector B | Raw-SD calls | Scalar MACs |
+|---|---:|---:|---:|---:|---:|
+| Embedding slab read | 0 | 589,824 | 590,336 | 73 | 0 |
+| Embedding row decode and scale | 1 | 0 | 0 | 0 | 0 |
+| First body slab read | 3 | 976,896 | 977,408 | 121 | 0 |
+| First body scalar GEMV | 4 | 0 | 0 | 0 | 868,352 |
+| Final layer residual | 601 | 82,630,656 | 82,740,736 | 10,319 | 73,449,472 |
+| First head slab's greedy + CRC scan | 605 | 589,824 | 590,336 | 73 | 524,288 |
+| Final head slab's greedy + CRC scan | 698 | 18,284,544 | 18,300,416 | 2,263 | 16,252,928 |
+
+For the Ares TestFS candidate use the first three non-SD columns (checkpoint,
+event, payload) and MAC counts. Payload is what the model requests, not DFS
+or PI traffic. The read/GEMV split is important even on TestFS: already
+1,566,720 requested bytes have completed before the first body GEMV can
+begin, and the first head checkpoint is not the emitted token or final CRC.
+These counters are a capture comparison reference only. Lane 957 remains
+held; no build or guest attempt is authorized by this note.
