@@ -56,3 +56,28 @@ teacher weights, actual template, scorer binary/flags, or a cross-tokenizer
 event map. Next: obtain those independent pins and admission for one small
 scorer probe, then verify the native capture and rank/tail independently.
 The decision stays **CE / no KD launch**.
+
+### Exact LFM3 GGUF chat input prepared — no forward pass
+
+A tokenization-only preflight independently rendered the hash-pinned local
+LFM3-1.7B Q5_K_M GGUF's embedded template on one authored neutral exchange and
+ran the vocabulary-only tokenizer. The intended rendered tape is **26 tokens**
+with exactly one template BOS. The old raw-document route (literal treatment
+of control spellings plus manual BOS) instead produces **46 tokens**. Never
+relabel a legacy row as chat-conditioned. The preflight hashes the whole
+GGUF, template, tokenizer CLI executable, rendered text, scorer input and
+exact i32le tape; the [receipt](../../../posttrain/lfm3_fullhead_input_receipt.json)
+also pins three positions and their actual next labels. This pins the exact
+GGUF specimen, not the upstream unquantized checkpoint or a student mapping.
+
+Use `--fullhead-rendered-chat` only with the bounded full-head options and
+fully rendered input; it parses special tokens, adds no second BOS, and still
+requires the independently derived tape hash. All bounded captures now reject
+overlength input rather than truncate. Legacy raw-document scoring is
+unchanged. Replay the tokenization preflight with
+`python -m experiments.g2b_sft_design.posttrain.preflight_lfm3_fullhead_input GGUF LLAMA_TOKENIZE`;
+optional `--out` writes a fresh private input directory. No forward pass,
+logits, evidence of transfer, or lease authorization. A future admitted
+scorer run must still independently bind the inference library and execution
+manifest, verify the full-head rows, and justify the shared cross-tokenizer
+events before any student comparison. CE stays incumbent.

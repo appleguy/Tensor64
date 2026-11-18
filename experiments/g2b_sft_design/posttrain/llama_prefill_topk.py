@@ -175,14 +175,14 @@ def load_lib(lib_path: str):
     return lib
 
 
-def tokenize(lib, vocab, text: str, max_len: int, bos_id: int, truncate=True):
+def tokenize(lib, vocab, text: str, max_len: int, bos_id: int, truncate=True, *, parse_special=False):
     b = text.encode("utf-8", errors="replace")
     buf = (ctypes.c_int32 * (max_len + 16))()
-    n = lib.llama_tokenize(vocab, b, len(b), buf, max_len + 16, False, False)
+    n = lib.llama_tokenize(vocab, b, len(b), buf, max_len + 16, False, parse_special)
     if n < 0:
         need = -n
         buf2 = (ctypes.c_int32 * (need + 16))()
-        n = lib.llama_tokenize(vocab, b, len(b), buf2, len(buf2), False, False)
+        n = lib.llama_tokenize(vocab, b, len(b), buf2, len(buf2), False, parse_special)
         arr = [buf2[i] for i in range(n)]
     else:
         arr = [buf[i] for i in range(n)]
@@ -218,7 +218,12 @@ def iter_docs(
     shard_index: int = 0,
     shard_count: int = 1,
     split_long_docs: bool = False,
+    *,
+    require_untruncated: bool = False,
+    rendered_chat: bool = False,
 ):
+    if rendered_chat and not require_untruncated:
+        raise ValueError("rendered-chat scoring is only supported by bounded untruncated capture")
     source = (
         nullcontext(sys.stdin)
         if str(docs) == "-"
@@ -236,8 +241,11 @@ def iter_docs(
             r = json.loads(line)
             doc_id = r.get("id", str(i))
             ids = tokenize(
-                lib, vocab, r["text"], max_len, bos_id, truncate=not split_long_docs
+                lib, vocab, r["text"], max_len, -1 if rendered_chat else bos_id,
+                truncate=not (split_long_docs or require_untruncated), parse_special=rendered_chat,
             )
+            if require_untruncated and not 2 <= len(ids) <= max_len:
+                raise ValueError("full-head capture document does not fit --max-len without truncation")
             if split_long_docs:
                 for part in split_doc_ids(doc_id, ids, max_len, bos_id):
                     if len(part[1]) >= 2:
@@ -661,8 +669,12 @@ def main():
     ap.add_argument("--fullhead-out", type=Path, help="optional private, bounded native-logit audit directory")
     ap.add_argument("--fullhead-pos", type=int, nargs="+", help="zero-based decoder input positions")
     ap.add_argument("--fullhead-source-sha", help="independent exact int32le token-stream SHA-256")
+    ap.add_argument("--fullhead-rendered-chat", action="store_true",
+                    help="capture only: parse specials in fully rendered chat; do not insert BOS")
     a = ap.parse_args()
     capture = None
+    if a.fullhead_rendered_chat and a.fullhead_out is None:
+        ap.error("--fullhead-rendered-chat requires bounded full-head capture")
     if any(x is not None for x in (a.fullhead_out, a.fullhead_pos, a.fullhead_source_sha)):
         if (a.fullhead_out is None or not a.fullhead_pos or a.fullhead_source_sha is None
                 or len(a.fullhead_source_sha) != 64
@@ -913,6 +925,8 @@ def main():
                     a.shard_index,
                     a.shard_count,
                     a.split_long_docs,
+                    require_untruncated=capture is not None,
+                    rendered_chat=a.fullhead_rendered_chat,
                 )
             )
             trace(f"tokenized {len(encoded)} documents")

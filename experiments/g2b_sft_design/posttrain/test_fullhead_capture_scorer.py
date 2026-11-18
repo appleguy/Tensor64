@@ -63,3 +63,27 @@ def test_capture_rejects_wrong_prefix_incomplete_and_nan(tmp_path):
     assert not (tmp_path / "missing").exists()
     with pytest.raises(ValueError, match="invalid native"):
         cap.tap(np.full((1, 4), np.nan, dtype=np.float32), [0], [1])
+
+
+def test_rendered_chat_uses_controls_without_extra_bos_or_truncation(tmp_path):
+    mod = scorer()
+    docs = tmp_path / "doc.jsonl"
+    docs.write_text(json.dumps({"id": "x", "text": "<|chat|>foo"}) + "\n")
+
+    class Vocab:
+        def llama_tokenize(self, vocab, data, n, buf, cap, add_special, parse_special):
+            assert not add_special and data[:n] == b"<|chat|>foo"
+            ids = [7, 9] if parse_special else [8, 10, 11]
+            buf[:len(ids)] = ids
+            return len(ids)
+
+    assert list(mod.iter_docs(docs, Vocab(), None, 2, 1, 0)) == [("x", [1, 8])]
+    assert list(mod.iter_docs(docs, Vocab(), None, 2, 1, 0,
+                              require_untruncated=True, rendered_chat=True)) == [("x", [7, 9])]
+    with pytest.raises(ValueError, match="does not fit"):
+        list(mod.iter_docs(docs, Vocab(), None, 1, 1, 0,
+                           require_untruncated=True, rendered_chat=True))
+    with pytest.raises(ValueError, match="does not fit"):
+        list(mod.iter_docs(docs, Vocab(), None, 3, 1, 0, require_untruncated=True))
+    with pytest.raises(ValueError, match="only supported"):
+        list(mod.iter_docs(docs, Vocab(), None, 3, 1, 0, rendered_chat=True))

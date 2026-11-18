@@ -1,0 +1,32 @@
+{
+  "bos": 124894,
+  "document": "lfm3-native-roles-smoke-v1",
+  "embedded_template_sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+  "gguf_sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+  "head_width": 128000,
+  "legacy_i32le_sha256": "cbb080bd6ddcc9504cf7eb64febb6774ac8183931c53fa72403be94f28885677",
+  "legacy_manual_bos_unparsed_tokens": 46,
+  "positions": [
+    {
+      "input_position": 0,
+      "next_label": 124899,
+      "prefix_i32le_sha256": "d60fda42eec12c1f8a601886c1f5aa3c4737adf738cdf81c565206c1641a9717"
+    },
+    {
+      "input_position": 13,
+      "next_label": 63514,
+      "prefix_i32le_sha256": "e54cb8e771c5e416b18304dd10fa7d5396a824c876f198431edce6b2904abd20"
+    },
+    {
+      "input_position": 24,
+      "next_label": 207,
+      "prefix_i32le_sha256": "d9699227a547c5c9c15ddba726f3c6203de371e6202e6d33f89738fe77204f84"
+    }
+  ],
+  "rendered_sha256": "d0f79f5ccabd094acfecae37612a4600ec5f7d971db91428f92dcac409470464",
+  "scope": "GGUF tokenization only; no inference, KD evidence or launch",
+  "scorer_input_sha256": "3360e0238fd69844f5d2b5c2ceef8b29f0120a959e40a4b0462cfc8b06f1d076",
+  "source_i32le_sha256": "4961a5518d5d25f602e47fa84db3ca01873c6fb578f1914cebedf041589aa0a3",
+  "tokenize_binary_sha256": "2f703c3df01b4353775bbb42c470b7bdd8f501e85df19e4670efea595623eff8",
+  "tokens": 26
+}
