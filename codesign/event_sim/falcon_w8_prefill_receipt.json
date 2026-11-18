@@ -1,0 +1,342 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "evidence": "STATIC_NOMINAL_REQUESTS; raw SD assumes aligned caller and no retry; TestFS payload only",
+  "prompt_rows": [
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 512
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2039808,
+        "commands": 12849,
+        "payload_bytes": 103071744,
+        "reads": 249,
+        "sector_bytes": 103199232
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 74317824,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 8192,
+        "commands": 73,
+        "payload_bytes": 589824,
+        "reads": 1,
+        "sector_bytes": 590336
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 0,
+      "prompt_tokens": 1
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 512
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2170880,
+        "commands": 14017,
+        "payload_bytes": 112508928,
+        "reads": 265,
+        "sector_bytes": 112644608
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 1263403008,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 139264,
+        "commands": 1241,
+        "payload_bytes": 10027008,
+        "reads": 17,
+        "sector_bytes": 10035712
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 0,
+      "prompt_tokens": 17
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 1024
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2039808,
+        "commands": 12849,
+        "payload_bytes": 103071744,
+        "reads": 249,
+        "sector_bytes": 103199232
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 74317824,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 8192,
+        "commands": 73,
+        "payload_bytes": 589824,
+        "reads": 1,
+        "sector_bytes": 590336
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 1,
+      "prompt_tokens": 1
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 1024
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2146304,
+        "commands": 13798,
+        "payload_bytes": 110739456,
+        "reads": 262,
+        "sector_bytes": 110873600
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 1040449536,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 114688,
+        "commands": 1022,
+        "payload_bytes": 8257536,
+        "reads": 14,
+        "sector_bytes": 8264704
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 1,
+      "prompt_tokens": 14
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 512
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2039808,
+        "commands": 12849,
+        "payload_bytes": 103071744,
+        "reads": 249,
+        "sector_bytes": 103199232
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 74317824,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 8192,
+        "commands": 73,
+        "payload_bytes": 589824,
+        "reads": 1,
+        "sector_bytes": 590336
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 2,
+      "prompt_tokens": 1
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 512
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2187264,
+        "commands": 14163,
+        "payload_bytes": 113688576,
+        "reads": 267,
+        "sector_bytes": 113825280
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 1412038656,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 155648,
+        "commands": 1387,
+        "payload_bytes": 11206656,
+        "reads": 19,
+        "sector_bytes": 11216384
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 2,
+      "prompt_tokens": 19
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 1024
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2039808,
+        "commands": 12849,
+        "payload_bytes": 103071744,
+        "reads": 249,
+        "sector_bytes": 103199232
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 74317824,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 8192,
+        "commands": 73,
+        "payload_bytes": 589824,
+        "reads": 1,
+        "sector_bytes": 590336
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 3,
+      "prompt_tokens": 1
+    },
+    {
+      "after_init_before_prompt": {
+        "bounce_copy_bytes": 308,
+        "commands": 1,
+        "payload_bytes": 308,
+        "reads": 1,
+        "sector_bytes": 1024
+      },
+      "prefill_before_token_piece": {
+        "bounce_copy_bytes": 2154496,
+        "commands": 13871,
+        "payload_bytes": 111329280,
+        "reads": 263,
+        "sector_bytes": 111463936
+      },
+      "prefill_body_and_head": {
+        "bounce_copy_bytes": 2031616,
+        "commands": 12776,
+        "payload_bytes": 102481920,
+        "reads": 248,
+        "sector_bytes": 102608896
+      },
+      "prefill_body_padded_macs": 1114767360,
+      "prefill_embedding": {
+        "bounce_copy_bytes": 122880,
+        "commands": 1095,
+        "payload_bytes": 8847360,
+        "reads": 15,
+        "sector_bytes": 8855040
+      },
+      "prefill_head_padded_macs": 16777216,
+      "prompt_index": 3,
+      "prompt_tokens": 15
+    }
+  ],
+  "source_commit": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "startup_before_smol_init": {
+    "bounce_copy_bytes": 16880,
+    "commands": 73,
+    "payload_bytes": 545776,
+    "reads": 7,
+    "sector_bytes": 548864
+  },
+  "token_piece_read_histogram": [
+    {
+      "commands": 1,
+      "ids": 608,
+      "payload_bytes": 8,
+      "sector_bytes": 512
+    },
+    {
+      "commands": 1,
+      "ids": 5,
+      "payload_bytes": 8,
+      "sector_bytes": 1024
+    },
+    {
+      "commands": 2,
+      "ids": 30879,
+      "payload_bytes": 24,
+      "sector_bytes": 1024
+    },
+    {
+      "commands": 2,
+      "ids": 1167,
+      "payload_bytes": 24,
+      "sector_bytes": 1536
+    },
+    {
+      "commands": 2,
+      "ids": 7,
+      "payload_bytes": 24,
+      "sector_bytes": 2048
+    },
+    {
+      "commands": 2,
+      "ids": 67,
+      "payload_bytes": 40,
+      "sector_bytes": 1024
+    },
+    {
+      "commands": 2,
+      "ids": 7,
+      "payload_bytes": 40,
+      "sector_bytes": 1536
+    },
+    {
+      "commands": 2,
+      "ids": 27,
+      "payload_bytes": 56,
+      "sector_bytes": 1024
+    },
+    {
+      "commands": 2,
+      "ids": 1,
+      "payload_bytes": 56,
+      "sector_bytes": 1536
+    }
+  ]
+}

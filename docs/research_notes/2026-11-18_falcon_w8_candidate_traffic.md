@@ -137,3 +137,39 @@ built or run.
 
 Replay with `python3 -m codesign.event_sim.falcon_w8_row_staging BANK`;
 see the [checked aggregate](../../codesign/event_sim/falcon_w8_row_staging_receipt.json).
+
+## Startup, full-prompt prefill and first output
+
+The pinned bank and held source imply **seven successful bank reads before
+`SMOL_INIT`** (header, directory, FP32 params and four prompt records):
+545,776 requested bytes, or 548,864 nominal raw-sector bytes over 73
+commands. For the selected prompt index 1, the only additional bank read
+between that marker and `SMOL_PROMPT` is a **308-byte prompt record**; its
+raw-SD equivalent crosses a sector boundary (1,024 bytes, one command).
+That boundary is narrow enough to distinguish a future marker loss from
+a failure during first embedding/body GEMV. It does not diagnose the
+earlier Ares exit or establish that USB carried every marker.
+
+| Prompt | Positions | Prefill bank payload B | Nominal SD bytes / commands | Padded body MACs |
+|---|---:|---:|---:|---:|
+| Held cap 1 (any of four) | 1 | 103,071,744 | 103,199,232 / 12,849 | 74,317,824 |
+| Index 0, full | 17 | 112,508,928 | 112,644,608 / 14,017 | 1,263,403,008 |
+| Index 1, full | 14 | 110,739,456 | 110,873,600 / 13,798 | 1,040,449,536 |
+| Index 2, full | 19 | 113,688,576 | 113,825,280 / 14,163 | 1,412,038,656 |
+| Index 3, full | 15 | 111,329,280 | 111,463,936 / 13,871 | 1,114,767,360 |
+
+Prefill reads one whole embedding slab per prompt ID (even repeated IDs),
+streams each body slab once for the whole batch, and scores the final
+position through the full tied head (16,777,216 additional padded MACs in
+every row). Do not multiply steady-state read traffic by prompt length to
+guess first-token cost; index 1 full prefill uses 7.4% more SD bytes but
+11.6x the padded matrix MACs, including head, versus cap 1.
+
+The table stops before decoded token-piece lookup. That lookup requests
+8 bytes for the offset pair and, only for a nonempty displayed piece,
+an additional 16/32/48 bytes rounded up as the source requires. The
+aggregate histogram over all 32,768 IDs shows 1–2 commands, requesting
+512–2,048 nominal raw-sector bytes per output piece. No winner is assumed.
+TestFS numbers are bank API requests only, not actual DFS/PI traffic.
+See `codesign/event_sim/falcon_w8_prefill_receipt.json`; no ROM build,
+new Ares diagnosis, test launch, or hardware timing estimate.
