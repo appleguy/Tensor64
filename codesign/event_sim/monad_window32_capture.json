@@ -1,0 +1,51 @@
+{
+  "decode_argmax_and_run_overheads": "UNMEASURED",
+  "decode_final_session_counters_match": true,
+  "decode_per_token_source_read_plan": {
+    "calls": 1922,
+    "sector_bytes": 113312768
+  },
+  "decode_segment_rows": [
+    19,
+    45,
+    45,
+    19
+  ],
+  "emitted_token_body_wall_excluding_argmax": {
+    "max_s": 64.987989,
+    "median_s": 59.55099,
+    "min_s": 59.382938
+  },
+  "historical_source_commit": "2fac07a8a1e6c6ffc628868efb5c2821f639ec2d",
+  "oracle_hidden_crcs_match": 0,
+  "oracle_ids_match": 128,
+  "prefill_aggregate_sd_callback_MB_per_s": 3.699105,
+  "prefill_body_wall": {
+    "max_s": 64.275079,
+    "median_s": 59.123554,
+    "min_s": 58.793216
+  },
+  "prefill_outside_sd_callback_including_copies_and_cache": {
+    "max_s": 30.385824,
+    "median_s": 30.019499,
+    "min_s": 29.642056
+  },
+  "prefill_per_position_source_read_plan": {
+    "calls": 1858,
+    "sector_bytes": 109118464
+  },
+  "prefill_sd_callback": {
+    "max_s": 34.227316,
+    "median_s": 29.131074,
+    "min_s": 28.945657
+  },
+  "prefill_u32_wraps": 8,
+  "scope": "MEASURED-PHYS FP32 W32 BODY ONLY; not whole-token timing or INT4 Tick validation",
+  "witness_sha256": {
+    "monad57m/fp32_host_w32_expected.txt": "05f116d9d840d9c378730753ac2148daeacd0d11707bd2e6aa7ce8786c802a24",
+    "monad_fp32_rom/console_result/camp1_guest1.log": "49b35dc954ae22508823bf144b1128be39febff6e5477b76452a548ede48d47b",
+    "monad_fp32_rom/console_result/guest1.log": "decbd9351ebdda78a309be60d73b40eb2a820744b019dedfc2c0114e9796fc4a",
+    "monad_fp32_rom/console_result/guest2.log": "bf8535e2a3e6986cfb04d11e63e532a9800d20000978a61bb936225e11dedb37",
+    "monad_fp32_rom/console_result/guest3.log": "26a33850dd7622caa7fd6484443d5cdbfce62f50f04eef04a0cb6ffafb66f132"
+  }
+}

@@ -88,7 +88,7 @@ Evidence labels are kept separate: MEASURED-PHYS calibrates constants, FLOOR is 
 - Source Falcon attn_ticks encloses both fine Mamba and fine attention; subtract both exactly once when forming attention_other.
 - MLP/norm/other is an aggregate Falcon residual scaled by layers×hidden×intermediate. The head counter is elapsed time, with an unknown share of PI wait, not an isolated head service measurement.
 - RSP and SP DMA mixed spans do not provide standalone engine occupancy. Optional format overlays can include work already in the legacy counters; use separate kernel prices for replacement experiments.
-- Monad Llama attention, BF16 KV, INT4 weights and unit-cost transfer are extrapolations; window-32 FP32 hardware output is not a matched INT4 validation.
+- Monad Llama attention, BF16 KV, INT4 weights and unit-cost transfer are extrapolations; the [window-32 FP32 physical audit](MONAD_WINDOW32_CAPTURE.md) measures body only and is not a matched INT4 validation.
 - Input embedding lookup is not priced. KV cache bytes are explicit; KV read time is priced through the Falcon reduce-counter slope.
 - Residency assumes 6,000,000 streamed weight bytes remain resident; output shortlist is model-changing; fusion receives 0 ms without a physical fused measurement.
 - Context slope is fit only to Falcon positions 15 and 34 and extrapolated to 64/256.
