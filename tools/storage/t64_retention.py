@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
+import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -30,6 +34,10 @@ TEXT_EXTS = {
 BUILD_DONE_MARKERS = {"DONE", ".done", "BUILD_COMPLETE", "SHA256SUMS", "receipt.json", "MANIFEST.json"}
 INTERMEDIATE_EXTS = {".tmp", ".part", ".o", ".obj", ".pyc"}
 INTERMEDIATE_DIR_NAMES = {"tmp", "intermediates", "staging", "obj"}
+SECOND_COPY_SOURCE = Path("/srv/wNVM/datasets/tensor64")
+SECOND_COPY_DESTINATION = Path("/Volumes/Vault/Tensor64")
+SECOND_COPY_HOST = "WRX80"
+SUBPROCESS_TIMEOUT = 24 * 60 * 60
 
 
 @dataclass
@@ -42,6 +50,33 @@ class RetentionReport:
     skipped_active: int = 0
     exceptions: list[str] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SecondCopyReport:
+    copied_files: int = 0
+    copied_bytes: int = 0
+    verified_checkpoints: int = 0
+    exceptions: list[str] = field(default_factory=list)
+
+
+REMOTE_HASH_SCRIPT = """\
+import hashlib, json, os, sys
+root = sys.argv[1]
+paths = json.load(sys.stdin)
+hashes, errors = {}, {}
+for rel in paths:
+    path = os.path.join(root, *rel.split('/'))
+    try:
+        digest = hashlib.sha256()
+        with open(path, 'rb') as stream:
+            for block in iter(lambda: stream.read(8 * 1024 * 1024), b''):
+                digest.update(block)
+        hashes[rel] = digest.hexdigest()
+    except OSError as exc:
+        errors[rel] = str(exc)
+print(json.dumps({'hashes': hashes, 'errors': errors}, sort_keys=True))
+"""
 
 
 def is_checkpoint(path: Path) -> bool:
@@ -206,7 +241,26 @@ def process_root(
     return report
 
 
-def send_peer_mail(report: RetentionReport, peer_mail_bin: str) -> None:
+def send_peer_mail(
+    report: RetentionReport | SecondCopyReport,
+    peer_mail_bin: str,
+    *,
+    label: str = "t64-retention",
+) -> None:
+    if isinstance(report, SecondCopyReport):
+        if not report.exceptions:
+            return
+        msg = f"{label}: exceptions={len(report.exceptions)}"
+        msg += " | errs=" + "; ".join(report.exceptions[:5])
+        if Path(peer_mail_bin).exists():
+            subprocess.run(
+                [peer_mail_bin, "send", "--fyi", "--role", "tensor64-lead", "--sender", "t64-retention"],
+                input=msg + "\n",
+                text=True,
+                check=False,
+                timeout=60,
+            )
+        return
     if report.deleted_bytes == 0 and report.quarantined_bytes == 0 and not report.exceptions:
         return
     parts = [
@@ -223,7 +277,147 @@ def send_peer_mail(report: RetentionReport, peer_mail_bin: str) -> None:
             input=msg + "\n",
             text=True,
             check=False,
+            timeout=60,
         )
+
+
+def _rsync_filters(exclude_names: set[str]) -> list[str]:
+    filters = ["--exclude=.quarantine/"]
+    for name in sorted(exclude_names):
+        filters.append(f"--exclude={name}/")
+    filters.append("--include=*/")
+    filters.extend(("--include=[fF][iI][nN][aA][lL].[pP][tT]", "--include=[bB][eE][sS][tT]*"))
+    for extension in sorted(TEXT_EXTS):
+        pattern = "".join(f"[{char.lower()}{char.upper()}]" if char.isalpha() else char for char in extension)
+        filters.append(f"--include=*{pattern}")
+    filters.append("--exclude=*")
+    return filters
+
+
+def _safe_relative_path(value: str) -> Path | None:
+    relative = Path(value.removeprefix("./"))
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        return None
+    return relative
+
+
+def _parse_rsync_output(output: str) -> tuple[list[Path], int, int]:
+    transferred: list[Path] = []
+    for line in output.splitlines():
+        fields = line.split(maxsplit=1)
+        if not fields or not fields[0].startswith(">f") or len(fields) != 2:
+            continue
+        relative = _safe_relative_path(fields[1])
+        if relative is not None:
+            transferred.append(relative)
+    files_match = re.search(r"Number of regular files transferred: ([\d,]+)", output)
+    bytes_match = re.search(r"Total transferred file size: ([\d,]+) bytes", output)
+    files = int(files_match.group(1).replace(",", "")) if files_match else len(transferred)
+    size = int(bytes_match.group(1).replace(",", "")) if bytes_match else 0
+    return transferred, files, size
+
+
+def _local_hashes(root: Path, paths: list[Path]) -> tuple[dict[str, str], list[str]]:
+    hashes: dict[str, str] = {}
+    errors: list[str] = []
+    for relative in paths:
+        name = relative.as_posix()
+        try:
+            digest = hashlib.sha256()
+            with (root / relative).open("rb") as stream:
+                for block in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+                    digest.update(block)
+            hashes[name] = digest.hexdigest()
+        except OSError as exc:
+            errors.append(f"missing/unreadable {name}: {exc}")
+    return hashes, errors
+
+
+def _remote_hashes(host: str, root: Path, paths: list[Path]) -> tuple[dict[str, str], list[str]]:
+    command = "python3 -c " + shlex.quote(REMOTE_HASH_SCRIPT) + " " + shlex.quote(str(root))
+    try:
+        result = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host, command],
+            input=json.dumps([path.as_posix() for path in paths]),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=SUBPROCESS_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {}, [f"ssh checkpoint verification failed: {exc}"]
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()[-1000:]
+        return {}, [f"ssh checkpoint verification failed (rc={result.returncode}): {detail}"]
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        return {}, [f"ssh checkpoint verification returned invalid JSON: {exc}"]
+    errors = [f"source checkpoint {path}: {error}" for path, error in payload.get("errors", {}).items()]
+    return payload.get("hashes", {}), errors
+
+
+def second_copy(
+    source_root: Path,
+    destination_root: Path,
+    *,
+    dry_run: bool = False,
+    exclude_names: set[str] | None = None,
+    source_host: str | None = SECOND_COPY_HOST,
+) -> SecondCopyReport:
+    report = SecondCopyReport()
+    excludes = exclude_names or set()
+    destination_root.mkdir(parents=True, exist_ok=True)
+    source = f"{source_host}:{source_root.as_posix().rstrip('/')}/" if source_host else f"{source_root}/"
+    destination = f"{destination_root}/"
+    command = [
+        "rsync", "-a", "--prune-empty-dirs", "--itemize-changes",
+        "--out-format=%i %n", "--stats", "--timeout=1800",
+        *_rsync_filters(excludes),
+    ]
+    if dry_run:
+        command.append("--dry-run")
+    command.extend((source, destination))
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=SUBPROCESS_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        report.exceptions.append(f"rsync failed: {exc}")
+        return report
+    transferred, report.copied_files, report.copied_bytes = _parse_rsync_output(result.stdout)
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()[-1000:]
+        report.exceptions.append(f"rsync failed (rc={result.returncode}): {detail}")
+        return report
+    if dry_run:
+        return report
+
+    checkpoints = [path for path in transferred if is_protected_checkpoint(path.name)]
+    if not checkpoints:
+        return report
+    destination_hashes, local_errors = _local_hashes(destination_root, checkpoints)
+    report.exceptions.extend(f"destination {error}" for error in local_errors)
+    if source_host:
+        source_hashes, source_errors = _remote_hashes(source_host, source_root, checkpoints)
+    else:
+        source_hashes, source_errors = _local_hashes(source_root, checkpoints)
+    report.exceptions.extend(source_errors)
+    for path in checkpoints:
+        name = path.as_posix()
+        source_hash = source_hashes.get(name)
+        destination_hash = destination_hashes.get(name)
+        if source_hash is None or destination_hash is None:
+            continue
+        if source_hash != destination_hash:
+            report.exceptions.append(f"SHA-256 mismatch {name}: source={source_hash} destination={destination_hash}")
+        else:
+            report.verified_checkpoints += 1
+    return report
 
 
 def default_peer_mail() -> str:
@@ -248,10 +442,41 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--notify", action="store_true")
     ap.add_argument("--peer-mail", default=default_peer_mail())
+    ap.add_argument("--second-copy", action="store_true", help="copy run finals and text to Mac Vault")
+    ap.add_argument("--source-host", default=SECOND_COPY_HOST)
+    ap.add_argument("--source-root", type=Path, default=SECOND_COPY_SOURCE)
+    ap.add_argument("--destination", type=Path, default=SECOND_COPY_DESTINATION)
     args = ap.parse_args(argv)
 
-    report = RetentionReport()
     excludes = set(args.exclude)
+    if args.second_copy:
+        if (
+            sys.platform == "darwin"
+            and args.destination == SECOND_COPY_DESTINATION
+            and not os.path.ismount("/Volumes/Vault")
+        ):
+            report = SecondCopyReport(exceptions=["/Volumes/Vault is not mounted"])
+        else:
+            report = second_copy(
+                args.source_root,
+                args.destination,
+                dry_run=args.dry_run,
+                exclude_names=excludes,
+                source_host=args.source_host or None,
+            )
+        print(
+            f"second-copy dry_run={args.dry_run} copied={report.copied_files} "
+            f"({report.copied_bytes} B) verified_checkpoints={report.verified_checkpoints} "
+            f"exceptions={len(report.exceptions)}"
+        )
+        if report.exceptions:
+            for error in report.exceptions:
+                print(f"EXCEPTION {error}", file=sys.stderr)
+        if args.notify and not args.dry_run:
+            send_peer_mail(report, args.peer_mail, label="t64-second-copy")
+        return 1 if report.exceptions else 0
+
+    report = RetentionReport()
     for root in args.roots:
         process_root(
             root,

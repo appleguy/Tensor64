@@ -19,6 +19,51 @@ def _touch(path: Path, content: bytes = b"x", mtime: float | None = None) -> Pat
 
 
 class TestT64Retention(unittest.TestCase):
+    def test_second_copy_local_dry_run_and_sha256(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "source"
+            destination = root / "vault"
+            _touch(source / "run_a" / "final.pt", b"final-checkpoint")
+            _touch(source / "run_a" / "best-model.safetensors", b"best-checkpoint")
+            _touch(source / "run_a" / "metrics.jsonl", b'{"loss":1}\n')
+            _touch(source / "run_a" / "Best-older.PT", b"case-insensitive-best")
+            _touch(source / "run_a" / "trace.LOG", b"case-insensitive-text")
+            _touch(source / "models" / "excluded" / "final.pt", b"excluded")
+            _touch(source / ".quarantine" / "old" / "run" / "final.pt", b"quarantined")
+            _touch(source / "t64-kd-ce" / "manifest.json", b"excluded")
+            _touch(source / "run_a" / "models" / "excluded.json", b"excluded")
+            _touch(source / "run_a" / ".quarantine" / "final.pt", b"quarantined")
+            _touch(source / "run_a" / "t64-kd-ce" / "manifest.json", b"excluded")
+
+            excludes = {"models", "t64-kd-ce"}
+            dry = tr.second_copy(source, destination, dry_run=True, exclude_names=excludes, source_host=None)
+            self.assertFalse((destination / "run_a" / "final.pt").exists())
+            self.assertFalse(dry.exceptions)
+            copied = tr.second_copy(source, destination, exclude_names=excludes, source_host=None)
+
+            self.assertEqual(copied.copied_files, 5)
+            self.assertEqual(
+                copied.copied_bytes,
+                len(b"final-checkpoint")
+                + len(b"best-checkpoint")
+                + len(b'{"loss":1}\n')
+                + len(b"case-insensitive-best")
+                + len(b"case-insensitive-text"),
+            )
+            self.assertEqual(copied.verified_checkpoints, 3)
+            self.assertFalse(copied.exceptions)
+            self.assertTrue((destination / "run_a" / "metrics.jsonl").exists())
+            self.assertTrue((destination / "run_a" / "Best-older.PT").exists())
+            self.assertTrue((destination / "run_a" / "trace.LOG").exists())
+            self.assertTrue((source / "run_a" / "final.pt").exists())
+            self.assertFalse((destination / "models").exists())
+            self.assertFalse((destination / ".quarantine").exists())
+            self.assertFalse((destination / "t64-kd-ce").exists())
+            self.assertFalse((destination / "run_a" / "models").exists())
+            self.assertFalse((destination / "run_a" / ".quarantine").exists())
+            self.assertFalse((destination / "run_a" / "t64-kd-ce").exists())
+
     def test_checkpoint_retention_and_quarantine_expiry(self):
         now = 1_800_000_000.0
         old = now - 4 * 86400.0
@@ -115,6 +160,22 @@ class TestT64Retention(unittest.TestCase):
             )
             self.assertIn("freed=2 (1234 B)", kwargs["input"])
             self.assertTrue(kwargs["text"])
+
+    def test_second_copy_notify_is_exception_only(self):
+        with tempfile.NamedTemporaryFile() as tf:
+            with mock.patch("t64_retention.subprocess.run") as run_mock:
+                tr.send_peer_mail(tr.SecondCopyReport(), tf.name, label="t64-second-copy")
+                run_mock.assert_not_called()
+                report = tr.SecondCopyReport(exceptions=["SHA-256 mismatch run/final.pt"])
+                tr.send_peer_mail(report, tf.name, label="t64-second-copy")
+            run_mock.assert_called_once()
+            args, kwargs = run_mock.call_args
+            self.assertEqual(
+                args[0],
+                [tf.name, "send", "--fyi", "--role", "tensor64-lead", "--sender", "t64-retention"],
+            )
+            self.assertIn("t64-second-copy: exceptions=1", kwargs["input"])
+            self.assertIn("SHA-256 mismatch run/final.pt", kwargs["input"])
 
 
 if __name__ == "__main__":
