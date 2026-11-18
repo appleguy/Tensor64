@@ -184,3 +184,29 @@ Use the full inventory from `inventory_story_editions` (includes per-XHTML
 and extracted-text hashes), not the summarized checked-in listing. The
 [aggregate receipt](story_instruction_supply_20261118.json) contains no
 training or evaluation text.
+
+### Increase compact story supply before relaxing the match
+
+Adding the three already-pinned Bierce, Ade and Potter editions increases
+the first-paragraph match from zero to **62**. Allowing other intact
+paragraph boundaries (8–256 opening tokens), without truncating prose,
+repeating works, or reusing controls, adds **one** more. The six-edition
+multi-boundary inventory contains 183 eligible works, but its maximum
+geometry match is **63: 62 Bierce fables and one Ade story**. One maximal
+assignment has 8,943 label positions including 63 final EOS positions;
+its unshuffled tape has 25 packed windows, only six complete
+four-window batches before any real validation split and exposure drops.
+Those counts are feasibility, not a ready training budget.
+
+This changes the remedy: picking later paragraphs hardly helps.
+The problem is a lack of diverse compact sources with joint support,
+not a reason to overwrite the incumbent, oversample one author, or
+relax both shape and exposure invisibly. Keep the first-paragraph rule
+as the simpler starting point; require a source-balance receipt after
+rights/quality review and before comparing position-distribution controls.
+No content rights or holdout clearance is inferred from the Git pins.
+
+Replay the [aggregate receipt](story_boundary_supply_20261118.json) using
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_boundary_supply RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT`.
+Roots contain the pinned Git objects and full inventories
+(`inventory.json` and `supplement.json` respectively).
