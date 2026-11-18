@@ -18,7 +18,7 @@ typedef struct {
 static uint32_t be32(const uint8_t *p) {
     return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
 }
-static uint64_t align64(uint64_t a) { return (a+63)&~UINT64_C(63); }
+static uint64_t mixed_align64(uint64_t a) { return (a+63)&~UINT64_C(63); }
 
 int t64_d640_mixed_group(const uint8_t *blob, size_t bytes, mixed_layer *out) {
     if (!blob || !out || bytes<64 || bytes>UINT32_MAX ||
@@ -37,7 +37,7 @@ int t64_d640_mixed_group(const uint8_t *blob, size_t bytes, mixed_layer *out) {
             unsigned bits=(mask&(1u<<m)) ? 3 : 4;
             unsigned cells=rows[m]*cols[m];
             unsigned codes=cells*bits/8, scales=cells/512*2;
-            uint64_t scale=align64(next+codes), end=align64(scale+scales);
+            uint64_t scale=mixed_align64(next+codes), end=mixed_align64(scale+scales);
             if (end>exp || (bits==3 && scale!=next+codes)) return 0;
             parsed[l].matrix[m]=(mixed_matrix){bits,rows[m],cols[m],(uint32_t)next,codes,
                                                (uint32_t)scale,scales};
