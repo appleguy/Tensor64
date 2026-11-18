@@ -18,3 +18,30 @@ Continuity: 0 improved pairs and 2 regressed; causal progression: 0 improved and
 Next useful experiment: from the same unchanged CE checkpoint, compare equal **non-padding token budgets** of a deduplicated, clean short-story mixture versus the current recipe with matching packing, length, learning rate, optimizer, sampler and seeds. Define held-out continuity/causality/ending and EOS metrics before training, include an untouched test panel from different story sources, audit duplicates between splits, and include a base-heldout retention check rather than promoting based on in-domain loss or length. Do not repeat this exact diagnostic or use these openings for model selection and then report them as a blind test.
 
 Private audit pins: receipt SHA-256 `9bf63f69c8603cabd67b7d612674b15cd70f3f4d595a3bee9847dd6c2facf12e`; sealed ratings SHA-256 `84c7d483fc19f345f1d1575d28d69af71b0ef396f8beb71f9f8a2045da2b244c`.
+
+### Preparing the next comparison (t-train.48)
+
+`audit_story_training_budget.py` uses the pinned trainer's actual raw-text
+tokenizer/loader, packer and seeded batch order on CPU. It counts labels
+after masking, non-padding positions and full updates **actually
+scheduled**, not documents, nominal tokens or padded positions. For a
+pair, it fails unless these totals match for every seed; it reports the
+within-update label count range too. Both arms must use the same
+raw-text objective: comparing raw stories against chat-framed instruction
+targets would change the objective as well as the data. The sizing
+contract is the original D640 left history of 2, context 512 and batch 4;
+do not reuse this report for a different geometry or optimizer policy.
+The trainer starts a new AdamW in this mode, so both arms must apply that
+same reset from the unchanged CE weights.
+
+Historical Job31 replay, using its original hashed trainer, records and
+tokenizer on WRX CPU: 2,048 records → 1,032 packed windows → 258
+updates, 525,904 supervised labels and 527,952 non-padding positions.
+The per-update counts and batch order hash
+`9c2ae13d58de0ac49cd9fab689d8dbd22dd9af35c29b8fbddb6f238d1d7f0c99`
+match the archived execution batch records, not merely the final
+aggregate. This is a calibration of the counting procedure, not a
+qualification of Job31 as the control. Actual current-data and clean
+manifests, rights, a fresh frozen blinded panel, retention and the
+independent overlap check are still required. This tool never authorizes
+launch, promotion or GPU reclaim.
