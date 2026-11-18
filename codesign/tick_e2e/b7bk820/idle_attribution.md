@@ -29,3 +29,39 @@ Fixed ops again identical: router 16.99, engram 6.08, SD start 7.38, status 13.4
 Per-window unpriced CPU pos190 vs pos127 (KV+63): L1/L3/L5/L7 35.0/35.4/35.3/35.3 vs 30.9.. (+4.1..4.5), L2 36.3 vs 32.2, L9 34.4 vs 30.3 (+4.0); L0 56.1 vs 52.1 (+4.0): ~+0.065 ms per KV per layer window (uniform across odd and even), tail_cmds 0.23.
 Held-out replay: lower/upper at KV318 give modeled 859.07/865.34 ms vs plain idx63 783.89 ms = -9.6%/-10.4% (residual -75.2/-81.5 ms). Modeled idle 316.94/320.79 is identical to KV255: the replay saturates at KV255 and does not extend to KV318, so this is a replay-range failure, not a CPU-term failure. The traced-token busy time is flat-to-rising with KV (+4 ms/window over +63) while the physical plain token (783.9) is below pos127's 810.2 (idx0 includes the 33.5 ms one-time PI switch). No refit, no replay edit.
 Note: the replay KV axis labels (135.5/191.5/247.5 = 16-token bin means centred idx 7.5/63.5/119.5 +128; 255 = idx0) put idx63 (pos190) at KV191.5 on that axis, where the existing replay residual is -1.89%/-2.16% (r10_residuals.md); the lead's KV~318 label is pos+128 on a different axis. Both reported.
+
+## Pass 3: correct the position axis before scoring (no refit)
+
+The previous KV318 residual is invalid. The sustained guest records
+`index = pos - 127`; the input at zero-based runtime position `pos`
+attends over `pos + 1` keys. The capture's terminal reports 128 output
+rows, a 128-token prompt and a final KV count of 255. The physical
+range is **128..255**, and **pos190 = decode index 63 = KV191**.
+Neither “pos+128” nor the bin center 191.5 is the exact row's KV count.
+Runtime pos127 is decode index 0 / KV128 (first PI-fast switch); decode
+index 127 is runtime pos254 / KV255. They are not interchangeable.
+
+`replay_aligned_pair.py` binds the retained plain/trace/trace/plain
+result and input receipts. Both ROM identities are paired, all share
+the real-data bank/model/oracle pins and all four 128-row ID/CRC tapes
+agree. The position-190 plain target is **783.887851 ms**; the two
+trace arms average **787.988427 ms** (+0.523%). Holding existing r10
+prices and the PI-overlap assumption fixed, exact KV191 gives:
+
+| Existing profile | Replay ms | Physical minus modeled | Relative |
+|---|---:|---:|---:|
+| lower | 791.701931 | −7.814080 ms | −0.997% |
+| upper | 793.789184 | −9.901333 ms | −1.263% |
+
+Both pass ±2% against this one exact row. The prior upper-profile
+**bin-mean** misses still stand; a single aligned point is not a
+whole-token certification or a reason to fit the CPU-idle difference.
+The physical in-situ affine replay now rejects counts outside
+128..255 and labels scaled costs as derived, not as direct measurements.
+Remaining evidence: separate CPU work from wait using aligned brackets
+at the failing upper-profile bins in the same PI regime. No new
+physical work was performed for this analysis.
+
+Replay from the Tensor64 checkout:
+`python -m codesign.tick_e2e.b7bk820.replay_aligned_pair /Volumes/NVM/Tensor64-Private/results/b-7bk820-tick-probe/p2`.
+Source hashes and numerical values are in `aligned_pair_receipt.json`.

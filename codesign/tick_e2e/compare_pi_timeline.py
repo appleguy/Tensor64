@@ -39,13 +39,14 @@ def idle_gaps(rows):
 
 
 def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False, head_post=False, cpu_op_stamps=False):
+    from .service_catalog import price_graph, validate_insitu_softmax_kv
+    validate_insitu_softmax_kv(softmax_kv)
     if head_post and cpu_op_stamps:
         raise ValueError('head_post group estimates and console CPU-op stamps are alternate price sources')
     import re
     from . import g3_recipe
     from .inventory import Quantity
     from .replay import replay
-    from .service_catalog import price_graph
     from .spec import Spec
     from .test_compiler import supported
     from .token_sequence import compile_sequence
@@ -117,7 +118,7 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--softmax-kv', type=float, default=255.0, help='token 127 has 255 KV positions')
+    parser.add_argument('--softmax-kv', type=float, default=255.0, help='inclusive KV count 128..255; decode index i has i+128 keys')
     parser.add_argument('--in-situ-unpriced', action='store_true')
     parser.add_argument('--cadence-only', action='store_true')
     parser.add_argument('--poll-mode', choices=('input', 'retire', 'both'),

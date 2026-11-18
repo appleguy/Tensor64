@@ -37,9 +37,17 @@ WHOLE_NUMERICS_RECORD = json.loads(Path(__file__).with_name('cpu_whole_numerics_
 TILE_COUNTER_RECORD = json.loads(Path(__file__).with_name('rsp_tile_counter_calibration.json').read_text())
 DMA_OCCUPANCY_RECORD = json.loads(Path(__file__).with_name('g3_sp_dma_occupancy_calibration.json').read_text())
 SOFTMAX_WEIGHT_RECORD = json.loads(Path(__file__).with_name('softmax_weight_calibration.json').read_text())
+# Sustained physical profile: index 0..127 => inclusive KV count 128..255.
+INSITU_SOFTMAX_MIN_KV, INSITU_SOFTMAX_MAX_KV = 128, 255
 ATTENTION_SERVICE_RECORD = json.loads(Path(__file__).with_name('attention_service_calibration.json').read_text())
 REMAINING_SERVICES_RECORD = json.loads(Path(__file__).with_name('g3_remaining_services_calibration.json').read_text())
 SCALED_GROUP_SOURCE = 'benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch'
+
+
+def validate_insitu_softmax_kv(kv: float) -> None:
+    if not INSITU_SOFTMAX_MIN_KV <= kv <= INSITU_SOFTMAX_MAX_KV:
+        raise ValueError(f'physical-profile replay requires KV counts in '
+                         f'[{INSITU_SOFTMAX_MIN_KV}, {INSITU_SOFTMAX_MAX_KV}]')
 
 
 def missing_attention_probe(event):
@@ -81,6 +89,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                 attention_chunk_profile: str | None = None,
                 softmax_kv_positions: float | None = None,
                 group_profile: str | None = None) -> Pricing:
+    if softmax_kv_positions is not None:
+        validate_insitu_softmax_kv(softmax_kv_positions)
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -284,17 +294,18 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         elif (numerics_profile is not None and e.operation == 'ordered_softmax_quant' and
               e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is None):
             ticks = SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256']
+            evidence = 'PHYSICAL-CONSOLE-CAPTURE'
             basis = 'n=256 smooth-worst physical capture; warm cache, no RSP/PI contention; profile=' + numerics_profile
             if softmax_kv_positions is not None:
                 # In-situ physical mean (same 128-token G3 run, kv 128..255) scaled by the
                 # measured-affine kv shape; the n=256 bound prices the last token's worst row.
                 ins = SOFTMAX_WEIGHT_RECORD['in_situ']
+                evidence = 'ANALYTIC-from-MEASURED-PHYS'
                 fit = SOFTMAX_WEIGHT_RECORD['cases']['smooth_worst']
                 def shape(n): return fit['intercept_ticks'] + fit['ticks_per_key'] * n
                 ticks = round(ins['ticks_per_head_g3_128tok_mean'] * shape(softmax_kv_positions) / shape(ins['mean_kv_positions']))
                 basis = 'in-situ physical mean x affine kv shape, kv=%g; software bracket incl. possible IRQ preemption' % softmax_kv_positions
-            prices[e.id] = Quantity(ticks, 'cp0_tick',
-                                    'PHYSICAL-CONSOLE-CAPTURE',
+            prices[e.id] = Quantity(ticks, 'cp0_tick', evidence,
                                     'codesign/tick_e2e/softmax_weight_calibration.json',
                                     basis,
                                     'held-out n=32/128/200 max relative error %.4f; smooth worst exceeds old 37133 bound' % SOFTMAX_WEIGHT_RECORD['cases']['smooth_worst']['max_heldout_relative_error'])

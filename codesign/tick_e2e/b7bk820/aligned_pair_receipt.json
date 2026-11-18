@@ -1,0 +1,56 @@
+{
+  "artifact_sha256": {
+    "raw-1-p/inputs.json": "3fa924fe96bc993e7f15b312ed7327ef04214357628a9c99d9b0e5a2107f6235",
+    "raw-1-p/result.json": "e08fffc605baaf8b335639853df7c9f90513abfd3657602248accaa7b5decc21",
+    "raw-2-c/inputs.json": "0d1376e7c6492a9600586da81562d04082a71d7a5bc0ab8578f91a9a49a673e1",
+    "raw-2-c/result.json": "ad599f45d3b0aa38f695793bb332d853695671825983759695f4f320b682facd",
+    "raw-3-c/inputs.json": "0d1376e7c6492a9600586da81562d04082a71d7a5bc0ab8578f91a9a49a673e1",
+    "raw-3-c/result.json": "32db80ea35243e6c23f6ad620ef9db136349171fb1fb13798072bb0b1349dc34",
+    "raw-4-p/inputs.json": "3fa924fe96bc993e7f15b312ed7327ef04214357628a9c99d9b0e5a2107f6235",
+    "raw-4-p/result.json": "665776f442aa8352f5ebf6617f1aa29602c5d661a9f880b17dfa007456e4fd1e"
+  },
+  "axis": "decode index + 127 = runtime position; + 1 = inclusive KV count",
+  "comparison": {
+    "decode_index": 63,
+    "profiles": {
+      "lower": {
+        "modeled_ms": 791.7019306666666,
+        "residual_ms": -7.81407999999999,
+        "residual_pct": -0.9968364726350094
+      },
+      "upper": {
+        "modeled_ms": 793.789184,
+        "residual_ms": -9.901333333333355,
+        "residual_pct": -1.2631058543531004
+      }
+    },
+    "target": "plain exact row, not a bin mean"
+  },
+  "positions": [
+    {
+      "index": 0,
+      "kv_count": 128,
+      "plain_ms": 810.1623786666667,
+      "position": 127,
+      "trace_arm_delta_pct": -0.03410805956226566,
+      "trace_arm_ms": 809.886048
+    },
+    {
+      "index": 63,
+      "kv_count": 191,
+      "plain_ms": 783.8878506666666,
+      "position": 190,
+      "trace_arm_delta_pct": 0.5231074823410853,
+      "trace_arm_ms": 787.9884266666667
+    },
+    {
+      "index": 127,
+      "kv_count": 255,
+      "plain_ms": 810.3381226666667,
+      "position": 254,
+      "trace_arm_delta_pct": 1.0893309537198113,
+      "trace_arm_ms": 819.1653866666667
+    }
+  ],
+  "scope": "physical ABBA alignment with existing r10 replay; no refit or certification"
+}

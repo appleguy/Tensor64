@@ -209,3 +209,20 @@ class SoftmaxInSituKvTest(unittest.TestCase):
         from .service_catalog import SOFTMAX_WEIGHT_RECORD
         self.assertEqual(SOFTMAX_WEIGHT_RECORD['in_situ']['ticks_per_head_g3_128tok_mean'], 38937)
         self.assertLess(38937, SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256'])
+
+    def test_affine_softmax_is_derived_and_never_extrapolated(self):
+        from .service_catalog import ATTENTION_SOURCE
+        from codesign.tick_e2e.spec import Spec as SequenceSpec
+        from codesign.tick_e2e.token_sequence import compile_sequence
+        graph = compile_sequence(SequenceSpec.from_dict(supported()), 1, first_token=False,
+                                 expanded_g3=True, cross_token_prefetch=False)
+        event = next(e for e in graph.events if e.operation == 'ordered_softmax_quant'
+                     and e.source == ATTENTION_SOURCE and e.size is None)
+        normal = price_graph(graph, numerics_profile='synthetic-warm').prices[event.id]
+        scaled = price_graph(graph, numerics_profile='synthetic-warm',
+                             softmax_kv_positions=191.5).prices[event.id]
+        self.assertEqual(normal.evidence_class, 'PHYSICAL-CONSOLE-CAPTURE')
+        self.assertEqual(scaled.evidence_class, 'ANALYTIC-from-MEASURED-PHYS')
+        self.assertEqual(scaled.value, 38937)
+        with self.assertRaisesRegex(ValueError, 'KV counts'):
+            price_graph(graph, numerics_profile='synthetic-warm', softmax_kv_positions=318)
