@@ -1,0 +1,123 @@
+{
+  "arms": {
+    "base": {
+      "dedicated_eos_label_at_cap": 0,
+      "dedicated_eos_n": 15,
+      "dedicated_eos_stops": {
+        "cap": 15
+      },
+      "dedicated_non_eos_ids": [
+        "EOS-001",
+        "EOS-002",
+        "EOS-003",
+        "EOS-004",
+        "EOS-005",
+        "EOS-006",
+        "EOS-007",
+        "EOS-008",
+        "EOS-009",
+        "EOS-010",
+        "EOS-011",
+        "EOS-012",
+        "EOS-013",
+        "EOS-014",
+        "EOS-015"
+      ],
+      "gate_labelled_eos": 0
+    },
+    "ce_s1997_lr1e4": {
+      "dedicated_eos_label_at_cap": 0,
+      "dedicated_eos_n": 15,
+      "dedicated_eos_stops": {
+        "cap": 7,
+        "eos": 8
+      },
+      "dedicated_non_eos_ids": [
+        "EOS-001",
+        "EOS-003",
+        "EOS-006",
+        "EOS-007",
+        "EOS-009",
+        "EOS-012",
+        "EOS-013"
+      ],
+      "gate_labelled_eos": 9
+    },
+    "ce_s1997_lr3e5": {
+      "dedicated_eos_label_at_cap": 0,
+      "dedicated_eos_n": 15,
+      "dedicated_eos_stops": {
+        "cap": 9,
+        "eos": 6
+      },
+      "dedicated_non_eos_ids": [
+        "EOS-002",
+        "EOS-003",
+        "EOS-004",
+        "EOS-006",
+        "EOS-007",
+        "EOS-009",
+        "EOS-010",
+        "EOS-013",
+        "EOS-015"
+      ],
+      "gate_labelled_eos": 4
+    },
+    "extra_epoch_23b": {
+      "dedicated_eos_label_at_cap": 0,
+      "dedicated_eos_n": 15,
+      "dedicated_eos_stops": {
+        "cap": 15
+      },
+      "dedicated_non_eos_ids": [
+        "EOS-001",
+        "EOS-002",
+        "EOS-003",
+        "EOS-004",
+        "EOS-005",
+        "EOS-006",
+        "EOS-007",
+        "EOS-008",
+        "EOS-009",
+        "EOS-010",
+        "EOS-011",
+        "EOS-012",
+        "EOS-013",
+        "EOS-014",
+        "EOS-015"
+      ],
+      "gate_labelled_eos": 0
+    },
+    "recipe_a_s1996": {
+      "dedicated_eos_label_at_cap": 0,
+      "dedicated_eos_n": 15,
+      "dedicated_eos_stops": {
+        "cap": 4,
+        "eos": 11
+      },
+      "dedicated_non_eos_ids": [
+        "EOS-006",
+        "EOS-007",
+        "EOS-010",
+        "EOS-014"
+      ],
+      "gate_labelled_eos": 12
+    }
+  },
+  "evidence": "SAVED_LABELS_ON_EXACT_CANDIDATE_ITEMS_NOT_FORMAL_GATE",
+  "inputs_sha256": {
+    "base": "7da0b4667e9092aaaa06ead62eb0d31849307f0480e4db4e2da57f7870757299",
+    "ce_s1997_lr1e4": "ade5d3d5518c00aebac891559ae5361b7dac99626294c6277f74b38c6d32471f",
+    "ce_s1997_lr3e5": "96be38252e78a9c6203f5efbd7f41c070c0789c59f7e2c88e97c2f53990f32c4",
+    "eos_panel": "bb562527db7d595d18399a96178a7e5f73a25aaa3fb27575c093109dd6b103e5",
+    "extra_epoch_23b": "e46373ff2aa7665c2cb22a086fabcaba9a37127f4e9b40c72aaf36a2bfc3a02b",
+    "gate": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53",
+    "recipe_a_s1996": "371ec877481c540290f58288a6b5ae076c8835f3ffd0d055d900dee5a65094a2"
+  },
+  "paired_dedicated_stop_lr1e4_to_lr3e5": {
+    "cap->cap": 5,
+    "cap->eos": 2,
+    "eos->cap": 4,
+    "eos->eos": 4
+  }
+}

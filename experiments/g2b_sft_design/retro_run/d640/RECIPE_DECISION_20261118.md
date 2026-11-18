@@ -63,13 +63,33 @@ fixed95 rows are reused unchanged in heldout200 **in each arm**.
 | heldout200 inclusive | 200 | 0 | 97 (48.5%) |
 
 This is meaningful mechanical stopping, not independent replication,
-factuality, or proof of tokenizer-bound EOS on the bound PREREG subset.
-The 20 `gate` labels alone don't bind the primary sampler,
-should-terminate IDs, rubric or readers. **If** these are precisely the
-bound primary trajectories and the should-terminate IDs are a subset,
-12 EOS could meet the 80% floor only with exactly 15 eligible IDs and
-all 12 EOS among them; any denominator of 16–20 fails. Do not choose a
-subset after seeing these stops. A fresh review should stratify answer
+factuality, or proof of tokenizer-bound EOS. The 20 gate-labelled rows
+are the coherence questions, disjoint by ID and text from the 15
+should-terminate questions in the pre-existing PREREG-candidate bundle.
+All 15 EOS questions also occur in fixed95, but under the general
+`fixed95` label rather than `gate`. The
+[exact-item audit](advanced-training/validation/dedicated_eos_panel.json)
+checks IDs, text, neutral references and caps against both SHA-pinned
+panel files and five SHA-pinned saved generation files:
+
+| Saved arm | Coherence items labelled EOS (20) | Dedicated EOS items labelled EOS (15) |
+|---|---:|---:|
+| Final50k base | 0 | 0 |
+| Recipe A, seed 1996 | 12 | 11 |
+| 23b extra epoch | 0 | 0 |
+| Seed 1997 CE, 1e-4 | 9 | 8 |
+| Seed 1997 CE, 3e-5 | 4 | 6 |
+
+The historical 12/20 cannot be used as 12/15; **none** of the retained
+diagnostics reaches the dedicated 12/15 count. At lower LR on the
+matched CE comparison, four dedicated EOS turn into caps, two caps
+turn into EOS. No EOT or EOS-at-cap label occurred on the dedicated
+items. This is not the formal gate: the bundle is a freeze candidate
+and the saved labels lack bound native output token trajectories,
+formal sampler/export binding and the required reader attestations.
+Use the pre-existing 15 EOS IDs, not a post-hoc subset of the
+coherence panel, in any separately admitted qualification.
+A fresh review should stratify answer
 errors by EOS vs cap so it cannot mistake short wrong answers for gains.
 
 ## Release order and stop rules
