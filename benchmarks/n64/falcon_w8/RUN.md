@@ -35,7 +35,8 @@ from source `440b13f84`; the oracle sha256 is
 The staged ROM and proof files are under
 `/Volumes/NVM/Tensor64-Private/results/falcon-w8/fullprompt-candidate-20261118/`.
 No cap-19 guest outcome is claimed. A new run must independently verify
-the heap marker, prompt marker and full terminal tape using
+the heap marker, prompt marker and terminal tape (emitted IDs and positions
+must agree with the CRC rows, and the text completion counts must agree) using
 `--context 64 --max-prompt 19 --prompt-index 1 --prompt-tokens 14`.
 
 ### Accepted cap-1 receipt

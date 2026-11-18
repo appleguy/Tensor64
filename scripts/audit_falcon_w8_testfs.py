@@ -10,6 +10,10 @@ import sys
 
 TOKEN_PREFIX = "T64BENCH,FALCON_TOKEN,"
 TOKEN = re.compile(TOKEN_PREFIX + r"n=([0-9]+),id=([0-9]+),logits_crc=([0-9a-fA-F]{8})")
+EMIT_PREFIX = "T64BENCH,SMOL_TOKEN,"
+EMIT = re.compile(EMIT_PREFIX + r"n=([0-9]+),id=([0-9]+),pos=([0-9]+),"
+                  r"logit_milli=-?[0-9]+,hex=(?:[0-9a-f]{2}){0,48}")
+TEXT_DONE = "T64BENCH,SMOL_TEXT_DONE,"
 ORACLE = re.compile(r"([0-9]+) ([0-9]+) ([0-9a-fA-F]{8})")
 INIT_PREFIX = "T64BENCH,SMOL_INIT,"
 INIT = re.compile(INIT_PREFIX + r"ctx=([0-9]+),max_prompt=([0-9]+),heap_used=[0-9]+,rdram=8388608")
@@ -77,6 +81,19 @@ def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
     if not marker or tuple(map(int, marker.groups()[:2])) != (prompt_index, prompt_tokens):
         raise ValueError("SRAM prompt index or token count does not match the pin")
     got = parse_rows((m.groups() for _, m in indexed), "capture")
+    emitted = [(i, EMIT.fullmatch(row)) for i, row in enumerate(lines)
+               if row.startswith(EMIT_PREFIX)]
+    ended = [i for i, row in enumerate(lines) if row.startswith(TEXT_DONE)]
+    if (len(emitted) != ROWS or len(ended) != 1
+            or not indexed[-1][0] < ended[0] < terminal[0]
+            or lines[ended[0]] != TEXT_DONE + f"generated={ROWS},prompt_tokens={prompt_tokens}"):
+        raise ValueError("expected a complete emitted-token tape and matching text completion")
+    previous_crc = prompt[0]
+    for (emit_line, match), (crc_line, _), (n, token, _) in zip(emitted, indexed, got):
+        if (not match or tuple(map(int, match.groups())) != (n, token, prompt_tokens + n)
+                or not previous_crc < emit_line < crc_line):
+            raise ValueError(f"emitted token/position does not agree with CRC tape at row {n}")
+        previous_crc = crc_line
     expected = [ORACLE.fullmatch(row) for row in oracle.decode("ascii").splitlines()]
     if any(m is None for m in expected):
         raise ValueError("bad host oracle row")
