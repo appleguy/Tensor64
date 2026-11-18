@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import torch
 
-from experiments.g2b_sft_design.retro_run.d640.eval_engrams_paired import paired, prepare, summary
+from experiments.g2b_sft_design.retro_run.d640.eval_engrams_paired import MAX_CTX, paired, prepare, summary
 from experiments.g2b_sft_design.templates import BOS, EOS, PAD
 
 
@@ -55,9 +55,9 @@ class TestEngramPair(unittest.TestCase):
         self.assertFalse(model.engram_muted)
 
     def test_overlong_not_truncated_and_duplicate_fails(self):
-        sample = {"record_id": "id", "text": "x" * 512}
+        sample = {"record_id": "id", "text": "x" * MAX_CTX}
         panel, excluded = prepare([sample], ToyTokenizer())
         self.assertEqual(panel, [])
-        self.assertEqual(excluded, [{"id": "id", "tokens": 513}])
+        self.assertEqual(excluded, [{"id": "id", "tokens": MAX_CTX + 1}])
         with self.assertRaisesRegex(ValueError, "duplicate"):
             prepare([sample, sample], ToyTokenizer())

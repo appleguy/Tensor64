@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 
 from experiments.g2b_sft_design.retro_run.d640.eval_tinystories_continuation import (
-    PARENT, ROPE_SOURCE, TOKENIZER, VALIDATION, pinned,
+    CTX, PARENT, ROPE_SOURCE, TOKENIZER, VALIDATION, pinned,
 )
 from experiments.g2b_sft_design.templates import BOS, EOS, NAMES, PAD, document, load_tokenizer
 
-MAX_CTX = 512
+MAX_CTX = CTX  # Exact pinned rotary export has 256 positions.
 
 
 def prepare(rows, tok):
@@ -92,7 +92,7 @@ def main():
     pinned(args.tokenizer, TOKENIZER)
     items = [json.loads(line) for line in args.validation.read_text().splitlines()]
     panel, excluded = prepare(items, load_tokenizer(args.tokenizer))
-    if (len(panel), len(excluded)) != (91, 5):
+    if (len(panel), len(excluded)) != (76, 20):
         raise ValueError("wrong dev panel size")
     if args.preflight:
         print(json.dumps({"stories": len(panel), "min_ctx": min(len(x) for _, x, _ in panel),
