@@ -204,6 +204,19 @@ def patch(c):
              'w->codes = q; q += MAT_ROWS[k] * MAT_COLS[k] * ((mask & (1u<<k)) ? 3u : 4u) / 8;')
     s=change(s,'/* Offset of the first CPU-read byte in a layer record: the norms and step embeds follow the 7 matrices\' codes+scales.\n'
              ' * Everything before it is read only by the RSP (via e_mat codes/scales), never by the CPU. */\n','')
+    # Compact checksum records preserve SRAM budget and are emitted after
+    # the run (none of these prints changes PI/RSP overlap inside the window).
+    s,n=re.subn(r'        w7_log\("T64BENCH,G3_SUSTAINED_TOKEN,.*?;\n',
+        lambda _: '        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x\\n",'
+                  'j,rec[j].in,rec[j].id,rec[j].crc);\n',s)
+    if n!=1:
+        raise ValueError('missing sustained token emitter')
+    s=change(s,'    w7_log("T64BENCH,G3_SUSTAINED_DONE,',
+             '    w7_log("T64BENCH,D640_MIXED_PATH,packed_calls=%u\\n",guest_packed_calls);\n'
+             '    w7_log("T64BENCH,G3_SUSTAINED_DONE,')
+    s=change(s,'    e_state_reset(&state); state.clock = clock_read;',
+             '    guest_packed_calls=0;\n'
+             '    e_state_reset(&state); state.clock = clock_read;')
     p.write_text(s)
     p=c/'g3_tile_epilogue.h'
     p.write_text(change(p.read_text(),'    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) {',

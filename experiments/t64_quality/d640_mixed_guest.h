@@ -9,6 +9,7 @@ _Static_assert(E_D==640 && E_F==576 && X5_GROUPS==5 &&
                "wrong mixed guest profile");
 
 static uint8_t guest_packed[E_LAYERS];
+static unsigned guest_packed_calls;
 
 static bool mixed_directory(core_image *im, uint8_t hdr[64]) {
     if (memcmp(hdr,"T64M31P1",8)) return false;
@@ -48,5 +49,7 @@ static bool mixed_mapped(const e_mat *m) {
 
 static bool mixed_cpu_gemv(const e_mat *m, const e_quant *q, int32_t *out) {
     size_t tiles=(size_t)(m->rows/8)*(m->cols/64);
-    return t64_i3_q15_gemv(m->codes,tiles*194,m->rows,m->cols,q->act,out);
+    if (!t64_i3_q15_gemv(m->codes,tiles*194,m->rows,m->cols,q->act,out)) return false;
+    ++guest_packed_calls;
+    return true;
 }

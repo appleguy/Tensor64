@@ -68,7 +68,7 @@ The final linker audit checks the boot TOC, both DragonFS indexes and all exact
 payloads, then confirms no runtime-read span intersects USB debug or save
 windows. The verified ROM is 66,093,056 bytes including a 6,553,664-byte
 unread gap. This gap is cart padding, not model bytes or allocated RDRAM.
-SHA-256: `ca05ecc40c93817dd426581cac192a64b18962d714e902682ad3370c8e7360c5`.
+SHA-256: `ce7c95763f5e8513badc5d22cb39a485429af71a3c917830478e991d416da4fd`.
 
 The receipt identifies the two required SD sidecars and their compiled
 bindings. Media was **not** staged. This is a fallback correctness fixture,
@@ -77,3 +77,21 @@ admission separate from Falcon lane 957, bind real media to the receipt,
 capture complete `G3_SUSTAINED_TOKEN` records, and compare all 128
 `index,input,id,crc` fields to the native trace before making a parity,
 timing or peak-RDRAM claim.
+
+The checksum fixture supersedes the verbose guest link. Its 128 compact
+token rows are bounded by 8,940 bytes (8,663 for the native expected IDs)
+before unrelated boot/profile records. It also emits the actual successful
+packed call count after quiescence. Verify a future single-run capture:
+
+```sh
+python -m experiments.t64_quality.verify_d640_mixed_guest_trace "$CAPTURE" \
+  "$GUEST/link_receipt.json" b774c9f725db2b641f9b75c93115aa8eac549ba28d341f3f2a5020f845048937 \
+  "$NATIVE/receipt.json" 763f0bca14741735025d6d9106b068592f498a7f36bc737bded5fc459f15b1b1
+```
+
+The verifier rehashes the ROM and native trace/Q6; it demands the embedded
+build ID, all ordered token rows, 19,890 packed GEMVs, 255 guard checks,
+5,100 PI transfers, and the terminal pass. It checks capture **content**,
+not acquisition provenance: an operator must separately bind capture,
+ROM and SD media to the admitted job. Passing this tool is not a timing
+or physical-media certificate. Tests use synthetic captures only.
