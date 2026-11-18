@@ -13,7 +13,9 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-UCODES = rsp_wfmt_w16 rsp_wfmt_w8_lpv rsp_wfmt_w8_luv rsp_wfmt_w4_serial rsp_wfmt_w4_grouped rsp_wfmt_w4_swpipe rsp_wfmt_w4_dualfill
+UCODES = rsp_wfmt_w16 rsp_wfmt_w8_lpv rsp_wfmt_w8_luv rsp_wfmt_w4_serial rsp_wfmt_w4_grouped rsp_wfmt_w4_swpipe rsp_wfmt_w4_dualfill \
+         rsp_wfmt_w2_xd rsp_wfmt_w4_xd rsp_wfmt_w3_vcc rsp_wfmt_t_vcc rsp_wfmt_w4_bat rsp_wfmt_t5_bat \
+         rsp_wfmt_w4_cmp rsp_wfmt_w4_bfp rsp_wfmt_mpeg
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 OBJS += $(BUILD_DIR)/t64_status.o
@@ -22,7 +24,8 @@ CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 HOST_CC ?= cc
 .PHONY: all clean generate test
 test: all
-	python3 predict_pipe.py --check
+	python3 predict_pipe.py --check > /dev/null
+	python3 test_lowbit.py
 all: rsp_weight_format_bench.z64
 	printf 'NZL' | dd of=rsp_weight_format_bench.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 generate: $(addsuffix .S,$(UCODES))

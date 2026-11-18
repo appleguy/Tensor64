@@ -16,7 +16,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parents[2] / "codesign/event_sim/rsp_pipe.py"
-VARIANTS = ["w16", "w8_lpv", "w8_luv", "w4_serial", "w4_grouped", "w4_swpipe", "w4_dualfill"]
+VARIANTS = ["w16", "w8_lpv", "w8_luv", "w4_serial", "w4_grouped", "w4_swpipe", "w4_dualfill",
+            "w2_xd", "w4_xd", "w3_vcc", "t_vcc", "w4_bat", "t5_bat", "w4_cmp", "w4_bfp"]
 SLABS_PER_TILE = {"d256": 2, "d512": 4}
 TILES_PER_CTX = 8  # 64-token context / 8 rows per tile
 

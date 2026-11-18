@@ -17,8 +17,8 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ROM = HERE / "rsp_weight_format_bench.z64"
-EXPECTED = {"BEGIN": 1, "KERNEL": 7, "TILE": 14, "DMA": 7, "PI": 7,
-            "DEQUANT": 1, "HANDOFF": 32, "END": 1}
+EXPECTED = {"BEGIN": 1, "KERNEL": 15, "TILE": 30, "DMA": 15, "PI": 15,
+            "DEQUANT": 1, "HANDOFF": 32, "MPEGTIME": 1, "MPEGIN": 3, "MPEG": 6, "END": 1}
 
 
 def capture_lines(child, sink, seconds):
