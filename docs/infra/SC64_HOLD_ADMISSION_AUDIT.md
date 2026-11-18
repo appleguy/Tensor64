@@ -15,6 +15,11 @@ are host-local; a hold is effective when the transition commits, not when a
 transition starts waiting. A denied/missing/invalid state fails closed, and
 admission-lock contention is bounded by the remaining `wait_timeout`. Nested
 same-thread sessions reuse the outer guard; cross-thread nesting is rejected.
+Forked children cannot reuse or unwind a parent's session: they must not run
+its teardown, release its fleet lease, or unlock its inherited descriptors.
+An offline fork test covers a child created while another thread holds the
+session-state mutex. This does not govern arbitrary raw device access in a
+forked child, which still requires OS-level enforcement.
 Priority lease preemption is retained only when a separate immediate admission
 check succeeds; it is intentionally suppressed while the hold is active, the
 state is untrusted or a transition blocks that check.
@@ -84,6 +89,17 @@ those tests against live state or a real console.
   deployer, standalone serial/FTDI clients, older worktrees, copies of runners,
   and arbitrary programs can open the device without consulting repository code.
   Other hosts and physical operations are outside this repository's control.
+* Concrete in-repository direct-call boundaries still needing conversion or
+  explicit containment: `scripts/step0_console_sanity.py:discover_ports`,
+  `scripts/run_engram_microbench_physical.py:discover_ports`, and
+  `scripts/run_pi_timing_v2_write_physical.py:discover_ports` call deployer
+  `list` directly. Their shown `main` paths call them inside a session, but
+  calling those importable helpers separately bypasses that session. Likewise,
+  `scripts/sc64_physical_harness.py:cmd_upload` and `cmd_capture` depend on the
+  CLI acquiring its lock; importing them bypasses that CLI. Direct `subprocess`
+  invocations in physical runners cannot be globally fenced by the Python
+  helper changes. Treat these as an inventory of examples, not a complete
+  allowlist of managed paths.
 * `benchmarks/n64/g3_champ16k_runtime_v1/sd_rows_card.py` USB modes initialize
   `SC64SD` inside a session even with `--dry-run`. That flag suppresses target
   sector writes; it is not offline, does not suppress preflight or teardown,
