@@ -607,3 +607,36 @@ extent contract rather than the pre-Dynamo valid-count rule. This is a
 synthetic full-forward test, not a trained-checkpoint or QAT qualification;
 a matched run still needs per-labeled-token overflow and no all-padding
 microbatches.
+
+### Trained step-50,000 Q15 showed a real capacity confound
+
+The [no-grad CPU receipt](../../posttrain/d640_bucket_overflow_step50000_receipt.json)
+uses the SHA-pinned pre-SFT D640-8K checkpoint, frozen tokenizer and archived
+data, with the corrected PAD mask enabled in both arms. For each bucket,
+two supervised training frames selected by stable hash are presented in
+the same order, with the same targets and left context, padded either to
+512 or to the bucket extent. Each probe observes 20 actual expert dispatches;
+the independently counted all-valid overflow reconciles with the model's
+logged aggregate. Counts below are **assignment events across steps**, not
+unique positions.
+
+| Bucket | Labeled positions (EOS) | Capacity fixed → bucket | Labeled drops fixed → bucket (EOS drops) | Label CE fixed → bucket |
+|---:|---:|---:|---:|---:|
+| 64 | 6 (0) | 205 → 26 | 0 → 8 (0 → 0) | 0.8790 → 0.8914 |
+| 128 | 126 (2) | 205 → 52 | 0 → 8 (0 → 2) | 3.6930 → 3.6945 |
+| 256 | 240 (2) | 205 → 103 | 0 → 0 (0 → 0) | 3.3096 → 3.3096 |
+| 512 | 764 (1) | 205 → 205 | 30 → 30 (0 → 0) | 2.4411 → 2.4411 |
+
+The identical-extent 512 control reproduced all recorded fields. This
+bounded sample demonstrates that small buckets with default static-extent
+capacity are **not** a matched control, even with correct PAD masking.
+Before an admitted CE comparison, first hold expert capacity constant on
+identical rows and check real logits and supervision; test the smaller
+capacity separately as a recipe change, with length-stratified labeled and
+EOS overflow. Reprice any throughput benefit with that matched-capacity
+buffer cost. This receipt does not estimate epoch overflow, quantify
+optimizer effects, or explain the historical coherence result.
+
+Replay with `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_overflow
+CHECKPOINT RECORDS TOKENIZER` and their independent `--checkpoint-sha`,
+`--records-sha`, and `--tokenizer-sha` pins from the receipt.
