@@ -194,3 +194,39 @@ Replay using `replay_retention_choice_development` with the private development
 panel and `foils-v2.json` in the same private results folder as above.
 The pinned host export, exact label IDs, independent native top-token
 checks and both orderings are recorded; outputs are not published.
+
+#### Wording-flexible historical check also found no fully correct anchor
+
+To separate inadequate free answers from overly literal format scoring,
+sampled 16 of the 60 question triples from the existing blinded Fixed95
+diagnostic by a stable prompt digest, without selecting by answer or arm.
+These historical items exclude the reserved coherence and EOS panels.
+The single model reader used the supplied reference as an answer key,
+allowed different wording, and froze all 48 ratings before opening
+the identity map. A complete correct answer must address the real
+question without a material false claim. A right core with a substantive
+error or missing rationale is separate from a partial observation.
+
+| Same CE checkpoint; saved decoding condition | Complete correct | Correct core only | Partial | Incorrect |
+|---|---:|---:|---:|---:|
+| Archived Python answer | 0 | 2 | 1 | 13 |
+| Host INT4 greedy | 0 | 1 | 1 | 14 |
+| Host INT4 T75 | 0 | 2 | 0 | 14 |
+
+This is not a population score or a cross-runtime parity test. On these
+questions, however, relaxing wording and reusing archived Python
+generations did not remove the floor: some outputs stated the right
+short answer and then added an error, while others invented content or
+answered a different question. There is no basis here to blame choice
+labels, exact output matching, or the native sampler alone. The next
+useful probe is fresh, grounded one-step free response with no fragile
+output-format requirements and separately scored content and unsupported
+claims. If meaningful anchors still cannot be demonstrated, preserve the
+incumbent, treat retention as inconclusive, and do not promote on
+coherent storytelling alone.
+
+[Aggregate receipt](retention_archived_development_receipt_20261118.json).
+Replay `score_archived_retention_development ARCHIVE SAMPLE RATINGS RATINGS_SHA`
+against `diagnostic_blind_v2` and private
+`d640-retention-archived-review.bTDkoB`. No generation, training, or
+runtime change was needed to grade these retained answers.

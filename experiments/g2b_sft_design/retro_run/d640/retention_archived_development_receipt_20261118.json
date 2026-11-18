@@ -1,0 +1,29 @@
+{
+  "answers": 48,
+  "by_arm": {
+    "archived": {
+      "complete_correct": 0,
+      "core_only": 2,
+      "incorrect": 13,
+      "partial": 1
+    },
+    "greedy": {
+      "complete_correct": 0,
+      "core_only": 1,
+      "incorrect": 14,
+      "partial": 1
+    },
+    "t75": {
+      "complete_correct": 0,
+      "core_only": 2,
+      "incorrect": 14,
+      "partial": 0
+    }
+  },
+  "key_sha256": "145a4f33670be1423b9bb4002f224ca8263ac1a8a77325cf8051c748d7d15623",
+  "packet_sha256": "1d721ce34cf2d36004eed2bf1943933426d16b982974ec9e02f1e6d9c601719e",
+  "prompts": 16,
+  "ratings_sha256": "ecd8092806b6c4040ce67a06df81bb19eb3b4f4cbbd858acc5ab4cf5d58208c0",
+  "sample_sha256": "50b7f76fa0b1bdfa1cd6c4934376dd1da4060b0c7c6dd069119ea67c43e91c0f",
+  "scope": "Single model reader blinded to archived conditions; exposed fixed95 subset, flexible wording, not a retention gate"
+}
