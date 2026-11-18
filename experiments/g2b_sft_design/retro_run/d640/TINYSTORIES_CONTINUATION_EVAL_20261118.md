@@ -145,3 +145,43 @@ promotion case. Keep TinyStories as an easy-domain diagnostic. For the next
 recipe decision pair story-only with a vetted mixed/text curriculum at
 matched seeds, labelled tokens, schedule and sampler, and freeze an independent
 source-disjoint story set plus the existing general gate before training.
+
+### Same-checkpoint Engram free-run — positive length signal, not coherence
+
+Job 36 finished at 19:46:39Z on the isolated WRX80 3090. It held the
+parent checkpoint, 24 frozen raw openings, T75, cap 128, Q15,
+shared-C diagnostic and exact attention dots fixed, toggling only
+trained Engram injection. The Engram epilogue was not the native C
+epilogue. Verified the single terminal record, both output hashes,
+configuration/prompt/tokenizer bindings, every emitted token and stop,
+and separately decoded text before blinding. One reviewer rated randomized
+A/B text without side, token count, or stop metadata. Ratings were sealed
+before joining the key; no sample was dropped.
+
+| Measure (24 pairs) | Muted | On | Paired wins / losses (On) |
+|---|---:|---:|---:|
+| Continues prompt | 14 | 14 | 5 / 5 |
+| Internally consistent | 5 | 5 | 5 / 5 |
+| No distracting repetition | 18 | 22 | 5 / 1 |
+| Complete ending | 0 | 2 | 2 / 0 |
+| Passes all four | 0 | 1 | 1 / 0 |
+| EOS / cap | 23 / 1 | 21 / 3 | — |
+| Median emitted IDs (including terminal) | 20 | 63 | — |
+| Empty decoded output | 3 | 1 | — |
+
+Only one pair had identical token trajectories. Rated differences are
+descriptive: all paired bootstrap intervals include zero; prompt
+adherence and consistency were unchanged in aggregate, 19/24 still
+failed consistency with Engram on, and longer text is not itself a
+quality improvement. Job 35 established predictive reliance; this small
+sample does not establish a meaningful coherence lift, native parity,
+or equal-budget architectural value. Don't mute Engram in the retained
+parent on this evidence. Before a deploy/architecture recommendation,
+compare matched training budgets on a source-disjoint story set and
+the general gate; bind packed-C parity separately.
+
+Private receipt directory: `d640-engram-free-run.V6MrJ3/`.
+- on SHA-256: `b35aeada486cbf1fbc0fb4797f965206aa559e3b80bd622fe1dc098d6e3a8664`
+- muted SHA-256: `a0c07b9f61e66888ec5c0287461b2170b7b5d4476306f02842113c6c3597a33c`
+- binding SHA-256: `0d2196a6682b1c1f89bb3d403c1c16ed87606f6a5466715faa882de9dea9b8be`
+- sealed blind ratings SHA-256: `c1865198e5e4366c14ef352924725c9369771f4d5d1d30b041dd0ee5f65d17ba`
