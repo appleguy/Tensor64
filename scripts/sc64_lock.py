@@ -207,6 +207,7 @@ def park_console(port: str | None = None, *,
                  last_run: tuple[str, str, str] | None = None) -> bool:
     """Upload the idle ROM; optionally suppress the legacy reboot on failure."""
     digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
+    reboot_unacked = False
     if digest and port:
         deployer = SCRIPTS_DIR.parent / "dist" / "summercart64_payload" / "host-tools" / "sc64deployer"
         backend = _park_backend(port)
@@ -227,7 +228,11 @@ def park_console(port: str | None = None, *,
             cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(upload_rom)]
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
-            if res.returncode == 0:
+            reboot_unacked = "no response for [Reboot]" in ((res.stdout or "") + (res.stderr or ""))
+            if res.returncode == 0 and reboot_unacked:
+                print("[sc64_session] Teardown: park ROM loaded but console did not reboot "
+                      "(no AUX reply); power cycle needed", file=sys.stderr, flush=True)
+            elif res.returncode == 0:
                 if readback_path is not None:
                     if readback_path.exists():
                         detail = f"park readback path already exists: {readback_path}"
@@ -253,6 +258,8 @@ def park_console(port: str | None = None, *,
                     return True
             if res.returncode != 0:
                 detail = f"rc={res.returncode}: {(res.stderr.strip() or res.stdout.strip())[-200:]}"
+            elif reboot_unacked:
+                detail = "no AUX reply to [Reboot]"
         except subprocess.TimeoutExpired:
             detail = f"timed out after {PARK_UPLOAD_TIMEOUT:.0f} s"
         except Exception as exc:
@@ -260,12 +267,13 @@ def park_console(port: str | None = None, *,
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
-        print(f"[sc64_session] Teardown: park upload via {backend} failed after "
-              f"{time.monotonic() - start:.1f} s ({detail})", file=sys.stderr, flush=True)
-    if allow_fallback:
+        if not reboot_unacked:
+            print(f"[sc64_session] Teardown: park upload via {backend} failed after "
+                  f"{time.monotonic() - start:.1f} s ({detail})", file=sys.stderr, flush=True)
+    if allow_fallback and not reboot_unacked:
         _aux_reboot(port=port, timeout=fallback_timeout, log_result=False)
         print("[sc64_session] Teardown: fallback AUX reboot", file=sys.stderr, flush=True)
-    else:
+    elif not allow_fallback:
         print("[sc64_session] Teardown: park failed; no fallback reboot", file=sys.stderr, flush=True)
     return False
 

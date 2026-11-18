@@ -59,18 +59,15 @@ def expected_rows(path: Path) -> list[tuple[int, int, str]]:
     return rows
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--build', type=Path, required=True)
-    ap.add_argument('--rom', type=Path, required=True)
-    ap.add_argument('--verify-rom', type=Path, required=True)
-    ap.add_argument('--expected', type=Path, required=True)
-    ap.add_argument('--output', type=Path, required=True)
-    ap.add_argument('--timeout', type=int, default=1200)
-    args = ap.parse_args()
+def run(args: argparse.Namespace) -> int:
     build, rom, verify = args.build.resolve(), args.rom.resolve(), args.verify_rom.resolve()
     meta = json.loads((build / 'manifest.json').read_text(encoding='utf-8'))
     rows = expected_rows(args.expected)
+    total_rows = len(rows)
+    if args.tokens:
+        if not 1 <= args.tokens <= total_rows:
+            raise ValueError('--tokens must be between 1 and the expected row count')
+        rows = rows[:args.tokens]
     pack = meta['pack']; bank = meta['bank']; layout = meta['engram_layout']
     extents = layout['sector_extents']
     if extents != [[9400000, layout['sectors_needed']]] or bank['bytes'] != layout['sectors_needed'] * 512:
@@ -83,8 +80,8 @@ def main() -> int:
         raise ValueError('timeout must be positive and output must not already exist')
     require_rom_status(rom); require_rom_status(verify)
     args.output.mkdir(parents=True)
-    result = {'passed': False, 'tokens_expected': len(rows), 'extent': extents,
-              'pack_sha256': pack['sha256'], 'bank_sha256': bank['sha256']}
+    result = {'passed': False, 'tokens_expected': len(rows), 'tokens_total': total_rows,
+              'extent': extents, 'pack_sha256': pack['sha256'], 'bank_sha256': bank['sha256']}
     with sc64_session('Falcon raw SD bank precheck and sustained decode', wait_timeout=3600,
                       hold_timeout=args.timeout + 600, preflight_ping=True, teardown_reboot=True) as session:
         ftdi, serial = live.discover_ports()
@@ -98,9 +95,22 @@ def main() -> int:
             if cp.returncode:
                 raise RuntimeError(f'ROM upload failed: {image}')
             session.record_rom(image)
+            # sc64deployer's upload --reboot needs a guest that speaks the AUX protocol;
+            # when the console is wedged or left without one it prints "no response for
+            # [Halt]/[Reboot] AUX message" and the new ROM never boots.  The SC64 firmware
+            # reboot below does not depend on the guest.
+            time.sleep(0.5)
+            rebooted = session.reboot(timeout=5.0)
+            (args.output / f'{image.stem}-reboot.txt').write_text(f'firmware_reboot_ok={rebooted}\n', encoding='utf-8')
+            if not rebooted:
+                raise RuntimeError(f'{image.stem}: firmware reboot got no AUX reply; console did not restart '
+                                   '(power cycle needed) before capture')
+            time.sleep(1.5)
             proc = live.debug_process_bytes(port, cwd=args.output)
             try:
                 marker = b'T64BENCH,FALCON_SD_DONE,' if image == verify else b'T64BENCH,SMOL_RUN_DONE,1'
+                if image == rom and len(rows) < total_rows:
+                    marker = f'T64BENCH,FALCON_TOKEN,n={len(rows)},'.encode()
                 payload = capture(proc, args.timeout, marker)
             finally:
                 live.terminate_child(proc)
@@ -115,17 +125,38 @@ def main() -> int:
                     raise RuntimeError('raw Falcon bank extent/SHA precheck failed; decoder withheld')
                 continue
             got = [(int(n), int(i), c.lower()) for n, i, c in TOKEN.findall(text)]
-            target = rows[:len(got)]
-            if got != target or len(got) != len(rows):
-                raise RuntimeError(f'Falcon token/CRC mismatch or truncation: got {len(got)}, want {len(rows)}')
-            if 'T64BENCH,SMOL_RUN_DONE,1' not in text:
+            if len(got) < len(rows) or got[:len(rows)] != rows:
+                first = next((i for i, (g, r) in enumerate(zip(got, rows)) if g != r), min(len(got), len(rows)))
+                raise RuntimeError(f'Falcon token/CRC mismatch or truncation: got {len(got)}/{len(rows)} rows, '
+                                   f'first divergence at token {first}')
+            if len(rows) == total_rows and 'T64BENCH,SMOL_RUN_DONE,1' not in text:
                 raise RuntimeError('Falcon ROM did not report successful completion')
             result['passed'] = True
-            result['tokens'] = got
+            result['tokens'] = got[:len(rows)]
             session.record_result('OK')
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(f'PASS: {len(rows)} Falcon token ids and logits CRCs match expected reference')
     return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--build', type=Path, required=True)
+    ap.add_argument('--rom', type=Path, required=True)
+    ap.add_argument('--verify-rom', type=Path, required=True)
+    ap.add_argument('--expected', type=Path, required=True)
+    ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--timeout', type=int, default=1200)
+    ap.add_argument('--tokens', type=int, default=0,
+                    help='compare only the first N expected rows and stop capture after token N (0 = all)')
+    args = ap.parse_args()
+    try:
+        return run(args)
+    except Exception as exc:
+        if args.output.is_dir():
+            (args.output / 'result.json').write_text(json.dumps(
+                {'passed': False, 'error': f'{type(exc).__name__}: {exc}'}, indent=2) + '\n', encoding='utf-8')
+        raise
 
 
 if __name__ == '__main__':

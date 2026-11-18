@@ -26,15 +26,18 @@ static uint8_t buf[SECTOR_BYTES * READ_SECTORS] __attribute__((aligned(16)));
 int main(void)
 {
     t64_crash_recovery_install();
-    t64_status_init("falcon_sd_v", T64_BUILD_SHA);
+    t64_status_init("FALCON SD", T64_BUILD_SHA);
     t64_status_data status = {.phase="LOAD"};
     t64_status_update(&status);
     if (!debug_init_usblog()) {
         status.phase = "FAILED"; status.reason = "USB"; t64_status_update(&status); return 1;
     }
+    debugf("T64BENCH,FALCON_SD_VERIFY_START,build=%s,lba=%u,bytes=%u\n",
+           T64_BUILD_SHA, (unsigned)BANK_LBA, (unsigned)BANK_BYTES);
     wait_ms(2000);
     volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
     pi[5]=0x40u; pi[6]=0x12u; pi[7]=7u; pi[8]=3u;
+    debugf("T64BENCH,FALCON_SD_VERIFY_STAGE,stage=card_init\n");
     int rc = cart_card_init();
     if (rc != 0 || cart_card_rd_dram(buf, 0u, 1u) != 0) {
         debugf("T64BENCH,FALCON_SD_VERIFY_ERROR,stage=init,rc=%d\n", rc);

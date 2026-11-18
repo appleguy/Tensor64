@@ -103,6 +103,22 @@ class SharedSC64LockTests(unittest.TestCase):
             self.assertRegex(uploaded[0], rb'T64PARK1\d{6} \d{2}:\d{2}:\d{2}\x00--\x00')
             self.assertEqual(kwargs["timeout"], sc64_lock.PARK_UPLOAD_TIMEOUT)
 
+    def test_park_without_reboot_ack_reports_power_cycle_not_parked(self) -> None:
+        import contextlib, io, sc64_lock
+        with tempfile.TemporaryDirectory() as temp:
+            rom, pin = self._park_fixture(Path(temp))
+            unacked = subprocess.CompletedProcess(
+                [], 0, "Uploading ROM... done\nWarning: no response for [Reboot] AUX message\n", "")
+            err = io.StringIO()
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "PARK_SHA256", pin), \
+                 mock.patch.object(sc64_lock.subprocess, "run", return_value=unacked), \
+                 contextlib.redirect_stderr(err):
+                self.assertFalse(sc64_lock.park_console("/dev/cu.usbserial-SC64TEST", allow_fallback=False))
+        self.assertIn("park ROM loaded but console did not reboot (no AUX reply); power cycle needed",
+                      err.getvalue())
+        self.assertNotIn("parked console", err.getvalue())
+
     def test_teardown_can_require_and_verify_park_rom_readback(self) -> None:
         import hashlib, importlib, sc64_lock
         importlib.reload(sc64_lock)
