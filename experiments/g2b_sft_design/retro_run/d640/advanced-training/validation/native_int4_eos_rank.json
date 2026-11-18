@@ -1,0 +1,122 @@
+{
+  "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+  "eos_subset_sha256": "b7c355db63029eaa22b7687aa4b4f06dad18fb4c6352d401b63611a0435e15b3",
+  "panels": {
+    "coherence20": {
+      "greedy": {
+        "before_cap_actual_eos_winner": 13,
+        "before_cap_raw_eos_top10": 20,
+        "before_cap_raw_eos_top5": 20,
+        "before_cap_raw_eos_winner": 13,
+        "cap_only_before_cap_raw_eos_top10": 7,
+        "cap_only_before_cap_raw_eos_top5": 7,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 873,
+        "cap_only_final_median_raw_eos_rank": 873,
+        "frames": 953,
+        "ranked_eos_promoted_frames": 0,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 13,
+        "stop_cap": 7,
+        "stop_eos": 13,
+        "trajectories": 20
+      },
+      "t75": {
+        "before_cap_actual_eos_winner": 10,
+        "before_cap_raw_eos_top10": 20,
+        "before_cap_raw_eos_top5": 19,
+        "before_cap_raw_eos_winner": 6,
+        "cap_only_before_cap_raw_eos_top10": 10,
+        "cap_only_before_cap_raw_eos_top5": 9,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 2523.0,
+        "cap_only_final_median_raw_eos_rank": 2528.5,
+        "frames": 1038,
+        "ranked_eos_promoted_frames": 4,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 6,
+        "stop_cap": 10,
+        "stop_eos": 10,
+        "trajectories": 20
+      }
+    },
+    "dedicated_eos15": {
+      "greedy": {
+        "before_cap_actual_eos_winner": 9,
+        "before_cap_raw_eos_top10": 15,
+        "before_cap_raw_eos_top5": 15,
+        "before_cap_raw_eos_winner": 9,
+        "cap_only_before_cap_raw_eos_top10": 6,
+        "cap_only_before_cap_raw_eos_top5": 6,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 641.5,
+        "cap_only_final_median_raw_eos_rank": 641.5,
+        "frames": 600,
+        "ranked_eos_promoted_frames": 0,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 9,
+        "stop_cap": 6,
+        "stop_eos": 9,
+        "trajectories": 15
+      },
+      "t75": {
+        "before_cap_actual_eos_winner": 8,
+        "before_cap_raw_eos_top10": 15,
+        "before_cap_raw_eos_top5": 15,
+        "before_cap_raw_eos_winner": 4,
+        "cap_only_before_cap_raw_eos_top10": 7,
+        "cap_only_before_cap_raw_eos_top5": 7,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 831,
+        "cap_only_final_median_raw_eos_rank": 831,
+        "frames": 739,
+        "ranked_eos_promoted_frames": 4,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 4,
+        "stop_cap": 7,
+        "stop_eos": 8,
+        "trajectories": 15
+      }
+    },
+    "fixed95": {
+      "greedy": {
+        "before_cap_actual_eos_winner": 58,
+        "before_cap_raw_eos_top10": 93,
+        "before_cap_raw_eos_top5": 93,
+        "before_cap_raw_eos_winner": 58,
+        "cap_only_before_cap_raw_eos_top10": 35,
+        "cap_only_before_cap_raw_eos_top5": 35,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 1920,
+        "cap_only_final_median_raw_eos_rank": 1920,
+        "frames": 3961,
+        "ranked_eos_promoted_frames": 0,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 58,
+        "stop_cap": 37,
+        "stop_eos": 58,
+        "trajectories": 95
+      },
+      "t75": {
+        "before_cap_actual_eos_winner": 56,
+        "before_cap_raw_eos_top10": 93,
+        "before_cap_raw_eos_top5": 92,
+        "before_cap_raw_eos_winner": 43,
+        "cap_only_before_cap_raw_eos_top10": 37,
+        "cap_only_before_cap_raw_eos_top5": 36,
+        "cap_only_before_cap_raw_eos_winner": 0,
+        "cap_only_final_median_actual_eos_rank": 1910,
+        "cap_only_final_median_raw_eos_rank": 1912,
+        "frames": 4461,
+        "ranked_eos_promoted_frames": 13,
+        "raw_eos_displaced_frames": 0,
+        "raw_eos_winner_frames": 43,
+        "stop_cap": 39,
+        "stop_eos": 56,
+        "trajectories": 95
+      }
+    }
+  },
+  "source_run_receipt_sha256": "1fd2fc92cb487aa37b0211d4a7ca642fc4861ece0b79c89f145d2c176ff645a5",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}

@@ -418,3 +418,34 @@ parked. No scorer or model job was run.
 Reproduce with `python -m experiments.g2b_sft_design.posttrain.audit_lfm3_k_rest
 SAMPLE TEACHER_TOKENIZER STUDENT_TOKENIZER` using the same private inputs as the
 historical smoke above. The committed JSON includes hashes and aggregates only.
+
+### Native EOS near misses: do not attribute the failure to direct penalty suppression
+
+The [rank audit](advanced-training/validation/native_int4_eos_rank.json)
+rehashed all 190 retained native paths and rechecked each selected ID
+against all 8,192 signed Q6 scores using the actual tie-break and history.
+EOS was absent from all prompt IDs and cannot have been selected earlier
+on a surviving trajectory. Thus T75 cannot directly displace a raw
+EOS winner on the **same** state: it only lowers already-seen contenders
+relative to unseen EOS. It can still change earlier tokens and thereby
+change what the model scores later.
+
+| Dedicated stop items, 15 per mode | Native EOS before cap | Cap rows with raw EOS ever top 5 before cap | Cap rows with raw EOS ever rank 1 before cap | Median raw EOS rank on last capped frame |
+|---|---:|---:|---:|---:|
+| T75 | 8 | 7/7 | 0/7 | 831 |
+| Greedy | 9 | 6/6 | 0/6 | 641.5 |
+
+Four of the eight T75 stops became winners only after the repetition
+adjustment on their observed states (13 of 56 across fixed95). The
+misses are not uniformly low-EOS trajectories: each dedicated capped
+trajectory had an earlier top-five EOS state, but none had a raw EOS
+winner. A top-five rank says nothing about whether the answer was
+complete. This rules out blaming direct EOS penalty at the failing
+states; it does not rank either sampler for quality or isolate the
+cause of history divergence. Do not retune on these items or add a
+global EOS boost. Keep the next review focused on answer completeness
+and correctness on the separate blinded diagnostic; investigate
+response-conditioned data/template and objective only with an admitted
+comparison. No generation or optimization was run.
+
+Replay: `python -m experiments.t64_quality.audit_d640_native_eos_rank FULL_NATIVE_RUN`.
