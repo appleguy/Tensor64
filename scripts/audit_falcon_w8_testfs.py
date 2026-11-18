@@ -24,7 +24,10 @@ SLAB = re.compile(SLAB_PREFIX + r"start=0x([0-9a-fA-F]{8}),end=0x([0-9a-fA-F]{8}
                   r"heap_top=0x([0-9a-fA-F]{8}),stack_floor=0x([0-9a-fA-F]{8})")
 W8_SLAB_BYTES = 0xEE800
 STACK_FLOOR = 0x807F0000
-TESTFS = "T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=103345920"
+TESTFS_PREFIX = "T64BENCH,FALCON_SD_TEST_FS,"
+TESTFS = TESTFS_PREFIX + "active=1,bytes=103345920"
+RAW_PREFIX = "T64BENCH,FALCON_SD_RAW_READY,"
+RAW = RAW_PREFIX + "lba=10000000,sectors=201848,logical_bytes=103345920,max_read_sectors=16"
 DONE = "T64BENCH,SMOL_RUN_DONE,"
 ROWS = 32
 
@@ -36,7 +39,8 @@ def parse_rows(matches, label):
     return rows
 
 
-def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
+def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens,
+            raw_sd=False):
     if not (0 <= prompt_index < 8 and 0 < prompt_tokens <= max_prompt <= context - ROWS):
         raise ValueError("configured prompt cannot fit the pinned 32-row window")
     if len(sram) != 32768 or sram[:8] != b"T64LOG01" or sram[12:16] != b"\0" * 4:
@@ -51,18 +55,19 @@ def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
         raise ValueError("truncated or invalid SRAM record")
     lines = payload.decode("utf-8").split("\n")[:-1]
     init = [i for i, row in enumerate(lines) if row.startswith(INIT_PREFIX)]
-    testfs = [i for i, row in enumerate(lines) if row.startswith("T64BENCH,FALCON_SD_TEST_FS,")]
+    transport = [i for i, row in enumerate(lines) if row.startswith((TESTFS_PREFIX, RAW_PREFIX))]
+    expected_transport = RAW if raw_sd else TESTFS
     prompt = [i for i, row in enumerate(lines) if row.startswith(PROMPT_PREFIX)]
     terminal = [i for i, row in enumerate(lines) if row.startswith(DONE)]
     indexed = [(i, TOKEN.fullmatch(row)) for i, row in enumerate(lines) if row.startswith(TOKEN_PREFIX)]
-    if (len(init) != 1 or len(testfs) != 1 or lines[testfs[0]] != TESTFS
+    if (len(init) != 1 or len(transport) != 1 or lines[transport[0]] != expected_transport
             or len(terminal) != 1 or lines[terminal[0]] != DONE + "1"
-            or not testfs[0] < init[0] < terminal[0]
+            or not transport[0] < init[0] < terminal[0]
             or any(row.startswith("T64BENCH,SMOL_ERROR,") for row in lines)
             or any(not m or not init[0] < i < terminal[0] for i, m in indexed)):
-        raise ValueError("expected a single TestFS init-to-successful-DONE run with no SMOL errors")
+        raise ValueError("expected one matching transport marker, init, and successful DONE with no SMOL errors")
     slabs = [i for i, row in enumerate(lines) if row.startswith(SLAB_PREFIX)]
-    if len(slabs) != 1 or not testfs[0] < slabs[0] < init[0]:
+    if len(slabs) != 1 or not transport[0] < slabs[0] < init[0]:
         raise ValueError("expected one W8 allocator slab span before init")
     span = SLAB.fullmatch(lines[slabs[0]])
     if not span:
@@ -106,7 +111,8 @@ def compare(sram, oracle, *, context, max_prompt, prompt_index, prompt_tokens):
             "prompt_marker": {"index": prompt_index, "tokens": prompt_tokens},
             "observed_init_slab": {"start": start, "end": end, "heap_top": heap_top,
                                    "stack_floor": stack_floor},
-            "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing"}
+            "scope": ("raw-SD transcript parity; not proof of live origin, admission, or timing"
+                      if raw_sd else "Ares TestFS; not physical SD, prompt encoding, display, or timing")}
 
 
 def main():

@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
+from falcon_sd_bank_capture import verify_bank_capture
 from sc64_lock import sc64_session, require_rom_status
 import sc64_live as live
 
@@ -61,35 +62,6 @@ def expected_rows(path: Path) -> list[tuple[int, int, str]]:
     if len(rows) not in (2, 32, 128) or [x[0] for x in rows] != list(range(len(rows))):
         raise ValueError('expected exactly 2, 32 or 128 consecutive oracle rows')
     return rows
-
-
-def verify_bank_capture(payload: bytes, *, lba: int, sectors: int, bank_sha: str) -> None:
-    """Require one complete, ordered verifier transcript before the decoder upload."""
-    # Ignore an incomplete final transport line; it cannot authenticate
-    # the terminal marker. Debug transport may translate LF to CRLF.
-    lines = [line.removesuffix(b'\r') for line in payload.split(b'\n')[:-1]]
-    prefix = b'T64BENCH,FALCON_SD_'
-    markers = (b'VERIFY_START,', b'EXTENT,', b'SHA256,', b'DONE,')
-    expected = (
-        rb'VERIFY_START,build=[^,\r\n]+,lba=' + str(lba).encode() +
-        rb',bytes=' + str(sectors * 512).encode(),
-        re.escape(f'EXTENT,index=0,lba={lba},sectors={sectors}'.encode()),
-        re.escape(f'SHA256,{bank_sha}'.encode()),
-        rb'DONE,sha_match=1,release=0,reopen=0',
-    )
-    selected = []
-    for line in lines:
-        if not line.startswith(prefix):
-            continue
-        row = line[len(prefix):]
-        if row.startswith(b'VERIFY_ERROR,'):
-            raise RuntimeError('raw Falcon bank verifier reported an error; decoder withheld')
-        if row.startswith(markers):
-            selected.append(row)
-    if len(selected) != len(expected) or any(
-        not re.fullmatch(pattern, row) for pattern, row in zip(expected, selected)
-    ):
-        raise RuntimeError('raw Falcon bank extent/SHA precheck failed; decoder withheld')
 
 
 def run(args: argparse.Namespace) -> int:

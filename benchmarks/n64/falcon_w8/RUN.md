@@ -134,3 +134,26 @@ prompt before prefill and each emitted ID/CRC pair before the next step.
 Clean rebuilt raw and full-prompt TestFS images are retained at
 `sram-log-offline-20261118/`; neither was executed. Use the older exact
 receipts above for the runs, not the new hashes.
+
+#### Full-prompt raw-SD candidate (offline only)
+
+`make -C benchmarks/n64 falcon_w8_raw_full` builds the fixed ctx64/cap19/
+index1/32-output profile as `falcon_w8_full_sd.z64`. It does not write an
+SD bank or contact a device. The existing TestFS target remains distinct.
+The clean raw image from `ee39a4ae` is
+`5906558e17ee715dd0fdf0bc32e1c7b1bacbc63327e4881fe161b6b6e0243d90`;
+its private `rawsd-offline-20261118/full-prompt-candidate/` receipt
+contains the actual ELF, config and disassembly. The ROM has no embedded
+bank. Its raw-ready log identifies the compiled extent, not its contents.
+
+If a physical run is separately admitted, first establish the card
+identity and extent ownership, and retain the outcomes of the exact
+padded-bank verifier and decoder under one exclusive session. Pin both
+uploaded ROMs and both captures in the session receipt. The offline
+`scripts/audit_falcon_w8_raw_tapes.py` checks the supplied pins, exact
+bank-verifier extent and digest, raw transport marker, 32 emitted
+IDs/positions, 32 CRCs and terminal success against the independent
+cap19 oracle. It cannot prove card identity, live origin, or exclusive
+admission, and never sets those flags. Neither the new ROM nor this
+transcript comparator has a physical W8 capture yet. Physical speed and
+end-to-end prompt I/O are independent acceptance gates.
