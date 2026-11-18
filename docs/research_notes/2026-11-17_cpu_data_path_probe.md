@@ -323,3 +323,15 @@ Status of the promo's six follow-ups (from this file @ `23d25daa1`, copied to b-
 - Re-ask whether CPU entropy decoding pays: **done, no** (section above); residual conditional probe → b-5fbif.16.
 
 Related follow-ups owned elsewhere ([NUM] consolidated console probes 1–4): W4 slab errors=1 fix and `w4c3_g32` cycles, head W8 g32 GEMV cycles, `fwht_q15` cycles (b-5fbif.6); `rdp_ci8_tlut_copy_probe` (b-5fbif.4).
+
+## Lead disposition of the conditional entropy probe (2026-11-18)
+
+**b-5fbif.16 result:** No physical decoder probe needed for the selected Falcon
+W8 g32 GPTQ ROM. This is a scope decision, not a measured cycles/code result.
+The measured HOST entropy (3.739 bits/code) is for W4 codes, not W8. Its
+ideal 0.261 bit/weight saving on the 63.7M W4 weights priced above is only
+about 2.08 MB before code tables, framing and decoder state. The active W8
+placement already requires SD streaming (about 96 MB versus 67.1 MB cart
+SDRAM); no accepted design or capacity gate depends on this W4 saving.
+Revisit only if a measured, quality-admitted lower-bit format has a named
+capacity tier within the net saving and a credible CPU budget under PI+SP.
