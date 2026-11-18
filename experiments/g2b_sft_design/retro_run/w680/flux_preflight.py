@@ -52,6 +52,50 @@ def check_storage(mount, disks, protected_serial):
     return dataset
 
 
+def check_pool_devices(status, disks, protected_serial, root_pool, resolve):
+    """Check the flat OpenZFS 2.4 inventory, including spares/logs/cache."""
+    version = status["output_version"]
+    require(version["command"] == "zpool status" and version["vers_major"] == 0,
+            "unknown ZFS status schema")
+
+    def paths(nodes):
+        for node in nodes:
+            path = node["path"]
+            require(isinstance(path, str) and path.startswith("/dev/"),
+                    "incomplete device path inventory")
+            yield path
+            yield from paths(node.get("children", []))
+
+    all_paths = set(paths(disks["blockdevices"]))
+    protected_nodes = [node for node in disks["blockdevices"]
+                       if node["type"] == "disk" and (node["serial"] or "").strip() == protected_serial]
+    require(len(protected_nodes) == 1, "protected disk serial missing or ambiguous")
+    protected = set(paths(protected_nodes))
+    pools = status["pools"]
+    require(root_pool in pools, "ZFS inventory lacks the root pool")
+    checked = 0
+    for name, pool in pools.items():
+        leaves = 0
+        for vdev in pool["vdevs"].values():
+            require("vdevs" not in vdev, "expected flat ZFS vdev inventory")
+            kind = vdev.get("vdev_type")
+            if "path" not in vdev:
+                require(kind in {"root", "mirror", "raidz", "draid", "replacing", "spare"}
+                        or (kind is None and vdev.get("name") == name),
+                        "ZFS vdev has no checkable path")
+                continue
+            path = vdev["path"]
+            require(kind == "disk" and isinstance(path, str) and path.startswith("/dev/"),
+                    "ZFS vdev is not a checkable block device")
+            path = resolve(path)
+            require(path in all_paths, "ZFS vdev absent from block inventory")
+            require(path not in protected, "protected disk or descendant in imported ZFS pool")
+            leaves += 1
+        require(leaves > 0, "ZFS pool has no checkable block devices")
+        checked += leaves
+    return checked
+
+
 def check_gpus(gpu_text, compute_text, active_graphics):
     devices = [dict(zip(GPU_FIELDS.split(","), row, strict=True))
                for row in csv.reader(gpu_text.splitlines(), skipinitialspace=True) if row]
@@ -73,8 +117,11 @@ def collect(serial):
     require(release.get("ID") == "ubuntu" and release.get("VERSION_ID") == "26.04",
             "expected Ubuntu 26.04 release family")
     mount = json.loads(command("findmnt", "-J", "-o", "SOURCE,FSTYPE", "--mountpoint", "/"))
-    disks = json.loads(command("lsblk", "-J", "-T", "-o", "NAME,TYPE,SERIAL,MOUNTPOINTS"))
+    disks = json.loads(command("lsblk", "-J", "-T", "-o", "NAME,PATH,TYPE,SERIAL,MOUNTPOINTS"))
     root = check_storage(mount, disks, serial)
+    vdev_count = check_pool_devices(
+        json.loads(command("zpool", "status", "-j", "--json-flat-vdevs", "-LP")),
+        disks, serial, root.split("/")[0], lambda path: str(Path(path).resolve(strict=True)))
     pool = command("zpool", "list", "-H", "-o", "name,health", root.split("/")[0]).split()
     require(pool == [root.split("/")[0], "ONLINE"], "root pool not online")
     require(command("zpool", "status", "-x", pool[0]).strip() == f"pool '{pool[0]}' is healthy",
@@ -88,7 +135,8 @@ def collect(serial):
     return {"scope": "read-only snapshot, not lease/admission or hardware qualification",
             "hostname": socket.gethostname(), "ubuntu": release["VERSION_ID"],
             "kernel": platform.release(), "root": root, "pool": pool[1],
-            "protected_disk": "present and unmounted", "gpus": devices,
+            "protected_disk": "present, unmounted and absent from imported pool devices",
+            "imported_pool_device_entries_checked": vdev_count, "gpus": devices,
             "compute": "none observed", "displays": "disabled"}
 
 

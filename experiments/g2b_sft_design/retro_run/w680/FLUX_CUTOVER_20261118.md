@@ -290,3 +290,42 @@ admission to boot the target or touch its disks.
   README passes `autoinstall`: interactive sections are not a
   storage interlock. W680 remains untouched and under the existing
   hardware owner.
+
+### Shrink-to-service handoff: evidence and order (am-10027)
+
+- **WinPE and installer remain single-controller work.** Wait for the WinPE
+  terminal receipt. Before installing, the existing Web controller records
+  the post-shrink exact sector start/end, disk serial and partition GUIDs,
+  bootable Windows, and unchanged P4600/ESP/recovery partition geometry.
+  170.29 GiB is a requested C: size, not proof of a free extent. Guided
+  whole-disk ZFS and any proposal without an explicit disk/interval map are
+  no-go. If the chosen installer cannot show and honor that map, keep the
+  verified live media as rescue only and stop before storage confirmation.
+- **Installed Linux does not by itself release the GPU fence.** Web hands off
+  a trusted SSH host key, installed ZFS and return-boot evidence, identity
+  of untouched protected media and explicit end of sole migration control.
+  The updated snapshot now checks all imported pools with
+  [OpenZFS 2.4 flat status JSON](https://openzfs.github.io/openzfs-docs/man/v2.4/8/zpool-status.8.html),
+  mapping vdev paths (including cache, log, special and spare devices) into
+  the full block inventory. An unmounted P4600 is still a no-go if any of
+  its devices appears in an imported pool. Unknown paths, file vdevs and
+  unexpected format fail closed. This does not replace the before/after
+  partition receipt or certify prior disk writes. Tested against offline
+  fixtures only.
+- **Two independent GPU decisions.** First, under a 3090-only Tensor64
+  reservation, run one read-only fixed-panel smoke on a hash-pinned
+  checkpoint; keep outputs on Linux, never D:. Then, separately and when
+  both UUIDs are available, run the bounded open-module peer canary above.
+  Save the module identity, driver/CUDA ABI, UUIDs, topology, both copy
+  controls and exit status. No global peer enable; a peer failure leaves
+  the known-good single-3090 configuration intact.
+- **Lease-back stays disabled unless both launchers use the same enforcing
+  admission path.** Prove one conflicting Tensor64/LLM claim is denied at
+  admission, not just logged. Offer 3070-only first (one bounded LLM service);
+  do not loan the 3090 while a Tensor64 reservation or waiting job needs it.
+  Record UUID, service, expiry, drain deadline, and reclaim owner. On
+  reclaim/expiry: close new admissions → drain active requests → stop
+  service → verify process exit, GPU idle and formal lease return → admit
+  Tensor64. If a step fails, keep that UUID fenced and surface the failing
+  receipt; never treat timeout or observed idleness as return. No broker
+  deployment or host-side test was performed here.
