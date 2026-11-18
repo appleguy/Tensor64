@@ -42,7 +42,7 @@ def paired(model, panel, *, device):
         raise ValueError("empty scoring panel")
     rows = []
     try:
-        with torch.inference_mode():
+        with torch.no_grad():
             left_ctx = torch.full((1, left), PAD, device=device)
             for index, (rid, x, y) in enumerate(panel):
                 # One untouched document per forward: no cross-document history or padding.

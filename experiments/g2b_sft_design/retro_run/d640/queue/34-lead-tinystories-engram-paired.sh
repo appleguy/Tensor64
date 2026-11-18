@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Inference only: isolate the trained parent's Engram contribution.
+set -Eeuo pipefail
+umask 077
+R=/srv/wNVM/AI_Agent_Runtime
+Q=$R/t64-gpu2-queue
+S=$R/t64-d640-tinystories-pilot-20261118
+P=$R/t64-d640-posttrain-run-s1997-ce
+TOK=/srv/wrx-windows/E/Tensor64/d640-8k-frozen/tokenizer.json
+GPU=GPU-67dee5f9-d668-a5de-60c4-44fc348051f3
+EVAL=$S/engram-paired-d868b0f8.py
+OUT=$S/engram-paired-parent.json
+ENTRY=$S/code/experiments/g2b_sft_design/retro_run/d640/eval_tinystories_continuation.py
+[[ -e /proc/$PPID/fd/9 && $(readlink /proc/$PPID/fd/9) == "$Q/.runner.lock" ]]
+grep -Eq ' 33-lead-tinystories-console-pairs\.sh rc=0$' "$Q/done/status.log"
+[[ $(nvidia-smi -i "$GPU" --query-gpu=index --format=csv,noheader) == 2 ]]
+[[ -z $(nvidia-smi -i "$GPU" --query-compute-apps=pid --format=csv,noheader) ]]
+[[ ! -e "$OUT" ]]
+sha256sum --check --strict <<PINS
+d868b0f8a2fb5cc8840bb889ca67671a9646808eb57418006fa0313a88b5d44b  $EVAL
+854f8a5a15d95ed36d3ea9d9682e8d25b8d6aed9ac7b5598ea3ed2f5c67429bc  $ENTRY
+c95c420e18cfbc529a866c25e7f482b90c5f85ff836ba33ec2c25aa12f741b36  $S/story-eval-a7e651b6.tar.gz
+PINS
+PY=/home/tech/t64-venv/bin/python
+runtime=$(mktemp -d "$S/engram-runtime.XXXXXX")
+trap 'rm -rf -- "$runtime"' EXIT
+tar -xf "$S/story-eval-a7e651b6.tar.gz" -C "$runtime"
+export CUDA_VISIBLE_DEVICES="$GPU" CUDA_DEVICE_ORDER=PCI_BUS_ID
+export PYTHONPATH="$S/code:$runtime" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+timeout --kill-after=30s 25m "$PY" "$EVAL" --validation "$S/records/validation.jsonl" \
+    --tokenizer "$TOK" --checkpoint "$P/sft/final.pt" --rope-export "$P/eval_gpu2/export" --out "$OUT"
+sha256sum "$OUT"
