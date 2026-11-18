@@ -171,3 +171,34 @@ cap19 oracle. It cannot prove card identity, live origin, or exclusive
 admission, and never sets those flags. Neither the new ROM nor this
 transcript comparator has a physical W8 capture yet. Physical speed and
 end-to-end prompt I/O are independent acceptance gates.
+
+#### Optional embedding-only gather (offline native parity)
+
+`make -C benchmarks/n64 falcon_w8_raw_gather` builds a separate raw
+`falcon_w8_full_sd_gather.z64`; the accepted TestFS receipts and the
+default raw-SD target do not adopt it. The experimental branch reads
+32 code bytes and four scale bytes per g32 group of the input embedding
+instead of the entire tied-head slab. The head scan, body slabs, bank
+format, and group dequantization are unchanged.
+
+Two current-source native ctx64/cap19 builds, with and without
+`-DT64_FALCON_W8_EMBED_GATHER=1`, independently matched the retained
+oracle SHA-256 `45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672`
+(all 32 token IDs and logits CRCs); the logged output pieces were also
+identical between controls. Native bank API counters (not DMA):
+
+| Phase (prompt 1) | Full slab | Gather |
+|---|---:|---:|
+| Prefill requested bytes | 110,739,456 | 102,489,984 |
+| Decode requested bytes (each of five logged steps) | 103,071,744 | 102,482,496 |
+
+The earlier pinned-bank sector model predicts 73 commands / 590,336 B
+versus 32 / 16,384 B per embedding, or 8,035,328 fewer nominal SD
+bytes across the 14-input prefill. This does not establish faster real
+SD service: the gather uses 32 small, separated reads and the tied head
+still dominates. The raw gather ROM SHA-256 is
+`66c1dbefb23fe8cd23743e420b3c951328200ba6eceed3a2c6c8e0914deb371c`.
+The private `rawsd-offline-20261118/embed-gather-candidate/` archive
+has both native logs/receipts and the separate raw ROM/ELF/build log.
+No guest execution, physical upload, DMA proof, or speed claim. Keep
+the simpler baseline as the first admitted raw run.

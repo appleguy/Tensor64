@@ -2657,8 +2657,23 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
     if (token >= SD_VOCAB) return false;
 #if T64_FALCON_W8
     uint32_t slab = token / T->slab_rows, row = token % T->slab_rows;
+#if defined(T64_FALCON_W8_EMBED_GATHER) && T64_FALCON_W8_EMBED_GATHER
+    // Prediction and tied head still use their full original slabs. Only
+    // the single input row is fetched here, with identical group arithmetic.
+    if (slab >= T->slab_count || T->cols != SD_HID) return false;
+    uint32_t base = T->offset + slab * T->slab_bytes;
+    uint8_t codes[32] __attribute__((aligned(16)));
+    uint8_t meta[4] __attribute__((aligned(16)));
+    for (uint32_t g = 0; g < T->cols / 32u; ++g) {
+        uint32_t group_row = g * T->slab_rows + row;
+        if (!sd_rom_read(s, base + group_row * 32u, codes, sizeof(codes)) ||
+            !sd_rom_read(s, base + T->code_bytes + group_row * 4u, meta, sizeof(meta)) ||
+            !falcon_w8_embedding_group(codes, meta, out + g * 32u)) return false;
+    }
+#else
     const uint8_t *data = sd_slab_acquire(s, 0, slab);
     if (s->io_failed || !falcon_w8_embedding(data, T->slab_rows, T->cols, row, out)) return false;
+#endif
     for (uint32_t i = 0; i < T->cols; ++i) out[i] *= 0.11083984375f;
     return true;
 #else

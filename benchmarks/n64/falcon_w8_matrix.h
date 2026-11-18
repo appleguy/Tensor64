@@ -9,6 +9,7 @@ bool falcon_w8_gemv(const uint8_t *slab, uint32_t rows, uint32_t cols,
                     const int16_t *act, float act_scale, bool head, float *out);
 bool falcon_w8_embedding(const uint8_t *slab, uint32_t rows, uint32_t cols,
                          uint32_t row, float *out);
+bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32]);
 uint16_t falcon_w8_f32_to_f16(float value);
 float falcon_w8_f16_to_f32(uint16_t value);
 #endif

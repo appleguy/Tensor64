@@ -92,6 +92,15 @@ bool falcon_w8_gemv(const uint8_t *slab, uint32_t rows, uint32_t cols,
     return true;
 }
 
+bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32])
+{
+    uint32_t m = be32(meta);
+    if ((m & 65535u) != 32767u) return false;
+    float scale = falcon_w8_f16_to_f32(m >> 16);
+    for (uint32_t c = 0; c < 32u; ++c) out[c] = code(codes + c) * scale;
+    return true;
+}
+
 bool falcon_w8_embedding(const uint8_t *slab, uint32_t rows, uint32_t cols,
                          uint32_t row, float *out)
 {
@@ -99,11 +108,9 @@ bool falcon_w8_embedding(const uint8_t *slab, uint32_t rows, uint32_t cols,
     const uint8_t *meta = slab + (size_t)rows * cols;
     uint32_t groups = cols / 32u;
     for (uint32_t g = 0; g < groups; ++g) {
-        uint32_t m = be32(meta + ((size_t)g * rows + row) * 4u);
-        if ((m & 65535u) != 32767u) return false;
-        const uint8_t *w = slab + ((size_t)g * rows + row) * 32u;
-        float scale = falcon_w8_f16_to_f32(m >> 16);
-        for (uint32_t c = 0; c < 32u; ++c) out[g * 32u + c] = code(w + c) * scale;
+        size_t group_row = (size_t)g * rows + row;
+        if (!falcon_w8_embedding_group(slab + group_row * 32u, meta + group_row * 4u,
+                                      out + g * 32u)) return false;
     }
     return true;
 }
