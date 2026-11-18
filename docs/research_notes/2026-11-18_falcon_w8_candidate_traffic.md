@@ -428,3 +428,34 @@ compute gaps, cache/card history, or retries. Treat it as a transport
 holdout only. End-to-end Tick calibration still requires separate measured
 timestamps from a parity-passing, attributed whole-token run. No device
 was used to produce this receipt.
+
+### Exact-order SD replay specimen — cross-built, not booted
+
+`benchmarks/n64/falcon_w8_sd_replay` consumes the pinned indexed trace and
+stream receipt above. The generator rechecks the full trace hash and each
+slice hash; the linked specimen contains the four calibration slices and
+the complete **12,851-command** last-window transport holdout, **13,571
+commands** total. It uses the original requested LBA/size/order/direct flag
+and useful subrange. Raw Count includes direct pre-DMA writeback and the
+cart call; wrapper Count also includes invalidation and bounced copy.
+These are *sums of per-command brackets*, not elapsed token wall time.
+The probe does not emulate the decoder's evolving destination addresses,
+compute gaps, or interaction with cartridge display reads. All runs use
+the fixed nominal PI tuple, with no per-command USB logging. A separate
+ordered integrity pass checks both expected concatenated CRCs, so CRC
+computation does not disturb the timed stream; that second pass does not
+prove that every byte in the timed pass was independently checked.
+
+Cross-built read-only ROM SHA-256:
+`fe696fe3cb8a47134e305fa472d9653b396492f4698e13221fb68bd3563687f7`,
+retained under private Falcon results `sd-replay.pMod86/`.
+Use the libdragon environment in the [Falcon runbook](../../benchmarks/n64/falcon_w8/RUN.md),
+an isolated copy of the specimen sources and
+`make all PLAN=ABS_STREAM_RECEIPT TRACE=ABS_READ_INDEXED_CSV`.
+The generated header reproduced byte-for-byte. The capture auditor
+`audit_capture.py LOG PLAN` fails closed on missing terminal success,
+wrong plan, timing order, incomplete/reordered slices or mismatched CRCs.
+No capture is independently attested by that parser alone. The holdout
+stays excluded from calibration fitting and cannot replace separate
+parity-passing end-to-end cadence and stage attribution. No emulator,
+console, flash, or lane 957 action.
