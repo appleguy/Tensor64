@@ -230,3 +230,38 @@ Replay `score_archived_retention_development ARCHIVE SAMPLE RATINGS RATINGS_SHA`
 against `diagnostic_blind_v2` and private
 `d640-retention-archived-review.bTDkoB`. No generation, training, or
 runtime change was needed to grade these retained answers.
+
+#### Fresh grounded free response still does not support a retention anchor
+
+Twelve held-in development contexts contain two short facts and a
+plausible competing answer. Use the same facts in two forms: an ordinary
+chat question with no exact wording or output-format demand, and a
+native raw-document continuation with an incomplete statement. The
+latter directly scaffolds the response, so it is a diagnostic contrast,
+not an instruction-retention substitute. Verify the known answer
+really extends the raw token prefix, and verify signed-Q6 rank
+independently at each emitted token. Both forms use the same CE
+checkpoint, exported host INT4, active Engram, T75 and cap32.
+
+| Host form | Target correct | Correct with no unsupported claims | EOS |
+|---|---:|---:|---:|
+| Chat | 0/12 | 0/12 | 8/12 |
+| Scaffolded raw completion | 4/12 | 2/12 | 12/12 |
+
+The one development reviewer knew the prompt form and scored target
+content and unsupported claims separately; no exact output matching.
+Several responses used the competing fact (e.g. shifted an attribute
+to the wrong entity), and others invented details despite a sufficient
+context. Raw scaffolding occasionally recovered the target but often
+did not preserve the immediately stated relation. These results do not
+isolate the role of prompt format, training data, quantization, or
+Engram. Normal stopping is not evidence of grounding. Do not carry
+these items to the sealed panel or claim 72 anchor-correct support.
+Keep the instruction checkpoint incumbent, keep general retention
+inconclusive, and proceed separately on the vetted matched data and
+sealed story comparison rather than iterating cosmetic chat formats.
+
+The [aggregate receipt](retention_grounded_development_receipt_20261118.json)
+binds both tapes, manual development ratings and exact checkpoint.
+Replay using `replay_grounded_retention_development run` and `rate`;
+private input and traces: `d640-retention-grounded.vPRisw`.

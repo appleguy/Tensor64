@@ -1,0 +1,40 @@
+{
+  "retention_gate_tested": false,
+  "review": {
+    "by_form": {
+      "chat": {
+        "both": 0,
+        "no_unsupported": 0,
+        "target_correct": 0
+      },
+      "completion": {
+        "both": 2,
+        "no_unsupported": 2,
+        "target_correct": 4
+      }
+    },
+    "output_sha256": "f9c42fddd4b27eead77dd087fbb1287112d67e0fbca88788a39d408c6c2013c4",
+    "ratings_sha256": "f49bb44605e81996818722ea55e249c2db958ddd4225ac980fab35744c232ea0",
+    "scope": "One Tensor64 Lead model reader, forms visible, development only"
+  },
+  "run": {
+    "cap": 32,
+    "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+    "executable_sha256": "3cfd79e5f532d45d14c20f0276ccef5572da2d811606bfa68520171a182acf6b",
+    "export_sha256": "8015c65f2db8fd346185ca9a04627ea1c3d6809ba625650e20c493f86130e6e1",
+    "items": 12,
+    "output_sha256": "f9c42fddd4b27eead77dd087fbb1287112d67e0fbca88788a39d408c6c2013c4",
+    "panel_sha256": "8338f154b8d3e79011fd8c2a161603c048955f5c6b089ec3dde1b93bd2aa113e",
+    "scope": "Development host T75, raw completion is not instruction following",
+    "stops": {
+      "chat": {
+        "cap": 4,
+        "eos": 8
+      },
+      "completion": {
+        "eos": 12
+      }
+    },
+    "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  }
+}
