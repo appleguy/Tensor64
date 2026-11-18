@@ -87,6 +87,20 @@ static void beat(int overflow) {
     ++heartbeat;
 }
 
+/* libdragon's debug_close_sdfs() only detaches FatFs; the SC64 keeps the card
+ * locked to the N64 side until it gets SD_CARD_OP DEINIT (operation 0,
+ * SC64 bootloader sc64_sd_card_deinit). Without this the host's
+ * `sc64deployer sd ...` fails with "SD card is locked by the N64 side". */
+static void park_release_sd_card(void) {
+    io_write(0x1FFF0010u, 0x00000000u);          /* KEY: reset */
+    io_write(0x1FFF0010u, 0x5F554E4Cu);          /* KEY: unlock 1 */
+    io_write(0x1FFF0010u, 0x4F434B5Fu);          /* KEY: unlock 2 */
+    io_write(0x1FFF0004u, 0);                    /* DATA0: pi_address (unused) */
+    io_write(0x1FFF0008u, 0);                    /* DATA1: operation DEINIT */
+    io_write(0x1FFF0000u, 'i');                  /* SR_CMD: SD_CARD_OP */
+    for (uint32_t n = 1000000u; (io_read(0x1FFF0000u) & (1u << 31)) && n; n--) {}
+}
+
 static bool load_sd_font(const char *path, t64_font_t *font) {
     FILE *fp = fopen(path, "rb");
     if (!fp) return false;
@@ -436,7 +450,13 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
         snprintf(font_status_msg, sizeof(font_status_msg), "SD: Mount failed");
         graphics_set_default_font();
     }
-    
+    /* Park mode: fonts are now in RAM; unmount so the SC64 releases the SD
+     * card to the host (sc64deployer sd ...). Workload ROMs keep their mount. */
+    if (is_park) {
+        if (sdfs_ok) debug_close_sdfs();
+        park_release_sd_card();
+    }
+
     if (workload_hdr.magic[0] == 'T' && workload_hdr.magic[7] == '1' && workload_hdr.deploy_time[0] != '0') {
         snprintf(deploy_stamp, sizeof(deploy_stamp), "%.19s", workload_hdr.deploy_time);
     } else {
