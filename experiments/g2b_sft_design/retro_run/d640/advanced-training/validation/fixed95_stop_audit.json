@@ -1,0 +1,36 @@
+{
+  "ce_updates_without_kd": 8505,
+  "checkpoint": "ea44c5f7cba743e170c2514ff1fe96d4de6fcfacefa652ad5205e2fba397df0f",
+  "cohorts": {
+    "gate_labelled": {
+      "answer_cap": 20,
+      "context_or_tie_cap": 0,
+      "eos": 0,
+      "eot": 0,
+      "items": 20,
+      "longest_prompt_tokens": 33
+    },
+    "other": {
+      "answer_cap": 71,
+      "context_or_tie_cap": 0,
+      "eos": 4,
+      "eot": 0,
+      "items": 75,
+      "longest_prompt_tokens": 41
+    }
+  },
+  "context": 256,
+  "eos": 1,
+  "eot": 2,
+  "scope": "saved stop labels and CPU template fixture; no generated token-ID trace or parity",
+  "sha256": {
+    "answers.jsonl": "e46373ff2aa7665c2cb22a086fabcaba9a37127f4e9b40c72aaf36a2bfc3a02b",
+    "gate_panel.jsonl": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53",
+    "manifest.json": "4f6d416471ffb9c8ff564c9d23206e359f9c3e0133e437d1c0aefb8acf731925",
+    "sft_log.jsonl": "53c69d1507f61f9d7f45de9f55cb48f65aa7da7602d6613b8209bee411283587",
+    "sft_open.py": "abcd5c4538979ebf56cf46207edbba230ca1233ceba812910b43b474b801e579",
+    "sft_panel.py": "bd93761e278f6edc5bb05b047063fe35134f12ac6a9ab7462aba821cf78036dd",
+    "templates.py": "b1ad98cccf0972f399057b4b620d845ed8eef843bccceb44fb0e38358d7bd3ae",
+    "tokenizer.json": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  }
+}

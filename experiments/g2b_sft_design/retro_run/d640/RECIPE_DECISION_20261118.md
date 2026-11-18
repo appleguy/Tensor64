@@ -126,3 +126,33 @@ Do not rerun training to settle this with the already saved checkpoints.
 Both item panels can share data, and the intervals don't quantify
 variation over training seeds. CPU replay: `paired_score_delta.py`
 and [receipt](advanced-training/validation/paired_ce_lr_s1997.json).
+
+### 23b fixed95: no natural stops on the 20 gate-labelled prompts
+
+The recovered `ea44c5f7` generation is **the plain-CE arm** of the
+one-extra-epoch LFM3-records comparison, starting from historical
+Nemotron-KD recipe A (`a06bc844`). It did not apply projected LFM3
+KD: all 8,505 saved updates report zero KD positions and null KD loss.
+This corrects the earlier shorthand calling 23b “projected LFM3
+extra-epoch”; only the sibling arm applied projected KD. This isn't
+the 3e-5 final50k-start seed1997 CE checkpoint either.
+
+| Saved cohort | EOS | EOT | Supplied answer cap | 256-token context cap |
+|---|---:|---:|---:|---:|
+| Gate-labelled (20) | 0 | 0 | 20 | 0 |
+| Other fixed95 (75) | 4 | 0 | 71 | 0 |
+
+The [CPU audit](advanced-training/validation/fixed95_stop_audit.json)
+verified the bound tokenizer's EOS=1/EOT=2 control IDs and that all
+95 single-turn generation prefixes match the training-template
+fixture. No observed cap was forced by context exhaustion. This
+rules out that specific explanation, not a data or numeric-path
+problem. The GPU script uses the Python T75 sampler with deterministic
+repetition weighting (not plain argmax despite the queue comment),
+and disables the shared-C Engram epilogue. The saved rows don't
+retain generated token IDs. Therefore this is adverse diagnostic
+evidence for promotion, **not** a formal preregistered EOS or greedy
+result, nor a packed-C parity or correctness assessment. No
+regeneration or threshold tuning on fixed95; keep this checkpoint
+unpromoted. Audit prebound training records for complete final answers
+and terminal EOS labels before another training proposal.
