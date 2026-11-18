@@ -1,0 +1,30 @@
+{
+  "abi": {
+    "llama_batch": {
+      "alignment": 8,
+      "bytes": 56,
+      "checked_fields": 7,
+      "retired_defrag_padding": false
+    },
+    "llama_context_params": {
+      "alignment": 8,
+      "bytes": 176,
+      "checked_fields": 38,
+      "retired_defrag_padding": true
+    },
+    "llama_model_params": {
+      "alignment": 8,
+      "bytes": 80,
+      "checked_fields": 17,
+      "retired_defrag_padding": false
+    }
+  },
+  "header_sha256": "19ad09e336dd61317ff816bbf448e9b76c1d925d430191429c17df4679f9a1a4",
+  "library_sha256": "aef3e6fe2a806c121470e0dfcf98107e8c8f17dea601008bb204619dc7a4e8a1",
+  "scope": "layout and vocabulary only; no inference context, logits or launch",
+  "vocab": {
+    "head_width": 128000,
+    "source_i32le_sha256": "4961a5518d5d25f602e47fa84db3ca01873c6fb578f1914cebedf041589aa0a3",
+    "tokens": 26
+  }
+}

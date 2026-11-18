@@ -81,3 +81,15 @@ logits, evidence of transfer, or lease authorization. A future admitted
 scorer run must still independently bind the inference library and execution
 manifest, verify the full-head rows, and justify the shared cross-tokenizer
 events before any student comparison. CE stays incumbent.
+
+The local [ABI/vocabulary receipt](../../../posttrain/lfm3_scorer_abi_receipt.json)
+checks native C offsets, field sizes, and aggregate size/alignment against
+the scorer's ctypes layouts for model params, context params, and batches.
+The retired `defrag_thold` slot is padding in this pinned header and does
+not move its neighboring fields. With the library binary pinned and the
+device list explicitly empty, the real scorer loaded the vocabulary only
+(the runtime reported that it skipped tensors), and its actual C-backed
+tokenization reproduced the exact independent **26-token** tape.
+No model context was created. This does not validate decode, output-row
+mapping on real logits, shared student/teacher events, or training transfer.
+Recheck ABI and runtime dependencies separately on any actual scorer host.

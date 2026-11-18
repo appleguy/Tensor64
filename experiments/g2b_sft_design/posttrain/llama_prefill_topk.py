@@ -23,7 +23,6 @@ from itertools import chain
 from pathlib import Path
 
 import numpy as np
-import torch
 
 
 class LlamaBatch(ctypes.Structure):
@@ -743,6 +742,8 @@ def main():
         ap.error("--out - requires --format jsonl")
     n_ubatch = a.n_ubatch or a.n_batch
     apply_affinity(compute_mask, io_mask)
+
+    import torch  # ABI and vocabulary preflight import this module without torch.
 
     trace("loading library")
     lib = load_lib(a.lib)
