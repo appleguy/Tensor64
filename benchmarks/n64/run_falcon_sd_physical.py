@@ -60,6 +60,8 @@ def expected_rows(path: Path) -> list[tuple[int, int, str]]:
 
 
 def run(args: argparse.Namespace) -> int:
+    if not 1 <= args.timeout <= 2700:
+        raise ValueError('timeout must be between 1 and 2700 seconds (3300 second lease maximum)')
     build, rom, verify = args.build.resolve(), args.rom.resolve(), args.verify_rom.resolve()
     meta = json.loads((build / 'manifest.json').read_text(encoding='utf-8'))
     rows = expected_rows(args.expected)
@@ -76,10 +78,7 @@ def run(args: argparse.Namespace) -> int:
     if (pack_path.stat().st_size != pack['bytes'] or sha256(pack_path) != pack['sha256'] or
         bank_path.stat().st_size != bank['bytes'] or sha256(bank_path) != bank['sha256']):
         raise ValueError('Falcon pack/bank does not match the build manifest')
-    if args.timeout < 1 or args.output.exists():
-        raise ValueError('timeout must be positive and output must not already exist')
     require_rom_status(rom); require_rom_status(verify)
-    args.output.mkdir(parents=True)
     result = {'passed': False, 'tokens_expected': len(rows), 'tokens_total': total_rows,
               'extent': extents, 'pack_sha256': pack['sha256'], 'bank_sha256': bank['sha256']}
     with sc64_session('Falcon raw SD bank precheck and sustained decode', wait_timeout=3600,
@@ -150,6 +149,9 @@ def main() -> int:
     ap.add_argument('--tokens', type=int, default=0,
                     help='compare only the first N expected rows and stop capture after token N (0 = all)')
     args = ap.parse_args()
+    # Claim the output directory before validation so preflight errors get a
+    # result as well. Never touch an existing run, including its result.json.
+    args.output.mkdir(parents=True, exist_ok=False)
     try:
         return run(args)
     except Exception as exc:
