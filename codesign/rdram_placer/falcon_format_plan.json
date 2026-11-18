@@ -1,0 +1,48 @@
+{
+  "schema_version": "falcon-format-plan-v1",
+  "label": "Falcon-H1-Tiny-90M weight-format plan (computed, not physical)",
+  "tiers": {
+    "rdram_bytes": 8388608,
+    "sc64_sdram_bytes": 67108864
+  },
+  "runtime": {
+    "context_length": 64,
+    "activations_bytes": 393216,
+    "staging_slots": 2,
+    "staging_slot_bytes": 131072
+  },
+  "tokenizer": {
+    "path": "/Volumes/NVM/models/huggingface/hub/models--tiiuae--Falcon-H1-Tiny-90M-Instruct"
+  },
+  "plans": [
+    {
+      "id": "a-all-w4-g64",
+      "classes": {
+        "matrix": {"bits": 4, "group_size": 64, "scale_bytes": 2},
+        "embed":  {"bits": 4, "group_size": 64, "scale_bytes": 2},
+        "vector": {"bits": 16, "group_size": 0,  "scale_bytes": 0}
+      },
+      "overrides": {}
+    },
+    {
+      "id": "b-mixed-w8-w4-g64",
+      "classes": {
+        "matrix": {"bits": 4, "group_size": 64, "scale_bytes": 2},
+        "embed":  {"bits": 4, "group_size": 64, "scale_bytes": 2},
+        "vector": {"bits": 16, "group_size": 0,  "scale_bytes": 0}
+      },
+      "overrides": {},
+      "upgrade": {"classes": ["matrix", "embed"], "bits": 8, "group_size": 64, "scale_bytes": 2}
+    },
+    {
+      "id": "c-w8-g64-sd-overflow",
+      "classes": {
+        "matrix": {"bits": 8, "group_size": 64, "scale_bytes": 2},
+        "embed":  {"bits": 8, "group_size": 64, "scale_bytes": 2},
+        "vector": {"bits": 16, "group_size": 0,  "scale_bytes": 0}
+      },
+      "overrides": {},
+      "overflow": "sd"
+    }
+  ]
+}

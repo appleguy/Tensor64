@@ -1,0 +1,23 @@
+{
+  "schema": "t64-falcon-fixed-costs-v1",
+  "label": "computed RDRAM reservation inputs (not physical measurements)",
+  "source": "benchmarks/n64/falcon_fp32_rom ELF falcon_fp32_rom.elf, built 2026-11-17 with libdragon N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain (text 192144, rodata 63928 incl. abiflags/ctors, data 4616, bss 183656; image 0x80000000..0x8006cbc0)",
+  "components": {
+    "code": 193176,
+    "rodata": 63928,
+    "data": 4616,
+    "bss": 183656
+  },
+  "stack_bytes": 16384,
+  "framebuffer_bytes": 153600,
+  "rsp_buffers_bytes": 16384,
+  "notes": {
+    "code": ".intvectors + .text + .eh_frame",
+    "rodata": ".rodata + .MIPS.abiflags + .ctors + alignment padding up to .data",
+    "data": ".data + .sdata",
+    "bss": ".sbss + .bss + alignment padding",
+    "stack_bytes": "libdragon attach-stack reserve (16 KiB); not an ELF section",
+    "framebuffer_bytes": "320x240x2 at DEPTH_16_BPP, one surface (benchmarks/n64/common/t64_status.c display_init)",
+    "rsp_buffers_bytes": "RSPQ/audio command buffers in RDRAM reserve; DMEM/IMEM themselves are not RDRAM"
+  }
+}

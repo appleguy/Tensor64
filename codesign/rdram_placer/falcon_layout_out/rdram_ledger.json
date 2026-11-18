@@ -1,0 +1,260 @@
+{
+  "a-all-w4-g64": {
+    "ledger_version": "falcon-v1",
+    "label": "computed RDRAM reservation ledger (not physical)",
+    "total_bytes": 8388608,
+    "unaccounted_bytes": 0,
+    "rows": [
+      {
+        "name": "CODE",
+        "start": 2147483648,
+        "end": 2147676824,
+        "size_bytes": 193176
+      },
+      {
+        "name": "RODATA",
+        "start": 2147676824,
+        "end": 2147740752,
+        "size_bytes": 63928
+      },
+      {
+        "name": "DATA",
+        "start": 2147740752,
+        "end": 2147745368,
+        "size_bytes": 4616
+      },
+      {
+        "name": "BSS",
+        "start": 2147745368,
+        "end": 2147929024,
+        "size_bytes": 183656
+      },
+      {
+        "name": "KV_CACHE",
+        "start": 2147929024,
+        "end": 2148715456,
+        "size_bytes": 786432
+      },
+      {
+        "name": "SSM_STATE",
+        "start": 2148715456,
+        "end": 2153434048,
+        "size_bytes": 4718592
+      },
+      {
+        "name": "CONV_STATE",
+        "start": 2153434048,
+        "end": 2153692096,
+        "size_bytes": 258048
+      },
+      {
+        "name": "ACTIVATIONS",
+        "start": 2153692096,
+        "end": 2154085312,
+        "size_bytes": 393216
+      },
+      {
+        "name": "RSP_BUFFERS",
+        "start": 2154085312,
+        "end": 2154101696,
+        "size_bytes": 16384
+      },
+      {
+        "name": "FRAMEBUFFER",
+        "start": 2154101696,
+        "end": 2154255296,
+        "size_bytes": 153600
+      },
+      {
+        "name": "STACK_RESERVE",
+        "start": 2154255296,
+        "end": 2154271680,
+        "size_bytes": 16384
+      },
+      {
+        "name": "HEAP",
+        "start": 2154271680,
+        "end": 2155872256,
+        "size_bytes": 1600576,
+        "sampled_used_bytes": 0,
+        "sampled_free_bytes": 1600576
+      }
+    ],
+    "sampled_heap_used_bytes": 0,
+    "sampled_heap_free_bytes": 1600576
+  },
+  "b-mixed-w8-w4-g64": {
+    "ledger_version": "falcon-v1",
+    "label": "computed RDRAM reservation ledger (not physical)",
+    "total_bytes": 8388608,
+    "unaccounted_bytes": 0,
+    "rows": [
+      {
+        "name": "CODE",
+        "start": 2147483648,
+        "end": 2147676824,
+        "size_bytes": 193176
+      },
+      {
+        "name": "RODATA",
+        "start": 2147676824,
+        "end": 2147740752,
+        "size_bytes": 63928
+      },
+      {
+        "name": "DATA",
+        "start": 2147740752,
+        "end": 2147745368,
+        "size_bytes": 4616
+      },
+      {
+        "name": "BSS",
+        "start": 2147745368,
+        "end": 2147929024,
+        "size_bytes": 183656
+      },
+      {
+        "name": "KV_CACHE",
+        "start": 2147929024,
+        "end": 2148715456,
+        "size_bytes": 786432
+      },
+      {
+        "name": "SSM_STATE",
+        "start": 2148715456,
+        "end": 2153434048,
+        "size_bytes": 4718592
+      },
+      {
+        "name": "CONV_STATE",
+        "start": 2153434048,
+        "end": 2153692096,
+        "size_bytes": 258048
+      },
+      {
+        "name": "ACTIVATIONS",
+        "start": 2153692096,
+        "end": 2154085312,
+        "size_bytes": 393216
+      },
+      {
+        "name": "RSP_BUFFERS",
+        "start": 2154085312,
+        "end": 2154101696,
+        "size_bytes": 16384
+      },
+      {
+        "name": "FRAMEBUFFER",
+        "start": 2154101696,
+        "end": 2154255296,
+        "size_bytes": 153600
+      },
+      {
+        "name": "STACK_RESERVE",
+        "start": 2154255296,
+        "end": 2154271680,
+        "size_bytes": 16384
+      },
+      {
+        "name": "HEAP",
+        "start": 2154271680,
+        "end": 2155872256,
+        "size_bytes": 1600576,
+        "sampled_used_bytes": 0,
+        "sampled_free_bytes": 1600576
+      }
+    ],
+    "sampled_heap_used_bytes": 0,
+    "sampled_heap_free_bytes": 1600576
+  },
+  "c-w8-g64-sd-overflow": {
+    "ledger_version": "falcon-v1",
+    "label": "computed RDRAM reservation ledger (not physical)",
+    "total_bytes": 8388608,
+    "unaccounted_bytes": 0,
+    "rows": [
+      {
+        "name": "CODE",
+        "start": 2147483648,
+        "end": 2147676824,
+        "size_bytes": 193176
+      },
+      {
+        "name": "RODATA",
+        "start": 2147676824,
+        "end": 2147740752,
+        "size_bytes": 63928
+      },
+      {
+        "name": "DATA",
+        "start": 2147740752,
+        "end": 2147745368,
+        "size_bytes": 4616
+      },
+      {
+        "name": "BSS",
+        "start": 2147745368,
+        "end": 2147929024,
+        "size_bytes": 183656
+      },
+      {
+        "name": "KV_CACHE",
+        "start": 2147929024,
+        "end": 2148715456,
+        "size_bytes": 786432
+      },
+      {
+        "name": "SSM_STATE",
+        "start": 2148715456,
+        "end": 2153434048,
+        "size_bytes": 4718592
+      },
+      {
+        "name": "CONV_STATE",
+        "start": 2153434048,
+        "end": 2153692096,
+        "size_bytes": 258048
+      },
+      {
+        "name": "ACTIVATIONS",
+        "start": 2153692096,
+        "end": 2154085312,
+        "size_bytes": 393216
+      },
+      {
+        "name": "WEIGHT_STAGING",
+        "start": 2154085312,
+        "end": 2154347456,
+        "size_bytes": 262144
+      },
+      {
+        "name": "RSP_BUFFERS",
+        "start": 2154347456,
+        "end": 2154363840,
+        "size_bytes": 16384
+      },
+      {
+        "name": "FRAMEBUFFER",
+        "start": 2154363840,
+        "end": 2154517440,
+        "size_bytes": 153600
+      },
+      {
+        "name": "STACK_RESERVE",
+        "start": 2154517440,
+        "end": 2154533824,
+        "size_bytes": 16384
+      },
+      {
+        "name": "HEAP",
+        "start": 2154533824,
+        "end": 2155872256,
+        "size_bytes": 1338432,
+        "sampled_used_bytes": 0,
+        "sampled_free_bytes": 1338432
+      }
+    ],
+    "sampled_heap_used_bytes": 0,
+    "sampled_heap_free_bytes": 1338432
+  }
+}
