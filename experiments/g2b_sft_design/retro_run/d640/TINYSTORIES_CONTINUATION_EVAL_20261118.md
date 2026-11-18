@@ -82,3 +82,11 @@ held-out text (match prefixes, positions and quantization), then blind matched
 generations. A mute-time difference shows the contribution of this trained
 component, not whether the architecture was worth its training and memory
 cost; the latter needs matched training with vs without Engram.
+
+The first staged replay is `eval_engrams_paired.py`: strict load of the pinned
+parent only, two teacher-forced passes per unchanged story, isolated BOS/left
+padding and no cross-story joins, with content CE and EOS CE separated.
+Preflight accepted 91 of 96 pinned development stories (133–450 positions);
+five exceed 512 and are excluded without truncation or replacement. This
+is a development screen, not new unseen evidence or a console-domain replay.
+No GPU result yet; it must use an admitted GPU2 queue slot.
