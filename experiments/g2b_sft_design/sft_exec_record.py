@@ -86,8 +86,12 @@ def source_identities(root):
     out = {}
     for name, m in sorted(sys.modules.items()):
         p = getattr(m, '__file__', None)
-        if p and p.endswith('.py') and os.path.realpath(p).startswith(root + os.sep):
-            out[name] = file_sha(p)
+        # Some extension-created modules advertise synthetic relative names
+        # (e.g. '_classes.py'); joining those to cwd invents repo provenance.
+        if isinstance(p, str) and os.path.isabs(p) and p.endswith('.py'):
+            resolved = os.path.realpath(p)
+            if resolved.startswith(root + os.sep):
+                out[name] = file_sha(resolved)
     return out
 
 

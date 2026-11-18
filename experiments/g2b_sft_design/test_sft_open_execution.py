@@ -184,3 +184,18 @@ def test_final_receipt_failure_after_journal_close_keeps_original_error(tmp_path
             hook=lambda m: m.setattr(ser, '_write_excl', write_record))
     assert (tmp_path / 'o' / ser.FAILED).exists()
     assert not (tmp_path / 'o' / ser.FINAL).exists()
+
+
+def test_source_identities_ignore_synthetic_relative_names(tmp_path, monkeypatch):
+    from types import ModuleType
+
+    monkeypatch.chdir(tmp_path)
+    synthetic = ModuleType('synthetic_module')
+    synthetic.__file__ = '_classes.py'
+    monkeypatch.setitem(sys.modules, synthetic.__name__, synthetic)
+    real = ModuleType('repo_test_module')
+    path = tmp_path / 'real.py'
+    path.write_text('x = 1\n')
+    real.__file__ = str(path)
+    monkeypatch.setitem(sys.modules, real.__name__, real)
+    assert ser.source_identities(tmp_path) == {real.__name__: ser.file_sha(path)}
