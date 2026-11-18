@@ -550,3 +550,29 @@ capacity) from training-capacity effects (compare per-step and per-labeled-
 token overflow on identical examples, not just global mean drops).
 These tests do not implement segmented attention, position reset or
 cross-boundary loss masking; those remain required before a run.
+
+### Exact archive fit: bucketed independent rows are the first control to try
+
+The [fit receipt](../../posttrain/d640_prompt_replay_fit_receipt.json)
+uses the same records/tokenizer/loader hashes, 2% pair holdout, 512-token
+frame geometry, and the same frame counts and real input positions as the
+label-verified replay above. It compares two ways to reduce padding
+without dropping or shortening frames. Best-fit decreasing is an
+offline geometric calculation, not a shuffled training schedule.
+
+| History | Independent 512 positions | Independent 64/128/256/512 bucket positions | Segmented best-fit positions | Segment joins |
+|---:|---:|---:|---:|---:|
+| 32 | 12,606,976 | 7,810,048 | 6,054,400 | 12,798 |
+| 64 | 12,606,976 | 7,926,400 | 6,183,424 | 12,546 |
+| 128 | 12,606,976 | 8,139,136 | 6,351,872 | 12,217 |
+
+For 32 history, independent buckets remove **38.1%** of positions versus
+independent fixed-512 rows, with no new within-row frame joins. Best-fit
+saves another **22.5%** versus buckets, but needs 12,798 resets and hits
+11,825 windows versus a 11,728-window lower bound. This makes length
+bucketing the simpler matched control to qualify first, not proof of
+throughput. Neither path is the archived contiguous recipe. Preserve
+exact labeled-token budgets and log source/length order, batch geometry,
+right-pad validity, and per-labeled-token MoE overflow; changing row
+extent or batch membership changes expert capacity behavior. No loader
+integration, optimizer-step policy, hardware timing, or launch is implied.

@@ -1,0 +1,159 @@
+{
+  "holdout_frac": 0.02,
+  "packer_sha256": "6874e215115b5ea54b06b2efc2a68c589627a97a5b16d2dbec8504f9227015c6",
+  "records_sha256": "b89461965e2dd9a1d92e5278d55efc4a97a907ec064fddaf623ce0965d819e77",
+  "scope": "offline static extents, no trainer schedule, throughput, or parity claim",
+  "seq": 512,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "trials": {
+    "32": {
+      "train": {
+        "frames": 24623,
+        "ideal_window_count_lower_bound": 11728,
+        "isolated_bucket_positions": 7810048,
+        "isolated_rows_by_bucket": {
+          "64": 438,
+          "128": 5123,
+          "256": 10287,
+          "512": 8775
+        },
+        "joins_requiring_reset": 12798,
+        "segmented_positions": 6054400,
+        "segmented_window_segment_histogram": {
+          "1": 3897,
+          "2": 5001,
+          "3": 1406,
+          "4": 1172,
+          "5": 283,
+          "6": 59,
+          "7": 7
+        },
+        "segmented_windows": 11825,
+        "separate_fixed_positions": 12606976,
+        "used_positions": 6004459
+      },
+      "validation": {
+        "frames": 484,
+        "ideal_window_count_lower_bound": 230,
+        "isolated_bucket_positions": 154176,
+        "isolated_rows_by_bucket": {
+          "64": 3,
+          "128": 99,
+          "256": 212,
+          "512": 170
+        },
+        "joins_requiring_reset": 252,
+        "segmented_positions": 118784,
+        "segmented_window_segment_histogram": {
+          "1": 74,
+          "2": 102,
+          "3": 27,
+          "4": 23,
+          "5": 4,
+          "6": 1,
+          "7": 1
+        },
+        "segmented_windows": 232,
+        "separate_fixed_positions": 247808,
+        "used_positions": 117741
+      }
+    },
+    "64": {
+      "train": {
+        "frames": 24623,
+        "ideal_window_count_lower_bound": 11885,
+        "isolated_bucket_positions": 7926400,
+        "isolated_rows_by_bucket": {
+          "64": 44,
+          "128": 4833,
+          "256": 10957,
+          "512": 8789
+        },
+        "joins_requiring_reset": 12546,
+        "segmented_positions": 6183424,
+        "segmented_window_segment_histogram": {
+          "1": 4181,
+          "2": 4863,
+          "3": 1699,
+          "4": 1081,
+          "5": 223,
+          "6": 30
+        },
+        "segmented_windows": 12077,
+        "separate_fixed_positions": 12606976,
+        "used_positions": 6084715
+      },
+      "validation": {
+        "frames": 484,
+        "ideal_window_count_lower_bound": 234,
+        "isolated_bucket_positions": 155840,
+        "isolated_rows_by_bucket": {
+          "64": 1,
+          "128": 89,
+          "256": 224,
+          "512": 170
+        },
+        "joins_requiring_reset": 248,
+        "segmented_positions": 120832,
+        "segmented_window_segment_histogram": {
+          "1": 77,
+          "2": 102,
+          "3": 29,
+          "4": 24,
+          "5": 4
+        },
+        "segmented_windows": 236,
+        "separate_fixed_positions": 247808,
+        "used_positions": 119309
+      }
+    },
+    "128": {
+      "train": {
+        "frames": 24623,
+        "ideal_window_count_lower_bound": 12198,
+        "isolated_bucket_positions": 8139136,
+        "isolated_rows_by_bucket": {
+          "64": 44,
+          "128": 3635,
+          "256": 11923,
+          "512": 9021
+        },
+        "joins_requiring_reset": 12217,
+        "segmented_positions": 6351872,
+        "segmented_window_segment_histogram": {
+          "1": 4250,
+          "2": 5169,
+          "3": 2026,
+          "4": 848,
+          "5": 113
+        },
+        "segmented_windows": 12406,
+        "separate_fixed_positions": 12606976,
+        "used_positions": 6245227
+      },
+      "validation": {
+        "frames": 484,
+        "ideal_window_count_lower_bound": 240,
+        "isolated_bucket_positions": 161088,
+        "isolated_rows_by_bucket": {
+          "64": 1,
+          "128": 68,
+          "256": 235,
+          "512": 180
+        },
+        "joins_requiring_reset": 242,
+        "segmented_positions": 123904,
+        "segmented_window_segment_histogram": {
+          "1": 78,
+          "2": 108,
+          "3": 36,
+          "4": 18,
+          "5": 2
+        },
+        "segmented_windows": 242,
+        "separate_fixed_positions": 247808,
+        "used_positions": 122445
+      }
+    }
+  }
+}
