@@ -1,0 +1,26 @@
+source_id	url	note	kind
+S509	https://arxiv.org/abs/2403.08763	sources/S509.md	paper
+S510	https://aclanthology.org/2025.acl-long.366/	sources/S510.md	paper
+S511	https://arxiv.org/abs/2610.01153	sources/S511.md	paper
+S512	https://arxiv.org/html/2601.07372v2	sources/S512.md	paper
+S513	https://proceedings.mlr.press/v306/li26dr.html	sources/S513.md	paper
+S514	https://aclanthology.org/2025.acl-long.885/	sources/S514.md	paper
+S515	https://proceedings.iclr.cc/paper_files/paper/2026/hash/40d50fe20d5e6922dbb52d7da6de03f1-Abstract-Conference.html	sources/S515.md	paper
+S516	https://www.microsoft.com/en-us/research/publication/tinystories-how-small-can-language-models-be-and-still-speak-coherent-english/	sources/S516.md	paper
+S517	https://arxiv.org/abs/2610.26030	sources/S517.md	paper
+S518	https://arxiv.org/abs/2610.12582	sources/S518.md	paper
+S519	https://arxiv.org/abs/2607.14427	sources/S519.md	paper
+S520	https://aclanthology.org/2026.emnlp-main.1713/	sources/S520.md	paper
+S521	https://aclanthology.org/2026.findings-emnlp.2063/	sources/S521.md	paper
+S522	https://docs.pytorch.org/docs/main/generated/torch.optim.Optimizer.state_dict.html	sources/S522.md	documentation
+S523	https://docs.pytorch.org/docs/2.15/generated/torch.optim.Optimizer.load_state_dict.html	sources/S523.md	documentation
+S524	https://rstation.ai/problems/general_pretraining/papers/11	sources/S524.md	author research report
+S525	https://aclanthology.org/2026.customnlp4u-1.9/	sources/S525.md	paper
+S526	https://aclanthology.org/2022.lrec-1.640/	sources/S526.md	paper
+S527	https://aclanthology.org/2021.acl-long.179/	sources/S527.md	paper
+S528	https://proceedings.iclr.cc/paper_files/paper/2026/hash/6e1adf459d1901edf173252b6bd40cb9-Abstract-Conference.html	sources/S528.md	paper
+S529	https://proceedings.nips.cc/paper_files/paper/2024/hash/3f9bf45ea04c98ad7cb857f951f499e2-Abstract-Conference.html	sources/S529.md	paper
+S530	https://arxiv.org/abs/2202.08906	sources/S530.md	paper
+S531	https://rituraj003.github.io/research/readout-blind-spot	sources/S531.md	author primary paper page
+S532	https://aclanthology.org/2026.emnlp-main.1192/	sources/S532.md	paper
+S533	https://aclanthology.org/2026.acl-long.908/	sources/S533.md	paper

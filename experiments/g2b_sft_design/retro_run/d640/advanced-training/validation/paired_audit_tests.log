@@ -1,0 +1,13 @@
+test_context_and_count_coverage_require_separate_sources (test_audit_kd_ce.AuditTests.test_context_and_count_coverage_require_separate_sources) ... ok
+test_paired_constant_delta_despite_overlapping_arm_intervals (test_audit_kd_ce.AuditTests.test_paired_constant_delta_despite_overlapping_arm_intervals) ... ok
+test_pairs_by_id_not_row_position (test_audit_kd_ce.AuditTests.test_pairs_by_id_not_row_position) ... ok
+test_rejects_changed_tokens_or_mismatch_pair (test_audit_kd_ce.AuditTests.test_rejects_changed_tokens_or_mismatch_pair) ... ok
+test_rejects_duplicate_ids_and_json_keys (test_audit_kd_ce.AuditTests.test_rejects_duplicate_ids_and_json_keys) ... ok
+test_rejects_empty_panels_and_too_few_bootstrap_draws (test_audit_kd_ce.AuditTests.test_rejects_empty_panels_and_too_few_bootstrap_draws) ... ok
+test_rejects_nonfinite_values_and_stale_summary (test_audit_kd_ce.AuditTests.test_rejects_nonfinite_values_and_stale_summary) ... ok
+test_rejects_unequal_item_sets (test_audit_kd_ce.AuditTests.test_rejects_unequal_item_sets) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.020s
+
+OK

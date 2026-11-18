@@ -1,0 +1,685 @@
+{
+  "utc": "2026-11-18T04:19:40.590663+00:00",
+  "topic_rule": "two consecutive decision-stable evidence passes per canonical topic; R97/R98 required for KD after the local default changed",
+  "sources": [
+    {
+      "id": "S509",
+      "title": "Simple and Scalable Strategies to Continually Pre-train LLMs",
+      "url": "https://arxiv.org/abs/2403.08763",
+      "kind": "paper",
+      "takeaway": "Replay and LR rewarming/redecay address distribution shifts in studied dense models. This supports preserving complete continuation state and comparing exposure-matched data changes; it supplies no reason to reopen the completed D640 cooldown.",
+      "topics": [
+        "T2",
+        "T3"
+      ],
+      "web_ref": "turn170442332view0",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S510",
+      "title": "How to Train Long-Context Language Models (Effectively)",
+      "url": "https://aclanthology.org/2025.acl-long.366/",
+      "kind": "paper",
+      "takeaway": "ProLong emphasizes a short/long data mix and downstream task evaluation after SFT. Its much longer contexts and larger model do not isolate the effect of D640's 256-to-512 switch; the local changed token batch remains a confound.",
+      "topics": [
+        "T2",
+        "T7"
+      ],
+      "web_ref": "turn170442332view1",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S511",
+      "title": "Looping Beyond Twice: LOOM",
+      "url": "https://arxiv.org/abs/2610.01153",
+      "kind": "paper",
+      "takeaway": "The authors diagnose recurrent-state growth and repeated expert selection in looped MoEs. Matched-compute, trained architectural comparisons matter. Frozen route/state diagnostics remain first; no untrained D640 route replacement or extra loop is adopted.",
+      "topics": [
+        "T1",
+        "T7"
+      ],
+      "web_ref": "turn170442332view2",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S512",
+      "title": "Conditional Memory via Scalable Lookup",
+      "url": "https://arxiv.org/html/2601.07372v2",
+      "kind": "paper",
+      "takeaway": "Engram's reported table configuration uses Adam, a 5x LR multiplier and no weight decay. This is an author-selected large-model recipe, not a D640 multiplier ablation. Preserve the trained table/optimizer contract and inspect sparse-row update cohorts before a later matched experiment.",
+      "topics": [
+        "T4"
+      ],
+      "web_ref": "turn219500893view0",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S513",
+      "title": "WinQ",
+      "url": "https://proceedings.mlr.press/v306/li26dr.html",
+      "kind": "paper",
+      "takeaway": "WinQ combines interpolation of latent/quantized weights with noise-injected gradient computation. It is a distinct QAT algorithm, not evidence that ordinary D640 checkpoint averaging is safe or beneficial. New training would require a matched budget and exact packed-output check.",
+      "topics": [
+        "T5"
+      ],
+      "web_ref": "turn170442332view4",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S514",
+      "title": "Sparse Logit Sampling",
+      "url": "https://aclanthology.org/2025.acl-long.885/",
+      "kind": "paper",
+      "takeaway": "Deterministic sparse top-K targets can bias teacher-distribution estimation; the paper proposes importance sampling. The result motivates support/tail audits, not automatic replacement of D640's cross-tokenizer objective. Actual D640 inline code uses full-vocabulary student log-softmax, so student tail gradients are not simply absent.",
+      "topics": [
+        "T6"
+      ],
+      "web_ref": "turn170442332view5",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S515",
+      "title": "Cross-Tokenizer Likelihood Scoring Algorithms",
+      "url": "https://proceedings.iclr.cc/paper_files/paper/2026/hash/40d50fe20d5e6922dbb52d7da6de03f1-Abstract-Conference.html",
+      "kind": "paper",
+      "takeaway": "Cross-tokenizer likelihoods require explicit probabilistic treatment of BPE segmentation. Exact subset-vocabulary and general-vocabulary methods differ. These methods are separate implementation candidates; they do not validate first-student-token projection or overturn D640's measured CE preference.",
+      "topics": [
+        "T6"
+      ],
+      "web_ref": "turn170442332view6",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S516",
+      "title": "TinyStories",
+      "url": "https://www.microsoft.com/en-us/research/publication/tinystories-how-small-can-language-models-be-and-still-speak-coherent-english/",
+      "kind": "paper",
+      "takeaway": "The authors demonstrate small-model coherent stories in a restricted data domain and evaluate generated content along multiple dimensions. This supports separate generation review; it does not imply that D640's teacher-forced CE or a few printed prompts establish broad competence.",
+      "topics": [
+        "T7"
+      ],
+      "web_ref": "turn170442332view8",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S517",
+      "title": "Truncate or Not?",
+      "url": "https://arxiv.org/abs/2610.26030",
+      "kind": "paper",
+      "takeaway": "The scaling study varies model size, data and forward/backward loop counts. Its matched-compute comparisons favor full BPTT with fewer loops over studied truncation alternatives. Preserve D640 full BPTT now; evaluate any redesign at equal measured compute.",
+      "topics": [
+        "T1"
+      ],
+      "web_ref": "turn219500893view1",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S518",
+      "title": "One Model to Loop Them All",
+      "url": "https://arxiv.org/abs/2610.12582",
+      "kind": "paper",
+      "takeaway": "Elastic Latent Recurrence trains mixed loop counts, gated updates and loop conditioning; it also studies route reuse. Its reported efficiency is not a D640 estimate. Route replay or adaptive depth requires an appropriately trained comparison, not an inference-only semantic swap.",
+      "topics": [
+        "T1",
+        "T4",
+        "T7"
+      ],
+      "web_ref": "turn219500893view2",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S519",
+      "title": "Per-Token Fixed-Point Convergence",
+      "url": "https://arxiv.org/abs/2607.14427",
+      "kind": "paper",
+      "takeaway": "A small recurrent-model study measures token-dependent state/output convergence and adaptive halting. The narrow scale/seed evidence motivates per-loop norm, delta and KL diagnostics. A convergence proxy is not proof of competence or transferable hardware speedup.",
+      "topics": [
+        "T1",
+        "T7"
+      ],
+      "web_ref": "turn219500893view3",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S520",
+      "title": "Repetition Mismatch",
+      "url": "https://aclanthology.org/2026.emnlp-main.1713/",
+      "kind": "paper",
+      "takeaway": "Small data-mixture proxies can mislead when repetition rates differ from the target run. Preserve token/byte/exposure accounting and matched repetition in future comparisons. D640's final exposure must use piecewise token budgets rather than the obsolete constant-step estimate.",
+      "topics": [
+        "T3"
+      ],
+      "web_ref": "turn219500893view4",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S521",
+      "title": "Below the Noise Floor",
+      "url": "https://aclanthology.org/2026.findings-emnlp.2063/",
+      "kind": "paper",
+      "takeaway": "A narrow API-routing study finds large seed variance and different KD failure modes. Its result supports qualification of single-seed claims; it does not quantify D640 uncertainty. The local paired item bootstrap estimates item variability, not training-seed variability.",
+      "topics": [
+        "T6",
+        "T7"
+      ],
+      "web_ref": "turn219500893view5",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S522",
+      "title": "PyTorch Optimizer.state_dict",
+      "url": "https://docs.pytorch.org/docs/main/generated/torch.optim.Optimizer.state_dict.html",
+      "kind": "documentation",
+      "takeaway": "Optimizer state maps parameter IDs to the current parameter groups in order without extra verification. A resume that changes parameter grouping must explicitly reconcile state. Documentation is current primary API evidence, not proof of the local trainer's full resume correctness.",
+      "topics": [
+        "T8"
+      ],
+      "web_ref": "turn219500893view8",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S523",
+      "title": "PyTorch Optimizer.load_state_dict",
+      "url": "https://docs.pytorch.org/docs/2.15/generated/torch.optim.Optimizer.load_state_dict.html",
+      "kind": "documentation",
+      "takeaway": "Scheduler initialization/loading order and optimizer group mapping can affect restored learning rates. Retain the existing complete checkpoint and recipe contract; do not substitute a weights-only export for a training resume. The installed local trainer uses its own schedule and must be checked directly.",
+      "topics": [
+        "T8"
+      ],
+      "web_ref": "turn219500893view7",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S524",
+      "title": "Hashed N-gram Table Rows Need Little Optimizer History",
+      "url": "https://rstation.ai/problems/general_pretraining/papers/11",
+      "kind": "author research report",
+      "takeaway": "This author report studies moment-free or compressed optimizer state in small dense models with hashed input tables. Its measured memory/quality tradeoff adds a lower-confidence post-coherence candidate within the existing table-optimizer category. It is not independent D640 recurrent-MoE validation, and changing table size also changes deployment storage.",
+      "topics": [
+        "T4"
+      ],
+      "web_ref": "turn219500893view6",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S525",
+      "title": "Cross-Tokenizer Distillation through a Byte-Level Interface",
+      "url": "https://aclanthology.org/2026.customnlp4u-1.9/",
+      "kind": "paper",
+      "takeaway": "Byte-level distillation supplies a common tokenizer interface and is an alternative to token projection. Its mechanism needs its own data/objective implementation and target comparison. It does not replace the local evidence selecting CE for this run.",
+      "topics": [
+        "T6"
+      ],
+      "web_ref": "turn219500893view9",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S526",
+      "title": "Difference and Confidence Interval in NLP Evaluation",
+      "url": "https://aclanthology.org/2022.lrec-1.640/",
+      "kind": "paper",
+      "takeaway": "The paper recommends reporting confidence intervals for system differences. This supports paired differences rather than interpreting overlap of two marginal intervals as equivalence. The local audit retains item pairing and states its conditional, single-seed limits.",
+      "topics": [
+        "T7"
+      ],
+      "web_ref": "turn270672999view0",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S527",
+      "title": "Better than Average: Paired Evaluation of NLP Systems",
+      "url": "https://aclanthology.org/2021.acl-long.179/",
+      "kind": "paper",
+      "takeaway": "Instance pairing carries information lost by comparing aggregate scores alone. The local KD/CE audit uses matched IDs and paired deltas; it does not import another task's numerical results.",
+      "topics": [
+        "T7"
+      ],
+      "web_ref": "turn270672999view1",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S528",
+      "title": "Compute-Optimal Quantization-Aware Training",
+      "url": "https://proceedings.iclr.cc/paper_files/paper/2026/hash/6e1adf459d1901edf173252b6bd40cb9-Abstract-Conference.html",
+      "kind": "paper",
+      "takeaway": "The experiments jointly study FP/QAT allocation, precision and compute, including small dense models. The optimal allocation varies with budget. This motivates a later matched QAT/cooldown study, not reversal of the completed D640 step-zero QAT run.",
+      "topics": [
+        "T5"
+      ],
+      "web_ref": "turn270672999view5",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S529",
+      "title": "Dataset Decomposition",
+      "url": "https://proceedings.nips.cc/paper_files/paper/2024/hash/3f9bf45ea04c98ad7cb857f951f499e2-Abstract-Conference.html",
+      "kind": "paper",
+      "takeaway": "Variable-length dataset construction changes the training pipeline and curriculum. That is a substantial new comparison, not a drop-in D640 cooldown adjustment. No source establishes a gain for the existing small fixed-context trained checkpoint.",
+      "topics": [
+        "T2",
+        "T3"
+      ],
+      "web_ref": "turn270672999view6",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S530",
+      "title": "ST-MoE",
+      "url": "https://arxiv.org/abs/2202.08906",
+      "kind": "paper",
+      "takeaway": "Stable sparse-model training depends on router, regularization and transfer details. Router z-loss and load balance have distinct roles; coefficient and reduction semantics require local verification. Aggregate auxiliary loss alone is not evidence for retuning D640.",
+      "topics": [
+        "T4"
+      ],
+      "web_ref": "turn270672999view7",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S531",
+      "title": "The Readout Blind Spot in Looped Language Models",
+      "url": "https://rituraj003.github.io/research/readout-blind-spot",
+      "kind": "author primary paper page",
+      "takeaway": "The authors show that readout normalization can hide growing recurrent state norms even with per-loop supervision. D640 uses terminal CE and a different recurrent contract; inspect state norm/delta as diagnostics, without asserting that the reported pathology has been demonstrated locally.",
+      "topics": [
+        "T1",
+        "T7"
+      ],
+      "web_ref": "turn270672999view8",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S532",
+      "title": "ACTD: Anchor-Based Cross-Tokenizer Distillation",
+      "url": "https://aclanthology.org/2026.emnlp-main.1192/",
+      "kind": "paper",
+      "takeaway": "Anchor-based alignment and residual regularization form another nontrivial cross-tokenizer KD method. Public results do not justify a new GPU arm or supersede the completed local CE comparison. Keep it parked with other tokenizer-alignment alternatives.",
+      "topics": [
+        "T6"
+      ],
+      "web_ref": "turn270672999view3",
+      "access": "opened",
+      "conclusion_changed": false
+    },
+    {
+      "id": "S533",
+      "title": "Distillation Traps and Guards",
+      "url": "https://aclanthology.org/2026.acl-long.908/",
+      "kind": "paper",
+      "takeaway": "The paper discusses teacher-student gap, off-policy instability and noisy tail signals. These are alternative explanations to investigate if KD is reconsidered, not diagnoses established by D640's one tested weight/teacher configuration.",
+      "topics": [
+        "T6"
+      ],
+      "web_ref": "turn270672999view4",
+      "access": "opened",
+      "conclusion_changed": false
+    }
+  ],
+  "rounds": [
+    {
+      "round": "R95",
+      "query_count": 8,
+      "kd_baseline": "Provisional CE+KD candidate; superseded by new local paired receipts before R97.",
+      "queries": [
+        {
+          "query": "language model warmup stable decay cooldown continued pretraining learning rate data mixture 2026",
+          "topic": "T3",
+          "opened_sources": [
+            "S509"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "ProLong long context continued pretraining short data sequence length curriculum paper 2025 2026",
+          "topic": "T2",
+          "opened_sources": [
+            "S510"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "recurrent looped mixture of experts tied weights language models training stability matched compute",
+          "topic": "T1",
+          "opened_sources": [
+            "S511"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "Engram conditional memory optimizer 5x learning rate zero weight decay router z loss ablation",
+          "topic": "T4",
+          "opened_sources": [
+            "S512"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "checkpoint averaging quantization aware training mixture of experts expert alignment WinQ language model",
+          "topic": "T5",
+          "opened_sources": [
+            "S513"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "language model distillation cached top k logits biased random sampling cross tokenizer 2025 2026",
+          "topic": "T6",
+          "opened_sources": [
+            "S514",
+            "S515"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "Not counted toward final KD saturation: subsequent local evidence changed the selected default.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "small language model perplexity generation coherence natural stopping EOS evaluation recurrent",
+          "topic": "T7",
+          "opened_sources": [
+            "S516"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "site:pytorch.org docs load optimizer state resume learning rate scheduler gradient accumulation",
+          "topic": "T8",
+          "opened_sources": [
+            "S523"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        }
+      ]
+    },
+    {
+      "round": "R96",
+      "query_count": 8,
+      "kd_baseline": "Provisional CE+KD candidate; superseded by new local paired receipts before R97.",
+      "queries": [
+        {
+          "query": "warmup stable decay cooldown language model data replay rewarm continued pretraining paper",
+          "topic": "T3",
+          "opened_sources": [
+            "S509",
+            "S520"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "Dataset Decomposition Faster LLM Pre-training variable sequence length curriculum ProLong",
+          "topic": "T2",
+          "opened_sources": [
+            "S510",
+            "S529"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "recurrent language model readout blind spot norm stability loop MoE training",
+          "topic": "T1",
+          "opened_sources": [
+            "S531"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "ST MoE router z loss Engram conditional memory optimizer learning rate five times",
+          "topic": "T4",
+          "opened_sources": [
+            "S512",
+            "S530"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "latest weight averaging checkpoint QAT expert merging permutation alignment language model",
+          "topic": "T5",
+          "opened_sources": [
+            "S513"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "teacher text knowledge distillation small language model data filtering fidelity cross tokenizer",
+          "topic": "T6",
+          "opened_sources": [
+            "S514",
+            "S515"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "Not counted toward final KD saturation: subsequent local evidence changed the selected default.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "TinyStories language model evaluation generation grammar consistency creativity factual stopping EOS",
+          "topic": "T7",
+          "opened_sources": [
+            "S516"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "site:docs.pytorch.org gradient accumulation optimizer state save resume checkpoint learning rate",
+          "topic": "T8",
+          "opened_sources": [
+            "S522",
+            "S523"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        }
+      ]
+    },
+    {
+      "round": "R97",
+      "query_count": 8,
+      "kd_baseline": "Plain CE selected; tested LFM3 KD parked.",
+      "queries": [
+        {
+          "query": "looped language model full truncated BPTT recurrence state normalization MoE matched compute 2026",
+          "topic": "T1",
+          "opened_sources": [
+            "S517",
+            "S518",
+            "S519"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "language model sequence length curriculum warmup stable decay cooldown fixed token batch 2026",
+          "topic": "T2",
+          "opened_sources": [
+            "S509",
+            "S510"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "repetition mismatch small proxy data mixture language model curriculum replay 2026",
+          "topic": "T3",
+          "opened_sources": [
+            "S520"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "Engram table learning rate ablation sparse row updates router z loss gradient scaling 2026",
+          "topic": "T4",
+          "opened_sources": [
+            "S512",
+            "S524",
+            "S530"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "same trajectory checkpoint averaging quantization aware training MoE expert permutation 2026",
+          "topic": "T5",
+          "opened_sources": [
+            "S513",
+            "S528"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "knowledge distillation small language model cross tokenizer top k no gain CE baseline seed variability 2026",
+          "topic": "T6",
+          "opened_sources": [
+            "S514",
+            "S521",
+            "S525"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "small language model evaluation generation stopping perplexity coherence TinyStories benchmark",
+          "topic": "T7",
+          "opened_sources": [
+            "S516",
+            "S519"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "site:docs.pytorch.org optimizer state_dict param_groups order resume gradient accumulation",
+          "topic": "T8",
+          "opened_sources": [
+            "S522",
+            "S523"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        }
+      ]
+    },
+    {
+      "round": "R98",
+      "query_count": 5,
+      "kd_baseline": "Plain CE selected; tested LFM3 KD parked.",
+      "queries": [
+        {
+          "query": "small language model knowledge distillation cross tokenizer CE baseline no improvement multiple seeds EOS",
+          "topic": "T6",
+          "opened_sources": [
+            "S521"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "sparse top k teacher probabilities distillation normalization captured probability mass bias random sampling",
+          "topic": "T6",
+          "opened_sources": [
+            "S514"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "teacher student token alignment boundary projection byte level distillation small language model",
+          "topic": "T6",
+          "opened_sources": [
+            "S515",
+            "S525",
+            "S532"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "language model distillation supervised fine tuning teacher response truncation EOS completion filtering",
+          "topic": "T6",
+          "opened_sources": [
+            "S521",
+            "S533"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        },
+        {
+          "query": "paired bootstrap evaluation language model comparison confidence interval per example metric",
+          "topic": "T7",
+          "opened_sources": [
+            "S526",
+            "S527"
+          ],
+          "decision_changed_by_search": false,
+          "interpretation": "No newly opened primary source changes the scoped D640 recommendation.",
+          "source_use": "Opened primary evidence used for this query's assessment; existing corpus reopens may be shared across query sets, not a claim of a new unique paper per query."
+        }
+      ]
+    }
+  ],
+  "failed_open": {
+    "url": "https://arxiv.org/abs/2610.15589",
+    "status": "DisabledError; indexed abstract only, not used as an opened primary authority"
+  },
+  "retrieval_note": "Query sets were issued sequentially; primary reopens were batched and are shared when the same paper informs multiple searches. Source lists identify actual opened authorities used for assessment, not query-result uniqueness or independent replication."
+}

@@ -1,0 +1,46 @@
+{
+  "utc": "2026-11-18T04:15:47.873427+00:00",
+  "checks": [
+    {
+      "name": "launch_config",
+      "argv": [
+        "bash",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_launch_config.sh"
+      ],
+      "cwd": "/Volumes/NVM/AI_Agent_Runtime/tmp",
+      "returncode": 0,
+      "wall_ms": 53.443,
+      "cpu_ms": 45.995,
+      "cpu_core_percent": 86.06,
+      "gpu_used": false
+    },
+    {
+      "name": "sft_objectives",
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/python/default/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--basetemp",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/test_inline_sft_objective.py",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/posttrain/test_sparse_kd_loss.py",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/test_sft_open_execution.py"
+      ],
+      "cwd": "/Volumes/NVM/AI_Agent_Runtime/tmp",
+      "returncode": 0,
+      "wall_ms": 5670.83,
+      "cpu_ms": 4716.926,
+      "cpu_core_percent": 83.18,
+      "gpu_used": false
+    }
+  ],
+  "source_sha256": {
+    "experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_launch_config.sh": "bf693dcea8a8332ec4ef046f1a84d0a93b3de60b179007f0a4edc123071f14f4",
+    "experiments/g2b_sft_design/retro_run/d640/advanced-training/test_inline_sft_objective.py": "63a6ca4a2f6efd3f5474e78ddc54d982a778a8880a4222cde5fbb3a85db67c8a",
+    "experiments/g2b_sft_design/sft_open.py": "e961aaa829552814c73d98948f772da2dd25f5e17e64d22880dedb3500d93b3a",
+    "experiments/g2b_sft_design/retro_run/d640/run_d640.sh": "f677517a090379f85342ac5e07647f7d141457c54670e85823f5e57d90bd8ce2"
+  }
+}

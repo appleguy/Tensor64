@@ -1,0 +1,17 @@
+{
+  "utc": "2026-11-18T04:31:49.449630+00:00",
+  "command": "bash /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_all.sh",
+  "returncode": 0,
+  "wall_ms": 6721.676,
+  "cpu_ms": 5331.765,
+  "cpu_core_percent": 79.32,
+  "tests": 26,
+  "gpu_used": false,
+  "source_sha256": {
+    "verify_all.sh": "8dc7ccb5bcc649ba227a0e8dbde4d2c0925a579252063dd7ccc9e6b8f99efac1",
+    "verify_launch_config.sh": "bf693dcea8a8332ec4ef046f1a84d0a93b3de60b179007f0a4edc123071f14f4",
+    "test_inline_sft_objective.py": "63a6ca4a2f6efd3f5474e78ddc54d982a778a8880a4222cde5fbb3a85db67c8a",
+    "audit_kd_ce.py": "1a7a3855e326da5ba4ffac0d960e6fa9609891df14f2d8771eba1700051a3ded",
+    "test_audit_kd_ce.py": "08213d3e7b6a77a803f6b6fd225ed218a32ad54768805653e34f022d1ac287e5"
+  }
+}

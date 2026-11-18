@@ -1,0 +1,243 @@
+{
+  "bootstrap": {
+    "confidence": 0.95,
+    "item_order": "KD row-file order",
+    "method": "paired item percentile",
+    "reps": 2000,
+    "seed": 0
+  },
+  "caveats": {
+    "evaluation_context": {
+      "definition": "Scorer imports SEQ from sft_open and build_ids truncates to it.",
+      "limitation": "Current source snapshot; saved score fields alone do not prove historical context.",
+      "source_context_tokens": 256,
+      "status": "separately inspected source snapshot"
+    },
+    "interpretation": [
+      "EOS is teacher-forced EOS NLL after the reference answer, not a generated natural-stop rate.",
+      "Separate-arm confidence-interval overlap is not a paired comparison or equivalence test.",
+      "Item-bootstrap intervals describe these items and this checkpoint pair, not training-seed variability.",
+      "No weights are loaded, no packed-C/N64 numerical equivalence is established, and no generation is run."
+    ],
+    "projection_coverage": {
+      "aligned_teacher_position_fraction": 0.9998238907164592,
+      "aligned_teacher_positions": 13903689,
+      "alignment_limitation": "Denominator is teacher positions, not all student labels.",
+      "definition": "Entry-count ratio, not retained teacher probability mass.",
+      "entry_count_ratio": 0.7755382582277265,
+      "probability_mass_coverage": null,
+      "projected_student_entries": 345050968,
+      "status": "separate build-log receipt",
+      "teacher_candidate_entries": 444918048,
+      "teacher_positions": 13906138
+    }
+  },
+  "context_sources": {
+    "kd_build_log": {
+      "bytes": 189,
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/build.log",
+      "sha256": "dc78d8f877435c2987a433f2d5afe25dd1ab5401f65d31d129295a89a9f96bd6"
+    },
+    "kd_builder": {
+      "bytes": 6667,
+      "definition_lines": [
+        {
+          "line": 132,
+          "text": "p = math.exp(float(lp))  # lp are teacher logprobs (f16)"
+        },
+        {
+          "line": 142,
+          "text": "stats['cand'] += int(len(tids[j]))"
+        },
+        {
+          "line": 143,
+          "text": "stats['proj'] += len(pr)"
+        },
+        {
+          "line": 152,
+          "text": "stats['proj_frac'] = round(stats['proj'] / max(1, stats['cand']), 4)"
+        }
+      ],
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-eval-code/experiments/g2b_sft_design/posttrain/build_kd_on_lfm3.py",
+      "sha256": "ecc4688da99a31f5c49ecf687ca369c17a47108b8cb6f46ba1401809dc2db2d7"
+    },
+    "scorer": {
+      "bytes": 6627,
+      "definition_lines": [
+        {
+          "line": 17,
+          "text": "from experiments.g2b_sft_design.sft_open import SEQ"
+        },
+        {
+          "line": 45,
+          "text": "out.append((float(x[:n_ans].sum()), float(x[n_ans:].sum()), n_ans))"
+        },
+        {
+          "line": 62,
+          "text": "out[i][name] = {'ans_nats': a, 'eos_nats': e, 'n': n}"
+        },
+        {
+          "line": 83,
+          "text": "s[f'eos_{k}'] = sum(r[k]['eos_nats'] for r in rows) / len(rows)"
+        }
+      ],
+      "path": "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run/eval_gpu2/cond_gap_nll_b_cuda2.py",
+      "sha256": "098898dead41e278721f73e13932723a09a33cb95e7e048acb97c6ec2e8a23ed"
+    },
+    "sft_source": {
+      "bytes": 14957,
+      "definition_lines": [
+        {
+          "line": 30,
+          "text": "SEQ = 256"
+        }
+      ],
+      "path": "/srv/wrx-windows/E/z-src/tensor64-review-main/experiments/g2b_sft_design/sft_open.py",
+      "sha256": "abcd5c4538979ebf56cf46207edbba230ca1233ceba812910b43b474b801e579"
+    }
+  },
+  "definitions": {
+    "delta": "KD minus CE; positive means KD is worse on this loss.",
+    "eos_own": "Equal-item mean of reference-terminal EOS NLL in nats; lower is better.",
+    "nll_own": "Equal-item mean of answer-token NLL in nats/token; excludes EOS."
+  },
+  "panels": [
+    {
+      "answer_tokens": 16786,
+      "arms": {
+        "ce": {
+          "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/sft/final.pt",
+          "eos_own": 4.261442792994897,
+          "nll_own_stored": {
+            "hi": 3.3903358417762965,
+            "lo": 3.2933192453808213,
+            "mean": 3.3442158303362324
+          },
+          "sources": {
+            "rows": {
+              "bytes": 116325,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/score/score_panel391/heldout_rows.jsonl",
+              "sha256": "c1f8bdbc43346cd7dc56489ce053086ab276b3384f9c8c5cbe76e4ad9d890427"
+            },
+            "summary": {
+              "bytes": 2089,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/score/score_panel391/summary.json",
+              "sha256": "73bd6090e6306fc11a6cc2ec7e2e09381e1bb91a4196c5d79f951e480ce862df"
+            }
+          },
+          "token_weighted_answer_nll": 3.343468441889906
+        },
+        "kd": {
+          "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/sft/final.pt",
+          "eos_own": 5.194327533092645,
+          "nll_own_stored": {
+            "hi": 3.4030112875091176,
+            "lo": 3.3061784804044203,
+            "mean": 3.3565927758840597
+          },
+          "sources": {
+            "rows": {
+              "bytes": 116124,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/score/score_panel391/heldout_rows.jsonl",
+              "sha256": "f4615ab7180d49aa3f759b6aac98b90deecd976713ef962e95b83c3fae0e1a2c"
+            },
+            "summary": {
+              "bytes": 2097,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/score/score_panel391/summary.json",
+              "sha256": "1d25b57caff419407cf894d992d44563f808295ee3a5a88f758180a0739c1d4a"
+            }
+          },
+          "token_weighted_answer_nll": 3.357634534941489
+        }
+      },
+      "eos_positions": 391,
+      "items": 391,
+      "kd_worse_items": {
+        "eos_own": 391,
+        "nll_own": 222
+      },
+      "paired_delta": {
+        "eos_own": {
+          "hi": 0.9670210280991576,
+          "lo": 0.9007600305025535,
+          "mean": 0.9328847400977484
+        },
+        "nll_own": {
+          "hi": 0.019463268583275396,
+          "lo": 0.005475557129618653,
+          "mean": 0.012376945547827355
+        }
+      },
+      "panel": "panel391"
+    },
+    {
+      "answer_tokens": 5921,
+      "arms": {
+        "ce": {
+          "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/sft/final.pt",
+          "eos_own": 4.420109358429909,
+          "nll_own_stored": {
+            "hi": 3.4009811565872696,
+            "lo": 3.188994725127695,
+            "mean": 3.2945147256874088
+          },
+          "sources": {
+            "rows": {
+              "bytes": 58389,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/score/score_heldout200/heldout_rows.jsonl",
+              "sha256": "c5953db0738e4511111b60a81692c978f9ce72010eaadd869aa6ccadf6cec303"
+            },
+            "summary": {
+              "bytes": 2071,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1/score/score_heldout200/summary.json",
+              "sha256": "1bdef20a907b80ee7e370725e9f1336f8014dfd155fab02911d2fdeb806cd0bb"
+            }
+          },
+          "token_weighted_answer_nll": 3.283222195909265
+        },
+        "kd": {
+          "checkpoint": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/sft/final.pt",
+          "eos_own": 5.3591626310348515,
+          "nll_own_stored": {
+            "hi": 3.414787608044254,
+            "lo": 3.2081745562356896,
+            "mean": 3.3104456547475234
+          },
+          "sources": {
+            "rows": {
+              "bytes": 58360,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/score/score_heldout200/heldout_rows.jsonl",
+              "sha256": "db2fb271ae583dfbdbb65f44336b5f54dbae67c3c9cf0afe5084667392f9e172"
+            },
+            "summary": {
+              "bytes": 2074,
+              "path": "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/score/score_heldout200/summary.json",
+              "sha256": "55f97f768df2368480ead76e8ac76f463fc504d84c50095122aacd06fa2fe701"
+            }
+          },
+          "token_weighted_answer_nll": 3.2948227173531905
+        }
+      },
+      "eos_positions": 200,
+      "items": 200,
+      "kd_worse_items": {
+        "eos_own": 198,
+        "nll_own": 111
+      },
+      "paired_delta": {
+        "eos_own": {
+          "hi": 0.9953734058141709,
+          "lo": 0.886173819899559,
+          "mean": 0.9390532726049423
+        },
+        "nll_own": {
+          "hi": 0.03338041158704753,
+          "lo": -0.0021159019512156387,
+          "mean": 0.01593092906011487
+        }
+      },
+      "panel": "heldout200"
+    }
+  ],
+  "schema": "d640-kd-ce-paired-audit-v1"
+}

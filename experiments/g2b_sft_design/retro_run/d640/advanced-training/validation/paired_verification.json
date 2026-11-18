@@ -1,0 +1,67 @@
+{
+  "utc": "2026-11-18T04:21:10.790103+00:00",
+  "checks": [
+    {
+      "name": "paired_audit_tests",
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/python/default/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training",
+        "-p",
+        "test_audit_kd_ce.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "wall_ms": 204.133,
+      "local_cpu_ms": 131.766,
+      "local_cpu_core_percent": 64.55,
+      "remote_compute_utilization": null,
+      "model_loaded": false,
+      "gpu_used": false
+    },
+    {
+      "name": "paired_kd_ce",
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=5",
+        "wrx80",
+        "python3",
+        "-B",
+        "-",
+        "--kd-root",
+        "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1",
+        "--ce-root",
+        "/srv/wNVM/AI_Agent_Runtime/t64-kd-ce/run1",
+        "--panels",
+        "panel391",
+        "heldout200",
+        "--reps",
+        "2000",
+        "--seed",
+        "0",
+        "--scorer-source",
+        "/srv/wNVM/AI_Agent_Runtime/t64-d640-posttrain-run/eval_gpu2/cond_gap_nll_b_cuda2.py",
+        "--sft-source",
+        "/srv/wrx-windows/E/z-src/tensor64-review-main/experiments/g2b_sft_design/sft_open.py",
+        "--kd-builder-source",
+        "/srv/wNVM/AI_Agent_Runtime/t64-d640-eval-code/experiments/g2b_sft_design/posttrain/build_kd_on_lfm3.py",
+        "--kd-build-log",
+        "/srv/wNVM/AI_Agent_Runtime/t64-kd-on/run1/build.log"
+      ],
+      "returncode": 0,
+      "wall_ms": 983.599,
+      "local_cpu_ms": 8.361,
+      "local_cpu_core_percent": 0.85,
+      "remote_compute_utilization": "not measured",
+      "model_loaded": false,
+      "gpu_used": false
+    }
+  ]
+}
