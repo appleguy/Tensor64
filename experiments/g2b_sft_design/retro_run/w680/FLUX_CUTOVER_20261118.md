@@ -1,0 +1,89 @@
+# W680 → flux: boot fallback and Tensor64 acceptance (b-g1grt)
+
+**Scope:** Decision/runbook only; not permission to reboot, edit Windows,
+write partitions, or start new host jobs. Web W680 owns the existing
+migration attempt. Preserve the Windows boot path, Disk1 Intel P4600 D:
+and the recovery VHDX. Neither GPU is admitted before cutover.
+
+## Pick one boot path at a time
+
+1. **Finish the existing H5Viewer local-ISO attempt first.** Do not start
+   a second KVM or another server-side Redfish insert. Local file media
+   and server-side NFS/CIFS media are different paths on applicable
+   firmware; availability of the former must be verified in the actual
+   H5Viewer UI. [ASRock Rack IPMI manual](https://www.asrockrack.com/support/IPMI.pdf)
+   documents USB visibility tied to KVM-session lifetime in Power Save
+   mode. Keep the session alive and first prove Windows reports a
+   separate virtual optical device with nonzero capacity and can read
+   its ISO label/files. Mounted/accepted at the BMC alone is not proof;
+   no reboot on that evidence. Do not toggle global BMC options just to
+   test this. Zero-byte SanDisk and repeated AMI 408 are not a mount.
+2. **Prefer a replacement, known-good external USB if physical hands
+   are available.** Verify the signed checksum list and pinned
+   [26.04.1 release image](https://releases.ubuntu.com/26.04.1/), identify
+   removable media by size and serial off-host, and read back the ISO
+   byte range after imaging. Verify media on a different host before the
+   existing single-writer migration lane chooses a one-time UEFI boot.
+   No changes to C:, D:, ESP or permanent boot order for the media test.
+3. **Remote alternative: UEFI PXE on an isolated host-facing link or an
+   authorized existing DHCP service.** Ubuntu's [amd64 live-server
+   netboot runbook](https://ubuntu.com/server/docs/how-to/installation/how-to-netboot-the-server-installer-on-amd64/)
+   uses signed UEFI bootloader, TFTP for boot artifacts, then HTTP for
+   the ISO. Use kernel and initrd from the same pinned ISO and a
+   host-MAC-specific policy or physically isolated segment, not a
+   second DHCP server on the production LAN or the BMC network.
+   First show the installer boot menu via one-time UEFI boot, with no
+   autoinstall/no storage commit; this tests transport independently.
+   If host NIC PXE, VLAN/DHCP control, or an authorized one-time
+   boot isn't proven, stop rather than improvise with the Windows ESP.
+   If using the server ISO for bootstrap, separately qualify the chosen
+   ZFS-root installation mechanism; server netboot does not prove that
+   the Desktop ISO or a specific dual-boot ZFS layout works.
+
+For install, compare Windows and Linux inventory by **serial, WWN/GPT
+disk and partition identities**, not Disk0/Disk1 or /dev/nvme order.
+Pin the exact unallocated byte interval on the Windows disk after the
+authorized shrink. Never select erase-disk/guided ZFS or a wildcard
+disk match: [Subiquity's layout defaults](https://canonical-subiquity.readthedocs-hosted.com/en/latest/reference/autoinstall-reference.html#storage)
+can target a whole disk. Rehearse exact installer/image and explicit
+storage plan against throwaway disks; review proposed geometry before
+commit. Keep D: and VHDX outside any install inputs, imports or writes.
+Validate one Windows recovery boot and return to installed Linux; do
+not treat live media or a transient SSH banner as cutover.
+
+## Installed-Linux handoff
+
+1. Require SSH host-key verification for `flux`, `/etc/os-release`,
+   `findmnt /` showing installed ZFS root (not an overlay), `zpool status -x`,
+   and repeatable boot plus logs/inventory proving existing Windows
+   and protected D: geometry unchanged. Do not mount D: in Linux.
+2. Hold admission while mapping both NVIDIA GPUs by UUID and PCI slot;
+   record GPU memory, firmware/driver, kernel, CUDA, PCIe width, free
+   local storage, and `nvidia-smi topo -m`. Stage a Linux-native
+   Tensor64 checkout and Python/Torch/CUDA env pinned to an approved
+   baseline. Transfer model-only artifacts from canonical Vault/repo
+   hashes to a separate dataset, verify at destination, keep production
+   writes/logs local, and leave Windows .bat files/queue disabled.
+   Start with a bounded single-3090 eval on an immutable checkpoint;
+   verify exact panel/hash and expected output with no training writes.
+3. Measure open-driver P2P independently. Record
+   `nvidia-smi topo -p2p p`, CUDA peer capability/enable in **both**
+   directions, then data-correct peer copies and measured bidirectional
+   bandwidth versus an explicit host-staged control. [NVIDIA's NCCL
+   guidance](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting/gpu_troubleshooting.html)
+   warns that topology status alone is insufficient. Open modules are
+   not proof of GeForce peer access. If unsupported or unstable, use
+   single-GPU/host staging; do not change IOMMU, ACS, Secure Boot or
+   out-of-tree driver patches as an automatic follow-up.
+4. **Tensor64 primary owns scheduling after cutover.** No auto-resume of
+   inference on Linux boot. Allow an idle loan only by explicit
+   time-bounded reservation of named GPU UUIDs, CPU/RAM/I/O caps and
+   a reclaim owner. Check existing and pending Tensor64 admissions
+   before loan; idle utilization by itself is not release. Borrower
+   stops accepting requests on reclaim or expiry, drains within a
+   bounded grace period, then reports process exit and memory released.
+   Reclaim uses a serial admission fence checked by both launch paths;
+   if any path bypasses the fence, or release receipt is missing, do not
+   admit a competing job. No forced termination by default. Log issuer,
+   scope, expiry, queue state and release evidence. Keep WRX80 GPU2
+   lease and WRX80 GPU0/1 outside W680 lease-back entirely.
