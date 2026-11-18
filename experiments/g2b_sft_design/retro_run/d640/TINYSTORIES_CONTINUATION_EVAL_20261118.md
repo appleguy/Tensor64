@@ -45,3 +45,40 @@ establish completeness. Score each answer independently; both can pass or fail.
 Freeze reviewer ratings before accessing the private key. Use the `score`
 subcommand to report paired changes, including the all-four indicator,
 and to disclose stop counts independently of the review.
+
+## Job 32: paired, single-rater result
+
+The same blind reviewer scored 24 A/B pairs, froze the ratings, then joined
+the key. Panel SHA-256 `32a0a41b…`; frozen ratings `a093f697…`. Full paired
+counts and item-bootstrap intervals are retained privately. Exact parent
+`38e4c269…` and continued `7720428043…` trained/evaluated as job 31/32.
+The held-out TinyStories CE moved 2.547 → 1.961.
+
+| Criterion | Parent / 24 | Continued / 24 | Improved / regressed pairs |
+|---|---:|---:|---:|
+| Continues the opening | 12 | 22 | 12 / 2 |
+| Internally consistent | 6 | 2 | 2 / 6 |
+| No distracting repetition | 22 | 22 | 2 / 2 |
+| Meaningful ending | 0 | 4 | 4 / 0 |
+| Passes all four | 0 | 1 | 1 / 0 |
+
+EOS/cap counts moved from 21/3 to 11/13; no unexpected control stops.
+The continuation sticks to the prompt more, but it still rarely produces a
+coherent complete story. More cap stops and a lower point estimate for
+consistency caution against interpreting longer output as improvement in
+general coherence. This 24-item development-panel pilot, with one reviewer,
+no matched mixed-data extra-update arm, and the Fixed95 job still outstanding,
+does **not** justify replacing the parent or committing to a story-only recipe.
+
+### Engram attribution
+
+Both story arms compare full checkpoints, not Engram on/off. Disabling
+`g3_engram_epilogue` in this harness selects the non-C Engram epilogue; it
+does not mute the contribution. The model already supports
+`model.engram_muted` at the injection sites. A paired same-checkpoint
+inference replay with that switch can screen current dependence quickly:
+first use teacher-forced per-token NLL on unseen stories and console-style
+held-out text (match prefixes, positions and quantization), then blind matched
+generations. A mute-time difference shows the contribution of this trained
+component, not whether the architecture was worth its training and memory
+cost; the latter needs matched training with vs without Engram.
