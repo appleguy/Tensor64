@@ -100,3 +100,18 @@ is diagnostic only. Bind the actual new ROM digest, successful build
 status and independent extent/hash transcript before considering
 physical admission. The legacy physical runner still admits only the
 older 9,400,000-LBA manifest; this is not a W8 live-run path.
+
+#### Cache-aligned raw-SD candidate (offline)
+
+Commit `2b4327e5` requires a 16-byte-aligned destination for direct
+cart DMA because the linked libdragon cache invalidation API requires
+whole 16-byte lines. An 8-byte-aligned destination that shares a cache
+line now uses the aligned bounce buffer. The clean raw-SD candidate is
+`230d0a3f178b67781cc5991d42c8398c2338cde36e62d565c92f298a6da52470`,
+retained with its build log and disassembly in
+`rawsd-offline-20261118/align16-candidate/`. It still has no embedded bank.
+The host byte-copy model passes 2,048 request cases covering both paths,
+all destination alignments, partial sectors and the last logical bank
+byte. This does not exercise DMA or cache behavior on hardware. The
+previous raw build and both Ares ROMs are separate artifacts; their
+receipts must not be assigned to this candidate.
