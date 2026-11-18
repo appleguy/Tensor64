@@ -69,3 +69,33 @@ Reproduce without running any sampler:
 Disassembly references use `otool -tvV` and
 `mips64-elf-objdump -d --disassemble=sd_quantize.constprop.0`.
 No rebuild, new Ares diagnosis, console run, or hold change.
+
+## Real-data provenance: exact retained cache-to-bank comparison
+
+The [CPU receipt](../../codesign/rdram_placer/falcon_w8_cache_receipt.json)
+binds the padded bank digest, an ordered SHA-256 inventory of the 217
+selected cache files, and the original safetensors hash reported by the
+bank manifest. The verifier decoded the original group-major slabs and
+compared each group to the corresponding source tensor columns:
+
+- **216 body projections:** 74,219,520 signed codes and 2,319,360
+  live group metadata words match, including the exact binary16 row
+  bases and Q0.15 group codes. All 192 padding rows are zero. The cached
+  effective scales equal the scales reconstructed from their stored fields.
+- **One tied head:** 16,777,216 signed codes and 524,288 metadata words
+  match the cached W8 row tensor, including repeated binary16 row
+  scales and unity Q0.15; no separate embedding weights were required.
+- **169 nonmatrix tensors:** all 537,344 bytes match the original model
+  after the declared FP32 transformations, including the convolution
+  channel slice and `A = -exp(A_log)`.
+
+This closes a data-lineage check, not the Ares gate: it does not establish
+independent GPTQ recalibration, tokenizer/prompt verification, host/guest
+arithmetic parity, or which ROM ran historically. Preserve this exact bank
+for the first corrected diagnostic; there is no evidence here to repack
+its weights. The old stack defect and incomplete SRAM still block reuse
+of the old ROMs. No build or run of lane 957.
+
+Replay from the repository root with the existing CPU quant-study Python:
+`python -m codesign.rdram_placer.audit_falcon_w8_cache BANK QCACHE --model MODEL_SAFETENSORS`.
+The checked receipt contains no weights.

@@ -1,0 +1,27 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "body": {
+    "compared_bank_bytes": 83607552,
+    "matrices": 216,
+    "padded_group_metadata": 3072,
+    "padded_rows": 192,
+    "real_codes": 74219520,
+    "real_group_metadata": 2319360
+  },
+  "cache_inventory_sha256": "dbd44fa0db4fd6bc4489b0c563e4516c105faecdf7a7a02e84439914feb299e5",
+  "evidence": "STATIC_RETAINED_CACHE_TO_BANK",
+  "held_source_commit": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "nonmatrix_parameters": {
+    "bytes": 537344,
+    "model_sha256": "199e9960cd9be797579bd7dfc2b19f72e098e9c4cd3720afd50c815b48080578",
+    "tensors": 169
+  },
+  "tied_head": {
+    "compared_bank_bytes": 18874368,
+    "matrices": 1,
+    "padded_group_metadata": 0,
+    "padded_rows": 0,
+    "real_codes": 16777216,
+    "real_group_metadata": 524288
+  }
+}
