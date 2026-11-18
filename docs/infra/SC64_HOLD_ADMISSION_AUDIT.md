@@ -33,15 +33,21 @@ replace trust anchors or roll back state; host compromise and rollback are not
 prevented. Do not use a receipt or provision a key until the lead/owner agrees
 on custody and the real confirmation process.
 
-The transition implementation is not a completed crash-durability protocol:
-`os.replace` publishes the new state before directory `fsync`. An error or
-interruption at that boundary can leave the transition outcome ambiguous,
-including a published release despite an error return. This is an unresolved
-fail-closed requirement, not production-ready release behavior.
+Transitions durably create a pending marker before replacing state. Admission
+rejects any pending marker, including after a replacement or sync failure;
+there is deliberately no automatic recovery. State is synced before marker
+removal, which is the commit point. A failure to sync the directory after that
+removal is treated as a committed transition: a crash may restore the marker,
+which denies admission, or retain the committed state. This ordering is tested
+with injected failures, not validated by a power-loss test. Failure to create
+the initial marker means no transition has committed; in particular an attempted
+new hold on an already released state cannot be guaranteed installed if storage
+is unwritable. Manual operational hold remains necessary in that case.
 
-The shared guard only protects callers using the modified lock module. It does
-not yet fence the raw/no-lock, firmware, external or old-worktree paths listed
-below. Those must remain subject to the existing manual hold. Legacy lock tests
+The shared guard protects the modified lock module and the specific AUX, raw
+serial and deployer helpers described below. It does not yet fence direct
+deployer calls, firmware setup, external or old-worktree paths. Those must remain
+subject to the existing manual hold. Legacy lock tests
 that assume an admitted console need isolated test state and mocks; do not run
 those tests against live state or a real console.
 
@@ -53,14 +59,24 @@ those tests against live state or a real console.
   exclusive ownership only; the new managed admission guard covers preflight,
   nested same-thread sessions and teardown.
 * `scripts/sc64_live.py` and `scripts/sc64_physical_harness.py` acquire the
-  lock in their CLIs, but expose importable raw serial and deployer helpers.
-  Callers can invoke helpers without those CLI gates. `scripts/sc64_capture.py`
+  lock in their CLIs. `sc64_live.py`'s `RawSC64Serial`, `deployer_list` and
+  `deployer_cmd` also acquire an admission guard when called independently;
+  these remain cooperative APIs, not an OS-level restriction. Other helper
+  and direct-deployer call sites remain to be checked. `scripts/sc64_capture.py`
   also acquires the lower-level lock directly. Numerous physical runners call
   the deployer directly; they need auditing at the actual call sites, not just
   by searching for `sc64_session` somewhere in the file.
-* `scripts/sc64_aux_control.py` skips acquisition on `--no-lock` or the
-  caller-controlled `T64_SC64_LOCK_HELD=1`. These are used by legitimate session
-  subprocesses, but are also unverified bypasses for identify, reset and AUX.
+* `scripts/sc64_aux_control.py` skips a new exclusive device lock on `--no-lock`
+  or `T64_SC64_LOCK_HELD=1` only when passed the direct parent's live lock file
+  descriptor and matching owner metadata; it also takes an independent hold
+  guard before port discovery. Flags alone, a different descriptor and a
+  grandchild inheriting the descriptor are rejected in offline tests. This is
+  cooperative delegation, not a hostile-process boundary: lock-path overrides,
+  writable lock metadata and direct device access require OS/broker enforcement.
+  A pending hold transition can make the independent nested guard fail instead
+  of allowing a previously admitted parent to finish AUX teardown; delegated
+  admission-guard lifetime remains unresolved. Non-updated legacy callers
+  using `--no-lock` without passing the descriptor now fail closed.
 * `scripts/setup_summercart64_macos.sh` exposes direct `usb-check` and
   `usb-update` paths, including firmware backup/update. `scripts/sc64_live.py`
   exposes cart reset, upload and other hardware operations. The official
@@ -75,6 +91,12 @@ those tests against live state or a real console.
 * `ops/sabi-sc64/cmd/sc64-run` inspects the flock for status and dispatches
   runners; its flock status is not an admission fence. Existing long-running
   processes and already-admitted nested sessions must be considered separately.
+* Pinned helper/dependency lists in `scripts/run_rdram_probe_physical.py`,
+  `benchmarks/n64/synthetic_token_pipeline_v1/build.py`, and
+  `benchmarks/n64/q6_integrated_probe/build_decoded_reuse.py` predate the new
+  `sc64_hold.py` import. They need coordinated pin/receipt updates and offline
+  regression testing before any such runner is used; existing frozen artifacts
+  are not silently rewritten here.
 
 ## Requirements for a real fence
 

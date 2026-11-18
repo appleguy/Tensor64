@@ -44,6 +44,58 @@ class SC64DeviceError(RuntimeError):
     """Raised when the SummerCart64 device is inaccessible or non-responsive."""
 
 
+def delegated_lock_options(fp: TextIO) -> dict:
+    """Explicitly pass the owning flock descriptor to a direct child."""
+    fd = fp.fileno()
+    return {'env': dict(os.environ, T64_SC64_LOCK_HELD='1', T64_SC64_LOCK_FD=str(fd)),
+            'pass_fds': (fd,)}
+
+
+def delegated_process_options() -> dict:
+    """Child options for the current session; absent descriptor stays fail-closed."""
+    env = dict(os.environ, T64_SC64_LOCK_HELD='1')
+    try:
+        fd = int(env['T64_SC64_LOCK_FD'])
+        os.fstat(fd)
+    except (KeyError, ValueError, OSError):
+        env.pop('T64_SC64_LOCK_FD', None)
+        return {'env': env, 'pass_fds': ()}
+    return {'env': env, 'pass_fds': (fd,)}
+
+
+def verify_delegated_lock() -> None:
+    """Reject environment-only or unrelated-process claims of parent ownership."""
+    probe = None
+    try:
+        fd = int(os.environ['T64_SC64_LOCK_FD'])
+        if fd < 3:
+            raise ValueError('invalid descriptor')
+        existing = os.fstat(fd)
+        probe = os.open(LOCK_PATH, os.O_RDONLY | os.O_NOFOLLOW)
+        current = os.fstat(probe)
+        if (existing.st_dev, existing.st_ino) != (current.st_dev, current.st_ino):
+            raise ValueError('descriptor does not name the shared lock')
+        # Prove the inode is already locked, then prove this descriptor shares
+        # that lock's open file description rather than merely naming the inode.
+        try:
+            fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            fcntl.flock(probe, fcntl.LOCK_UN)
+            raise ValueError('parent has no live exclusive lock')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with os.fdopen(os.dup(probe), 'r', encoding='utf-8') as f:
+            metadata = json.load(f)
+        if not isinstance(metadata, dict) or metadata.get('pid') != os.getppid():
+            raise ValueError('lock owner is not this process direct parent')
+    except (KeyError, OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        raise SC64LockError(f'invalid SC64 lock delegation: {exc}') from exc
+    finally:
+        if probe is not None:
+            os.close(probe)
+
+
 STATUS_MARKER = b"T64STATUS1"
 
 
@@ -132,12 +184,12 @@ def check_sc64_device(skip_ping: bool = False, timeout: float = 2.0) -> str:
 
     if not skip_ping:
         aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
-        env = dict(os.environ, T64_SC64_LOCK_HELD="1")
+        child_options = delegated_process_options()
         res = subprocess.run(
             [sys.executable, str(aux_ctrl), "ping", "--no-lock", "--timeout", str(timeout)],
             capture_output=True,
             text=True,
-            env=env,
+            **child_options,
         )
         if res.returncode != 0:
             # Check identify in case guest hasn't loaded but cart firmware is ready
@@ -145,7 +197,7 @@ def check_sc64_device(skip_ping: bool = False, timeout: float = 2.0) -> str:
                 [sys.executable, str(aux_ctrl), "identify", "--no-lock", "--timeout", str(timeout)],
                 capture_output=True,
                 text=True,
-                env=env,
+                **child_options,
             )
             if res_id.returncode != 0:
                 raise SC64DeviceError(
@@ -162,12 +214,12 @@ def _aux_reboot(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT,
                 *, log_result: bool = True) -> None:
     """Issue the legacy bounded AUX reboot."""
     aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
-    env = dict(os.environ, T64_SC64_LOCK_HELD="1")
+    child_options = delegated_process_options()
     cmd = [sys.executable, str(aux_ctrl), "reboot", "--no-lock", "--timeout", str(timeout)]
     if port:
         cmd.extend(["--port", port])
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout + 2.0)
+        res = subprocess.run(cmd, capture_output=True, text=True, **child_options, timeout=timeout + 2.0)
         if log_result:
             if res.returncode == 0:
                 print("[sc64_session] Teardown: Console AUX reboot issued successfully", file=sys.stderr, flush=True)
@@ -326,7 +378,7 @@ class SC64Session:
             [sys.executable, str(aux_ctrl), "ping", "--no-lock", "--timeout", str(timeout)],
             capture_output=True,
             text=True,
-            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+            **delegated_process_options(),
         )
         return res.returncode == 0
 
@@ -336,7 +388,7 @@ class SC64Session:
             [sys.executable, str(aux_ctrl), "reboot", "--no-lock", "--timeout", str(timeout)],
             capture_output=True,
             text=True,
-            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+            **delegated_process_options(),
         )
         return res.returncode == 0
 
@@ -346,7 +398,7 @@ class SC64Session:
             [sys.executable, str(aux_ctrl), "identify", "--no-lock", "--timeout", str(timeout)],
             capture_output=True,
             text=True,
-            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+            **delegated_process_options(),
         )
         if res.returncode != 0:
             raise SC64DeviceError(f"Identify failed: {res.stderr.strip()}")
@@ -710,17 +762,21 @@ def sc64_session(
 
     # Outermost session acquisition
     fp = acquire_sc64_lock(action, wait_timeout=wait_timeout)
-    os.environ["T64_SC64_LOCK_HELD"] = "1"
-    os.environ["T64_SC64_SESSION_ACTIVE"] = str(os.getpid())
-
     # Preflight can raise before the session's normal cleanup is installed.
     # Release explicitly and remove the ownership markers even on interruption.
     try:
+        os.environ["T64_SC64_LOCK_HELD"] = "1"
+        os.environ["T64_SC64_SESSION_ACTIVE"] = str(os.getpid())
+        if hasattr(fp, 'fileno'):
+            os.environ['T64_SC64_LOCK_FD'] = str(fp.fileno())
+        else:
+            os.environ.pop('T64_SC64_LOCK_FD', None)
         port = check_sc64_device(skip_ping=not preflight_ping)
         session = SC64Session(action=action, port=port, lock_fp=fp)
     except BaseException:
         os.environ.pop("T64_SC64_LOCK_HELD", None)
         os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
+        os.environ.pop("T64_SC64_LOCK_FD", None)
         release_sc64_lock(fp)
         raise
 
@@ -794,4 +850,5 @@ def sc64_session(
 
                 os.environ.pop("T64_SC64_LOCK_HELD", None)
                 os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
+                os.environ.pop("T64_SC64_LOCK_FD", None)
                 release_sc64_lock(fp)

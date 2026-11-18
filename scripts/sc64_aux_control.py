@@ -20,7 +20,8 @@ import termios
 import time
 import tty
 
-from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, verify_delegated_lock
+import sc64_hold
 
 BAUD = termios.B115200
 ARM = 0x54364152  # "T6AR", Tensor64 RI-probe arm.
@@ -140,16 +141,32 @@ def main() -> int:
     ap.add_argument("--port")
     ap.add_argument("--timeout", type=float, default=2.0)
     ap.add_argument("--no-reset-link", action="store_true")
-    ap.add_argument("--no-lock", action="store_true", help="Bypass lock acquisition if already held by caller")
+    ap.add_argument("--no-lock", action="store_true", help="Bypass exclusive lock if already held by caller (does not bypass hold admission)")
     ap.add_argument("--trace", action="store_true",
                     help="Print every SC64 packet seen after the AUX send to stderr (diagnostics)")
     args = ap.parse_args()
 
     lock = None
+    admission = None
     if not args.no_lock and os.environ.get("T64_SC64_LOCK_HELD") != "1":
         try:
             lock = acquire_sc64_lock(f"aux-{args.command}")
         except SC64LockError as exc:
+            print(f"sc64_aux_control: {exc}", file=sys.stderr)
+            return 2
+    else:
+        # Neither the flag nor environment marker proves exclusive ownership.
+        # A direct parent must pass its actual held flock descriptor.
+        try:
+            verify_delegated_lock()
+        except SC64LockError as exc:
+            print(f"sc64_aux_control: {exc}", file=sys.stderr)
+            return 2
+        # Independently hold the central read guard for the entire AUX call.
+        admission = sc64_hold.admission(timeout=0)
+        try:
+            admission.__enter__()
+        except sc64_hold.HoldError as exc:
             print(f"sc64_aux_control: {exc}", file=sys.stderr)
             return 2
 
@@ -189,6 +206,8 @@ def main() -> int:
     finally:
         if lock is not None:
             release_sc64_lock(lock)
+        if admission is not None:
+            admission.__exit__(None, None, None)
 
 
 if __name__ == "__main__":

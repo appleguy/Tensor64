@@ -24,7 +24,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session, require_rom_status
+from sc64_lock import sc64_session, require_rom_status, delegated_lock_options
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 AUX_CTRL = ROOT / "scripts/sc64_aux_control.py"
@@ -176,7 +176,7 @@ def main() -> int:
             [sys.executable, str(AUX_CTRL), "ping", "--no-lock", "--timeout", "5.0"],
             capture_output=True,
             text=True,
-            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+            **delegated_lock_options(session.lock_fp),
         )
         print("AUX ping returncode:", ping_res.returncode)
         print("AUX ping stdout:", ping_res.stdout.strip())
@@ -194,7 +194,7 @@ def main() -> int:
             [sys.executable, str(AUX_CTRL), "halt", "--no-lock", "--timeout", "5.0"],
             capture_output=True,
             text=True,
-            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+            **delegated_lock_options(session.lock_fp),
         )
         print("AUX halt returncode:", halt_res.returncode)
         print("AUX halt stdout:", halt_res.stdout.strip())

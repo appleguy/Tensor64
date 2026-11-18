@@ -86,6 +86,7 @@ class Reader:
 
 
 def run_kind(session, live, port: str, kind: str, logf) -> dict:
+    from sc64_lock import delegated_lock_options
     rom = BUILD_DIR / f"hang_probe_{kind}.z64"
     rec: dict = {"kind": kind, "rom": str(rom), "times": {}, "lines": [],
                  "echo_ok": False, "echo_source": "reboot_ack_return",
@@ -118,7 +119,7 @@ def run_kind(session, live, port: str, kind: str, logf) -> dict:
         res = subprocess.run(
             [sys.executable, str(ROOT / "scripts/sc64_aux_control.py"), "reboot", "--no-lock",
              "--trace", "--timeout", str(REBOOT_SEND_TIMEOUT_S)],
-            capture_output=True, text=True, env=dict(os.environ, T64_SC64_LOCK_HELD="1"))
+            capture_output=True, text=True, **delegated_lock_options(session.lock_fp))
         ok = res.returncode == 0
         rec["send_rc"] = res.returncode
         rec["send_stdout"] = res.stdout

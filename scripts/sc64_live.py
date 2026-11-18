@@ -31,6 +31,7 @@ import time
 
 from sc64_hold import require_console_hold
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status, record_uploaded_rom, patch_workload_rom
+import sc64_hold
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "scripts" / "check_upstream_main_only.sh"
@@ -132,23 +133,35 @@ class RawSC64Serial:
     def __init__(self, path: str, timeout: float):
         require_console_hold("RawSC64Serial")
         self.timeout = timeout
-        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        attrs = termios.tcgetattr(self.fd)
-        attrs[0] = 0
-        attrs[1] = 0
-        attrs[2] = termios.CLOCAL | termios.CREAD | termios.CS8
-        attrs[3] = 0
-        attrs[4] = termios.B115200
-        attrs[5] = termios.B115200
-        attrs[6][termios.VMIN] = 0
-        attrs[6][termios.VTIME] = 0
-        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
-        self._rxbuf = bytearray()
+        self.fd = -1
+        self._admission = sc64_hold.admission(timeout=0)
+        self._admission.__enter__()
+        try:
+            self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+            attrs = termios.tcgetattr(self.fd)
+            attrs[0] = 0
+            attrs[1] = 0
+            attrs[2] = termios.CLOCAL | termios.CREAD | termios.CS8
+            attrs[3] = 0
+            attrs[4] = termios.B115200
+            attrs[5] = termios.B115200
+            attrs[6][termios.VMIN] = 0
+            attrs[6][termios.VTIME] = 0
+            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+            self._rxbuf = bytearray()
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
-        if self.fd >= 0:
-            os.close(self.fd)
-            self.fd = -1
+        try:
+            if self.fd >= 0:
+                os.close(self.fd)
+                self.fd = -1
+        finally:
+            if self._admission is not None:
+                self._admission.__exit__(None, None, None)
+                self._admission = None
 
     def __enter__(self) -> "RawSC64Serial":
         return self
@@ -634,11 +647,12 @@ def repo_run(argv: list[str], *, check: bool = True,
 
 
 def deployer_list() -> str:
-    guard()
-    if not DEPLOYER.exists():
-        raise SupervisorError(f"missing deployer: {DEPLOYER}")
-    cp = repo_run([str(DEPLOYER), "list"], timeout=8)
-    return cp.stdout + cp.stderr
+    with sc64_hold.admission(timeout=0):
+        guard()
+        if not DEPLOYER.exists():
+            raise SupervisorError(f"missing deployer: {DEPLOYER}")
+        cp = repo_run([str(DEPLOYER), "list"], timeout=8)
+        return cp.stdout + cp.stderr
 
 
 def discover_ports() -> tuple[list[str], list[str]]:
@@ -675,6 +689,12 @@ def choose_serial_device(explicit: str | None = None) -> str:
 
 def deployer_cmd(port: str, args: list[str], *, timeout: float = 30,
                  check: bool = False) -> subprocess.CompletedProcess[str]:
+    with sc64_hold.admission(timeout=0):
+        return _deployer_cmd_admitted(port, args, timeout=timeout, check=check)
+
+
+def _deployer_cmd_admitted(port: str, args: list[str], *, timeout: float,
+                           check: bool) -> subprocess.CompletedProcess[str]:
     clean_path = None
     if args and args[0] == "upload":
         orig_rom = Path(args[-1])
@@ -1640,6 +1660,7 @@ def main() -> int:
     except (
         SupervisorError,
         SC64LockError,
+        sc64_hold.HoldError,
         subprocess.TimeoutExpired,
         subprocess.CalledProcessError,
     ) as exc:

@@ -190,7 +190,10 @@ class StatusGuardTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'missing'), mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             rom = Path(d) / 'rom.z64'
             rom.write_bytes(b'unmarked')
-            with mock.patch.object(sc64_live, 'repo_run') as run:
+            # Hold behavior is covered separately with isolated state; this
+            # test targets the ROM-status guard and never invokes a deployer.
+            with mock.patch.object(sc64_live.sc64_hold, 'admission', side_effect=lambda **_: contextlib.nullcontext()), \
+                 mock.patch.object(sc64_live, 'repo_run') as run:
                 with self.assertRaises(sc64_lock.SC64LockError):
                     sc64_live.deployer_cmd('port', ['upload', '--no-shadow', str(rom)])
                 run.assert_not_called()
