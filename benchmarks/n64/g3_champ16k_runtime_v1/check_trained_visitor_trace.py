@@ -5,9 +5,11 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
 RAM = 8 * 1024 * 1024
 STRICT_LIMIT = 7597480
+TRAINED_EOS = 1  # Frozen D640 8K control ABI.
 RECORDS = ('PROMPT', 'PREFILL', 'LOGITS', 'SAMPLE', 'TOKEN', 'GUARDS', 'STACK', 'DONE')
 
 
@@ -16,30 +18,53 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def validate(identity, oracle, capture, log):
+def read_pinned_json(path, expected, label):
+    data = path.read_bytes()
+    require(hashlib.sha256(data).hexdigest() == expected, f"{label} SHA mismatch")
+    return json.loads(data)
+
+
+def validate_link_and_oracle(identity, oracle):
     require(identity.get('host_only') is True and identity.get('trace_parity') is True
             and identity.get('trained_guards') is True and identity.get('stack_paint') is True
             and identity.get('validate_128') is False and identity.get('vocab_size') == 8192
             and oracle.get('cap') == 64, 'not a guarded cap64 traced trained link')
     for key in ('rom_sha256', 'elf_sha256'):
         require(re.fullmatch(r'[a-f0-9]{64}', identity.get(key, '')) is not None
-                and identity[key] == oracle.get(key) == capture.get(key), key+' mismatch')
+                and identity[key] == oracle.get(key), key+' mismatch')
+    export = identity.get('trained_export_manifest_sha256', '')
+    require(re.fullmatch(r'[a-f0-9]{64}', export) is not None
+            and export == oracle.get('trained_export_manifest_sha256'), 'trained export SHA mismatch')
     require(re.fullmatch(r'[a-f0-9]{64}', oracle.get('cart_sha256', '')) is not None
             and oracle['cart_sha256'] == identity.get('cart_tokenizer_sha256'), 'cart tokenizer SHA mismatch')
-    require(re.fullmatch(r'[a-f0-9]{64}', oracle.get('bank_sha256', '')) is not None
-            and oracle['bank_sha256'] == capture.get('bank_sha256'), 'bank SHA mismatch')
+    require(re.fullmatch(r'[a-f0-9]{64}', oracle.get('bank_sha256', '')) is not None, 'invalid oracle bank SHA')
+
+
+def validate(identity, oracle, capture, log, *, prompt_index):
+    validate_link_and_oracle(identity, oracle)
+    for key in ('rom_sha256', 'elf_sha256', 'bank_sha256'):
+        require(oracle[key] == capture.get(key), key.removesuffix('_sha256')+' SHA mismatch')
     require(hashlib.sha256(log).hexdigest() == capture.get('log_sha256'), 'capture log SHA mismatch')
-    text = log.decode('utf-8', errors='replace')
-    require('VISITOR,READY,synthetic=0' in text.splitlines() and 'VISITOR,READY,synthetic=1' not in text,
-            'missing or contradictory trained ready signal')
-    require(not any(s.startswith(('ERROR,', 'VISITOR,STACK_ERROR')) for s in text.splitlines()),
+    require(log.endswith(b'\n'), 'torn final trace line')
+    # The rendered answer can contain a partial UTF-8 token; record fields are ASCII.
+    lines = log.decode('utf-8', errors='surrogateescape').split('\n')[:-1]
+    require(not any(s.startswith(('ERROR,', 'VISITOR,STACK_ERROR')) for s in lines),
             'guest reported an error')
-    trace = [line for line in text.splitlines() if line.startswith(tuple(f'VISITOR,{tag},' for tag in RECORDS))]
+    records = tuple(f'VISITOR,{tag},' for tag in RECORDS)
+    trace_indices = [i for i, line in enumerate(lines) if line.startswith(records)]
+    trace = [lines[i] for i in trace_indices]
     require(bool(trace) and trace[0].startswith('VISITOR,PROMPT,'), 'missing or misordered prompt')
+    ready = [i for i, line in enumerate(lines) if line.startswith('VISITOR,READY,')]
+    require(any(i < trace_indices[0] for i in ready)
+            and all(lines[i] == 'VISITOR,READY,synthetic=0'
+                    and (i < trace_indices[0] or i > trace_indices[-1]) for i in ready),
+            'missing or contradictory trained ready signal')
     prompt = trace[0].removeprefix('VISITOR,PROMPT,')
-    entries = [p for p in oracle['prompts'] if p['text'] == prompt]
-    require(len(entries) == 1, 'prompt missing or ambiguous in oracle')
-    (entry,) = entries
+    entries = oracle['prompts']
+    require(type(prompt_index) is int and 0 <= prompt_index < len(entries), 'prompt index outside pinned panel')
+    entry = entries[prompt_index]
+    require(entry['text'] == prompt and sum(r['text'] == prompt for r in entries) == 1,
+            'observed prompt differs from pinned selector or is ambiguous')
     ids, steps = entry['prompt_ids'], entry['steps']
     require(bool(ids) and all(type(i) is int and 0 <= i < 8192 for i in ids), 'invalid oracle prompt IDs')
     require(entry['stop'] in ('CAP', 'EOS') and 0 < len(steps) <= 64
@@ -48,9 +73,12 @@ def validate(identity, oracle, capture, log):
     rendered, expected_prior = 0, ids[-1]
     for index, row in enumerate(steps):
         pos, prior, crc, token = (row[k] for k in ('pos','input_id','float_logit_crc32_be','output_id'))
-        require(pos == len(ids)-1+index < 256 and prior == expected_prior
+        require(type(pos) is int and pos == len(ids)-1+index < 256
+                and type(prior) is int and prior == expected_prior
                 and type(token) is int and 0 <= token < 8192
                 and re.fullmatch(r'[a-f0-9]{8}', crc) is not None, 'invalid oracle step')
+        is_eos_terminal = entry['stop'] == 'EOS' and index+1 == len(steps)
+        require((token == TRAINED_EOS) == is_eos_terminal, 'oracle EOS/control ABI mismatch')
         expected_prior = token
         expected.extend((f'VISITOR,LOGITS,pos={pos},in={prior},crc={crc}',
                          f'VISITOR,SAMPLE,pos={pos},id={token}'))
@@ -85,7 +113,10 @@ def validate(identity, oracle, capture, log):
             and int(done[2]) == rendered and int(done[3]) > 0 and int(done[4]) == 46875000
             and 0 < int(done[5]) <= STRICT_LIMIT, 'invalid UI terminal record')
     return dict(verdict='PASS_TRACE_CHECK_ONLY', rom_sha256=identity['rom_sha256'],
-                log_sha256=capture['log_sha256'], prompt=prompt, checked_outputs=len(steps),
+                elf_sha256=identity['elf_sha256'], bank_sha256=oracle['bank_sha256'],
+                cart_sha256=oracle['cart_sha256'],
+                trained_export_manifest_sha256=oracle['trained_export_manifest_sha256'],
+                log_sha256=capture['log_sha256'], prompt_index=prompt_index, prompt=prompt, checked_outputs=len(steps),
                 guarded_peak_bytes=peak, ui_peak_bytes=int(done[5]), stack_observed_bytes=observed,
                 guard_checks=checks, stack_paint_hit=bool(hit),
                 scope='Content and supplied capture identity only; no hardware or lease attestation')
@@ -95,10 +126,22 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('link_identity', 'oracle', 'capture', 'guest_log'):
         p.add_argument(name, type=Path)
+    p.add_argument('--link-sha256', required=True, help='independently pinned link identity digest')
+    p.add_argument('--oracle-sha256', required=True, help='independently pinned oracle digest')
+    p.add_argument('--prompt-index', type=int, required=True, help='preselected oracle prompt index')
     a = p.parse_args()
-    identity, oracle, capture = (json.loads(p.read_text()) for p in (a.link_identity, a.oracle, a.capture))
-    print(json.dumps(validate(identity, oracle, capture, a.guest_log.read_bytes()), indent=2))
+    try:
+        identity = read_pinned_json(a.link_identity, a.link_sha256, 'link identity')
+        oracle = read_pinned_json(a.oracle, a.oracle_sha256, 'oracle')
+        capture = json.loads(a.capture.read_bytes())
+        result = validate(identity, oracle, capture, a.guest_log.read_bytes(), prompt_index=a.prompt_index)
+    except (ValueError, OSError, TypeError, KeyError) as exc:
+        print(f"No visitor parity receipt: {exc}", file=sys.stderr)
+        return 2
+    result.update(link_identity_sha256=a.link_sha256, oracle_sha256=a.oracle_sha256)
+    print(json.dumps(result, indent=2))
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

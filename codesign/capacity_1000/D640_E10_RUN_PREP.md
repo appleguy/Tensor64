@@ -206,3 +206,19 @@ bank and raw log SHA-256 values in `CAPTURE` (`rom_sha256`, `elf_sha256`,
 guard failures, peak/arena inconsistencies and bottom-edge stack results.
 Tests cover CAP and EOS order plus corrupt traces using synthetic receipts.
 This does not attest hardware, admit a runner, or bypass the physical hold.
+
+The visitor checker also requires independent `--link-sha256`,
+`--oracle-sha256`, and a predeclared zero-based `--prompt-index`.
+For the retained guarded link, the link identity pin is
+`45efb7b7431a913ebaac647e9706ed9a511e68e3928005c8a293052d8f2571ec`
+and the oracle pin is `906612abc5c3ca6b9cefc17ab5988ae5ee4bc992244c295567d029a28e34fe53`.
+Reference files must agree on the trained export, ELF/ROM and tokenizer.
+This prevents the capture from selecting a different passing panel case
+or substituting its own expected stream. The trained ready marker must
+precede the chosen prompt; ordinary menu heartbeats before and after the
+trace remain legal. Closure needs a newline-terminated capture and a stop
+consistent with the frozen control ABI (EOS ID 1, never an earlier output).
+UI redraw and guarded-step heap high-water are reported separately because
+they sample different intervals. On invalid input the CLI exits 2 without
+a receipt. The retained files and their ROM/ELF bytes were verified
+offline; no guest trace was acquired and no live result is claimed.
