@@ -400,3 +400,31 @@ Offline capture tests use synthetic ticks and cannot support any latency claim.
 No device access, candidate retry, or physical result. Before using samples
 to price Tick, require an admitted measured capture with pinned bank and ROM,
 then separate contiguous-stream and held-out whole-token validation.
+
+### Exact-order stream calibration and transport holdout
+
+The [replay receipt](../../codesign/event_sim/falcon_w8_stream_replay_receipt.json)
+censuses all 32 nominal windows and fixes four calibration sequences from
+window 1: embedding → body (231 calls), steady body (213), body → head (201),
+and head → display (75). Each starts and ends on real logical read boundaries.
+The command-row SHA-256 and separate ordered sector/useful CRCs bind the
+replays to the exact trace and bank. Repeated sectors count each time they are
+requested; the useful-byte CRC follows the copy slice rather than silently
+deduplicating or retaining discarded padding.
+
+Hold out the last decode window (index 31): **12,851 calls / 103,200,256
+requested bytes**. Of 12,850 between-call transitions, **12,600 are
+LBA-adjacent within the same logical read**; at logical read boundaries,
+**246 repeat the trailing sector**, two jump forward, and two rewind or
+overlap more deeply. This is why neither independent random reads nor a
+synthetic uninterrupted scan is a substitute for the real command stream.
+The holdout shares 11,309 distinct LBAs with calibration; it is disjoint by
+command occurrence, not content. Do not select a different holdout after
+looking at observed timings.
+
+Replay: `python -m codesign.event_sim.falcon_w8_stream_replay BANK ORDERED_CSV`.
+An ordered, read-only replay would preserve requested geometry but not CPU
+compute gaps, cache/card history, or retries. Treat it as a transport
+holdout only. End-to-end Tick calibration still requires separate measured
+timestamps from a parity-passing, attributed whole-token run. No device
+was used to produce this receipt.
