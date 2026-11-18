@@ -431,14 +431,40 @@ def stops_of(tok):
 
 
 @torch.no_grad()
-def evaluate(model, tok, items, prompts, ref=None, ctx=64):
+def score_logits(model, p, a, ctx=64, full_context=False):
+    ids = p + a
+    if full_context:
+        return model(torch.tensor([ids])).logits[0, len(p)-1:len(p)-1+len(a)].float()
+    # Recompute each sliding window from scratch: truncating attention alone would
+    # leave older information in the recurrent Mamba state.
+    logits = []
+    for pos in range(len(p) - 1, len(p) - 1 + len(a)):
+        window = ids[max(0, pos - (ctx - 2)):pos + 1]
+        logits.append(model(torch.tensor([window]), use_cache=False).logits[0, -1].float())
+    return torch.stack(logits)
+
+
+def generate_one(model, tok, ids, stops, ctx):
+    ids = ids[-(ctx - 1):]
+    return model.generate(torch.tensor([ids]), max_new_tokens=min(36, ctx - len(ids)),
+                          do_sample=False, eos_token_id=stops, pad_token_id=stops[0])[0, len(ids):].tolist()
+
+
+def compare_gen(out, ro):
+    m = min(len(out), len(ro))
+    return {'match': sum(x == y for x, y in zip(out, ro)) / max(1, max(len(out), len(ro))),
+            'prefix': next((k for k in range(m) if out[k] != ro[k]), m), 'exact': out == ro}
+
+
+@torch.no_grad()
+def evaluate(model, tok, items, prompts, ref=None, ctx=64, full_context=False):
     rows, lps = [], []
     kl_s = ag_s = ntok = 0
     for i, it in enumerate(items):
         p = prompt_ids(tok, it['question'])
         a = tok(it['answer'], add_special_tokens=False)['input_ids'] if getattr(tok, 'chat_template', None) \
             else tok(' ' + it['answer'], add_special_tokens=False)['input_ids']
-        lg = model(torch.tensor([p + a])).logits[0, len(p) - 1:len(p) - 1 + len(a)].float()
+        lg = score_logits(model, p, a, ctx, full_context)
         lp = torch.log_softmax(lg, -1)
         nats = -lp[torch.arange(len(a)), torch.tensor(a)].sum().item()
         r = {'id': it['id'], 'src': it['src'], 'n': len(a), 'nats': nats,
@@ -453,25 +479,27 @@ def evaluate(model, tok, items, prompts, ref=None, ctx=64):
         else:
             lps.append(lp)
         rows.append(r)
-    gens = []
+    gens, item_gens = [], []
     stops = stops_of(tok)
+    for i, it in enumerate(items):
+        out = generate_one(model, tok, prompt_ids(tok, it['question']), stops, ctx)
+        g = {'id': it['id'], 'gen_ids': out}
+        if ref is not None and 'item_gen' in ref:
+            g.update(compare_gen(out, ref['item_gen'][i]))
+        item_gens.append(g)
     for j, pr in enumerate(prompts):
-        out = model.generate(torch.tensor([pr['ids']]), max_new_tokens=min(36, ctx - len(pr['ids'])),
-                             do_sample=False, eos_token_id=stops, pad_token_id=stops[0])[0, len(pr['ids']):].tolist()
+        out = generate_one(model, tok, pr['ids'], stops, ctx)
         g = {'i': pr['i'], 'gen_ids': out, 'text': tok.decode(out, skip_special_tokens=True)}
         if ref is not None:
             ro = ref['gen'][j]
-            m = min(len(out), len(ro))
-            g['match'] = sum(x == y for x, y in zip(out, ro)) / max(1, max(len(out), len(ro)))
-            g['prefix'] = next((k for k in range(m) if out[k] != ro[k]), m)
-            g['exact'] = out == ro
+            g.update(compare_gen(out, ro))
         else:
             g['pc_study_fp32_identical'] = out == pr['pc_fp32_gen']
         gens.append(g)
-    return rows, lps, gens, (ntok, kl_s, ag_s)
+    return rows, lps, gens, (ntok, kl_s, ag_s), item_gens
 
 
-def summarize(rows, gens, acc, ref_run):
+def summarize(rows, gens, acc, ref_run, item_gens=None):
     ntok, kl_s, ag_s = acc
     s = {'items': len(rows), 'tokens': sum(r['n'] for r in rows),
          'bpb': sum(r['bpb'] for r in rows) / len(rows),
@@ -484,6 +512,9 @@ def summarize(rows, gens, acc, ref_run):
     else:
         s['pc_study_fp32_identical'] = sum(g['pc_study_fp32_identical'] for g in gens)
     s['sample'] = gens[1]['text'] if len(gens) > 1 else None
+    if item_gens and not ref_run:
+        s.update(gen_match=sum(g['match'] for g in item_gens) / len(item_gens),
+                 gen_exact=sum(g['exact'] for g in item_gens), gen_items=len(item_gens))
     return s
 
 
@@ -519,6 +550,9 @@ def main():
     ap.add_argument('--sens-items', type=int, default=24)
     ap.add_argument('--sens-base', default='w4_g64')
     ap.add_argument('--sens-group', type=int, default=1)
+    ap.add_argument('--full-context', action='store_true', help='legacy unbounded teacher-forced scoring')
+    ap.add_argument('--reference-kv', default='fp16', choices=R.KV_FORMATS)
+    ap.add_argument('--reuse-cache', type=Path, help='existing study directory with Hessians and qcache')
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     from transformers import AutoTokenizer
@@ -538,19 +572,21 @@ def main():
              for k, r in panel.items() if k not in hs_ids][:a.calib]
     prompts = pc_prompts(tok, PC)[:a.pc_limit]
     a.out.mkdir(parents=True, exist_ok=True)
-    cache = a.out / 'qcache'
+    cache = (a.reuse_cache or a.out) / 'qcache'
     cache.mkdir(exist_ok=True)
     base = load_model()
-    hs = hessians(base, calib, a.out / 'hessians.pt')
-    reff = a.out / f'ref_fp32_{len(items)}_{len(prompts)}.pt'
+    hs = hessians(base, calib, (a.reuse_cache or a.out) / 'hessians.pt')
+    reff = a.out / f'ref_fp32_{len(items)}_{len(prompts)}_{a.reference_kv}_{"full" if a.full_context else "ctx64"}.pt'
     if reff.exists():
         ref = torch.load(reff)
     else:
-        KV['fmt'] = 'fp32'
-        rows, lps, gens, acc = evaluate(base, tok, items, prompts)
-        ref = {'lp': lps, 'gen': [g['gen_ids'] for g in gens], 'summary': summarize(rows, gens, acc, True)}
+        KV['fmt'] = a.reference_kv
+        rows, lps, gens, acc, item_gens = evaluate(base, tok, items, prompts, full_context=a.full_context)
+        ref = {'lp': lps, 'gen': [g['gen_ids'] for g in gens],
+               'item_gen': [g['gen_ids'] for g in item_gens], 'summary': summarize(rows, gens, acc, True)}
         torch.save(ref, reff)
         (a.out / 'fp32.gens.jsonl').write_text(''.join(json.dumps(g) + '\n' for g in gens))
+        (a.out / 'fp32.items.gens.jsonl').write_text(''.join(json.dumps(g) + '\n' for g in item_gens))
         print('fp32', ref['summary'], flush=True)
     sfile = a.out / f'summary.{a.tag}.json'
     summ = json.loads(sfile.read_text()) if sfile.exists() else {'fp32': ref['summary']}
@@ -564,8 +600,8 @@ def main():
         KV['fmt'] = d['kv']
         model, info = build(base, d, hs, cache, calib[:16])
         t1 = time.time()
-        rows, _, gens, acc = evaluate(model, tok, items, prompts, ref)
-        s = summarize(rows, gens, acc, False)
+        rows, _, gens, acc, item_gens = evaluate(model, tok, items, prompts, ref, full_context=a.full_context)
+        s = summarize(rows, gens, acc, False, item_gens)
         mods = getattr(model, '_rsp_mods', [])
         sat = sum(m.stats.get('sat', 0) for m in mods)
         tot = sum(m.stats.get('n', 0) for m in mods)
@@ -573,6 +609,7 @@ def main():
                  tick=tick_for(d), build_s=round(t1 - t0), eval_s=round(time.time() - t1))
         summ[d['name']] = s
         (a.out / f"{d['name']}.gens.jsonl").write_text(''.join(json.dumps(g) + '\n' for g in gens))
+        (a.out / f"{d['name']}.items.gens.jsonl").write_text(''.join(json.dumps(g) + '\n' for g in item_gens))
         sfile.write_text(json.dumps(summ, indent=1))
         print(d['name'], json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()
                                      if k in ('bpb', 'kl', 'top1', 'pc_match', 'pc_exact', 'sat_frac', 'eval_s')}),
@@ -603,7 +640,7 @@ def sensitivity(a, base, tok, items, hs, cache, ref, summ, sfile):
         pf.write_text(json.dumps(plan))
         d = parse(f'fmt={a.sens_base},mac=float,plan={pf},name=s')
         model, _ = build(base, d, hs, cache)
-        rows, _, _, acc = evaluate(model, tok, items, [], sub_ref)
+        rows, _, _, acc, _ = evaluate(model, tok, items, [], sub_ref, full_context=a.full_context)
         ntok, kl_s, ag_s = acc
         res[key] = {'kl': kl_s / ntok, 'top1': ag_s / ntok, 'bpb': sum(r['bpb'] for r in rows) / len(rows)}
         out.write_text(json.dumps(res, indent=1))
