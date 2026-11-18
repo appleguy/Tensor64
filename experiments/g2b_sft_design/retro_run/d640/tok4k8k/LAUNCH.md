@@ -303,3 +303,28 @@ no candidate was linked or booted.
 
 Reproduce from the repository with
 `.venv/bin/python -m benchmarks.n64.g3_champ16k_runtime_v1.audit_lfm3_fixture_pi /Volumes/NVM/Tensor64-Private/results/lfm3-utf8-cart-link-fixtures-20261118`.
+
+### Unbooted matched-address 128 B / 512 B instrumented links
+
+The next A/B now has six linked VR4300 fixtures (two per vocabulary), retained
+in `Tensor64-Private/results/lfm3-utf8-cart-page-ab-trace-20261118`.
+The original fixture ROMs are unchanged. Each pair places identical asset
+bytes at ROM offset `0x40210`; this controls PI bank/address differences.
+The ordinary 512-byte reader remains the build default; the 128-byte
+selection is opt-in and does not change the T64TOKC1 on-cart format.
+
+The [paired receipt](lfm3_linked_page_pair.json) binds both ELF and ROM hashes
+for all three vocabularies, asset bytes and range, and probe counts. Linked
+`cart` is 180 B versus 564 B, with the 512 B DMA bounce unchanged.
+The stub replays the exact PI adapter against each linked image, with
+exact IDs across all 252 probe cases per variant. Separately, the native C oracle passes 12,102 UTF-8 cases
+per page size with zero ID mismatches and rejects 30 invalid cases per size
+(10 per vocabulary). These are host results, not measured N64 performance.
+
+The trace-enabled links reset cart-reader state before each probe and log
+an index, ID sequence, PI ticks, request count, transferred bytes and
+encode wall ticks. Do not run either on a target without separately
+admitted access. Once admitted compare the same index at the same PI clock
+and reset policy; report paired total wall/PI ticks and reject any ID
+mismatch. A trained-model link, its integrated residency, and on-target
+peak RDRAM remain independent gates.

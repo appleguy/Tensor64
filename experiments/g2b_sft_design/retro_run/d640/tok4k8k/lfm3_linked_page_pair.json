@@ -1,0 +1,131 @@
+{
+  "evidence": "MATCHED_UNBOOTED_LINKS_AND_HOST_PARITY",
+  "sizes": {
+    "2048": {
+      "matched": {
+        "asset_bytes": 157964,
+        "asset_rom_end_exclusive": 420636,
+        "asset_rom_offset": 262672,
+        "asset_sha256": "9a5e627a228399e3d8623c2646f1baac01fcd382d18c6be56a3ed71a7e73788c",
+        "dfs_rom_offset": 262160,
+        "fixture_expected_token_ids": 177,
+        "fixture_probe_cases": 35,
+        "gcc": "mips64-elf-gcc (GCC) 16.2.0",
+        "libdragon_sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+        "prompt_contract": "UTF8_NO_NUL_512_BYTES",
+        "rom_bytes": 425984,
+        "tokenizer_sha256": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+        "trace_enabled": true,
+        "unicode_class_table_bytes": 6436
+      },
+      "pages": {
+        "128": {
+          "all_probe_count": 35,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 180,
+          "elf_sha256": "7411d99c4ad0cc96ad45707bb5450632d7cf87fecb9c9b7157378b16e9da752d",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 30426,
+          "public_probe_dma_calls": 831,
+          "rom_sha256": "029bab30dff96ce2ad50d23158477e56b0fbd88703aeef45b7d023bcfe6c5c55",
+          "utf8_host_cases": 4034
+        },
+        "512": {
+          "all_probe_count": 35,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 564,
+          "elf_sha256": "c4903f82976da7a7dd51b9eff7623901a263d266603370076c0412ed69cb6a42",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 102874,
+          "public_probe_dma_calls": 821,
+          "rom_sha256": "b841113f1f1064c7635c73786796e192b62be99c72cab93ab898556c8ce9d0d7",
+          "utf8_host_cases": 4034
+        }
+      }
+    },
+    "4096": {
+      "matched": {
+        "asset_bytes": 318548,
+        "asset_rom_end_exclusive": 581220,
+        "asset_rom_offset": 262672,
+        "asset_sha256": "61fd320f9921cf569cd8ba840a590c16ab7093f77e89ce87cf7659914d965fcd",
+        "dfs_rom_offset": 262160,
+        "fixture_expected_token_ids": 217,
+        "fixture_probe_cases": 76,
+        "gcc": "mips64-elf-gcc (GCC) 16.2.0",
+        "libdragon_sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+        "prompt_contract": "UTF8_NO_NUL_512_BYTES",
+        "rom_bytes": 589824,
+        "tokenizer_sha256": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+        "trace_enabled": true,
+        "unicode_class_table_bytes": 6436
+      },
+      "pages": {
+        "128": {
+          "all_probe_count": 76,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 180,
+          "elf_sha256": "06438587b75eb535f0a7865eebf327bb3de0873755b831e988c993a528dedc55",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 31066,
+          "public_probe_dma_calls": 881,
+          "rom_sha256": "180fa39150de07baede26c503a9ecbd9403547ed12b96368d99370577231416f",
+          "utf8_host_cases": 4034
+        },
+        "512": {
+          "all_probe_count": 76,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 564,
+          "elf_sha256": "608ea6369b1539041775c1a4be72720b37a277ff6c315b5bb3a8982de8f91787",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 105306,
+          "public_probe_dma_calls": 874,
+          "rom_sha256": "b65a6c2c94ff4e75ea3a4c6835ba3b90e6b96eced0064f0a2f777457f3707a6d",
+          "utf8_host_cases": 4034
+        }
+      }
+    },
+    "8192": {
+      "matched": {
+        "asset_bytes": 640604,
+        "asset_rom_end_exclusive": 903276,
+        "asset_rom_offset": 262672,
+        "asset_sha256": "7f21ec927eec0cd908a6ff9374e46623dbe9b67eefbd143806dc3d028577fb51",
+        "dfs_rom_offset": 262160,
+        "fixture_expected_token_ids": 274,
+        "fixture_probe_cases": 141,
+        "gcc": "mips64-elf-gcc (GCC) 16.2.0",
+        "libdragon_sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+        "prompt_contract": "UTF8_NO_NUL_512_BYTES",
+        "rom_bytes": 917504,
+        "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919",
+        "trace_enabled": true,
+        "unicode_class_table_bytes": 6436
+      },
+      "pages": {
+        "128": {
+          "all_probe_count": 141,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 180,
+          "elf_sha256": "8331ca27deb1818c9607cb85175719695142628e40ebac9e73fe958d8937eb14",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 32074,
+          "public_probe_dma_calls": 917,
+          "rom_sha256": "cd19c6c2f8b2d19356083b0631ae177cacef247fd781c04e7c3527c931df73b0",
+          "utf8_host_cases": 4034
+        },
+        "512": {
+          "all_probe_count": 141,
+          "bounce_symbol_bytes": 512,
+          "cart_symbol_bytes": 564,
+          "elf_sha256": "99744c52d558e290e2ec6456aedfd26110b8ea936f1f782638309b9b910c2022",
+          "invalid_inputs_rejected": 10,
+          "public_probe_dma_bytes": 110154,
+          "public_probe_dma_calls": 914,
+          "rom_sha256": "ec2d84563632fd90e459719b116f03e5679d33bfa6ce7628ba4017dc5799b943",
+          "utf8_host_cases": 4034
+        }
+      }
+    }
+  }
+}

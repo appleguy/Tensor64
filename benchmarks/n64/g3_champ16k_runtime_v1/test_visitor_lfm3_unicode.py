@@ -7,6 +7,8 @@ import random
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 
 from benchmarks.n64.g3_champ16k_runtime_v1.test_visitor_lfm3_cart import Encoder, load_encoder
@@ -63,7 +65,8 @@ def audit(dll, raw):
             'logical_callbacks': calls, 'invalid_or_too_long_rejected': len(INVALID)}
 
 
-def test_unicode_piece_bypass_and_canonical_utf8():
+@pytest.mark.parametrize("page", [128, 512])
+def test_unicode_piece_bypass_and_canonical_utf8(page):
     model = Tokenizer(models.BPE(ignore_merges=True))
     model.decoder, model.pre_tokenizer = decoders.ByteLevel(), SPLIT
     model.train_from_iterator(['éa éa éa 日本 Ⅲ\u2003', 'a🙂'],
@@ -78,7 +81,7 @@ def test_unicode_piece_bypass_and_canonical_utf8():
     blob, _, exceptions = build_lfm3(raw)
     assert exceptions['éa'.encode()] == doc['model']['vocab'][piece]
     with tempfile.TemporaryDirectory() as tmp:
-        dll = load_encoder(tmp, ['-DVISITOR_LFM3_UTF8=1'])
+        dll = load_encoder(tmp, ['-DVISITOR_LFM3_UTF8=1', f'-DVISITOR_CART_HASH_PAGE_BYTES={page}'])
         result = audit(dll, raw)
         assert not result['mismatches'], result['first_mismatches']
         enc = Encoder(dll, blob, 'lfm3')

@@ -3,6 +3,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Reader RAM only; the on-cart T64TOKC1 hash layout is unchanged. */
+#ifndef VISITOR_CART_HASH_PAGE_BYTES
+#define VISITOR_CART_HASH_PAGE_BYTES 512
+#endif
+#if VISITOR_CART_HASH_PAGE_BYTES != 512 && VISITOR_CART_HASH_PAGE_BYTES != 256 && VISITOR_CART_HASH_PAGE_BYTES != 128
+#error "visitor hash page must be 128, 256 or 512 bytes"
+#endif
+#define VISITOR_CART_HASH_PAGE_SLOTS (VISITOR_CART_HASH_PAGE_BYTES / 16u)
+
 /* Fetch exactly n bytes from the file-relative offset. Returns zero on error.
  * The caller owns PI arbitration, alignment, and D-cache coherency. */
 typedef int (*visitor_cart_read)(void *opaque, uint32_t offset, void *dst, size_t n);
@@ -11,7 +20,7 @@ typedef struct {
     void *opaque;
     uint32_t size, count, merges, slots, byte_off, index_off, pool_off, hash_off;
     uint32_t cached_block, special_off, special_count;
-    uint8_t block[512];
+    uint8_t block[VISITOR_CART_HASH_PAGE_BYTES];
 } visitor_cart;
 
 int visitor_cart_init(visitor_cart *, visitor_cart_read, void *, uint32_t size);

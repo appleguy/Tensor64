@@ -85,6 +85,11 @@ int main(int argc,char **argv) {
     return 0;
 }
 '''
+# The original linked fixture sources predate the compile-time geometry knob.
+LEGACY_READER = {
+    "visitor_cart_reader.c": "e0674a6a7e3b4ca59b7307d093f0d692915d2af533e3be6a91fefe13d43e7cd0",
+    "visitor_cart_reader.h": "9bc665b977e0c8d87cf45893341e27d7c2ac2cbff5add3082b3342430b9d6190",
+}
 METRICS = ("prompt_bytes", "token_ids", "transfer_calls", "transfer_bytes",
            "byte_map_calls", "byte_map_bytes", "hash_calls", "hash_bytes", "hash_split_continuations")
 
@@ -100,7 +105,7 @@ def summary(rows):
     }
 
 
-def audit(path):
+def audit(path, pages=(512, 256, 128)):
     receipt = json.loads((path / "link_receipt.json").read_bytes())
     rom_path = path / "fixture.z64"
     rom, asset = rom_path.read_bytes(), (path / "fs/visitor_tok.bin").read_bytes()
@@ -112,20 +117,25 @@ def audit(path):
         raise ValueError("fixture layout disagrees")
     files = ("visitor_cart_pi.c", "visitor_cart_reader.c", "visitor_cart_reader.h",
              "visitor_cart_encode.c", "visitor_cart_encode.h", "visitor_lfm3_classes.inc", "visitor_tokenizer.h")
-    if any((path / f).read_bytes() != (HERE / f).read_bytes() for f in files):
-        raise ValueError("fixture adapter/encoder source differs from checkout")
+    legacy = all(hashlib.sha256((path / f).read_bytes()).hexdigest() == sha
+                 for f, sha in LEGACY_READER.items())
+    for f in files:
+        if legacy and f in LEGACY_READER:
+            continue
+        if (path / f).read_bytes() != (HERE / f).read_bytes():
+            raise ValueError(f"fixture adapter/encoder source differs from checkout: {f}")
     for field in ("fixture_probe_cases", "fixture_expected_token_ids"):
         if type(receipt[field]) is not int or receipt[field] <= 0:
             raise ValueError("invalid fixture probe inventory")
     slots, = struct.unpack_from(">I", asset, 16)
     hash_off, = struct.unpack_from(">I", asset, 32)
     variants = {}
-    for block in (512, 256, 128):
+    for block in pages:
         with tempfile.TemporaryDirectory(prefix="lfm3-pi-") as tmp:
             tmp = Path(tmp)
             for f in (*files, "expected.h"):
                 shutil.copyfile(path / f, tmp / f)
-            if block != 512:
+            if legacy and block != 512:
                 # Keep cart ABI, hash slots, probe order and PI adapter unchanged.
                 # Replace only the reader's one cached page and its slot math.
                 for file, old, new in (
@@ -142,7 +152,8 @@ def audit(path):
             (tmp / "libdragon.h").write_text(HEADER)
             (tmp / "audit.c").write_text(HARNESS)
             subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                            "-DVISITOR_LFM3=1", "-DVISITOR_LFM3_UTF8=1", f"-I{tmp}",
+                            "-DVISITOR_LFM3=1", "-DVISITOR_LFM3_UTF8=1",
+                            f"-DVISITOR_CART_HASH_PAGE_BYTES={block}", f"-I{tmp}",
                             str(tmp / "audit.c"), str(tmp / "visitor_cart_reader.c"),
                             str(tmp / "visitor_cart_encode.c"), "-o", str(tmp / "audit")], check=True)
             log = subprocess.check_output([str(tmp / "audit"), str(rom_path),

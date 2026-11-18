@@ -47,13 +47,13 @@ int visitor_cart_pair(visitor_cart *c, uint32_t a, uint32_t b, uint32_t *out, ui
     uint32_t h=(a*0x9e3779b1u)^(b*0x85ebca6bu); h^=h>>16;
     uint32_t slot=h&(c->slots-1);
     for (uint32_t i=0;i<c->slots;i++,slot=(slot+1)&(c->slots-1)) {
-        uint32_t block=slot/32;
+        uint32_t block=slot/VISITOR_CART_HASH_PAGE_SLOTS;
         if (c->cached_block!=block) {
             c->cached_block=UINT32_MAX;
-            if (!fetch(c,c->hash_off+block*512,c->block,sizeof c->block)) return -1;
+            if (!fetch(c,c->hash_off+block*VISITOR_CART_HASH_PAGE_BYTES,c->block,sizeof c->block)) return -1;
             c->cached_block=block;
         }
-        const uint8_t *p=c->block+(slot%32)*16;
+        const uint8_t *p=c->block+(slot%VISITOR_CART_HASH_PAGE_SLOTS)*16;
         uint32_t x=be32(p),y=be32(p+4);
         if (x==UINT32_MAX) return 0;
         if (x==a && y==b) {

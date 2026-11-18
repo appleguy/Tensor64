@@ -38,11 +38,19 @@ MAIN = '''#include <libdragon.h>
 
 int main(void) {
     debug_init_isviewer();
+#ifdef VISITOR_CART_TRACE
+    debug_init_usblog();
+#endif
     unsigned ids[512];
     unsigned passed=0, cases=sizeof probes/sizeof probes[0];
     if (dfs_init(DFS_DEFAULT_LOCATION)>=0 && visitor_tokenizer_init())
         for (unsigned i=0;i<cases;i++) {
             const struct fixture_probe *p=&probes[i];
+#ifdef VISITOR_CART_TRACE
+            /* Reset hash page before each measured encode, as in host replay. */
+            if (!visitor_tokenizer_init()) break;
+            debugf("LFM3_CART_PROBE,index=%u\\n",i);
+#endif
             unsigned count=visitor_encode_ascii(inputs+p->off,p->len,ids,512);
             if (count==p->count &&
                 !memcmp(ids,expected+p->idx,count*sizeof ids[0])) passed++;
@@ -123,7 +131,11 @@ def fixture_extent(rom, dfs, asset):
             'asset_rom_end_exclusive': rom_end, 'asset_bytes': length}
 
 
-def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
+def compile_fixture(out, prefix, raw, expected_sha, utf8=False, hash_page_bytes=512, dfs_rom_offset=None, trace=False):
+    if hash_page_bytes not in (128, 256, 512):
+        raise ValueError("unsupported hash page")
+    if dfs_rom_offset is not None and (dfs_rom_offset < 0x4000 or dfs_rom_offset % 16):
+        raise ValueError("invalid fixed DFS offset")
     if digest(raw) != expected_sha:
         raise ValueError('input tokenizer SHA-256 mismatch')
     asset, _, exceptions = build_lfm3(raw)
@@ -143,6 +155,9 @@ def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
     (out/'fs').mkdir()
     (out/'fs'/'visitor_tok.bin').write_bytes(asset)
     makefile = MAKE.replace('FIXTURE_OBJECTS', ' '.join(x+'.o' for x in OBJECTS))
+    makefile += f"CFLAGS += -DVISITOR_CART_HASH_PAGE_BYTES={hash_page_bytes}\n"
+    if trace:
+        makefile += "CFLAGS += -DVISITOR_CART_TRACE=1\n"
     if utf8:
         makefile += 'CFLAGS += -DVISITOR_LFM3_UTF8=1\n'
         shutil.copyfile(HERE/'visitor_lfm3_classes.inc', out/'visitor_lfm3_classes.inc')
@@ -164,8 +179,21 @@ def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
                        stderr=subprocess.STDOUT, check=True)
     obj = out/'obj'
     elf = obj/'fixture.elf'
+    if dfs_rom_offset is not None:
+        # Reuse the same first two named payloads prepared by libdragon's
+        # make rule. n64tool's offset starts after the 0x1000-byte IPL3
+        # header, while our receipt measures from ROM byte zero.
+        with (out/'build.log').open('ab') as log:
+            subprocess.run([str(prefix/'bin/n64tool'), '--title', 'T64 LFM3 LINK ONLY',
+                            '--toc', '--output', 'fixture-fixed.z64', '--align', '256',
+                            'obj/fixture.elf.stripped', '--align', '8', 'obj/fixture.elf.sym',
+                            '--offset', f'{dfs_rom_offset - 0x1000}B', 'obj/fixture.dfs'],
+                           cwd=out, stdout=log, stderr=subprocess.STDOUT, check=True)
+        (out/'fixture-fixed.z64').replace(out/'fixture.z64')
     rom = (out/'fixture.z64').read_bytes()
     details = fixture_extent(rom, (obj/'fixture.dfs').read_bytes(), asset)
+    if dfs_rom_offset is not None and details['dfs_rom_offset'] != dfs_rom_offset:
+        raise ValueError('n64tool did not place DFS at the requested offset')
     bin_dir = prefix/'bin'
 
     def inspect(tool, *args):
@@ -186,8 +214,10 @@ def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
         raise ValueError('missing linked LFM3 adapter symbols')
     static = {name: symbols[name][0] for name in ('bounce', 'cart', 'piece', 'asset_base', 'asset_size')
               if name in symbols and symbols[name][1] in ('b', 'B')}
-    if static.get('cart') != 564 or static.get('bounce') != 512:
+    if static.get('cart') != 52 + hash_page_bytes or static.get('bounce') != 512:
         raise ValueError('unexpected reader ABI or bounce allocation')
+    if trace and (b"VISITOR,TOK_ENCODE" not in elf.read_bytes() or b"LFM3_CART_PROBE" not in elf.read_bytes()):
+        raise ValueError('missing linked request/wall trace')
     if utf8 and symbols.get('lfm3_classes', (0, ''))[1] not in ('r', 'R'):
         raise ValueError('missing linked UTF-8 class table')
     stack_frames = {}
@@ -197,6 +227,7 @@ def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
             stack_frames[location.split(':')[-1]] = {'bytes': int(amount), 'compiler_class': usage}
     return dict(details, evidence_class='LINKED_TOKENIZER_FIXTURE_NOT_BOOTED',
                 tokenizer_sha256=expected_sha, asset_sha256=digest(asset),
+                hash_page_bytes=hash_page_bytes, trace_enabled=trace,
                 elf_sha256=digest(elf.read_bytes()), rom_sha256=digest(rom), rom_bytes=len(rom),
                 gcc=inspect('gcc', '--version').splitlines()[0],
                 libdragon_sha256=digest((prefix/'mips64-elf/lib/libdragon.a').read_bytes()),
@@ -214,9 +245,13 @@ def main():
     parser.add_argument('--tokenizer-sha256', required=True)
     parser.add_argument('--prefix', type=Path, default=Path.home()/'.local/share/n64-toolchain')
     parser.add_argument('--utf8', action='store_true')
+    parser.add_argument('--hash-page-bytes', type=int, choices=(128, 256, 512), default=512)
+    parser.add_argument('--trace', action='store_true')
+    parser.add_argument('--dfs-rom-offset', type=lambda raw: int(raw, 0))
     args = parser.parse_args()
     result = compile_fixture(args.out.resolve(), args.prefix.resolve(), args.tokenizer.read_bytes(),
-                             args.tokenizer_sha256, utf8=args.utf8)
+                             args.tokenizer_sha256, utf8=args.utf8, hash_page_bytes=args.hash_page_bytes,
+                             dfs_rom_offset=args.dfs_rom_offset, trace=args.trace)
     (args.out/'link_receipt.json').write_text(json.dumps(result, indent=2, sort_keys=True)+'\n')
 
 
