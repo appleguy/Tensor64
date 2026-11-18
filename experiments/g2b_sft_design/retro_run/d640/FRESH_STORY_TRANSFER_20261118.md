@@ -76,3 +76,22 @@ an independently rights-cleared story source), align packing/length and
 token budgets, and state which source or style factors still differ.
 Add a blinded review and overlap screen against the **new** held-outs.
 No dataset arm is frozen yet; no storage retirement or run was authorized.
+
+**Feasibility screen, not a corpus estimate.** In the first 50,000 v3
+manifest rows, the 42,116 kept Common Corpus rows had no useful source
+family, topic or URL host in the manifest. Within the first four Common
+Corpus materialization receipts, 1,581 rows met a 50–350 D640 token
+window. We chose one deterministic row per shard in each of three
+length bands and verified all 12 against both text digests. Manual
+single-reader classification found seven legal records, three patent
+extracts, one legislative extract and one site navigation extract;
+**zero** were
+complete short stories. See [item receipt](short_corpus_story_screen_20261118.json)
+for the exact item list and classifications. This disproves “short and admitted means
+story” for this slice. It does not estimate the rest of v3. Don't scale
+this selection rule or treat it as a vetted coherence-control sample.
+Require a separately indexed narrative source with title/work-level
+provenance and complete story boundaries; for a relevant control,
+review the matched prose rather than using legal extracts or site
+navigation. The old local Gutenberg inventory is expressly diagnostic
+and cannot substitute for source/rights review.

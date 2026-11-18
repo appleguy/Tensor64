@@ -1,0 +1,125 @@
+{
+  "candidate_pools": {
+    "subset_100_2.parquet": 401,
+    "subset_11_4.parquet": 394,
+    "subset_14_5.parquet": 386,
+    "subset_17_6.parquet": 400
+  },
+  "complete_short_stories": 0,
+  "judgment": "single-reviewer feasibility screen of a convenience slice, not a corpus-wide prevalence estimate",
+  "paired_metadata_text_receipt_sha256": "961ca3d9a670c3110ea197ba293f4fdc23f3440e3465b73f44e710b7e3bb6fdb",
+  "provenance": "first 50,000 source manifest lines; first four Common Corpus shards in v3 materialization receipt",
+  "rows": [
+    {
+      "complete_short_story": false,
+      "d640_tokens": 83,
+      "doc_id": "38a7ae6722519e15b2669242a86f947d770163df5dddb9991de864be34d72a77",
+      "genre": "court order",
+      "normalized_sha256": "8655ec23a983911114e6468c36c047f7217ceeb4e612915323243da7c0fd9bce",
+      "raw_sha256": "da0c62ab7c824f1c00a13f112dfaa062b5ee22926049462e97ed837a06256d42",
+      "shard": "subset_100_2.parquet#row=27261"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 193,
+      "doc_id": "0cce9b62507fb3908ea7c0237deb2100aacad0a6c7b77bf8f4e7a17528cb29da",
+      "genre": "court docket",
+      "normalized_sha256": "343ddec2822d37051a0ae492912fac6d4dfb3a8b8920276fed7d836f61d597e7",
+      "raw_sha256": "343ddec2822d37051a0ae492912fac6d4dfb3a8b8920276fed7d836f61d597e7",
+      "shard": "subset_100_2.parquet#row=68715"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 278,
+      "doc_id": "81984d0ec02bfe75efa3d105d133f5ea2398156174dd52f3382d82af356886cc",
+      "genre": "legal opinion",
+      "normalized_sha256": "1024f7a96ef8b2fc9fe28dd4fbfb49ad37d2c06d3becfed0a9fa9e07d9ab9ea6",
+      "raw_sha256": "9fe60e158fe64cc31df97ddd695131319680f73b5e68daf256619110c92ff28a",
+      "shard": "subset_100_2.parquet#row=38790"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 96,
+      "doc_id": "90039b38918e8c640b85a60fcc628153ca015c0a4943299031574c91d2a26e89",
+      "genre": "court order",
+      "normalized_sha256": "b46a226daf6ab808d1b507c8a675857089ef02897c8ee8c2755ea6a39790de45",
+      "raw_sha256": "bee5d7210f0fc80252d3a523cd5e2851d72f8088fee83a401a23a5535b1ab1f7",
+      "shard": "subset_11_4.parquet#row=5060"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 101,
+      "doc_id": "e07cf34665667c4e4afe12df21ca9d4e4b34a90bbbd066b1e58f30a5dcb0f9e5",
+      "genre": "patent claim",
+      "normalized_sha256": "967cb7f8d57e0b50905ae06e50151183ace908ee54ef94ed1dbb3cc653dc7f70",
+      "raw_sha256": "13d31243eefd763c73e924a716128e5dabba9cd79908205203364131461603da",
+      "shard": "subset_11_4.parquet#row=29006"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 203,
+      "doc_id": "9e24ce17d6494341e08360a15723125e501cee721fb40b4e42b96184a361cbcf",
+      "genre": "legislative history",
+      "normalized_sha256": "7ea295f32dedfbb66b272991b6fa700657c838dbcedf9f0ff5043bf193ac94a9",
+      "raw_sha256": "7ea295f32dedfbb66b272991b6fa700657c838dbcedf9f0ff5043bf193ac94a9",
+      "shard": "subset_11_4.parquet#row=67780"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 79,
+      "doc_id": "acc94829e49a1917ecd4d50f83af3fa6f40bb3abdbd392f1e922f83d215a1489",
+      "genre": "patent claim",
+      "normalized_sha256": "bdcabdcbe681ef13f4006dd7ab43e37b624655213d951c8aa4122d8eeea970da",
+      "raw_sha256": "a5026d2b225aea6675e7a51b2e49b2ab6adde080e6b40e6b95e5d98b1437dc45",
+      "shard": "subset_14_5.parquet#row=63094"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 195,
+      "doc_id": "d798864634d3676ca7f1ee0f416fa2430b3fb9d8ab83c04a52df05b2bcd94000",
+      "genre": "court opinion",
+      "normalized_sha256": "6e05f1b0ee45970a0ab9c7e0d76acad66252e2f50d87d4ec5e99f6581b7fb507",
+      "raw_sha256": "e7a4f459fe5cc0ff93f7445e6089b2ac0223c83136fb03fe5c55e58e3ab02008",
+      "shard": "subset_14_5.parquet#row=25871"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 267,
+      "doc_id": "58e216771eb1974ed05181f14e5108d3af19bb6fff6c8e512ce9f4d845c31a56",
+      "genre": "court opinion",
+      "normalized_sha256": "f7d9c61be5b3624179de84213b5af78e9e243db6836c6dfb097e71119f5b1dda",
+      "raw_sha256": "b74c65677bcc408ca828a1bc7da00dcd793d016999b5c8d8f40ffd1ea980760b",
+      "shard": "subset_14_5.parquet#row=20866"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 79,
+      "doc_id": "381f488d3e0e069969d5fe9b28b965e3a71bb7643592568848db96ebbe5fd442",
+      "genre": "court opinion",
+      "normalized_sha256": "76cab113b084d9b671175862509792c90b2a4edf6a1e8776613eb32f2900f226",
+      "raw_sha256": "0d3580965bcac620110891b263ee0fae60cf1c1f19cc41f8ef12bbb1eef635a2",
+      "shard": "subset_17_6.parquet#row=40738"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 166,
+      "doc_id": "9e35351f02ae4f5a44c12eb2d7c1e5760b6c04bb4f60e6eb0d21693a5d1dd24c",
+      "genre": "site navigation",
+      "normalized_sha256": "d1daf251a790ea6f01905b104f258a1039618abd8e12870271be65101958bb95",
+      "raw_sha256": "d1daf251a790ea6f01905b104f258a1039618abd8e12870271be65101958bb95",
+      "shard": "subset_17_6.parquet#row=21688"
+    },
+    {
+      "complete_short_story": false,
+      "d640_tokens": 248,
+      "doc_id": "c7d0aa772dddf38e67c56c2a5d66d061f3db4cfc38ef3846c5aa3bec26285714",
+      "genre": "patent claims",
+      "normalized_sha256": "647bd89fdd4cdce5295557ea792b87edf20a5c4f30e8774c1fe0491af179f862",
+      "raw_sha256": "a860b6efd6793ada00bdfaafe4d450533b9a3817a7ada6d7c2885ca0cd9139f6",
+      "shard": "subset_17_6.parquet#row=59884"
+    }
+  ],
+  "schema": "d640-short-corpus-story-feasibility-v1",
+  "selection": "one per shard and token bucket [50,100], [101,200], [201,350]; lowest SHA256 of story-feasibility-v1: + doc_id",
+  "training_authorized": false
+}
