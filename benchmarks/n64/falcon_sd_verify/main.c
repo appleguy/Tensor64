@@ -21,6 +21,9 @@
 #define BANK_SECTORS ((BANK_BYTES + SECTOR_BYTES - 1u) / SECTOR_BYTES)
 #define READ_SECTORS 16u
 _Static_assert((BANK_BYTES % SECTOR_BYTES) == 0u, "verify hashes the whole padded bank");
+_Static_assert((BANK_BYTES) > 0 && (uint64_t)(BANK_BYTES) <= UINT32_MAX, "bank bytes must fit uint32");
+_Static_assert((BANK_LBA) > 0 && (uint64_t)(BANK_LBA) + (uint64_t)(BANK_BYTES) / SECTOR_BYTES <= UINT32_MAX,
+               "bank sector traversal must fit uint32");
 static uint8_t buf[SECTOR_BYTES * READ_SECTORS] __attribute__((aligned(16)));
 
 int main(void)

@@ -87,3 +87,15 @@ and run a separate raw-bank verifier that proves the exact interval,
 extent, bank digest and successful terminal marker. SD card behavior,
 direct-DMA cache coherence and on-console parity/latency are untested
 for this ROM. This section is not a deployment instruction.
+
+The generic `falcon_sd_verify` target can be built offline with
+`BANK_LBA=10000000`, `BANK_BYTES=103346176` and the pinned bank SHA-256
+from the manifest. Give it a private scratch build/output directory.
+The verifier uses the **padded** bank extent (not the decoder's
+103,345,920 logical bytes). It always recompiles, relinks and repacks:
+timestamp-based relinking on GNU Make 3.81 was observed to keep the
+old ROM after a bank change in the same second. Its build config stamp
+is diagnostic only. Bind the actual new ROM digest, successful build
+status and independent extent/hash transcript before considering
+physical admission. The legacy physical runner still admits only the
+older 9,400,000-LBA manifest; this is not a W8 live-run path.
