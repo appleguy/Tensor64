@@ -374,3 +374,47 @@ unblinding. No new generation, review ratings, or scorer tuning. This
 packet cannot fill the missing formal coherence or two-seed evidence, and
 does not change either sampler, the DEV-only selection rule, or a threshold.
 Formal readers and candidate freeze remain separate decisions.
+
+### Nested K on the same LFM3 rows: first-byte labels are censored
+
+Reused the exact pinned 20-document slice, including all 11,979 byte-grounded
+shared ordinary starts, not just the 11,974 historical sparse-KD rows. The
+[receipt](lfm3_nested_k_byte_censoring.json) groups **native next tokens** by
+first byte; specials/unknown IDs stay separate. The observed teacher and student
+ordinary byte streams agree, and both vocabularies cover all 256 byte events.
+This is a classification of native-token draws, not eventual text or a
+student-token distribution. It does not align EOS or the missing 3,410 student
+text positions.
+
+| Refilter of the same stored K32 rows | Mean captured teacher mass | p05 captured | Byte argmax invariant under bounded tail |
+|---|---:|---:|---:|
+| K1 | 46.77% | 9.67% | 4,708 / 11,979 |
+| K4 | 69.03% | 25.31% | 8,070 / 11,979 |
+| K8 | 76.91% | 35.70% | 9,541 / 11,979 |
+| K16 | 82.90% | 46.87% | 10,556 / 11,979 |
+| K32 | 87.46% | 57.89% | 11,108 / 11,979 |
+
+Mass uses the scorer's full-head normalizer; intervals account for fp16
+storage rounding and bound each omitted token by the upper edge of the Kth
+listed probability. Unbound native IDs are conservatively allowed in OTHER.
+K32 leaves 871 event winners uncertified and the observed byte's probability
+interval still has width 42.08 points at p95. Unseen native tokens may map to
+**already listed** byte events: the upper bound on this overlapping mass is
+positive at every measured K32 row (12.59 points on average). This is a
+possibility bound, not a measurement of how tail mass is allocated. A
+synthetic pair with the same stored top token shows that allowed completions
+can choose different byte winners.
+
+**Recipe consequence:** do not map all omitted teacher mass to the complement
+of listed student byte events. If the next instruction-context bridge is worth
+testing, obtain grouped full-head byte/control event masses at representative
+same-prefix boundaries (or use an explicitly censored/lower-bound loss), with a
+separate verified EOS event. Hash ID maps and report full student denominators
+and CE-only positions. Require held-out answer and stopping gains against CE.
+K16 versus K32 here is a storage/coverage contrast only, not a learned
+quality result; K64/128 cannot be inferred. Historical continuation remains
+parked. No scorer or model job was run.
+
+Reproduce with `python -m experiments.g2b_sft_design.posttrain.audit_lfm3_k_rest
+SAMPLE TEACHER_TOKENIZER STUDENT_TOKENIZER` using the same private inputs as the
+historical smoke above. The committed JSON includes hashes and aggregates only.
