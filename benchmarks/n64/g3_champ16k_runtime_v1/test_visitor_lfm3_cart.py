@@ -103,9 +103,9 @@ def audit(dll, raw_doc, lines):
     return result
 
 
-def load_encoder(directory):
+def load_encoder(directory, flags=()):
     so = Path(directory) / 'encoder.so'
-    subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
+    subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', *flags,
                     str(HERE / 'visitor_cart_reader.c'), str(HERE / 'visitor_cart_encode.c'),
                     '-o', str(so)], check=True)
     return c.CDLL(str(so))

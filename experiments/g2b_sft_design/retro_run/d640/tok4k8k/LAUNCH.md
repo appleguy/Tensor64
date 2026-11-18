@@ -244,3 +244,32 @@ peak stack or a whole-model RDRAM budget. The ROMs contain the probe
 expectations but have not been booted. The fixtures do not provide a
 candidate model link, on-target ID/PI telemetry, or deployment approval.
 See `lfm3_cart_link_fixtures.json` for the artifact identities.
+
+### Opt-in bounded UTF-8 prompt parity
+
+`VISITOR_LFM3_UTF8=1` with `VISITOR_LFM3=1` enables the existing cart adapter's
+length-delimited prompt entry point (still named `visitor_encode_ascii`) to
+accept canonical UTF-8, excluding NUL, up to 512 bytes. Other cart tokenizer
+modes retain their ASCII guard. Tokenizer JSONs are unchanged; their BPE
+assets are byte-identical to the ASCII fixtures. The builder can also index
+valid UTF-8 whole-piece exceptions for other supported LFM3 bundles. The
+classifier was generated from the Unicode regex properties in the pinned
+`tokenizers==0.23.2` engine, and the generator verifies the contraction fold
+set. BPE reads the exact original UTF-8 bytes; no Unicode normalization.
+
+On the exact SHA-pinned 2K/4K/8K assets, the host C adapter matched **all
+12,102** ID sequences on the [bounded UTF-8 panel](lfm3_cart_utf8_parity.json).
+This panel includes mixed-script/whitespace boundaries, supplementary
+characters, control markers and exactly 512-byte inputs. All ten malformed,
+NUL, or overlong-byte test inputs were rejected per size. This is a bounded
+parity check, not proof for every input. A synthetic non-ASCII whole-piece
+exception also matched, although the three pinned assets need no such record.
+
+`link_lfm3_cart_fixture --utf8` produced VR4300 links with 35/76/141
+embedded oracle probes and unchanged TOC/DragonFS exact extent checks, at
+`Tensor64-Private/results/lfm3-utf8-cart-link-fixtures-20261118/`. The linked
+class table is **6,436 B of read-only data** in each fixture; include it in
+the RDRAM budget, not the cart asset. The fixtures were **not booted**. Host
+callback totals are not PI timing. Do not promote these links until admitted
+target replay and measured peak RDRAM; the controller/trained-model link
+remains separate.

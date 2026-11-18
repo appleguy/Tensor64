@@ -1,0 +1,38 @@
+{
+  "evidence_class": "HOST_CART_BOUNDED_UTF8_ID_PARITY",
+  "results": [
+    {
+      "asset_sha256": "9a5e627a228399e3d8623c2646f1baac01fcd382d18c6be56a3ed71a7e73788c",
+      "first_mismatches": [],
+      "invalid_or_too_long_rejected": 10,
+      "logical_callbacks": 283482,
+      "mismatches": 0,
+      "tested": 4034,
+      "tokenizer_sha256": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+      "valid_non_ascii_exception_ids": 0,
+      "vocab": 2048
+    },
+    {
+      "asset_sha256": "61fd320f9921cf569cd8ba840a590c16ab7093f77e89ce87cf7659914d965fcd",
+      "first_mismatches": [],
+      "invalid_or_too_long_rejected": 10,
+      "logical_callbacks": 300311,
+      "mismatches": 0,
+      "tested": 4034,
+      "tokenizer_sha256": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+      "valid_non_ascii_exception_ids": 0,
+      "vocab": 4096
+    },
+    {
+      "asset_sha256": "7f21ec927eec0cd908a6ff9374e46623dbe9b67eefbd143806dc3d028577fb51",
+      "first_mismatches": [],
+      "invalid_or_too_long_rejected": 10,
+      "logical_callbacks": 313831,
+      "mismatches": 0,
+      "tested": 4034,
+      "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919",
+      "valid_non_ascii_exception_ids": 0,
+      "vocab": 8192
+    }
+  ]
+}

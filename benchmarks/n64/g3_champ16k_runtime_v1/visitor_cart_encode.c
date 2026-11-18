@@ -82,7 +82,115 @@ static unsigned lfm3_segment(const uint8_t *s, unsigned n) {
     return i ? i : 1;
 }
 
+#ifdef VISITOR_LFM3_UTF8
+#include "visitor_lfm3_classes.inc"
+
+/* Return bytes consumed, or zero for NUL, noncanonical or truncated UTF-8. */
+static unsigned scalar(const uint8_t *s, unsigned n, uint32_t *cp) {
+    if (!n || !s[0]) return 0;
+    if (s[0]<128) { *cp=s[0]; return 1; }
+    unsigned a=s[0], k;
+    if (a>=0xc2 && a<=0xdf) { k=2; a&=31; }
+    else if (a>=0xe0 && a<=0xef) { k=3; a&=15; }
+    else if (a>=0xf0 && a<=0xf4) { k=4; a&=7; }
+    else return 0;
+    if (k>n) return 0;
+    for (unsigned i=1;i<k;i++) {
+        if ((s[i]&0xc0)!=0x80) return 0;
+        a=(a<<6)|(s[i]&63);
+    }
+    if ((k==3 && a<0x800) || (k==4 && a<0x10000) ||
+        (a>=0xd800 && a<=0xdfff) || a>0x10ffff) return 0;
+    *cp=a;
+    return k;
+}
+
+static unsigned unicode_class(uint32_t cp) {
+    unsigned lo=0, hi=sizeof lfm3_classes / sizeof lfm3_classes[0];
+    while (lo<hi) {
+        unsigned mid=lo+(hi-lo)/2;
+        if (lfm3_classes[mid]>>2 <= cp) lo=mid+1;
+        else hi=mid;
+    }
+    return lo ? lfm3_classes[lo-1]&3u : 3u;
+}
+
+/* Input is prevalidated; advance in bytes, but match the regex in scalars. */
+static unsigned lfm3_utf8_segment(const uint8_t *s, unsigned n) {
+    if (s[0]=='\'') {
+        static const char *suffix[]={"s","t","re","ve","m","ll","d"};
+        for (unsigned j=0;j<7;j++) {
+            unsigned i=1, k=0;
+            for (;suffix[j][k] && i<n;k++) {
+                uint32_t cp=0;
+                unsigned len=scalar(s+i,n-i,&cp);
+                if (cp==0x17f) cp='s';
+                if ((cp | 32u)!=(unsigned char)suffix[j][k]) break;
+                i+=len;
+            }
+            if (!suffix[j][k]) return i;
+        }
+    }
+    uint32_t cp=0;
+    unsigned first=scalar(s,n,&cp), type=unicode_class(cp);
+    unsigned prefix=(type!=1 && type!=2 && cp!='\r' && cp!='\n') ? first : 0;
+    unsigned i=prefix;
+    while (i<n) {
+        unsigned len=scalar(s+i,n-i,&cp);
+        if (unicode_class(cp)!=1) break;
+        i+=len;
+    }
+    if (i>prefix) return i;
+    if (type==2) {
+        for (i=first, prefix=1;i<n && prefix<3;prefix++) {
+            unsigned len=scalar(s+i,n-i,&cp);
+            if (unicode_class(cp)!=2) break;
+            i+=len;
+        }
+        return i;
+    }
+    prefix=(s[0]==' ');
+    for (i=prefix;i<n;) {
+        unsigned len=scalar(s+i,n-i,&cp);
+        if (unicode_class(cp)!=3) break;
+        i+=len;
+    }
+    if (i>prefix) {
+        while (i<n && (s[i]=='\r' || s[i]=='\n')) i++;
+        return i;
+    }
+    unsigned newline=0, last=0;
+    for (i=0;i<n;) {
+        unsigned len=scalar(s+i,n-i,&cp);
+        if (unicode_class(cp)!=0) break;
+        last=i;
+        i+=len;
+        if (cp=='\r' || cp=='\n') newline=i;
+    }
+    if (newline) return newline;
+    if (i<n && last) return last;
+    return i ? i : first;
+}
+#endif
+
 enum segment_kind { BYTELEVEL, SUPERBPE, LFM3_MERGE_ONLY, LFM3 };
+static int input_valid(const uint8_t *s, unsigned n, enum segment_kind kind) {
+#ifdef VISITOR_LFM3_UTF8
+    if (kind==LFM3) {
+        for (unsigned i=0;i<n;) {
+            uint32_t cp;
+            unsigned len=scalar(s+i,n-i,&cp);
+            if (!len) return 0;
+            i+=len;
+        }
+        return 1;
+    }
+#else
+    (void)kind;
+#endif
+    for (unsigned i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
+    return 1;
+}
 #ifdef VISITOR_SUPERBPE_HEAP
 /* Experimental until physical stack and timing validation.
  * One live heap entry per left node. Position order breaks rank ties exactly
@@ -173,12 +281,16 @@ static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
                                   uint32_t *out, unsigned capacity, enum segment_kind kind,
                                   uint32_t rows_off, uint32_t rows_count) {
     if (!cart || !s || !out || !n || n>512) return 0;
-    for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
+    if (!input_valid(s,(unsigned)n,kind)) return 0;
     unsigned count=0, off=0;
     while (off<n) {
         const uint8_t *span=s+off;
         unsigned rest=(unsigned)n-off;
-        unsigned len=kind==SUPERBPE ? super_segment(span,rest) :
+        unsigned len=
+#ifdef VISITOR_LFM3_UTF8
+                     kind==LFM3 ? lfm3_utf8_segment(span,rest) :
+#endif
+                     kind==SUPERBPE ? super_segment(span,rest) :
                      (kind==LFM3 || kind==LFM3_MERGE_ONLY)
                          ? lfm3_segment(span,rest) : segment(span,rest);
         if (kind==LFM3) {
@@ -222,7 +334,7 @@ static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
 static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
                              uint32_t *out, unsigned capacity, enum segment_kind kind) {
     if (!cart || !s || !out || !n || n>512) return 0;
-    for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
+    if (!input_valid(s,(unsigned)n,kind)) return 0;
     uint32_t rows_off=0, rows_count=0;
     if (kind==LFM3) {
         if (!visitor_cart_lfm3_index(cart,&rows_off,&rows_count)) return 0;

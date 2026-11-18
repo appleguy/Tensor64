@@ -1,4 +1,4 @@
-"""Build a SHA-bound LFM3 cart asset; appendix adds the ASCII BPE bypass."""
+"""Build a SHA-bound LFM3 cart asset; appendix adds the whole-piece BPE bypass."""
 import argparse
 import hashlib
 import json
@@ -50,7 +50,11 @@ def build_lfm3(raw_doc):
         if piece in controls or [t.id for t in fallback.model.tokenize(piece)] == [tid]:
             continue
         raw = bytes(decoder[c] for c in piece)
-        if 1 <= len(raw) <= 512 and raw.isascii() and b'\0' not in raw:
+        try:
+            raw.decode('utf-8')
+        except UnicodeDecodeError:
+            continue  # a whole Split span cannot be a partial scalar
+        if 1 <= len(raw) <= 512 and b'\0' not in raw:
             exceptions[raw] = tid
     records = sorted((fingerprint(raw), tid) for raw, tid in exceptions.items())
     appendix = MAGIC + struct.pack('>I', len(records))

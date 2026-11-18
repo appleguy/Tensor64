@@ -18,6 +18,8 @@ CART_END = 0x3FE0000
 USB_WINDOW = (0x3800000, 0x3900000)
 OBJECTS = ('fixture', 'visitor_cart_pi', 'visitor_cart_encode', 'visitor_cart_reader')
 PUBLIC_INPUT = " I'LL split 123456 and \r\n" + "probe markers <|t64_eos|>."
+UTF8_INPUTS = ("¿Qué tal? Café café", "你好世界。東京\u3000서울", "مرحبا ١٢٣٤",
+               "Ⅸ²१１4", "\r\n\u2003\u00a0é\u2028🙂", "👩‍🚀🏳️‍🌈", "'ſtart")
 MAKE = '''BUILD_DIR := obj
 SOURCE_DIR := .
 N64_MKDFS_ROOT := fs
@@ -121,16 +123,18 @@ def fixture_extent(rom, dfs, asset):
             'asset_rom_end_exclusive': rom_end, 'asset_bytes': length}
 
 
-def compile_fixture(out, prefix, raw, expected_sha):
+def compile_fixture(out, prefix, raw, expected_sha, utf8=False):
     if digest(raw) != expected_sha:
         raise ValueError('input tokenizer SHA-256 mismatch')
     asset, _, exceptions = build_lfm3(raw)
     tokenizer = Tokenizer.from_str(raw.decode())
     inputs = bytearray()
     expected, probes = [], []
-    for text in (PUBLIC_INPUT.encode(), *sorted(exceptions)):
+    public = (PUBLIC_INPUT.encode(), *(s.encode() for s in UTF8_INPUTS if utf8))
+    witnesses = sorted(k for k in exceptions if utf8 or k.isascii())
+    for text in (*public, *witnesses):
         ids = tokenizer.encode(text.decode(), add_special_tokens=False).ids
-        if text != PUBLIC_INPUT.encode() and ids != [exceptions[text]]:
+        if text not in public and ids != [exceptions[text]]:
             continue  # not a standalone witness
         probes.append((len(inputs), len(text), len(expected), len(ids)))
         inputs.extend(text)
@@ -138,7 +142,11 @@ def compile_fixture(out, prefix, raw, expected_sha):
     out.mkdir()
     (out/'fs').mkdir()
     (out/'fs'/'visitor_tok.bin').write_bytes(asset)
-    (out/'Makefile').write_text(MAKE.replace('FIXTURE_OBJECTS', ' '.join(x+'.o' for x in OBJECTS)))
+    makefile = MAKE.replace('FIXTURE_OBJECTS', ' '.join(x+'.o' for x in OBJECTS))
+    if utf8:
+        makefile += 'CFLAGS += -DVISITOR_LFM3_UTF8=1\n'
+        shutil.copyfile(HERE/'visitor_lfm3_classes.inc', out/'visitor_lfm3_classes.inc')
+    (out/'Makefile').write_text(makefile)
     (out/'fixture.c').write_text(MAIN)
     (out/'expected.h').write_text(
         'static const unsigned char inputs[]={' + ','.join(map(str, inputs)) + '};\n'
@@ -180,6 +188,8 @@ def compile_fixture(out, prefix, raw, expected_sha):
               if name in symbols and symbols[name][1] in ('b', 'B')}
     if static.get('cart') != 564 or static.get('bounce') != 512:
         raise ValueError('unexpected reader ABI or bounce allocation')
+    if utf8 and symbols.get('lfm3_classes', (0, ''))[1] not in ('r', 'R'):
+        raise ValueError('missing linked UTF-8 class table')
     stack_frames = {}
     for name in OBJECTS:
         for line in (obj/(name+'.su')).read_text().splitlines():
@@ -192,6 +202,8 @@ def compile_fixture(out, prefix, raw, expected_sha):
                 libdragon_sha256=digest((prefix/'mips64-elf/lib/libdragon.a').read_bytes()),
                 linked_symbols_bytes={name: symbols[name][0] for name in required},
                 named_static_symbols_bytes=static, individual_compiler_frames=stack_frames,
+                prompt_contract='UTF8_NO_NUL_512_BYTES' if utf8 else 'ASCII_NO_NUL_512_BYTES',
+                unicode_class_table_bytes=symbols.get('lfm3_classes', (0, ''))[0],
                 fixture_probe_cases=len(probes), fixture_expected_token_ids=len(expected))
 
 
@@ -201,9 +213,10 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('--tokenizer-sha256', required=True)
     parser.add_argument('--prefix', type=Path, default=Path.home()/'.local/share/n64-toolchain')
+    parser.add_argument('--utf8', action='store_true')
     args = parser.parse_args()
     result = compile_fixture(args.out.resolve(), args.prefix.resolve(), args.tokenizer.read_bytes(),
-                             args.tokenizer_sha256)
+                             args.tokenizer_sha256, utf8=args.utf8)
     (args.out/'link_receipt.json').write_text(json.dumps(result, indent=2, sort_keys=True)+'\n')
 
 
