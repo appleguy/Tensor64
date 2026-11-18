@@ -145,3 +145,23 @@ marker between init and prompt, matching stack arithmetic, the fresh/control
 gate, and both complete 32-row parity tapes. A passing audit does not
 establish capture origin, same-card custody, exclusive admission, or speed;
 record and verify those independently. It does not admit a run.
+
+Add `--profile` to that offline audit to require the raw ROM's six
+existing sparse compute records (prefill and steps 1, 2, 10, 20, 30).
+The auditor joins each triple to its actual emitted-token window and
+checks the C planner totals: 110,739,456 payload / 110,873,600 sector
+bytes at prefill and 103,071,744 / 103,199,232 per sampled decode.
+Forward and head partition compute; the raw read bracket (including
+direct-path pre-read cache writeback where used) sits inside the bank
+wrapper, not alongside it. Sector bytes are software-accounted
+requests, not an independent SD bus counter. Marker format and
+availability were checked in the pinned ELF; the new audit has only
+synthetic raw-profile fixtures, not a captured physical profile.
+
+Neither the sparse windows nor matching byte counters can establish
+750 ms/token. They omit output-piece lookup, rendering, and unsampled
+compute, among other costs. Qualify speed separately on a parity-passing,
+admitted physical run using an independently bound end-to-end cadence
+measurement of all steady emitted tokens, with prefill/first-token latency
+reported separately. Do not substitute guest/emulator ticks for that
+measurement.

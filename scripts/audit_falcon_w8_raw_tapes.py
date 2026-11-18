@@ -49,7 +49,41 @@ def runtime_cart(sram):
                 sp=f"0x{sp:08x}", stack_free=space)
 
 
-def audit(paths, pins, *, runtime_prompt=False):
+def runtime_profile(sram):
+    # This profile is candidate-specific. Historical TestFS uses the same
+    # marker spellings, but its inner bracket is DFS, not cart_card_rd_dram.
+    from codesign.event_sim.audit_falcon_w8_testfs_traffic import PROFILE, STEP_INDICES, rows
+    from scripts.audit_falcon_w8_testfs import EMIT_PREFIX, TOKEN_PREFIX
+
+    lines = payload(sram).decode("utf-8").split("\n")[:-1]
+    parsed = rows(lines)
+    start, = (i for i, line in enumerate(lines) if line.startswith(PROMPT_PREFIX))
+    emitted = [i for i, line in enumerate(lines) if line.startswith(EMIT_PREFIX)]
+    crc_lines = [i for i, line in enumerate(lines) if line.startswith(TOKEN_PREFIX)]
+    profile_lines = [i for i, line in enumerate(lines) if PROFILE.fullmatch(line)]
+    windows = [(start, emitted[0])] + [(crc_lines[n - 1], emitted[n]) for n in STEP_INDICES]
+    for (left, right), i in zip(windows, profile_lines, strict=True):
+        if not left < i < i + 2 < right:
+            raise ValueError("raw profile does not lie in its emitted-token window")
+    counts = [(110739456, 110873600)] + [(103071744, 103199232)] * len(STEP_INDICES)
+    report = []
+    for r, expected in zip(parsed, counts, strict=True):
+        if (r["payload_bytes"], r["testfs_sector_read_bytes"]) != expected:
+            raise ValueError("raw profile bytes disagree with the pinned C read plan")
+        report.append(dict(window=r["scope"], index=r["n"], payload_bytes=expected[0],
+                           sector_request_bytes=expected[1], compute_ticks=r["guest_total_ticks"],
+                           forward_ticks=r["guest_forward_ticks"], head_ticks=r["guest_head_ticks"],
+                           bank_wrapper_ticks=r["guest_bank_wrapper_ticks"],
+                           raw_read_bracket_ticks=r["guest_dfs_read_bracket_ticks"]))
+    return dict(rows=report, scope="six sparse compute windows; not full-token or wall time",
+                accounting="forward + head = compute; raw read bracket within wrapper within compute",
+                excludes="startup, tokenizer, token-piece lookup, rendering, unsampled compute windows",
+                speed_gate_verified=False)
+
+
+def audit(paths, pins, *, runtime_prompt=False, profile=False):
+    if profile and not runtime_prompt:
+        raise ValueError("raw timing profile requires the runtime-prompt pin")
     contents, hashes = {}, {}
     for name in ARTIFACTS:
         if name in BYTE_INPUTS:
@@ -71,6 +105,10 @@ def audit(paths, pins, *, runtime_prompt=False):
                      prompt_index=1, prompt_tokens=14, raw_sd=True)
     if runtime_prompt:
         result["runtime_cart"] = runtime_cart(contents["sram"])
+        if profile:
+            if result["first_divergence"] is not None:
+                raise ValueError("cannot attribute timing to a divergent C sampler run")
+            result["profile"] = runtime_profile(contents["sram"])
     elif hashes["rom"] == RUNTIME_ROM or any(
             line.startswith(CART_PREFIX.encode()) for line in payload(contents["sram"]).split(b"\n")):
         raise ValueError("cart tokenizer capture requires the runtime-prompt profile")
@@ -86,10 +124,11 @@ def main():
         parser.add_argument(flag, type=Path, required=True)
         parser.add_argument(flag + "-sha256", required=True)
     parser.add_argument("--runtime-prompt", action="store_true")
+    parser.add_argument("--profile", action="store_true", help="also audit sparse raw compute counters")
     args = vars(parser.parse_args())
     try:
         result = audit(args, {name: args[name + "_sha256"] for name in ARTIFACTS},
-                       runtime_prompt=args["runtime_prompt"])
+                       runtime_prompt=args["runtime_prompt"], profile=args["profile"])
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"No raw tape receipt: {exc}", file=sys.stderr)
         return 2

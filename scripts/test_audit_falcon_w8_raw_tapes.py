@@ -21,11 +21,34 @@ CART = raw.CART_PREFIX + ("index=1,ids=14,base=1006a3b0,extent=1506868,init_read
                           "sp=807ffa58,stack_free=64088")
 
 
-def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False, cart=()):
+def profile_triple(n, *, prefill=False):
+    stage = "PREFILL" if prefill else "STEP"
+    payload, sector = (110739456, 110873600) if prefill else (103071744, 103199232)
+    return [
+        f"T64BENCH,SMOL_{stage},n={n},total_ticks=5000,dma_ticks=4000,rsp_ticks=0,"
+        f"epilogue_ticks=0,quant_ticks=0,attn_ticks=0,norm_act_ticks=0,rom_bytes={payload},heap_used=123",
+        f"T64BENCH,SD_PI_RAW,n={n},bytes={sector},raw_ticks=3900,raw_ms=0",
+        "T64BENCH,SMOL_PREFILL_HEAD,head_ticks=1500" if prefill
+        else f"T64BENCH,SMOL_STEP_SPLIT,n={n},fwd=3500,head=1500",
+    ]
+
+
+def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False, cart=(),
+            profile=False, miswindow=False, bytes_drift=False):
     rows = [*markers, SLAB, t.INIT_PREFIX + "ctx=64,max_prompt=19,heap_used=123,rdram=8388608",
             *cart,
             t.PROMPT_PREFIX + "index=1,tokens=14,label=What is gravity?"]
     for i in range(32):
+        if profile and i == 0:
+            rows.extend(profile_triple(14, prefill=True))
+        if profile and i in (1, 2, 10, 20, 30):
+            triple = profile_triple(i)
+            if i == 10 and bytes_drift:
+                triple[1] = triple[1].replace("103199232", "103199744")
+            if i == 10 and miswindow:
+                rows[-2:-2] = triple  # Put step 10 before the preceding emitted token.
+            else:
+                rows.extend(triple)
         rows.append(f"{t.EMIT_PREFIX}n={i},id={i+100},pos={i+14},logit_milli=-1,hex=20")
         crc = "11111111" if drift and i == 8 else "10abcdef"
         rows.append(f"{t.TOKEN_PREFIX}n={i},id={i+100},logits_crc={crc}")
@@ -121,3 +144,27 @@ def test_runtime_cart_wrong_position(tmp_path, monkeypatch):
     set_fixture_pins(monkeypatch, args[1])
     with pytest.raises(ValueError, match="between init and prompt"):
         raw.audit(*args, runtime_prompt=True)
+
+
+def test_runtime_raw_profile_preserves_nested_timing_scope(tmp_path, monkeypatch):
+    args = fixture(tmp_path, cart=(CART,), profile=True)
+    set_fixture_pins(monkeypatch, args[1])
+    assert "profile" not in raw.audit(*args, runtime_prompt=True)
+    profile = raw.audit(*args, runtime_prompt=True, profile=True)["profile"]
+    assert [r["index"] for r in profile["rows"]] == [14, 1, 2, 10, 20, 30]
+    assert profile["rows"][0]["sector_request_bytes"] == 110873600
+    assert profile["rows"][1]["raw_read_bracket_ticks"] == 3900
+    assert not profile["speed_gate_verified"]
+
+
+@pytest.mark.parametrize(("kwargs", "error"), [
+    ({"profile": False}, "missing or duplicate"),
+    ({"profile": True, "miswindow": True}, "emitted-token window"),
+    ({"profile": True, "bytes_drift": True}, "pinned C read plan"),
+    ({"profile": True, "drift": True}, "divergent C sampler"),
+])
+def test_reject_unjoined_or_unmatched_profile(tmp_path, monkeypatch, kwargs, error):
+    args = fixture(tmp_path, cart=(CART,), **kwargs)
+    set_fixture_pins(monkeypatch, args[1])
+    with pytest.raises(ValueError, match=error):
+        raw.audit(*args, runtime_prompt=True, profile=True)
