@@ -1,0 +1,263 @@
+{
+  "nominal_native_tick_hz": 46875000,
+  "pinned_bank_payload_per_profile": 103071744,
+  "runs": {
+    "host": {
+      "decode_ticks": [
+        {
+          "forward_inclusive": 44281125,
+          "head_inclusive": 30021938,
+          "outside_read_wrapper": 1275182,
+          "step": 1,
+          "synchronous_read_wrapper": 73027881,
+          "total": 74303063
+        },
+        {
+          "forward_inclusive": 38315672,
+          "head_inclusive": 42389297,
+          "outside_read_wrapper": 1294747,
+          "step": 2,
+          "synchronous_read_wrapper": 79410222,
+          "total": 80704969
+        },
+        {
+          "forward_inclusive": 41987531,
+          "head_inclusive": 25080984,
+          "outside_read_wrapper": 1290700,
+          "step": 10,
+          "synchronous_read_wrapper": 65777815,
+          "total": 67068515
+        },
+        {
+          "forward_inclusive": 17196516,
+          "head_inclusive": 13893047,
+          "outside_read_wrapper": 1341549,
+          "step": 20,
+          "synchronous_read_wrapper": 29748014,
+          "total": 31089563
+        },
+        {
+          "forward_inclusive": 39967032,
+          "head_inclusive": 35244468,
+          "outside_read_wrapper": 1428700,
+          "step": 30,
+          "synchronous_read_wrapper": 73782800,
+          "total": 75211500
+        },
+        {
+          "forward_inclusive": 47861203,
+          "head_inclusive": 24457078,
+          "outside_read_wrapper": 1260797,
+          "step": 40,
+          "synchronous_read_wrapper": 71057484,
+          "total": 72318281
+        },
+        {
+          "forward_inclusive": 38491782,
+          "head_inclusive": 28655203,
+          "outside_read_wrapper": 1278327,
+          "step": 50,
+          "synchronous_read_wrapper": 65868658,
+          "total": 67146985
+        },
+        {
+          "forward_inclusive": 39502359,
+          "head_inclusive": 32706188,
+          "outside_read_wrapper": 1314473,
+          "step": 60,
+          "synchronous_read_wrapper": 70894074,
+          "total": 72208547
+        },
+        {
+          "forward_inclusive": 34682063,
+          "head_inclusive": 31218890,
+          "outside_read_wrapper": 1366730,
+          "step": 70,
+          "synchronous_read_wrapper": 64534223,
+          "total": 65900953
+        },
+        {
+          "forward_inclusive": 26997656,
+          "head_inclusive": 24227531,
+          "outside_read_wrapper": 1438731,
+          "step": 80,
+          "synchronous_read_wrapper": 49786456,
+          "total": 51225187
+        },
+        {
+          "forward_inclusive": 41622844,
+          "head_inclusive": 36519093,
+          "outside_read_wrapper": 1511446,
+          "step": 90,
+          "synchronous_read_wrapper": 76630491,
+          "total": 78141937
+        },
+        {
+          "forward_inclusive": 65111672,
+          "head_inclusive": 27864094,
+          "outside_read_wrapper": 1501533,
+          "step": 100,
+          "synchronous_read_wrapper": 91474233,
+          "total": 92975766
+        },
+        {
+          "forward_inclusive": 34326469,
+          "head_inclusive": 45520593,
+          "outside_read_wrapper": 1688821,
+          "step": 110,
+          "synchronous_read_wrapper": 78158241,
+          "total": 79847062
+        },
+        {
+          "forward_inclusive": 33530015,
+          "head_inclusive": 46071000,
+          "outside_read_wrapper": 1466576,
+          "step": 120,
+          "synchronous_read_wrapper": 78134439,
+          "total": 79601015
+        }
+      ],
+      "log_sha256": "d8b9c67f329fe24893cd4c3f3e6c83d79f6e05d5f505652221912a1290935d7a",
+      "prefill_ticks": {
+        "head_inclusive": 28119516,
+        "outside_read_wrapper": 1307014,
+        "synchronous_read_wrapper": 170136658,
+        "total": 171443672
+      },
+      "sampled_decode_total_median_ms": 1563.9610026666667,
+      "sampled_read_fraction_max": 0.9839570349131787,
+      "sampled_read_fraction_median": 0.9809832461874408,
+      "sampled_read_fraction_min": 0.9568488949169212
+    },
+    "host-q15": {
+      "decode_ticks": [
+        {
+          "forward_inclusive": 35105344,
+          "head_inclusive": 26646750,
+          "outside_read_wrapper": 1296189,
+          "step": 1,
+          "synchronous_read_wrapper": 60455905,
+          "total": 61752094
+        },
+        {
+          "forward_inclusive": 22765734,
+          "head_inclusive": 21858750,
+          "outside_read_wrapper": 1256529,
+          "step": 2,
+          "synchronous_read_wrapper": 43367955,
+          "total": 44624484
+        },
+        {
+          "forward_inclusive": 54541734,
+          "head_inclusive": 29975719,
+          "outside_read_wrapper": 1302885,
+          "step": 10,
+          "synchronous_read_wrapper": 83214568,
+          "total": 84517453
+        },
+        {
+          "forward_inclusive": 15559594,
+          "head_inclusive": 61435641,
+          "outside_read_wrapper": 1928105,
+          "step": 20,
+          "synchronous_read_wrapper": 75067130,
+          "total": 76995235
+        },
+        {
+          "forward_inclusive": 74941641,
+          "head_inclusive": 54334218,
+          "outside_read_wrapper": 1530375,
+          "step": 30,
+          "synchronous_read_wrapper": 127745484,
+          "total": 129275859
+        },
+        {
+          "forward_inclusive": 65843578,
+          "head_inclusive": 42319266,
+          "outside_read_wrapper": 1370620,
+          "step": 40,
+          "synchronous_read_wrapper": 106792224,
+          "total": 108162844
+        },
+        {
+          "forward_inclusive": 52131000,
+          "head_inclusive": 34602844,
+          "outside_read_wrapper": 1336309,
+          "step": 50,
+          "synchronous_read_wrapper": 85397535,
+          "total": 86733844
+        },
+        {
+          "forward_inclusive": 25789922,
+          "head_inclusive": 9387188,
+          "outside_read_wrapper": 1451862,
+          "step": 60,
+          "synchronous_read_wrapper": 33725248,
+          "total": 35177110
+        },
+        {
+          "forward_inclusive": 44316468,
+          "head_inclusive": 77374500,
+          "outside_read_wrapper": 1684829,
+          "step": 70,
+          "synchronous_read_wrapper": 120006139,
+          "total": 121690968
+        },
+        {
+          "forward_inclusive": 89074032,
+          "head_inclusive": 55952531,
+          "outside_read_wrapper": 1433480,
+          "step": 80,
+          "synchronous_read_wrapper": 143593083,
+          "total": 145026563
+        },
+        {
+          "forward_inclusive": 50660860,
+          "head_inclusive": 98543718,
+          "outside_read_wrapper": 1426024,
+          "step": 90,
+          "synchronous_read_wrapper": 147778554,
+          "total": 149204578
+        },
+        {
+          "forward_inclusive": 80967844,
+          "head_inclusive": 33848156,
+          "outside_read_wrapper": 1525611,
+          "step": 100,
+          "synchronous_read_wrapper": 113290389,
+          "total": 114816000
+        },
+        {
+          "forward_inclusive": 80291719,
+          "head_inclusive": 96794812,
+          "outside_read_wrapper": 1597921,
+          "step": 110,
+          "synchronous_read_wrapper": 175488610,
+          "total": 177086531
+        },
+        {
+          "forward_inclusive": 77319469,
+          "head_inclusive": 83459344,
+          "outside_read_wrapper": 1548189,
+          "step": 120,
+          "synchronous_read_wrapper": 159230624,
+          "total": 160778813
+        }
+      ],
+      "log_sha256": "114016888cc604116969e05d45db5ae579c23e0c9b11c20f083f03c650fd2b6c",
+      "prefill_ticks": {
+        "head_inclusive": 24180422,
+        "outside_read_wrapper": 1276828,
+        "synchronous_read_wrapper": 174854204,
+        "total": 176131032
+      },
+      "sampled_decode_total_median_ms": 2378.4410026666665,
+      "sampled_read_fraction_max": 0.9909766090567328,
+      "sampled_read_fraction_median": 0.9864337066408071,
+      "sampled_read_fraction_min": 0.9587270813321503
+    }
+  },
+  "scope": "archived ctx192 native host; sparse steps; not Ares, SD, PI DMA, or Tick calibration",
+  "source": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "timing": "nominal shim clock; read wrapper overlaps forward and head; durations not independently verified"
+}

@@ -173,3 +173,42 @@ aggregate histogram over all 32,768 IDs shows 1–2 commands, requesting
 TestFS numbers are bank API requests only, not actual DFS/PI traffic.
 See `codesign/event_sim/falcon_w8_prefill_receipt.json`; no ROM build,
 new Ares diagnosis, test launch, or hardware timing estimate.
+
+## Native archive: read-wrapper time is not a DMA rate
+
+Both SHA-pinned native logs reach their 128-token terminal at context
+192 with prompt index 1 capped to one token. Each has 14 decode profile
+rows (1, 2, then every tenth step through 120). All rows, including the
+one-token prefill, report **103,071,744 requested bank bytes**, not the
+raw-SD sector count above. That is a counter scope check, not a device
+measurement or new invocation attestation.
+
+| Native log | Read wrapper / decode total, median (sample range) | Median decode total, nominal shim seconds |
+|---|---:|---:|
+| host | 98.10% (95.68–98.40%) | 1.564 |
+| host-q15 | 98.64% (95.87–99.10%) | 2.378 |
+
+In the pinned source, native bank reads are synchronous stdio
+(`dfs_seek`/`dfs_read` map to `fseek`/`fread`). The logged
+`dma_ticks` bracket measures the read wrapper, including any wait in
+that path, not a transfer engine or bytes reaching physical media.
+On every sampled step, **forward + head = total**. Both phases include
+reads; adding the wrapper ticks or the head a second time double-counts.
+Total minus wrapper is time outside that bracket, not isolated GEMV.
+The shim scales `CLOCK_MONOTONIC` to nominal 46.875 MHz and returns
+32 bits. Its intermediate unsigned multiply can wrap at roughly
+393,531 seconds of monotonic time, independently of the normal
+32-bit tick rollover. The archives have no independent clock or
+uptime receipt. These are recorded proportions and nominal durations,
+not calibrated host elapsed times; the differing runs do not isolate a
+quantizer effect.
+
+Do not use this pair to price SD, PI, Tick or context-64 Ares. For a
+separately admitted physical timing run, retain elapsed wall, inclusive
+forward/head and read-wrapper brackets, and independent byte/transfer
+completion counters for the actual transport. Track overlap before
+summing phases. This archive does not advance the held SRAM parity gate.
+
+Replay `python3 -m codesign.event_sim.audit_falcon_w8_native_timing RESULTS_ROOT`
+where the root contains `host/native.stderr` and `host-q15/native.stderr`.
+See the [checked receipt](../../codesign/event_sim/falcon_w8_native_timing_receipt.json).
