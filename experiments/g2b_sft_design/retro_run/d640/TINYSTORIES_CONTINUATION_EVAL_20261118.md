@@ -29,3 +29,19 @@ Freeze before either checkpoint is scored:
   Story-only wins count as a narrow warm-up result. A general quality claim
   needs no material regression on the console-style items and confirmation
   on genuinely unused prompts. Formal packed-C parity is separate.
+
+## Blind raw-story review packet
+
+After both generations and their binding receipt are complete, use
+`blind_tinystories_review.py blind PARENT_JSONL CONTINUED_JSONL PANEL_JSONL
+QUESTIONS_JSONL PRIVATE_KEY_JSONL`. Give the reviewer **only** the questions.
+For each ID, supply `A` and `B` objects, each with four Boolean fields:
+`continues_prompt` (follows the characters and events in the opening),
+`consistent` (no material contradiction or unexplained change),
+`no_distracting_repetition` (no repetitive loop that harms the story),
+and `complete_ending` (a meaningful resolution rather than an arbitrary stop).
+A blank continuation cannot pass any criterion. An early EOS does not itself
+establish completeness. Score each answer independently; both can pass or fail.
+Freeze reviewer ratings before accessing the private key. Use the `score`
+subcommand to report paired changes, including the all-four indicator,
+and to disclose stop counts independently of the review.
