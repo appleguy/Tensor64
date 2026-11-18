@@ -347,3 +347,28 @@ baseline and does not represent another staging mode or tokenizer startup.
 Replay with `python -m codesign.event_sim.falcon_w8_command_tick BANK
 EXPECTED_32 [--csv NEW_PRIVATE_FILE]`. The receipt is a source-planned
 schedule, not a hardware observation. No ROM was launched.
+
+### Matched full-size service cases (offline)
+
+The [case receipt](../../codesign/event_sim/falcon_w8_calibration_cases_receipt.json)
+selects **17** exact 16-sector occurrences from the first steady window:
+early/middle/late in each embedding, body and head branch where present
+(the embedding has only one full-size bounced occurrence). Every
+case pins both full-sector and useful-byte CRCs from the exact bank.
+Hold the LBA, extent and warm-up fixed between direct scratch and
+bounce wrapper arms; alternate AB/BA and time the cart call and entire
+wrapper separately. Check both CRCs outside the timed brackets. An
+aligned scratch control for a partial payload is not a legal direct
+delivery to the original caller. Preserve the nominal PI tuple
+`(5,4,15,0)` and report profiling/USB/sampling overhead separately.
+
+Historical physical SD probes cover 1/2/4/8/32 random sectors under
+`(5,5,15,1)` and different locality, so they cannot fill the dominant
+16-sector class. Likewise the raw-bank SHA precheck proves extent
+contents, not timing. The cases are an offline measurement contract,
+not a runnable ROM or authorized probe. A later admitted run needs
+repeated contiguous-order tests and independent wall time for
+whole-token validation; these samples alone cannot validate Tick.
+
+Replay with `python -m codesign.event_sim.falcon_w8_calibration_cases
+BANK ORDERED_COMMAND_CSV`.

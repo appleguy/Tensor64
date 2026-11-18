@@ -1,0 +1,212 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "cases": [
+    {
+      "case": 0,
+      "lba": 10007447,
+      "original_direct": false,
+      "phase": "embedding",
+      "sector_crc32": "cb3711a2",
+      "sectors": 16,
+      "source_read": 0,
+      "useful_bytes": 7936,
+      "useful_crc32": "6521c0c1",
+      "useful_offset": 256
+    },
+    {
+      "case": 1,
+      "lba": 10007463,
+      "original_direct": true,
+      "phase": "embedding",
+      "sector_crc32": "6e8e1975",
+      "sectors": 16,
+      "source_read": 0,
+      "useful_bytes": 8192,
+      "useful_crc32": "6e8e1975",
+      "useful_offset": 0
+    },
+    {
+      "case": 2,
+      "lba": 10008023,
+      "original_direct": true,
+      "phase": "embedding",
+      "sector_crc32": "a9304047",
+      "sectors": 16,
+      "source_read": 0,
+      "useful_bytes": 8192,
+      "useful_crc32": "a9304047",
+      "useful_offset": 0
+    },
+    {
+      "case": 3,
+      "lba": 10008583,
+      "original_direct": true,
+      "phase": "embedding",
+      "sector_crc32": "8470766f",
+      "sectors": 16,
+      "source_read": 0,
+      "useful_bytes": 8192,
+      "useful_crc32": "8470766f",
+      "useful_offset": 0
+    },
+    {
+      "case": 4,
+      "lba": 10038551,
+      "original_direct": false,
+      "phase": "forward",
+      "sector_crc32": "e02d32dc",
+      "sectors": 16,
+      "source_read": 1,
+      "useful_bytes": 7936,
+      "useful_crc32": "5ca643e2",
+      "useful_offset": 256
+    },
+    {
+      "case": 5,
+      "lba": 10120199,
+      "original_direct": false,
+      "phase": "forward",
+      "sector_crc32": "7ccc0058",
+      "sectors": 16,
+      "source_read": 109,
+      "useful_bytes": 7936,
+      "useful_crc32": "53a35ca2",
+      "useful_offset": 256
+    },
+    {
+      "case": 6,
+      "lba": 10200983,
+      "original_direct": false,
+      "phase": "forward",
+      "sector_crc32": "16ba2caf",
+      "sectors": 16,
+      "source_read": 216,
+      "useful_bytes": 7936,
+      "useful_crc32": "cce3a187",
+      "useful_offset": 256
+    },
+    {
+      "case": 7,
+      "lba": 10038567,
+      "original_direct": true,
+      "phase": "forward",
+      "sector_crc32": "2afb1555",
+      "sectors": 16,
+      "source_read": 1,
+      "useful_bytes": 8192,
+      "useful_crc32": "2afb1555",
+      "useful_offset": 0
+    },
+    {
+      "case": 8,
+      "lba": 10120215,
+      "original_direct": true,
+      "phase": "forward",
+      "sector_crc32": "6f8847e4",
+      "sectors": 16,
+      "source_read": 109,
+      "useful_bytes": 8192,
+      "useful_crc32": "6f8847e4",
+      "useful_offset": 0
+    },
+    {
+      "case": 9,
+      "lba": 10201831,
+      "original_direct": true,
+      "phase": "forward",
+      "sector_crc32": "6af7a239",
+      "sectors": 16,
+      "source_read": 216,
+      "useful_bytes": 8192,
+      "useful_crc32": "6af7a239",
+      "useful_offset": 0
+    },
+    {
+      "case": 10,
+      "lba": 10001687,
+      "original_direct": false,
+      "phase": "head",
+      "sector_crc32": "b7bea2d6",
+      "sectors": 16,
+      "source_read": 217,
+      "useful_bytes": 7936,
+      "useful_crc32": "ea7cfcab",
+      "useful_offset": 256
+    },
+    {
+      "case": 11,
+      "lba": 10020119,
+      "original_direct": false,
+      "phase": "head",
+      "sector_crc32": "96572593",
+      "sectors": 16,
+      "source_read": 233,
+      "useful_bytes": 7936,
+      "useful_crc32": "dcbe9b54",
+      "useful_offset": 256
+    },
+    {
+      "case": 12,
+      "lba": 10037399,
+      "original_direct": false,
+      "phase": "head",
+      "sector_crc32": "32146b02",
+      "sectors": 16,
+      "source_read": 248,
+      "useful_bytes": 7936,
+      "useful_crc32": "3e6a717c",
+      "useful_offset": 256
+    },
+    {
+      "case": 13,
+      "lba": 10001703,
+      "original_direct": true,
+      "phase": "head",
+      "sector_crc32": "89a507e4",
+      "sectors": 16,
+      "source_read": 217,
+      "useful_bytes": 8192,
+      "useful_crc32": "89a507e4",
+      "useful_offset": 0
+    },
+    {
+      "case": 14,
+      "lba": 10020135,
+      "original_direct": true,
+      "phase": "head",
+      "sector_crc32": "64ff20f0",
+      "sectors": 16,
+      "source_read": 233,
+      "useful_bytes": 8192,
+      "useful_crc32": "64ff20f0",
+      "useful_offset": 0
+    },
+    {
+      "case": 15,
+      "lba": 10038535,
+      "original_direct": true,
+      "phase": "head",
+      "sector_crc32": "921e9da9",
+      "sectors": 16,
+      "source_read": 248,
+      "useful_bytes": 8192,
+      "useful_crc32": "921e9da9",
+      "useful_offset": 0
+    }
+  ],
+  "caveats": [
+    "The direct scratch arm for an unaligned payload is a transport control, not a legal direct read to that caller's buffer.",
+    "These sampled calls do not preserve full-stream locality or card state.",
+    "No conversion into a full-token predicate without independent held-out physical timing."
+  ],
+  "comparison": "same LBA and warmup in each arm; AB/BA alternation; measure raw call and wrapper separately; full-sector plus useful CRC outside timing",
+  "pi_dom1": [
+    5,
+    4,
+    15,
+    0
+  ],
+  "scope": "offline case design only; not physical observations or run authorization",
+  "source_window": 1,
+  "trace_sha256": "5c70a09a2437e76bc7e700fa73dd5eff9fa902b9ddd5241e74b5e0ae4cfbeacd"
+}
