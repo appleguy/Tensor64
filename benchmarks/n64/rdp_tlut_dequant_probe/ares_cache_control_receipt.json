@@ -1,0 +1,66 @@
+{
+  "arbitrary_16_bit_palette_exact_modes": [
+    "copy/ci8",
+    "copy/ci4"
+  ],
+  "fill": {
+    "after_detach": "f801",
+    "attached": "f801",
+    "before": "5a5a"
+  },
+  "hardware_release": false,
+  "rows": [
+    {
+      "format": "ci8",
+      "matches_independent_oracle": true,
+      "mismatches": 0,
+      "mode": "copy",
+      "observed_crc32": "df1f35b4",
+      "oracle": "raw palette",
+      "original_expected_crc32": "df1f35b4"
+    },
+    {
+      "format": "ci4",
+      "matches_independent_oracle": true,
+      "mismatches": 0,
+      "mode": "copy",
+      "observed_crc32": "a58c24f9",
+      "oracle": "raw palette",
+      "original_expected_crc32": "a58c24f9"
+    },
+    {
+      "format": "ci8",
+      "matches_independent_oracle": true,
+      "mismatches": 8636,
+      "mode": "1cycle",
+      "observed_crc32": "b3b6d73d",
+      "oracle": "palette with alpha forced to 1",
+      "original_expected_crc32": "df1f35b4"
+    },
+    {
+      "format": "ci4",
+      "matches_independent_oracle": true,
+      "mismatches": 6141,
+      "mode": "1cycle",
+      "observed_crc32": "cb87c283",
+      "oracle": "palette with alpha forced to 1",
+      "original_expected_crc32": "a58c24f9"
+    },
+    {
+      "format": "ci8",
+      "matches_independent_oracle": true,
+      "mismatches": 0,
+      "mode": "comb_tex_x_prim",
+      "observed_crc32": "28d83b3c",
+      "oracle": "RGB combiner x0.5, alpha masked",
+      "original_expected_crc32": "28d83b3c"
+    }
+  ],
+  "scope": "one Ares Metal run, functional only; no hardware timing or throughput",
+  "sha256": {
+    "ares": "7a49f00f96a691458461d7c9cf453d95c0f5c054389bbd87c253987b8b6fa345",
+    "log": "638aaa58bf4ad597b7b8b507b51eb61c379df575fd741d1438b26e427d6e6c6a",
+    "rom": "aa6a9832fa4373365dbf9b6b82e34281d0e01ea466b574fb19ecbc15de8040cf",
+    "source": "b0d07c4cbb7e83ee3fadd7036a03b7b9c8f5893c555e22a13b57b7e360b8b405"
+  }
+}

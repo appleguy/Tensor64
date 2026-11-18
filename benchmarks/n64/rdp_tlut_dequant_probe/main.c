@@ -64,8 +64,8 @@ static void setup(int mode, int fmt4)
 
 static uint32_t run(int mode, int fmt4, int reps)
 {
-    memset(out.buffer, 0, NT * 2);
-    data_cache_hit_writeback_invalidate(out.buffer, NT * 2);   /* no-op if the surface is uncached */
+    /* surface_alloc uses an uncached alias. Do not issue CACHE there. */
+    memset(UncachedAddr(out.buffer), 0, NT * 2);
     rspq_wait();
     uint32_t t0 = TICKS_READ();
     rdpq_attach(&out, NULL);
@@ -75,7 +75,6 @@ static uint32_t run(int mode, int fmt4, int reps)
     rdpq_sync_full(NULL, NULL);
     rdpq_detach_wait();
     uint32_t t = TICKS_READ() - t0;
-    data_cache_hit_invalidate(out.buffer, NT * 2);
     return t;
 }
 
@@ -93,26 +92,28 @@ int main(void)
     out = surface_alloc(FMT_RGBA16, W, H);
     for (int i = 0; i < 256; i++) pal[i] = rnd();      /* arbitrary 16-bit codebook */
     data_cache_hit_writeback(pal, sizeof(pal));
-    for (int i = 0; i < NT; i++) ((uint8_t *)ci8.buffer)[i] = rnd();
-    for (int i = 0; i < NT / 2; i++) ((uint8_t *)ci4.buffer)[i] = rnd();
-    data_cache_hit_writeback_invalidate(ci8.buffer, NT);
-    data_cache_hit_writeback_invalidate(ci4.buffer, NT / 2);
+    for (int i = 0; i < NT; i++) ((uint8_t *)UncachedAddr(ci8.buffer))[i] = rnd();
+    for (int i = 0; i < NT / 2; i++) ((uint8_t *)UncachedAddr(ci4.buffer))[i] = rnd();
     debugf("T64TLUT,BEGIN,w=%d,h=%d,ticks_per_s=%lu,out_phys=%08lx,out_stride=%u,out_fmt=%u\n",
            W, H, (unsigned long)TICKS_PER_SECOND, (unsigned long)PhysicalAddr(out.buffer),
            out.stride, out.flags & SURFACE_FLAGS_TEXFORMAT);
+    memset(UncachedAddr(out.buffer), 0x5a, NT * 2);
+    volatile uint16_t *pixels = UncachedAddr(out.buffer);
+    const uint16_t before_fill = pixels[0];
     rdpq_attach(&out, NULL);
     rdpq_set_mode_fill(RGBA32(255, 0, 0, 255));
     rdpq_fill_rectangle(0, 0, W, H);
     rdpq_fence();
+    rspq_wait();
+    const uint16_t attached = pixels[0];
     rdpq_detach_wait();
-    data_cache_hit_invalidate(out.buffer, NT * 2);
-    uint16_t fill = ((volatile uint16_t *)UncachedAddr(out.buffer))[0];
-    debugf("T64TLUT,FILL,out0=%04x,dp_start=%08lx,dp_end=%08lx,dp_current=%08lx,dp_status=%08lx\n",
-           fill, (unsigned long)*(volatile uint32_t *)0xA4100000u,
+    const uint16_t fill = pixels[0];
+    debugf("T64TLUT,FILL,out0=%04x,before=%04x,attached=%04x,dp_start=%08lx,dp_end=%08lx,dp_current=%08lx,dp_status=%08lx\n",
+           fill, before_fill, attached, (unsigned long)*(volatile uint32_t *)0xA4100000u,
            (unsigned long)*(volatile uint32_t *)0xA4100004u,
            (unsigned long)*(volatile uint32_t *)0xA4100008u,
            (unsigned long)*(volatile uint32_t *)0xA410000Cu);
-    if (fill != 0xf801u) {
+    if (before_fill != 0x5a5au || attached != 0xf801u || fill != 0xf801u) {
         debugf("T64TLUT,END,errors=1,pass=0,reason=fill_readback\n");
         t64_status_update(&(t64_status_data){.phase = "FAILED", .reason = "RDP fill readback"});
         for (;;) { sc64aux_poll(); wait_ms(10); }

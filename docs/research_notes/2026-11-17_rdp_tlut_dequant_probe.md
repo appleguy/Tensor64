@@ -1,9 +1,26 @@
-# RDP TLUT dequant probe (b-5fbif.4) — failed functional gate; pairing partially fitted
+# RDP TLUT dequant probe (b-5fbif.4) — copy exact in Ares; silicon still unverified
 
-Status: ROM built (benchmarks/n64/rdp_tlut_dequant_probe). The Ares functional run is inconclusive: every mode read back all-zero output (out0=00000000), with cache writeback/invalidate already in place.
-- Silicon also produced zero output with this probe, so the zero-fill failure is not evidence of an Ares-only limitation. Root cause remains open.
-- Raw logs: /Volumes/NVM/Tensor64-Private/results/rdp_tlut_dequant_probe/ares_20261118T011915Z.log
-- Ares RDP timings (copy ci4 191 Mtexel/s, ci8 112; 1-cycle ci4 125, ci8 103; combiner 74) are not physical; do not use them.
+A single isolated Ares v148 original Metal run recovered framebuffer readback.
+The preflight sentinel changed from `5a5a` to red `f801` while attached and
+remained `f801` after detach. The ROM uses uncached aliases for the framebuffer
+surfaces and explicitly drains before CPU readback. Both the guest and Ares
+backend differ from the older all-zero runs; this does not isolate the cause.
+
+| Row | CRC32 | Result against arbitrary RGBA16 palette |
+|---|---|---|
+| Copy CI8 | `df1f35b4` | 0 / 16,384 mismatches |
+| Copy CI4 | `a58c24f9` | 0 / 16,384 mismatches |
+| 1-cycle CI8 | `b3b6d73d` | 8,636 / 16,384 mismatches, bit 0 only |
+| 1-cycle CI4 | `cb87c283` | 6,141 / 16,384 mismatches, bit 0 only |
+| TEX0 × PRIM half-scale CI8 | `28d83b3c` | RGB exact with alpha masked; not a signed MAC test |
+
+The independent oracle reproduces both 1-cycle CRCs by forcing alpha to 1.
+`END,errors=0,pass=1` covers only the copy checks. See the [hash-pinned
+receipt](../../benchmarks/n64/rdp_tlut_dequant_probe/ares_cache_control_receipt.json)
+and archived capture in
+`Tensor64-Private/results/rdp_tlut_dequant_probe/cache-control.lWPvVW/gpu-control.log`.
+No Ares rate is a physical throughput estimate. The prior silicon zero-fill
+and combiner wedge remain unresolved; no console release or production credit.
 
 ## What the ROM measures
 - 256x64 CI8 and CI4 codes go through an arbitrary 256-entry RGBA16 TLUT into an RGBA16 surface in RDRAM.
@@ -24,9 +41,9 @@ Status: ROM built (benchmarks/n64/rdp_tlut_dequant_probe). The Ares functional r
 all four copy/1-cycle CI4/CI8 rows read zero at the start and mismatched all
 16,384 pixels per row. The combiner row crashed the RSP queue and the capture
 has no END marker. None of the recorded rates qualify as dequant throughput.
-No console retry until offline Ares produces nonzero fill and exact per-row
-CRC, and the owner separately releases hardware use. PI contention and TMEM
-staging are unmeasured.
+The offline exactness gate now passes for the copy rows only. Keep the console
+probe held. A future copy-only silicon proposal must state its admission
+and exact-CRC checks separately; PI contention and TMEM staging are unmeasured.
 
 ## SCO-191 pairing reconciliation — opt-in profile only
 
