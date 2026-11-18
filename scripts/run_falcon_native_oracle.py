@@ -21,7 +21,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     binary = out / 'native_falcon_oracle'
     cmd = [
-        'cc', '-O2', '-fno-fast-math', '-ffp-contract=off', '-DT64_NATIVE_FALCON', '-DT64_FALCON_TOKEN_CRC=1',
+        'cc', '-O2', '-fno-fast-math', '-ffp-contract=off', '-DT64_NATIVE_FALCON',
+        '-DT64_FALCON_TOKEN_CRC=1', '-DT64_FALCON_LAYER_CRC=1',
         f'-DT64_SMOL_MAX_NEW={args.tokens}', '-DT64_SMOL_MAX_CTX=160',
         '-DT64_SMOL_PROMPT_TRUNC=1', '-DT64_SMOL_PROMPT=1',
         '-Ibenchmarks/n64', 'benchmarks/n64/falcon_decoder.c',

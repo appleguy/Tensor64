@@ -110,6 +110,9 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #ifndef T64_FALCON_TOKEN_CRC
 #define T64_FALCON_TOKEN_CRC 0
 #endif
+#ifndef T64_FALCON_LAYER_CRC
+#define T64_FALCON_LAYER_CRC 0
+#endif
 #ifdef T64_NATIVE_FALCON
 #define T64_FALCON_EXPF(x) t64_n64_expf(x)
 #define T64_FALCON_LOG1PF(x) t64_n64_log1pf(x)
@@ -2375,7 +2378,7 @@ static void sd_apply_ffn_sparsity(sd_t *s, uint32_t L, sd_eval_ctx_t *ctx)
 }
 #endif
 
-#if T64_FALCON_TOKEN_CRC
+#if T64_FALCON_LAYER_CRC
 static uint32_t sd_trace_token;
 static void sd_trace_hidden(uint32_t layer, const char *op, const float *h);
 #define SD_TRACE(L, OP, H) do { if (sd_trace_token < 3u) sd_trace_hidden((L), (OP), (H)); } while (0)
@@ -2793,7 +2796,7 @@ static bool sd_init_centroids(sd_t *s)
 }
 #endif
 
-#if T64_FALCON_TOKEN_CRC
+#if T64_FALCON_TOKEN_CRC || T64_FALCON_LAYER_CRC
 static uint32_t sd_crc32_float(uint32_t crc, float value)
 {
     static uint32_t table[256];
@@ -2816,7 +2819,9 @@ static uint32_t sd_crc32_float(uint32_t crc, float value)
     c = (c >> 8) ^ table[(c ^ bits) & 0xffu];
     return ~c;
 }
+#endif
 
+#if T64_FALCON_LAYER_CRC
 static void sd_trace_hidden(uint32_t layer, const char *op, const float *h)
 {
     uint32_t crc = 0;
@@ -4054,7 +4059,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #endif
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
-#if T64_FALCON_TOKEN_CRC
+#if T64_FALCON_LAYER_CRC
     sd_trace_token = 0;
 #endif
     for (uint32_t L = 0; L < SD_LAYERS; ++L) {
@@ -4157,7 +4162,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         uint64_t diagnostic_ticks = 0;
         uint64_t ts = sd_now64();
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
-#if T64_FALCON_TOKEN_CRC
+#if T64_FALCON_LAYER_CRC
         sd_trace_token = generated;
 #endif
         for (uint32_t L = 0; L < SD_LAYERS; ++L) {
