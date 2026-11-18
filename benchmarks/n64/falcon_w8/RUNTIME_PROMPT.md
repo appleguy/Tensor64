@@ -165,3 +165,40 @@ admitted physical run using an independently bound end-to-end cadence
 measurement of all steady emitted tokens, with prefill/first-token latency
 reported separately. Do not substitute guest/emulator ticks for that
 measurement.
+
+## Separate cadence specimen — built offline, not run
+
+The `falcon_w8_runtime_prompt_cadence` target retains the raw runtime
+prompt, SC64 bank transport, sampler and 32-row CRC profile in a **new**
+image. It takes a counter sample after prompt acceptance and one after
+each existing live status update returns, and emits them as one batch
+after the token loop. The 31 steady intervals include sampling, piece
+lookup, telemetry already present in the diagnostic, and status update
+work; the first interval starts **after** encoding/bank startup and
+includes prefill. On this SD build the status update is not a decoded-text
+render, nor does returning prove when a frame was presented. Deferred
+printing avoids paying for the new timing log inside every interval.
+
+The clean offline specimen is SHA-256
+`599c288d8a94733814c944f61fa6af6f80a301536bc3d3c96c808d6a3aedd8c9`,
+retained under private Falcon results `runtime-prompt-cadence-offline.1WdExw/`.
+Its verified DragonFS PI encoder interval is `[0x1006a5b0,0x101da3e4)`;
+the exact-linked-base host replay produced the same 14 IDs, with
+2 init reads / 40 B and **118** encode reads / 42,116 B (not the 116 reads
+of the non-cadence image). The external bank pin is unchanged. Disassembly
+shows the live status call before the counter sample. The original raw
+specimen still matches its original SHA.
+
+For this image only, the offline auditor takes
+`--runtime-prompt --cadence` (also accepts `--profile`). It requires all 32
+emitted IDs and CRCs to pass, and exactly one contiguous, ordered batch of
+32 increasing counter samples after parity and before text completion.
+The nominal 46.875 MHz counter results are a diagnostic, **not** an
+independent physical timebase or a pass of the 750 ms gate. For perspective,
+103,199,232 requested sector bytes per steady decode would require at
+least 137.60 MB/s effective request service to fit 750 ms, even with
+zero compute cost; profile bytes are not an independent bus measurement.
+The two images' receipts cannot be interchanged. There is still no physical
+capture; assertion resolution, exclusive SC64 admission, same-card bank
+proof, live origin and independent timing remain prerequisites. No
+instruction here admits a run or changes lane 957.

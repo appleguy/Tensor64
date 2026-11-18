@@ -111,6 +111,9 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #ifndef T64_FALCON_SD_TEST_FS
 #define T64_FALCON_SD_TEST_FS 0
 #endif
+#ifndef T64_FALCON_CADENCE
+#define T64_FALCON_CADENCE 0
+#endif
 #ifndef T64_FALCON_W8_RUNTIME_PROMPT
 #define T64_FALCON_W8_RUNTIME_PROMPT 0
 #endif
@@ -4098,6 +4101,13 @@ static bool sd_raw_prompt_before_card(void)
 #endif
 #endif
 
+/* Keep cadence strictly on the fixed W8 raw-SD diagnostic. */
+#if T64_FALCON_CADENCE && (!T64_FALCON_W8_RUNTIME_PROMPT || T64_FALCON_SD_TEST_FS || \
+    !T64_FALCON_SD_BANK || !T64_FALCON_W8 || T64_SMOL_MAX_NEW != 32 || \
+    T64_MODEL_HARDWARE_TELEMETRY || defined(T64_NATIVE_SMOL))
+#error "cadence requires the fixed W8 raw runtime-prompt diagnostic"
+#endif
+
 static bool sd_generate(sd_t *s, uint32_t prompt_index)
 {
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
@@ -4186,6 +4196,12 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             (uint32_t)prompt_sp, (uint32_t)(prompt_sp - prompt_stack_floor));
     /* Preserve the tokenizer evidence even if prefill never returns. */
     sd_log_flush();
+#endif
+#if T64_FALCON_CADENCE
+    /* Accept-to-status and status-to-status. Keep all timestamp formatting
+     * after generation so the added logging is outside the timed window. */
+    uint64_t cadence_sample[T64_SMOL_MAX_NEW];
+    uint64_t cadence_start = sd_now64();
 #endif
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);
@@ -4316,6 +4332,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         ++generated;
         if (T64_FALCON_SD_BANK || generated == 1u || generated % 4u == 0u)
             sd_render(label, text, generated, last_ticks, s->last_margin, false);
+#if T64_FALCON_CADENCE
+        cadence_sample[generated - 1u] = sd_now64();
+#endif
         if (generated >= T64_SMOL_MAX_NEW || pos >= T64_SMOL_MAX_CTX) break;
 
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
@@ -4390,6 +4409,13 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         }
         ++pos;
     }
+#if T64_FALCON_CADENCE
+    debugf("T64BENCH,W8_CADENCE_START,hz=%lu,ticks=%llu\n",
+        (unsigned long)TICKS_PER_SECOND, SD_U64(cadence_start));
+    for (uint32_t i = 0; i < generated; ++i)
+        debugf("T64BENCH,W8_CADENCE,n=%" PRIu32 ",ticks=%llu\n",
+            i, SD_U64(cadence_sample[i]));
+#endif
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
 #if T64_FALCON_HARDWARE_VERIFY
     static const char expected_hardware_verify_text[] =

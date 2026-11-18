@@ -34,7 +34,7 @@ def profile_triple(n, *, prefill=False):
 
 
 def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False, cart=(),
-            profile=False, miswindow=False, bytes_drift=False):
+            profile=False, miswindow=False, bytes_drift=False, cadence=()):
     rows = [*markers, SLAB, t.INIT_PREFIX + "ctx=64,max_prompt=19,heap_used=123,rdram=8388608",
             *cart,
             t.PROMPT_PREFIX + "index=1,tokens=14,label=What is gravity?"]
@@ -52,7 +52,7 @@ def fixture(tmp_path, *, markers=(t.RAW,), bank_log=BANK_LOG, drift=False, cart=
         rows.append(f"{t.EMIT_PREFIX}n={i},id={i+100},pos={i+14},logit_milli=-1,hex=20")
         crc = "11111111" if drift and i == 8 else "10abcdef"
         rows.append(f"{t.TOKEN_PREFIX}n={i},id={i+100},logits_crc={crc}")
-    rows += [t.TEXT_DONE + "generated=32,prompt_tokens=14", DONE]
+    rows += [*cadence, t.TEXT_DONE + "generated=32,prompt_tokens=14", DONE]
     data = dict(bank_log=bank_log, rom=b"decoder fixture", verifier_rom=b"verifier fixture",
                 sram=save(rows), oracle=ORACLE)
     paths = {n: tmp_path / n for n in data}
@@ -168,3 +168,54 @@ def test_reject_unjoined_or_unmatched_profile(tmp_path, monkeypatch, kwargs, err
     set_fixture_pins(monkeypatch, args[1])
     with pytest.raises(ValueError, match=error):
         raw.audit(*args, runtime_prompt=True, profile=True)
+
+
+CADENCE_CART = CART.replace("1006a3b0", "1006a5b0").replace("reads=116", "reads=118")
+CADENCE_BURST = [
+    f"{raw.CADENCE_PREFIX}_START,hz=46875000,ticks={2**32 - 20000000}",
+    *(f"{raw.CADENCE_PREFIX},n={i},ticks={2**32 + i*35156250}" for i in range(32)),
+]
+
+
+def set_cadence_pin(monkeypatch, pins):
+    monkeypatch.setattr(raw, "CADENCE_ROM", pins["rom"])
+    monkeypatch.setattr(raw, "RUNTIME_ORACLE", pins["oracle"])
+
+
+def test_cadence_bound_to_distinct_rom_and_complete_matching_tape(tmp_path, monkeypatch):
+    args = fixture(tmp_path, cart=(CADENCE_CART,), cadence=CADENCE_BURST, profile=True)
+    set_cadence_pin(monkeypatch, args[1])
+    with pytest.raises(ValueError, match="requires the cadence profile"):
+        raw.audit(*args)
+    with pytest.raises(ValueError, match="fixture pins"):
+        raw.audit(*args, runtime_prompt=True)
+    result = raw.audit(*args, runtime_prompt=True, cadence=True, profile=True)
+    assert result["runtime_cart"]["encode_reads"] == 118
+    measured = result["cadence"]
+    assert measured["accepted_to_first_status_ticks"] == 20000000
+    assert measured["steady_intervals_ticks"] == [35156250]*31
+    assert measured["steady_mean_ms_nominal"] == measured["steady_max_ms_nominal"] == 750
+    assert measured["steady_intervals_over_nominal_750ms"] == 0
+    assert not measured["speed_gate_verified"]
+
+
+@pytest.mark.parametrize(("edit", "error"), [
+    (lambda b: b[:-1], "complete deferred"),
+    (lambda b: b[:2] + ["unexpected line"] + b[2:], "contiguous"),
+    (lambda b: [b[0].replace("46875000", "1000"), *b[1:]], "reference clock"),
+    (lambda b: [b[0], b[1], b[1], *b[3:]], "ordered indices"),
+    (lambda b: [*b[:-1], "T64BENCH,W8_CADENCE,n=31,ticks=0"], "strictly increasing"),
+    (lambda b: [*b[:-1], f"T64BENCH,W8_CADENCE,n=31,ticks={2**64}"], "out of range"),
+])
+def test_cadence_rejects_incomplete_or_invalid_burst(tmp_path, monkeypatch, edit, error):
+    args = fixture(tmp_path, cart=(CADENCE_CART,), cadence=edit(CADENCE_BURST))
+    set_cadence_pin(monkeypatch, args[1])
+    with pytest.raises(ValueError, match=error):
+        raw.audit(*args, runtime_prompt=True, cadence=True)
+
+
+def test_cadence_rejects_divergent_parity(tmp_path, monkeypatch):
+    args = fixture(tmp_path, cart=(CADENCE_CART,), cadence=CADENCE_BURST, drift=True)
+    set_cadence_pin(monkeypatch, args[1])
+    with pytest.raises(ValueError, match="divergent C sampler"):
+        raw.audit(*args, runtime_prompt=True, cadence=True)

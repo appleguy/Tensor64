@@ -17,6 +17,11 @@ else:
 BANK = "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1"
 RUNTIME_ROM = "9fb1f1a00e3c940af9c6b9f208a536bd60844e0cf5aed6c4e049b50972e5c2e1"
 RUNTIME_ORACLE = "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672"
+CADENCE_ROM = "599c288d8a94733814c944f61fa6af6f80a301536bc3d3c96c808d6a3aedd8c9"
+CADENCE_PREFIX = "T64BENCH,W8_CADENCE"
+CADENCE_START = re.compile(CADENCE_PREFIX + r"_START,hz=46875000,ticks=([0-9]{1,20})")
+CADENCE_ROW = re.compile(CADENCE_PREFIX + r",n=([0-9]{1,2}),ticks=([0-9]{1,20})")
+CADENCE_HZ = 46_875_000
 CART_PREFIX = "T64BENCH,W8_PROMPT_CART,"
 CART = re.compile(CART_PREFIX + r"index=1,ids=14,base=1006a3b0,extent=1506868,"
                   r"init_reads=2,init_bytes=40,encode_reads=116,encode_bytes=42116,"
@@ -30,7 +35,7 @@ def payload(sram):
     return sram[16:16 + size]
 
 
-def runtime_cart(sram):
+def runtime_cart(sram, *, cadence=False):
     # Called only after compare() established a complete, well-formed capture.
     lines = payload(sram).decode("utf-8").split("\n")[:-1]
     init, = (i for i, row in enumerate(lines) if row.startswith(INIT_PREFIX))
@@ -38,14 +43,19 @@ def runtime_cart(sram):
     markers = [(i, row) for i, row in enumerate(lines) if row.startswith(CART_PREFIX)]
     if len(markers) != 1 or not init < markers[0][0] < prompt:
         raise ValueError("expected one raw runtime cart marker between init and prompt")
-    match = CART.fullmatch(markers[0][1])
+    pattern = CART
+    base, reads = "0x1006a3b0", 116
+    if cadence:  # Distinct ROM layout and independently replayed DMA boundaries.
+        pattern = re.compile(CART.pattern.replace("1006a3b0", "1006a5b0").replace("reads=116", "reads=118"))
+        base, reads = "0x1006a5b0", 118
+    match = pattern.fullmatch(markers[0][1])
     if not match:
         raise ValueError("raw runtime cart marker differs from linked PI replay")
     sp, space = int(match[1], 16), int(match[2])
     if sp % 8 or space != sp - STACK_FLOOR or not 32768 <= space <= 65536:
         raise ValueError("unsafe raw runtime cart stack reserve")
-    return dict(base="0x1006a3b0", bytes=1506868, fresh_ids_matched=14,
-                init_reads=2, init_bytes=40, encode_reads=116, encode_bytes=42116,
+    return dict(base=base, bytes=1506868, fresh_ids_matched=14,
+                init_reads=2, init_bytes=40, encode_reads=reads, encode_bytes=42116,
                 sp=f"0x{sp:08x}", stack_free=space)
 
 
@@ -81,8 +91,38 @@ def runtime_profile(sram):
                 speed_gate_verified=False)
 
 
-def audit(paths, pins, *, runtime_prompt=False, profile=False):
-    if profile and not runtime_prompt:
+def runtime_cadence(sram):
+    from scripts.audit_falcon_w8_testfs import ROWS, TEXT_DONE, TOKEN_PREFIX
+
+    lines = payload(sram).decode("utf-8").split("\n")[:-1]
+    final_crc = max(i for i, line in enumerate(lines) if line.startswith(TOKEN_PREFIX))
+    text_done, = (i for i, line in enumerate(lines) if line.startswith(TEXT_DONE))
+    burst = [(i, line) for i, line in enumerate(lines) if line.startswith(CADENCE_PREFIX)]
+    if len(burst) != ROWS + 1 or not final_crc < burst[0][0] or not burst[-1][0] < text_done:
+        raise ValueError("expected complete deferred cadence burst after parity rows")
+    if [i for i, _ in burst] != list(range(burst[0][0], burst[0][0] + ROWS + 1)):
+        raise ValueError("expected contiguous cadence burst")
+    start = CADENCE_START.fullmatch(burst[0][1])
+    samples = [CADENCE_ROW.fullmatch(line) for _, line in burst[1:]]
+    if not start or any(not m or int(m[1]) != j for j, m in enumerate(samples)):
+        raise ValueError("invalid cadence reference clock or ordered indices")
+    ticks = [int(start[1]), *(int(m[2]) for m in samples)]
+    if ticks[-1] >= 1 << 64 or any(not a < b for a, b in zip(ticks, ticks[1:])):
+        raise ValueError("cadence counter is out of range or not strictly increasing")
+    intervals = [b - a for a, b in zip(ticks, ticks[1:])]
+    steady = intervals[1:]
+    return dict(scope="prompt accepted to first status update; then status to status, not external wall time",
+                nominal_counter_hz=CADENCE_HZ, accepted_to_first_status_ticks=intervals[0],
+                accepted_to_first_status_ms_nominal=intervals[0]*1000/CADENCE_HZ,
+                steady_intervals_ticks=steady,
+                steady_mean_ms_nominal=sum(steady)*1000/(len(steady)*CADENCE_HZ),
+                steady_max_ms_nominal=max(steady)*1000/CADENCE_HZ,
+                steady_intervals_over_nominal_750ms=sum(d*1000 > 750*CADENCE_HZ for d in steady),
+                speed_gate_verified=False)
+
+
+def audit(paths, pins, *, runtime_prompt=False, profile=False, cadence=False):
+    if (profile or cadence) and not runtime_prompt:
         raise ValueError("raw timing profile requires the runtime-prompt pin")
     contents, hashes = {}, {}
     for name in ARTIFACTS:
@@ -96,15 +136,22 @@ def audit(paths, pins, *, runtime_prompt=False, profile=False):
             raise ValueError(f"{name} does not match its independently supplied pin")
     if hashes["rom"] == hashes["verifier_rom"]:
         raise ValueError("decoder and verifier ROM must be different artifacts")
-    if runtime_prompt and (hashes["rom"], hashes["oracle"]) != (RUNTIME_ROM, RUNTIME_ORACLE):
+    if runtime_prompt and (hashes["rom"], hashes["oracle"]) != (CADENCE_ROM if cadence else RUNTIME_ROM, RUNTIME_ORACLE):
         raise ValueError("runtime-prompt ROM and C oracle do not match the fixture pins")
     if not contents["bank_log"].endswith(b"\n"):
         raise ValueError("bank log does not end at a complete transport line")
     verify_bank_capture(contents["bank_log"], lba=10000000, sectors=201848, bank_sha=BANK)
     result = compare(contents["sram"], contents["oracle"], context=64, max_prompt=19,
                      prompt_index=1, prompt_tokens=14, raw_sd=True)
+    if not cadence and (hashes["rom"] == CADENCE_ROM or any(
+            row.startswith(CADENCE_PREFIX.encode()) for row in payload(contents["sram"]).split(b"\n"))):
+        raise ValueError("cadence candidate requires the cadence profile")
     if runtime_prompt:
-        result["runtime_cart"] = runtime_cart(contents["sram"])
+        result["runtime_cart"] = runtime_cart(contents["sram"], cadence=cadence)
+        if cadence:
+            if result["first_divergence"] is not None:
+                raise ValueError("cannot attribute cadence to a divergent C sampler run")
+            result["cadence"] = runtime_cadence(contents["sram"])
         if profile:
             if result["first_divergence"] is not None:
                 raise ValueError("cannot attribute timing to a divergent C sampler run")
@@ -125,10 +172,11 @@ def main():
         parser.add_argument(flag + "-sha256", required=True)
     parser.add_argument("--runtime-prompt", action="store_true")
     parser.add_argument("--profile", action="store_true", help="also audit sparse raw compute counters")
+    parser.add_argument("--cadence", action="store_true", help="audit the distinct 32-row cadence ROM")
     args = vars(parser.parse_args())
     try:
         result = audit(args, {name: args[name + "_sha256"] for name in ARTIFACTS},
-                       runtime_prompt=args["runtime_prompt"], profile=args["profile"])
+                       runtime_prompt=args["runtime_prompt"], profile=args["profile"], cadence=args["cadence"])
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"No raw tape receipt: {exc}", file=sys.stderr)
         return 2
