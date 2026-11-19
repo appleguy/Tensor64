@@ -148,7 +148,7 @@ class Fmt:
         code = math.ceil(self.bits) if self.name not in ('t158_row',) else 1.6
         g = k if self.group == 'row' else self.group
         sb = self.ebits if self.scale == 'shift' else self.scale_bits
-        extra = 16.0 / k if self.scale in ('q6', 'shift') else 0.0  # fp16 row base
+        extra = 16.0 / k if self.scale in ('q6', 'shift', 'sub6') else 0.0  # fp16 row base
         return code + sb / g + extra
 
 
@@ -191,6 +191,11 @@ FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('w8_luv_row', list(range(-128, 128)), 'row', 'row', pos=7, clip_search=False, note='W8 per-row, LUV byte<<7 zp 128'),
     Fmt('w8_g32', list(range(-127, 128)), 32, 'q6', pos=8, clip_search=False, note='W8 g32 Q0.15 scales'),
     Fmt('w6_g32', _uniform(6), 32, 'q6', pos=10, note='W6 g32'),
+    # K-quant-like: fp16 row base x 6-bit integer sub-scale per group of 32 (CPU epilogue applies base*code/63 in float)
+    Fmt('w4s_g32', _uniform(4), 32, 'sub6', pos=0, scale_bits=6, note='W4 g32, 6-bit integer sub-scales'),
+    Fmt('w5s_g32', _uniform(5), 32, 'sub6', pos=0, scale_bits=6, note='W5 g32, 6-bit integer sub-scales (nibble + bit-plane)'),
+    Fmt('w6s_g32', _uniform(6), 32, 'sub6', pos=0, scale_bits=6, note='W6 g32, 6-bit integer sub-scales'),
+    Fmt('w8s_g32', list(range(-127, 128)), 32, 'sub6', pos=0, scale_bits=6, clip_search=False, note='W8 g32, 6-bit integer sub-scales'),
     Fmt('w4_g32', _uniform(4), 32, 'q6', pos=0, note='W4 g32 int -8..7 (production nibble+8), Q0.15 scale'),
     Fmt('w4_g64', _uniform(4), 64, 'q6', pos=0, note='W4 g64 (measured ScaledGemv grouping)'),
     Fmt('w4m_g32', _uniform(4), 32, 'q6', pos=0, clip_search=False, note='W4 g32, min-max scale (no clip search)'),
@@ -255,6 +260,9 @@ def round_scales(s: torch.Tensor, f: Fmt) -> tuple[torch.Tensor, torch.Tensor | 
     if f.scale == 'q6':
         code = torch.round(s / base * 32767).clamp(1, 32767)
         return base * code / 32767, base, code
+    if f.scale == 'sub6':  # K-quant-like: fp16 row base x integer sub-scale 1..63 per group (6 bits/group)
+        code = torch.round(s / base * 63).clamp(1, 63)
+        return base * code / 63, base, code
     if f.scale == 'shift':
         kmax = 2 ** f.ebits - 1
         k = torch.floor(torch.log2(base / s)).clamp(0, kmax)  # largest k with base/2^k >= s (round scale up, no clipping)
@@ -310,7 +318,7 @@ def quantize_gptq(w: torch.Tensor, h: torch.Tensor, f: Fmt, damp: float = 0.01, 
                 raise
     codes = torch.zeros_like(w)
     scales = torch.zeros(n, k // gs, 1, dtype=torch.float64)
-    if f.scale in ('q6', 'shift'):  # row base must be known up front: from the original weights
+    if f.scale in ('q6', 'shift', 'sub6'):  # row base must be known up front: from the original weights
         s0 = group_scales(w.view(n, k // gs, gs), f)
         base_fixed = _fp16(s0.amax(1, keepdim=True)).clamp_min(SCALE_FLOOR)
     static = None
@@ -332,6 +340,8 @@ def quantize_gptq(w: torch.Tensor, h: torch.Tensor, f: Fmt, damp: float = 0.01, 
                     s = group_scales(w1[:, j:j + gs].unsqueeze(1), f)
                     if f.scale == 'q6':
                         sc = base_fixed * torch.round(s / base_fixed * 32767).clamp(1, 32767) / 32767
+                    elif f.scale == 'sub6':
+                        sc = base_fixed * torch.round(s / base_fixed * 63).clamp(1, 63) / 63
                     elif f.scale == 'shift':
                         kk = torch.floor(torch.log2(base_fixed / s)).clamp(0, 2 ** f.ebits - 1)
                         sc = base_fixed / 2.0 ** kk
@@ -347,9 +357,10 @@ def quantize_gptq(w: torch.Tensor, h: torch.Tensor, f: Fmt, damp: float = 0.01, 
             err1[:, j] = e
         w[:, i2:] -= err1 @ hinv[i1:i2, i2:]
     s, base, scode = scales, None, None
-    if f.scale in ('q6', 'shift'):
+    if f.scale in ('q6', 'shift', 'sub6'):
         base = base_fixed
-        scode = torch.round(s / base * 32767) if f.scale == 'q6' else torch.round(torch.log2(base / s))
+        scode = (torch.round(s / base * 32767) if f.scale == 'q6' else torch.round(s / base * 63) if f.scale == 'sub6'
+                 else torch.round(torch.log2(base / s)))
     return QWeight(f, codes, s, base, scode, gs)
 
 

@@ -61,6 +61,13 @@ PRICE['w4c3_g32'] = (4, 32, 2, 2, None, 'UNPRICED in-lane cubic decode', 1.0)
 # NF rows include an extrapolated W16 GEMV after expansion, but the
 # external codebook expansion itself has no price or proved engine.
 UNPRICED_DECODE = frozenset({'nf4_g32', 'nf3_g32', 'c4_g32', 'c4_g16', 'w4c3_g32'})
+# K-quant-like formats (b-5fbif.27): 6-bit integer sub-scale per g32 group (0.75 B), fp16 row base.
+# Cycles are ASSUMED (SIM-TICK, no physical source): w4s = w4_g32; w5s adds ~0.12 cyc/MAC for the bit-plane OR/shift
+# on top of the INT4 anchor; w6s keeps the w6_g32 assumption (0.65) with the g32 epilogue.
+PRICE['w4s_g32'] = (4, 32, 0.75, 2, lambda i: TP.ANCHOR + TP.T_EPI64, 'ASSUMED as w4_g32 (integer sub-scale epilogue)', 1.0)
+PRICE['w5s_g32'] = (5, 32, 0.75, 2, lambda i: TP.ANCHOR + 0.12 + TP.T_EPI64,
+                    'ASSUMED anchor + 0.12 bit-plane unpack + g32 epilogue', 1.0)
+PRICE['w6s_g32'] = (6, 32, 0.75, 2, lambda i: 0.65 + 2 * TP.T_EPI64, 'ASSUMED 0.65 unpack + g32 epilogue', 1.0)
 KV_BYTES = dict(TP.KV_BYTES)
 RDARAM = {'stock': 4 << 20, 'expanded': 8 << 20}
 SD64 = 64 << 20
