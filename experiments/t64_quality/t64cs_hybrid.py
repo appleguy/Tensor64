@@ -391,12 +391,14 @@ class HashedEngram(nn.Module):
 
 def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, qat: bool,
               kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
-              gate: Optional[nn.Linear] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+              gate: Optional[nn.Linear] = None,
+              mask: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
     """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V and scale each
-    query head's output by sigmoid(gate(x)) before o_proj."""
+    query head's output by sigmoid(gate(x)) before o_proj. mask: optional (b, 1, s, s) bool, True = may attend
+    (document mask and/or sliding window, see attn_mask_for); None = plain causal."""
     fast = getattr(attn, "_opt_attention", None)
     if fast is not None:
-        return fast(attn, x, cos, sin, qat, kv, gate)
+        return fast(attn, x, cos, sin, qat, kv, gate) if mask is None else fast(attn, x, cos, sin, qat, kv, gate, mask)
     b, s, _ = x.shape
     q_fn = qat_quantizer(attn, fake_quantize_tile_int4) if qat else (lambda w: w)
     qq = qat_quantizer(attn.q_proj, q_fn) if qat else q_fn
@@ -412,11 +414,33 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
         k, v = kv
         q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
     rep = attn.num_kv_groups
-    out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
+    if mask is None:
+        out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
+    else:
+        out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), attn_mask=mask)
     if gate is not None:
         out = out * torch.sigmoid(gate(x)).transpose(1, 2).unsqueeze(-1)
     out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), qo(attn.o_proj.weight))
     return out, (k, v)
+
+
+def attn_mask_for(input_ids: torch.Tensor, doc_bos: Optional[int], window: int) -> Optional[torch.Tensor]:
+    """Boolean (b, 1, s, s) attention mask, True = may attend. Always causal. If doc_bos is set, a query may only see
+    keys in its own document (a document starts at each doc_bos token; tokens before the first BOS in the window form
+    one document). If window > 0, a query sees at most the last `window` keys including itself (console KV length).
+    Returns None when neither applies, so callers keep the fast is_causal path."""
+    if doc_bos is None and window <= 0:
+        return None
+    s = input_ids.shape[1]
+    i = torch.arange(s, device=input_ids.device)
+    m = (i[None, :] <= i[:, None])
+    if window > 0:
+        m = m & (i[:, None] - i[None, :] < window)
+    m = m[None]
+    if doc_bos is not None:
+        doc = torch.cumsum((input_ids == doc_bos).to(torch.int32), dim=1)
+        m = m & (doc[:, :, None] == doc[:, None, :])
+    return m[:, None]
 
 
 class CoreBlock(nn.Module):
@@ -625,9 +649,9 @@ class T64CSHybrid(nn.Module):
         result = self._forward_impl(input_ids, left_ctx, ctx, return_head_features=return_head_features)
         return result[:3] if return_head_features else result[:2]
 
-    def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
+    def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv, mask=None):
         x = x + step_w
-        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None))
+        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None), mask)
         x = x + a
         x = x + blk.shared_ffn(blk.ffn_norm(x), qat=qat)
         return x, kv
@@ -651,6 +675,8 @@ class T64CSHybrid(nn.Module):
         x, emb_w, tied_head_weights = self._input_embedding(input_ids, qat)
         e0 = x
         cos, sin = self.rope(s, input_ids.device)
+        # Runtime-only training options (not in arch_config): document mask and sliding attention window.
+        amask = attn_mask_for(input_ids, getattr(self, "attn_doc_bos", None), getattr(self, "attn_window", 0))
 
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
@@ -684,7 +710,7 @@ class T64CSHybrid(nn.Module):
                     blk = self.blocks[g * P + layer]
                     if self.compile_block and not cfg.use_moe and la is None:
                         shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
-                        x, kv = self._block_c(blk, x, self.step_embed.weight[step], cos, sin, qat, shared_kv)
+                        x, kv = self._block_c(blk, x, self.step_embed.weight[step], cos, sin, qat, shared_kv, amask)
                         if cfg.kv_share_loops and r == 0:
                             kv_cache[layer] = kv
                         if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
@@ -720,7 +746,7 @@ class T64CSHybrid(nn.Module):
                         else:
                             idx, w = tied[layer]
                     shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
-                    a, kv = attention(blk.attn, h_attn, cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None))
+                    a, kv = attention(blk.attn, h_attn, cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None), amask)
                     if cfg.kv_share_loops and r == 0:
                         kv_cache[layer] = kv
                     x = x + a

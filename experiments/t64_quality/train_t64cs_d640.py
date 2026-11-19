@@ -1037,6 +1037,11 @@ def main() -> None:
     ap.add_argument("--doc-start-frac", type=float, default=0.0,
                     help="raw-bin path: share of windows that start at a document-start token (default 0 = random offsets)")
     ap.add_argument("--doc-start-id", type=int, default=0, help="document-start token id for --doc-start-frac (default 0 = <|t64_bos|>)")
+    ap.add_argument("--doc-mask", action="store_true",
+                    help="document-masked attention: a token attends only within its own document (documents start at "
+                         "--doc-start-id); runtime option, not saved in arch_config")
+    ap.add_argument("--attn-window", type=int, default=0,
+                    help="sliding attention window in tokens (0 = full causal); e.g. 128 to match the console KV")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
     ap.add_argument("--extra-corpus-root", type=Path, action="append", default=None,
                     help="Additional compiled v2 root(s) whose families (e.g. simplewiki, facts) can be used in --mix; "
@@ -1505,6 +1510,10 @@ def main() -> None:
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
+    model.attn_doc_bos = args.doc_start_id if args.doc_mask else None
+    model.attn_window = int(args.attn_window)
+    if args.doc_mask or args.attn_window:
+        print(f"[*] attention mask: doc_mask={args.doc_mask} (bos {args.doc_start_id}) window={args.attn_window}", flush=True)
     model.set_qat_scale(args.qat_scale)
     if args.qat_hot_int3:
         from experiments.t64_quality.qat_scales import hot_census_names, set_qat_tensor_bits
