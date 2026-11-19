@@ -645,6 +645,9 @@ static bool sd_card_ready;
 #ifndef T64_FALCON_RESIDENT_VERIFY
 #define T64_FALCON_RESIDENT_VERIFY 0
 #endif
+#ifndef T64_FALCON_SD_STAGE
+#define T64_FALCON_SD_STAGE 0
+#endif
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes);
 #if T64_FALCON_RESIDENT_BYTES
 /* Bank prefix [0, T64_FALCON_RESIDENT_BYTES) lives in the ROM image (cart SDRAM on the SC64) as a
@@ -805,6 +808,10 @@ static bool sd_card_bringup(sd_t *s)
     enable_interrupts();
     sd_card_ready = true;
     s->prof.sd_raw_ticks = 0;
+#if SD_STAGE_ACTIVE
+    debugf("T64BENCH,FALCON_SD_STAGE,cart=0x%08" PRIx32 ",slot_bytes=%u,min_bytes=%u\n",
+        (uint32_t)SD_STAGE_CART, SD_STAGE_SLOT_BYTES, SD_STAGE_MIN_BYTES);
+#endif
 #if T64_FALCON_W8
     /* Transport marker, not a bank integrity check. */
     debugf("T64BENCH,FALCON_SD_RAW_READY,lba=%" PRIu32 ",sectors=%" PRIu32
@@ -816,9 +823,125 @@ static bool sd_card_bringup(sd_t *s)
 #endif
 }
 
+#if T64_FALCON_SD_STAGE && !T64_FALCON_SD_TEST_FS
+/* Big SD_READ commands into a cart-SDRAM staging ring (b-5fbif.21, sd_stage_probe measured 21.7 MB/s
+ * at 512 sectors vs 3.8 MB/s for libcart's 16-sector BRAM reads). The SC64 reads the card straight
+ * into SDRAM slot k (0x3900000 + k * 256 KiB, above the USB-debug window); one PI DMA then moves the
+ * slot to RDRAM. SECTOR_SET + SD_READ only, never SD_WRITE; SC64 registers are touched with the PI
+ * idle and IRQs masked under the libcart ACS timing, and the saved DOM1 timing is restored. */
+#if !T64_FALCON_RESIDENT_BYTES
+#error T64_FALCON_SD_STAGE requires T64_FALCON_RESIDENT_BYTES (shares sd_cart_dma)
+#endif
+#define SD_STAGE_ACTIVE 1
+#define SD_STAGE_CART 0x13900000u
+#define SD_STAGE_SLOT_BYTES 262144u
+#define SD_STAGE_SLOT_SECTORS (SD_STAGE_SLOT_BYTES / SD_CARD_SECTOR_BYTES)
+#define SD_STAGE_MIN_BYTES 8192u
+#define SD_SC_STATUS 0x1FFF0000u
+#define SD_SC_DATA0 0x1FFF0004u
+#define SD_SC_DATA1 0x1FFF0008u
+#define SD_SC_BUSY 0x80000000u
+#define SD_SC_ERR 0x40000000u
+
+static bool sd_stage_acs_get(uint32_t sv[4])
+{
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    uint32_t t0 = TICKS_READ();
+    while (pi[4] & 3u)
+        if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND / 2u) return false;
+    sv[0] = pi[5]; sv[1] = pi[6]; sv[2] = pi[7]; sv[3] = pi[8];
+    pi[5] = 5u; pi[6] = 0x0Cu; pi[7] = 15u; pi[8] = 2u;
+    return true;
+}
+
+static bool sd_stage_acs_rel(const uint32_t sv[4])
+{
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    uint32_t t0 = TICKS_READ();
+    while (pi[4] & 3u)
+        if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND / 2u) return false;
+    pi[5] = sv[0]; pi[6] = sv[1]; pi[7] = sv[2]; pi[8] = sv[3];
+    return pi[5] == sv[0] && pi[6] == sv[1] && pi[7] == sv[2] && pi[8] == sv[3];
+}
+
+/* SECTOR_SET then SD_READ of `sectors` into staging slot `slot`; returns without waiting. */
+static bool sd_stage_issue(uint32_t lba, uint32_t sectors, uint32_t slot)
+{
+    uint32_t sv[4], st;
+    bool ok = false;
+    disable_interrupts();
+    if (!sd_stage_acs_get(sv)) { enable_interrupts(); return false; }
+    uint32_t t0 = TICKS_READ();
+    if (io_read(SD_SC_STATUS) & SD_SC_BUSY) goto out;
+    io_write(SD_SC_DATA0, lba);
+    io_write(SD_SC_STATUS, 'I');
+    while ((st = io_read(SD_SC_STATUS)) & SD_SC_BUSY)
+        if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND) goto out;
+    if (st & SD_SC_ERR) goto out;
+    io_write(SD_SC_DATA0, SD_STAGE_CART + slot * SD_STAGE_SLOT_BYTES);
+    io_write(SD_SC_DATA1, sectors);
+    io_write(SD_SC_STATUS, 's');
+    ok = true;
+out:
+    ok = sd_stage_acs_rel(sv) && ok;
+    enable_interrupts();
+    return ok;
+}
+
+/* Poll the issued SD_READ to completion (PI idle + IRQs masked only inside each poll). */
+static bool sd_stage_wait(void)
+{
+    uint32_t t0 = TICKS_READ();
+    for (;;) {
+        uint32_t sv[4], st;
+        disable_interrupts();
+        if (!sd_stage_acs_get(sv)) { enable_interrupts(); return false; }
+        st = io_read(SD_SC_STATUS);
+        bool rel = sd_stage_acs_rel(sv);
+        enable_interrupts();
+        if (!rel) return false;
+        if (!(st & SD_SC_BUSY)) return !(st & SD_SC_ERR);
+        if ((uint32_t)(TICKS_READ() - t0) > 2u * (uint32_t)TICKS_PER_SECOND) return false;
+    }
+}
+
+/* offset sector-aligned, out 16-aligned, bytes a whole number of sectors. */
+static bool sd_stage_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
+{
+    while (bytes) {
+        uint32_t n = bytes < SD_STAGE_SLOT_BYTES ? bytes : SD_STAGE_SLOT_BYTES;
+        uint32_t t0 = TICKS_READ();
+        bool ok = sd_stage_issue(T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES,
+            n / SD_CARD_SECTOR_BYTES, 0u) && sd_stage_wait();
+        uint32_t t1 = TICKS_READ();
+        s->prof.sd_raw_ticks += t1 - t0;
+        s->prof.sd_raw_bytes += n;
+        if (!ok) { sd_log_err("sd_stage_read", offset); return false; }
+        data_cache_hit_writeback_invalidate(out, n);
+        ok = sd_cart_dma(out, SD_STAGE_CART, n);
+        data_cache_hit_invalidate(out, n);
+        s->prof.sdram_ticks += TICKS_READ() - t1;
+        s->prof.sdram_bytes += n;
+        if (!ok) { sd_log_err("sd_stage_dma", offset); return false; }
+        offset += n; out += n; bytes -= n;
+    }
+    return true;
+}
+#else
+#define SD_STAGE_ACTIVE 0
+#endif
+
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
 {
     uint64_t raw_ticks = 0;
+#if SD_STAGE_ACTIVE
+    if (offset % SD_CARD_SECTOR_BYTES == 0 && ((uintptr_t)out & 15u) == 0 && bytes >= SD_STAGE_MIN_BYTES) {
+        uint32_t whole = bytes & ~(SD_CARD_SECTOR_BYTES - 1u);
+        if (!sd_stage_read(s, offset, out, whole)) return false;
+        offset += whole; out += whole; bytes -= whole;
+        if (!bytes) return true;
+    }
+#endif
     while (bytes) {
         falcon_sd_read_chunk_t chunk = falcon_sd_read_chunk(
             offset, bytes, (uintptr_t)out, !T64_FALCON_SD_TEST_FS);
