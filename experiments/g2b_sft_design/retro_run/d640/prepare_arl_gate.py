@@ -8,8 +8,10 @@ import json
 from pathlib import Path
 
 from experiments.g2b_sft_design.retro_run.d640.audit_story_instruction_supply import INSTRUCTION
+from experiments.g2b_sft_design.retro_run.d640.audit_incumbent_ce_geometry import TOKENIZER
 from experiments.g2b_sft_design.retro_run.d640.score_blind_arl import receipted_bytes
 from experiments.g2b_sft_design.retro_run.d640.story_opening import split_opening
+from experiments.g2b_sft_design.sft_open import trusted_base_identity
 from experiments.g2b_sft_design.templates import load_tokenizer, text_ids
 
 PANEL_SHA = '2cad69920bdaeb4384ad44a6caad1ccfbabd28f26cc1d810993722611f711616'
@@ -40,13 +42,16 @@ def main():
     ap.add_argument('--panel', type=Path, required=True)
     ap.add_argument('--panel-receipt', type=Path, required=True)
     ap.add_argument('--tokenizer', type=Path, required=True)
+    ap.add_argument('--tokenizer-receipt', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
     args = ap.parse_args()
     payload, sha = receipted_bytes(args.panel, args.panel_receipt)
     if sha != PANEL_SHA:
         raise ValueError('unexpected sealed panel receipt')
+    trusted_base_identity(args.tokenizer, TOKENIZER, args.tokenizer_receipt)
     rows = gate_rows([json.loads(line) for line in payload.splitlines() if line.strip()],
                      load_tokenizer(args.tokenizer))
+    trusted_base_identity(args.tokenizer, TOKENIZER, args.tokenizer_receipt)
     args.out.mkdir(mode=0o700)
     with (args.out / 'gate.jsonl').open('x', encoding='utf8') as f:
         for row in rows:

@@ -1,3 +1,6 @@
+import json
+import sys
+
 import pytest
 
 from experiments.g2b_sft_design.retro_run.d640.prepare_arl_gate import gate_rows
@@ -28,3 +31,24 @@ def test_convert_checks_item_binding_and_stop():
     answers[0]['stop'] = 'unexpected'
     with pytest.raises(ValueError, match='not bound'):
         convert(gate, answers)
+
+
+def test_gate_requires_pinned_unchanged_tokenizer(tmp_path, monkeypatch):
+    from experiments.g2b_sft_design.retro_run.d640 import prepare_arl_gate as gate
+    tokenizer = toy_tokenizer(tmp_path / 'tok.json')
+    stat = tokenizer.stat()
+    receipt = tmp_path / 'tok-receipt.json'
+    receipt.write_text(json.dumps({'path': str(tokenizer), 'sha256': gate.TOKENIZER,
+        'stat': {k: getattr(stat, k) for k in ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}}))
+    rows = [{'source_record_id': str(i), 'source': 'ARL-Creative-Visual-Storytelling',
+             'text': 'toy question about the number answer word toy question. SECRET ENDING.'} for i in range(60)]
+    payload = ''.join(json.dumps(r) + '\n' for r in rows).encode()
+    monkeypatch.setattr(gate, 'receipted_bytes', lambda path, receipt: (payload, gate.PANEL_SHA))
+    out = tmp_path / 'out'
+    monkeypatch.setattr(sys, 'argv', ['gate', '--panel', 'panel', '--panel-receipt', 'receipt',
+                                    '--tokenizer', str(tokenizer), '--tokenizer-receipt', str(receipt), '--out', str(out)])
+    gate.main()
+    assert len((out / 'gate.jsonl').read_text().splitlines()) == 60
+    tokenizer.write_text('changed')
+    with pytest.raises(ValueError, match='metadata mismatch'):
+        gate.main()

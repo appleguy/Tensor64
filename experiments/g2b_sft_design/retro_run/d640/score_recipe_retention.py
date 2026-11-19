@@ -7,6 +7,7 @@ from pathlib import Path
 import torch
 
 from experiments.g2b_sft_design.retro_run.d640.audit_incumbent_ce_geometry import RECORDS, TOKENIZER
+from experiments.g2b_sft_design.retro_run.d640.profile_matched_pair import queue_guard
 from experiments.g2b_sft_design.sft_open import evaluate, load_documents, pack_documents, split, trusted_base_identity
 from experiments.g2b_sft_design.templates import load_tokenizer
 from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
@@ -39,6 +40,7 @@ def main():
     ap.add_argument('--steps', type=int, default=511)
     ap.add_argument('--batch', type=int, default=4)
     args = ap.parse_args()
+    queue_guard()
     if torch.cuda.device_count() != 1 or '3090' not in torch.cuda.get_device_name(0):
         raise RuntimeError('only the admitted single 3090 is permitted')
     torch.set_num_threads(8)
@@ -77,6 +79,9 @@ def main():
         losses[arm] = loss
         del model
         torch.cuda.empty_cache()
+    for key in sources:
+        if receipt_sha(sources[key], receipts[key]) != shas[key]:
+            raise ValueError('input identity changed during scoring: ' + key)
     result = {'checkpoint_sha256': {k: shas[k] for k in ('parent', 'control', 'story')},
               'records_sha256': shas['records'], 'tokenizer_sha256': shas['tokenizer'],
               'split': 'incumbent pair_id hash < 50/1000; packed after split',

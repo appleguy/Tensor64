@@ -1,4 +1,7 @@
 import json
+import sys
+
+import pytest
 
 from experiments.g2b_sft_design.retro_run.d640.score_recipe_retention import heldout
 from experiments.g2b_sft_design.sft_open import load_documents, pack_documents, split
@@ -18,3 +21,16 @@ def test_heldout_is_trainer_group_split_then_packed(tmp_path):
     assert count == len(val) > 0
     assert labels == sum(w['labels'] for w in expected) > 0
     assert windows == expected
+
+
+def test_scoring_rejects_outside_gpu_queue_before_cuda(monkeypatch):
+    from experiments.g2b_sft_design.retro_run.d640 import score_recipe_retention as score
+    argv = ['score']
+    for key in ('parent', 'control', 'story', 'records', 'tokenizer'):
+        argv += ['--' + key, key, '--' + key + '-receipt', key + '-receipt']
+    argv += ['--out', 'out']
+    monkeypatch.setattr(sys, 'argv', argv)
+    monkeypatch.setattr(score, 'queue_guard', lambda: (_ for _ in ()).throw(RuntimeError('queue required')))
+    monkeypatch.setattr(score.torch.cuda, 'device_count', lambda: pytest.fail('CUDA queried before queue admission'))
+    with pytest.raises(RuntimeError, match='queue required'):
+        score.main()
