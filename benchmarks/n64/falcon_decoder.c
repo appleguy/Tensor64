@@ -1697,9 +1697,8 @@ static void sd_w8_prefetch_next(sd_t *s, uint32_t tensor, uint32_t slab, uint32_
     sd_cursor_advance(s, &c);
     const sd_tensor_t *N = &s->tensors[c.t];
     uint32_t split = sd_w8_split_groups(N);
-    /* The vocabulary head uses sd_slab_acquire directly, not sd_project's
-     * split path. Do not launch a partial head that it cannot consume. */
-    if (c.t == 0 && split) return;
+    /* Only the full, unpinned head below consumes split head slabs. */
+    if (c.t == 0 && split && (T64_FALCON_VOCAB_SHORTLIST || T64_LOOKAHEAD_HEAD || s->pin_slabs)) return;
     uint32_t bytes = split ? split * N->slab_rows * 32u : N->slab_bytes;
     if (!(c.t == 0 && c.slab < s->pin_slabs) && bytes <= sd_pa_cap)
         sd_pa_begin(N->offset + c.slab * N->slab_bytes, bytes, bi);
@@ -2587,8 +2586,10 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     if (s->io_failed) return false;
     sd_w8_prefetch_next(s, tensor, slab, mi ^ 1u);
     t0 = TICKS_READ();
+    bool head = tensor == 0;
     bool ok = falcon_w8_gemv_dots_meta(sd_pa_buf[mi], rows, T->cols, dots,
-                                        s->ascale[0], false, out);
+                                        s->ascale[0], head, out);
+    if (head && ok) for (uint32_t r = 0; r < rows; ++r) out[r] *= 0.078125f;
     s->prof.epi += TICKS_READ() - t0;
     if (!ok) s->io_failed = true;
     return ok;
@@ -3768,7 +3769,12 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
 #if T64_FALCON_W8
         uint32_t head_t = TICKS_READ();
 #endif
+#if SD_ASYNC_ACTIVE && T64_FALCON_W8_RSP
+        uint32_t split = !s->pin_slabs ? sd_w8_split_groups(T) : 0;
+        const uint8_t *w = split ? NULL : sd_slab_acquire(s, 0, slab);
+#else
         const uint8_t *w = sd_slab_acquire(s, 0, slab);
+#endif
 #if T64_FALCON_W8
         head_acquire += (uint32_t)(TICKS_READ() - head_t);
         head_t = TICKS_READ();
@@ -3781,6 +3787,11 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 ",slabs=%" PRIu32 ",phase=after_acquire\n",
                 sd_diag_head_step, slab, T->slab_count);
         }
+#endif
+#if SD_ASYNC_ACTIVE && T64_FALCON_W8_RSP
+        if (split) {
+            if (!sd_w8_project_split(s, T, 0, slab, split, out)) return false;
+        } else
 #endif
         sd_gemv_slab(s, T, w, slab, 0, out);
 #if T64_FALCON_W8
