@@ -145,3 +145,120 @@ For 64-token context, turn each selected training sample into an atomic short un
 - At least 46 candidates recorded; Nemotron list is every dataset surfaced in the current NVIDIA repository catalogue and HF collection search during this pass, not every dataset among NVIDIA's 360+ unrelated robotics/vision repositories. Exact licensing/gates for newer preview entries require owner follow-up on the linked card; these are explicitly not cleared for use.
 - Existing source baseline referenced rather than reacquired: SimpleStories (accepted/MIT/synthetic), TinyStories, Gutenberg PD editions and ARL CC0 anthology. WRX80 manifests were not queried because they are remote operational corpus state and not needed to produce a candidate map; verify final exact source overlap before new ingestion.
 - No dataset downloads, registrations, or click-through terms acceptance performed. Source catalog is dynamic; refresh before material use.
+
+## Draft review
+
+**Evidence key.** **Confirmed** means read from the saved pass-2 primary card/API captures and local JSON audits; it is not a downstream model-quality measurement or a legal determination. **Reported** means an upstream dataset card, license text, or accepted prior corpus description. **Judgment** indicates the proposed ranking/handling. Pass 2 downloaded bounded sample data, unlike pass 1; no NVIDIA access agreement was accepted. The source index lists S01–S68, but the provided directory lacks S31–S42 capture files; this review relies on the S-ids actually captured, primarily S43–S68. The raw audits are cards.json, verify.json, fit64.json and libdragon_tokens.json. [S49–S50, S54, S64–S68]
+
+### 1. D640 64-token fit: what the evidence can rank
+
+**Confirmed, direct D640 tokenizer measurements.** The measured unit is the complete original row unless explicitly marked a paragraph. A 64-position sequence with BOS and EOS has room for at most **62 payload tokens**.
+
+| Sample and source | Rows/units tested | Original text at most 64 tokens | Fits 64 with BOS/EOS | Median tokens | Action |
+|---|---:|---:|---:|---:|---|
+| **Nemotron Specialized v1.2 / Fact-Seeking** first parquet row group [S65] | 299,490 of an 8M-row file | **21.84%** (65,404 rows) | **18.56%** | 82 | **Promote #7 to #4** for short QA |
+| **libdragon include/+examples** paragraphs at least 40 characters [S54–S55] | 2,520 paragraphs from 145 files | **33.89% of paragraphs** | Not measured | 101 | **Promote to first N64-domain source**, separate from story ranking |
+| **GSM8K main/train** complete question plus worked answer [S64] | all 7,473 train rows | **0.013%** (1 row, rounded 0.01%) | **0.01%** | 171 | **Demote #6** as-is; derive checked short arithmetic pairs |
+| **Smol-SmolTalk data/test** joined messages [S52, S67] | all 24,229 test rows | **0.652%** (158 rows) | **0.63%** | 981 | **Demote unmodified full conversations**, not untested source subsets |
+| **Nemotron-RL-Multichallenge-v1 vanilla** complete records [S66] | first 605 records, 31.45 MB file prefix | **0%** | **0%** | 2,389 | **Demote #5 to evaluation/teacher-task design**, not direct 64-token SFT |
+
+At **128 sequence positions including BOS/EOS**, Fact-Seeking reaches **85.42%**, GSM8K **19.93%**, Smol-SmolTalk **3.14%**, and sampled Multichallenge **0%**. Libdragon has **57.98% paragraph fit at raw 128 tokens** (special-token allowance not measured). Fact-Seeking is a single row group, not randomized coverage of the reported 35.03B tokens; Smol-SmolTalk is **test**, not train; Multichallenge is a prefix containing large judge records; libdragon uses paragraphs, not whole chats. Thus the evidence is **strong enough to reject direct whole-row long chat/RL ingestion**, **moderately persuasive for Fact-Seeking short QA**, but **not sufficient to rank every source by learned quality**. No ms/token, N64 utilization or held-out accuracy improvement was measured. [S03, S54, S64–S67]
+
+**Judgment, operational ranking:** **Provisional story/coherence top three upheld:** (1) ARL CC0 anthology, (2) verified public-domain Gutenberg short works, (3) SimpleStories MIT. None has measured 64-token story-ending retention yet, so this is **not a validated three-way win**. Next in the broad shortlist is **open Fact-Seeking #4** for concise fact targets; libdragon is **#1 in a separate N64-domain arm**. Keep open Instruction-Following-Chat v1/v2 and SmolTalk's new Apache-created subsets as unmeasured challengers. Move whole GSM8K traces and full Smol-SmolTalk/Multichallenge records down. Sentence-boundary LM windows, 62-token answer-pairs and intact multi-turn conversation supervision are *different tasks*: arbitrary truncation cannot preserve instruction history. Decide on sealed, source-deduplicated story ending, instruction adherence, math, fact and N64-QA evaluations, not fit alone. [S45, S48, S51–S52, S54–S68]
+
+### 2. Nine NVIDIA access gates: owner procedure and relative value
+
+**Confirmed from 164 card/API records:** **seven NVIDIA manual gates, two auto gates, 155 open** (142 open NVIDIA repos and 13 open non-NVIDIA comparators). The same access form was observed for all nine, **not** the same underlying license conditions. [S49–S50; cards.json, verify.json]
+
+**Owner's exact action, separately on each chosen Hugging Face dataset page:**
+
+1. Sign in to the owner's **own Hugging Face account** (create/verify it first if needed); visit the exact dataset page. The gate warns access is restricted and that requesting it shares contact details, including email, with NVIDIA/the authors.
+2. Open and read the full [NVIDIA Data Agreement for Model Training](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Dataset-sample/raw/main/LICENSE.md) **and** that dataset's Terms/License, YAML license field, linked NVIDIA Open Data License where present, and per-row/source terms. The captured prompt reads: **“By clicking ‘Agree’ I confirm I have read and agree to NVIDIA Data Agreement for Model Training and agree that I intend to use this data for model training purposes only.”** This is a training-purpose declaration, not a grant to rehost the dataset.
+3. Complete fields **Company** and **Institutional Email**, tick **“I agree to use this dataset for model training purposes ONLY”**, then personally click **Agree** if the terms are acceptable. **Auto** may unlock after acceptance; **manual** still requires author/NVIDIA approval. Recheck access status for *each* repo. This review has not requested access, accepted terms, or used credentials.
+4. If later downloaded, archive the exact accepted agreement edition/date, card revision, source/row license and notice fields. **Access permission and raw corpus redistribution are different rights.** [S05–S06, S49–S50, S63]
+
+**Confirmed per-card revisions and sizes** (decimal units); the final column is **judgment**:
+
+| Gated NVIDIA repo | Gate / SHA prefix | Card file size | Card license / distinct additional conditions | Worth gating for 64-token D640? |
+|---|---|---:|---|---|
+| [Nemotron-CC-Code-v1](https://huggingface.co/datasets/nvidia/Nemotron-CC-Code-v1) | manual / a3f1fc2 | 563.19 GB | CC BY, CC BY-SA, GFDL and other mixed sources; NVIDIA training agreement | **No**: huge code, mixed rights |
+| [Nemotron-CC-Math-v1](https://huggingface.co/datasets/nvidia/Nemotron-CC-Math-v1) | auto / 397a250 | 259.94 GB | other; links separately to **NVIDIA Open Data License Agreement** | **No**: long math and better no-gate options |
+| [Nemotron-CC-v2](https://huggingface.co/datasets/nvidia/Nemotron-CC-v2) | manual / 2669787 | 10.33 TB | other; NVIDIA Data Access Agreement for Model Training | **No**: massive web/pretrain |
+| [Nemotron-CC-v2.1](https://huggingface.co/datasets/nvidia/Nemotron-CC-v2.1) | manual / ba6f2aa | 4.59 TB | other; NVIDIA training agreement | **No**: same problem |
+| [Nemotron-Post-Training-Dataset-v2](https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2) | **auto** / 5c89e01 | 44.42 GB | YAML CC BY 4.0; source/row WildChat ODC-BY, StackOverflow BY-SA and other exceptions | **Only conditional candidate** after open SFT is tested |
+| [Nemotron-Pretraining-Code-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Code-v1) | manual / 01393d3 | 246.19 GB | other; Open Data License link plus NVIDIA training agreement | **No**: code pretraining |
+| [Nemotron-Pretraining-Code-v2](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Code-v2) | manual / 7b1a453 | 907.12 GB | other; training agreement | **No**: open Code-v3 CC BY 4.0 (8.22 GB) exists [S63] |
+| [Nemotron-Pretraining-Indic-CC-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-CC-v1) | manual / b91ee38 | 9.51 TB | other / nvidia-data-agreement-for-model-training; card also discusses ODC-BY source rows | **No**: Indic language, huge |
+| [Nemotron-Pretraining-SFT-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-SFT-v1) | manual / 3f1a5b8 | 315.60 GB | other; Open Data License link plus training agreement | **No** until concise sample warrants it |
+
+**Correction:** pass 1 described Nemotron-Post-Training-Dataset-v2 as public no-gate, but **the audited current revision is auto-gated**. Conversely **Nemotron-Pretraining-Specialized-v1.2 / Fact-Seeking is open**, as are **Instruction-Following-Chat-v1** (7.10 GB, YAML CC BY 4.0 but chat rows ODC-BY) and **SFT-Instruction-Following-Chat-v2** (16.02 GB, ODC-BY). The separate Nemotron-Pretraining-Dataset-sample is no-gate but has **other** license terms. **No manual gate merits owner effort now**. Post-Training-v2 is the one possible future auto gate, only if open concise datasets underperform. [S03–S04, S45, S49–S50, S63, S65, S68]
+
+### 3. License constraints and exact corpus notice requirements
+
+**Confirmed** are the **publisher/source labels and captured agreement clauses**, not a legal decision about particular model weights. **Judgment for Tensor64:** distinguish lawfully licensed **training**, **redistribution of verbatim or adapted source text**, and **redistribution of weights**. Keep each item separated by source/revision/license. A Hugging Face card saying open, or displaying **other**, does not waive original third-party rights. [S17, S04, S49–S53, S63, S68]
+
+| Terms | Training decision | Redistributed data/corpus obligation |
+|---|---|---|
+| **CC BY 4.0 / BY 2.0; ODC-BY 1.0** | Not categorical blockers **where source and row scope are confirmed**. Fact-Seeking itself is CC BY 4.0; other Specialized subsets carry their own licenses [S03, S65] | Credit creator and source, license/version/link, retain notices and identify changes; for ODC-BY retain required database/source attribution. Chat-v1's chat portion is ODC-BY despite overall CC BY card metadata [S45, S68] |
+| **CC BY-SA 3.0 / 4.0** | **Not a blanket training ban**; share-alike is not a noncommercial clause. Resolve original source rights and track it separately [S13, S60, S63] | If redistributing **adapted covered text**, give attribution, modification notice and a compatible ShareAlike license for that adapted material. Do **not** automatically characterize all trained weights as a BY-SA adaptation, or guarantee they are not; counsel must review any material public model/weight release |
+| **CC BY-NC 3.0 / 4.0** | **Hold/exclude from commercially intended or uncertain-use train-and-release** unless separate permission or legal clearance exists. Internal R&D is not necessarily noncommercial [S63] | No unrestricted commercial copying/redistribution. Examples: ClimbMix, ClimbLab, GooseReason and some math datasets |
+| **OpenMDW-1.1** | Its captured agreement grants broad rights over defined **Model Materials** if terms are met, so **not inherently blocked**; check per-card and third-party component scope [S53] | If distributing **any covered Model Materials**, ship **a full copy of the OpenMDW-1.1 agreement and all applicable copyright/origin notices**. Some NVIDIA cards have mixed CC BY-SA/OpenMDW scope: separate by subset/row. The label **other** alone is not a license |
+| **MIT / Apache-2.0 / Unlicense / CC0** | Favor source-scoped, revision-pinned materials; no blanket right to third-party bundled material [S48, S52, S54–S59, S61–S62] | Include full MIT/Apache texts, original copyright/NOTICE and other required file notices; keep Unlicense/CC0 provenance. Libdragon Opus, FatFS, tools and pyrite64 assets retain their own terms [S55, S57] |
+| **other / GFDL / mixed / NVIDIA gate** | **Not cleared by a metadata label or click-through alone**; inspect linked agreement and row/file provenance, exclude if unresolved [S49–S50, S63] | Do not release the covered source data without confirmed redistribution rights. NVIDIA's training-only declaration is not a corpus distribution grant |
+
+**The notice/attribution bundle must travel with every training-corpus copy and distributed derivative** as a manifest plus a LICENSES/ and NOTICE file set. The concrete example below is **proposed attribution text**, with bracketed values to fill at assembly time; it is not itself proof that every selected row has been cleared:
+
+    Tensor64 D640 Training Corpus — SOURCES, LICENSES, ATTRIBUTION, CHANGES
+    Manifest revision: [corpus hash]; assembled: [date].
+    Row fields preserved through filtering and packing:
+      sample_id, source_id, upstream URL, repository revision/edition,
+      config/split/original row id, credited author/publisher and exact
+      copyright notice, source/row license identifier and full license URL,
+      generator/source-material terms, transformations (selection, truncation,
+      normalization, rewriting, deduplication), eval-exclusion/overlap flag.
+    Full LICENSE and NOTICE files for applicable MIT, Apache, CC and ODC sources
+    are included; per-row attribution remains machine-readable.
+
+    Source: NVIDIA / Nemotron-Pretraining-Specialized-v1.2 / Fact-Seeking
+    Credit: NVIDIA and the original contributors named by the card/row.
+    URL: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Specialized-v1.2
+    Checked revision: 807afc1. Subset license: CC BY 4.0
+    License: https://creativecommons.org/licenses/by/4.0/
+    Changes: selected and D640-length-filtered; [describe later actual changes].
+    This notice applies to Fact-Seeking only; other configs may differ.
+
+    Source: n64brew contributors / libdragon include/ and examples/ selected files
+    URL: https://github.com/n64brew/libdragon
+    Checked commit: 98154dafd5ac. Repository default: Unlicense.
+    License: https://github.com/n64brew/libdragon/blob/98154dafd5ac/LICENSE.md
+    Changes: extracted approved text-only files; paragraph-segmented.
+    Exclusions: bundled Opus, FatFS, tools and all other unverified exceptions.
+
+    CC BY-SA adapted text: creator, title, source URL, precise BY-SA version
+      and URL, list of modifications, ShareAlike adaptation license/notice.
+    ODC-BY: original source/database notices and attribution.
+    OpenMDW-1.1: complete unmodified agreement and applicable origin notices.
+    MIT/Apache: full original copyright, LICENSE, NOTICE, third-party notices.
+    CC BY-NC or unresolved other: exclude from publicly redistributed corpus.
+
+**Scope guard:** Keep exact author/file notices from the selected assets, not just NVIDIA/HF or a repository's display name. A per-row CC BY license does not license other rows, and a model-generation pedigree can introduce separate terms. A BY-SA adapted **text corpus** and published **model weights** require distinct assessments. [S04, S45, S51–S55, S65, S68]
+
+### 4. N64/retro: enough for a domain slice, not enough for narrative coherence
+
+**Confirmed:** at libdragon commit **98154dafd5ac**, the top-level repository default is **Unlicense**. The text-only audit on **include/ plus examples/** found **145 files**, **1,081,958 bytes**, **459,219 D640 tokens**, and **2,520 paragraphs of at least 40 characters**. Median paragraph is **101 tokens**; **33.89%** fit at most 64 raw tokens and **57.98%** fit at most 128 raw tokens. These are mostly technical and code-comment tokens, *not* 459K finished human prose/story tokens. The separately licensed Opus/FatFS/regs and bundled tool components need their own notices or exclusion. [S54–S55]
+
+**Reported primary-source license evidence:** **tiny3d** MIT with Max Bebök copyright (S56); **pyrite64** MIT code/docs, but its **data/MATERIAL_LICENSE.txt** governs assets (S57); **nemu64-test** MIT, successor to deprecated n64-systemtest (S58); **ares** ISC-style permission with preserved notices, but bundled third-party material makes a blanket GitHub license classification **NOASSERTION** (S59). Harvest only explicitly inspected text/code/docs and retain file-level copyright. **Pan Docs** is CC0 but is a **Game Boy** hardware reference, so do not count it as N64-specific factual coverage (S61). **ArcadeRTFM** offers a CC0 **compiled machine database**, not a license to its linked manuals, and structured machine records are not narrative prose (S62). **n64brew wiki** defaults CC BY-SA 4.0 **unless otherwise noted**; only individually checked pages may join a separately tracked share-alike slice (S60). The libdragon public API documentation site does not establish its own training-data grant in the captured evidence. [S24–S25, S54–S62]
+
+**Judgment:** **Yes** for a **starter N64 facts, terminology and homebrew examples** source once individually vetted and deduplicated, with independent N64 questions held out. **No** for the roughly **1.0M-token supervised D640 short-story/coherence** objective: adding MIT/ISC code, Game Boy documentation and CC0 machine rows cannot replace narrative endings, diverse human voice or ordinary conversation. Supply the missing **licensed prose** from already accepted **ARL CC0** and verified public-domain **Gutenberg editions**, not Nintendo manuals, ROM strings, fan FAQs or unlicensed pages. If greater *N64 explanatory* depth is needed, author original fact cards or clear individual n64brew wiki pages under BY-SA with attribution. [S48, S54–S62]
+
+### 5. Measurement gaps that could displace the top three
+
+1. **SimpleStories: highest risk to the story #3.** **Reported:** its HF card is MIT and the audit lists approximately **2.11 GB**, but there is **no measured intact story + ending marker ≤62-token fraction**, nor duplication/style diversity or matched sealed coherence outcome. Sample train stories by length and provenance, preserve full endings, and test the same 64-token budget against ARL and Gutenberg. **Ranking changes** if intact ending supervision is scarce or its held-out gain is worse than a rights-cleared contender; otherwise keep #3. [S48, S50]
+2. **Instruction-Following-Chat v1/v2: strongest possible short-instruction top-three entrant.** **Confirmed cards:** v1 **83dcd3a**, **7.10 GB**, no gate, YAML CC BY 4.0 but **chat rows ODC-BY 1.0**, structured output rows CC BY 4.0; its card's **430,978 aggregate examples** conflict with the viewer's **320,426**, so reconcile the true split denominator. v2 **1a9454e**, **16.02 GB**, no gate, ODC-BY. Neither has D640 complete prompt+response or short turn-pair fit. Source-stratified ≤62-token exchange yield plus held-out instruction-retention quality could elevate one to an **instruction top three**, not a human-story top three. [S45, S50, S63, S68]
+3. **SmolTalk original Apache-created subsets and Smol-SmolTalk train: possible instruction flip.** **Reported:** parent SmolTalk's new **Smol-Magpie-Ultra, Smol-contraints, Smol-rewrite, Smol-summarize** subsets are Apache-2.0, but inherited datasets keep their own source terms [S51]. **Confirmed:** distinct Smol-SmolTalk card says Apache-2.0, train **460,341** and test **24,229**, yet only test *joined conversations* were fit-tested (**0.65%** raw ≤64). Measure each new source subset and the **train** split separately, both intact conversations and final user+assistant turn, special-token-aware, plus unique short-task quality. A sizable clean short subset could join the **instruction top three**; the test-only 0.65% must **not** be projected onto parent/new subsets. [S21–S22, S51–S52, S67]
+
+**Further control gaps:** The ARL/Gutenberg #1/#2 ranking itself lacks comparable 62-token fit numbers. Repeat Fact-Seeking on randomly chosen later parquet row groups, verify answers against held-out sources and remove duplicates/benchmark overlap. For retro, calculate exact file-by-file license allowlists and realistic EOS-preserving chunk yield. Fit alone is not evidence of accepted training outcomes. [S17, S48, S54–S68]
+
+**Adoptions for tensor64-lead:** (1) Preserve the **provisional story top three**, elevate **open Fact-Seeking** for short QA and **licensed libdragon** for N64 grounding; (2) request **none of seven manual NVIDIA gates**, considering only Post-Training-v2 auto after open alternatives are tested; (3) enforce **revision + row/file license + creator notice + transformation manifest** for every distributed corpus; (4) evaluate story, instruction, math and N64 sources separately. **Highest-value follow-ups:** **first**, measure **SimpleStories intact 62-token endings versus ARL/Gutenberg**; **second**, test open Instruction-Chat v1/v2 and the four Apache-created SmolTalk subsets by source; **third**, check random Fact-Seeking row groups and short-answer fidelity. [S45, S48–S55, S63–S68]
+
+Draft review complete: ranking upheld or revised with fit evidence, gate steps and licence-notice text stated, gaps named.
