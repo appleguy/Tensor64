@@ -283,6 +283,52 @@ static bool run_slots(void)
     return true;
 }
 
+/* PI DOM1 PWD sweep: 256 KiB SDRAM->RDRAM at each PWD (LAT 5, PGS 15, RLS 2), CRC of every landing
+ * against a read at the SC64 profile 05/0C/0F/02. 4 fills x 5 reps = 20 reps per PWD. */
+static bool run_pwd_sweep(void)
+{
+    static const uint32_t pwds[] = {12u, 7u, 5u, 4u, 3u, 5u, 4u, 4u, 3u, 3u};
+    static const uint32_t rlss[] = {2u, 2u, 2u, 2u, 2u, 0u, 0u, 1u, 0u, 1u};
+    enum { NC = 10 };
+    uint32_t bad[NC] = {0}, ticks[NC] = {0}, best[NC] = {0}, n[NC] = {0};
+    debugf("T64BENCH,PWD_BOOT,lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n", D(slow_dom1[0]), D(slow_dom1[1]),
+           D(slow_dom1[2]), D(slow_dom1[3]));
+    for (uint32_t fill = 0; fill < 4u; ++fill) {
+        uint32_t lba = random_lba(SLOT_SECTORS), issue = 0, polls = 0;
+        if (sc_issue_to(lba, CART + STAGE_OFF, SLOT_SECTORS, &issue) != 0 || sc_wait(&polls) != 1) return false;
+        if (!pi_idle()) return false;
+        dom1_set(5u, 0x0Cu, 15u, 2u);
+        data_cache_hit_writeback_invalidate(land_buf, SLOT_BYTES);
+        dma_read_raw_async(land_buf, CART + STAGE_OFF, SLOT_BYTES);
+        dma_wait();
+        data_cache_hit_invalidate(land_buf, SLOT_BYTES);
+        uint32_t ref = crc32(land_buf, SLOT_BYTES);
+        for (uint32_t k = 0; k < NC; ++k) {
+            for (uint32_t r = 0; r < 5u; ++r) {
+                if (!pi_idle()) return false;
+                dom1_set(5u, pwds[k], 15u, rlss[k]);
+                data_cache_hit_writeback_invalidate(fast_buf, SLOT_BYTES);
+                uint32_t f0 = TICKS_READ();
+                dma_read_raw_async(fast_buf, CART + STAGE_OFF, SLOT_BYTES);
+                dma_wait();
+                uint32_t dt = TICKS_READ() - f0;
+                dom1_set(5u, 0x0Cu, 15u, 2u);
+                data_cache_hit_invalidate(fast_buf, SLOT_BYTES);
+                bool ok = crc32(fast_buf, SLOT_BYTES) == ref;
+                if (!ok) bad[k]++;
+                ticks[k] += dt; n[k]++;
+                if (!best[k] || dt < best[k]) best[k] = dt;
+            }
+        }
+    }
+    dom1_set(slow_dom1[0], slow_dom1[1], slow_dom1[2], slow_dom1[3]);
+    for (uint32_t k = 0; k < NC; ++k)
+        debugf("T64BENCH,PWD_SWEEP,pwd=%lu,lat=5,pgs=15,rls=%lu,reps=%lu,crc_bad=%lu,mean_ticks=%lu,best_ticks=%lu,bytes=%lu\n",
+               D(pwds[k]), D(rlss[k]), D(n[k]), D(bad[k]), D(ticks[k] / n[k]), D(best[k]), D(SLOT_BYTES));
+    for (uint32_t k = 0; k < NC; ++k) if (bad[k] && pwds[k] >= 4u && rlss[k] == 2u) g_pass = false;
+    return true;
+}
+
 static bool run_probe(void)
 {
     slow_dom1[0] = PIR_LAT; slow_dom1[1] = PIR_PWD; slow_dom1[2] = PIR_PGS; slow_dom1[3] = PIR_RLS;
@@ -322,7 +368,7 @@ static bool run_probe(void)
     dom1_set(5u, 5u, 15u, 1u);
     debugf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
 
-    bool ok = run_libcart(16u, 20u) && run_libcart(SLOT_SECTORS, 5u)
+    bool ok = run_pwd_sweep() && run_libcart(16u, 20u) && run_libcart(SLOT_SECTORS, 5u)
         && run_stage(16u, 30u) && run_stage(128u, 20u) && run_stage(512u, 20u)
         && run_stage(2048u, 10u) && run_slots();
     dom1_set(slow_dom1[0], slow_dom1[1], slow_dom1[2], slow_dom1[3]);
