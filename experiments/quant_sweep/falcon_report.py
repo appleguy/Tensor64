@@ -7,6 +7,14 @@
 
 Sensitivity files come from `falcon_n64.py --sens FMT --sens-base BASE`; the additive model is the same as
 alloc.py (b-5fbif.8): dKL(block->f) - dKL(base) per block, one format per block.
+
+b-5fbif.22 finding: the plain additive sum is NOT a KL prediction. Switching every block to one format measured
+KL 1.30x (W4), 1.38x (W3), 2.21x (W2o) the sum of the per-block deltas, and summing the 9 per-type deltas instead of
+the 24 per-block deltas gives a 1.6x different answer for the same W2o plan (7.67 vs 4.82). Format packing, scales
+and plan dispatch are correct (test_falcon_alloc.py). `allocate` therefore reports `predicted_kl`, the additive sum
+mapped through a log-log curve through the measured uniform-format points (`calibrate`), and `feasible` against
+`max_kl`. The old 4 bpw plan was 198 W2o + 18 W3 matrices (a 4 bpw total with the W8 tied head leaves the body ~3 bpw),
+additive 4.05, measured 9.92; the calibrated prediction is within ~15 percent and flags it infeasible.
 """
 from __future__ import annotations
 
@@ -84,7 +92,43 @@ def block_cost(f: str) -> float:
     return sum(T.mat_cost(f, *SHAPE[t])['pi_ms'] for t in TYPES)
 
 
-def allocate(out: Path, target: float, sens: dict) -> dict | None:
+def additive_sum(sens_f: dict, per: str = 'block') -> float:
+    """Sum of per-unit dKL (all blocks, or all matrix types) when every unit switches to this format."""
+    keys = [f'block{li}' for li in range(T.LAYERS)] if per == 'block' else [f'type:{t}' for t in TYPES]
+    return sum(sens_f[k]['kl'] - sens_f['base']['kl'] for k in keys)
+
+
+def calibrate(additive: float, anchors: list[tuple[float, float]], base: float = 0.0) -> float:
+    """Map an additive dKL sum to a KL prediction through measured (additive sum, measured dKL) anchors, log-log
+    piecewise linear, through the origin below the first anchor and with the last slope above the last one."""
+    import math
+    pts = sorted(a for a in anchors if a[0] > 0 and a[1] > 0)
+    if additive <= 0 or not pts:
+        return max(additive, 0.0) + base
+    if len(pts) == 1:
+        return base + additive * pts[0][1] / pts[0][0]
+    if additive <= pts[0][0]:
+        return base + additive * pts[0][1] / pts[0][0]
+    lx = math.log(additive)
+    i = next((k for k in range(1, len(pts)) if additive <= pts[k][0]), len(pts) - 1)
+    (x0, y0), (x1, y1) = pts[i - 1], pts[i]
+    slope = (math.log(y1) - math.log(y0)) / (math.log(x1) - math.log(x0))
+    return base + math.exp(math.log(y0) + slope * (lx - math.log(x0)))
+
+
+def uniform_anchors(out: Path, sens: dict) -> list[tuple[float, float]]:
+    """(additive block sum, measured dKL vs the W8 base) for each format with a measured whole-model uniform row."""
+    meas = {}
+    for f in sorted(out.glob('summary.*.json')):
+        for v in json.loads(f.read_text()).values():
+            sp = v.get('spec') if isinstance(v, dict) else None
+            if sp and not sp.get('plan') and sp.get('fmt') in sens and sp.get('mac') == 'exact' \
+                    and float(sp.get('ol', 0)) == 0 and sp.get('had', '0') != '1' and 'kl' in v:
+                meas.setdefault(sp['fmt'], v['kl'])
+    return [(additive_sum(sens[f]), m - sens[f]['base']['kl']) for f, m in meas.items()]
+
+
+def allocate(out: Path, target: float, sens: dict, max_kl: float = 0.0025) -> dict | None:
     # Refuse incomplete grids; a missing format is not evidence for excluding it.
     if not EXPECTED_SENS.issubset(sens):
         return None
@@ -116,6 +160,9 @@ def allocate(out: Path, target: float, sens: dict) -> dict | None:
         else:
             hi = mid
     sel, ms, dkl = pick(hi)
+    anchors = uniform_anchors(out, need)
+    base_kl = next(iter(need.values()))['base']['kl']
+    pred = calibrate(dkl, anchors, base_kl)
     plan = {}
     for li, f in sel.items():
         for t in TYPES:
@@ -129,7 +176,10 @@ def allocate(out: Path, target: float, sens: dict) -> dict | None:
     hist = {}
     for f in plan.values():
         hist[f] = hist.get(f, 0) + 1
-    return {'plan': str(pf), 'predicted_dkl_additive': round(dkl, 4), 'body_pi_ms': round(ms, 1),
+    return {'plan': str(pf), 'predicted_dkl_additive': round(dkl, 4), 'predicted_kl': round(pred, 4),
+            'max_kl': max_kl, 'feasible': bool(pred <= max_kl and r['bytes'] * 8 <= total_params * target),
+            'calibration_anchors': [(round(a, 4), round(m, 4)) for a, m in sorted(anchors)],
+            'body_pi_ms': round(ms, 1),
             'body_budget_ms': round(budget, 1), 'target_total_bpw': target,
             'within_budget': r['bytes'] * 8 <= total_params * target, 'formats': hist,
             'tick': {k: r[k] for k in ('bpw', 'bytes', 'token_ms', 'bound', 'fits', 'pi_ms', 'rsp_ms')}}
