@@ -6,7 +6,7 @@
 
 SPEC = comma list of key=value:
   fmt   rsp_numerics.FORMATS key, or fp32
-  q     rtn | gptq                  (file: export not used here)
+  q     rtn | gptq | file:PATH      (file: QAT export from falcon_qat.py, per-linear QWeight incl. its format)
   mac   float | exact | acc32 | vd16 (float = dequantized weights in FP32, format quality only)
   act   q15 | q13;  pos = lane position override;  hr = activation headroom bits or 'cal'
   kv    rsp_numerics.KV_FORMATS key, stored after RoPE
@@ -155,6 +155,11 @@ _QFILES: dict = {}
 
 
 def qweight(w, hs, n, f, q, cache: Path):
+    if q.startswith('file:'):  # QAT export {linear name: QWeight}; the lm_head falls through to GPTQ
+        qf = _QFILES.setdefault(q, torch.load(q[5:], weights_only=False))
+        if n in qf:
+            return qf[n]
+        q = 'gptq'
     p = cache / f'{f}.{q}.{n}.pt'
     if p.exists():
         return torch.load(p, weights_only=False)
@@ -355,6 +360,8 @@ def build(base, d: dict, hs: dict, cache: Path, calib_ids=None):
     info['had'] = had
     for n, m in linears(model):
         f = fmt_for(d, plan, n)
+        if d['q'].startswith('file:'):
+            f = qweight(m.weight.data, hs, n, f, d['q'], cache).fmt.name
         info['formats'][f] = info['formats'].get(f, 0) + 1
         if f == 'fp32':
             continue
