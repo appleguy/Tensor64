@@ -77,3 +77,21 @@ The prior fake-quant scale calculation clamped to `1e-12` before casting to FP16
 Candidate W8 g32 body and W8 row head: DMA separately aligned packed signed-byte weights and group or row scales; LPV places signed bytes in vector lanes, multiply with quantized activation lanes, accumulate in the RSP 48-bit accumulator, recover the selected accumulator slices and apply scales. Exact shift, saturation, rounding, scale representation, tiling, and DMA schedule must match the numerical contract in `rsp_numerics.py` and be verified on real hardware. This is a sketch, not a measured implementation. A mixed W4/W8 kernel additionally needs separately aligned scale arrays and nibble unpack, format dispatch, and outlier handling.
 
 Open: extend and validate single-matrix W2/W3/W4 sensitivity and mixed allocations; test lower-precision Mamba state and KV alternatives against the ctx64 baseline; account for all image bytes and SD streaming; measure full Hadamard rotation overhead; compare actual console RSP operations and timing only after authorized console validation. Companded lookup and all non-anchored kernel prices are unvalidated extrapolations. Nonlinearities and portions of recurrent state in this emulator are not a complete RSP execution model.
+
+## Sub-8-bit QAT result (b-5fbif.23, closed negative)
+
+MEASURED-PC, flux 3090, ctx64 study set (100 items, 2700 tokens; PC exact of 30 study prompts), 3000-step self-distill QAT from the FP32 model (`experiments/quant_sweep/falcon_qat.py`, results `~/t64/results/qat` on flux):
+
+| variant | KL vs FP32 | top-1 | PC exact /30 | gen match | divergent items /100 |
+|---|---:|---:|---:|---:|---:|
+| W16 row (control) | 0.00056 | 0.987 | 24 | 0.911 | 25 |
+| W8 g32 (selected) | 0.00194 | 0.976 | 19 | 0.851 | 37 |
+| W6 g32 GPTQ | 0.0247 | 0.915 | 6 | 0.491 | 88 |
+| W6 g32 QAT | 0.0163 | 0.929 | 9 | 0.564 | 80 |
+| mixed plan F (~5.9 bpw) QAT | 0.0697 | 0.864 | 3 | 0.396 | 97 |
+| mixed plan B QAT | 0.0959 | 0.853 | 1 | 0.334 | — |
+| W4 g32 QAT | 0.2196 | 0.776 | 1 | 0.282 | 100 |
+
+Mean continuation log-prob versus FP32: W8 body -0.0075 nat/token, W6 g32 -0.0316. Unlike W8, W6 and below produce divergences at reference gaps of 1 nat or more.
+
+QAT cuts W6 KL by a third but leaves it about 8x W8, and no mixed allocation reaches the W16-to-W8 band. W8 g32 stays. The console speed path is SD staging and prefetch (`2026-11-19_falcon_sd_staging_design.md`). Once SD reads hide under the roughly 9.9 s compute window, fewer bytes stop paying until compute shrinks. Resume this only if SD time is exposed again after prefetch.
