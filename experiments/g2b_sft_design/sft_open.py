@@ -451,7 +451,9 @@ def _train():
     print(json.dumps(meta), flush=True)
     log.write(json.dumps({'meta': meta}) + '\n')
     rng = random.Random(a.seed)
-    val0 = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch)
+    # The rematched control deliberately excludes the incumbent holdout.
+    # An empty validation set is unavailable, not a perfect loss of zero.
+    val0 = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch) if val or not all(matched) else None
     print('epoch0 val_ce', val0, flush=True)
     log.write(json.dumps({'epoch': 0, 'val_ce': val0}) + '\n')
     step, t_run = 0, time.time()
@@ -509,7 +511,7 @@ def _train():
                 print(json.dumps(rec), flush=True)
             if step == total:
                 break
-        v = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch)
+        v = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch) if val or not all(matched) else None
         print('epoch', epoch, 'val_ce', v, flush=True)
         log.write(json.dumps({'epoch': epoch, 'val_ce': v}) + '\n'); log.flush()
         if epoch < a.epochs and step < total:  # one rolling checkpoint: E: has little free space
