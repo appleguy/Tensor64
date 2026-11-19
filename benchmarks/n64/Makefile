@@ -33,6 +33,9 @@ MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
 MODEL_FALCON_W8 ?= 0
 MODEL_FALCON_W8_RSP ?= 0
+MODEL_FALCON_STATE_LOAD ?= 0
+MODEL_FALCON_STATE_CRC ?= 0
+MODEL_FALCON_STATE_FILE ?=
 MODEL_FALCON_SD_BANK ?= 0
 MODEL_FALCON_SD_BASE_LBA ?= 9400000
 MODEL_FALCON_SD_PACK_BYTES ?= 0
@@ -320,7 +323,8 @@ FALCON_W8_FULL_PROMPT ?= 0
 # The exact pinned W8 bank's longest prompt is 19. Avoid the decoder's
 # cap>=24 built-in scratch floor, and keep separate build/ROM outputs.
 FALCON_W8_RSP ?= 0
-FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),falcon_w8_full_testfs,$(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)
+FALCON_W8_TAG ?=
+FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),falcon_w8_full_testfs,$(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)$(FALCON_W8_TAG)
 FALCON_W8_PROMPT_CAP = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),19,1)
 .PHONY: falcon_w8
 falcon_w8:
@@ -364,7 +368,7 @@ falcon_w8_runtime_prompt_raw falcon_w8_runtime_prompt_cadence:
 # match falcon_w8/bank-manifest.json and the independent SD verifier.
 # falcon_w8_raw_cap1: same raw-SD profile with the prompt cut to its first token
 # (Ares cap-1 parity), so the first generated token follows one prefill step.
-FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,$(if $(filter falcon_w8_raw_cap1,$@),falcon_w8_cap1_sd,falcon_w8_full_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)
+FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,$(if $(filter falcon_w8_raw_cap1,$@),falcon_w8_cap1_sd,falcon_w8_full_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)$(FALCON_W8_TAG)
 FALCON_W8_SD_CAP = $(if $(filter falcon_w8_raw_cap1,$@),1,19)
 .PHONY: falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1
 falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1:
@@ -402,6 +406,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_FALCON_SD_PACK_BYTES=$(MODEL_FALCON_SD_PACK_BYTES) -DT64_FALCON_SD_TEST_FS=$(MODEL_FALCON_SD_TEST_FS) \
 	-DT64_FALCON_TOKEN_CRC=$(MODEL_FALCON_TOKEN_CRC) \
 	-DT64_FALCON_RING=$(if $(filter 1,$(MODEL_FALCON_W8)),0,1) -DT64_FALCON_W8=$(MODEL_FALCON_W8) -DT64_FALCON_W8_RSP=$(MODEL_FALCON_W8_RSP) \
+	-DT64_FALCON_STATE_LOAD=$(MODEL_FALCON_STATE_LOAD) -DT64_FALCON_STATE_CRC=$(MODEL_FALCON_STATE_CRC) \
 	-DT64_FALCON_STALL_DIAGNOSTICS=$(FALCON_STALL_DIAGNOSTICS) -DT64_FALCON_DEV_RELAUNCH=$(FALCON_DEV_RELAUNCH) \
 	-DT64_SC64_DEV_RELAUNCH=$(SC64_DEV_RELAUNCH) \
 	-DT64_CRASH_RECOVERY_SELFTEST=$(CRASH_RECOVERY_SELFTEST) \
@@ -833,6 +838,16 @@ $(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP) $(BUILD_CONFIG_STAMP)
 
 $(BUILD_DIR)/$(ROM_TARGET).dfs: $(MODEL_WEIGHTS_ASSET)
 endif
+endif
+
+ifneq ($(strip $(MODEL_FALCON_STATE_FILE)),)
+FALCON_STATE_ASSET = $(BUILD_DIR)/fsroot/falcon_state.bin
+
+$(FALCON_STATE_ASSET): $(MODEL_FALCON_STATE_FILE) $(BUILD_CONFIG_STAMP)
+	mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(FALCON_STATE_ASSET)
 endif
 
 ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)

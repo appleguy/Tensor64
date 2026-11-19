@@ -216,3 +216,18 @@ FALCON_W8_RSP=1` move the W8 g32 GEMV (body and head) to the RSP
 CPU applies the group scale (`falcon_w8_gemv_dots`). Ares TestFS cap-1:
 **32/32 IDs and 32/32 logits CRCs** vs the same oracle. Physical RSP numbers
 are recorded in the lane RESULT.md.
+
+Physical cap-1 with the RSP GEMV (`physical-20261119T011502Z-cap1-rsp`, ROM
+`falcon_w8_cap1_sd_rsp.z64`): **32/32 IDs and 32/32 logits CRCs**, median
+**37.62 s/token** (min 37.37, max 43.02; was 87.73), SD raw median 27.31 s.
+fwd 30.95 s + head 6.66 s. SD is now 73% of the token.
+
+### Host prefill snapshot (decode from token 1)
+
+`T64_FALCON_STATE_DUMP=1` (native build, `T64_STATE_OUT=<file>`) writes the 14-token
+prefill state (conv, FP32 SSM, FP16 KV rows, first token, logits CRC) as a big-endian blob
+with CRC32s; `MODEL_FALCON_STATE_FILE=<blob> MODEL_FALCON_STATE_LOAD=1` embeds it as
+`falcon_state.bin` and restores it at boot instead of prefilling;
+`MODEL_FALCON_STATE_CRC=1` prints the console's own state CRCs after a real prefill.
+Ares TestFS full prompt + RSP + loaded state: 32/32 IDs and CRCs vs the cap-19
+oracle (sha256 45fc7a17...).

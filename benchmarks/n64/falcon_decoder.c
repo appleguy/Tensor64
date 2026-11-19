@@ -3636,6 +3636,22 @@ static uint32_t sd_token_bytes(sd_t *s, uint32_t id, uint8_t *dst, uint32_t cap)
 static bool sd_hwverify_golden_match;
 #endif
 
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+/* Prefill is layer-major (every prompt token per layer, weights streamed once), so progress
+ * is layers done. Caller keeps this outside timed windows. */
+static void sd_render_prefill(const char *label, uint32_t layer, uint32_t prompt_tokens)
+{
+    char line[48];
+    snprintf(line, sizeof line, "%u tok layer %u/%u %.20s", (unsigned)prompt_tokens,
+        (unsigned)layer, (unsigned)SD_LAYERS, label);
+    t64_status_data status = {
+        .phase = "PREFILL", .token = layer, .tokens = SD_LAYERS, .prompt = prompt_tokens,
+        .text = line,
+    };
+    t64_status_update(&status);
+}
+#endif
+
 static void sd_render(const char *label, const char *text, uint32_t tokens,
     uint32_t last_ticks, float logit_margin, bool done)
 {
@@ -4197,6 +4213,209 @@ static bool sd_raw_prompt_before_card(void)
 #error "cadence requires the fixed W8 raw runtime-prompt diagnostic"
 #endif
 
+#ifndef T64_FALCON_STATE_DUMP
+#define T64_FALCON_STATE_DUMP 0
+#endif
+#ifndef T64_FALCON_STATE_LOAD
+#define T64_FALCON_STATE_LOAD 0
+#endif
+#ifndef T64_FALCON_STATE_CRC
+#define T64_FALCON_STATE_CRC 0
+#endif
+#if T64_FALCON_STATE_DUMP || T64_FALCON_STATE_LOAD || T64_FALCON_STATE_CRC
+#if !T64_FALCON_W8
+#error "prefill state snapshot is W8 (FP16 KV) only"
+#endif
+/* Prefill snapshot: big-endian blob = 64 B header, conv, ssm, [ssm_scale], then the filled KV
+ * rows [layer][k|v][pos < P]. CRC32s are over the big-endian bytes, so a little-endian host and
+ * the console agree on them. Header words (be32): "T64P" "ST01", version, P, ctx, ids_fnv,
+ * tok, logit_bits, logits_crc, margin_bits, crc_conv, crc_ssm, crc_scale, crc_kv, payload_bytes, 0. */
+#define SD_STATE_CONV_N ((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u))
+#define SD_STATE_SSM_N ((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N)
+#define SD_STATE_SCALE_N ((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD)
+#define SD_STATE_HDR_WORDS 16u
+
+static uint32_t sd_state_crc32(uint32_t crc, const uint8_t *p, size_t n)
+{
+    static uint32_t table[256];
+    static bool ready;
+    if (!ready) {
+        for (uint32_t i = 0; i < 256u; ++i) {
+            uint32_t c = i;
+            for (uint32_t k = 0; k < 8u; ++k)
+                c = (c >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(c & 1u));
+            table[i] = c;
+        }
+        ready = true;
+    }
+    uint32_t c = ~crc;
+    while (n--) c = (c >> 8) ^ table[(c ^ *p++) & 0xffu];
+    return ~c;
+}
+
+/* CRC of `count` elements of `esz` bytes as big-endian bytes. */
+static uint32_t sd_state_crc_be(uint32_t crc, const void *ptr, size_t esz, size_t count)
+{
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    const uint8_t *b = ptr;
+    for (size_t i = 0; i < count; ++i)
+        for (size_t k = esz; k; --k) crc = sd_state_crc32(crc, b + i * esz + k - 1u, 1u);
+    return crc;
+#else
+    return sd_state_crc32(crc, ptr, esz * count);
+#endif
+}
+
+static uint32_t sd_state_ids_fnv(const uint32_t *ids, uint32_t P)
+{
+    uint32_t h = 2166136261u;
+    for (uint32_t i = 0; i < P; ++i) h = (h ^ ids[i]) * 16777619u;
+    return h;
+}
+
+static void sd_state_crcs(const sd_t *s, uint32_t P, uint32_t out[4])
+{
+    out[0] = sd_state_crc_be(0, s->conv, sizeof(float), SD_STATE_CONV_N);
+    out[1] = sd_state_crc_be(0, s->ssm, sizeof(sd_state_t), SD_STATE_SSM_N);
+#if T64_FALCON_INT16_MAMBA
+    out[2] = sd_state_crc_be(0, s->ssm_scale, sizeof(float), SD_STATE_SCALE_N);
+#else
+    out[2] = 0;
+#endif
+    uint32_t c = 0;
+    for (uint32_t L = 0; L < SD_LAYERS; ++L)
+        for (uint32_t w = 0; w < 2u; ++w)
+            c = sd_state_crc_be(c, (const uint16_t *)s->kv + sd_kv_idx(L, w, 0) * SD_KVW,
+                                sizeof(uint16_t), (size_t)P * SD_KVW);
+    out[3] = c;
+}
+
+static uint32_t sd_state_payload_bytes(uint32_t P)
+{
+    return (uint32_t)(SD_STATE_CONV_N * sizeof(float) + SD_STATE_SSM_N * sizeof(sd_state_t) +
+#if T64_FALCON_INT16_MAMBA
+        SD_STATE_SCALE_N * sizeof(float) +
+#endif
+        (size_t)SD_LAYERS * 2u * P * SD_KVW * sizeof(uint16_t));
+}
+
+static void sd_state_log(const char *src, const sd_t *s, uint32_t P, uint32_t tok, int match)
+{
+    uint32_t c[4];
+    sd_state_crcs(s, P, c);
+    debugf("T64BENCH,STATE_CRC,src=%s,P=%u,tok=%u,logits_crc=%08x,conv=%08x,ssm=%08x,scale=%08x,kv=%08x,match=%d\n",
+        src, (unsigned)P, (unsigned)tok, (unsigned)s->last_logits_crc, (unsigned)c[0], (unsigned)c[1],
+        (unsigned)c[2], (unsigned)c[3], match);
+}
+#endif
+
+#if T64_FALCON_STATE_DUMP && defined(T64_NATIVE_SMOL)
+static void sd_state_put_be(FILE *f, const void *ptr, size_t esz, size_t count)
+{
+    const uint8_t *b = ptr;
+    for (size_t i = 0; i < count; ++i)
+        for (size_t k = esz; k; --k) fputc(b[i * esz + k - 1u], f);
+}
+
+static bool sd_state_dump(const sd_t *s, const uint32_t *ids, uint32_t P, uint32_t tok, float logit)
+{
+    const char *path = getenv("T64_STATE_OUT");
+    if (!path) return true;
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    uint32_t c[4], lb, mb;
+    sd_state_crcs(s, P, c);
+    memcpy(&lb, &logit, 4);
+    memcpy(&mb, &s->last_margin, 4);
+    uint32_t hdr[SD_STATE_HDR_WORDS] = {
+        0x54363450u, 0x53543031u, 1u, P, T64_SMOL_MAX_CTX, sd_state_ids_fnv(ids, P), tok, lb,
+        s->last_logits_crc, mb, c[0], c[1], c[2], c[3], sd_state_payload_bytes(P), 0
+    };
+    sd_state_put_be(f, hdr, 4, SD_STATE_HDR_WORDS);
+    sd_state_put_be(f, s->conv, sizeof(float), SD_STATE_CONV_N);
+    sd_state_put_be(f, s->ssm, sizeof(sd_state_t), SD_STATE_SSM_N);
+#if T64_FALCON_INT16_MAMBA
+    sd_state_put_be(f, s->ssm_scale, sizeof(float), SD_STATE_SCALE_N);
+#endif
+    for (uint32_t L = 0; L < SD_LAYERS; ++L)
+        for (uint32_t w = 0; w < 2u; ++w)
+            sd_state_put_be(f, (const uint16_t *)s->kv + sd_kv_idx(L, w, 0) * SD_KVW,
+                            sizeof(uint16_t), (size_t)P * SD_KVW);
+    bool ok = fclose(f) == 0;
+    sd_state_log("host", s, P, tok, 1);
+    return ok;
+}
+#endif
+
+#if T64_FALCON_STATE_LOAD && !defined(T64_NATIVE_SMOL)
+/* Boot-time restore of a host-computed prefill, so the console decodes from token 1. The blob is a
+ * DragonFS file; ROM reads run at the boot PI timing and the raw-SD fast timing is restored. */
+static void sd_state_pi_wait_idle(void)
+{
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    uint32_t start = TICKS_READ();
+    while ((pi[4] & 3u) && (uint32_t)(TICKS_READ() - start) < (uint32_t)TICKS_PER_SECOND / 2u) {}
+}
+
+static bool sd_state_dfs_read(int h, void *dst, size_t bytes)
+{
+    return dfs_read(dst, 1, (int)bytes, h) == (int)bytes;
+}
+
+static bool sd_state_load(sd_t *s, const uint32_t *ids, uint32_t P, uint32_t *tok, float *logit)
+{
+    static uint32_t hdr[SD_STATE_HDR_WORDS] __attribute__((aligned(16)));
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    if (benchmark_dfs_init() != DFS_ESUCCESS) { sd_log_err("state_dfs_init", 0); return false; }
+    int h = dfs_open("falcon_state.bin");
+    if (h < 0) { sd_log_err("state_open", 0); return false; }
+#if !T64_FALCON_SD_TEST_FS
+    disable_interrupts();
+    sd_state_pi_wait_idle();
+    pi[5] = 0x40u; pi[6] = 0x12u; pi[7] = 7u; pi[8] = 3u;
+    enable_interrupts();
+#endif
+    bool ok = sd_state_dfs_read(h, hdr, sizeof hdr);
+    if (ok && (hdr[0] != 0x54363450u || hdr[1] != 0x53543031u || hdr[2] != 1u || hdr[3] != P ||
+               hdr[4] != T64_SMOL_MAX_CTX || hdr[5] != sd_state_ids_fnv(ids, P) ||
+               hdr[14] != sd_state_payload_bytes(P))) {
+        sd_log_err("state_header", hdr[3]);
+        ok = false;
+    }
+    if (ok) ok = sd_state_dfs_read(h, s->conv, SD_STATE_CONV_N * sizeof(float));
+    if (ok) ok = sd_state_dfs_read(h, s->ssm, SD_STATE_SSM_N * sizeof(sd_state_t));
+#if T64_FALCON_INT16_MAMBA
+    if (ok) ok = sd_state_dfs_read(h, s->ssm_scale, SD_STATE_SCALE_N * sizeof(float));
+#endif
+    for (uint32_t L = 0; ok && L < SD_LAYERS; ++L)
+        for (uint32_t w = 0; ok && w < 2u; ++w)
+            ok = sd_state_dfs_read(h, (uint16_t *)s->kv + sd_kv_idx(L, w, 0) * SD_KVW,
+                                   (size_t)P * SD_KVW * sizeof(uint16_t));
+#if !T64_FALCON_SD_TEST_FS
+    disable_interrupts();
+    sd_state_pi_wait_idle();
+    pi[5] = 5u; pi[6] = 5u; pi[7] = 15u; pi[8] = 1u;
+    sd_state_pi_wait_idle();
+    pi[5] = 5u; pi[6] = 4u; pi[7] = 15u; pi[8] = 0u;
+    enable_interrupts();
+#else
+    (void)pi;
+#endif
+    dfs_close(h);
+    if (!ok) { sd_log_err("state_read", 0); return false; }
+    uint32_t c[4];
+    sd_state_crcs(s, P, c);
+    bool match = c[0] == hdr[10] && c[1] == hdr[11] && c[2] == hdr[12] && c[3] == hdr[13];
+    memcpy(logit, &hdr[7], 4);
+    memcpy(&s->last_margin, &hdr[9], 4);
+    s->last_logits_crc = hdr[8];
+    *tok = hdr[6];
+    sd_state_log("loaded", s, P, *tok, match);
+    if (!match) { sd_log_err("state_crc", 0); return false; }
+    return true;
+}
+#endif
+
 static bool sd_generate(sd_t *s, uint32_t prompt_index)
 {
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
@@ -4300,7 +4519,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     char text[SD_TEXT_BYTES];
     uint32_t text_len = 0;
     text[0] = '\0';
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    sd_render_prefill(label, 0, P);
+#else
     sd_render(label, "(prefill...)", 0, 0, 0.0f, false);
+#endif
 
     memset(s->conv, 0, (size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
     memset(s->ssm, 0, (size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
@@ -4325,6 +4548,12 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
     sd_dev_control_poll(0);
 #endif
+#if T64_FALCON_STATE_LOAD && !defined(T64_NATIVE_SMOL)
+    uint32_t tok = 0;
+    float logit = 0.0f;
+    uint64_t t_head = 0, t_total = 0;
+    if (!sd_state_load(s, ids, P, &tok, &logit)) return false;
+#else
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
 #if T64_FALCON_LAYER_CRC
@@ -4345,6 +4574,13 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         }
 #endif
         if (!sd_run_layer(s, L, P, 0)) { sd_log_err("layer_failed", L); return false; }
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+        {   /* TV progress, excluded from the prefill timing window */
+            uint64_t ui0 = sd_now64();
+            sd_render_prefill(label, L + 1u, P);
+            t0 += sd_now64() - ui0;
+        }
+#endif
     }
     uint32_t tok = 0;
     float logit = 0.0f;
@@ -4374,6 +4610,13 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
 #endif
     uint64_t t_end = sd_now64(), t_head = t_end - th, t_total = t_end - t0;
+#if T64_FALCON_STATE_CRC && !defined(T64_NATIVE_SMOL)
+    sd_state_log("console_prefill", s, P, tok, -1);
+#endif
+#if T64_FALCON_STATE_DUMP && defined(T64_NATIVE_SMOL)
+    if (!sd_state_dump(s, ids, P, tok, logit)) return false;
+#endif
+#endif /* T64_FALCON_STATE_LOAD */
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
     prefill_diag_ticks += sd_persist_checkpoint(
         T64_HW_STAGE_PREFILL, SD_LAYERS, SD_LAYERS, 3u);
