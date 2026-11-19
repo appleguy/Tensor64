@@ -95,3 +95,45 @@ MEASURED-PC, flux 3090, ctx64 study set (100 items, 2700 tokens; PC exact of 30 
 Mean FP32 log-prob of each format's own greedy continuation, versus FP32's -0.5044 nat/token: W16 -0.0064, W8 -0.0051, W6 GPTQ -0.0318, W6 QAT -0.0101, mixed plan F QAT -0.0512, W4 QAT -0.1843. Held-out exact continuations of 100: W16 75, W8 63, W6 QAT 20, W4 QAT 0. Unlike W8, W6 and below produce divergences at reference gaps of 1 nat or more. Full table and paths: lane result t64-falcon-qat (commits 5c3e6f3ed, 25a6fde41, 4f548153a).
 
 QAT cuts W6 KL by a third but leaves it about 8x W8, and no mixed allocation reaches the W16-to-W8 band. W8 g32 stays. The console speed path is SD staging and prefetch (`2026-11-19_falcon_sd_staging_design.md`). Once SD reads hide under the roughly 9.9 s compute window, fewer bytes stop paying until compute shrinks. Resume this only if SD time is exposed again after prefetch.
+
+### Expert quantizations vs a fully resident N64 budget, and N64-native sub-scale formats (b-5fbif.27, 2026-11-19)
+
+MEASURED-PC unless marked SIM-TICK. Owner question: of the expert-made quantizations of this model, which fit in cart SDRAM + RDRAM with good quality, and can we emulate similar precision with N64-friendly formats? Full table, every row tagged: `/Volumes/NVM/Tensor64-Private/results/falcon-n64-quant/expert-quants-20261119/RESULT_TABLE.md`.
+
+**Residency budget (MEASURED, RUN.md + async7 guest log).** Image 58,654,720 B, resident at boot 52,051,968 B, so 6,602,752 B is code/state/scaffolding. If SD streaming is dropped entirely: SDRAM below the 1 MiB USB window 52,117,504 B (0x3800000) + the 7 MiB above it filled once at boot by SD_READ 7,340,032 B + the RDRAM streaming buffers freed 488,448 B = **59,945,984 B = 59.95 MB (57.17 MiB)**. Minus 537,344 B of F32 non-matrix tensors = **59,408,640 B = 5.223 bpw** over 90,996,736 linear parameters (all-parameter bpw including aux 5.239). Any candidate above 59,408,640 linear bytes needs the stream.
+
+**Survey.** `tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF` @ 578d134817c1 ships K-quants Q2_K..Q8_0, i-quants IQ2_M..IQ4_NL (no importance matrix) and TQ1_0/TQ2_0; `mradermacher/...-GGUF` @ fa186ca32c2c has the same static K-quants at the same sizes; `mlx-community/...-4bit` @ 12db8d70c659 has MLX 4/5/6/8-bit (4-bit 51.5 MB, 5-bit 62.9 MB); `onnx-community` q4 is 134 MB. The published `IQ2_M` and `IQ3_XXS` files carry no GGUF magic and are corrupt. No AWQ/GPTQ/EXL2/HQQ of this model exists. Our own imatrix quants (`llama-quantize`, build 12359, imatrix from a generic calibration text outside every eval set) fill the gaps: 8 recipes plus per-tensor-class variants.
+
+llama.cpp KL is `llama-perplexity --kl-divergence-base` against the BF16 GGUF on one pinned 150-chunk c512 text (wikitext-2 test second half), Mac Pro; study KL is `experiments/quant_sweep/falcon_n64.py` at ctx64, 100 held-out items and 30 PC prompts vs FP32, same harness as the W8 anchor. The columns use different references and text, so they are only comparable within themselves.
+
+| candidate | linear bytes | bpw | fits 5.223 | llama KL | study KL | top-1 | PC exact /30 | gen exact /100 |
+|---|---:|---:|:--:|---:|---:|---:|---:|---:|
+| FP32 reference | — | 1.267 (bpb) | — | — | 0 | 1.000 | 30 | 100 |
+| BF16 control (dequant-path check) | 59,132,672 | 5.199 | yes | — | 0.0000 | 0.995 | 30 | 93 |
+| own-r1 (Q5_K ssm_in/attn_q/o, Q6_K ssm_out/k/v, Q4_K rest) | 59,132,672 | 5.199 | yes | 0.769 | 0.1517 | 0.788 | 3 | 0 |
+| own-r3 (Q6_K ssm_out, Q5_K ffn_down, Q6_K k/v) | 56,146,688 | 4.936 | yes | 0.910 | 0.1797 | 0.770 | 2 | 1 |
+| own-Q5KS_im_emb4_ffn4 | 57,461,504 | 5.052 | yes | 0.901 | 0.1764 | 0.776 | 3 | 1 |
+| own-r4 (r1 + Q3_K embd) | 55,700,224 | 4.897 | yes | 1.707 | 0.3356 | 0.704 | 3 | 0 |
+| Q4_K_M (tiiuae) | 57,467,648 | 5.052 | yes | 1.458 | 0.3229 | 0.714 | 1 | 1 |
+| own-Q4KM_im | 57,467,648 | 5.052 | yes | 1.113 | 0.2327 | 0.761 | 2 | 1 |
+| IQ4_XS / IQ4_NL / Q4_K_S / Q4_0 | 54.2–56.4 MB | 4.76–4.96 | yes | 1.47 / 1.62 / 1.50 / 2.21 | 0.329 / 0.334 / 0.346 / 0.555 | 0.73 / 0.73 / 0.71 / 0.63 | 3 / 3 / 1 / 0 | 0 |
+| Q5_K_M (tiiuae) | 66,056,960 | 5.807 | **no** (+6.6 MB) | 0.548 | 0.0883 | 0.843 | 2 | 5 |
+| Q6_K (tiiuae) | 75,183,104 | 6.610 | **no** | 0.193 | 0.0291 | 0.903 | 8 | 6 |
+| Q8_0 (tiiuae) | 97,221,376 | 8.547 | **no** | 0.029 | 0.0025 | 0.971 | 21 | 47 |
+| W8 g32 + W8 row head (anchor) | 95,966,336 | 8.437 | **no** | — | 0.0020 | 0.976 | 19 | 65 |
+
+Bytes are GGUF tensor bytes minus the 537,344 B F32 aux; files are 1.1–1.4 MB larger. The BF16 control reproduces the HF weights (KL 0.0000, 30/30 PC exact), so the dequant path (`llama-quantize --allow-requantize` -> F32 GGUF -> study loader, `token_embd` divided by the embedding multiplier 0.11083984375) is exact for BF16/F16/Q8_0/K-quants; i-quant types use llama.cpp's own dequant, not reimplemented.
+
+**N64-native formats.** K-quant-like superblock: 4/5/6-bit symmetric codes, one fp16 row base and a 6-bit integer sub-scale per group of 32 (`w4s_g32`, `w5s_g32` = nibble plus one high bit-plane, `w6s_g32`) in `rsp_numerics.py`. The RSP unpacks nibbles with LPV/LUV, re-inserts the 5th bit with 16x shift plus OR per lane, multiplies against Q15 activation lanes and accumulates in the 48-bit accumulator; the sub-scale is applied with the row base in the CPU epilogue, so no per-group fp16 vector multiply. Same sets and harness as W8.
+
+| format | weight bytes | bpw | fits | study KL | top-1 | PC exact /30 | gen exact /100 | ms/token SIM-TICK |
+|---|---:|---:|:--:|---:|---:|---:|---:|---:|
+| W8 g32 + W8 row head | 95,966,336 | 8.437 | no | 0.0020 | 0.976 | 19 | 65 | 5,693.43 |
+| W5s g32 uniform incl. tied head | 59,336,576 | 5.217 | yes | 0.1188 | 0.828 | 0 | 2 | 3,811.89 |
+| N2 mix (gate W4s, o/k/v W6s, rest W5s) | 59,336,576 | 5.217 | yes | 0.1290 | 0.814 | 1 | 1 | 3,811.89 |
+| W4s g32 uniform incl. tied head | 47,961,984 | 4.217 | yes | 0.4417 | 0.667 | 2 | 0 | 3,227.62 |
+| W6s g32 uniform | ~70,523,977 | 6.200 | no | not run (W6 g32 GPTQ 0.0247) | — | — | — | 4,740 (W6 anchor) |
+
+The N2 mix is byte-neutral against uniform W5s (gate savings equal the o/k/v additions), so it buys nothing and costs KL. W5s beats the best fitting expert quant (own-r1, KL 0.1517) at the same bytes: the fp16 row-base x 6-bit sub-scale tracks this model's per-row dynamic range better than Q4_K's nested fp16 scales.
+
+**Verdict.** Nothing at or below 5.22 bpw keeps W8 quality: the best fitting expert quant is own-r1 at study KL 0.1517 (llama KL 0.769), 75x the W8 KL, and the only better expert quant, Q5_K_M, needs 6.6 MB more than the cart has. The model is uniformly sensitive, so per-tensor mixing cannot recover the body's loss. Keep **W8 g32 + SD streaming** as the console format. If full residency is required, the next console slice to try is **W5s_g32 uniform incl. the tied head: 59,336,576 B, 5.217 bpw, KL 0.119, SIM-TICK 3.81 s/token** - a fully resident but clearly lower-quality configuration; the W8 anchor stays for quality and the residency win does not pay while SD reads hide under the ~9.9 s compute window.
