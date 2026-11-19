@@ -6,7 +6,7 @@ static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which,
     for (uint32_t i = 0; i < SD_KVW; ++i) dst[i] = falcon_w8_f32_to_f16(x[i]);
 }
 
-static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
     float scores[T64_SMOL_MAX_CTX];
