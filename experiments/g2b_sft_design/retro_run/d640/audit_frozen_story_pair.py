@@ -29,7 +29,12 @@ def measure(path, tokenizer, story):
                 turns = row["turns"]
             x, y = chat(tokenizer, turns)
             rid = str(row.get("source_record_id") or row["id"])
-            docs.append(dict(id=rid, group=rid, x=x, y=y,
+            # The proposed builder prefixes story IDs before the trainer's
+            # group split. Hashing the unprefixed ID changes train membership.
+            if story:
+                rid = "story:" + rid
+            group = row.get("pair_id") or rid
+            docs.append(dict(id=rid, group=group, x=x, y=y,
                              labels=sum(v != IGNORE for v in y), tokens=len(x)))
     train, val = split(docs, 0.05)
     packed, _ = pack_documents(train, {}, 512, 2, "train")
