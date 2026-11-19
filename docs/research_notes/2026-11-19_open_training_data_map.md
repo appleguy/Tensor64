@@ -262,3 +262,100 @@ At **128 sequence positions including BOS/EOS**, Fact-Seeking reaches **85.42%**
 **Adoptions for tensor64-lead:** (1) Preserve the **provisional story top three**, elevate **open Fact-Seeking** for short QA and **licensed libdragon** for N64 grounding; (2) request **none of seven manual NVIDIA gates**, considering only Post-Training-v2 auto after open alternatives are tested; (3) enforce **revision + row/file license + creator notice + transformation manifest** for every distributed corpus; (4) evaluate story, instruction, math and N64 sources separately. **Highest-value follow-ups:** **first**, measure **SimpleStories intact 62-token endings versus ARL/Gutenberg**; **second**, test open Instruction-Chat v1/v2 and the four Apache-created SmolTalk subsets by source; **third**, check random Fact-Seeking row groups and short-answer fidelity. [S45, S48–S55, S63–S68]
 
 Draft review complete: ranking upheld or revised with fit evidence, gate steps and licence-notice text stated, gaps named.
+
+## Pass 2 — per-card verification, 64-token fit, and licence-cleared retro sources (2026-11-19)
+
+Method: every Hugging Face dataset repo in the map was read through the HF API at its current card revision (`/api/datasets/<repo>` → YAML `license`, `gated`, sibling sizes and `sha`) and its raw `README.md` was read for the licence body; gated repos were additionally read through the public dataset page HTML for `gated_prompt` / `gated_fields`. Coverage: 151 `nvidia/*` repos (139 `Nemotron-*` plus 12 other NVIDIA sets such as HelpSteer, Aegis, Daring-Anteater, Llama-Nemotron) and 13 non-NVIDIA comparators = 164 cards, revisions listed below. Small samples only (<50 MB per dataset, one partial HTTP range for one 57 MB JSONL), no full downloads, no account use, no agreement acceptance. Scripts and raw JSON: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-open-data-map/`.
+
+### Gate and licence distribution
+
+- Gates: **142 open, 7 manual, 2 auto** (9 gated total). Pass 1 counted 8; the verified set adds `Nemotron-Post-Training-Dataset-v2` (auto) and names `Nemotron-Pretraining-Code-v2` (`7b1a453`) rather than “Code-v2”.
+- Licence YAML present on 163/164 cards; the only card with no `license:` field is `HuggingFaceTB/smoltalk` (body text only). Among NVIDIA cards: 95 pure `cc-by-4.0`, 13 `other` (named NVIDIA agreements, one per card), 9 `odc-by`, 8 `openmdw-1.1`, 5 `cc-by-nc-4.0`, 5 `cc-by-sa-4.0`, and the rest mixed per-subset lists (5× CC-BY+CC-BY-SA, 4× CC-BY+Apache+MIT, etc.).
+- Non-commercial (`cc-by-nc-4.0`): ClimbMix, ClimbLab, Research-GooseReason-0.7M, Math-HumanReasoning, research-lgt, plus one `cc-by-nc-3.0` card. These are **not** cleared for commercial training without a separate owner decision.
+- `other` resolves to a named agreement, not to “unknown”: NVIDIA Data Agreement for Model Training (gated family, `Nemotron-Pretraining-Dataset-sample` LICENSE.md), NVIDIA Open Model License (Cascade-2-SFT), NVIDIA Evaluation Dataset License (AIQ), NVIDIA Sample Data License (VISafe), nvidia-data-agreement-for-model-training (Indic-CC). Each requires a licence-text read before use; none is a blanket permission.
+
+### Gated repositories (9) — access steps
+
+All nine gate through the same NVIDIA Data Agreement for Model Training prompt, with fields **Company**, **Institutional Email** and the checkbox “I agree to use this dataset for model training purposes ONLY”. The public page says access is restricted until the owner clicks Agree; this research did not request access or accept on the owner's behalf.
+
+| Dataset | Gate | Card rev | Size | Files | License on card |
+|---|---|---|---|---|---|
+| [Nemotron-CC-v2](https://huggingface.co/datasets/nvidia/Nemotron-CC-v2) | manual | `2669787` | 10.3TB | 8,974 | `other` (NVIDIA Data Agreement) |
+| [Nemotron-CC-v2.1](https://huggingface.co/datasets/nvidia/Nemotron-CC-v2.1) | manual | `ba6f2aa` | 4.6TB | 2,484 | `other` |
+| [Nemotron-CC-Code-v1](https://huggingface.co/datasets/nvidia/Nemotron-CC-Code-v1) | manual | `a3f1fc2` | 563.2GB | 170 | CC BY 4.0 + CC BY-SA 4.0 + GFDL + other (per row) |
+| [Nemotron-CC-Math-v1](https://huggingface.co/datasets/nvidia/Nemotron-CC-Math-v1) | auto | `397a250` | 259.9GB | 196 | `other` |
+| [Nemotron-Pretraining-Code-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Code-v1) | manual | `01393d3` | 246.2GB | 1,533 | `other` |
+| [Nemotron-Pretraining-Code-v2](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Code-v2) | manual | `7b1a453` | 907.1GB | 451 | `other` |
+| [Nemotron-Pretraining-Indic-CC-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-CC-v1) | manual | `b91ee38` | 9.5TB | 72,265 | `other` (nvidia-data-agreement) |
+| [Nemotron-Pretraining-SFT-v1](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-SFT-v1) | manual | `3f1a5b8` | 315.6GB | 307 | `other` |
+| [Nemotron-Post-Training-Dataset-v2](https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2) | auto | `5c89e01` | 44.4GB | 204 | CC BY 4.0 |
+
+Corrections to pass 1: `Nemotron-Pretraining-Dataset-sample` is **no longer gated** (`3ad096e`, `other`, 47.5MB, LICENSE.md = “NVIDIA Data Agreement for Model Training”), so its terms still apply but access does not require a click-through. `Nemotron-Pretraining-Code-v3` is open (`9b42fea`, CC BY 4.0, 8.2GB, 67 files). `Nemotron-CC-v2` and `v2.1` are the only multi-TB gates; CC-Code-v1 keeps row-level CC-BY-SA/GFDL mixed licences that survive the agreement.
+
+### Per-card corrections and additions against pass 1
+
+| Item | Pass 1 statement | Verified 2026-11-19 |
+|---|---|---|
+| Nemotron-Pretraining-Dataset-sample | treated as gated | open (`3ad096e`), `other` = NVIDIA Data Agreement text in LICENSE.md |
+| Nemotron-Math-Proofs-v1 | CC-BY implied by family | **CC BY-SA 4.0** (`97229c5`, 29.5GB) — share-alike per card |
+| Nemotron-Math-v2 | CC-BY-4.0 | YAML `cc-by-4.0/cc-by-sa-4.0`; per-sample licence field governs |
+| Nemotron-Science-v1 | unresolved | **CC BY 4.0** (`82e1af4`); RL-Science-v1 and SFT-Science-v2 are **CC BY-SA 4.0** |
+| ClimbMix, ClimbLab, GooseReason-0.7M, Math-HumanReasoning, research-lgt | licence per card, unclear | **CC BY-NC 4.0** (`cc-by-nc-4.0` on all five) |
+| Nemotron-CC-Code-v1 | CC-BY-4.0 family | YAML `cc-by-4.0/cc-by-sa-4.0/gfdl/other`: mixed row licences, not single-licence |
+| Nemotron-Post-Training-Dataset-v2 | open text SFT | **auto gate** (`5c89e01`, CC BY 4.0, 44.4GB) |
+| smoltalk | “Apache-2.0” in body | no YAML `license:`; only 4 new subsets are Apache 2.0 (`5feaf2f`) |
+| smol-smoltalk | Apache-2.0 lineage | `license: apache-2.0` confirmed (`f73fe85`), 460,341 train / 24,229 test rows, 0.97GB download |
+| New since pass 1 | — | MIND `4b506f2` 263.7GB; PrismMath `8a35a06` 7.2GB; Math-Proofs-v2 `7665d7f` 17.1GB; Proofs-v3-RL/SFT `b42e160`/`bdfde42` (131GB); Cascade-2-SFT `9f36020` 593GB (`other`/OpenMDW) and Cascade-2-RL `05bbaf0` 2.9GB (ODC-BY); Terminal-Corpus `67a3e03` 8.2GB and Terminal-Synthetic-Tasks `7e53648` 1.0GB (both CC BY 4.0); IMO-Bench `223023e`, CFBench `7de374a`, litmus `5e41e71`/`c180425`, Identity-Following `44d1f29`, Jailbreak-Robustness `9c0f85b`, Indirect-Prompt-Injection `d738d4f`, SFT-OpenCode-v1 `556d523` 32.7GB, SFT-CUDA-v1, SWE-v3.5, SFT-Instruction-Following-Chat-v2 `1a9454e` 16.0GB (ODC-BY) and v3 `be3b3e0` 20.3GB (mixed) |
+
+Licence flags that matter for Tensor64: CC BY-SA does not block training but attaches share-alike to redistributed adaptations; ODC-BY is attribution-only; OpenMDW-1.1 is a permissive model-materials agreement (copy of the agreement and notices must travel with distributed materials); `other` agreements are contract terms, not OSI licences.
+
+### Exact 64-token fit (D640 tokenizer, 8192-vocab BPE)
+
+Measured with the frozen D640 tokenizer (`/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json`, sha256 `27ac228a…`), `add_special_tokens=False`, on real files; “fit64 seq” counts rows where text ≤ 62 tokens so that BOS+text+EOS fits 64. Text = the row's training text (question+answer for GSM8K, message contents joined for chat sets, `text` for Fact-Seeking).
+
+| Dataset (revision) | Sample | Rows | ≤64 text | ≤64 with BOS/EOS | ≤128 with BOS/EOS | Median | p90 | Max |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| [GSM8K](https://huggingface.co/datasets/openai/gsm8k) `740312a`, `main/train` | 2.3MB parquet, all rows | 7,473 | **0.01%** | 0.01% | 19.9% | 171 | 276 | 513 |
+| [smol-smoltalk](https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk) `f73fe85`, `data/test` | 48.2MB parquet, all rows | 24,229 | **0.65%** | 0.63% | 3.1% | 981 | 1,565 | 37,719 |
+| [Nemotron-RL-Multichallenge-v1](https://huggingface.co/datasets/nvidia/Nemotron-RL-Multichallenge-v1) `4df9901`, `data/vanilla.jsonl` | 31.4MB HTTP range, 605 complete rows | 605 | **0%** | 0% | 0% | 2,389 | 13,015 | 44,354 |
+| [Nemotron-Pretraining-Specialized-v1.2](https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Specialized-v1.2) `807afc1`, Fact-Seeking `part_000000` | row group 0, first 299,490 rows | 299,490 | **21.84%** | 18.56% | 85.4% | 82 | 139 | 1,035 |
+| [libdragon](https://github.com/n64brew/libdragon) `98154da`, `include/` + `examples/` | 1.08MB text, 145 source files | 2,520 paragraph units ≥40 chars | **33.9%** | — | 58.0% | 101 | — | — |
+
+Implications: as released, GSM8K, Multichallenge and smol-smoltalk are **long-context data**, not 64-token data — they must be split into atomic question→answer or single-turn units (GSM8K's 19.9% at 128 shows the split boundary). Fact-Seeking is the only large-scale candidate where a fifth of rows already fit, and 85% fit a 128-token context, which makes it the strongest short-form factual supply if deduplicated and truncated at the right boundary. libdragon's doxygen-documented headers are the only retro source measured directly; one third of its paragraph units fit 64 tokens without rewriting, and the whole include+examples text is 459,219 D640 tokens — a small, clean, on-domain corpus rather than a bulk source.
+
+### N64 / retro sources with file-level licence evidence
+
+| Source | Revision | Licence evidence | Text scale | Use |
+|---|---|---|---|---|
+| [libdragon](https://github.com/n64brew/libdragon) | `98154da` (2026-10-05) | `LICENSE.md`: “free and unencumbered software released into the public domain” (Unlicense); per-file exceptions: `src/audio/opus/*` carry their own BSD-style notices (50 files), `src/fatfs/` has `License.md`, `tools/` bundles freetype, libsamplerate, shrinkler, rect_pack with their own licences | 145 text files, 1.08MB, **459,219 D640 tokens**; `include/` 65 documented headers (751KB), `examples/` 36 source files (159KB) | **Cleared** SDK prose/API docs and examples; exclude `src/audio/opus`, `src/fatfs`, `tools/` unless per-file licence reviewed |
+| [tiny3d](https://github.com/HailToDodongo/tiny3d) | HEAD (pushed 2026-11-13) | MIT (`LICENSE`: “Permission is hereby granted, free of charge…”) | small engine + docs | **Cleared** |
+| [pyrite64](https://github.com/HailToDodongo/pyrite64) | HEAD (pushed 2026-11-13) | MIT (`LICENSE`); assets under `data/MATERIAL_LICENSE.txt` separately | editor/engine docs | **Cleared** code/docs, not `data/` assets |
+| [nemu64-test](https://github.com/thelemmy/nemu64-test) | `HEAD` (2026-09-08) | MIT; successor of deprecated `lemmy-64/n64-systemtest` (MIT) | test ROM + test sources | **Cleared** |
+| [ares](https://github.com/ares-emulator/ares) | HEAD (2026-11-18) | permissive ISC-style text in `LICENSE` (“Permission to use, copy, modify, and/or distribute… with or without fee”); GitHub reports NOASSERTION because of bundled third-party notices | large emulator source, mostly C++ | **Cleared with per-file check**; third-party components keep own notices |
+| [n64brew.dev wiki](https://n64brew.dev/wiki/Nintendo_64) | live wiki | footer: “Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0) unless otherwise noted” | hardware/programming reference pages | **Attribution + share-alike**; good on-domain technical prose, but share-alike and “unless otherwise noted” need a page-level check |
+| [Pan Docs](https://github.com/gbdev/pandocs) | HEAD (2026-11-18) | CC0-1.0 repo licence; README: “Pan Docs is released into the public domain” | Game Boy technical reference (retro-adjacent) | **Cleared**, already in the local CC0 retro corpus |
+| [ArcadeRTFM machines.json](https://arcadertfm.com/machines.json) | live | site footer “CC0, no rights reserved”; compiled machine database only, linked manuals excluded | arcade hardware facts | **Cleared**, already in the local CC0 retro corpus |
+
+Still excluded: Nintendo manuals, game dialogue, ROM data, fan wikis without a stated licence, and decompilation repos whose code/assets carry GPL or extracted-asset status. Accessibility is not a training licence; `command-tab/awesome-n64-development` has no licence and is a link list, not text.
+
+### Revised shortlist (fit-aware)
+
+1. **Nemotron-Pretraining-Specialized-v1.2 / Fact-Seeking** — CC BY 4.0, 53.6GB repo, 21.8% of sampled rows ≤64 tokens and 85% ≤128; best large short-form factual supply. Deduplicate, cap answer length, keep the row `license` field.
+2. **libdragon `include/` + `examples/`** — Unlicense, 459K D640 tokens, 33.9% paragraph fit; the highest-quality on-domain N64 technical text that is actually licence-cleared. New entrant to the top 3 on evidence, not on size.
+3. **ARL CC0 anthology** — CC0, human short works (unchanged; local manifests hold per-item rights notes).
+4. **SimpleStories** — MIT, 2.1GB, short story coherence; still unmeasured for fit, but sentence-level stories are the right shape for 64 tokens.
+5. **Project Gutenberg short works** — edition-level public domain, human full plots; curate short works only.
+6. **GSM8K** — MIT, 7,473 rows, but 0.01% fit as-is and 19.9% at 128; use question + final answer or single-step splits, not full traces.
+7. **smol-smoltalk** — Apache-2.0, 24,229 test rows but median 981 tokens (0.65% ≤64); source of short single-turn rows only after length filtering.
+8. **Nemotron-RL-Multichallenge-v1** — CC BY 4.0, 605 sampled rows all >128 tokens; distillation/clipping target, not direct SFT.
+9. **Nemotron-Instruction-Following-Chat-v1 (`83dcd3a`)** — YAML CC BY 4.0, body ODC-BY for chat / CC BY 4.0 structured outputs, 7.1GB, 4 files; fit unmeasured and multi-turn, so treat as a source for short turns.
+10. **SmolTalk new Apache subsets** — no YAML licence; four new subsets Apache 2.0, inherited rows per source; only row-level-verified short examples.
+
+Moved down/out on evidence: TinyStories/TinyStoriesV2 (synthetic template style; not sole source), ClimbMix/ClimbLab/GooseReason/Math-HumanReasoning/research-lgt (CC BY-NC), Nemotron-CC family and Pretraining-Code (gated, TB scale, long docs), OpenHermes (provenance tangle). Watch list: Nemotron-PrismMath (7.2GB CC BY 4.0), Nemotron-Terminal-Corpus (8.2GB CC BY 4.0), Math-Proofs-v2 (17.1GB CC BY 4.0), Pretraining-Code-v3 (8.2GB, open).
+
+### Gaps left after pass 2
+
+- Fit is measured on samples, not full corpora; SimpleStories, Instruction-Following-Chat-v1 and smoltalk subsets still have no measured ≤64 share.
+- Token counts use D640 only; no cross-tokenizer (e.g. Llama/GPT-2) comparison was run.
+- Gated NVIDIA licence bodies were read only for the shared Data Agreement pointer; the per-dataset `other` text for VISafe, AIQ, Cascade-2-SFT and Indic-CC needs a direct read before ingestion.
+- Retro remains a set of small permissively licensed code/doc corpora; no large human N64 prose source with a clear licence was found.
