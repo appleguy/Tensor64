@@ -997,7 +997,6 @@ static void run_single_candidate(void)
 int main(void)
 {
     t64_crash_recovery_install();
-    t64_status_init("rdram_ras_probe", T64_BUILD_SHA);
     bool usb = false;
 #if T64_RAS_READ_ONLY
     usb = debug_init_usblog();
@@ -1014,6 +1013,10 @@ int main(void)
 #endif
     sc64aux_init(NULL);
     VI_CONTROL_REG = 0; /* blank any scanout left from the menu before timing anything */
+    /* Island checks and the heap cap run first, so the status screen's font and
+     * framebuffer mallocs stay inside the capped chip-0 heap (below 0x80000) and
+     * its display_init re-enables the VI after the menu blank. */
+    t64_status_init("rdram_ras_probe", T64_BUILD_SHA);
     wait_ms(3000);
     crc_init();
 
