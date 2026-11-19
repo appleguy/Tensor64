@@ -400,8 +400,16 @@ def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int
 
 
 class MixtureSampler:
-    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None, data_format: str = "raw"):
+    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None, data_format: str = "raw",
+                 doc_start_frac: float = 0.0, doc_start_id: int = 0):
         self.seq_len = seq_len
+        if not 0.0 <= doc_start_frac <= 1.0:
+            raise ValueError("doc_start_frac must be in [0, 1]")
+        # Share of windows that begin at a document start (token doc_start_id, the BOS), so the model
+        # sees whole documents from their opening instead of only random mid-document cuts.
+        self.doc_start_frac = doc_start_frac
+        self.doc_start_id = doc_start_id
+        self.doc_starts: Dict[str, Any] = {}
         self.data_format = data_format
         if vocab_size is not None and not 1 <= vocab_size <= 65536:
             raise ValueError("invalid tokenizer vocabulary bound")
@@ -452,6 +460,24 @@ class MixtureSampler:
             starts = np.nonzero(np.asarray(p) == eos_id)[0] + 1
             self.persona_starts = starts[starts < len(p) - seq_len - 1]
         self.names = list(self.train)
+        if self.doc_start_frac > 0:
+            if data_format != "raw":
+                raise ValueError("--doc-start-frac needs raw uint16 .bin slots")
+            L = seq_len + 1 + LEFT
+            for name in self.names:
+                if name == "persona":
+                    continue
+                mm = self.train[name]
+                starts = []
+                step = 1 << 26
+                for a in range(0, len(mm), step):
+                    starts.append(np.flatnonzero(np.asarray(mm[a:a + step]) == doc_start_id) + a)
+                st = np.concatenate(starts).astype(np.int64) - LEFT
+                st = st[(st >= 0) & (st < len(mm) - L)]
+                if not len(st):
+                    raise ValueError(f"{name}: no document-start token {doc_start_id} found for --doc-start-frac")
+                self.doc_starts[name] = st
+                print(f"[*] doc-start sampling: {name} {len(st)} document starts, frac {doc_start_frac}", flush=True)
         w = np.array([mix[n] for n in self.names], dtype=np.float64)
         self.probs = w / w.sum()
 
@@ -481,7 +507,9 @@ class MixtureSampler:
                         raise RuntimeError("persona corpus has no sample starts for this DDP rank")
                     o = int(self.rng.choice(offsets))
             else:
-                if world_size == 1:
+                if name in self.doc_starts and world_size == 1 and self.rng.random() < self.doc_start_frac:
+                    o = int(self.rng.choice(self.doc_starts[name]))
+                elif world_size == 1:
                     o = int(self.rng.integers(0, len(mm) - L))
                 else:
                     n_starts = len(mm) - L
@@ -1006,6 +1034,9 @@ def main() -> None:
     ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32",
                     help="QAT dequantization scales: legacy FP32 or deployed Q15/FP16 storage")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
+    ap.add_argument("--doc-start-frac", type=float, default=0.0,
+                    help="raw-bin path: share of windows that start at a document-start token (default 0 = random offsets)")
+    ap.add_argument("--doc-start-id", type=int, default=0, help="document-start token id for --doc-start-frac (default 0 = <|t64_bos|>)")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
     ap.add_argument("--extra-corpus-root", type=Path, action="append", default=None,
                     help="Additional compiled v2 root(s) whose families (e.g. simplewiki, facts) can be used in --mix; "
@@ -1718,7 +1749,9 @@ def main() -> None:
         sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
                                  tokenizer.eos_token_id, args.seed,
                                  vocab_size=len(tokenizer),
-                                 data_format=args.data_format)
+                                 data_format=args.data_format,
+                                 doc_start_frac=args.doc_start_frac,
+                                 doc_start_id=args.doc_start_id)
     if args.no_persona_eval:
         eval_items, seen = None, set()
     else:
