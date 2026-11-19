@@ -9,12 +9,16 @@ from experiments.g2b_sft_design.retro_run.d640.audit_story_instruction_supply im
 from experiments.g2b_sft_design.retro_run.d640.rematch_short_story import (
     control_records, rows, select, story_records,
 )
-from experiments.g2b_sft_design.sft_open import batches, load_documents, pack_documents, split
+from experiments.g2b_sft_design.sft_open import batches, load_document_rows, load_documents, pack_documents, split
 from experiments.g2b_sft_design.templates import load_tokenizer
 
 
 def measure(path, tokenizer, batch, steps, seed):
     documents = load_documents(path, tokenizer, 512, objective='instruction')
+    return measure_documents(documents, batch, steps, seed)
+
+
+def measure_documents(documents, batch, steps, seed):
     train, val = split(documents, .05)
     packed, _ = pack_documents(train, {}, 512, 2, 'train')
     stream = batches(packed, batch, random.Random(seed))
@@ -32,6 +36,44 @@ def measure(path, tokenizer, batch, steps, seed):
         'consumed_labels': sum(w['labels'] for group in consumed for w in group),
         'buckets': dict(sorted(Counter(d['labels'] // 64 * 64 for d in train).items())),
     }
+
+
+def build_memory_pair(frozen_story, frozen_control, incumbent, tok, batch=4, seed=1997):
+    """Reconstruct both arms and gate the exact documents the trainer consumes."""
+    if seed != 1997:
+        raise ValueError('matched pair seed must be 1997')
+    stories = story_records(rows(frozen_story), tok)
+    controls = select(stories, control_records(rows(frozen_control), rows(incumbent)), tok)
+    if not all(r['turns'][0][1].startswith(INSTRUCTION) for r in stories):
+        raise ValueError('story instruction missing')
+    pair = {'story': stories, 'control': controls}
+    documents = {arm: load_document_rows(records, tok, objective='instruction')
+                 for arm, records in pair.items()}
+    available = {}
+    for arm, docs in documents.items():
+        train, _ = split(docs, .05)
+        packed, _ = pack_documents(train, {}, 512, 2, 'train')
+        available[arm] = len(packed) // batch
+    if not min(available.values()):
+        raise ValueError('not enough windows for training')
+    step_delta = abs(available['story'] - available['control']) / available['story']
+    if step_delta > .01:
+        raise ValueError('available update mismatch exceeds 1%')
+    steps = min(available.values())
+    story = measure_documents(documents['story'], batch, steps, seed)
+    control = measure_documents(documents['control'], batch, steps, seed)
+    full_delta = abs(story['train_labels'] - control['train_labels']) / story['train_labels']
+    used_delta = abs(story['consumed_labels'] - control['consumed_labels']) / story['consumed_labels']
+    if max(full_delta, used_delta) > .01:
+        raise ValueError(f'post-pack label gate failed: full={full_delta} consumed={used_delta}')
+    buckets = sorted(set(story['buckets']) | set(control['buckets']))
+    report = {'story': story, 'control': control, 'batch': batch, 'seed': seed,
+              'story_steps': steps, 'control_steps': steps, 'step_confound': False,
+              'available_update_delta_fraction': step_delta, 'label_delta_fraction': full_delta,
+              'consumed_label_delta_fraction': used_delta,
+              'bucket_delta': {b: control['buckets'].get(b, 0) - story['buckets'].get(b, 0)
+                               for b in buckets}}
+    return pair, report
 
 
 def audit(story_path, control_path, frozen_story, frozen_control, incumbent, tokenizer,
@@ -77,14 +119,26 @@ def audit(story_path, control_path, frozen_story, frozen_control, incumbent, tok
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    for name in ('story', 'control', 'frozen-story', 'frozen-control', 'incumbent', 'tokenizer'):
+    for name in ('frozen-story', 'frozen-control', 'incumbent', 'tokenizer'):
         ap.add_argument('--' + name, type=Path, required=True)
+    for name in ('story', 'control'):
+        ap.add_argument('--' + name, type=Path)
+    ap.add_argument('--in-memory', action='store_true')
     ap.add_argument('--batch', type=int, default=4)
     ap.add_argument('--seed', type=int, default=1997)
     ap.add_argument('--allow-step-confound', action='store_true')
     a = ap.parse_args()
-    print(json.dumps(audit(a.story, a.control, a.frozen_story, a.frozen_control, a.incumbent,
-                           a.tokenizer, a.batch, a.seed, a.allow_step_confound), sort_keys=True))
+    if a.in_memory:
+        if a.story or a.control or a.allow_step_confound:
+            ap.error('in-memory audit takes only frozen inputs and does not allow a step confound')
+        _, report = build_memory_pair(a.frozen_story, a.frozen_control, a.incumbent,
+                                      load_tokenizer(a.tokenizer), a.batch, a.seed)
+    else:
+        if not a.story or not a.control:
+            ap.error('disk audit requires --story and --control')
+        report = audit(a.story, a.control, a.frozen_story, a.frozen_control, a.incumbent,
+                       a.tokenizer, a.batch, a.seed, a.allow_step_confound)
+    print(json.dumps(report, sort_keys=True))
 
 
 if __name__ == '__main__':

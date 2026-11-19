@@ -40,3 +40,22 @@ def test_audit_counts_the_actual_shuffled_consumed_windows(tmp_path):
     assert report['consumed_labels'] == sum(w['labels'] for batch in actual for w in batch)
     with pytest.raises(ValueError, match='exceed'):
         audit.measure(path, tok, batch=2, steps=1000, seed=1997)
+
+
+def test_memory_pair_gates_and_uses_trainer_loader(tmp_path, monkeypatch):
+    tok = load_tokenizer(toy_tokenizer(tmp_path / 'tok.json'))
+    records = [{'record_id': str(i), 'turns': [['user', audit.INSTRUCTION + 'toy question'],
+                ['assistant', 'toy answer word ' * 120]]} for i in range(100)]
+    monkeypatch.setattr(audit, 'rows', lambda path: records)
+    monkeypatch.setattr(audit, 'story_records', lambda rows, tok: rows)
+    monkeypatch.setattr(audit, 'control_records', lambda rows, original: rows)
+    monkeypatch.setattr(audit, 'select', lambda stories, controls, tok: controls)
+    pair, report = audit.build_memory_pair(None, None, None, tok, batch=2)
+    assert pair['story'] == pair['control'] == records
+    assert report['story_steps'] == report['control_steps'] > 0
+    assert report['label_delta_fraction'] == report['consumed_label_delta_fraction'] == 0
+    with pytest.raises(ValueError, match='seed'):
+        audit.build_memory_pair(None, None, None, tok, batch=2, seed=2)
+    monkeypatch.setattr(audit, 'select', lambda stories, controls, tok: controls[:10])
+    with pytest.raises(ValueError, match='update mismatch'):
+        audit.build_memory_pair(None, None, None, tok, batch=2)

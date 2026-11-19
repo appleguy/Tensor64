@@ -97,15 +97,19 @@ def load_raw_story_documents(path, tok):
 
 def load_documents(path, tok, seq=SEQ, max_tokens=None, *, objective=None):
     rows = [json.loads(l) for l in Path(path).read_text(encoding='utf8').splitlines() if l.strip()]
+    return load_document_rows(rows, tok, max_tokens=max_tokens, objective=objective, source=str(path))
+
+
+def load_document_rows(rows, tok, max_tokens=None, *, objective=None, source='<memory>'):
     accepted = [r for r in rows if r.get('accepted_for_training') is not False]
     if objective is not None:
         if not accepted:
-            raise ValueError(f'{Path(path).name}: zero accepted records for {objective}')
+            raise ValueError(f'{source}: zero accepted records for {objective}')
         for r in accepted:
             try:
                 check_record_objective(r['turns'], objective)
             except ValueError as exc:
-                raise ValueError(f"{Path(path).name}: record {r['record_id']}: {exc}") from None
+                raise ValueError(f"{source}: record {r['record_id']}: {exc}") from None
     out = []
     for r in accepted:
         x, y = chat(tok, [(role, text) for role, text in r['turns']], max_tokens=max_tokens)
@@ -246,6 +250,11 @@ def _train():
     ap.add_argument('--threads', type=int, default=0, help='CPU thread count (D640 defaults to 8)')
     ap.add_argument('--tokenizer', type=Path, required=True)
     ap.add_argument('--records', type=Path, required=True)
+    ap.add_argument('--matched-story', type=Path)
+    ap.add_argument('--matched-control', type=Path)
+    ap.add_argument('--matched-incumbent', type=Path)
+    ap.add_argument('--matched-arm', choices=('story', 'control'))
+    ap.add_argument('--matched-code-commit')
     ap.add_argument('--record-objective', choices=('instruction', 'continuation', 'raw-story'),
                     help='defaults to instruction for D640; explicit continuation admits only empty-user pairs')
     ap.add_argument('--story-validation', type=Path, help='explicit complete holdout for raw-story only')
@@ -290,6 +299,16 @@ def _train():
         ap.error('--story-validation is exclusive to raw-story')
     if a.eval_batch < 1:
         ap.error('--eval-batch must be positive')
+    matched = (a.matched_story, a.matched_control, a.matched_incumbent, a.matched_arm, a.matched_code_commit)
+    if any(matched) and not all(matched):
+        ap.error('all matched pair arguments are required')
+    if all(matched) and (not a.d640 or a.record_objective != 'instruction' or
+                         a.holdout_frac != .05 or a.seed != 1997 or a.extra_records or
+                         a.kd_cache or a.execution_record or a.epochs != 1):
+        ap.error('matched pair requires D640 instruction, holdout .05, seed 1997, one epoch and no extra inputs')
+    if all(matched) and (len(a.matched_code_commit) != 40 or
+                         any(c not in '0123456789abcdef' for c in a.matched_code_commit)):
+        ap.error('matched-code-commit must be a full lowercase git commit SHA')
     if a.sequence_pack and a.seq_len < 2:
         ap.error('--seq-len must be at least 2')
     global _REC
@@ -330,7 +349,23 @@ def _train():
             raise ValueError('raw story split overlap')
         source_records = len(train)
     else:
-        windows = load(a.records)
+        if all(matched):
+            from experiments.g2b_sft_design.retro_run.d640.audit_frozen_story_pair import build_memory_pair
+            pair, pair_audit = build_memory_pair(a.matched_story, a.matched_control,
+                                                  a.matched_incumbent, tok, a.batch, a.seed)
+            if a.records.resolve() != getattr(a, 'matched_' + a.matched_arm).resolve():
+                raise ValueError('records path must match selected frozen arm')
+            if a.max_updates is None or a.max_updates > pair_audit['story_steps']:
+                raise ValueError('matched run update budget exceeds common audited budget')
+            a.out.mkdir(parents=True, exist_ok=True)
+            manifest = {'audit': pair_audit, 'arm': a.matched_arm, 'code_commit': a.matched_code_commit,
+                        'selected_record_ids': {k: [r['record_id'] for r in v] for k, v in pair.items()}}
+            with (a.out / 'matched_manifest.json').open('x', encoding='utf8') as stream:
+                json.dump(manifest, stream, indent=2, sort_keys=True)
+                stream.write('\n')
+            windows = load_document_rows(pair[a.matched_arm], tok, objective='instruction')
+        else:
+            windows = load(a.records)
         source_records = len(windows)
         train, val = split(windows, a.holdout_frac)
     n_main = len(train)

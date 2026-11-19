@@ -1,6 +1,6 @@
 """Queue-only compiled 3090 dry-run of the two admitted, audited D640 arms.
 
-Run only after new-arm SHA receipts and the bead comment are available. This
+Run only after frozen-arm SHA receipts and the bead comment are available. This
 profiles but does not submit either full training arm.
 """
 import argparse
@@ -12,8 +12,9 @@ import sys
 import time
 from pathlib import Path
 
-from experiments.g2b_sft_design.retro_run.d640.audit_frozen_story_pair import audit
+from experiments.g2b_sft_design.retro_run.d640.audit_frozen_story_pair import build_memory_pair
 from experiments.g2b_sft_design.sft_open import trusted_base_identity
+from experiments.g2b_sft_design.templates import load_tokenizer
 
 ROOT = Path('/srv/wNVM/AI_Agent_Runtime/t64-d640-matched-story-pair-20261118')
 QUEUE = Path('/srv/wNVM/AI_Agent_Runtime/t64-gpu2-queue')
@@ -58,9 +59,12 @@ def queue_guard():
         raise RuntimeError('3090 already in use: ' + active)
 
 
-def trainer_command(config, records, output, micro):
+def trainer_command(config, records, output, micro, arm=None, code_commit=None):
     args = dict(config['shared_args'])
     args.update(records=str(records), out=str(output), max_updates=5, micro=micro)
+    if arm is not None:
+        args.update(matched_story=config['records']['story'], matched_control=config['records']['control'],
+                    matched_incumbent=str(INCUMBENT), matched_arm=arm, matched_code_commit=code_commit)
     cmd = [sys.executable, '-m', config['trainer']]
     for key, value in args.items():
         flag = '--' + key.replace('_', '-')
@@ -79,7 +83,10 @@ def main():
     parser.add_argument('--bead-comments', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--micro', type=int, default=1, choices=(1, 2, 4))
+    parser.add_argument('--code-commit', required=True)
     args = parser.parse_args()
+    if not re.fullmatch('[0-9a-f]{40}', args.code_commit):
+        parser.error('code commit must be a full lowercase SHA')
     queue_guard()
     config = json.loads(args.config.read_text(encoding='utf8'))
     if config['shared_args']['batch'] != 4:
@@ -87,13 +94,13 @@ def main():
     records = {key: Path(value) for key, value in config['records'].items()}
     receipts = {'story': args.story_receipt, 'control': args.control_receipt}
     shas = admitted_pair(records, receipts, args.bead_comments)
-    report = audit(records['story'], records['control'], FREEZE / 'story-arm-v2.jsonl',
-                   FREEZE / 'control-arm-v2.jsonl', INCUMBENT,
-                   Path(config['shared_args']['tokenizer']), 4, 1997)
+    _, report = build_memory_pair(records['story'], records['control'], INCUMBENT,
+                                  load_tokenizer(Path(config['shared_args']['tokenizer'])), 4, 1997)
     if report['story_steps'] != report['control_steps'] or report['story_steps'] != 511:
         raise ValueError('unexpected paired update count')
     args.out.mkdir(parents=True, exist_ok=False)
-    (args.out / 'admission.json').write_text(json.dumps({'sha256': shas, 'audit': report, 'micro': args.micro},
+    (args.out / 'admission.json').write_text(json.dumps({'sha256': shas, 'audit': report, 'micro': args.micro,
+                                                        'code_commit': args.code_commit},
                                                         indent=2, sort_keys=True) + '\n', encoding='utf8')
     for arm in ('story', 'control'):
         admitted_pair(records, receipts, args.bead_comments)
@@ -104,7 +111,7 @@ def main():
                                         '--query-gpu=timestamp,utilization.gpu,memory.used',
                                         '--format=csv,noheader,nounits', '-l', '1'], stdout=gpu_log)
             try:
-                subprocess.run(trainer_command(config, records[arm], args.out / arm, args.micro),
+                subprocess.run(trainer_command(config, records[arm], args.out / arm, args.micro, arm, args.code_commit),
                                stdout=log, stderr=subprocess.STDOUT, check=True)
             finally:
                 monitor.terminate()

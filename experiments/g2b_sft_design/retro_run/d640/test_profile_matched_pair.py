@@ -38,6 +38,10 @@ def test_dry_run_command_preserves_shared_recipe(tmp_path):
     assert command[command.index('--micro') + 1] == '2'
     assert command[command.index('--eval-batch') + 1] == '1'
     assert '--compile' in command and '--profile' in command
+    command = profile.trainer_command(config, Path(config['records']['story']), tmp_path / 'out', 2, 'story', 'a' * 40)
+    assert command[command.index('--matched-arm') + 1] == 'story'
+    assert command[command.index('--matched-code-commit') + 1] == 'a' * 40
+    assert command[command.index('--matched-story') + 1] == config['records']['story']
 
 
 def test_training_requires_complete_matching_profile(tmp_path):
@@ -47,15 +51,18 @@ def test_training_requires_complete_matching_profile(tmp_path):
 
     sha = {'story': '1' * 64, 'control': '2' * 64}
     audit = {'batch': 4, 'story_steps': 511, 'control_steps': 511}
-    (tmp_path / 'admission.json').write_text(json.dumps({'sha256': sha, 'micro': 2, 'audit': audit}))
+    commit = 'a' * 40
+    (tmp_path / 'admission.json').write_text(json.dumps({'sha256': sha, 'micro': 2, 'audit': audit, 'code_commit': commit}))
     for arm in ('story', 'control'):
         (tmp_path / arm).mkdir()
         for path in (tmp_path / arm / 'final.pt', tmp_path / arm / 'profile_top.txt',
                      tmp_path / (arm + '.gpu.csv'), tmp_path / (arm + '.log')):
             path.write_text('ok')
-    assert validate_profile(tmp_path, sha, 2) == audit
+    assert validate_profile(tmp_path, sha, 2, commit) == audit
     with pytest.raises(ValueError, match='microbatch mismatch'):
-        validate_profile(tmp_path, sha, 1)
+        validate_profile(tmp_path, sha, 1, commit)
+    with pytest.raises(ValueError, match='microbatch mismatch'):
+        validate_profile(tmp_path, sha, 2, 'b' * 40)
     (tmp_path / 'control' / 'profile_top.txt').write_text('')
     with pytest.raises(ValueError, match='missing completed profile'):
-        validate_profile(tmp_path, sha, 2)
+        validate_profile(tmp_path, sha, 2, commit)

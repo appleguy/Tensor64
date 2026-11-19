@@ -22,8 +22,8 @@
     "profile": true
   },
   "records": {
-    "story": "/srv/wNVM/datasets/tensor64/d640-story-supply/frozen-v2/story-arm-v2-short.jsonl",
-    "control": "/srv/wNVM/datasets/tensor64/d640-story-supply/frozen-v2/control-arm-v2r.jsonl"
+    "story": "/srv/wNVM/datasets/tensor64/d640-story-supply/frozen-v2/story-arm-v2.jsonl",
+    "control": "/srv/wNVM/datasets/tensor64/d640-story-supply/frozen-v2/control-arm-v2.jsonl"
   },
-  "gate": "Do not launch until managed SHA receipts for both records are recorded on t-train.48; re-audit the chosen batch and set max_updates to its common count."
+  "gate": "Use frozen-v2 prior SHA receipts and matching prior stat, re-split and select in memory; require trainer-exact label and update gates."
 }
