@@ -360,16 +360,19 @@ falcon_w8_runtime_prompt_raw falcon_w8_runtime_prompt_cadence:
 # Separate offline build for the matched full-prompt raw-SD profile. This
 # target does not stage a bank or admit a physical run. The fixed extents
 # match falcon_w8/bank-manifest.json and the independent SD verifier.
-FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,falcon_w8_full_sd)
-.PHONY: falcon_w8_raw_full falcon_w8_raw_gather
-falcon_w8_raw_full falcon_w8_raw_gather:
+# falcon_w8_raw_cap1: same raw-SD profile with the prompt cut to its first token
+# (Ares cap-1 parity), so the first generated token follows one prefill step.
+FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,$(if $(filter falcon_w8_raw_cap1,$@),falcon_w8_cap1_sd,falcon_w8_full_sd))
+FALCON_W8_SD_CAP = $(if $(filter falcon_w8_raw_cap1,$@),1,19)
+.PHONY: falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1
+falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1:
 	$(MAKE) BUILD_DIR=build_$(FALCON_W8_SD_OUTPUT) ROM_TARGET=$(FALCON_W8_SD_OUTPUT) \
 		MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
 		MODEL_FALCON_SD_TEST_FS=0 MODEL_FALCON_SD_BASE_LBA=$(FALCON_W8_LBA) \
 		MODEL_FALCON_SD_PACK_BYTES=103345920 MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" \
 		$(if $(filter falcon_w8_raw_gather,$@),FALCON_EXTRA=-DT64_FALCON_W8_EMBED_GATHER=1) \
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
-		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=19 $(FALCON_W8_SD_OUTPUT).z64
+		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_SD_CAP) $(FALCON_W8_SD_OUTPUT).z64
 
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
 LDFLAGS += --wrap=debug_assert_func_f

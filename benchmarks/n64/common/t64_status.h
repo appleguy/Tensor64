@@ -17,6 +17,7 @@ typedef struct {
     unsigned measured_tokens;
     uint64_t pi_bytes;
     const char *verification;
+    const char *text; /* optional: tail of generated text, replaces the metrics row */
 } t64_status_data;
 
 /* Public API (source-compatible) */

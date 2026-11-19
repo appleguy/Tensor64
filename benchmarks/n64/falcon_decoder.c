@@ -3559,12 +3559,19 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
 {
 #ifndef T64_NATIVE_SMOL
 #if T64_FALCON_SD_BANK
+    char tail[48];
+    size_t tlen = strlen(text), tstart = tlen > sizeof(tail) - 1u ? tlen - (sizeof(tail) - 1u) : 0u;
+    for (size_t i = tstart; i <= tlen; ++i) {
+        char c = text[i];
+        tail[i - tstart] = c == '\n' ? ' ' : c;
+    }
     t64_status_data status = {
         .phase = done ? "DONE" : (tokens ? "DECODE" : "PREFILL"),
         .token = tokens, .tokens = T64_SMOL_MAX_NEW, .last_ticks = last_ticks,
+        .text = tokens ? tail : NULL,
     };
     t64_status_update(&status);
-    (void)label; (void)text; (void)logit_margin;
+    (void)label; (void)logit_margin;
 #else
 #if T64_MODEL_HARDWARE_TELEMETRY
     uint32_t render_start = TICKS_READ();
@@ -4301,6 +4308,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     sd_persist_checkpoint(T64_HW_STAGE_PREFILL, P, P, tok);
 #endif
 
+    /* Per-token TOK line state: the timed window of the step that produced the token. */
+    uint64_t tok_cum = t_total, tok_dt = t_total, tok_fwd = t_total - t_head, tok_head = t_head;
+    sd_prof_t tok_a = p0, tok_b = s->prof;
     uint32_t pos = P, generated = 0;
     uint32_t output_token_count = 0;
     uint32_t output_token_hash = 2166136261u;
@@ -4320,6 +4330,20 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
          * This is TestFS diagnostics only; its timings are not physical. */
         sd_log_flush();
 #endif
+#endif
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+        /* One live USB line per token, after it is produced and outside every timed window. */
+        debugf("T64BENCH,TOK,i=%" PRIu32 ",id=%" PRIu32 ",crc=%08" PRIx32
+            ",ticks=%llu,dt=%llu,fwd=%llu,head=%llu,sd_ticks=%llu,sd_bytes=%llu\n",
+            generated, tok,
+#if T64_FALCON_TOKEN_CRC
+            s->last_logits_crc,
+#else
+            0u,
+#endif
+            SD_U64(tok_cum), SD_U64(tok_dt), SD_U64(tok_fwd), SD_U64(tok_head),
+            SD_U64(tok_b.sd_raw_ticks - tok_a.sd_raw_ticks),
+            SD_U64(tok_b.sd_raw_bytes - tok_a.sd_raw_bytes));
 #endif
         output_token_hash = (output_token_hash ^ tok) * 16777619u;
         ++output_token_count;
@@ -4388,6 +4412,8 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #endif
         uint64_t te = sd_now64();
         last_ticks = (uint32_t)(te - ts);
+        tok_dt = te - ts; tok_cum += tok_dt; tok_fwd = tf - ts; tok_head = te - tf;
+        tok_a = a; tok_b = s->prof;
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
         sd_persist_checkpoint(T64_HW_STAGE_DECODE_DONE, generated,
             T64_SMOL_MAX_NEW, pos);

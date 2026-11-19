@@ -538,6 +538,15 @@ static void workload_layout(const void *arg) {
     /* Row 3 (y = 35): Dedicated full-width progress bar */
     draw_bar(margin_x, 35, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
     
+    /* Row 4 (y = 47): generated-text tail when supplied, else metrics */
+    if (d->text && d->text[0]) {
+        int cw = font_loaded ? (int)font_reg.hdr.cell_width : 8;
+        size_t cols = (size_t)((294 - margin_x) / (cw > 0 ? cw : 8));
+        size_t len = strlen(d->text);
+        draw_text(margin_x, 47, d->text + (len > cols ? len - cols : 0), COLOR_TEXT_WHITE, false);
+        draw_beat();
+        return;
+    }
     /* Row 4 (y = 47): Metrics row (ms/t, PI MB/t, Verification) */
     if (d->prompts > 0) {
         char col_p[16];
