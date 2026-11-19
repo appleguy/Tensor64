@@ -3819,8 +3819,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     }
 #if T64_FALCON_W8
     debugf("T64BENCH,W8_HEAD_PROFILE,acquire=%llu,gemv=%llu,sample=%llu,rsp=%llu,epi=%llu\n",
-        SD_U64(head_acquire), SD_U64(head_gemv), SD_U64(head_sample),
-        SD_U64(s->prof.rsp - head_rsp0), SD_U64(s->prof.epi - head_epi0));
+        (unsigned long long)head_acquire, (unsigned long long)head_gemv,
+        (unsigned long long)head_sample, (unsigned long long)(s->prof.rsp - head_rsp0),
+        (unsigned long long)(s->prof.epi - head_epi0));
 #endif
 #endif
     /*
