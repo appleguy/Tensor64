@@ -92,57 +92,17 @@ GemvW8Cmd_Run:
     vmadh $v05, $v04, $v19
     vsar $v06, COP2_ACC_MD
     vsar $v07, COP2_ACC_HI
-    move t0, zero
-    mfc2 t1, $v06.e0
-    mfc2 t2, $v07.e0
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e1
-    mfc2 t2, $v07.e1
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e2
-    mfc2 t2, $v07.e2
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e3
-    mfc2 t2, $v07.e3
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e4
-    mfc2 t2, $v07.e4
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e5
-    mfc2 t2, $v07.e5
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e6
-    mfc2 t2, $v07.e6
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-    mfc2 t1, $v06.e7
-    mfc2 t2, $v07.e7
-    sll  t2, 16
-    andi t1, 0xFFFF
-    or   t1, t1, t2
-    addu t0, t0, t1
-
-    sw   t0, 0(t9)
+    # Fold the 8 lanes' 32-bit partials (md = low 16 unsigned, hi = signed high 16) in the
+    # vector unit: pairwise 1q, 2h, 4e; carries ride VCO from VADDC into VADD. Lane 0 ends
+    # with the row sum mod 2^32 (hi:md), stored as one big-endian word.
+    vaddc $v06, $v06, $v06.q1
+    vadd  $v07, $v07, $v07.q1
+    vaddc $v06, $v06, $v06.h2
+    vadd  $v07, $v07, $v07.h2
+    vaddc $v06, $v06, $v06.e4
+    vadd  $v07, $v07, $v07.e4
+    ssv  $v07, 0, 0, t9
+    ssv  $v06, 0, 2, t9
     addiu t8, 32
     addiu t9, 4
     addiu t6, -1
