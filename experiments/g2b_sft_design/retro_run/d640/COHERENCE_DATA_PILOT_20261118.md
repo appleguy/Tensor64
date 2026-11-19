@@ -305,3 +305,53 @@ justify repeating passages to reach a larger token count.
 Replay the [aggregate receipt](story_width_match_20261118.json) with
 `python -m experiments.g2b_sft_design.retro_run.d640.audit_story_width_match RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT BEDTIME_ROOT`.
 No rights clearance, final selection or trainer launch from this screen.
+
+## Story-supply feasibility update (2026-11-18; not frozen)
+
+The lead's token/histogram matching decision supersedes the exact per-document
+width-pair requirement above. These source probes are not rights-cleared frozen
+records and must not feed training yet:
+
+| Candidate | Edition / version | License and exact locator | Screened / eligible | D640 body tokens | Synthetic |
+|---|---|---|---:|---:|---|
+| ARL Creative Visual Storytelling Anthology | Anthology 1.0; GitHub `main` | CC0-1.0, repository `LICENSE`; README §License | 100 narrative responses / 97 in range before full-story and overlap audit | 19,300 among 97 (min 50, median 190, max 512) | No; Mechanical Turk human responses |
+| SimpleStories | HF revision `e63b8adc3b1a1bdc7cac5b500d150b71346b0628` | Dataset-card metadata says MIT (`README.md` front matter); no separate LICENSE sibling. Lead later accepted card declaration for this internal experiment; exact snapshot hashes in D | 100-row preliminary train sample / 87 in range at initial probe | 71–677 tokens, median 287; sample total not retained as a frozen count | Yes; model-generated |
+
+These probes provide at most 19.3k measurable ARL tokens plus a small initial
+SimpleStories probe, far below the 1.0M target at this stage. ARL narrative continuations,
+completeness and source overlap remain to be checked. SimpleStories is accepted
+by the lead under its card-declared MIT metadata for this internal experiment;
+selected rows must remain marked synthetic. Neither source contributes to a
+frozen manifest yet. The deterministic 8-gram/control helper is covered by
+`test_story_supply_freeze.py`; incumbent/evaluation-panel audits, the source
+disjoint sealed panel, control selection and all frozen manifests are still
+outstanding. No supervised-token or bucket mismatch is claimed as resolved.
+
+### Existing US public-domain edition counts
+
+The earlier pinned inventories used the frozen D640 tokenizer SHA
+`27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`.
+They report these unpaired edition-level yields (not yet re-screened with the
+new contamination rule):
+
+| US-PD edition | Edition count | Intact 50-512-token stories | Supervised body tokens | Provenance / note |
+|---|---:|---:|---:|---|
+| Aesop, V. S. Vernon Jones | 284 tagged | 193 | 37,070 | Gutenberg/GITenberg pinned source |
+| Grimm, Household Tales, Margaret Hunt | 211 tagged | 31 | 10,598 | Gutenberg/GITenberg pinned source; 2 exact duplicates removed |
+| Joseph Jacobs, Indian Fairy Tales | 29 tagged | 1 | 458 | Gutenberg/GITenberg pinned source |
+| Fantastic Fables, GITenberg eBook 374 | 181 story sections | 176 | 39,204 | Pinned commit; edition is satiric, not a general children's-story substitute |
+| Fables in Slang, GITenberg eBook 25322 | 26 story sections | 4 | 1,909 | Pinned commit |
+| Beatrix Potter, Short Fiction | 20 story sections | 2 | 651 | Pinned Standard Ebooks commit; 17 structured items excluded |
+| Baldwin, Fifty Famous Stories Retold | 50 headings; 31 prose sections | not preserved in prior screen | not preserved | USA-PD catalogue and pinned GITenberg source; re-tokenize before use |
+| Scudder, Book of Fables and Folk Stories | 56 headings; 45 prose sections | not preserved in prior screen | not preserved | USA-PD catalogue and pinned GITenberg source; re-tokenize before use |
+| Clifford, Very Short Stories and Verses for Children | 46 sections; 29 complete prose | 12 | not preserved | USA-PD catalogue and pinned source; token total needs exact replay |
+| Walker, Sandman's Goodnight Stories | 28 sections; 27 complete prose | 0 | 0 eligible | USA-PD catalogue and pinned source; minimum story length 793 tokens |
+| Ten Minute Stories, Gutenberg eBook 72928 (1914) | 29 catalogue-listed stories | not measured | not measured | Gutenberg catalogue labels USA public domain; text fetch returned 503, so no body/token total claim |
+
+The previous edition receipts establish potential supply, not a clean arm: they
+do not include this pass's source-wide near-deduplication, incumbent/evaluation
+8-gram audit, or source-level panel split. The SimpleStories license decision
+is now accepted by the lead: its immutable HF card and exact `license: mit`
+field are captured at `sources/S16-card.md` and `sources/S17-license-field.yaml`
+in the lane; both SHA-256 receipts are recorded in `D/SOURCES.tsv`. Selected
+rows remain `synthetic=true`.
