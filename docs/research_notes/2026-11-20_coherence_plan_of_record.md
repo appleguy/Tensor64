@@ -13,13 +13,9 @@ Durable plan for the owner's priorities. Read it at every restart, next to `goal
 8. "I want to be able to train on larger web documents too, since we were really messing up with having only 64-token windows."
 9. Standing rules: Web Extra High, not Pro, unless the brief is very strong and has an attachment. Don't delete things prematurely.
 
-## What "coherence" means here
-- The same characters keep the same names and pronouns.
-- Events follow from earlier events.
-- A text reaches a real ending.
-- No repetition loops.
-
-Measured per checkpoint by `experiments/t64_quality/sample_checkpoint_panel.py` (40 fixed prompts, console decoding, 300 tokens) and `panel_continuity.py`, which counts name switches, pronoun mixing, 4-gram repetition and endings. The owner reads the samples.
+## What "coherence" means here (corrected after owner feedback 2026-11-19 15:55 PST; owner to confirm exact wording)
+The owner said coherence does NOT mean "the same characters keep their names". The working definition until the owner states theirs: **text that holds together as a whole across many tokens.** Each sentence follows from everything before it, the line of thought builds across the whole document (hundreds to thousands of tokens), and the text reads as one piece rather than locally fluent fragments that drift. The model should get this from training on whole, long documents (token continuity), not 64-token pieces. Name or pronoun consistency, endings and repetition are at most symptoms. They are not the definition and not the target.
+Measurement: the owner reads the per-checkpoint samples (`sample_checkpoint_panel.py`). Loss at late positions versus early positions inside long documents measures whether the model uses long context (the parent's 512-token run showed this). `panel_continuity.py` counts are a side signal only.
 
 ## Where we are (2026-11-19 15:45 PST)
 - **Corpus:** a clean English, no-code, no-math corpus of 6.67B tokens (`/Volumes/NVM/Tensor64-Private/working/fresh-run-20261119/MANIFEST.md`).
