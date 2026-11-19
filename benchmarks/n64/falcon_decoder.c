@@ -456,6 +456,7 @@ typedef struct {
     uint64_t sd_raw_bytes;
     uint64_t sdram_ticks;
     uint64_t sdram_bytes;
+    uint64_t pia_ticks;     /* async PI pieces: start to completion (hidden + exposed) */
 #endif
 #if T64_FALCON_FINE_PROFILE
     uint64_t epi_inval, epi_meta, epi_dots, epi_fma, epi_store;
@@ -665,8 +666,18 @@ static bool sd_card_ready;
 static bool sd_stage_quiesce(void);
 static void sd_stage_pump(void);
 static bool sd_stage_leave(void);
+static void sd_stage_arm(void);
+#ifndef T64_FALCON_SD_ASYNC
+#define T64_FALCON_SD_ASYNC 0
+#endif
+#if T64_FALCON_SD_ASYNC && T64_FALCON_W8 && T64_FALCON_W8_RSP
+#define SD_ASYNC_ACTIVE 1
+#else
+#define SD_ASYNC_ACTIVE 0
+#endif
 #else
 #define SD_STAGE_ACTIVE 0
+#define SD_ASYNC_ACTIVE 0
 #endif
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes);
 #if T64_FALCON_RESIDENT_BYTES
@@ -834,6 +845,10 @@ static bool sd_card_bringup(sd_t *s)
     enable_interrupts();
     sd_card_ready = true;
     s->prof.sd_raw_ticks = 0;
+#if SD_ASYNC_ACTIVE
+    sd_stage_arm();
+    debugf("T64BENCH,FALCON_SD_ASYNC,look_sectors=%u\n", (unsigned)SD_STAGE_LOOK_SECTORS);
+#endif
 #if SD_STAGE_ACTIVE
     debugf("T64BENCH,FALCON_SD_STAGE,cart=0x%08" PRIx32 ",slot_bytes=%u,min_bytes=%u\n",
         (uint32_t)SD_STAGE_CART, SD_STAGE_SLOT_BYTES, SD_STAGE_MIN_BYTES);
@@ -878,6 +893,8 @@ static struct {
     bool inflight;
     uint32_t lo, hi, n, end_sec, last_poll;
 } sd_pf;
+
+static void sd_stage_arm(void) { sd_pf.armed = SD_STAGE_PREFETCH != 0; }
 
 static void sd_stage_note_extent(uint64_t end_bytes)
 {
@@ -944,9 +961,28 @@ static int sd_stage_poll(void)
     return (st & SD_SC_ERR) ? -1 : 1;
 }
 
+#if SD_ASYNC_ACTIVE
+#define SD_PA_PI_STATUS (*(volatile uint32_t *)0xA4600010u)
+/* Asynchronous SDRAM->RDRAM request (b-5fbif.24): one slab, copied by PI DMA pieces of <=256 KiB
+ * that the compute windows chain from sd_stage_pump(). Pieces only start on landed ring bytes. */
+static struct {
+    bool active, dma, ready, failed;
+    uint8_t *out;
+    uint32_t off, bytes, done, piece, t_start, buf;
+} sd_pa;
+static uint32_t sd_pa_cur;          /* buffer index of the slab last handed out */
+static uint32_t sd_pa_cap;          /* bytes in buffer 1 (0: no spare heap, async off); buffer 0 is the full slab */
+static uint32_t sd_pa_look;         /* sector just past the newest request */
+static uint8_t *sd_pa_buf[2];
+static void sd_pa_cancel(void);
+#endif
+
 /* Wait for the command in flight (if any) and account its sectors; ticks go to prof.sd_raw_ticks. */
 static bool sd_stage_quiesce(void)
 {
+#if SD_ASYNC_ACTIVE
+    sd_pa_cancel(); /* an async PI piece must not overlap SC64 register access or a sync read */
+#endif
     if (!sd_pf.inflight) return true;
     uint32_t t0 = TICKS_READ();
     int r;
@@ -975,9 +1011,103 @@ static bool sd_stage_issue_next(uint32_t want_end)
 }
 
 /* Compute-window hook: poll the command in flight (rate limited) and chain the next prefetch chunk. */
+#if SD_ASYNC_ACTIVE
+static void sd_pa_finish_piece(void)
+{
+    uint32_t n = sd_pa.piece;
+    uint8_t *dst = sd_pa.out + sd_pa.done;
+    data_cache_hit_invalidate(dst, n);
+    sd_pf.s->prof.pia_ticks += TICKS_READ() - sd_pa.t_start;
+    sd_pf.s->prof.sdram_bytes += n;
+    sd_pa.done += n;
+    sd_pa.dma = false;
+    if (sd_pa.done == sd_pa.bytes) sd_pa.ready = true;
+}
+
+/* PI is idle. Start the next piece if its bytes have landed: 1 started, 0 not yet. Sets *need to the
+ * sector the SD stream must reach for the pieces still to come. */
+static uint32_t sd_pa_try_piece(uint32_t *need)
+{
+    uint32_t cur = sd_pa.off + sd_pa.done;
+    uint32_t src, n = sd_pa.bytes - sd_pa.done;
+    uint32_t req_end = (uint32_t)(((uint64_t)sd_pa.off + sd_pa.bytes + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES);
+    *need = req_end;
+    if (n > SD_STAGE_SLOT_BYTES) n = SD_STAGE_SLOT_BYTES;
+    if (cur < T64_FALCON_RESIDENT_BYTES) {
+        /* cart-image prefix: always present, no SD involved */
+        if (n > T64_FALCON_RESIDENT_BYTES - cur) n = T64_FALCON_RESIDENT_BYTES - cur;
+        src = sd_resident_cart + cur;
+        if (src & 7u) { sd_pa.failed = true; return 0; }
+    } else {
+        uint32_t sec = cur / SD_CARD_SECTOR_BYTES;
+        if (!sd_pf.armed) { sd_pa.failed = true; return 0; }
+        if (!sd_pf.valid || sec < sd_pf.lo || sec > sd_pf.hi) {
+            if (sd_pf.inflight) return 0;   /* poll it out first (the SD half of the pump) */
+            sd_pf.lo = sd_pf.hi = sec;
+            sd_pf.valid = true;
+        }
+        uint32_t landed = sd_pf.hi * SD_CARD_SECTOR_BYTES - cur;
+        if (sec >= sd_pf.hi) return 0;
+        uint32_t ring_off = (sec % SD_STAGE_RING_SECTORS) * SD_CARD_SECTOR_BYTES + cur % SD_CARD_SECTOR_BYTES;
+        if (n > landed) n = landed;
+        if (n > SD_STAGE_RING_SECTORS * SD_CARD_SECTOR_BYTES - ring_off) n = SD_STAGE_RING_SECTORS * SD_CARD_SECTOR_BYTES - ring_off;
+        src = SD_STAGE_CART + ring_off;
+    }
+    n &= ~15u;
+    if (!n) return 0;
+    uint8_t *dst = sd_pa.out + sd_pa.done;
+    data_cache_hit_writeback_invalidate(dst, n);
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    disable_interrupts();
+    if (pi[4] & 3u) { enable_interrupts(); return 0; }
+    pi[0] = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
+    pi[1] = src & 0x1FFFFFFFu;
+    pi[3] = n - 1u;
+    sd_pa.t_start = TICKS_READ();
+    enable_interrupts();
+    sd_pa.piece = n;
+    sd_pa.dma = true;
+    if (cur >= T64_FALCON_RESIDENT_BYTES) sd_pf.lo = (cur + n) / SD_CARD_SECTOR_BYTES;
+    return 1;
+}
+
+static void sd_pa_cancel(void)
+{
+    if (sd_pa.dma) {
+        uint32_t t0 = TICKS_READ();
+        while (SD_PA_PI_STATUS & 3u)
+            if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND) { SD_PA_PI_STATUS = 3u; break; }
+        sd_pa_finish_piece();
+    }
+    sd_pa.active = sd_pa.dma = sd_pa.ready = sd_pa.failed = false;
+}
+#endif
+
 static void sd_stage_pump(void)
 {
-    if (!sd_pf.armed || !sd_pf.valid) return;
+    uint32_t need = 0;
+#if SD_ASYNC_ACTIVE
+    if (sd_pa.dma) {
+        if (SD_PA_PI_STATUS & 3u) return;
+        sd_pa_finish_piece();
+    }
+    if (sd_pa.active && !sd_pa.ready && !sd_pa.failed && sd_pa_try_piece(&need)) return;
+#endif
+    if (!sd_pf.armed) return;
+#if SD_ASYNC_ACTIVE
+    {
+        /* Open the SD stream at the first non-resident sector before the weight sequence reaches it. */
+        const uint32_t res_sec = T64_FALCON_RESIDENT_BYTES / SD_CARD_SECTOR_BYTES;
+        if (!sd_pf.inflight && sd_pa_look < res_sec && sd_pa_look + SD_STAGE_LOOK_SECTORS > res_sec &&
+            (!sd_pf.valid || sd_pf.lo > res_sec || sd_pf.hi < res_sec)) {
+            sd_pf.lo = sd_pf.hi = res_sec;
+            sd_pf.valid = true;
+        }
+    }
+    if (!sd_pf.valid) return;
+#else
+    if (!sd_pf.valid) return;
+#endif
     if (sd_pf.inflight) {
         uint32_t now = TICKS_READ();
         if ((uint32_t)(now - sd_pf.last_poll) < 2000u) return;
@@ -988,10 +1118,14 @@ static void sd_stage_pump(void)
         if (r < 0) { sd_pf.valid = false; sd_pf.armed = false; return; }
         sd_pf.hi += sd_pf.n;
         sd_pf.s->prof.sd_raw_bytes += sd_pf.n * SD_CARD_SECTOR_BYTES;
+#if SD_ASYNC_ACTIVE
+        if (sd_pa.active && !sd_pa.ready && !sd_pa.failed && sd_pa_try_piece(&need)) return;
+#endif
     }
     uint32_t want = sd_pf.lo + SD_STAGE_LOOK_SECTORS;
+    if (want < need) want = need;
     if (want > sd_pf.end_sec) want = sd_pf.end_sec;
-    if (sd_pf.hi >= want) return;
+    if (sd_pf.hi >= want || !sd_pf.valid) return;
     if (!sd_stage_issue_next(want)) { sd_pf.valid = false; sd_pf.armed = false; }
     sd_pf.last_poll = TICKS_READ();
 }
@@ -1000,6 +1134,9 @@ static void sd_stage_pump(void)
 static bool sd_stage_leave(void)
 {
     bool ok = sd_stage_quiesce();
+#if SD_ASYNC_ACTIVE
+    return ok;  /* the SD stream keeps running ahead of the resident prefix */
+#endif
     sd_pf.valid = false;
     sd_pf.armed = false;
     return ok;
@@ -1497,11 +1634,72 @@ static void sd_fetch_start_explicit(sd_t *s, uint32_t tensor, uint32_t slab, uin
 }
 #endif
 
+#if SD_ASYNC_ACTIVE
+static bool sd_pa_wait(sd_t *s)
+{
+    uint32_t t0 = TICKS_READ();
+    uint32_t last = t0;
+    while (!sd_pa.ready && !sd_pa.failed) {
+        bool pi = sd_pa.dma;
+        sd_stage_pump();
+        uint32_t now = TICKS_READ();
+        if (pi) s->prof.sdram_ticks += now - last; else s->prof.sd_raw_ticks += now - last;
+        last = now;
+        if ((uint32_t)(now - t0) > 4u * (uint32_t)TICKS_PER_SECOND) sd_pa.failed = true;
+    }
+    return sd_pa.ready;
+}
+
+/* W8 slabs in cyclic bank order; the slab after this one is already copying into the other buffer
+ * while the caller computes on this one. A wrong guess just drops the request. */
+static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t slab)
+{
+    const sd_tensor_t *T = &s->tensors[tensor];
+    uint32_t off = T->offset + slab * T->slab_bytes, bi;
+    if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == T->slab_bytes && sd_pa_wait(s)) {
+        bi = sd_pa.buf;
+        sd_pa.active = sd_pa.ready = false;
+    } else {
+        bool was = sd_pa.active, f = sd_pa.failed;
+        uint32_t po = sd_pa.off;
+        sd_pa_cancel();
+        bi = 0u;
+        if (was) debugf("T64BENCH,PA_MISS,t=%" PRIu32 ",slab=%" PRIu32 ",off=%" PRIu32 ",pa_off=%" PRIu32 ",failed=%d\n", tensor, slab, off, po, (int)f);
+        if (!sd_rom_read(s, off, sd_pa_buf[bi], T->slab_bytes)) {
+            debugf("T64BENCH,PA_SYNC_FAIL,t=%" PRIu32 ",slab=%" PRIu32 ",off=%" PRIu32 ",bytes=%" PRIu32 "\n", tensor, slab, off, T->slab_bytes);
+            memset(sd_pa_buf[bi], 0, T->slab_bytes);
+            s->io_failed = true;
+        }
+    }
+    sd_pa_cur = bi;
+    sd_cursor_t c = { tensor, slab };
+    sd_cursor_advance(s, &c);
+    const sd_tensor_t *N = &s->tensors[c.t];
+    uint32_t nbi = bi ^ 1u;
+    if (!(c.t == 0 && c.slab < s->pin_slabs) && sd_pf.armed &&
+        T->slab_bytes <= sd_pa_cap && N->slab_bytes <= sd_pa_cap) {
+        uint8_t *nb = sd_pa_buf[nbi];
+        sd_pa.off = N->offset + c.slab * N->slab_bytes;
+        sd_pa.bytes = N->slab_bytes;
+        sd_pa.out = nb;
+        sd_pa.buf = nbi;
+        sd_pa.done = 0;
+        sd_pa.ready = sd_pa.failed = sd_pa.dma = false;
+        sd_pa.active = (sd_pa.off & 15u) == 0 && (sd_pa.bytes & 15u) == 0 && ((uintptr_t)nb & 15u) == 0;
+        sd_pa_look = (sd_pa.off + sd_pa.bytes) / SD_CARD_SECTOR_BYTES;
+        if (sd_pa.active) sd_stage_pump();
+    }
+    return sd_pa_buf[bi];
+}
+#endif
+
 static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
     if (tensor == 0 && slab < s->pin_slabs)
         return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
-#if T64_FALCON_W8
+#if SD_ASYNC_ACTIVE
+    return sd_w8_acquire_async(s, tensor, slab);
+#elif T64_FALCON_W8
     const sd_tensor_t *T = &s->tensors[tensor];
     if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab[0], T->slab_bytes)) {
         memset(s->slab[0], 0, T->slab_bytes);
@@ -3812,6 +4010,7 @@ static bool sd_load(sd_t *s)
     return true;
 }
 
+static uint32_t sd_heap_used(void);
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
@@ -3823,6 +4022,9 @@ static bool sd_allocate(sd_t *s)
         sd_log_err("w8_slab_allocation_failed", SD_SLAB_BYTES);
         return false;
     }
+#if SD_ASYNC_ACTIVE
+    sd_pa_buf[0] = s->slab[0];
+#endif
 #elif !defined(T64_NATIVE_SMOL) && (T64_FALCON_RING || T64_FALCON_SD_BANK)
     /* Keep both ROM-ring and SD-bank staging slabs in Expansion Pak Device 1;
      * the SD backend also needs these buffers outside the constrained heap. */
@@ -3958,6 +4160,14 @@ static bool sd_allocate(sd_t *s)
 #endif
         }
     }
+#if SD_ASYNC_ACTIVE
+    /* No heap is left for a second slab: the slab buffer holds two half-size slabs instead
+     * (almost every slab is <= 442368 B); the 977 KB in_proj slabs use the whole buffer, synchronously. */
+    sd_pa_cap = (SD_SLAB_BYTES / 2u) & ~15u;
+    sd_pa_buf[1] = s->slab[0] + sd_pa_cap;
+    debugf("T64BENCH,FALCON_SD_ASYNC_BUF,cap=%" PRIu32 ",heap_used=%" PRIu32 "\n", sd_pa_cap, sd_heap_used());
+    if (sd_pa_cap) falcon_w8_row_hook = sd_stage_pump;
+#endif
     return true;
 }
 
@@ -5048,7 +5258,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         /* One live USB line per token, after it is produced and outside every timed window. */
         debugf("T64BENCH,TOK,i=%" PRIu32 ",id=%" PRIu32 ",crc=%08" PRIx32
             ",ticks=%llu,dt=%llu,fwd=%llu,head=%llu,sd_ticks=%llu,sd_bytes=%llu"
-            ",sdram_ticks=%llu,sdram_bytes=%llu\n",
+            ",sdram_ticks=%llu,sdram_bytes=%llu,pia_ticks=%llu\n",
             generated, tok,
 #if T64_FALCON_TOKEN_CRC
             s->last_logits_crc,
@@ -5059,7 +5269,8 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             SD_U64(tok_b.sd_raw_ticks - tok_a.sd_raw_ticks),
             SD_U64(tok_b.sd_raw_bytes - tok_a.sd_raw_bytes),
             SD_U64(tok_b.sdram_ticks - tok_a.sdram_ticks),
-            SD_U64(tok_b.sdram_bytes - tok_a.sdram_bytes));
+            SD_U64(tok_b.sdram_bytes - tok_a.sdram_bytes),
+            SD_U64(tok_b.pia_ticks - tok_a.pia_ticks));
 #endif
         output_token_hash = (output_token_hash ^ tok) * 16777619u;
         ++output_token_count;

@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <string.h>
 
+void (*falcon_w8_row_hook)(void);
+
 static uint32_t be32(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
@@ -99,6 +101,7 @@ bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
     uint32_t groups = cols / 32u;
     const uint8_t *meta = slab + (size_t)rows * cols;
     for (uint32_t r = 0; r < rows; ++r) {
+        if (falcon_w8_row_hook && (r & 31u) == 0) falcon_w8_row_hook();
         int64_t accum = 0;
         uint32_t wrapped = 0;
         uint32_t first = be32(meta + (size_t)r * 4u);

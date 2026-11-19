@@ -17,4 +17,6 @@ bool falcon_w8_embedding(const uint8_t *slab, uint32_t rows, uint32_t cols,
 bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32]);
 uint16_t falcon_w8_f32_to_f16(float value);
 float falcon_w8_f16_to_f32(uint16_t value);
+/* Optional hook called every 32 rows of the CPU epilogue (SD staging pump). */
+extern void (*falcon_w8_row_hook)(void);
 #endif
