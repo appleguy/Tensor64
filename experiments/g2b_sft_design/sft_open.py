@@ -375,7 +375,9 @@ def _train():
     if a.smoke:
         cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=a.seq_len,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
-                          use_engram=False, core_resident=False, n_groups=1)
+                          use_engram=False, core_resident=False, n_groups=1,
+                          engram_v2=dict(orders=[2, 3], heads=2, d_head=8, rows=[101, 211], table_bits=8, seed=0) if a.d640 else None,
+                          moe_route_source='prev_token_early' if a.d640 else 'current')
         ck = None
         base_digest = None
     else:
