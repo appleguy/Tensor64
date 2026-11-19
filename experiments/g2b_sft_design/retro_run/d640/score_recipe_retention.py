@@ -39,6 +39,15 @@ def checkpoint_identity(path):
             'sha256': None, 'sha_status': 'deferred to managed reader'}
 
 
+def rebind(key, path, receipt, identities):
+    """Re-check one input after loading: by receipt when it has one, else by its deferred identity."""
+    if receipt:
+        return receipt_sha(path, receipt)
+    if key not in identities or checkpoint_identity(path) != identities[key]:
+        raise ValueError('unreceipted input has no matching deferred identity: ' + key)
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ('parent', 'control', 'story', 'records', 'tokenizer'):
@@ -65,7 +74,7 @@ def main():
     losses, geometry, arch = {}, None, None
     for arm in ('parent', 'control', 'story'):
         ck = torch.load(sources[arm], map_location='cpu', weights_only=False)
-        receipt_sha(sources[arm], receipts[arm])
+        rebind(arm, sources[arm], receipts[arm], identities)
         if arm == 'parent':
             arch = ck['arch_config']
             cfg = arch.get('engram_v2')

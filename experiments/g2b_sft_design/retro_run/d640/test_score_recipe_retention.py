@@ -44,3 +44,16 @@ def test_deferred_checkpoint_identity_detects_replacement(tmp_path):
     assert before['sha256'] is None
     checkpoint.write_bytes(b'two changed')
     assert checkpoint_identity(checkpoint) != before
+
+
+def test_rebind_accepts_unreceipted_arm_by_deferred_identity(tmp_path):
+    from experiments.g2b_sft_design.retro_run.d640.score_recipe_retention import checkpoint_identity, rebind
+    checkpoint = tmp_path / 'final.pt'
+    checkpoint.write_bytes(b'arm')
+    identities = {'story': checkpoint_identity(checkpoint)}
+    assert rebind('story', checkpoint, None, identities) is None
+    with pytest.raises(ValueError, match='no matching deferred identity'):
+        rebind('parent', checkpoint, None, identities)
+    checkpoint.write_bytes(b'replaced arm')
+    with pytest.raises(ValueError, match='no matching deferred identity'):
+        rebind('story', checkpoint, None, identities)
