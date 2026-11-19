@@ -75,6 +75,8 @@ def main():
         raise ValueError('checkpoint changed before report')
     public, private = blind(tapes, {'parent': PARENT, 'control': None, 'story': None},
                             secrets.SystemRandom(), lambda: secrets.token_hex(8))
+    for item in public:
+        item['additional_rubric'] = ['repetition', 'premature_eos']
     private.update(checkpoint_identity=identities, panel_sha256=PANEL_SHA, input_identity=inputs,
                    sampler='job29 t75 q15 shared-C, cap 96, batch 95', source_job=40)
     with (OUT / 'ratings_input.jsonl').open('x', encoding='utf8') as f:
