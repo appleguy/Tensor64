@@ -43,6 +43,18 @@ def sha16(s):
     return int(hashlib.sha256(s.encode()).hexdigest(), 16)
 
 
+def trusted_base_identity(path, sha, receipt_path):
+    """Use an existing content receipt only while the source metadata matches."""
+    receipt = json.loads(Path(receipt_path).read_text(encoding='utf8'))
+    if Path(receipt['path']).resolve() != Path(path).resolve() or receipt['sha256'] != sha:
+        raise ValueError('base receipt path or SHA mismatch')
+    stat = Path(path).stat()
+    for field in ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns'):
+        if getattr(stat, field) != receipt['stat'][field]:
+            raise ValueError('base receipt metadata mismatch: ' + field)
+    return sha
+
+
 def check_record_objective(turns, objective):
     """Do not count empty-user corpus continuation as instruction SFT."""
     if objective not in ('instruction', 'continuation'):
@@ -226,6 +238,8 @@ def _train():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base', type=Path, required=True)
     ap.add_argument('--base-sha', required=True)
+    ap.add_argument('--base-receipt', type=Path,
+                    help='prior trusted SHA and matching stat identity; avoids rehashing base')
     ap.add_argument('--d640', action='store_true', help='D640 8K checkpoint contract; implies sequence packing and 512-token windows')
     ap.add_argument('--seq-len', type=int, default=SEQ)
     ap.add_argument('--sequence-pack', action='store_true', help='pack records into contiguous trainer-style windows')
@@ -238,6 +252,8 @@ def _train():
     ap.add_argument('--extra-records', type=Path, default=None, help='extra records, always train (val stays that of --records)')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--epochs', type=int, default=6)
+    ap.add_argument('--max-updates', type=int, default=None,
+                    help='optional exact update budget, no larger than complete epochs')
     ap.add_argument('--batch', type=int, default=32, help='windows per update (micro-batch x accum)')
     ap.add_argument('--micro', type=int, default=16)
     ap.add_argument('--lr', type=float, default=1e-4)
@@ -275,6 +291,8 @@ def _train():
         ap.error('--seq-len must be at least 2')
     global _REC
     if a.execution_record:
+        if a.base_receipt is not None:
+            ap.error('--execution-record currently rehashes inputs; cannot combine with --base-receipt')
         sft_exec_record.check_fresh(a.out)
         _REC = sft_exec_record.Recorder(a.out, a.run_id)
     device = torch.device(a.device)
@@ -323,10 +341,14 @@ def _train():
         ck = None
         base_digest = None
     else:
-        base_digest = input_ids['base']['sha256'] if _REC is not None else sft_exec_record.file_sha(a.base)
+        base_digest = (input_ids['base']['sha256'] if _REC is not None else
+                       trusted_base_identity(a.base, a.base_sha, a.base_receipt) if a.base_receipt else
+                       sft_exec_record.file_sha(a.base))
         if base_digest != a.base_sha:
             raise ValueError('base checkpoint SHA mismatch')
         ck = torch.load(a.base, map_location='cpu', weights_only=False)
+        if a.base_receipt is not None:
+            trusted_base_identity(a.base, a.base_sha, a.base_receipt)
         cfg = T64CSConfig(**ck['arch_config'])
         if a.d640 and (cfg.vocab_size, cfg.d_model, cfg.max_seq_len, cfg.n_physical_layers, cfg.loops, cfg.num_experts) not in ((8192, 640, 512, 2, 2, 10), (4096, 640, 512, 2, 2, 10)):
             raise ValueError('base checkpoint is not the supported D640 8K geometry')
@@ -368,6 +390,10 @@ def _train():
     total = per_epoch * a.epochs
     if total <= 0:
         raise ValueError('not enough packed windows for one update; lower --batch or add records')
+    if a.max_updates is not None:
+        if not 1 <= a.max_updates <= total:
+            raise ValueError('max-updates must be between 1 and the available epoch updates')
+        total = a.max_updates
     a.out.mkdir(parents=True, exist_ok=True)
     if _REC is not None:
         for k, p in input_paths.items():
@@ -443,12 +469,16 @@ def _train():
             log.write(json.dumps(rec) + '\n'); log.flush()
             if step % 5 == 0 or step == total:
                 print(json.dumps(rec), flush=True)
+            if step == total:
+                break
         v = evaluate(model, fwd, val, left_len, device)
         print('epoch', epoch, 'val_ce', v, flush=True)
         log.write(json.dumps({'epoch': epoch, 'val_ce': v}) + '\n'); log.flush()
-        if epoch < a.epochs:  # one rolling checkpoint: E: has little free space
+        if epoch < a.epochs and step < total:  # one rolling checkpoint: E: has little free space
             torch.save({'model_state_dict': model.state_dict(), 'step': step, 'epoch': epoch, 'sft_meta': meta,
                         'arch_config': ck.get('arch_config') if ck else None}, a.out / 'latest.pt')
+        if step == total:
+            break
     out = ck if ck is not None else {}
     out = {k: v for k, v in out.items() if k not in ('optimizer', 'model_state_dict')}
     out.update({'model_state_dict': model.state_dict(), 'sft_meta': meta, 'sft_parent_sha256': a.base_sha,
