@@ -358,3 +358,45 @@ is now accepted by the lead: its immutable HF card and exact `license: mit`
 field are captured at `sources/S16-card.md` and `sources/S17-license-field.yaml`
 in the lane; both SHA-256 receipts are recorded in `D/SOURCES.tsv`. Selected
 rows remain `synthetic=true`.
+
+## Frozen clean-story continuation supply (2026-11-18)
+
+Frozen CPU-only, at the lead's direction to stop retrieval: no public-domain
+training rows were materialized, so the clean-story arm uses the audited
+SimpleStories candidate only. The frozen D640 tokenizer identity is
+`27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`, inherited
+from the verified D640 edition-inventory receipt; the current recipe file was
+replayed with that tokenizer and the unchanged `chat()` instruction-CE template.
+No truncation or inserted EOS was used.
+
+| Source | License / locator | Arm | Records | Supervised labels | Origin |
+|---|---|---|---:|---:|---|
+| SimpleStories train, revision `e63b8adc3b1a1bdc7cac5b500d150b71346b0628` | MIT, HF card metadata `README.md` front matter (`license: mit`); card SHA `353d76519cce9881d95c64822e5afe647611596660bb850acfa5612324ed241e`; field SHA `79f2b3590cfbc769c76ab167c95bd04e0b0d321e18434042cf44dcc6a7258d0f` | Clean-story train | 3,832 | 999,787 | Synthetic; all rows tagged `synthetic=true` |
+| Retained LR3e-5 instruction records, source file SHA prefix `b4e14d3a324e` | Internal current-recipe records; source-family and record IDs retained | Matched control | 3,823 | 994,153 | Current-recipe examples |
+| ARL Creative Visual Storytelling Anthology 1.0 | CC0-1.0, repository `LICENSE`; README §License | Sealed story panel only | 60 | 11,679 | Human; excluded whole source from training |
+
+Story arm reaches 99.9787% of the 1.0M label target. Control is 0.5635%
+below the story label total. Bucket document-count deltas (story vs control)
+at 64-token bins are 0% for 64–384 and 9.2784% for 448; all satisfy the
+10% criterion. Context remains 512. Training and sealed panel sources are
+disjoint. The screened SimpleStories candidate is 8,069 rows / 2,234,395
+labels after the recorded incumbent and D640-panel 8-gram audit; deterministic
+selection froze 3,832 rows. No additional human/public-domain supply was
+materialized, a source-diversity limitation rather than a token-dose gap.
+
+Frozen artifacts (private dataset storage; arm summary also lists histograms,
+seed, label delta and per-bucket deltas):
+
+| Artifact | SHA-256 |
+|---|---|
+| `frozen-v1/story-arm-v1.jsonl` | `6164ac406ca320d33aa660151f443f753693a7b650c6a43691dae071a22dd4a3` |
+| `frozen-v1/control-arm-v1.jsonl` | `5d1353a34f9544a2d49863063f1d0edc9cc916f4ad6cc086132ef65c86615800` |
+| `frozen-v1/arm-summary.json` | `39567069da3370d11b2b820aeee0c919b6a7f34453acd75ab802ad79a7d3ada2` |
+| `source-samples/arl-panel-v1.jsonl` (sealed, 60 items) | `2cad69920bdaeb4384ad44a6caad1ccfbabd28f26cc1d810993722611f711616` |
+
+Artifacts are under `/srv/wNVM/datasets/tensor64/d640-story-supply/` on WRX80
+and mirrored in `/Volumes/NVM/Tensor64-Private/working/d640-story-supply/`;
+large text manifests are not committed. Residual mismatch: bucket 448 differs
+by 9.28% in document count; control total differs by 5,634 labels (0.5635%).
+Six freeze-helper tests pass. This freezes corpus supply, not model weights or a
+training launch.
