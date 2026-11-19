@@ -32,6 +32,9 @@ class MatrixTest(unittest.TestCase):
         cls.dll.falcon_w8_gemv.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
                                          ctypes.c_void_p, ctypes.c_float, ctypes.c_bool, ctypes.c_void_p]
         cls.dll.falcon_w8_gemv.restype = ctypes.c_bool
+        cls.dll.falcon_w8_gemv_dots.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
+                                              ctypes.c_void_p, ctypes.c_float, ctypes.c_bool, ctypes.c_void_p]
+        cls.dll.falcon_w8_gemv_dots.restype = ctypes.c_bool
         cls.dll.falcon_w8_embedding.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
                                               ctypes.c_uint32, ctypes.c_void_p]
         cls.dll.falcon_w8_embedding.restype = ctypes.c_bool
@@ -97,6 +100,37 @@ class MatrixTest(unittest.TestCase):
 
     def test_body(self):
         self.check_tensor(1, 'w8_g32.gptq.model.layers.0.mamba.in_proj.pt', False)
+
+    def test_dots_old_floor_vs_shift_real_slab(self):
+        rng = np.random.default_rng(1907)
+        with BANK.open('rb') as f:
+            f.seek(256 + 32)
+            _, cols, rows, _, offset, size, code_bytes, _ = struct.unpack('>8I', f.read(32))
+            f.seek(offset)
+            slab = f.read(size)
+        groups = cols // 32
+        meta = np.frombuffer(slab[code_bytes:], dtype='>u4').reshape(groups, rows)
+        dots = rng.integers(-(1 << 31), 1 << 31, (groups, rows), dtype=np.int32)
+        dots.flat[:10] = [0, 1, -1, 512, -512, 513, -513, 511, -511, -(1 << 31)]
+        product = dots.astype(np.int64) * (meta & 65535).astype(np.int64)
+        # Original C truncation plus negative-remainder correction versus shift.
+        trunc = np.where(product < 0, -((-product) // 512), product // 512)
+        old = trunc - ((product < 0) & (product % 512 != 0))
+        np.testing.assert_array_equal(old, product >> 9)
+        scale = (meta[0] >> 16).astype(np.uint16).view(np.float16).astype(np.float64)
+        act_scale = float(np.float32(0.03125))
+        expected = (old.sum(axis=0).astype(np.float64) * (2.0 / 32767.0) *
+                    (scale * act_scale)).astype(np.float32)
+        output = np.empty(rows, dtype=np.float32)
+        blob = ctypes.create_string_buffer(slab)
+        self.assertTrue(self.dll.falcon_w8_gemv_dots(blob, rows, cols, dots.ctypes.data,
+                                                    act_scale, False, output.ctypes.data))
+        np.testing.assert_array_equal(output.view(np.uint32), expected.view(np.uint32))
+        # A malformed group scale must still be rejected.
+        corrupt = bytearray(slab)
+        corrupt[code_bytes + rows * 4] ^= 1
+        self.assertFalse(self.dll.falcon_w8_gemv_dots(ctypes.create_string_buffer(bytes(corrupt)),
+                         rows, cols, dots.ctypes.data, act_scale, False, output.ctypes.data))
 
     def test_tied_head(self):
         self.check_tensor(0, 'w8_lpv_row.gptq.lm_head.pt', True)

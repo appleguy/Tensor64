@@ -100,24 +100,35 @@ bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
     if (!slab || !dots || !out || !rows || !cols || cols % 32u) return false;
     uint32_t groups = cols / 32u;
     const uint8_t *meta = slab + (size_t)rows * cols;
-    for (uint32_t r = 0; r < rows; ++r) {
-        if (falcon_w8_row_hook && (r & 31u) == 0) falcon_w8_row_hook();
-        int64_t accum = 0;
-        uint32_t wrapped = 0;
-        uint32_t first = be32(meta + (size_t)r * 4u);
+    /* Bound stack use even for large slabs. Within each tile, both metadata and
+     * RSP dots are walked in their native group-major order. */
+    for (uint32_t base = 0; base < rows; base += 32u) {
+        uint32_t n = rows - base < 32u ? rows - base : 32u;
+        int64_t accum[32] = {0};
+        uint32_t wrapped[32] = {0}, first[32];
+        for (uint32_t r = 0; r < n; ++r)
+            first[r] = be32(meta + (size_t)(base + r) * 4u);
         for (uint32_t g = 0; g < groups; ++g) {
-            uint32_t m = be32(meta + ((size_t)g * rows + r) * 4u);
-            if ((m >> 16) != (first >> 16) || (head && (m & 65535u) != 32767u)) return false;
-            int32_t word = dots[(size_t)g * rows + r];
-            if (head) wrapped += (uint32_t)word;
-            else {
-                int64_t scaled = (int64_t)word * (int64_t)(m & 65535u);
-                accum += scaled / 512 - (scaled < 0 && scaled % 512 != 0);
+            if (falcon_w8_row_hook) falcon_w8_row_hook();
+            size_t offset = (size_t)g * rows + base;
+            for (uint32_t r = 0; r < n; ++r) {
+                uint32_t m = be32(meta + (offset + r) * 4u);
+                if ((m >> 16) != (first[r] >> 16) || (head && (m & 65535u) != 32767u)) return false;
+                int32_t word = dots[offset + r];
+                if (head) wrapped[r] += (uint32_t)word;
+                else {
+                    /* int32 x unsigned 16 bits fits in int64. The supported
+                     * targets use arithmetic signed right shift. */
+                    int64_t scaled = (int64_t)word * (int32_t)(m & 65535u);
+                    accum[r] += scaled >> 9;
+                }
             }
         }
-        double scale = (double)falcon_w8_f16_to_f32(first >> 16) * (double)act_scale;
-        if (head) accum = wrapped < 0x80000000u ? (int64_t)wrapped : (int64_t)wrapped - 4294967296LL;
-        out[r] = (float)((double)accum * (head ? 1.0 / 256.0 : 2.0 / 32767.0) * scale);
+        for (uint32_t r = 0; r < n; ++r) {
+            double scale = (double)falcon_w8_f16_to_f32(first[r] >> 16) * (double)act_scale;
+            if (head) accum[r] = wrapped[r] < 0x80000000u ? (int64_t)wrapped[r] : (int64_t)wrapped[r] - 4294967296LL;
+            out[base + r] = (float)((double)accum[r] * (head ? 1.0 / 256.0 : 2.0 / 32767.0) * scale);
+        }
     }
     return true;
 }
