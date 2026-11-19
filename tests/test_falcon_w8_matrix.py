@@ -35,6 +35,8 @@ class MatrixTest(unittest.TestCase):
         cls.dll.falcon_w8_gemv_dots.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
                                               ctypes.c_void_p, ctypes.c_float, ctypes.c_bool, ctypes.c_void_p]
         cls.dll.falcon_w8_gemv_dots.restype = ctypes.c_bool
+        cls.dll.falcon_w8_gemv_dots_meta.argtypes = cls.dll.falcon_w8_gemv_dots.argtypes
+        cls.dll.falcon_w8_gemv_dots_meta.restype = ctypes.c_bool
         cls.dll.falcon_w8_embedding.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
                                               ctypes.c_uint32, ctypes.c_void_p]
         cls.dll.falcon_w8_embedding.restype = ctypes.c_bool
@@ -125,6 +127,10 @@ class MatrixTest(unittest.TestCase):
         blob = ctypes.create_string_buffer(slab)
         self.assertTrue(self.dll.falcon_w8_gemv_dots(blob, rows, cols, dots.ctypes.data,
                                                     act_scale, False, output.ctypes.data))
+        np.testing.assert_array_equal(output.view(np.uint32), expected.view(np.uint32))
+        metadata = ctypes.create_string_buffer(slab[code_bytes:])
+        self.assertTrue(self.dll.falcon_w8_gemv_dots_meta(metadata, rows, cols, dots.ctypes.data,
+                                                         act_scale, False, output.ctypes.data))
         np.testing.assert_array_equal(output.view(np.uint32), expected.view(np.uint32))
         # A malformed group scale must still be rejected.
         corrupt = bytearray(slab)

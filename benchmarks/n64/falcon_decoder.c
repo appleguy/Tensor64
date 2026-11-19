@@ -1650,6 +1650,58 @@ static bool sd_pa_wait(sd_t *s)
     return sd_pa.ready;
 }
 
+/* Split an oversized W8 slab along whole groups. Code and metadata are
+ * separate contiguous regions on disk; each part must fit a half-slab. */
+static uint32_t sd_w8_split_groups(const sd_tensor_t *T)
+{
+    uint32_t groups = T->cols / SD_GROUP, first = groups / 2u;
+    uint32_t group_bytes = T->slab_rows * 32u;
+    if (T->slab_bytes <= sd_pa_cap || !first ||
+        first * group_bytes > sd_pa_cap || (groups - first) * group_bytes > sd_pa_cap ||
+        groups * T->slab_rows * 4u > sd_pa_cap) return 0;
+    return first;
+}
+
+static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
+{
+    sd_pa.off = off;
+    sd_pa.bytes = bytes;
+    sd_pa.out = sd_pa_buf[bi];
+    sd_pa.buf = bi;
+    sd_pa.done = 0;
+    sd_pa.ready = sd_pa.failed = sd_pa.dma = false;
+    sd_pa.active = sd_pf.armed && bytes <= sd_pa_cap &&
+        (off & 15u) == 0 && (bytes & 15u) == 0 && ((uintptr_t)sd_pa.out & 15u) == 0;
+    sd_pa_look = (off + bytes) / SD_CARD_SECTOR_BYTES;
+    if (sd_pa.active) sd_stage_pump();
+}
+
+static uint32_t sd_pa_take(sd_t *s, uint32_t off, uint32_t bytes, uint32_t fallback)
+{
+    if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == bytes && sd_pa_wait(s)) {
+        uint32_t bi = sd_pa.buf;
+        sd_pa.active = sd_pa.ready = false;
+        return bi;
+    }
+    sd_pa_cancel();
+    if (!sd_rom_read(s, off, sd_pa_buf[fallback], bytes)) {
+        memset(sd_pa_buf[fallback], 0, bytes);
+        s->io_failed = true;
+    }
+    return fallback;
+}
+
+static void sd_w8_prefetch_next(sd_t *s, uint32_t tensor, uint32_t slab, uint32_t bi)
+{
+    sd_cursor_t c = { tensor, slab };
+    sd_cursor_advance(s, &c);
+    const sd_tensor_t *N = &s->tensors[c.t];
+    uint32_t split = sd_w8_split_groups(N);
+    uint32_t bytes = split ? split * N->slab_rows * 32u : N->slab_bytes;
+    if (!(c.t == 0 && c.slab < s->pin_slabs) && bytes <= sd_pa_cap)
+        sd_pa_begin(N->offset + c.slab * N->slab_bytes, bytes, bi);
+}
+
 /* W8 slabs in cyclic bank order; the slab after this one is already copying into the other buffer
  * while the caller computes on this one. A wrong guess just drops the request. */
 static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t slab)
@@ -1672,23 +1724,7 @@ static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t sla
         }
     }
     sd_pa_cur = bi;
-    sd_cursor_t c = { tensor, slab };
-    sd_cursor_advance(s, &c);
-    const sd_tensor_t *N = &s->tensors[c.t];
-    uint32_t nbi = bi ^ 1u;
-    if (!(c.t == 0 && c.slab < s->pin_slabs) && sd_pf.armed &&
-        T->slab_bytes <= sd_pa_cap && N->slab_bytes <= sd_pa_cap) {
-        uint8_t *nb = sd_pa_buf[nbi];
-        sd_pa.off = N->offset + c.slab * N->slab_bytes;
-        sd_pa.bytes = N->slab_bytes;
-        sd_pa.out = nb;
-        sd_pa.buf = nbi;
-        sd_pa.done = 0;
-        sd_pa.ready = sd_pa.failed = sd_pa.dma = false;
-        sd_pa.active = (sd_pa.off & 15u) == 0 && (sd_pa.bytes & 15u) == 0 && ((uintptr_t)nb & 15u) == 0;
-        sd_pa_look = (sd_pa.off + sd_pa.bytes) / SD_CARD_SECTOR_BYTES;
-        if (sd_pa.active) sd_stage_pump();
-    }
+    if (T->slab_bytes <= sd_pa_cap) sd_w8_prefetch_next(s, tensor, slab, bi ^ 1u);
     return sd_pa_buf[bi];
 }
 #endif
@@ -2503,10 +2539,72 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
 }
 #endif
 
+#if SD_ASYNC_ACTIVE && T64_FALCON_W8_RSP
+/* The 977 KiB in_proj does not fit a half-slab. Pipeline two whole-group
+ * code regions and then metadata; never reuse a half until its RSP reads
+ * have completed. Dots remain group-major and the epilogue sees all groups. */
+static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
+                                uint32_t slab, uint32_t first, float *out)
+{
+    uint32_t rows = T->slab_rows, groups = T->cols / SD_GROUP;
+    uint32_t off = T->offset + slab * T->slab_bytes;
+    uint32_t group_bytes = rows * 32u, first_bytes = first * group_bytes;
+    uint32_t rest_bytes = (groups - first) * group_bytes;
+    uint32_t meta_bytes = groups * rows * 4u;
+    int32_t *dots = (int32_t *)s->dots;
+    const int16_t *act = s->act;
+    uint32_t bi = sd_pa_take(s, off, first_bytes, 0);
+    if (s->io_failed) return false;
+    sd_pa_begin(off + first_bytes, rest_bytes, bi ^ 1u);
+    uint32_t t0 = TICKS_READ();
+    data_cache_hit_writeback(sd_pa_buf[bi], first_bytes);
+    for (uint32_t g = 0; g < first; ++g)
+        gemv_w8_submit(sd_pa_buf[bi] + (size_t)g * group_bytes,
+                       act + g * SD_GROUP, dots + (size_t)g * rows, rows);
+    rspq_syncpoint_t sp = rspq_syncpoint_new();
+    rspq_flush();
+    while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+    s->prof.rsp += TICKS_READ() - t0;
+
+    bi = sd_pa_take(s, off + first_bytes, rest_bytes, bi ^ 1u);
+    if (s->io_failed) return false;
+    sd_pa_begin(off + T->code_bytes, meta_bytes, bi ^ 1u);
+    t0 = TICKS_READ();
+    data_cache_hit_writeback(sd_pa_buf[bi], rest_bytes);
+    for (uint32_t g = first; g < groups; ++g)
+        gemv_w8_submit(sd_pa_buf[bi] + (size_t)(g - first) * group_bytes,
+                       act + g * SD_GROUP, dots + (size_t)g * rows, rows);
+    sp = rspq_syncpoint_new();
+    rspq_flush();
+    while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+    data_cache_hit_invalidate(dots, (size_t)groups * rows * sizeof(*dots));
+    s->prof.rsp += TICKS_READ() - t0;
+
+    uint32_t mi = sd_pa_take(s, off + T->code_bytes, meta_bytes, bi ^ 1u);
+    if (s->io_failed) return false;
+    sd_w8_prefetch_next(s, tensor, slab, mi ^ 1u);
+    t0 = TICKS_READ();
+    bool ok = falcon_w8_gemv_dots_meta(sd_pa_buf[mi], rows, T->cols, dots,
+                                        s->ascale[0], false, out);
+    s->prof.epi += TICKS_READ() - t0;
+    if (!ok) s->io_failed = true;
+    return ok;
+}
+#endif
+
 /* out[P][rows] = W * act[0..P-1]; streams the matrix once for all P vectors. */
 static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
 {
     const uint32_t tensor = (uint32_t)(T - s->tensors);
+#if SD_ASYNC_ACTIVE && T64_FALCON_W8_RSP
+    uint32_t split = P == 1 ? sd_w8_split_groups(T) : 0;
+    if (split) {
+        for (uint32_t slab = 0; slab < T->slab_count; ++slab)
+            if (!sd_w8_project_split(s, T, tensor, slab, split,
+                                     out + (size_t)slab * T->slab_rows)) return false;
+        return true;
+    }
+#endif
 #if T64_LOOKAHEAD_PROJECT
     if (P == 1 && T->slab_count > 1) {
         uint32_t buf = 0;

@@ -94,12 +94,11 @@ bool falcon_w8_gemv(const uint8_t *slab, uint32_t rows, uint32_t cols,
     return true;
 }
 
-bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
-                         const int32_t *dots, float act_scale, bool head, float *out)
+bool falcon_w8_gemv_dots_meta(const uint8_t *meta, uint32_t rows, uint32_t cols,
+                              const int32_t *dots, float act_scale, bool head, float *out)
 {
-    if (!slab || !dots || !out || !rows || !cols || cols % 32u) return false;
+    if (!meta || !dots || !out || !rows || !cols || cols % 32u) return false;
     uint32_t groups = cols / 32u;
-    const uint8_t *meta = slab + (size_t)rows * cols;
     /* Bound stack use even for large slabs. Within each tile, both metadata and
      * RSP dots are walked in their native group-major order. */
     for (uint32_t base = 0; base < rows; base += 32u) {
@@ -131,6 +130,14 @@ bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
         }
     }
     return true;
+}
+
+bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
+                         const int32_t *dots, float act_scale, bool head, float *out)
+{
+    if (!slab) return false;
+    return falcon_w8_gemv_dots_meta(slab + (size_t)rows * cols, rows, cols,
+                                    dots, act_scale, head, out);
 }
 
 bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32])

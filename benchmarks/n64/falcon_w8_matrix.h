@@ -12,6 +12,9 @@ bool falcon_w8_gemv(const uint8_t *slab, uint32_t rows, uint32_t cols,
  * wrapped words over groups. Bit-identical to the C reference. */
 bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
                          const int32_t *dots, float act_scale, bool head, float *out);
+/* Identical epilogue with separately staged group-major metadata. */
+bool falcon_w8_gemv_dots_meta(const uint8_t *meta, uint32_t rows, uint32_t cols,
+                              const int32_t *dots, float act_scale, bool head, float *out);
 bool falcon_w8_embedding(const uint8_t *slab, uint32_t rows, uint32_t cols,
                          uint32_t row, float *out);
 bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32]);
