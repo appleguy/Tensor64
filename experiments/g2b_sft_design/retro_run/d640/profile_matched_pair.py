@@ -93,7 +93,7 @@ def main():
     if report['story_steps'] != report['control_steps'] or report['story_steps'] != 511:
         raise ValueError('unexpected paired update count')
     args.out.mkdir(parents=True, exist_ok=False)
-    (args.out / 'admission.json').write_text(json.dumps({'sha256': shas, 'audit': report},
+    (args.out / 'admission.json').write_text(json.dumps({'sha256': shas, 'audit': report, 'micro': args.micro},
                                                         indent=2, sort_keys=True) + '\n', encoding='utf8')
     for arm in ('story', 'control'):
         admitted_pair(records, receipts, args.bead_comments)

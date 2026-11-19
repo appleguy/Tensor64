@@ -38,3 +38,24 @@ def test_dry_run_command_preserves_shared_recipe(tmp_path):
     assert command[command.index('--micro') + 1] == '2'
     assert command[command.index('--eval-batch') + 1] == '1'
     assert '--compile' in command and '--profile' in command
+
+
+def test_training_requires_complete_matching_profile(tmp_path):
+    from experiments.g2b_sft_design.retro_run.d640.train_matched_pair import (
+        validate_profile,
+    )
+
+    sha = {'story': '1' * 64, 'control': '2' * 64}
+    audit = {'batch': 4, 'story_steps': 511, 'control_steps': 511}
+    (tmp_path / 'admission.json').write_text(json.dumps({'sha256': sha, 'micro': 2, 'audit': audit}))
+    for arm in ('story', 'control'):
+        (tmp_path / arm).mkdir()
+        for path in (tmp_path / arm / 'final.pt', tmp_path / arm / 'profile_top.txt',
+                     tmp_path / (arm + '.gpu.csv'), tmp_path / (arm + '.log')):
+            path.write_text('ok')
+    assert validate_profile(tmp_path, sha, 2) == audit
+    with pytest.raises(ValueError, match='microbatch mismatch'):
+        validate_profile(tmp_path, sha, 1)
+    (tmp_path / 'control' / 'profile_top.txt').write_text('')
+    with pytest.raises(ValueError, match='missing completed profile'):
+        validate_profile(tmp_path, sha, 2)
