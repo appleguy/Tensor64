@@ -92,6 +92,6 @@ MEASURED-PC, flux 3090, ctx64 study set (100 items, 2700 tokens; PC exact of 30 
 | mixed plan B QAT | 0.0959 | 0.853 | 1 | 0.334 | — |
 | W4 g32 QAT | 0.2196 | 0.776 | 1 | 0.282 | 100 |
 
-Mean continuation log-prob versus FP32: W8 body -0.0075 nat/token, W6 g32 -0.0316. Unlike W8, W6 and below produce divergences at reference gaps of 1 nat or more.
+Mean FP32 log-prob of each format's own greedy continuation, versus FP32's -0.5044 nat/token: W16 -0.0064, W8 -0.0051, W6 GPTQ -0.0318, W6 QAT -0.0101, mixed plan F QAT -0.0512, W4 QAT -0.1843. Held-out exact continuations of 100: W16 75, W8 63, W6 QAT 20, W4 QAT 0. Unlike W8, W6 and below produce divergences at reference gaps of 1 nat or more. Full table and paths: lane result t64-falcon-qat (commits 5c3e6f3ed, 25a6fde41, 4f548153a).
 
 QAT cuts W6 KL by a third but leaves it about 8x W8, and no mixed allocation reaches the W16-to-W8 band. W8 g32 stays. The console speed path is SD staging and prefetch (`2026-11-19_falcon_sd_staging_design.md`). Once SD reads hide under the roughly 9.9 s compute window, fewer bytes stop paying until compute shrinks. Resume this only if SD time is exposed again after prefetch.
