@@ -57,3 +57,27 @@ def test_score_requires_complete_independent_boolean_ratings():
     ratings[0]['A']['continuity'] = 1
     with pytest.raises(ValueError, match='Booleans'):
         score(assignment, ratings)
+
+
+def test_stop_diagnostics_join_only_after_blinded_ratings():
+    from experiments.g2b_sft_design.retro_run.d640.score_blind_arl import (
+        stop_diagnostics,
+    )
+    tapes, shas = fixture()
+    ids = iter(f'anon-{i}' for i in range(60))
+    _, assignment = blind(tapes, shas, random.Random(19), lambda: next(ids))
+    ratings = []
+    for item in assignment['items']:
+        row = {'id': item['id']}
+        for side, arm in zip('ABC', item['order']):
+            row[side] = {'continuity': True, 'causal_progression': True, 'complete_ending': arm == 'story'}
+        ratings.append(row)
+    for arm in ARMS:
+        for row in tapes[arm]:
+            row.update(stop='eos', tokens=12)
+    result = stop_diagnostics(assignment, ratings, tapes)
+    assert result['story']['stop_counts']['eos_complete'] == 60
+    assert result['control']['stop_counts']['eos_incomplete'] == 60
+    tapes['story'][0]['id'] = 'wrong'
+    with pytest.raises(ValueError, match='tape IDs'):
+        stop_diagnostics(assignment, ratings, tapes)

@@ -85,16 +85,63 @@ def score(assignment, ratings):
                 for criterion in ('coherence', 'complete_ending', 'joint')} for arm in paired}}
 
 
+def stop_diagnostics(assignment, ratings, tapes):
+    """Join private token stops only after independent ratings are frozen."""
+    if set(tapes) != set(ARMS):
+        raise ValueError('all three tapes required')
+    score(assignment, ratings)  # validate complete assignments and blinded ratings first
+    rating_by_id = {row['id']: row for row in ratings}
+    expected = {row['source_id'] for row in assignment['items']}
+    if len(expected) != 60:
+        raise ValueError('duplicate source item ID')
+    output = {}
+    for arm in ARMS:
+        rows = tapes[arm]
+        by_id = {row['id']: row for row in rows}
+        if len(rows) != 60 or len(by_id) != 60 or set(by_id) != expected:
+            raise ValueError('tape IDs mismatch')
+        counts, lengths = Counter(), []
+        for item in assignment['items']:
+            row = by_id[item['source_id']]
+            stop, tokens = row['stop'], row['tokens']
+            if stop not in ('eos', 'eot', 'cap') or type(tokens) is not int or not 1 <= tokens <= 96:
+                raise ValueError('invalid generation stop or token count')
+            side = 'ABC'[item['order'].index(arm)]
+            completed = rating_by_id[item['id']][side]['complete_ending']
+            counts[stop] += 1
+            counts[stop + ('_complete' if completed else '_incomplete')] += 1
+            lengths.append(tokens)
+        output[arm] = {'stop_counts': dict(counts), 'tokens_min': min(lengths),
+                       'tokens_max': max(lengths), 'tokens_mean': sum(lengths) / len(lengths)}
+    return output
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--assignment', type=Path, required=True)
     ap.add_argument('--ratings', type=Path, required=True)
     ap.add_argument('--assignment-receipt', type=Path, required=True)
     ap.add_argument('--ratings-receipt', type=Path, required=True)
+    for arm in ARMS:
+        ap.add_argument('--' + arm + '-tape', type=Path)
+        ap.add_argument('--' + arm + '-tape-receipt', type=Path)
     args = ap.parse_args()
     assignment, assignment_sha = receipted_bytes(args.assignment, args.assignment_receipt)
     ratings, ratings_sha = receipted_bytes(args.ratings, args.ratings_receipt)
-    result = score(json.loads(assignment), [json.loads(line) for line in ratings.splitlines() if line.strip()])
+    assignment = json.loads(assignment)
+    ratings = [json.loads(line) for line in ratings.splitlines() if line.strip()]
+    result = score(assignment, ratings)
+    requested = [getattr(args, arm + suffix) for arm in ARMS for suffix in ('_tape', '_tape_receipt')]
+    if any(requested):
+        if not all(requested):
+            ap.error('all three tapes and receipts are required together')
+        tapes, tape_shas = {}, {}
+        for arm in ARMS:
+            raw, tape_shas[arm] = receipted_bytes(getattr(args, arm + '_tape'),
+                                                  getattr(args, arm + '_tape_receipt'))
+            tapes[arm] = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        result['stop_diagnostics'] = stop_diagnostics(assignment, ratings, tapes)
+        result['tape_sha256'] = tape_shas
     result.update(assignment_sha256=assignment_sha, ratings_sha256=ratings_sha)
     print(json.dumps(result, sort_keys=True))
 
