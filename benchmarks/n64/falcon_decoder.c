@@ -1697,6 +1697,9 @@ static void sd_w8_prefetch_next(sd_t *s, uint32_t tensor, uint32_t slab, uint32_
     sd_cursor_advance(s, &c);
     const sd_tensor_t *N = &s->tensors[c.t];
     uint32_t split = sd_w8_split_groups(N);
+    /* The vocabulary head uses sd_slab_acquire directly, not sd_project's
+     * split path. Do not launch a partial head that it cannot consume. */
+    if (c.t == 0 && split) return;
     uint32_t bytes = split ? split * N->slab_rows * 32u : N->slab_bytes;
     if (!(c.t == 0 && c.slab < s->pin_slabs) && bytes <= sd_pa_cap)
         sd_pa_begin(N->offset + c.slab * N->slab_bytes, bytes, bi);
