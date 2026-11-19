@@ -34,3 +34,13 @@ def test_scoring_rejects_outside_gpu_queue_before_cuda(monkeypatch):
     monkeypatch.setattr(score.torch.cuda, 'device_count', lambda: pytest.fail('CUDA queried before queue admission'))
     with pytest.raises(RuntimeError, match='queue required'):
         score.main()
+
+
+def test_deferred_checkpoint_identity_detects_replacement(tmp_path):
+    from experiments.g2b_sft_design.retro_run.d640.score_recipe_retention import checkpoint_identity
+    checkpoint = tmp_path / 'final.pt'
+    checkpoint.write_bytes(b'one')
+    before = checkpoint_identity(checkpoint)
+    assert before['sha256'] is None
+    checkpoint.write_bytes(b'two changed')
+    assert checkpoint_identity(checkpoint) != before

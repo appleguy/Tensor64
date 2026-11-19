@@ -21,7 +21,7 @@ def blind(tapes, checkpoint_shas, rng, new_id):
     for arm in ARMS:
         if [r['id'] for r in tapes[arm]] != ids:
             raise ValueError('arm panel IDs or order mismatch')
-        if len(checkpoint_shas[arm]) != 64 or any(c not in '0123456789abcdef' for c in checkpoint_shas[arm]):
+        if checkpoint_shas[arm] is not None and (len(checkpoint_shas[arm]) != 64 or any(c not in '0123456789abcdef' for c in checkpoint_shas[arm])):
             raise ValueError('invalid checkpoint SHA')
     public, private, used = [], [], set()
     for idx, source_id in enumerate(ids):

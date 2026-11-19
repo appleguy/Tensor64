@@ -31,11 +31,19 @@ def receipt_sha(path, receipt):
     return trusted_base_identity(path, value, receipt)
 
 
+def checkpoint_identity(path):
+    """Bind an unhashed job-40 checkpoint without inventing a digest."""
+    st = path.stat()
+    return {'path': str(path.resolve()), 'st_dev': st.st_dev, 'st_ino': st.st_ino,
+            'st_size': st.st_size, 'st_mtime_ns': st.st_mtime_ns, 'st_ctime_ns': st.st_ctime_ns,
+            'sha256': None, 'sha_status': 'deferred to managed reader'}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ('parent', 'control', 'story', 'records', 'tokenizer'):
         ap.add_argument('--' + key, type=Path, required=True)
-        ap.add_argument('--' + key + '-receipt', type=Path, required=True)
+        ap.add_argument('--' + key + '-receipt', type=Path, required=key not in ('control', 'story'))
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--steps', type=int, default=511)
     ap.add_argument('--batch', type=int, default=4)
@@ -46,7 +54,10 @@ def main():
     torch.set_num_threads(8)
     sources = {key: getattr(args, key) for key in ('parent', 'control', 'story', 'records', 'tokenizer')}
     receipts = {key: getattr(args, key + '_receipt') for key in sources}
-    shas = {key: receipt_sha(sources[key], receipts[key]) for key in sources}
+    identities = {key: checkpoint_identity(sources[key]) for key in ('control', 'story')}
+    shas = {key: receipt_sha(sources[key], receipts[key]) for key in ('parent', 'records', 'tokenizer')}
+    shas.update({key: receipt_sha(sources[key], receipts[key]) if receipts[key] else None
+                 for key in ('control', 'story')})
     if (shas['parent'], shas['records'], shas['tokenizer']) != (PARENT, RECORDS, TOKENIZER):
         raise ValueError('parent, incumbent records or tokenizer receipt mismatch')
     tok = load_tokenizer(args.tokenizer)
@@ -80,9 +91,12 @@ def main():
         del model
         torch.cuda.empty_cache()
     for key in sources:
-        if receipt_sha(sources[key], receipts[key]) != shas[key]:
+        if key in identities and checkpoint_identity(sources[key]) != identities[key]:
+            raise ValueError('checkpoint identity changed during scoring: ' + key)
+        if receipts[key] and receipt_sha(sources[key], receipts[key]) != shas[key]:
             raise ValueError('input identity changed during scoring: ' + key)
     result = {'checkpoint_sha256': {k: shas[k] for k in ('parent', 'control', 'story')},
+              'checkpoint_identity': identities,
               'records_sha256': shas['records'], 'tokenizer_sha256': shas['tokenizer'],
               'split': 'incumbent pair_id hash < 50/1000; packed after split',
               'geometry': geometry, 'loss_nats_per_label': losses,
