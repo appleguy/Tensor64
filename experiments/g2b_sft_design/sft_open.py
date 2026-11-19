@@ -256,6 +256,7 @@ def _train():
                     help='optional exact update budget, no larger than complete epochs')
     ap.add_argument('--batch', type=int, default=32, help='windows per update (micro-batch x accum)')
     ap.add_argument('--micro', type=int, default=16)
+    ap.add_argument('--eval-batch', type=int, default=16, help='validation windows per forward pass')
     ap.add_argument('--lr', type=float, default=1e-4)
     ap.add_argument('--warmup', type=int, default=8)
     ap.add_argument('--cooldown-frac', type=float, default=0.10)
@@ -287,6 +288,8 @@ def _train():
             ap.error('raw-story requires D640, explicit story validation, execution recording, and no extra records or KD')
     elif a.story_validation:
         ap.error('--story-validation is exclusive to raw-story')
+    if a.eval_batch < 1:
+        ap.error('--eval-batch must be positive')
     if a.sequence_pack and a.seq_len < 2:
         ap.error('--seq-len must be at least 2')
     global _REC
@@ -413,7 +416,7 @@ def _train():
     print(json.dumps(meta), flush=True)
     log.write(json.dumps({'meta': meta}) + '\n')
     rng = random.Random(a.seed)
-    val0 = evaluate(model, fwd, val, left_len, device)
+    val0 = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch)
     print('epoch0 val_ce', val0, flush=True)
     log.write(json.dumps({'epoch': 0, 'val_ce': val0}) + '\n')
     step, t_run = 0, time.time()
@@ -471,7 +474,7 @@ def _train():
                 print(json.dumps(rec), flush=True)
             if step == total:
                 break
-        v = evaluate(model, fwd, val, left_len, device)
+        v = evaluate(model, fwd, val, left_len, device, bs=a.eval_batch)
         print('epoch', epoch, 'val_ce', v, flush=True)
         log.write(json.dumps({'epoch': epoch, 'val_ce': v}) + '\n'); log.flush()
         if epoch < a.epochs and step < total:  # one rolling checkpoint: E: has little free space
