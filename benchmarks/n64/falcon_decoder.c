@@ -18,6 +18,12 @@
 #include <malloc.h>
 #include "common/t64_status.h"
 #include "rsp/gemv_i4.h"
+#ifndef T64_FALCON_W8_RSP
+#define T64_FALCON_W8_RSP 0
+#endif
+#if T64_FALCON_W8_RSP
+#include "rsp/gemv_w8.h"
+#endif
 #include "rsp/mamba_scan.h"
 #include "model_trace.h"
 #endif
@@ -150,12 +156,62 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #endif
 
 
+#if T64_FALCON_W8_RSP && !defined(T64_NATIVE_SMOL)
+/* Kernel-level exactness: RSP 256*dot (int32 wrap) vs the int64 C reference, incl. extremes. */
+static void sd_w8_rsp_selftest(void)
+{
+    enum { ROWS = 128, CASES = 6 };
+    uint8_t *w = malloc_uncached(ROWS * 32);
+    int16_t *a = malloc_uncached(32 * sizeof(int16_t));
+    int32_t *o = malloc_uncached(ROWS * sizeof(int32_t));
+    if (!w || !a || !o) { debugf("T64BENCH,W8RSP_SELFTEST,alloc_failed\n"); return; }
+    uint32_t seed = 12345u, bad = 0, first_bad = 0xFFFFFFFFu;
+    for (uint32_t c = 0; c < CASES; ++c) {
+        for (uint32_t i = 0; i < ROWS * 32u; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            w[i] = c == 0 ? (uint8_t)(seed >> 24) : c == 1 ? 0x80u : c == 2 ? 0x7Fu :
+                   c == 3 ? ((i & 1u) ? 0x80u : 0x7Fu) : c == 4 ? 0u : (uint8_t)(seed >> 20);
+        }
+        for (uint32_t i = 0; i < 32u; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            a[i] = c == 0 ? (int16_t)(seed >> 16) : (c == 1 || c == 2) ? (int16_t)-32768 :
+                   c == 3 ? (int16_t)((i & 1u) ? 32767 : -32768) : c == 4 ? 1234 : (int16_t)(seed >> 18);
+        }
+        data_cache_hit_writeback_invalidate(w, ROWS * 32);
+        data_cache_hit_writeback_invalidate(a, 32 * sizeof(int16_t));
+        memset(o, 0xA5, ROWS * sizeof(int32_t));
+        data_cache_hit_writeback_invalidate(o, ROWS * sizeof(int32_t));
+        gemv_w8_submit(w, a, o, ROWS);
+        rspq_wait();
+        data_cache_hit_invalidate(o, ROWS * sizeof(int32_t));
+        for (uint32_t r = 0; r < ROWS; ++r) {
+            int64_t dot = 0;
+            for (uint32_t k = 0; k < 32u; ++k) dot += (int64_t)a[k] * (int8_t)w[r * 32u + k];
+            int32_t want = (int32_t)(uint32_t)((uint64_t)dot * 256u);
+            if (o[r] != want) {
+                if (first_bad == 0xFFFFFFFFu) {
+                    first_bad = c * ROWS + r;
+                    debugf("T64BENCH,W8RSP_SELFTEST_BAD,case=%u,row=%u,got=%d,want=%d\n", (unsigned)c, (unsigned)r, (int)o[r], (int)want);
+                }
+                ++bad;
+            }
+        }
+    }
+    debugf("T64BENCH,W8RSP_SELFTEST,cases=%u,rows=%u,bad=%u\n", (unsigned)CASES, (unsigned)ROWS, (unsigned)bad);
+    free_uncached(w); free_uncached(a); free_uncached(o);
+}
+#endif
+
 #ifndef T64_NATIVE_SMOL
 static void sd_gemv_init(void)
 {
     rspq_init();
     rdpq_init();
     gemv_i4v_init();
+#if T64_FALCON_W8_RSP
+    gemv_w8_init();
+    sd_w8_rsp_selftest();
+#endif
 #if T64_FALCON_INT16_MAMBA
     mamba_scan_init();
 #endif
@@ -1493,6 +1549,29 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
 #if T64_FALCON_W8
     (void)slab_idx;
     bool head = T == &s->tensors[0];
+#if T64_FALCON_W8_RSP
+    {
+        const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+        const int16_t *a = s->act + (size_t)p * T->cols;
+        int32_t *dots = (int32_t *)s->dots;
+        uint32_t t0 = TICKS_READ();
+        /* The slab may carry CPU-written (bounce) bytes: make RDRAM current for the RSP DMA. */
+        data_cache_hit_writeback((void *)slab, T->code_bytes);
+        for (uint32_t g = 0; g < groups; ++g)
+            gemv_w8_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP, dots + (size_t)g * S, S);
+        rspq_wait();
+        data_cache_hit_invalidate(dots, (size_t)groups * S * sizeof(int32_t));
+        uint32_t t1 = TICKS_READ();
+        s->prof.rsp += t1 - t0;
+        if (!falcon_w8_gemv_dots(slab, S, T->cols, dots, s->ascale[p], head, out)) {
+            s->io_failed = true;
+            return;
+        }
+        s->prof.epi += TICKS_READ() - t1;
+        if (head) for (uint32_t r = 0; r < S; ++r) out[r] *= 0.078125f;
+        return;
+    }
+#endif
     if (!falcon_w8_gemv(slab, T->slab_rows, T->cols,
                         s->act + (size_t)p * T->cols, s->ascale[p], head, out)) {
         s->io_failed = true;
@@ -3379,7 +3458,10 @@ static bool sd_allocate(sd_t *s)
 #else
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
 #endif
-#if T64_FALCON_W8
+#if T64_FALCON_W8_RSP
+    s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
+    if (!s->dots) { sd_log_err("w8_dots_allocation_failed", SD_DOTS); return false; }
+#elif T64_FALCON_W8
     s->dots = sd_alloc(sizeof(int32_t));
 #elif T64_FALCON_BATCH_EPILOGUE
     s->dots = sd_alloc(4u * SD_DOTS * sizeof(int32_t));

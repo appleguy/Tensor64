@@ -92,6 +92,33 @@ bool falcon_w8_gemv(const uint8_t *slab, uint32_t rows, uint32_t cols,
     return true;
 }
 
+bool falcon_w8_gemv_dots(const uint8_t *slab, uint32_t rows, uint32_t cols,
+                         const int32_t *dots, float act_scale, bool head, float *out)
+{
+    if (!slab || !dots || !out || !rows || !cols || cols % 32u) return false;
+    uint32_t groups = cols / 32u;
+    const uint8_t *meta = slab + (size_t)rows * cols;
+    for (uint32_t r = 0; r < rows; ++r) {
+        int64_t accum = 0;
+        uint32_t wrapped = 0;
+        uint32_t first = be32(meta + (size_t)r * 4u);
+        for (uint32_t g = 0; g < groups; ++g) {
+            uint32_t m = be32(meta + ((size_t)g * rows + r) * 4u);
+            if ((m >> 16) != (first >> 16) || (head && (m & 65535u) != 32767u)) return false;
+            int32_t word = dots[(size_t)g * rows + r];
+            if (head) wrapped += (uint32_t)word;
+            else {
+                int64_t scaled = (int64_t)word * (int64_t)(m & 65535u);
+                accum += scaled / 512 - (scaled < 0 && scaled % 512 != 0);
+            }
+        }
+        double scale = (double)falcon_w8_f16_to_f32(first >> 16) * (double)act_scale;
+        if (head) accum = wrapped < 0x80000000u ? (int64_t)wrapped : (int64_t)wrapped - 4294967296LL;
+        out[r] = (float)((double)accum * (head ? 1.0 / 256.0 : 2.0 / 32767.0) * scale);
+    }
+    return true;
+}
+
 bool falcon_w8_embedding_group(const uint8_t codes[32], const uint8_t meta[4], float out[32])
 {
     uint32_t m = be32(meta);

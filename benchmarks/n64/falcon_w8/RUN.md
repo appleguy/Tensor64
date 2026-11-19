@@ -202,3 +202,17 @@ The private `rawsd-offline-20261118/embed-gather-candidate/` archive
 has both native logs/receipts and the separate raw ROM/ELF/build log.
 No guest execution, physical upload, DMA proof, or speed claim. Keep
 the simpler baseline as the first admitted raw run.
+
+### Physical cap-1 baseline (scalar CPU W8 GEMV) and RSP GEMV
+
+Physical SC64 run `physical-20261119T002703Z-cap1` (ROM `falcon_w8_cap1_sd.z64`,
+raw SD, bank LBA 4610560): **32/32 token IDs and 32/32 logits CRCs** vs the
+cap-1 oracle. Median 87.73 s/token (min 87.56, max 92.95); SD raw 27.3-27.6 s
+and 103,199,232 B per token, so about 60 s is scalar CPU GEMV (rsp_ticks=0).
+
+`make falcon_w8_raw_cap1 FALCON_W8_RSP=1` / `make falcon_w8 FALCON_W8_TEST_FS=1
+FALCON_W8_RSP=1` move the W8 g32 GEMV (body and head) to the RSP
+(`rsp/rsp_gemv_w8.S`): the RSP returns `256*dot` per (group,row) as int32, the
+CPU applies the group scale (`falcon_w8_gemv_dots`). Ares TestFS cap-1:
+**32/32 IDs and 32/32 logits CRCs** vs the same oracle. Physical RSP numbers
+are recorded in the lane RESULT.md.

@@ -32,6 +32,7 @@ MODEL_SMOL_BLOCK_PROBE ?= 0
 MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
 MODEL_FALCON_W8 ?= 0
+MODEL_FALCON_W8_RSP ?= 0
 MODEL_FALCON_SD_BANK ?= 0
 MODEL_FALCON_SD_BASE_LBA ?= 9400000
 MODEL_FALCON_SD_PACK_BYTES ?= 0
@@ -318,7 +319,8 @@ FALCON_W8_TEST_FS ?= 0
 FALCON_W8_FULL_PROMPT ?= 0
 # The exact pinned W8 bank's longest prompt is 19. Avoid the decoder's
 # cap>=24 built-in scratch floor, and keep separate build/ROM outputs.
-FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),falcon_w8_full_testfs,$(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd))
+FALCON_W8_RSP ?= 0
+FALCON_W8_ROM = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),falcon_w8_full_testfs,$(if $(filter 1,$(FALCON_W8_TEST_FS)),falcon_w8_testfs,falcon_w8_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)
 FALCON_W8_PROMPT_CAP = $(if $(filter 1,$(FALCON_W8_FULL_PROMPT)),19,1)
 .PHONY: falcon_w8
 falcon_w8:
@@ -327,7 +329,7 @@ falcon_w8:
 	$(MAKE) BUILD_DIR=build_$(FALCON_W8_ROM) ROM_TARGET=$(FALCON_W8_ROM) \
 		MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
 		MODEL_FALCON_SD_TEST_FS=$(FALCON_W8_TEST_FS) MODEL_FALCON_SD_BASE_LBA=$(FALCON_W8_LBA) \
-		MODEL_FALCON_SD_PACK_BYTES=$(FALCON_W8_PACK_BYTES) MODEL_WEIGHTS_FILE=$(FALCON_W8_BANK) \
+		MODEL_FALCON_W8_RSP=$(FALCON_W8_RSP) MODEL_FALCON_SD_PACK_BYTES=$(FALCON_W8_PACK_BYTES) MODEL_WEIGHTS_FILE=$(FALCON_W8_BANK) \
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
 		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_PROMPT_CAP) $(FALCON_W8_ROM).z64
 
@@ -362,14 +364,14 @@ falcon_w8_runtime_prompt_raw falcon_w8_runtime_prompt_cadence:
 # match falcon_w8/bank-manifest.json and the independent SD verifier.
 # falcon_w8_raw_cap1: same raw-SD profile with the prompt cut to its first token
 # (Ares cap-1 parity), so the first generated token follows one prefill step.
-FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,$(if $(filter falcon_w8_raw_cap1,$@),falcon_w8_cap1_sd,falcon_w8_full_sd))
+FALCON_W8_SD_OUTPUT = $(if $(filter falcon_w8_raw_gather,$@),falcon_w8_full_sd_gather,$(if $(filter falcon_w8_raw_cap1,$@),falcon_w8_cap1_sd,falcon_w8_full_sd))$(if $(filter 1,$(FALCON_W8_RSP)),_rsp,)
 FALCON_W8_SD_CAP = $(if $(filter falcon_w8_raw_cap1,$@),1,19)
 .PHONY: falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1
 falcon_w8_raw_full falcon_w8_raw_gather falcon_w8_raw_cap1:
 	$(MAKE) BUILD_DIR=build_$(FALCON_W8_SD_OUTPUT) ROM_TARGET=$(FALCON_W8_SD_OUTPUT) \
 		MODEL_FALCON_DECODER=1 MODEL_FALCON_W8=1 MODEL_FALCON_SD_BANK=1 \
 		MODEL_FALCON_SD_TEST_FS=0 MODEL_FALCON_SD_BASE_LBA=$(FALCON_W8_LBA) \
-		MODEL_FALCON_SD_PACK_BYTES=103345920 MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" \
+		MODEL_FALCON_W8_RSP=$(FALCON_W8_RSP) MODEL_FALCON_SD_PACK_BYTES=103345920 MODEL_WEIGHTS_FILE="$(FALCON_W8_BANK)" \
 		$(if $(filter falcon_w8_raw_gather,$@),FALCON_EXTRA=-DT64_FALCON_W8_EMBED_GATHER=1) \
 		MODEL_FALCON_TOKEN_CRC=1 FALCON_PIN_SLABS=0 SMOL_MAX_NEW=32 SMOL_MAX_CTX=64 \
 		SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=$(FALCON_W8_SD_CAP) $(FALCON_W8_SD_OUTPUT).z64
@@ -399,7 +401,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_FALCON_SD_BANK=$(MODEL_FALCON_SD_BANK) -DT64_FALCON_SD_BASE_LBA=$(MODEL_FALCON_SD_BASE_LBA) \
 	-DT64_FALCON_SD_PACK_BYTES=$(MODEL_FALCON_SD_PACK_BYTES) -DT64_FALCON_SD_TEST_FS=$(MODEL_FALCON_SD_TEST_FS) \
 	-DT64_FALCON_TOKEN_CRC=$(MODEL_FALCON_TOKEN_CRC) \
-	-DT64_FALCON_RING=$(if $(filter 1,$(MODEL_FALCON_W8)),0,1) -DT64_FALCON_W8=$(MODEL_FALCON_W8) \
+	-DT64_FALCON_RING=$(if $(filter 1,$(MODEL_FALCON_W8)),0,1) -DT64_FALCON_W8=$(MODEL_FALCON_W8) -DT64_FALCON_W8_RSP=$(MODEL_FALCON_W8_RSP) \
 	-DT64_FALCON_STALL_DIAGNOSTICS=$(FALCON_STALL_DIAGNOSTICS) -DT64_FALCON_DEV_RELAUNCH=$(FALCON_DEV_RELAUNCH) \
 	-DT64_SC64_DEV_RELAUNCH=$(SC64_DEV_RELAUNCH) \
 	-DT64_CRASH_RECOVERY_SELFTEST=$(CRASH_RECOVERY_SELFTEST) \
@@ -517,6 +519,9 @@ ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
 ifeq ($(MODEL_FALCON_W8),1)
 OBJS += $(BUILD_DIR)/falcon_w8_matrix.o
+ifeq ($(MODEL_FALCON_W8_RSP),1)
+OBJS += $(BUILD_DIR)/rsp/gemv_w8.o $(BUILD_DIR)/rsp/rsp_gemv_w8.o
+endif
 endif
 endif
 ifeq ($(FALCON_W8_RUNTIME_PROMPT),1)
