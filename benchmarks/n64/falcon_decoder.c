@@ -3751,6 +3751,10 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         }
     }
 #else
+#if T64_FALCON_W8
+    uint64_t head_acquire = 0, head_gemv = 0, head_sample = 0;
+    uint64_t head_rsp0 = s->prof.rsp, head_epi0 = s->prof.epi;
+#endif
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
         if (sd_diag_head_step == 1u) {
@@ -3761,7 +3765,14 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 sd_diag_head_step, slab, T->slab_count);
         }
 #endif
+#if T64_FALCON_W8
+        uint32_t head_t = TICKS_READ();
+#endif
         const uint8_t *w = sd_slab_acquire(s, 0, slab);
+#if T64_FALCON_W8
+        head_acquire += (uint32_t)(TICKS_READ() - head_t);
+        head_t = TICKS_READ();
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
         if (sd_diag_head_step == 1u) {
             (void)sd_persist_checkpoint(T64_HW_STAGE_DECODE_HEAD, slab,
@@ -3772,6 +3783,10 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         }
 #endif
         sd_gemv_slab(s, T, w, slab, 0, out);
+#if T64_FALCON_W8
+        head_gemv += (uint32_t)(TICKS_READ() - head_t);
+        head_t = TICKS_READ();
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
         if (sd_diag_head_step == 1u) {
             (void)sd_persist_checkpoint(T64_HW_STAGE_DECODE_HEAD, slab,
@@ -3798,7 +3813,15 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 second_best_id = id;
             }
         }
+#if T64_FALCON_W8
+        head_sample += (uint32_t)(TICKS_READ() - head_t);
+#endif
     }
+#if T64_FALCON_W8
+    debugf("T64BENCH,W8_HEAD_PROFILE,acquire=%llu,gemv=%llu,sample=%llu,rsp=%llu,epi=%llu\n",
+        SD_U64(head_acquire), SD_U64(head_gemv), SD_U64(head_sample),
+        SD_U64(s->prof.rsp - head_rsp0), SD_U64(s->prof.epi - head_epi0));
+#endif
 #endif
     /*
      * Publish the next complete forward+head cycle after consuming the full
