@@ -113,6 +113,32 @@ def match_control(stories: list[dict], controls: list[dict], seed: str) -> tuple
                     "buckets_within_10pct": all(x <= .10 for x in bucket_deltas.values())}
 
 
+ORIGINS = ("human-pd", "synthetic")
+
+
+def validate_origin(rows: list[dict]) -> None:
+    """Require an origin tag of human-pd or synthetic that agrees with synthetic bool."""
+    for row in rows:
+        origin = row.get("origin")
+        if origin not in ORIGINS:
+            raise ValueError(f"record origin must be one of {ORIGINS}")
+        if bool(row.get("synthetic")) is not (origin == "synthetic"):
+            raise ValueError("origin tag disagrees with the synthetic flag")
+
+
+def mix_summary(rows: list[dict]) -> dict:
+    """Per-origin row and supervised-token counts for the mixed arm."""
+    out = {origin: {"rows": 0, "tokens": 0} for origin in ORIGINS}
+    for row in rows:
+        origin = row.get("origin")
+        if origin not in out:
+            raise ValueError(f"record origin must be one of {ORIGINS}")
+        out[origin]["rows"] += 1
+        out[origin]["tokens"] += int(row["supervised_tokens"])
+    out["total"] = {key: sum(out[origin][key] for origin in ORIGINS) for key in ("rows", "tokens")}
+    return out
+
+
 def validate_provenance(rows: list[dict]) -> None:
     """Require row-level human/synthetic and exact source/licensing provenance."""
     for row in rows:

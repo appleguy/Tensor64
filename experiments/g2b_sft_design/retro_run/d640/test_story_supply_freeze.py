@@ -54,5 +54,27 @@ class StorySupplyFreezeTests(unittest.TestCase):
         m.validate_provenance([bad])
 
 
+  def test_origin_tag_is_required_and_consistent(self):
+    human = dict(origin="human-pd", synthetic=False)
+    synthetic = dict(origin="synthetic", synthetic=True)
+    m.validate_origin([human, synthetic])
+    for bad in (dict(human, origin="synthetic"), dict(synthetic, origin="misc"),
+                dict(human, synthetic=True), {"synthetic": False}):
+      with self.assertRaises(ValueError):
+        m.validate_origin([bad])
+
+  def test_mixed_arm_keeps_every_human_row_and_counts_origins(self):
+    human = [{"id": f"h{i}", "origin": "human-pd", "synthetic": False,
+              "supervised_tokens": 100 + i} for i in range(3)]
+    synthetic = [{"id": f"s{i}", "origin": "synthetic", "synthetic": True,
+                  "supervised_tokens": 200} for i in range(2)]
+    arm = human + synthetic
+    summary = m.mix_summary(arm)
+    self.assertEqual(summary["human-pd"], {"rows": 3, "tokens": 303})
+    self.assertEqual(summary["synthetic"], {"rows": 2, "tokens": 400})
+    self.assertEqual(summary["total"], {"rows": 5, "tokens": 703})
+    self.assertEqual(sum(r["origin"] == "human-pd" for r in arm), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

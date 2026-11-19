@@ -400,3 +400,55 @@ large text manifests are not committed. Residual mismatch: bucket 448 differs
 by 9.28% in document count; control total differs by 5,634 labels (0.5635%).
 Six freeze-helper tests pass. This freezes corpus supply, not model weights or a
 training launch.
+
+## Mixed clean-story v2 refreeze (2026-11-19)
+
+Owner-chosen mix of every surviving human US-public-domain row plus SimpleStories to
+1.0M supervised tokens. `screen_human_pd.py` re-screened the ten pinned editions at
+their pinned revisions with the frozen tokenizer `27ac228a...c611` and the same
+50-512-token, terminal-ending, exact/normalized 8-gram near-duplicate and
+incumbent/all-panel 8-gram audit; Standard Ebooks illustration `figure` nodes are
+skipped rather than invalidating an otherwise prose story (this is what recovered
+Potter). `freeze_story_arms.py` now takes the screened human rows and tags every row
+`origin: human-pd|synthetic` plus its source id.
+
+| Origin | Source / edition | Rows | Supervised tokens |
+|---|---|---:|---:|
+| human-pd | Aesop, Fables, V. S. Vernon Jones (Standard Ebooks) | 282 | 53,450 |
+| human-pd | Grimm, Household Tales, Margaret Hunt (Standard Ebooks) | 30 | 10,086 |
+| human-pd | Jacobs, Indian Fairy Tales (Standard Ebooks) | 1 | 458 |
+| human-pd | Potter, Short Fiction (Standard Ebooks) | 2 | 651 |
+| human-pd | Fantastic Fables, Gutenberg 374 | 175 | 38,700 |
+| human-pd | Fables in Slang, Gutenberg 25322 | 3 | 1,400 |
+| human-pd | Baldwin, Fifty Famous Stories Retold, Gutenberg 18442 | 8 | 3,130 |
+| human-pd | Scudder, Book of Fables and Folk Stories, Gutenberg 45384 | 41 | 7,631 |
+| human-pd | Clifford, Very Short Stories and Verses for Children, Gutenberg 30272 | 14 | 5,386 |
+| human-pd | Walker, Sandman's Goodnight Stories, Gutenberg 20962 | 0 | 0 |
+| synthetic | SimpleStories train, revision `e63b8adc...` | 3,355 | 878,723 |
+| **Arm total** | 9 surviving PD editions + SimpleStories | **3,911** | **999,615** |
+
+Human screen: 556 rows / 120,892 tokens kept; no kept row hit a within/cross-source
+duplicate or incumbent/eval 8-gram overlap. Rejections are length-driven (Walker 27
+sections all over 512 tokens; Grimm 132 body + 1 context; Baldwin 23; Fables in Slang
+19; Jacobs 17; Clifford 14; Potter 1; Scudder 4; Fantastic Fables 3; Aesop 2).
+
+Control rematch (v1 rule): 3,902 current-recipe records / 993,777 labels, 0.5840%
+below the arm (5,838 labels). 64-token bucket document-count deltas are 0% at
+64-384 and 9.2784% at 448 (97 story vs 88 control), all within 10%.
+
+| Artifact | SHA-256 |
+|---|---|
+| `frozen-v2/story-arm-v2.jsonl` | `e06a7e7201ccca9bf8ad5994e6053ea1ff7a73331fb931784c9d95495e6f6c1d` |
+| `frozen-v2/control-arm-v2.jsonl` | `d429f3bb7c340980505d0d23a48b388833ef475a9a941e55b3f4bc6551459a73` |
+| `frozen-v2/arm-summary.json` | `454b356e0e46817f2b4c8df2d5307dd2842bc5993cdeedd4ce9e92a87d3b5cb8` |
+| `frozen-v2/human-pd-clean.jsonl` | `6cb0e10ebdec4a056aa80670ccb2dc5f6f7333c686184edccdc6feca715e1b92` |
+| `frozen-v2/human-pd-screen.json` | `70ad75c2c76fad1f064f7f4822922a06aa8e614f5fb58bb547083364e0591391` |
+| `sealed-panel/arl-panel-v1.jsonl` (unchanged) | `2cad69920bdaeb4384ad44a6caad1ccfbabd28f26cc1d810993722611f711616` |
+
+v1 stays frozen (story `6164ac40...`, control `5d1353a3...`). Training sources are
+the nine PD editions plus SimpleStories; the sealed panel source is ARL only, so the
+panel remains source-disjoint. Residual mismatch: 448-bucket document count 9.28%
+and a 5,838-label (0.584%) control shortfall. Eight freeze-helper tests pass
+(`test_story_supply_freeze.py`). Frozen artifacts live under
+`/srv/wNVM/datasets/tensor64/d640-story-supply/frozen-v2/` and the Tensor64-Private
+mirror. This freezes corpus supply, not model weights or a training launch.

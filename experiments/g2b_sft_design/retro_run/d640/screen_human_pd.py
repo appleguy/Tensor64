@@ -108,6 +108,8 @@ def se_prose(raw):
                 continue
             if tag == "footer":
                 continue  # morals-only fragment, never part of the story body
+            if tag in {"figure", "hr"}:
+                continue  # illustration or scene-break marker, not prose
             if tag != "p":
                 ok = False
                 break
