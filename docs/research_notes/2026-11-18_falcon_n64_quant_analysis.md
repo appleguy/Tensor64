@@ -29,6 +29,21 @@ MEASURED-PC, same 100 held-out items, 64 calibration examples and 30 PC prompts 
 
 The 64-token window preserves the KL ordering of the three candidates retested here. W8 g32 stays within 0.002 KL of the reference and reproduces 65 of 100 held-out generations exactly. W6 loses most generation agreement despite a slightly lower bpb, so bpb alone does not separate them. The 4-bpw allocation, the feasible non-uniform allocation from the earlier grid, still fails quality at this context. The W8 g32 decision stands.
 
+### Where W8 loses generation agreement: ablation and divergence (b-5fbif.18)
+
+MEASURED-PC on flux, same 100 held-out items, 30 PC prompts and FP32/FP16-KV reference. Each row changes one component; "near-tie" = at the first differing token the reference's top-1 and top-2 log-probs differ by under 0.5 nats (`experiments/quant_sweep/falcon_divergence.py`). Results: `/Volumes/NVM/Tensor64-Private/results/falcon-n64-quant/ablate64/flux/` (summaries, `divergence.ablate.json`).
+
+| variant | KL | top-1 | PC exact (of 30) | held-out exact (of 100) | divergences at near-ties | gap >= 1 nat |
+|---|---:|---:|---:|---:|---:|---:|
+| FP32 body, FP32 KV instead of FP16 (noise floor) | 0.000004 | 1.000 | 30 | 99 | 1/1 | 0 |
+| W16 row body (RTN), FP32 head | 0.00032 | 0.988 | 24 | 81 | 19/19 | 0 |
+| FP32 body, W8 row head | 0.00044 | 0.989 | 26 | 76 | 24/24 | 0 |
+| W8 g32 GPTQ body, float MAC, FP32 head | 0.00151 | 0.976 | 20 | 67 | 33/33 | 0 |
+| W8 g32 GPTQ body, RSP-exact MAC, FP32 head | 0.00154 | 0.976 | 20 | 67 | 33/33 | 0 |
+| W8 g32 GPTQ body + W8 row head, RSP-exact (selected) | 0.0020 | 0.976 | 19 | 65 | 35/35 | 0 |
+
+Every divergence in every variant starts at a reference near-tie, and in 32 of 33 (W8 body) the variant picks the reference's second choice. No variant ever overrides a confident reference token. Even a 16-bit body, numerically almost lossless (KL 0.0003), changes 19 of 100 greedy generations, so exact match against the FP32 greedy output measures how many near-ties a model meets in 36 tokens, not quality. RSP-exact arithmetic costs nothing over float MAC (67 vs 67). The losses split roughly into: the W8 head alone 24 items, the W8 body alone 33, both 35 (overlapping near-ties). The FP16-KV choice moves 1 item. Conclusion: W8 g32 loses no confident predictions; the differing outputs are paraphrases at points where the reference itself was undecided. The right quality test from here is a judged comparison (blind pairwise or likelihood of each continuation under the reference), not exact match.
+
 ### Reconciled token pricing (context 64, FP16 KV)
 
 Formula: `max(PI, SP DMA, RSP matrix work) + Mamba prep/scan/gate + attention + optional rotation` = SIM-TICK partial estimate. PI uses MEASURED-PHYS 2.4078 ticks/B; SP DMA uses MEASURED-PHYS 365.53 MB/s and 365.53/338.91 contention; RSP is MEASURED-PHYS-anchored / ANALYTIC or assumed by format; Mamba is carried over from the legacy physical INT16/RSP scan and CPU prep/gate (not timing of the W8 FP32 state path); attention is SIM-TICK; rotation is an ANALYTIC lower bound. Full overlap is assumed for matrix resources, not validated. This is not an end-to-end console timing: SD latency for nonresident W8, norms, residual additions, embedding lookup and head selection are unpriced.
