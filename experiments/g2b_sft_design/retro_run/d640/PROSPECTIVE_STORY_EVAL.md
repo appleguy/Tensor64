@@ -265,3 +265,33 @@ The [aggregate receipt](retention_grounded_development_receipt_20261118.json)
 binds both tapes, manual development ratings and exact checkpoint.
 Replay using `replay_grounded_retention_development run` and `rate`;
 private input and traces: `d640-retention-grounded.vPRisw`.
+
+## Results (partial, before ratings)
+
+Sources are named per line. Checkpoint SHAs are deferred to the managed reader (story and control are `null` in `retention-job42.json`).
+
+Jobs (`t64-gpu2-queue/done/status.log`, `logs/`):
+- 40 matched train, rc=0, 17:42:18Z to 17:47:31Z (`logs/40-d640-matched-train.log`).
+- 41 ARL generation, rc=0, 18:32:22Z (`status.log`); 60 items (`logs/41-d640-arl-generation.log`).
+- 42 retention loss, rc=1 at `receipt_sha` (receipt `None` for an unreceipted arm), 18:33:14Z (`status.log`, `logs/42-d640-retention-loss.log`).
+- 43 retention loss rerun from `code-score-8b7dc3d8` (commit `8b7dc3d8b`), rc=0, 18:38:02Z to 18:39:57Z (`status.log`, `logs/43-d640-retention-loss-rerun.log`). Output kept as `eval/retention-job42.json`; no partial output existed.
+
+Training (`train-7de69b91-micro4/`, `*/sft_log.jsonl`, `*/matched_manifest.json`):
+- Updates: 511/511 (story and control `sft_log.jsonl`, `"updates": 511`).
+- Consumed labels: story 880,411; control 878,400 (`*/matched_manifest.json` `consumed_labels`, each arm's block).
+- Train wall time: story 176.09 s; control 135.08 s (`logs/40-d640-matched-train.log`, 176.0896 and 135.0812).
+
+Checkpoints (paths and mtimes from `RESULT.handoff-terra-20261119T1801Z.md`; story and control sizes and mtime ns from `retention-job42.json` `checkpoint_identity`):
+- Parent: `t64-d640-posttrain-run-s1997-ce/sft/final.pt`, 3732607463 bytes, mtime 2026-11-18T06:06:29.064656383Z.
+- Story: `t64-d640-matched-story-pair-20261118/train-7de69b91-micro4/story/final.pt`, 3732607463 bytes, mtime 2026-11-19T17:45:11.700228079Z.
+- Control: `t64-d640-matched-story-pair-20261118/train-7de69b91-micro4/control/final.pt`, 3732607463 bytes, mtime 2026-11-19T17:47:26.682406596Z.
+
+Held-out loss (`retention-job42.json`, values as written; geometry labels 246917, records 2198, windows 698):
+
+| arm | loss_nats_per_label | delta_to_parent |
+|---|---|---|
+| parent | 2.1263244703310127 | n/a |
+| control | 2.274878720395543 | 0.14855425006453027 |
+| story | 2.4677852615366764 | 0.34146079120566375 |
+
+Blinded ratings input (60 items, not yet rated): `Tensor64-Private/working/d640-matched-story-20261119/eval/ratings_input.jsonl`. The A/B/C key stays on WRX80 and is not copied.
