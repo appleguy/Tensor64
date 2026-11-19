@@ -32,6 +32,7 @@ import argparse
 import copy
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -48,7 +49,7 @@ from tiny_published_score import load, prompt_ids  # noqa: E402
 
 MODEL = ('/Volumes/NVM/models/huggingface/hub/models--tiiuae--Falcon-H1-Tiny-90M-Instruct/'
          'snapshots/e6389502a0b12cd8da894b395ba5bf7436873b16')
-PC = Path('/Volumes/NVM/Tensor64-Private/results/pc-study/falcon.jsonl')
+PC = Path(os.environ.get('FALCON_PC', '/Volumes/NVM/Tensor64-Private/results/pc-study/falcon.jsonl'))
 TYPES = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'in_proj', 'out_proj',
          'gate_proj', 'up_proj', 'down_proj']
 BLOCKS = 24
