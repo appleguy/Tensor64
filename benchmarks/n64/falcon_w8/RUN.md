@@ -231,3 +231,17 @@ with CRC32s; `MODEL_FALCON_STATE_FILE=<blob> MODEL_FALCON_STATE_LOAD=1` embeds i
 `MODEL_FALCON_STATE_CRC=1` prints the console's own state CRCs after a real prefill.
 Ares TestFS full prompt + RSP + loaded state: 32/32 IDs and CRCs vs the cap-19
 oracle (sha256 45fc7a17...).
+
+### Cart-SDRAM resident prefix (`FALCON_W8_RESIDENT_BYTES`)
+
+`FALCON_W8_RESIDENT_BYTES=N` embeds the first N bank bytes as DFS `zz_falcon_resident.bin`
+(the SC64 maps the ROM image into its 64 MiB SDRAM); the runtime reads bank offsets below N by
+PI DMA (<=256 KiB chunks, bounce for unaligned) and only the remainder from raw SD.
+The whole image must end below SDRAM 0x3800000: the SC64 USB-debug window
+0x3800000-0x3900000 reads back as zeros, which corrupted the first 60 MB attempt. The `zz_`
+name sorts the resident file after state/pi_blob so those sit below it. N=52,051,968 gives a
+58,654,720-byte ROM. `-DT64_FALCON_RESIDENT_VERIFY=1` re-reads each DMA piece from SD and logs
+`RESIDENT_MISMATCH` (diagnostic only; doubles SD time).
+Physical (`physical-20261119T022631Z-res52`): 32/32 IDs + 32/32 CRCs, median 26.92 s/token
+(was 37.62); split per token: SD 13.6 s (51.4 MB), SDRAM DMA 3.2 s (51.8 MB, 16 MB/s),
+RSP/CPU/epilogue ~9.9 s. Ares TestFS (`ares-res52-20261119T022657Z`): 32/32 IDs + CRCs vs 45fc7a17.

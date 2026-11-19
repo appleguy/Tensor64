@@ -454,6 +454,8 @@ typedef struct {
 #if T64_FALCON_SD_BANK
     uint64_t sd_raw_ticks;
     uint64_t sd_raw_bytes;
+    uint64_t sdram_ticks;
+    uint64_t sdram_bytes;
 #endif
 #if T64_FALCON_FINE_PROFILE
     uint64_t epi_inval, epi_meta, epi_dots, epi_fma, epi_store;
@@ -637,8 +639,125 @@ static uint8_t sd_card_bounce[SD_CARD_SECTOR_BYTES * SD_CARD_READ_MAX_SECTORS] _
 static uint8_t sd_card_geom[SD_CARD_SECTOR_BYTES] __attribute__((aligned(16)));
 static bool sd_card_ready;
 
+#ifndef T64_FALCON_RESIDENT_BYTES
+#define T64_FALCON_RESIDENT_BYTES 0
+#endif
+#ifndef T64_FALCON_RESIDENT_VERIFY
+#define T64_FALCON_RESIDENT_VERIFY 0
+#endif
+static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes);
+#if T64_FALCON_RESIDENT_BYTES
+/* Bank prefix [0, T64_FALCON_RESIDENT_BYTES) lives in the ROM image (cart SDRAM on the SC64) as a
+ * DragonFS file and is read by PI DMA; the rest of the bank stays on raw SD. Every DMA is at most
+ * 256 KiB (13.7 ms at 19.2 MB/s) so the SC64 AUX handler's wait for an in-flight PI DMA stays
+ * well under its 50 ms bound. */
+#define SD_RESIDENT_FILE "zz_falcon_resident.bin"
+#define SD_RESIDENT_DMA_MAX 262144u
+static uint32_t sd_resident_cart;
+
+static bool sd_resident_attach(void)
+{
+    if (benchmark_dfs_init() != DFS_ESUCCESS) { sd_log_err("resident_dfs_init", 0u); return false; }
+    int bytes = dfs_rom_size(SD_RESIDENT_FILE);
+    uint32_t addr = dfs_rom_addr(SD_RESIDENT_FILE);
+    if (bytes != (int)T64_FALCON_RESIDENT_BYTES || !addr) {
+        sd_log_err("resident_pack", (uint32_t)bytes);
+        return false;
+    }
+    sd_resident_cart = (addr & 0x1FFFFFFFu) | 0x10000000u;
+    debugf("T64BENCH,FALCON_RESIDENT,bytes=%" PRIu32 ",cart=0x%08" PRIx32 "\n",
+        (uint32_t)T64_FALCON_RESIDENT_BYTES, sd_resident_cart);
+    return true;
+}
+
+static bool sd_cart_dma(void *dst, uint32_t cart, uint32_t bytes)
+{
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    /* Wait for idle and program DRAM/cart/length with interrupts masked: an IRQ handler that
+     * touches the PI between these writes would redirect the transfer. The completion wait runs
+     * with interrupts on (the SC64 AUX handler waits for an in-flight DMA itself). */
+    disable_interrupts();
+    uint32_t t0 = TICKS_READ();
+    while (pi[4] & 3u) {
+        if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND / 2u) {
+            pi[4] = 3u;
+            enable_interrupts();
+            return false;
+        }
+    }
+    pi[0] = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
+    pi[1] = cart & 0x1FFFFFFFu;
+    pi[3] = bytes - 1u;
+    enable_interrupts();
+    t0 = TICKS_READ();
+    while (pi[4] & 3u) {
+        if ((uint32_t)(TICKS_READ() - t0) > (uint32_t)TICKS_PER_SECOND) {
+            pi[4] = 3u;
+            return false;
+        }
+    }
+    return true;
+}
+
+#if T64_FALCON_RESIDENT_VERIFY
+/* Diagnostic: re-read the same bytes from raw SD and compare. */
+static uint8_t sd_resident_vbuf[8192] __attribute__((aligned(16)));
+static uint32_t sd_resident_vlogged;
+static void sd_resident_verify(sd_t *s, uint32_t offset, const uint8_t *got, uint32_t bytes)
+{
+    for (uint32_t i = 0; i < bytes; i += sizeof sd_resident_vbuf) {
+        uint32_t m = bytes - i < sizeof sd_resident_vbuf ? bytes - i : (uint32_t)sizeof sd_resident_vbuf;
+        if (!sd_card_sd_read(s, offset + i, sd_resident_vbuf, m)) { sd_log_err("resident_verify_sd", offset + i); return; }
+        if (memcmp(got + i, sd_resident_vbuf, m) != 0) {
+            uint32_t first = 0, diff = 0;
+            for (uint32_t k = 0; k < m; ++k) if (got[i + k] != sd_resident_vbuf[k]) { if (!diff) first = k; ++diff; }
+            if (sd_resident_vlogged++ < 40u)
+                debugf("T64BENCH,RESIDENT_MISMATCH,offset=%" PRIu32 ",len=%" PRIu32 ",first=%" PRIu32
+                    ",diff_bytes=%" PRIu32 ",got=%02x,exp=%02x,dst=%p\n", offset + i, m, first, diff,
+                    got[i + first], sd_resident_vbuf[first], (const void *)got);
+        }
+    }
+}
+#endif
+
+static bool sd_resident_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
+{
+    uint32_t t0 = TICKS_READ();
+    s->prof.sdram_bytes += bytes;
+    while (bytes) {
+        uint32_t cart = sd_resident_cart + offset;
+        uint32_t n = bytes < SD_RESIDENT_DMA_MAX ? bytes : SD_RESIDENT_DMA_MAX;
+        bool direct = ((uintptr_t)out & 15u) == 0 && (n & 15u) == 0 && (cart & 7u) == 0;
+        if (direct) {
+            data_cache_hit_writeback_invalidate(out, n);
+            if (!sd_cart_dma(out, cart, n)) { s->prof.sdram_ticks += TICKS_READ() - t0; return false; }
+            data_cache_hit_invalidate(out, n);
+        } else {
+            /* Bounce: the PI ignores cart address bit 0 and wants 8-byte alignment, so read from the
+             * enclosing 8-byte boundary in whole 16-byte lines and copy out the wanted bytes. */
+            uint32_t skew = cart & 7u;
+            if (n > sizeof sd_card_bounce - 16u - 8u) n = sizeof sd_card_bounce - 16u - 8u;
+            uint32_t rd = (skew + n + 15u) & ~15u;
+            data_cache_hit_writeback_invalidate(sd_card_bounce, rd);
+            if (!sd_cart_dma(sd_card_bounce, cart - skew, rd)) { s->prof.sdram_ticks += TICKS_READ() - t0; return false; }
+            data_cache_hit_invalidate(sd_card_bounce, rd);
+            memcpy(out, sd_card_bounce + skew, n);
+        }
+#if T64_FALCON_RESIDENT_VERIFY
+        sd_resident_verify(s, offset, out, n);
+#endif
+        offset += n; out += n; bytes -= n;
+    }
+    s->prof.sdram_ticks += TICKS_READ() - t0;
+    return true;
+}
+#endif
+
 static bool sd_card_bringup(sd_t *s)
 {
+#if T64_FALCON_RESIDENT_BYTES
+    if (!sd_resident_attach()) return false;
+#endif
 #if T64_FALCON_SD_TEST_FS
     if (benchmark_dfs_init() != DFS_ESUCCESS) {
         sd_log_err("sd_test_fs_init", 0u);
@@ -697,12 +816,9 @@ static bool sd_card_bringup(sd_t *s)
 #endif
 }
 
-static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
+static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
 {
-    uint8_t *out = dst;
-    uint64_t end = (uint64_t)offset + bytes;
     uint64_t raw_ticks = 0;
-    if (!sd_card_ready || !bytes || end > T64_FALCON_SD_PACK_BYTES) return false;
     while (bytes) {
         falcon_sd_read_chunk_t chunk = falcon_sd_read_chunk(
             offset, bytes, (uintptr_t)out, !T64_FALCON_SD_TEST_FS);
@@ -734,6 +850,23 @@ static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t byt
     }
     s->prof.sd_raw_ticks += raw_ticks;
     return true;
+}
+
+static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
+{
+    uint8_t *out = dst;
+    uint64_t end = (uint64_t)offset + bytes;
+    if (!sd_card_ready || !bytes || end > T64_FALCON_SD_PACK_BYTES) return false;
+#if T64_FALCON_RESIDENT_BYTES
+    if (offset < T64_FALCON_RESIDENT_BYTES) {
+        uint32_t n = T64_FALCON_RESIDENT_BYTES - offset;
+        if (n > bytes) n = bytes;
+        if (!sd_resident_read(s, offset, out, n)) return false;
+        offset += n; out += n; bytes -= n;
+        if (!bytes) return true;
+    }
+#endif
+    return sd_card_sd_read(s, offset, out, bytes);
 }
 #endif
 
@@ -3657,7 +3790,7 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
 {
 #ifndef T64_NATIVE_SMOL
 #if T64_FALCON_SD_BANK
-    char tail[48];
+    char tail[200];
     size_t tlen = strlen(text), tstart = tlen > sizeof(tail) - 1u ? tlen - (sizeof(tail) - 1u) : 0u;
     for (size_t i = tstart; i <= tlen; ++i) {
         char c = text[i];
@@ -3790,9 +3923,11 @@ static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
         SD_U64(b->bytes - a->bytes), heap);
 #if T64_FALCON_SD_BANK
     uint64_t raw_ticks = b->sd_raw_ticks - a->sd_raw_ticks;
-    debugf("T64BENCH,SD_PI_RAW,n=%" PRIu32 ",bytes=%llu,raw_ticks=%llu,raw_ms=%llu\n",
+    debugf("T64BENCH,SD_PI_RAW,n=%" PRIu32 ",bytes=%llu,raw_ticks=%llu,raw_ms=%llu"
+        ",sdram_bytes=%llu,sdram_ticks=%llu\n",
         n, SD_U64(b->sd_raw_bytes - a->sd_raw_bytes), SD_U64(raw_ticks),
-        SD_U64(raw_ticks * 1000u / TICKS_PER_SECOND));
+        SD_U64(raw_ticks * 1000u / TICKS_PER_SECOND),
+        SD_U64(b->sdram_bytes - a->sdram_bytes), SD_U64(b->sdram_ticks - a->sdram_ticks));
 #endif
 #if T64_FALCON_FINE_PROFILE
     debugf("T64BENCH,FINE_EPI,n=%" PRIu32 ",inval=%llu,dots=%llu,meta=%llu,fma=%llu,store=%llu\n",
@@ -4659,7 +4794,8 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
         /* One live USB line per token, after it is produced and outside every timed window. */
         debugf("T64BENCH,TOK,i=%" PRIu32 ",id=%" PRIu32 ",crc=%08" PRIx32
-            ",ticks=%llu,dt=%llu,fwd=%llu,head=%llu,sd_ticks=%llu,sd_bytes=%llu\n",
+            ",ticks=%llu,dt=%llu,fwd=%llu,head=%llu,sd_ticks=%llu,sd_bytes=%llu"
+            ",sdram_ticks=%llu,sdram_bytes=%llu\n",
             generated, tok,
 #if T64_FALCON_TOKEN_CRC
             s->last_logits_crc,
@@ -4668,7 +4804,9 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #endif
             SD_U64(tok_cum), SD_U64(tok_dt), SD_U64(tok_fwd), SD_U64(tok_head),
             SD_U64(tok_b.sd_raw_ticks - tok_a.sd_raw_ticks),
-            SD_U64(tok_b.sd_raw_bytes - tok_a.sd_raw_bytes));
+            SD_U64(tok_b.sd_raw_bytes - tok_a.sd_raw_bytes),
+            SD_U64(tok_b.sdram_ticks - tok_a.sdram_ticks),
+            SD_U64(tok_b.sdram_bytes - tok_a.sdram_bytes));
 #endif
         output_token_hash = (output_token_hash ^ tok) * 16777619u;
         ++output_token_count;
