@@ -1014,9 +1014,7 @@ static bool sd_stage_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes
     if (!sd_stage_quiesce()) { sd_log_err("sd_stage_prefetch", offset); return false; }
     if (!sd_pf.valid || a < sd_pf.lo || a > sd_pf.hi) { sd_pf.lo = sd_pf.hi = a; sd_pf.valid = true; }
     while (sd_pf.hi < b) {
-        uint32_t t0 = TICKS_READ();
         bool ok = sd_stage_issue_next(b) && sd_stage_quiesce();
-        s->prof.sd_raw_ticks += TICKS_READ() - t0;
         if (!ok) { sd_pf.valid = false; sd_pf.armed = false; sd_log_err("sd_stage_read", offset); return false; }
     }
     uint32_t cur = offset;
@@ -1051,6 +1049,7 @@ static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t byt
         offset += whole; out += whole; bytes -= whole;
         if (!bytes) return true;
     }
+    if (!sd_stage_quiesce()) return false; /* libcart BRAM reads must not overlap a staged SD_READ */
 #endif
     while (bytes) {
         falcon_sd_read_chunk_t chunk = falcon_sd_read_chunk(
@@ -1925,14 +1924,29 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
         data_cache_hit_writeback((void *)slab, T->code_bytes);
         for (uint32_t g = 0; g < groups; ++g)
             gemv_w8_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP, dots + (size_t)g * S, S);
+#if SD_STAGE_ACTIVE
+        {
+            rspq_syncpoint_t sp = rspq_syncpoint_new();
+            rspq_flush(); /* check() never flushes: without this the RSP may not see the queued commands */
+            sd_stage_pump();
+            while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+        }
+#else
         rspq_wait();
+#endif
         data_cache_hit_invalidate(dots, (size_t)groups * S * sizeof(int32_t));
         uint32_t t1 = TICKS_READ();
         s->prof.rsp += t1 - t0;
+#if SD_STAGE_ACTIVE
+        sd_stage_pump();
+#endif
         if (!falcon_w8_gemv_dots(slab, S, T->cols, dots, s->ascale[p], head, out)) {
             s->io_failed = true;
             return;
         }
+#if SD_STAGE_ACTIVE
+        sd_stage_pump();
+#endif
         s->prof.epi += TICKS_READ() - t1;
         if (head) for (uint32_t r = 0; r < S; ++r) out[r] *= 0.078125f;
         return;
@@ -3618,6 +3632,9 @@ static bool sd_load(sd_t *s)
 {
 #if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
     if (!sd_card_bringup(s)) return false;
+#if SD_STAGE_ACTIVE
+    sd_pf.s = s;
+#endif
     int rom_bytes = (int)T64_FALCON_SD_PACK_BYTES;
 #if !T64_FALCON_SD_TEST_FS
     s->rom = 0;
@@ -3710,6 +3727,9 @@ static bool sd_load(sd_t *s)
             sd_log_err("bad_tensor_entry", i);
             return false;
         }
+#if SD_STAGE_ACTIVE
+        sd_stage_note_extent((uint64_t)T->offset + (uint64_t)T->slab_bytes * T->slab_count);
+#endif
     }
     free(dir);
     uint32_t param_count = SD_LAYERS * SD_LP_SIZE + SD_HID;
