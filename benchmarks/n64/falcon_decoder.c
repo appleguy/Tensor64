@@ -680,6 +680,17 @@ static void sd_stage_arm(void);
 #define SD_STAGE_ACTIVE 0
 #define SD_ASYNC_ACTIVE 0
 #endif
+#ifndef T64_PI_ACCT
+#define T64_PI_ACCT 1
+#endif
+#if !(SD_ASYNC_ACTIVE && T64_PI_ACCT)
+#define sd_acct_tick() ((void)0)
+#define sd_acct_set(ph) ((uint8_t)0)
+#define sd_acct_head_set(h) ((void)0)
+#define sd_acct_dump(n) ((void)0)
+#define SD_PH_CALL(ph, call) call
+enum { PH_OTHER, PH_ATTN, PH_MAMBA, PH_RSP, PH_EPI, PH_SDW, PH_N };
+#endif
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes);
 #if T64_FALCON_RESIDENT_BYTES
 /* Bank prefix [0, T64_FALCON_RESIDENT_BYTES) lives in the ROM image (cart SDRAM on the SC64) as a
@@ -978,6 +989,47 @@ static uint8_t *sd_pa_buf[2];
 static void sd_pa_cancel(void);
 #endif
 
+#if SD_ASYNC_ACTIVE && T64_PI_ACCT
+/* PI-idle accounting (b-5fbif.26): wall ticks per (head?, phase, copy state). States: 0 PI DMA running,
+ * 1 DMA flagged but PI already idle (late poll, upper bound), 2 request waiting for SD sectors,
+ * 3 slab staged, waiting to be consumed, 4 no request queued. Sampled when the pump/phase changes. */
+enum { PH_OTHER, PH_ATTN, PH_MAMBA, PH_RSP, PH_EPI, PH_SDW, PH_N };
+static uint8_t sd_acct_ph, sd_acct_head;
+static uint32_t sd_acct_last;
+static uint64_t sd_acct_b[2][PH_N][5];
+static void sd_acct_tick(void)
+{
+    uint32_t now = TICKS_READ();
+    uint32_t st = sd_pa.dma ? ((SD_PA_PI_STATUS & 3u) ? 0u : 1u)
+                : !sd_pa.active ? 4u : sd_pa.ready ? 3u : 2u;
+    sd_acct_b[sd_acct_head][sd_acct_ph][st] += (uint32_t)(now - sd_acct_last);
+    sd_acct_last = now;
+}
+static uint8_t sd_acct_set(uint8_t ph)
+{
+    sd_acct_tick();
+    uint8_t old = sd_acct_ph;
+    sd_acct_ph = ph;
+    return old;
+}
+static void sd_acct_head_set(uint8_t h) { sd_acct_tick(); sd_acct_head = h; }
+static void sd_acct_dump(uint32_t n)
+{
+    static const char *const nm[PH_N] = { "other", "attn", "mamba", "rsp", "epi", "sdw" };
+    sd_acct_tick();
+    for (uint32_t h = 0; h < 2; ++h)
+        for (uint32_t p = 0; p < PH_N; ++p) {
+            uint64_t *b = sd_acct_b[h][p];
+            if (b[0] | b[1] | b[2] | b[3] | b[4])
+                debugf("T64BENCH,PI_ACCT,n=%" PRIu32 ",head=%u,ph=%s,dma=%llu,late=%llu,sdwait=%llu,held=%llu,none=%llu\n",
+                    n, (unsigned)h, nm[p], (unsigned long long)b[0], (unsigned long long)b[1],
+                    (unsigned long long)b[2], (unsigned long long)b[3], (unsigned long long)b[4]);
+            b[0] = b[1] = b[2] = b[3] = b[4] = 0;
+        }
+}
+#define SD_PH_CALL(ph, call) do { uint8_t ph_old_ = sd_acct_set(ph); call; sd_acct_set(ph_old_); } while (0)
+#endif
+
 /* Wait for the command in flight (if any) and account its sectors; ticks go to prof.sd_raw_ticks. */
 static bool sd_stage_quiesce(void)
 {
@@ -1076,6 +1128,7 @@ static uint32_t sd_pa_try_piece(uint32_t *need)
 
 static void sd_pa_cancel(void)
 {
+    sd_acct_tick();
     if (sd_pa.dma) {
         uint32_t t0 = TICKS_READ();
         while (SD_PA_PI_STATUS & 3u)
@@ -1089,6 +1142,7 @@ static void sd_pa_cancel(void)
 static void sd_stage_pump(void)
 {
     uint32_t need = 0;
+    sd_acct_tick();
 #if SD_ASYNC_ACTIVE
     if (sd_pa.dma) {
         if (SD_PA_PI_STATUS & 3u) return;
@@ -1642,6 +1696,7 @@ static bool sd_pa_wait(sd_t *s)
 {
     uint32_t t0 = TICKS_READ();
     uint32_t last = t0;
+    uint8_t ph_old = sd_acct_set(PH_SDW);
     while (!sd_pa.ready && !sd_pa.failed) {
         bool pi = sd_pa.dma;
         sd_stage_pump();
@@ -1650,6 +1705,7 @@ static bool sd_pa_wait(sd_t *s)
         last = now;
         if ((uint32_t)(now - t0) > 4u * (uint32_t)TICKS_PER_SECOND) sd_pa.failed = true;
     }
+    sd_acct_set(ph_old);
     return sd_pa.ready;
 }
 
@@ -1667,6 +1723,7 @@ static uint32_t sd_w8_split_groups(const sd_tensor_t *T)
 
 static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
 {
+    sd_acct_tick();
     sd_pa.off = off;
     sd_pa.bytes = bytes;
     sd_pa.out = sd_pa_buf[bi];
@@ -1681,6 +1738,7 @@ static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
 
 static uint32_t sd_pa_take(sd_t *s, uint32_t off, uint32_t bytes, uint32_t fallback)
 {
+    sd_acct_tick();
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == bytes && sd_pa_wait(s)) {
         uint32_t bi = sd_pa.buf;
         sd_pa.active = sd_pa.ready = false;
@@ -1713,6 +1771,7 @@ static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t sla
 {
     const sd_tensor_t *T = &s->tensors[tensor];
     uint32_t off = T->offset + slab * T->slab_bytes, bi;
+    sd_acct_tick();
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == T->slab_bytes && sd_pa_wait(s)) {
         bi = sd_pa.buf;
         sd_pa.active = sd_pa.ready = false;
@@ -2167,8 +2226,11 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
         {
             rspq_syncpoint_t sp = rspq_syncpoint_new();
             rspq_flush(); /* check() never flushes: without this the RSP may not see the queued commands */
+            uint8_t ph_old = sd_acct_set(PH_RSP);
             sd_stage_pump();
             while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+            sd_acct_set(PH_EPI);
+            (void)ph_old;
         }
 #else
         rspq_wait();
@@ -2187,6 +2249,7 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
         sd_stage_pump();
 #endif
         s->prof.epi += TICKS_READ() - t1;
+        sd_acct_set(PH_OTHER);
         if (head) for (uint32_t r = 0; r < S; ++r) out[r] *= 0.078125f;
         return;
     }
@@ -2568,7 +2631,9 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
                        act + g * SD_GROUP, dots + (size_t)g * rows, rows);
     rspq_syncpoint_t sp = rspq_syncpoint_new();
     rspq_flush();
+    sd_acct_set(PH_RSP);
     while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+    sd_acct_set(PH_OTHER);
     s->prof.rsp += TICKS_READ() - t0;
 
     bi = sd_pa_take(s, off + first_bytes, rest_bytes, bi ^ 1u);
@@ -2581,7 +2646,9 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
                        act + g * SD_GROUP, dots + (size_t)g * rows, rows);
     sp = rspq_syncpoint_new();
     rspq_flush();
+    sd_acct_set(PH_RSP);
     while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+    sd_acct_set(PH_OTHER);
     data_cache_hit_invalidate(dots, (size_t)groups * rows * sizeof(*dots));
     s->prof.rsp += TICKS_READ() - t0;
 
@@ -2590,8 +2657,10 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     sd_w8_prefetch_next(s, tensor, slab, mi ^ 1u);
     t0 = TICKS_READ();
     bool head = tensor == 0;
+    sd_acct_set(PH_EPI);
     bool ok = falcon_w8_gemv_dots_meta(sd_pa_buf[mi], rows, T->cols, dots,
                                         s->ascale[0], head, out);
+    sd_acct_set(PH_OTHER);
     if (head && ok) for (uint32_t r = 0; r < rows; ++r) out[r] *= 0.078125f;
     s->prof.epi += TICKS_READ() - t0;
     if (!ok) s->io_failed = true;
@@ -2757,7 +2826,7 @@ static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which, uint32_t 
 }
 
 #if T64_FALCON_ATTN_OPT
-static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
     float scores[T64_SMOL_MAX_CTX];
@@ -2829,7 +2898,7 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
     s->prof.attn += TICKS_READ() - t0;
 }
 #else
-static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
     float scores[T64_SMOL_MAX_CTX];
@@ -2928,7 +2997,7 @@ typedef uint16_t sd_state_t;
 
 /* One Mamba2 step for one position: causal conv (width 4, SiLU), selective-state update
  * with bf16 state, y = (C.h + D*x) * silu(z). proj = in_proj output [z | x B C | dt]. */
-static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
+static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 {
     uint32_t t0 = TICKS_READ();
     const float *lp = sd_lp(s, L);
@@ -3204,6 +3273,8 @@ static void sd_trace_hidden(uint32_t layer, const char *op, const float *h);
 #define SD_TRACE(L, OP, H) ((void)0)
 #endif
 
+#define sd_attention(...) SD_PH_CALL(PH_ATTN, sd_attention_fn(__VA_ARGS__))
+#define sd_mamba_step(...) SD_PH_CALL(PH_MAMBA, sd_mamba_step_fn(__VA_ARGS__))
 static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
     const float *lp = sd_lp(s, L);
@@ -3672,7 +3743,7 @@ static void sd_trace_hidden(uint32_t layer, const char *op, const float *h)
 }
 #endif
 
-static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *logit)
+static bool sd_head_greedy_fn(sd_t *s, const float *hlast, uint32_t *token, float *logit)
 {
     const sd_tensor_t *T = &s->tensors[0];
     sd_rms_norm(hlast, s->xn, s->params + (size_t)SD_LAYERS * SD_LP_SIZE, s->eps);
@@ -3961,6 +4032,15 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     *token = best_id;
     *logit = best;
     return true;
+}
+
+static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *logit)
+{
+    sd_acct_head_set(1);
+    bool ok = sd_head_greedy_fn(s, hlast, token, logit);
+    sd_acct_set(PH_OTHER);
+    sd_acct_head_set(0);
+    return ok;
 }
 
 /* ---- model load --------------------------------------------------------- */
@@ -4530,6 +4610,7 @@ static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
         n, SD_U64(b->sd_raw_bytes - a->sd_raw_bytes), SD_U64(raw_ticks),
         SD_U64(raw_ticks * 1000u / TICKS_PER_SECOND),
         SD_U64(b->sdram_bytes - a->sdram_bytes), SD_U64(b->sdram_ticks - a->sdram_ticks));
+    sd_acct_dump(n);
     debugf("T64BENCH,SD_EXPOSE,n=%" PRIu32 ",q_ticks=%llu,q_n=%llu,w_ticks=%llu\n", n,
         SD_U64(b->q_ticks - a->q_ticks), SD_U64(b->q_n - a->q_n), SD_U64(b->w_ticks - a->w_ticks));
 #endif
