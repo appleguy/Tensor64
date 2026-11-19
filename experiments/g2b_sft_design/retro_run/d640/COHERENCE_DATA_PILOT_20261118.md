@@ -315,14 +315,17 @@ records and must not feed training yet:
 | Candidate | Edition / version | License and exact locator | Screened / eligible | D640 body tokens | Synthetic |
 |---|---|---|---:|---:|---|
 | ARL Creative Visual Storytelling Anthology | Anthology 1.0; GitHub `main` | CC0-1.0, repository `LICENSE`; README §License | 100 narrative responses / 97 in range before full-story and overlap audit | 19,300 among 97 (min 50, median 190, max 512) | No; Mechanical Turk human responses |
-| SimpleStories | HF revision `e63b8adc3b1a1bdc7cac5b500d150b71346b0628` | Dataset-card metadata says MIT (`README.md` front matter); no separate LICENSE sibling. Lead later accepted card declaration for this internal experiment; exact snapshot hashes in D | 100-row preliminary train sample / 87 in range at initial probe | 71–677 tokens, median 287; sample total not retained as a frozen count | Yes; model-generated |
+| SimpleStories | HF revision `e63b8adc3b1a1bdc7cac5b500d150b71346b0628` | Dataset-card metadata says MIT (`README.md` front matter); no separate LICENSE sibling. Lead accepted card declaration for this internal experiment; exact snapshot hashes in D | 10,000 train rows screened; 8,069 remain after range, context, terminal-ending, and 8-gram incumbent/eval gates | 2,234,395 instruction-CE supervised tokens | Yes; model-generated |
 
-These probes provide at most 19.3k measurable ARL tokens plus a small initial
-SimpleStories probe, far below the 1.0M target at this stage. ARL narrative continuations,
-completeness and source overlap remain to be checked. SimpleStories is accepted
-by the lead under its card-declared MIT metadata for this internal experiment;
-selected rows must remain marked synthetic. Neither source contributes to a
-frozen manifest yet. The deterministic 8-gram/control helper is covered by
+ARL has 19.3k measurable tokens before completeness and overlap audit;
+SimpleStories now has a 2.234M-token candidate supply after the recorded
+training/evaluation overlap screen, enough to select the 1.0M arm target in
+principle. This is not yet a frozen arm: the public-domain text rows still need
+materialization, the sealed panel and whole-source exclusion are not frozen,
+and the current-recipe control/histogram match is not selected. SimpleStories
+is accepted by the lead under its card-declared MIT metadata for this internal
+experiment; selected rows must remain marked synthetic. The deterministic
+8-gram/control helper is covered by
 `test_story_supply_freeze.py`; incumbent/evaluation-panel audits, the source
 disjoint sealed panel, control selection and all frozen manifests are still
 outstanding. No supervised-token or bucket mismatch is claimed as resolved.

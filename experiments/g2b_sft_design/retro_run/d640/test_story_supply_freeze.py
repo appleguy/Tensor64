@@ -45,6 +45,14 @@ class StorySupplyFreezeTests(unittest.TestCase):
     self.assertEqual(m.manifest_bytes(rows), m.manifest_bytes(rows))
     self.assertEqual(len(m.sha256(m.manifest_bytes(rows))), 64)
 
+  def test_provenance_requires_explicit_human_or_synthetic_tag(self):
+    row = dict(synthetic=True, source="SimpleStories", edition="e63b8ad",
+               license="MIT", license_locator="card#license", source_record_id="r1")
+    m.validate_provenance([row])
+    for bad in (dict(row, synthetic=1), dict(row, license_locator="")):
+      with self.assertRaises(ValueError):
+        m.validate_provenance([bad])
+
 
 if __name__ == "__main__":
     unittest.main()
