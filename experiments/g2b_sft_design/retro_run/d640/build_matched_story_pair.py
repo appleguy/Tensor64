@@ -1,18 +1,22 @@
-"""Build the matched story/control D640 instruction-CE arm pair from a frozen supply manifest.
+"""Build the matched story/control D640 instruction-CE pair from the frozen v2 supply.
 
-Both arms are one instruction-CE record file for sft_open.py; they differ only in
-the record file. Story rows become the lead's continuation shape (masked opening
-paragraph, supervised answer); control rows are the retained current-recipe
-instruction records. Control selection matches the story arm's *actual* trainer
-labels (not the manifest's whole-body token count) within 1%, matches the
-64-token label histogram, and is adjusted until both arms have the same number
-of optimizer updates for the supplied batch/epochs.
+The pair is two record files for sft_open.py. They differ only in the record
+file: same tokenizer, parent, seed, LR schedule, batch, epochs and update count.
+Story rows use the lead-blessed continuation shape (instruction + first
+paragraph as masked user context, remaining body supervised); control rows are
+the retained current-recipe instruction records, matched on the labels the
+trainer actually sees (masked user tokens excluded), on the 64-token label
+histogram and on the packed-window update count.
 
-No model, GPU or optimizer state is created here.
+The frozen-v2 arm-summary counted whole story text (including the opening that
+the instruction shape masks) against the control's supervised answer tokens, so
+its own pair is not label matched after conversion.  This builder keeps the
+frozen story rows and rematches the control from the same retained pool.
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import collections
 import hashlib
 import json
@@ -22,11 +26,14 @@ from pathlib import Path
 from experiments.g2b_sft_design.retro_run.d640.audit_story_instruction_supply import (
     INSTRUCTION, MIN_ANSWER, MIN_OPENING,
 )
-from experiments.g2b_sft_design.sft_open import SEQ, pack_documents, split
+from experiments.g2b_sft_design.sft_open import pack_documents, split
 from experiments.g2b_sft_design.templates import EOS, IGNORE, chat, load_tokenizer, text_ids
 
+SEQ_LEN = 512            # D640 window contract
 BUCKET = 64
-VAL_HOLDOUT = 0.05  # sft_open default: the parent's own split
+VAL_HOLDOUT = 0.05          # sft_open default, the parent's own split
+BUCKET_TOLERANCE = 0.10     # max per-bucket count delta
+LABEL_TOLERANCE = 0.01      # max total supervised-label delta
 
 
 def sha256_file(path: Path) -> str:
@@ -90,7 +97,7 @@ def story_rows(path: Path, tok, limit: int = 0):
             continue
         rows.append(_record(rid, rid, row.get("source"), row.get("origin") or
                             ("synthetic" if row.get("synthetic") else "human-pd"),
-                            [["user", prompt], ["assistant", answer]], ids, ys, labels))
+                            [[ "user", prompt], ["assistant", answer]], ids, ys, labels))
         if limit and len(rows) >= limit:
             break
     if not rows:
@@ -139,10 +146,10 @@ def _record(rid, group, family, origin, turns, ids, labels, n):
                 tokens=len(ids), labels=n, bucket=n // BUCKET * BUCKET)
 
 
-def window_stats(rows, left_len=2):
+def window_stats(rows):
     docs = [dict(id=r["record_id"], group=r["pair_id"], x=list(r["x"]), y=list(r["y"]),
                  labels=r["labels"], tokens=r["tokens"]) for r in rows]
-    packed, _ = pack_documents(docs, {}, SEQ, left_len, "probe")
+    packed, _ = pack_documents(docs, {}, SEQ_LEN, 2, "probe")
     train, val = split(packed, VAL_HOLDOUT)
     return dict(windows=len(packed), train=len(train), val=len(val),
                 train_labels=sum(w["labels"] for w in train),
@@ -156,60 +163,132 @@ def updates(stats, batch, epochs):
 
 def choose_control(stories, pool, batch, epochs, seed):
     target = collections.Counter(r["bucket"] for r in stories)
-    story_labels = sum(r["labels"] for r in stories)
+    story = window_stats(stories)
+    want_updates = updates(story, batch, epochs)
+
     by_bucket = collections.defaultdict(list)
     for row in pool:
         by_bucket[row["bucket"]].append(row)
-    ordered = {b: sorted(rows, key=lambda r: hashlib.sha256((seed + r["record_id"]).encode()).hexdigest())
+    # Long-prompt rows add packed tokens (windows/updates) without adding labels,
+    # because the user prompt is masked; within a label bucket, sort by tokens.
+    ordered = {b: sorted(rows, key=lambda r: (-r["tokens"], hashlib.sha256((seed + r["record_id"]).encode()).hexdigest()))
                for b, rows in by_bucket.items()}
-    chosen, shortages = [], {}
-    for b, need in sorted(target.items()):
-        rows = ordered.get(b, [])
-        if len(rows) < need:
-            shortages[b] = need - len(rows)
-            continue
-        goal = sum(r["labels"] for r in stories if r["bucket"] == b)
-        sums = [sum(r["labels"] for r in rows[i:i + need]) for i in range(len(rows) - need + 1)]
-        best = min(range(len(sums)), key=lambda i: (abs(sums[i] - goal), rows[i]["record_id"]))
-        chosen.extend(rows[best:best + need])
-    if shortages:
-        raise ValueError(f"control bucket shortages: {shortages}")
+    goals = {b: sum(r["labels"] for r in stories if r["bucket"] == b) for b in target}
 
-    wanted = window_stats(stories)
-    used = {r["record_id"] for r in chosen}
-    spare = [r for b in sorted(ordered) for r in ordered[b] if r["record_id"] not in used]
-    # One packed window is 512 stream tokens; step by whole rows, then fine-tune.
-    step = 0
-    stats = window_stats(chosen)
-    while updates(stats, batch, epochs) != updates(wanted, batch, epochs):
-        if step > 5000:
-            raise ValueError("cannot align update count")
-        step += 1
-        delta = stats["train"] - wanted["train"]
-        avg = max(1, sum(r["tokens"] for r in chosen) // max(1, len(chosen)))
-        k = max(1, abs(delta) * batch // max(1, avg)) if delta != 0 else 1
-        k = min(k, max(1, len(chosen) - 16), 64)
-        if delta > 0:
-            del chosen[len(chosen) - k:]          # trim from the deterministic tail
-        elif spare:
-            chosen.extend(spare[:k])
-            spare = spare[k:]
-        else:
-            raise ValueError("no spare control rows to align updates")
-        stats = window_stats(chosen)
-    delta_fraction = abs(stats["train_labels"] - story_labels) / story_labels
+    def pick_bucket(b, need):
+        rows = ordered.get(b, [])
+        take = min(need, len(rows))
+        if not take:
+            return [], []
+        if take == len(rows):
+            return rows, []
+        sums = [sum(r["labels"] for r in rows[i:i + take]) for i in range(len(rows) - take + 1)]
+        toks = [sum(r["tokens"] for r in rows[i:i + take]) for i in range(len(rows) - take + 1)]
+        best = min(range(len(sums)), key=lambda i: (abs(sums[i] - goals[b]), -toks[i], rows[i]["record_id"]))
+        return rows[best:best + take], rows[:best] + rows[best + take:]
+
+    chosen, counters, spares, shortages = [], collections.Counter(), {}, {}
+    for b, need in sorted(target.items()):
+        picked, rest = pick_bucket(b, need)
+        chosen.extend(picked)
+        counters[b] = len(picked)
+        spares[b] = rest
+        if len(picked) < need:
+            shortages[str(b)] = need - len(picked)
+
+    def stats():
+        return window_stats(chosen)
+
+    def align_updates(limit=2000):
+        for _ in range(limit):
+            st = stats()
+            u = updates(st, batch, epochs)
+            if u == want_updates:
+                return st
+            if u < want_updates:
+                pools = [b for b in sorted(target) if spares[b] and counters[b] < target[b] * (1 + BUCKET_TOLERANCE)]
+                if not pools:
+                    raise ValueError(f"no spare rows to reach {want_updates} updates (at {u})")
+                b = max(pools, key=lambda x: (target[x] * (1 + BUCKET_TOLERANCE) - counters[x], -x))
+                row = spares[b].pop(0)
+                chosen.append(row)
+                counters[b] += 1
+            else:
+                pools = [b for b in counters if counters[b] > target.get(b, 0) * (1 - BUCKET_TOLERANCE)]
+                if not pools:
+                    raise ValueError(f"cannot trim below {want_updates} updates (at {u})")
+                b = max(pools, key=lambda x: (counters[x] - target.get(x, 0), x))
+                idx = max((i for i, r in enumerate(chosen) if r["bucket"] == b), key=lambda i: chosen[i]["tokens"])
+                chosen.pop(idx)
+                counters[b] -= 1
+        raise ValueError("update alignment did not converge")
+
+    def best_swap(delta):
+        best = None
+        by_chosen = collections.defaultdict(list)
+        for r in chosen:
+            by_chosen[r["bucket"]].append(r)
+        for b in sorted(by_chosen):
+            sp = sorted(spares.get(b, ()), key=lambda r: r["labels"])
+            if not sp:
+                continue
+            labels = [r["labels"] for r in sp]
+            for a in by_chosen[b]:
+                want = a["labels"] - delta
+                i = bisect.bisect_left(labels, want)
+                for j in (i - 1, i, i + 1):
+                    if 0 <= j < len(sp):
+                        c = sp[j]
+                        gain = abs((a["labels"] - c["labels"]) - delta)
+                        key = (gain, abs(a["tokens"] - c["tokens"]), a["record_id"])
+                        if best is None or key < best[0]:
+                            best = (key, a, c)
+        return best
+
+    def tune_labels(limit=300):
+        story_train = story["train_labels"]
+        for _ in range(limit):
+            st = stats()
+            delta = st["train_labels"] - story_train
+            if abs(delta) <= 0.002 * story_train:
+                return st
+            pick = best_swap(delta)
+            if pick is None:
+                return st
+            _, a, c = pick
+            chosen.remove(a)
+            spares[a["bucket"]].append(a)
+            spares[c["bucket"]].remove(c)
+            chosen.append(c)
+        return stats()
+
+    for _ in range(40):
+        align_updates()
+        st = tune_labels()
+        if (updates(st, batch, epochs) == want_updates
+                and abs(st["train_labels"] - story["train_labels"]) <= LABEL_TOLERANCE * story["train_labels"]):
+            break
+    else:
+        raise ValueError(f"pair alignment did not converge: {stats()} story {story}")
+
     hist = collections.Counter(r["bucket"] for r in chosen)
     bucket_delta = {str(b): abs(hist.get(b, 0) - target[b]) / max(1, target[b])
                     for b in sorted(set(target) | set(hist))}
+    delta_fraction = abs(st["train_labels"] - story["train_labels"]) / story["train_labels"]
     return chosen, dict(
-        story_labels=story_labels, control_labels=stats["train_labels"], label_delta_fraction=delta_fraction,
-        story_windows=wanted, control_windows=stats,
-        story_updates=updates(wanted, batch, epochs), control_updates=updates(stats, batch, epochs),
+        story_records=len(stories), control_records=len(chosen),
+        story_labels=story["labels"], control_labels=st["labels"],
+        story_train_labels=story["train_labels"], control_train_labels=st["train_labels"],
+        label_delta_fraction=delta_fraction,
+        story_windows=story, control_windows=st,
+        story_updates=want_updates, control_updates=updates(st, batch, epochs),
         story_histogram={str(k): v for k, v in sorted(target.items())},
         control_histogram={str(k): v for k, v in sorted(hist.items())},
-        bucket_delta_fraction=bucket_delta, alignment_steps=step,
-        within_1pct=delta_fraction <= 0.01, updates_equal=updates(wanted, batch, epochs) == updates(stats, batch, epochs),
-        buckets_within_10pct=all(x <= 0.10 for x in bucket_delta.values()))
+        bucket_delta_fraction=bucket_delta, shortages=shortages,
+        within_1pct=delta_fraction <= LABEL_TOLERANCE,
+        updates_equal=updates(st, batch, epochs) == want_updates,
+        buckets_within_10pct=all(x <= BUCKET_TOLERANCE for x in bucket_delta.values()),
+    )
 
 
 def write_arm(path: Path, rows):
@@ -223,14 +302,14 @@ def write_arm(path: Path, rows):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--story", type=Path, required=True)
-    ap.add_argument("--control-pool", type=Path, required=True)
+    ap.add_argument("--story", type=Path, required=True, help="frozen story-arm manifest jsonl")
+    ap.add_argument("--control-pool", type=Path, required=True, help="retained current-recipe records.jsonl")
     ap.add_argument("--tokenizer", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--seed", default="D640-matched-story-pair-v1")
+    ap.add_argument("--seed", default="D640-mixed-story-v2-20261119")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--max-story-rows", type=int, default=0)
+    ap.add_argument("--max-story-rows", type=int, default=0, help="dry-run cap; 0 uses every eligible row")
     ap.add_argument("--tag", default="pair")
     args = ap.parse_args()
 
@@ -238,14 +317,14 @@ def main():
     stories, story_excluded = story_rows(args.story, tok, args.max_story_rows)
     pool, pool_excluded = control_pool(args.control_pool, tok)
     chosen, match = choose_control(stories, pool, args.batch, args.epochs, args.seed)
-    if not (match["within_1pct"] and match["updates_equal"]):
-        raise SystemExit(f"mismatch: {json.dumps(match, default=str)}")
+    if not (match["within_1pct"] and match["updates_equal"] and match["buckets_within_10pct"]):
+        raise SystemExit(f"mismatch: {json.dumps(match, sort_keys=True, default=str)}")
     args.out.mkdir(parents=True, exist_ok=True)
     story_path, control_path = args.out / "story-arm.jsonl", args.out / "control-arm.jsonl"
     write_arm(story_path, stories)
     write_arm(control_path, chosen)
     report = dict(
-        tag=args.tag, seed=args.seed, batch=args.batch, epochs=args.epochs, seq_len=SEQ,
+        tag=args.tag, seed=args.seed, batch=args.batch, epochs=args.epochs, seq_len=SEQ_LEN,
         tokenizer=dict(path=str(args.tokenizer), sha256=sha256_file(args.tokenizer)),
         story=dict(manifest=str(args.story), manifest_sha256=sha256_file(args.story),
                    records=len(stories), records_file=str(story_path), records_sha256=sha256_file(story_path),
