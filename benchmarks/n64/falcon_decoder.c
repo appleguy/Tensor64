@@ -457,6 +457,7 @@ typedef struct {
     uint64_t sdram_ticks;
     uint64_t sdram_bytes;
     uint64_t pia_ticks;     /* async PI pieces: start to completion (hidden + exposed) */
+    uint64_t q_ticks, q_n, w_ticks, w_n;  /* exposed SD split: quiesce waits vs sd_pa_wait idle-PI waits */
 #endif
 #if T64_FALCON_FINE_PROFILE
     uint64_t epi_inval, epi_meta, epi_dots, epi_fma, epi_store;
@@ -990,6 +991,8 @@ static bool sd_stage_quiesce(void)
         if ((uint32_t)(TICKS_READ() - t0) > 2u * (uint32_t)TICKS_PER_SECOND) { r = -1; break; }
     sd_pf.inflight = false;
     sd_pf.s->prof.sd_raw_ticks += TICKS_READ() - t0;
+    sd_pf.s->prof.q_ticks += TICKS_READ() - t0;
+    ++sd_pf.s->prof.q_n;
     if (r != 1) { sd_pf.valid = false; sd_pf.armed = false; return false; }
     sd_pf.hi += sd_pf.n;
     sd_pf.s->prof.sd_raw_bytes += sd_pf.n * SD_CARD_SECTOR_BYTES;
@@ -1643,7 +1646,7 @@ static bool sd_pa_wait(sd_t *s)
         bool pi = sd_pa.dma;
         sd_stage_pump();
         uint32_t now = TICKS_READ();
-        if (pi) s->prof.sdram_ticks += now - last; else s->prof.sd_raw_ticks += now - last;
+        if (pi) s->prof.sdram_ticks += now - last; else { s->prof.sd_raw_ticks += now - last; s->prof.w_ticks += now - last; }
         last = now;
         if ((uint32_t)(now - t0) > 4u * (uint32_t)TICKS_PER_SECOND) sd_pa.failed = true;
     }
@@ -4527,6 +4530,8 @@ static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
         n, SD_U64(b->sd_raw_bytes - a->sd_raw_bytes), SD_U64(raw_ticks),
         SD_U64(raw_ticks * 1000u / TICKS_PER_SECOND),
         SD_U64(b->sdram_bytes - a->sdram_bytes), SD_U64(b->sdram_ticks - a->sdram_ticks));
+    debugf("T64BENCH,SD_EXPOSE,n=%" PRIu32 ",q_ticks=%llu,q_n=%llu,w_ticks=%llu\n", n,
+        SD_U64(b->q_ticks - a->q_ticks), SD_U64(b->q_n - a->q_n), SD_U64(b->w_ticks - a->w_ticks));
 #endif
 #if T64_FALCON_FINE_PROFILE
     debugf("T64BENCH,FINE_EPI,n=%" PRIu32 ",inval=%llu,dots=%llu,meta=%llu,fma=%llu,store=%llu\n",
