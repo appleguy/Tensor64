@@ -49,6 +49,11 @@ def test_score_requires_complete_independent_boolean_ratings():
     assert result['arm_pass_counts']['story']['joint'] == 60
     assert result['arm_pass_counts']['control']['complete_ending'] == 0
     assert result['story_paired_vs']['parent']['joint_win'] == 60
+    inference = result['paired_inference']['parent']['joint']
+    assert inference['delta_pass_fraction'] == 1.0
+    assert inference['ci95_hoeffding'][0] < 1.0
+    assert inference['exact_discordant_two_sided_p'] == 2 / 2 ** 60
+    assert result['paired_inference']['parent']['coherence']['exact_discordant_two_sided_p'] == 1
     ratings[0]['A']['continuity'] = 1
     with pytest.raises(ValueError, match='Booleans'):
         score(assignment, ratings)

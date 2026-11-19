@@ -1,7 +1,8 @@
 """Score independently supplied blinded A/B/C ratings after assignment freeze."""
 import argparse
-from collections import Counter
 import json
+import math
+from collections import Counter
 from pathlib import Path
 
 from experiments.g2b_sft_design.retro_run.d640.blind_arl_story import ARMS, CRITERIA
@@ -26,6 +27,30 @@ def receipted_bytes(path, receipt_path):
     return data, digest
 
 
+def paired_inference(wins, losses, ties):
+    """Descriptive exact discordant-pair p and conservative paired CI."""
+    n = wins + losses + ties
+    if n <= 0:
+        raise ValueError('no paired observations')
+    discordant = wins + losses
+    p = (min(1.0, 2 * sum(math.comb(discordant, k) for k in range(min(wins, losses) + 1))
+             / 2 ** discordant) if discordant else 1.0)
+    delta = (wins - losses) / n
+    # Hoeffding bounds for independent paired differences in [-1, 1].
+    radius = math.sqrt(2 * math.log(40) / n)
+    return {'delta_pass_fraction': delta,
+            'ci95_hoeffding': [max(-1.0, delta - radius), min(1.0, delta + radius)],
+            'exact_discordant_two_sided_p': p}
+
+
+def criterion_passed(values, criterion):
+    if criterion == 'joint':
+        return all(values.values())
+    if criterion == 'coherence':
+        return values['continuity'] and values['causal_progression']
+    return values[criterion]
+
+
 def score(assignment, ratings):
     items = assignment['items']
     if len(items) != 60 or len(ratings) != 60:
@@ -48,20 +73,16 @@ def score(assignment, ratings):
             totals[arm].update({key: int(values[key]) for key in CRITERIA})
             totals[arm]['coherence'] += int(values['continuity'] and values['causal_progression'])
             totals[arm]['joint'] += int(all(values.values()))
-        for anchor in paired:
+        for anchor, counts in paired.items():
             for criterion in ('coherence', 'complete_ending', 'joint'):
-                def passed(arm):
-                    v = mapped[arm]
-                    if criterion == 'joint':
-                        return all(v.values())
-                    if criterion == 'coherence':
-                        return v['continuity'] and v['causal_progression']
-                    return v[criterion]
-                a, b = passed(anchor), passed('story')
-                paired[anchor][criterion + ('_win' if b and not a else '_loss' if a and not b else '_tie')] += 1
+                a, b = criterion_passed(mapped[anchor], criterion), criterion_passed(mapped['story'], criterion)
+                counts[criterion + ('_win' if b and not a else '_loss' if a and not b else '_tie')] += 1
     return {'items': 60, 'checkpoint_sha256': assignment['checkpoint_sha256'],
             'arm_pass_counts': {arm: dict(totals[arm]) for arm in ARMS},
-            'story_paired_vs': {arm: dict(paired[arm]) for arm in paired}}
+            'story_paired_vs': {arm: dict(paired[arm]) for arm in paired},
+            'paired_inference': {arm: {criterion: paired_inference(
+                *(paired[arm][criterion + suffix] for suffix in ('_win', '_loss', '_tie')))
+                for criterion in ('coherence', 'complete_ending', 'joint')} for arm in paired}}
 
 
 def main():
