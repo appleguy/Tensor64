@@ -648,6 +648,15 @@ static bool sd_card_ready;
 #ifndef T64_FALCON_SD_STAGE
 #define T64_FALCON_SD_STAGE 0
 #endif
+#if T64_FALCON_SD_STAGE && !T64_FALCON_SD_TEST_FS
+#define SD_STAGE_ACTIVE 1
+#define SD_STAGE_CART 0x13900000u
+#define SD_STAGE_SLOT_BYTES 262144u
+#define SD_STAGE_SLOT_SECTORS (SD_STAGE_SLOT_BYTES / 512u)
+#define SD_STAGE_MIN_BYTES 8192u
+#else
+#define SD_STAGE_ACTIVE 0
+#endif
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes);
 #if T64_FALCON_RESIDENT_BYTES
 /* Bank prefix [0, T64_FALCON_RESIDENT_BYTES) lives in the ROM image (cart SDRAM on the SC64) as a
@@ -823,7 +832,7 @@ static bool sd_card_bringup(sd_t *s)
 #endif
 }
 
-#if T64_FALCON_SD_STAGE && !T64_FALCON_SD_TEST_FS
+#if SD_STAGE_ACTIVE
 /* Big SD_READ commands into a cart-SDRAM staging ring (b-5fbif.21, sd_stage_probe measured 21.7 MB/s
  * at 512 sectors vs 3.8 MB/s for libcart's 16-sector BRAM reads). The SC64 reads the card straight
  * into SDRAM slot k (0x3900000 + k * 256 KiB, above the USB-debug window); one PI DMA then moves the
@@ -832,11 +841,6 @@ static bool sd_card_bringup(sd_t *s)
 #if !T64_FALCON_RESIDENT_BYTES
 #error T64_FALCON_SD_STAGE requires T64_FALCON_RESIDENT_BYTES (shares sd_cart_dma)
 #endif
-#define SD_STAGE_ACTIVE 1
-#define SD_STAGE_CART 0x13900000u
-#define SD_STAGE_SLOT_BYTES 262144u
-#define SD_STAGE_SLOT_SECTORS (SD_STAGE_SLOT_BYTES / SD_CARD_SECTOR_BYTES)
-#define SD_STAGE_MIN_BYTES 8192u
 #define SD_SC_STATUS 0x1FFF0000u
 #define SD_SC_DATA0 0x1FFF0004u
 #define SD_SC_DATA1 0x1FFF0008u
@@ -905,20 +909,23 @@ static bool sd_stage_wait(void)
     }
 }
 
-/* offset sector-aligned, out 16-aligned, bytes a whole number of sectors. */
+/* offset, out and bytes 16-aligned. The first chunk may start mid-sector (bank tensors are only
+ * 256-aligned): SD_READ covers whole sectors, the PI DMA starts at the byte skew in the slot. */
 static bool sd_stage_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
 {
     while (bytes) {
-        uint32_t n = bytes < SD_STAGE_SLOT_BYTES ? bytes : SD_STAGE_SLOT_BYTES;
+        uint32_t skew = offset % SD_CARD_SECTOR_BYTES;
+        uint32_t n = bytes < SD_STAGE_SLOT_BYTES - skew ? bytes : SD_STAGE_SLOT_BYTES - skew;
+        uint32_t sectors = (skew + n + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES;
         uint32_t t0 = TICKS_READ();
         bool ok = sd_stage_issue(T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES,
-            n / SD_CARD_SECTOR_BYTES, 0u) && sd_stage_wait();
+            sectors, 0u) && sd_stage_wait();
         uint32_t t1 = TICKS_READ();
         s->prof.sd_raw_ticks += t1 - t0;
-        s->prof.sd_raw_bytes += n;
+        s->prof.sd_raw_bytes += sectors * SD_CARD_SECTOR_BYTES;
         if (!ok) { sd_log_err("sd_stage_read", offset); return false; }
         data_cache_hit_writeback_invalidate(out, n);
-        ok = sd_cart_dma(out, SD_STAGE_CART, n);
+        ok = sd_cart_dma(out, SD_STAGE_CART + skew, n);
         data_cache_hit_invalidate(out, n);
         s->prof.sdram_ticks += TICKS_READ() - t1;
         s->prof.sdram_bytes += n;
@@ -927,16 +934,14 @@ static bool sd_stage_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes
     }
     return true;
 }
-#else
-#define SD_STAGE_ACTIVE 0
 #endif
 
 static bool sd_card_sd_read(sd_t *s, uint32_t offset, uint8_t *out, uint32_t bytes)
 {
     uint64_t raw_ticks = 0;
 #if SD_STAGE_ACTIVE
-    if (offset % SD_CARD_SECTOR_BYTES == 0 && ((uintptr_t)out & 15u) == 0 && bytes >= SD_STAGE_MIN_BYTES) {
-        uint32_t whole = bytes & ~(SD_CARD_SECTOR_BYTES - 1u);
+    if ((offset & 15u) == 0 && ((uintptr_t)out & 15u) == 0 && bytes >= SD_STAGE_MIN_BYTES) {
+        uint32_t whole = bytes & ~15u;
         if (!sd_stage_read(s, offset, out, whole)) return false;
         offset += whole; out += whole; bytes -= whole;
         if (!bytes) return true;
