@@ -42,8 +42,12 @@ def build_memory_pair(frozen_story, frozen_control, incumbent, tok, batch=4, see
     """Reconstruct both arms and gate the exact documents the trainer consumes."""
     if seed != 1997:
         raise ValueError('matched pair seed must be 1997')
-    stories = story_records(rows(frozen_story), tok)
-    controls = select(stories, control_records(rows(frozen_control), rows(incumbent)), tok)
+    frozen_stories = rows(frozen_story)
+    frozen_controls = rows(frozen_control)
+    if len(frozen_stories) != 3911 or len(frozen_controls) != 3902:
+        raise ValueError('frozen writer record count mismatch')
+    stories = story_records(frozen_stories, tok)
+    controls = select(stories, control_records(frozen_controls, rows(incumbent)), tok)
     if not all(r['turns'][0][1].startswith(INSTRUCTION) for r in stories):
         raise ValueError('story instruction missing')
     pair = {'story': stories, 'control': controls}
