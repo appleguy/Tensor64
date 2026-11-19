@@ -14,6 +14,17 @@
 #endif
 #endif
 
+/* Workload band: 320 x T64_STATUS_BAND_H, 16 bpp, one framebuffer row per
+ * 240p scanline (1:1), centred on the TV. 128 rows = 81,920 B (was 320x64 =
+ * 40,960 B; +40,960 B). */
+#ifndef T64_STATUS_BAND_H
+#define T64_STATUS_BAND_H 128
+#endif
+#define TAIL_LINES 5
+#define TAIL_COLS_MAX 40
+#define TAIL_SRC_MAX 768
+#define TAIL_PITCH 14
+
 /* Referenced from init so the upload guard can identify the linked module. */
 static volatile const char marker[] __attribute__((used)) = "T64STATUS1";
 
@@ -26,7 +37,12 @@ typedef struct {
     char result[12];      /* "PENDING     " */
 } t64_workload_header_t;
 
-static volatile t64_workload_header_t workload_hdr __attribute__((used, section(".data"))) = {
+#ifdef T64_STATUS_HOST_TEST
+#define T64_HDR_SECTION /* mach-o rejects a bare ".data" section name */
+#else
+#define T64_HDR_SECTION , section(".data")
+#endif
+static volatile t64_workload_header_t workload_hdr __attribute__((used T64_HDR_SECTION)) = {
     "T64WORK1",
     "2026-11-11 00:00:00",
     "workload",
@@ -85,6 +101,29 @@ static char font_status_msg[64] = "ROM: Default 8x8 font";
 static void beat(int overflow) {
     (void)overflow;
     ++heartbeat;
+}
+
+/* VI registers 0x04400000 + 4*i: 10 = V_VIDEO (start<<16 | end, half-lines),
+ * 13 = Y_SCALE (2.10 fixed, 0x400 = 1:1). */
+#ifdef T64_STATUS_HOST_TEST
+extern volatile uint32_t t64_test_vi_regs[14];
+#define VI_REG(i) (t64_test_vi_regs[i])
+#else
+#define VI_REG(i) (((volatile uint32_t *)0xA4400000u)[i])
+#endif
+
+/* display_init() programs Y_SCALE = 1024*h/240 and leaves V_VIDEO at the full
+ * ~237-line active window, so an h-row buffer is stretched over the whole
+ * screen (64 rows -> 3.75 scanlines per row). Show the h rows 1:1, one per
+ * scanline, in a window centred on the preset's active area; every other
+ * scanline stays hardware blanking. */
+static void vi_band_1to1(unsigned lines) {
+    uint32_t v = VI_REG(10);
+    unsigned start = (v >> 16) & 0x3ffu, end = v & 0x3ffu;
+    unsigned mid = (start + end) / 2;
+    if (lines * 2 > end - start) return;
+    VI_REG(10) = ((mid - lines) << 16) | (mid + lines);
+    VI_REG(13) = 0x400u;
 }
 
 /* libdragon's debug_close_sdfs() only detaches FatFs; the SC64 keeps the card
@@ -261,7 +300,7 @@ unsigned t64_status_framebuffer_bytes(void) {
 #ifdef T64_STATUS_SMALL
     return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (T64_STATUS_SMALL_W * T64_STATUS_SMALL_H * 2));
 #else
-    return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (320 * 64 * 2));
+    return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (320 * T64_STATUS_BAND_H * 2));
 #endif
 }
 
@@ -411,25 +450,35 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     (void)marker[0];
     mode_is_park = is_park;
     screen_w = 320;
-    screen_h = is_park ? 240 : 64;
+    screen_h = is_park ? 240 : T64_STATUS_BAND_H;
 #ifdef T64_STATUS_SMALL
     if (!is_park) { screen_w = T64_STATUS_SMALL_W; screen_h = T64_STATUS_SMALL_H; }
 #endif
     
     /* VI Settings:
      * Full Park mode: standard 320x240 NTSC active field (lines 34..274).
-     * Workload mode: 320x64 compact HUD band. Libdragon configures VI_V_VIDEO
-     * to scan only active lines (122..186); scanlines outside the band remain in
-     * hardware blanking (0/7.5 IRE pure black), preventing stale memory artifacts on TV.
+     * Workload mode: 320xT64_STATUS_BAND_H HUD band shown 1:1 (vi_band_1to1):
+     * V_VIDEO is narrowed to the band, so scanlines outside it are hardware
+     * blanking and no stale memory is ever scanned out.
      */
     const resolution_t res = {screen_w, screen_h, false};
     display_init(res, DEPTH_16_BPP, 1, GAMMA_NONE, FILTERS_RESAMPLE);
+#ifndef T64_STATUS_SMALL
+    if (!is_park) vi_band_1to1(screen_h);
+#endif
     
     wait_ms(2000);
+#ifdef T64_STATUS_FONTS_ROMFS
+    /* Emulator layout checks: fonts come from the ROM's DFS (no SD card in Ares). */
+    bool sdfs_ok = dfs_init(DFS_DEFAULT_LOCATION) == DFS_ESUCCESS;
+#define T64_FONT_ROOT "rom:/fonts/sf-mono/"
+#else
     bool sdfs_ok = debug_init_sdfs("sd:/", -1);
+#define T64_FONT_ROOT "sd:/fonts/sf-mono/"
+#endif
     
-    const char *reg_name = is_park ? "sd:/fonts/sf-mono/sf_mono_regular_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_regular_7x14.bin";
-    const char *bold_name = is_park ? "sd:/fonts/sf-mono/sf_mono_semibold_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_semibold_7x14.bin";
+    const char *reg_name = is_park ? T64_FONT_ROOT "sf_mono_regular_8x16.bin" : T64_FONT_ROOT "sf_mono_regular_7x14.bin";
+    const char *bold_name = is_park ? T64_FONT_ROOT "sf_mono_semibold_8x16.bin" : T64_FONT_ROOT "sf_mono_semibold_7x14.bin";
     
 #ifdef T64_STATUS_SMALL
     if (!is_park) {
@@ -519,52 +568,116 @@ int t64_status_screenshot(void) {
 #endif
 }
 
-/* Workload 320x64 strip: non-overlapping fixed pitch with dedicated bar row */
+/* Word-wrapped tail of d->text: the last TAIL_LINES lines, newest at the bottom.
+ * Built once per update (not per strip). Newlines break lines, runs of blanks
+ * collapse, UTF-8 and control bytes become '?' / ' '. */
+static char tail_ring[TAIL_LINES][TAIL_COLS_MAX + 1];
+static unsigned tail_total;
+
+static void tail_flush(char *cur, unsigned *col) {
+    memcpy(tail_ring[tail_total % TAIL_LINES], cur, *col);
+    tail_ring[tail_total % TAIL_LINES][*col] = '\0';
+    tail_total++;
+    *col = 0;
+}
+
+static void tail_wrap(const char *text, unsigned cols) {
+    char src[TAIL_SRC_MAX + 1];
+    char cur[TAIL_COLS_MAX + 1];
+    unsigned n = 0, col = 0;
+    bool pending_space = false;
+    tail_total = 0;
+    if (!text) return;
+    if (cols > TAIL_COLS_MAX) cols = TAIL_COLS_MAX;
+    if (cols < 4) return;
+
+    size_t len = strlen(text), start = len > TAIL_SRC_MAX ? len - TAIL_SRC_MAX : 0;
+    bool cut = start > 0;
+    for (size_t i = start; i < len; ++i) {
+        unsigned char c = (unsigned char)text[i];
+        if (cut) { /* drop the partial word at the cut */
+            if (c != ' ' && c != '\n') continue;
+            cut = false;
+        }
+        if (c >= 0x80 && c < 0xc0) continue; /* UTF-8 continuation */
+        if (c >= 0xc0 || c == 0x7f) c = '?';
+        else if (c == '\r') continue;
+        else if (c != '\n' && c < 0x20) c = ' ';
+        src[n++] = (char)c;
+    }
+    src[n] = '\0';
+
+    for (unsigned i = 0; i < n;) {
+        char c = src[i];
+        if (c == '\n') { if (col) tail_flush(cur, &col); pending_space = false; i++; continue; }
+        if (c == ' ') { if (col) pending_space = true; i++; continue; }
+        unsigned w = 0;
+        while (i + w < n && src[i + w] != ' ' && src[i + w] != '\n') w++;
+        if (col && col + (pending_space ? 1u : 0u) + w > cols) tail_flush(cur, &col);
+        if (col && pending_space) cur[col++] = ' ';
+        pending_space = false;
+        while (w) { /* words longer than a line are split */
+            unsigned take = w < cols - col ? w : cols - col;
+            memcpy(cur + col, src + i, take);
+            col += take; i += take; w -= take;
+            if (w) tail_flush(cur, &col);
+        }
+    }
+    if (col) tail_flush(cur, &col);
+}
+
+/* Workload band (320 x T64_STATUS_BAND_H, shown 1:1). 7x14 font, 14 px pitch:
+ *   y=4   heading (ROM + sha8) + deploy time
+ *   y=20  phase, Tokens n / N, ms/t
+ *   y=36  progress bar
+ *   y=46+ wrapped text tail (TAIL_LINES lines), or the metrics row without text */
 static void workload_layout(const void *arg) {
     const t64_status_data *d = arg;
     uint16_t ph_color = get_phase_color(d->phase);
     int margin_x = 26;
-    /* Row 1 (y = 5): Heading (Name + SHA8) + Deploy time (HH:MM:SS) */
-    draw_text(margin_x, 5, heading, COLOR_TEXT_WHITE, true);
+    draw_text(margin_x, 4, heading, COLOR_TEXT_WHITE, true);
     const char *time_part = (strlen(deploy_stamp) >= 19) ? deploy_stamp + 11 : deploy_stamp;
-    draw_text(margin_x + 195, 5, time_part, COLOR_TEXT_DIM, false);
-    
-    /* Row 2 (y = 20): Phase + Tokens */
+    draw_text(margin_x + 195, 4, time_part, COLOR_TEXT_DIM, false);
+
     char s[64];
     draw_text(margin_x, 20, phase_str, ph_color, true);
     snprintf(s, sizeof(s), "Tokens: %u / %u", d->token, d->tokens);
     draw_text(margin_x + 75, 20, s, COLOR_TEXT_MUTED, false);
-    
-    /* Row 3 (y = 35): Dedicated full-width progress bar */
-    draw_bar(margin_x, 35, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
-    
-    /* Row 4 (y = 47): generated-text tail when supplied, else metrics */
+
+    draw_bar(margin_x, 36, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
+
+    bool have_ms = d->measured_tokens > 0 && d->total_ticks > 0;
+    double ms_tok = have_ms ? (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0)) : 0.0;
+
     if (d->text && d->text[0]) {
         int cw = font_loaded ? (int)font_reg.hdr.cell_width : 8;
-        size_t cols = (size_t)((294 - margin_x) / (cw > 0 ? cw : 8));
-        size_t len = strlen(d->text);
-        draw_text(margin_x, 47, d->text + (len > cols ? len - cols : 0), COLOR_TEXT_WHITE, false);
+        if (have_ms) {
+            int n = snprintf(s, sizeof(s), "%.0f ms/t", ms_tok);
+            draw_text(294 - n * cw, 20, s, COLOR_TEXT_DIM, false);
+        }
+        unsigned first = tail_total > TAIL_LINES ? tail_total - TAIL_LINES : 0;
+        for (unsigned i = first; i < tail_total; ++i)
+            draw_text(margin_x, 46 + (int)(i - first) * TAIL_PITCH, tail_ring[i % TAIL_LINES],
+                      i + 1 == tail_total ? COLOR_TEXT_WHITE : COLOR_TEXT_MUTED, false);
         draw_beat();
         return;
     }
-    /* Row 4 (y = 47): Metrics row (ms/t, PI MB/t, Verification) */
+
+    /* No text: metrics row (P:, ms/t, PI MB/t, verification) */
     if (d->prompts > 0) {
         char col_p[16];
         snprintf(col_p, sizeof(col_p), "P:%u/%u", d->prompt, d->prompts);
         draw_text(26, 47, col_p, COLOR_TEXT_MUTED, false);
     }
-    
     char col_ms[16], col_pi[16];
-    if (d->measured_tokens > 0 && d->total_ticks > 0) {
-        double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
+    if (have_ms)
         snprintf(col_ms, sizeof(col_ms), "%.1f ms/t", ms_tok);
-    } else {
+    else
         snprintf(col_ms, sizeof(col_ms), "-- ms/t");
-    }
     int ms_x = (d->prompts > 0) ? 74 : 26;
     int pi_x = (d->prompts > 0) ? 166 : 135;
     draw_text(ms_x, 47, col_ms, COLOR_TEXT_MUTED, false);
-    
+
     if (d->pi_bytes > 0 && d->measured_tokens > 0) {
         double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
         snprintf(col_pi, sizeof(col_pi), "PI:%.1fM", pi_mb);
@@ -572,10 +685,10 @@ static void workload_layout(const void *arg) {
         snprintf(col_pi, sizeof(col_pi), "PI:--");
     }
     draw_text(pi_x, 47, col_pi, COLOR_TEXT_MUTED, false);
-    
+
     const char *ver = d->verification ? d->verification : "PENDING";
     draw_text(245, 47, ver, get_phase_color(ver), true);
-    
+
     draw_beat();
 }
 
@@ -589,6 +702,10 @@ void t64_status_update(const t64_status_data *d) {
 #ifdef T64_STATUS_SMALL
         compose(small_layout, d);
 #else
+        if (d->text) {
+            int cw = font_loaded ? (int)font_reg.hdr.cell_width : 8;
+            tail_wrap(d->text, (unsigned)((294 - 26) / cw));
+        }
         compose(workload_layout, d);
 #endif
 
