@@ -294,4 +294,29 @@ Held-out loss (`retention-job42.json`, values as written; geometry labels 246917
 | control | 2.274878720395543 | 0.14855425006453027 |
 | story | 2.4677852615366764 | 0.34146079120566375 |
 
-Blinded ratings input (60 items, not yet rated): `Tensor64-Private/working/d640-matched-story-20261119/eval/ratings_input.jsonl`. The A/B/C key stays on WRX80 and is not copied.
+Blinded ratings input (60 items, rated; unblinded below): `Tensor64-Private/working/d640-matched-story-20261119/eval/ratings_input.jsonl`. The A/B/C key stays on WRX80 and is not copied.
+
+## Results (unblinded story ratings)
+
+Rater: `ratings-luna/ratings.jsonl` (60 items x 3 arms) from `Tensor64-Private/working/d640-matched-story-20261119/eval/`. Unblinded on WRX80 against `eval/arl-job41/private_assignment.json`; the key was never copied off WRX80. Criteria follow `score_blind_arl.py`: `coherence` = continuity AND causal_progression; `joint` = all three primary criteria. All 60 items are coherence openings; this run has no separate EOS/retention split.
+
+Every response is `premature_eos` (60/60) and `complete_ending` false (0/60) for all arms, so `joint` is 0/60 and every joint comparison is 60/60 ties. `coherence` is the discriminating pass.
+
+| arm | continuity | causal_progression | complete_ending | coherence pass | joint pass | repetition |
+|---|---:|---:|---:|---:|---:|---:|
+| parent | 25 | 11 | 0 | 6 | 0 | 0 |
+| control | 1 | 0 | 0 | 0 | 0 | 3 |
+| story | 41 | 48 | 0 | 36 | 0 | 1 |
+
+Story wins/losses (win = story passed, anchor did not):
+
+| comparison | criterion | wins | losses | ties |
+|---|---|---:|---:|---:|
+| story vs parent | coherence | 33 | 3 | 24 |
+| story vs parent | complete_ending | 0 | 0 | 60 |
+| story vs parent | joint | 0 | 0 | 60 |
+| story vs control | coherence | 36 | 0 | 24 |
+| story vs control | complete_ending | 0 | 0 | 60 |
+| story vs control | joint | 0 | 0 | 60 |
+
+Source: `Tensor64-Private/working/d640-matched-story-20261119/eval/ratings-luna/ratings.jsonl`; assignment `srv/wNVM/AI_Agent_Runtime/t64-d640-matched-story-pair-20261118/eval/arl-job41/private_assignment.json` (WRX80).
