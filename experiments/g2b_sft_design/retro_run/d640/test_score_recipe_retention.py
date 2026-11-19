@@ -1,0 +1,20 @@
+import json
+
+from experiments.g2b_sft_design.retro_run.d640.score_recipe_retention import heldout
+from experiments.g2b_sft_design.sft_open import load_documents, pack_documents, split
+from experiments.g2b_sft_design.test_sft_open_execution import toy_tokenizer
+from experiments.g2b_sft_design.templates import load_tokenizer
+
+
+def test_heldout_is_trainer_group_split_then_packed(tmp_path):
+    tok = load_tokenizer(toy_tokenizer(tmp_path / 'tok.json'))
+    path = tmp_path / 'records.jsonl'
+    rows = [{'record_id': str(i), 'pair_id': 'p' + str(i // 2),
+             'turns': [['user', 'toy question'], ['assistant', 'toy answer word ' * 10]]} for i in range(400)]
+    path.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+    windows, count, labels = heldout(path, tok, 2)
+    _, val = split(load_documents(path, tok, 512, objective='instruction'), .05)
+    expected, _ = pack_documents(val, {}, 512, 2, 'val')
+    assert count == len(val) > 0
+    assert labels == sum(w['labels'] for w in expected) > 0
+    assert windows == expected
