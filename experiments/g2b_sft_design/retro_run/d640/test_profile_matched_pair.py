@@ -37,6 +37,7 @@ def test_dry_run_command_preserves_shared_recipe(tmp_path):
     assert command[command.index('--max-updates') + 1] == '5'
     assert command[command.index('--micro') + 1] == '2'
     assert command[command.index('--eval-batch') + 1] == '1'
+    assert command[command.index('--seq-len') + 1] == '512'
     assert '--compile' in command and '--profile' in command
     command = profile.trainer_command(config, Path(config['records']['story']), tmp_path / 'out', 2, 'story', 'a' * 40)
     assert command[command.index('--matched-arm') + 1] == 'story'

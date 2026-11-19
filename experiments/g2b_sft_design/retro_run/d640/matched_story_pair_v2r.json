@@ -7,6 +7,7 @@
     "base_receipt": "/srv/wNVM/AI_Agent_Runtime/t64-d640-matched-story-pair-20261118/ce-parent-receipt.json",
     "tokenizer": "/home/tech/t64-d640-posttrain/data/d640-tokenizer.json",
     "d640": true,
+    "seq_len": 512,
     "record_objective": "instruction",
     "epochs": 1,
     "batch": 4,
