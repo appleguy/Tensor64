@@ -75,6 +75,16 @@ s16 state is free (KL within 1e-5, 64 vs 65 exact). s8 state and int8 KV each co
 
 alloc_b4 (3.98 bpw, KL 9.9) was not a format bug. Pack/unpack and scales are fine: RSP-exact GEMV matches the dequantized float matmul to 1e-4 for W8/W4/W3/W2o and reconstruction error rises W8 < W4 < W3 < W2o (`test_falcon_alloc.py`). Plan dispatch is fine: the plan really was 198 W2o g16 + 18 W3 g32 matrices. The 4 bpw total includes the W8 tied head, which leaves the body about 3 bpw, so the only feasible corner is W2o (uniform W2o: 3.95 bpw, KL 10.66; alloc_b4 beats it at 9.92-9.97). Uniform W3 (KL 1.40) costs 4.36 bpw, so it was never a like-for-like comparison. The broken piece is the per-block KL additivity assumption: summing per-block dKL gave 4.05 for a plan that measured 9.97 (uniform sums vs measured: W4 0.39 vs 0.51, W3 1.01 vs 1.40, W2o 4.82 vs 10.66), and the 9 per-type sums for the same W2o plan give 7.67, not 4.82. Sensitivity signs are all positive. `falcon_report.allocate` now maps the additive sum through the measured uniform points (`predicted_kl`, within ~15 percent for alloc_b4 and uniform W4) and reports `feasible` against KL 0.0025. The unit test fails on the old allocator (`predicted_kl` missing) and passes on the new one.
 
+**5.9 bpw W8/W6/W4 mix search (b-5fbif.22 step 3): ruled out.** 5.9 bpw total (W8 head included) is 64.0 MiB, so a W8 body cannot stay: uniform W6 g32 is 73.8 MiB and uniform W4 g64 53.9 MiB. W6 and W4 sensitivities against the W8 base were measured per block and per matrix type at ctx64 (16 items, `ctx64/sens.*.json`; W6 sums to +0.018 over 24 blocks, W4 +0.390; out_proj +0.0098/+0.195 and down_proj +0.0038/+0.101 dominate). Exact knapsack over bytes (`falcon_mix_search.py`, block / type / matrix units) at 5.9 bpw, then full ctx64 evaluation of the two best plans (accept bar KL <= 0.0025, top-1 >= 97%, exact >= 60/100):
+
+| plan (formats, matrices) | bpw / bytes | predicted KL (calibrated) | KL | top-1 | PC exact /30 | held-out gen match / exact /100 |
+|---|---|---:|---:|---:|---:|---:|
+| W8 g32 reference | 8.44 / 95,966,336 | - | 0.0020 | 0.976 | 19 | 0.857 / 65 |
+| matrix-level: 122 W6, 90 W4, 4 W8 | 5.90 / 67,107,072 | 0.067 | 0.0731 | 0.847 | 3 | 0.337 / 1 |
+| type-level: 72 W6, 96 W4, 48 W8 | 5.82 / 66,171,008 | 0.093 | 0.0911 | 0.836 | 2 | 0.311 / 1 |
+
+Both miss every bar by more than 29x on KL, 12 points on top-1 and 59 on exact. Even the cheapest single W4 matrix type (+0.005 KL) is twice the whole allowance (+0.0005 over the W8 base), and fitting 64 MiB needs about half the body at W4. No W8/W6/W4 mix near 5.9 bpw reaches W8 quality; W8 stays the format and SD streaming stays the path. (Calibrated prediction vs measured: 0.067 vs 0.073, 0.093 vs 0.091.)
+
 ## Sensitivity and allocations
 
 MEASURED-PC, 16 teacher-forced items, one change relative to W8 g32: W4 g64 in all Mamba `out_proj` matrices added KL 0.1937, down projections 0.0984, up projections 0.0358, and in projections 0.0292. Layer 5 was most sensitive among whole-layer W4 swaps (+0.0615); first layer +0.0339 and last +0.0186. Matrix-type changes cover all layers, not one matrix at a time; cross-effects and allocator additivity remain unvalidated.
