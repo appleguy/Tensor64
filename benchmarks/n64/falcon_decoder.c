@@ -687,6 +687,10 @@ static void sd_stage_arm(void);
 #define T64_FALCON_SCHED_TRACE 0
 #endif
 #define SD_SCHED_TRACE_ACTIVE (SD_ASYNC_ACTIVE && T64_PI_ACCT && T64_FALCON_SCHED_TRACE)
+#ifndef T64_FALCON_SCHED_EARLY_K
+#define T64_FALCON_SCHED_EARLY_K 0
+#endif
+#define SD_EARLY_K_ACTIVE (SD_ASYNC_ACTIVE && T64_FALCON_W8_RSP && T64_FALCON_STATE_LOAD && T64_FALCON_SCHED_EARLY_K)
 #if !(SD_ASYNC_ACTIVE && T64_PI_ACCT)
 #define sd_acct_tick() ((void)0)
 #define sd_acct_set(ph) ((uint8_t)0)
@@ -990,6 +994,24 @@ static uint32_t sd_pa_cur;          /* buffer index of the slab last handed out 
 static uint32_t sd_pa_cap;          /* bytes in buffer 1 (0: no spare heap, async off); buffer 0 is the full slab */
 static uint32_t sd_pa_look;         /* sector just past the newest request */
 static uint8_t *sd_pa_buf[2];
+#if SD_EARLY_K_ACTIVE
+/* A completed Q slab can be kept in its half-slot while the now-free
+ * in_proj slot receives K during CPU-only Mamba. Never issue a third PI
+ * descriptor or overwrite either Q/RSP consumer slot. */
+static struct {
+    bool window, held;
+    uint32_t qoff, qbytes, qbuf, koff, kbytes;
+    uint32_t starts, hits, fallback;
+} sd_early_k;
+static void sd_early_k_maybe_start(void);
+static void sd_early_k_mamba_begin(const sd_t *s, uint32_t layer);
+static void sd_early_k_mamba_end(void);
+#define SD_EARLY_MAMBA_BEGIN(s,l) sd_early_k_mamba_begin(s,l)
+#define SD_EARLY_MAMBA_END() sd_early_k_mamba_end()
+#else
+#define SD_EARLY_MAMBA_BEGIN(s,l) ((void)0)
+#define SD_EARLY_MAMBA_END() ((void)0)
+#endif
 static void sd_pa_cancel(void);
 #endif
 
@@ -1267,6 +1289,10 @@ static void sd_pa_cancel(void)
         sd_pa_finish_piece();
     }
     sd_pa.active = sd_pa.dma = sd_pa.ready = sd_pa.failed = false;
+#if SD_EARLY_K_ACTIVE
+    if (sd_early_k.held) { sd_early_k.held = false; ++sd_early_k.fallback; }
+    sd_early_k.window = false;
+#endif
 }
 #endif
 
@@ -1283,6 +1309,9 @@ static void sd_stage_pump(void)
 #endif
         sd_pa_finish_piece();
     }
+#if SD_EARLY_K_ACTIVE
+    if (sd_pa.ready) sd_early_k_maybe_start();
+#endif
     if (sd_pa.active && !sd_pa.ready && !sd_pa.failed && sd_pa_try_piece(&need)) return;
 #endif
     if (!sd_pf.armed) return;
@@ -1901,6 +1930,49 @@ static void sd_w8_prefetch_next(sd_t *s, uint32_t tensor, uint32_t slab, uint32_
         sd_pa_begin(N->offset + c.slab * N->slab_bytes, bytes, bi);
 }
 
+#if SD_EARLY_K_ACTIVE
+/* The in_proj RSP and CPU epilogue have both returned before Mamba begins,
+ * releasing its half-slot. Q is prefetched into the OTHER half-slot already.
+ * Move only the immediately known K request to that freed slot, with Q held
+ * immutably until its consumer begins. Never reuse the held Q buffer for PI. */
+static void sd_early_k_maybe_start(void)
+{
+    if (!sd_early_k.window || sd_early_k.held ||
+        !sd_pa.active || !sd_pa.ready || sd_pa.failed ||
+        sd_pa.off != sd_early_k.qoff || sd_pa.bytes != sd_early_k.qbytes ||
+        sd_pa.buf >= 2u) return;
+    const uint32_t qbuf = sd_pa.buf;
+    sd_early_k.held = true;
+    sd_early_k.qbuf = qbuf;
+    sd_early_k.window = false; /* disarm before sd_pa_begin pumps recursively */
+    sd_pa.active = sd_pa.dma = sd_pa.ready = false;
+    sd_pa_begin(sd_early_k.koff, sd_early_k.kbytes, qbuf ^ 1u);
+    if (sd_pa.active) ++sd_early_k.starts;
+    else ++sd_early_k.fallback; /* Q is held; K will use the standard prefetch */
+}
+static void sd_early_k_mamba_begin(const sd_t *s, uint32_t layer)
+{
+    sd_early_k.window = false;
+    if (layer >= SD_LAYERS || sd_early_k.held || !sd_pa.active) return;
+    /* Tensor enum/function appear later in this translation unit:
+     * by bank layout, in_proj=1+9*L, Q=2+9*L, K=3+9*L. */
+    const uint32_t base = 1u + layer * SD_PER_LAYER;
+    const sd_tensor_t *q = &s->tensors[base + 1u];
+    const sd_tensor_t *k = &s->tensors[base + 2u];
+    if (q->slab_count != 1u || k->slab_count != 1u ||
+        q->slab_bytes > sd_pa_cap || k->slab_bytes > sd_pa_cap ||
+        sd_pa.off != q->offset || sd_pa.bytes != q->slab_bytes ||
+        (q->offset & 15u) || (k->offset & 15u)) return;
+    sd_early_k.qoff = q->offset;
+    sd_early_k.qbytes = q->slab_bytes;
+    sd_early_k.koff = k->offset;
+    sd_early_k.kbytes = k->slab_bytes;
+    sd_early_k.window = true;
+    if (sd_pa.ready) sd_early_k_maybe_start();
+}
+static void sd_early_k_mamba_end(void) { sd_early_k.window = false; }
+#endif
+
 /* W8 slabs in cyclic bank order; the slab after this one is already copying into the other buffer
  * while the caller computes on this one. A wrong guess just drops the request. */
 static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t slab)
@@ -1909,6 +1981,26 @@ static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t sla
     uint32_t off = T->offset + slab * T->slab_bytes, bi;
     SD_SCHED_CONSUME(off);
     sd_acct_tick();
+#if SD_EARLY_K_ACTIVE
+    if (sd_early_k.held && sd_early_k.qoff == off &&
+        sd_early_k.qbytes == T->slab_bytes) {
+        bi = sd_early_k.qbuf;
+        sd_early_k.held = false;
+        sd_pa_cur = bi;
+        ++sd_early_k.hits;
+        /* The old in_proj slot now holds K, so do NOT issue a duplicate K. */
+        if (!(sd_pa.active && sd_pa.off == sd_early_k.koff &&
+              sd_pa.bytes == sd_early_k.kbytes))
+            sd_w8_prefetch_next(s, tensor, slab, bi ^ 1u);
+        return sd_pa_buf[bi];
+    }
+    if (sd_early_k.held) {
+        /* Unexpected cursor: release both and take the existing sync path. */
+        sd_pa_cancel();
+        sd_early_k.held = false;
+        ++sd_early_k.fallback;
+    }
+#endif
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == T->slab_bytes && sd_pa_wait(s)) {
         bi = sd_pa.buf;
         sd_pa.active = sd_pa.ready = false;
@@ -3151,6 +3243,7 @@ typedef uint16_t sd_state_t;
  * with bf16 state, y = (C.h + D*x) * silu(z). proj = in_proj output [z | x B C | dt]. */
 static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 {
+    SD_EARLY_MAMBA_BEGIN(s,L);
     SD_SCHED_MAMBA_BEGIN(L);
     uint32_t t0 = TICKS_READ();
     sd_stage_pump(); /* fill PI-idle during the recurrence (b-5fbif.26) */
@@ -3347,6 +3440,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 #endif
     s->prof.attn += TICKS_READ() - t0;
     SD_SCHED_MAMBA_END(L);
+    SD_EARLY_MAMBA_END();
 }
 
 static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
@@ -5775,6 +5869,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             i, SD_U64(cadence_sample[i]));
 #endif
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
+#if SD_EARLY_K_ACTIVE
+    debugf("T64BENCH,SCHED1_EARLY_K,starts=%" PRIu32 ",hits=%" PRIu32
+           ",fallback=%" PRIu32 "\n",
+           sd_early_k.starts, sd_early_k.hits, sd_early_k.fallback);
+#endif
 #if T64_FALCON_HARDWARE_VERIFY
     static const char expected_hardware_verify_text[] =
         "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17";
