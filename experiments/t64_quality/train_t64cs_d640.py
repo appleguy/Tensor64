@@ -119,7 +119,13 @@ def check_arch_resume(saved: Dict[str, Any], current: Dict[str, Any], extend_seq
         return
     if saved.get("runtime_override_sha256") != current.get("runtime_override_sha256"):
         raise ValueError("--extend-seq-len-on-resume: architecture overrides differ (only max_seq_len may change)")
-    s_inj, c_inj = saved.get("trainer_injected") or {}, current.get("trainer_injected") or {}
+    s_inj, c_inj = saved.get("trainer_injected"), current.get("trainer_injected") or {}
+    if s_inj is None:
+        # Checkpoints before 2026-11-20 saved only the two hashes. The override hash already excludes just
+        # vocab_size/max_seq_len, and the strict state_dict load rejects a different vocab (embedding shape).
+        print(f"[*] length extension on resume: old checkpoint without injected values; max_seq_len -> "
+              f"{c_inj.get('max_seq_len')} (vocab checked by the strict weight load)", flush=True)
+        return
     if s_inj.get("vocab_size") != c_inj.get("vocab_size"):
         raise ValueError("--extend-seq-len-on-resume: vocab_size differs")
     if s_inj.get("max_seq_len") is None or c_inj.get("max_seq_len", 0) < s_inj["max_seq_len"]:
@@ -2164,6 +2170,7 @@ def main() -> None:
             d["arch_provenance"] = {
                 "design_sha256": arch_provenance["design_sha256"],
                 "runtime_override_sha256": arch_provenance["runtime_override_sha256"],
+                "trainer_injected": arch_provenance["trainer_injected"],
             }
         if is_distributed:
             d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
