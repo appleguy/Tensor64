@@ -1908,6 +1908,7 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
     uint32_t t0 = TICKS_READ();
     float max_abs = 0.0f;
     for (uint32_t c = 0; c < cols; ++c) {
+        if ((c & 127u) == 0u) sd_stage_pump(); /* retire PI in the CPU quantization scan */
         float a = fabsf(x[c]);
         if (a > max_abs) max_abs = a;
     }
@@ -1919,6 +1920,7 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
     int16_t *a = s->act + (size_t)p * cols;
     uint32_t groups = cols / SD_GROUP;
     for (uint32_t g = 0; g < groups; ++g) {
+        if ((g & 3u) == 0u) sd_stage_pump(); /* once per four 32-wide groups */
         int32_t sum = 0;
         for (uint32_t c = 0; c < SD_GROUP; ++c) {
             long r = lrintf(x[g * SD_GROUP + c] * inverse);
@@ -2626,9 +2628,11 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     sd_pa_begin(off + first_bytes, rest_bytes, bi ^ 1u);
     uint32_t t0 = TICKS_READ();
     data_cache_hit_writeback(sd_pa_buf[bi], first_bytes);
-    for (uint32_t g = 0; g < first; ++g)
+    for (uint32_t g = 0; g < first; ++g) {
+        if ((g & 7u) == 0u) sd_stage_pump(); /* chain SD and PI during RSP submission */
         gemv_w8_submit(sd_pa_buf[bi] + (size_t)g * group_bytes,
                        act + g * SD_GROUP, dots + (size_t)g * rows, rows);
+    }
     rspq_syncpoint_t sp = rspq_syncpoint_new();
     rspq_flush();
     sd_acct_set(PH_RSP);
@@ -2641,9 +2645,11 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     sd_pa_begin(off + T->code_bytes, meta_bytes, bi ^ 1u);
     t0 = TICKS_READ();
     data_cache_hit_writeback(sd_pa_buf[bi], rest_bytes);
-    for (uint32_t g = first; g < groups; ++g)
+    for (uint32_t g = first; g < groups; ++g) {
+        if ((g & 7u) == 0u) sd_stage_pump(); /* chain SD and PI during RSP submission */
         gemv_w8_submit(sd_pa_buf[bi] + (size_t)(g - first) * group_bytes,
                        act + g * SD_GROUP, dots + (size_t)g * rows, rows);
+    }
     sp = rspq_syncpoint_new();
     rspq_flush();
     sd_acct_set(PH_RSP);
@@ -2710,6 +2716,7 @@ static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
     }
 #endif
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+        sd_stage_pump(); /* advance stream before CPU-side slab bookkeeping */
         const uint8_t *w = sd_slab_acquire(s, tensor, slab);
         uint32_t p = 0;
 #if T64_FALCON_BATCH_EPILOGUE
@@ -3008,6 +3015,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
     float *cs = s->conv + (size_t)L * SD_CONV_DIM * (SD_CONV_K - 1u);
     float xc[SD_CONV_DIM];
     for (uint32_t c = 0; c < SD_CONV_DIM; ++c) {
+        if ((c & 63u) == 0u) sd_stage_pump(); /* CPU-only conv window */
         const float *w = conv_w + c * SD_CONV_K;
         float *h = cs + c * (SD_CONV_K - 1u);
         float in = xbc[c];
@@ -3057,6 +3065,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 
     /* Precompute r and c parameters for all 768 rows */
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        sd_stage_pump(); /* each scan head is an independent CPU window */
         float d = dt[hd] + dt_bias[hd];
         float dth = d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d));
         float dA = T64_FALCON_EXPF(A[hd] * dth);
@@ -3111,6 +3120,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 
     /* Apply dot scaling, residual skip, and silu gate on CPU */
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        sd_stage_pump(); /* retire completed transfers while applying the CPU gate */
         for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
             uint32_t row = hd * SD_SSM_HD + p;
             float xv = x[row];
@@ -3127,6 +3137,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 #endif
 #else
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        sd_stage_pump(); /* scalar Mamba fallback */
         float d = dt[hd] + dt_bias[hd];
 #if T64_EVAL_HOOKS
         float dth = (s_eval_ctx && s_eval_ctx->softplus_approx_mode == 1)
@@ -3172,6 +3183,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 #else
     sd_state_t *st = (sd_state_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        sd_stage_pump(); /* bf16 Mamba recurrence fallback */
         float d = dt[hd] + dt_bias[hd];
         float dth = d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d));
         float dA = T64_FALCON_EXPF(A[hd] * dth);
@@ -3889,6 +3901,7 @@ static bool sd_head_greedy_fn(sd_t *s, const float *hlast, uint32_t *token, floa
         }
 #endif
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            if ((r & 63u) == 0u) sd_stage_pump(); /* head logit scan/sampling */
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
             uint32_t id = slab * T->slab_rows + r;

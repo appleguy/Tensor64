@@ -19,6 +19,7 @@ static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
             float maximum = -INFINITY;
             for (uint32_t j = 0; j < n; ++j) {
+                if ((j & 7u) == 0u) sd_stage_pump(); /* long-context K scan */
                 const uint16_t *k = (const uint16_t *)s->kv +
                     sd_kv_idx(layer, 0, j) * SD_KVW + kvh * SD_HD;
                 float dot = 0.0f;
@@ -34,6 +35,7 @@ static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             float inv = sd_div_rne(1.0f, denom);
             float ctx[SD_HD] = {0};
             for (uint32_t j = 0; j < n; ++j) {
+                if ((j & 7u) == 0u) sd_stage_pump(); /* long-context V reduction */
                 const uint16_t *v = (const uint16_t *)s->kv +
                     sd_kv_idx(layer, 1, j) * SD_KVW + kvh * SD_HD;
                 float w = scores[j] * inv;
