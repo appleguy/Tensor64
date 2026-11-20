@@ -1,0 +1,6145 @@
+{
+  "schema": "engram-redteam-contribution-v1",
+  "inference_mode": "trainer_q15_fake_quant",
+  "bit_exact_exported_G3": false,
+  "checkpoint_step": 21900,
+  "validation_hook_error": 0.0,
+  "datasets": {
+    "heldout200_subset": {
+      "full": {
+        "items": 200,
+        "answer_tokens": 5289,
+        "mean_item_nll": 3.6967267993453565,
+        "token_weighted_nll": 3.5166688171851206,
+        "mean_eos_nats": 8.192670485973359,
+        "per_item": [
+          {
+            "id": "EOS-001",
+            "answer_nats": 11.569724082946777,
+            "answer_tokens": 2,
+            "eos_nats": 7.7925615310668945
+          },
+          {
+            "id": "EOS-002",
+            "answer_nats": 13.431827545166016,
+            "answer_tokens": 2,
+            "eos_nats": 7.366718769073486
+          },
+          {
+            "id": "EOS-007",
+            "answer_nats": 10.67365837097168,
+            "answer_tokens": 3,
+            "eos_nats": 8.027044296264648
+          },
+          {
+            "id": "EOS-008",
+            "answer_nats": 8.775070190429688,
+            "answer_tokens": 2,
+            "eos_nats": 10.058478355407715
+          },
+          {
+            "id": "EOS-011",
+            "answer_nats": 15.305112838745117,
+            "answer_tokens": 2,
+            "eos_nats": 10.842915534973145
+          },
+          {
+            "id": "EOS-004",
+            "answer_nats": 13.295145034790039,
+            "answer_tokens": 4,
+            "eos_nats": 7.6995849609375
+          },
+          {
+            "id": "RSV-012",
+            "answer_nats": 13.834089279174805,
+            "answer_tokens": 3,
+            "eos_nats": 8.125648498535156
+          },
+          {
+            "id": "EOS-003",
+            "answer_nats": 16.478614807128906,
+            "answer_tokens": 3,
+            "eos_nats": 9.980607032775879
+          },
+          {
+            "id": "G2B-012",
+            "answer_nats": 20.99241828918457,
+            "answer_tokens": 4,
+            "eos_nats": 7.373082160949707
+          },
+          {
+            "id": "SEL-011",
+            "answer_nats": 13.765963554382324,
+            "answer_tokens": 3,
+            "eos_nats": 8.55048656463623
+          },
+          {
+            "id": "EOS-005",
+            "answer_nats": 12.264122009277344,
+            "answer_tokens": 4,
+            "eos_nats": 11.034045219421387
+          },
+          {
+            "id": "EOS-009",
+            "answer_nats": 17.335058212280273,
+            "answer_tokens": 3,
+            "eos_nats": 10.162869453430176
+          },
+          {
+            "id": "EOS-014",
+            "answer_nats": 11.985215187072754,
+            "answer_tokens": 4,
+            "eos_nats": 8.620870590209961
+          },
+          {
+            "id": "EOS-006",
+            "answer_nats": 13.125249862670898,
+            "answer_tokens": 3,
+            "eos_nats": 9.186006546020508
+          },
+          {
+            "id": "G2B-010",
+            "answer_nats": 19.806461334228516,
+            "answer_tokens": 6,
+            "eos_nats": 8.460965156555176
+          },
+          {
+            "id": "SEL-002",
+            "answer_nats": 33.44270324707031,
+            "answer_tokens": 6,
+            "eos_nats": 7.608749866485596
+          },
+          {
+            "id": "G2B-008",
+            "answer_nats": 34.13806915283203,
+            "answer_tokens": 7,
+            "eos_nats": 7.196712493896484
+          },
+          {
+            "id": "DGN-005",
+            "answer_nats": 50.95470428466797,
+            "answer_tokens": 12,
+            "eos_nats": 9.345257759094238
+          },
+          {
+            "id": "DGN-007",
+            "answer_nats": 28.713172912597656,
+            "answer_tokens": 9,
+            "eos_nats": 10.498588562011719
+          },
+          {
+            "id": "SEL-008",
+            "answer_nats": 20.952590942382812,
+            "answer_tokens": 9,
+            "eos_nats": 8.10132122039795
+          },
+          {
+            "id": "SEL-010",
+            "answer_nats": 18.67403221130371,
+            "answer_tokens": 4,
+            "eos_nats": 7.430154800415039
+          },
+          {
+            "id": "RSV-004",
+            "answer_nats": 24.238182067871094,
+            "answer_tokens": 4,
+            "eos_nats": 9.159502983093262
+          },
+          {
+            "id": "SEL-013",
+            "answer_nats": 13.34477424621582,
+            "answer_tokens": 3,
+            "eos_nats": 10.905677795410156
+          },
+          {
+            "id": "EOS-010",
+            "answer_nats": 33.37237548828125,
+            "answer_tokens": 6,
+            "eos_nats": 9.226264953613281
+          },
+          {
+            "id": "G2B-003",
+            "answer_nats": 19.387344360351562,
+            "answer_tokens": 6,
+            "eos_nats": 8.230462074279785
+          },
+          {
+            "id": "DGN-010",
+            "answer_nats": 21.94774627685547,
+            "answer_tokens": 7,
+            "eos_nats": 8.268099784851074
+          },
+          {
+            "id": "SEL-006",
+            "answer_nats": 32.14617919921875,
+            "answer_tokens": 6,
+            "eos_nats": 7.36176061630249
+          },
+          {
+            "id": "EOS-015",
+            "answer_nats": 17.662614822387695,
+            "answer_tokens": 5,
+            "eos_nats": 9.492276191711426
+          },
+          {
+            "id": "DGN-013",
+            "answer_nats": 26.739368438720703,
+            "answer_tokens": 5,
+            "eos_nats": 9.721115112304688
+          },
+          {
+            "id": "RSV-010",
+            "answer_nats": 30.889575958251953,
+            "answer_tokens": 10,
+            "eos_nats": 9.807220458984375
+          },
+          {
+            "id": "SEL-014",
+            "answer_nats": 15.561305046081543,
+            "answer_tokens": 4,
+            "eos_nats": 10.355405807495117
+          },
+          {
+            "id": "DGN-003",
+            "answer_nats": 50.26380157470703,
+            "answer_tokens": 11,
+            "eos_nats": 9.977543830871582
+          },
+          {
+            "id": "DGN-006",
+            "answer_nats": 42.71159362792969,
+            "answer_tokens": 9,
+            "eos_nats": 8.08655834197998
+          },
+          {
+            "id": "RSV-003",
+            "answer_nats": 23.27586555480957,
+            "answer_tokens": 5,
+            "eos_nats": 7.646544456481934
+          },
+          {
+            "id": "RSV-007",
+            "answer_nats": 33.53486251831055,
+            "answer_tokens": 7,
+            "eos_nats": 7.951842784881592
+          },
+          {
+            "id": "SEL-005",
+            "answer_nats": 24.461984634399414,
+            "answer_tokens": 5,
+            "eos_nats": 8.589408874511719
+          },
+          {
+            "id": "EOS-012",
+            "answer_nats": 19.423524856567383,
+            "answer_tokens": 8,
+            "eos_nats": 10.780216217041016
+          },
+          {
+            "id": "G2B-011",
+            "answer_nats": 32.30964279174805,
+            "answer_tokens": 9,
+            "eos_nats": 6.635677337646484
+          },
+          {
+            "id": "DGN-004",
+            "answer_nats": 35.370792388916016,
+            "answer_tokens": 12,
+            "eos_nats": 9.179122924804688
+          },
+          {
+            "id": "DGN-011",
+            "answer_nats": 40.77855682373047,
+            "answer_tokens": 14,
+            "eos_nats": 9.76844310760498
+          },
+          {
+            "id": "RSV-009",
+            "answer_nats": 50.76325607299805,
+            "answer_tokens": 16,
+            "eos_nats": 8.451494216918945
+          },
+          {
+            "id": "SEL-003",
+            "answer_nats": 47.63445281982422,
+            "answer_tokens": 9,
+            "eos_nats": 7.457988262176514
+          },
+          {
+            "id": "RSV-005",
+            "answer_nats": 49.63002395629883,
+            "answer_tokens": 8,
+            "eos_nats": 7.112213611602783
+          },
+          {
+            "id": "SEL-016",
+            "answer_nats": 30.09970474243164,
+            "answer_tokens": 6,
+            "eos_nats": 6.479498386383057
+          },
+          {
+            "id": "SEL-018",
+            "answer_nats": 48.69986343383789,
+            "answer_tokens": 10,
+            "eos_nats": 10.194463729858398
+          },
+          {
+            "id": "EOS-013",
+            "answer_nats": 41.13951110839844,
+            "answer_tokens": 12,
+            "eos_nats": 8.516091346740723
+          },
+          {
+            "id": "G2B-002",
+            "answer_nats": 29.158723831176758,
+            "answer_tokens": 11,
+            "eos_nats": 7.077956199645996
+          },
+          {
+            "id": "G2B-009",
+            "answer_nats": 63.74646759033203,
+            "answer_tokens": 18,
+            "eos_nats": 9.138050079345703
+          },
+          {
+            "id": "G2B-013",
+            "answer_nats": 20.951831817626953,
+            "answer_tokens": 9,
+            "eos_nats": 8.76579475402832
+          },
+          {
+            "id": "DGN-017",
+            "answer_nats": 52.3477783203125,
+            "answer_tokens": 14,
+            "eos_nats": 9.632583618164062
+          },
+          {
+            "id": "RSV-001",
+            "answer_nats": 31.606552124023438,
+            "answer_tokens": 10,
+            "eos_nats": 7.936335563659668
+          },
+          {
+            "id": "DGN-001",
+            "answer_nats": 56.842899322509766,
+            "answer_tokens": 17,
+            "eos_nats": 9.577211380004883
+          },
+          {
+            "id": "SEL-001",
+            "answer_nats": 19.366680145263672,
+            "answer_tokens": 5,
+            "eos_nats": 9.102821350097656
+          },
+          {
+            "id": "SEL-015",
+            "answer_nats": 76.2800521850586,
+            "answer_tokens": 13,
+            "eos_nats": 7.817130088806152
+          },
+          {
+            "id": "G2B-007",
+            "answer_nats": 60.91865921020508,
+            "answer_tokens": 14,
+            "eos_nats": 7.946935653686523
+          },
+          {
+            "id": "DGN-008",
+            "answer_nats": 41.67679977416992,
+            "answer_tokens": 14,
+            "eos_nats": 8.120268821716309
+          },
+          {
+            "id": "RSV-002",
+            "answer_nats": 35.62845230102539,
+            "answer_tokens": 11,
+            "eos_nats": 5.541746616363525
+          },
+          {
+            "id": "DGN-002",
+            "answer_nats": 57.168312072753906,
+            "answer_tokens": 15,
+            "eos_nats": 8.928300857543945
+          },
+          {
+            "id": "RSV-014",
+            "answer_nats": 29.255861282348633,
+            "answer_tokens": 11,
+            "eos_nats": 7.868725299835205
+          },
+          {
+            "id": "SEL-007",
+            "answer_nats": 34.85061264038086,
+            "answer_tokens": 11,
+            "eos_nats": 8.598947525024414
+          },
+          {
+            "id": "SEL-009",
+            "answer_nats": 53.35192108154297,
+            "answer_tokens": 19,
+            "eos_nats": 9.700888633728027
+          },
+          {
+            "id": "G2B-017",
+            "answer_nats": 14.426922798156738,
+            "answer_tokens": 6,
+            "eos_nats": 10.505576133728027
+          },
+          {
+            "id": "SEL-004",
+            "answer_nats": 53.92718505859375,
+            "answer_tokens": 15,
+            "eos_nats": 8.107954025268555
+          },
+          {
+            "id": "G2B-004",
+            "answer_nats": 85.26026916503906,
+            "answer_tokens": 20,
+            "eos_nats": 8.154143333435059
+          },
+          {
+            "id": "DGN-018",
+            "answer_nats": 62.614898681640625,
+            "answer_tokens": 16,
+            "eos_nats": 9.248302459716797
+          },
+          {
+            "id": "DGN-020",
+            "answer_nats": 67.76844787597656,
+            "answer_tokens": 18,
+            "eos_nats": 6.516863822937012
+          },
+          {
+            "id": "RSV-008",
+            "answer_nats": 24.242462158203125,
+            "answer_tokens": 10,
+            "eos_nats": 8.556941986083984
+          },
+          {
+            "id": "RSV-011",
+            "answer_nats": 73.36580657958984,
+            "answer_tokens": 21,
+            "eos_nats": 8.140352249145508
+          },
+          {
+            "id": "SEL-012",
+            "answer_nats": 55.87367630004883,
+            "answer_tokens": 18,
+            "eos_nats": 9.66797924041748
+          },
+          {
+            "id": "SEL-017",
+            "answer_nats": 34.96845245361328,
+            "answer_tokens": 10,
+            "eos_nats": 10.206653594970703
+          },
+          {
+            "id": "RSV-017",
+            "answer_nats": 20.97478675842285,
+            "answer_tokens": 5,
+            "eos_nats": 8.88737964630127
+          },
+          {
+            "id": "SEL-020",
+            "answer_nats": 44.76526641845703,
+            "answer_tokens": 15,
+            "eos_nats": 8.39752197265625
+          },
+          {
+            "id": "RSV-013",
+            "answer_nats": 49.449180603027344,
+            "answer_tokens": 19,
+            "eos_nats": 11.902446746826172
+          },
+          {
+            "id": "G2B-018",
+            "answer_nats": 58.27027893066406,
+            "answer_tokens": 16,
+            "eos_nats": 9.053058624267578
+          },
+          {
+            "id": "G2B-014",
+            "answer_nats": 51.07207107543945,
+            "answer_tokens": 14,
+            "eos_nats": 8.096855163574219
+          },
+          {
+            "id": "RSV-019",
+            "answer_nats": 85.33235168457031,
+            "answer_tokens": 19,
+            "eos_nats": 9.425101280212402
+          },
+          {
+            "id": "panel391-124",
+            "answer_nats": 112.64555358886719,
+            "answer_tokens": 25,
+            "eos_nats": 8.48452377319336
+          },
+          {
+            "id": "G2B-001",
+            "answer_nats": 33.881141662597656,
+            "answer_tokens": 17,
+            "eos_nats": 7.336566925048828
+          },
+          {
+            "id": "G2B-019",
+            "answer_nats": 83.90994262695312,
+            "answer_tokens": 18,
+            "eos_nats": 7.912937164306641
+          },
+          {
+            "id": "DGN-012",
+            "answer_nats": 77.00633239746094,
+            "answer_tokens": 19,
+            "eos_nats": 10.722421646118164
+          },
+          {
+            "id": "DGN-019",
+            "answer_nats": 51.740108489990234,
+            "answer_tokens": 15,
+            "eos_nats": 9.30704116821289
+          },
+          {
+            "id": "RSV-015",
+            "answer_nats": 29.385183334350586,
+            "answer_tokens": 14,
+            "eos_nats": 8.540061950683594
+          },
+          {
+            "id": "DGN-015",
+            "answer_nats": 102.96487426757812,
+            "answer_tokens": 24,
+            "eos_nats": 8.909995079040527
+          },
+          {
+            "id": "panel391-266",
+            "answer_nats": 120.13097381591797,
+            "answer_tokens": 30,
+            "eos_nats": 8.332043647766113
+          },
+          {
+            "id": "DGN-014",
+            "answer_nats": 86.77462005615234,
+            "answer_tokens": 17,
+            "eos_nats": 7.693236351013184
+          },
+          {
+            "id": "RSV-018",
+            "answer_nats": 84.53224182128906,
+            "answer_tokens": 22,
+            "eos_nats": 8.572746276855469
+          },
+          {
+            "id": "panel391-372",
+            "answer_nats": 91.84947204589844,
+            "answer_tokens": 27,
+            "eos_nats": 8.219804763793945
+          },
+          {
+            "id": "RSV-006",
+            "answer_nats": 56.26141357421875,
+            "answer_tokens": 22,
+            "eos_nats": 9.581164360046387
+          },
+          {
+            "id": "G2B-006",
+            "answer_nats": 66.04796600341797,
+            "answer_tokens": 19,
+            "eos_nats": 7.530703544616699
+          },
+          {
+            "id": "RSV-016",
+            "answer_nats": 91.71442413330078,
+            "answer_tokens": 25,
+            "eos_nats": 8.156061172485352
+          },
+          {
+            "id": "SEL-019",
+            "answer_nats": 85.48859405517578,
+            "answer_tokens": 20,
+            "eos_nats": 8.432646751403809
+          },
+          {
+            "id": "panel391-76",
+            "answer_nats": 107.43307495117188,
+            "answer_tokens": 27,
+            "eos_nats": 9.5692720413208
+          },
+          {
+            "id": "panel391-41",
+            "answer_nats": 103.92691802978516,
+            "answer_tokens": 26,
+            "eos_nats": 6.452305793762207
+          },
+          {
+            "id": "RSV-020",
+            "answer_nats": 112.20923614501953,
+            "answer_tokens": 26,
+            "eos_nats": 7.734467506408691
+          },
+          {
+            "id": "panel391-51",
+            "answer_nats": 73.46128845214844,
+            "answer_tokens": 32,
+            "eos_nats": 8.530394554138184
+          },
+          {
+            "id": "panel391-63",
+            "answer_nats": 134.57723999023438,
+            "answer_tokens": 31,
+            "eos_nats": 8.976081848144531
+          },
+          {
+            "id": "panel391-163",
+            "answer_nats": 117.8108901977539,
+            "answer_tokens": 30,
+            "eos_nats": 7.0831708908081055
+          },
+          {
+            "id": "panel391-390",
+            "answer_nats": 77.83766174316406,
+            "answer_tokens": 31,
+            "eos_nats": 6.9776611328125
+          },
+          {
+            "id": "G2B-005",
+            "answer_nats": 46.76960372924805,
+            "answer_tokens": 22,
+            "eos_nats": 7.167340278625488
+          },
+          {
+            "id": "DGN-016",
+            "answer_nats": 104.48930358886719,
+            "answer_tokens": 26,
+            "eos_nats": 8.226753234863281
+          },
+          {
+            "id": "panel391-50",
+            "answer_nats": 109.72906494140625,
+            "answer_tokens": 34,
+            "eos_nats": 6.998504161834717
+          },
+          {
+            "id": "panel391-282",
+            "answer_nats": 104.38238525390625,
+            "answer_tokens": 32,
+            "eos_nats": 8.727588653564453
+          },
+          {
+            "id": "panel391-122",
+            "answer_nats": 116.826416015625,
+            "answer_tokens": 35,
+            "eos_nats": 8.307168960571289
+          },
+          {
+            "id": "panel391-123",
+            "answer_nats": 144.3165740966797,
+            "answer_tokens": 31,
+            "eos_nats": 9.089076042175293
+          },
+          {
+            "id": "panel391-132",
+            "answer_nats": 102.10157775878906,
+            "answer_tokens": 35,
+            "eos_nats": 6.818343639373779
+          },
+          {
+            "id": "panel391-46",
+            "answer_nats": 118.97210693359375,
+            "answer_tokens": 34,
+            "eos_nats": 8.429787635803223
+          },
+          {
+            "id": "panel391-248",
+            "answer_nats": 98.68528747558594,
+            "answer_tokens": 34,
+            "eos_nats": 7.786914825439453
+          },
+          {
+            "id": "panel391-250",
+            "answer_nats": 100.66464233398438,
+            "answer_tokens": 34,
+            "eos_nats": 8.06027889251709
+          },
+          {
+            "id": "panel391-381",
+            "answer_nats": 100.16059112548828,
+            "answer_tokens": 33,
+            "eos_nats": 6.107124328613281
+          },
+          {
+            "id": "panel391-35",
+            "answer_nats": 100.88009643554688,
+            "answer_tokens": 35,
+            "eos_nats": 7.35689115524292
+          },
+          {
+            "id": "panel391-148",
+            "answer_nats": 144.2169952392578,
+            "answer_tokens": 35,
+            "eos_nats": 7.9922261238098145
+          },
+          {
+            "id": "panel391-149",
+            "answer_nats": 151.7201690673828,
+            "answer_tokens": 35,
+            "eos_nats": 6.931753158569336
+          },
+          {
+            "id": "panel391-155",
+            "answer_nats": 124.92539978027344,
+            "answer_tokens": 33,
+            "eos_nats": 9.03353500366211
+          },
+          {
+            "id": "panel391-181",
+            "answer_nats": 88.6195297241211,
+            "answer_tokens": 35,
+            "eos_nats": 7.887280464172363
+          },
+          {
+            "id": "panel391-183",
+            "answer_nats": 115.0694808959961,
+            "answer_tokens": 34,
+            "eos_nats": 7.333165645599365
+          },
+          {
+            "id": "panel391-278",
+            "answer_nats": 109.20184326171875,
+            "answer_tokens": 30,
+            "eos_nats": 8.02126407623291
+          },
+          {
+            "id": "panel391-314",
+            "answer_nats": 118.42060852050781,
+            "answer_tokens": 31,
+            "eos_nats": 7.51617956161499
+          },
+          {
+            "id": "panel391-47",
+            "answer_nats": 121.0495376586914,
+            "answer_tokens": 35,
+            "eos_nats": 8.543031692504883
+          },
+          {
+            "id": "panel391-75",
+            "answer_nats": 169.77919006347656,
+            "answer_tokens": 37,
+            "eos_nats": 7.982062339782715
+          },
+          {
+            "id": "panel391-154",
+            "answer_nats": 146.9803924560547,
+            "answer_tokens": 34,
+            "eos_nats": 8.615039825439453
+          },
+          {
+            "id": "panel391-226",
+            "answer_nats": 63.82804489135742,
+            "answer_tokens": 32,
+            "eos_nats": 8.119211196899414
+          },
+          {
+            "id": "panel391-243",
+            "answer_nats": 186.9714813232422,
+            "answer_tokens": 37,
+            "eos_nats": 6.496079921722412
+          },
+          {
+            "id": "panel391-31",
+            "answer_nats": 129.04583740234375,
+            "answer_tokens": 39,
+            "eos_nats": 7.228011608123779
+          },
+          {
+            "id": "panel391-94",
+            "answer_nats": 156.696533203125,
+            "answer_tokens": 39,
+            "eos_nats": 7.64314603805542
+          },
+          {
+            "id": "panel391-147",
+            "answer_nats": 79.71344757080078,
+            "answer_tokens": 33,
+            "eos_nats": 8.636548042297363
+          },
+          {
+            "id": "panel391-197",
+            "answer_nats": 134.29591369628906,
+            "answer_tokens": 35,
+            "eos_nats": 8.003275871276855
+          },
+          {
+            "id": "panel391-244",
+            "answer_nats": 130.19766235351562,
+            "answer_tokens": 37,
+            "eos_nats": 5.9538397789001465
+          },
+          {
+            "id": "panel391-300",
+            "answer_nats": 117.5743408203125,
+            "answer_tokens": 36,
+            "eos_nats": 6.757027626037598
+          },
+          {
+            "id": "panel391-353",
+            "answer_nats": 136.36572265625,
+            "answer_tokens": 39,
+            "eos_nats": 9.13852596282959
+          },
+          {
+            "id": "panel391-32",
+            "answer_nats": 90.65381622314453,
+            "answer_tokens": 31,
+            "eos_nats": 6.573569297790527
+          },
+          {
+            "id": "panel391-144",
+            "answer_nats": 169.47447204589844,
+            "answer_tokens": 38,
+            "eos_nats": 8.930620193481445
+          },
+          {
+            "id": "panel391-166",
+            "answer_nats": 81.57902526855469,
+            "answer_tokens": 38,
+            "eos_nats": 7.985342502593994
+          },
+          {
+            "id": "G2B-020",
+            "answer_nats": 112.38573455810547,
+            "answer_tokens": 29,
+            "eos_nats": 6.969564437866211
+          },
+          {
+            "id": "panel391-308",
+            "answer_nats": 107.11778259277344,
+            "answer_tokens": 41,
+            "eos_nats": 8.504382133483887
+          },
+          {
+            "id": "DGN-009",
+            "answer_nats": 122.60028839111328,
+            "answer_tokens": 32,
+            "eos_nats": 6.371770858764648
+          },
+          {
+            "id": "panel391-286",
+            "answer_nats": 94.2778549194336,
+            "answer_tokens": 36,
+            "eos_nats": 7.173048496246338
+          },
+          {
+            "id": "panel391-72",
+            "answer_nats": 170.89588928222656,
+            "answer_tokens": 39,
+            "eos_nats": 8.242559432983398
+          },
+          {
+            "id": "panel391-95",
+            "answer_nats": 118.73832702636719,
+            "answer_tokens": 40,
+            "eos_nats": 9.251416206359863
+          },
+          {
+            "id": "panel391-97",
+            "answer_nats": 110.00858306884766,
+            "answer_tokens": 33,
+            "eos_nats": 6.77630090713501
+          },
+          {
+            "id": "panel391-113",
+            "answer_nats": 112.15431213378906,
+            "answer_tokens": 40,
+            "eos_nats": 8.711788177490234
+          },
+          {
+            "id": "panel391-161",
+            "answer_nats": 108.84410858154297,
+            "answer_tokens": 36,
+            "eos_nats": 6.865504264831543
+          },
+          {
+            "id": "panel391-200",
+            "answer_nats": 131.74928283691406,
+            "answer_tokens": 39,
+            "eos_nats": 8.75670051574707
+          },
+          {
+            "id": "panel391-352",
+            "answer_nats": 148.0975341796875,
+            "answer_tokens": 36,
+            "eos_nats": 7.411182403564453
+          },
+          {
+            "id": "G2B-016",
+            "answer_nats": 142.50173950195312,
+            "answer_tokens": 34,
+            "eos_nats": 9.709643363952637
+          },
+          {
+            "id": "panel391-71",
+            "answer_nats": 146.89727783203125,
+            "answer_tokens": 41,
+            "eos_nats": 7.107227802276611
+          },
+          {
+            "id": "panel391-96",
+            "answer_nats": 121.73168182373047,
+            "answer_tokens": 41,
+            "eos_nats": 8.400418281555176
+          },
+          {
+            "id": "panel391-104",
+            "answer_nats": 135.2888641357422,
+            "answer_tokens": 39,
+            "eos_nats": 7.354422569274902
+          },
+          {
+            "id": "panel391-272",
+            "answer_nats": 147.8602752685547,
+            "answer_tokens": 39,
+            "eos_nats": 6.361681938171387
+          },
+          {
+            "id": "panel391-133",
+            "answer_nats": 173.89703369140625,
+            "answer_tokens": 42,
+            "eos_nats": 7.952968597412109
+          },
+          {
+            "id": "panel391-207",
+            "answer_nats": 118.66149139404297,
+            "answer_tokens": 33,
+            "eos_nats": 7.773396015167236
+          },
+          {
+            "id": "panel391-227",
+            "answer_nats": 94.38453674316406,
+            "answer_tokens": 39,
+            "eos_nats": 6.878693580627441
+          },
+          {
+            "id": "panel391-241",
+            "answer_nats": 148.13168334960938,
+            "answer_tokens": 43,
+            "eos_nats": 8.269857406616211
+          },
+          {
+            "id": "panel391-313",
+            "answer_nats": 152.16664123535156,
+            "answer_tokens": 40,
+            "eos_nats": 9.140639305114746
+          },
+          {
+            "id": "panel391-361",
+            "answer_nats": 159.4121856689453,
+            "answer_tokens": 39,
+            "eos_nats": 7.658130168914795
+          },
+          {
+            "id": "panel391-128",
+            "answer_nats": 91.84195709228516,
+            "answer_tokens": 39,
+            "eos_nats": 9.316587448120117
+          },
+          {
+            "id": "panel391-169",
+            "answer_nats": 133.9998779296875,
+            "answer_tokens": 39,
+            "eos_nats": 8.054243087768555
+          },
+          {
+            "id": "panel391-222",
+            "answer_nats": 101.96762084960938,
+            "answer_tokens": 40,
+            "eos_nats": 5.412779331207275
+          },
+          {
+            "id": "panel391-260",
+            "answer_nats": 125.55677032470703,
+            "answer_tokens": 39,
+            "eos_nats": 9.056602478027344
+          },
+          {
+            "id": "panel391-312",
+            "answer_nats": 115.73005676269531,
+            "answer_tokens": 37,
+            "eos_nats": 9.549402236938477
+          },
+          {
+            "id": "panel391-316",
+            "answer_nats": 134.2356719970703,
+            "answer_tokens": 36,
+            "eos_nats": 8.633807182312012
+          },
+          {
+            "id": "panel391-48",
+            "answer_nats": 172.77227783203125,
+            "answer_tokens": 43,
+            "eos_nats": 8.6604642868042
+          },
+          {
+            "id": "panel391-215",
+            "answer_nats": 89.74247741699219,
+            "answer_tokens": 34,
+            "eos_nats": 7.995734214782715
+          },
+          {
+            "id": "panel391-258",
+            "answer_nats": 167.05259704589844,
+            "answer_tokens": 41,
+            "eos_nats": 7.924291133880615
+          },
+          {
+            "id": "panel391-326",
+            "answer_nats": 160.94512939453125,
+            "answer_tokens": 40,
+            "eos_nats": 7.046964168548584
+          },
+          {
+            "id": "panel391-348",
+            "answer_nats": 138.80166625976562,
+            "answer_tokens": 42,
+            "eos_nats": 7.122015476226807
+          },
+          {
+            "id": "panel391-350",
+            "answer_nats": 154.50811767578125,
+            "answer_tokens": 42,
+            "eos_nats": 7.754218101501465
+          },
+          {
+            "id": "panel391-162",
+            "answer_nats": 129.3273468017578,
+            "answer_tokens": 41,
+            "eos_nats": 6.914888381958008
+          },
+          {
+            "id": "panel391-280",
+            "answer_nats": 159.4718475341797,
+            "answer_tokens": 41,
+            "eos_nats": 7.575153350830078
+          },
+          {
+            "id": "panel391-320",
+            "answer_nats": 163.8931884765625,
+            "answer_tokens": 43,
+            "eos_nats": 7.065072536468506
+          },
+          {
+            "id": "panel391-325",
+            "answer_nats": 144.26080322265625,
+            "answer_tokens": 43,
+            "eos_nats": 8.01485538482666
+          },
+          {
+            "id": "panel391-368",
+            "answer_nats": 146.03880310058594,
+            "answer_tokens": 44,
+            "eos_nats": 8.611522674560547
+          },
+          {
+            "id": "panel391-37",
+            "answer_nats": 194.7526397705078,
+            "answer_tokens": 41,
+            "eos_nats": 8.024984359741211
+          },
+          {
+            "id": "panel391-337",
+            "answer_nats": 159.61212158203125,
+            "answer_tokens": 44,
+            "eos_nats": 7.016941547393799
+          },
+          {
+            "id": "panel391-388",
+            "answer_nats": 132.3822021484375,
+            "answer_tokens": 42,
+            "eos_nats": 7.998215675354004
+          },
+          {
+            "id": "panel391-19",
+            "answer_nats": 138.51487731933594,
+            "answer_tokens": 46,
+            "eos_nats": 6.555577754974365
+          },
+          {
+            "id": "panel391-298",
+            "answer_nats": 145.02085876464844,
+            "answer_tokens": 42,
+            "eos_nats": 7.907641410827637
+          },
+          {
+            "id": "panel391-327",
+            "answer_nats": 175.55355834960938,
+            "answer_tokens": 43,
+            "eos_nats": 6.25762939453125
+          },
+          {
+            "id": "panel391-204",
+            "answer_nats": 121.26432037353516,
+            "answer_tokens": 44,
+            "eos_nats": 9.082417488098145
+          },
+          {
+            "id": "G2B-015",
+            "answer_nats": 118.30540466308594,
+            "answer_tokens": 38,
+            "eos_nats": 8.520769119262695
+          },
+          {
+            "id": "panel391-45",
+            "answer_nats": 154.56192016601562,
+            "answer_tokens": 47,
+            "eos_nats": 6.816234588623047
+          },
+          {
+            "id": "panel391-158",
+            "answer_nats": 112.32252502441406,
+            "answer_tokens": 42,
+            "eos_nats": 8.607996940612793
+          },
+          {
+            "id": "panel391-252",
+            "answer_nats": 185.0460205078125,
+            "answer_tokens": 39,
+            "eos_nats": 7.653933525085449
+          },
+          {
+            "id": "panel391-290",
+            "answer_nats": 145.3719024658203,
+            "answer_tokens": 48,
+            "eos_nats": 9.807252883911133
+          },
+          {
+            "id": "panel391-294",
+            "answer_nats": 139.58103942871094,
+            "answer_tokens": 40,
+            "eos_nats": 9.80862808227539
+          },
+          {
+            "id": "panel391-55",
+            "answer_nats": 126.8045425415039,
+            "answer_tokens": 47,
+            "eos_nats": 5.4286274909973145
+          },
+          {
+            "id": "panel391-111",
+            "answer_nats": 236.87046813964844,
+            "answer_tokens": 50,
+            "eos_nats": 6.895106792449951
+          },
+          {
+            "id": "panel391-229",
+            "answer_nats": 137.3492431640625,
+            "answer_tokens": 44,
+            "eos_nats": 7.119327545166016
+          },
+          {
+            "id": "panel391-20",
+            "answer_nats": 183.77621459960938,
+            "answer_tokens": 41,
+            "eos_nats": 8.381770133972168
+          },
+          {
+            "id": "panel391-261",
+            "answer_nats": 150.36471557617188,
+            "answer_tokens": 50,
+            "eos_nats": 6.745474338531494
+          },
+          {
+            "id": "panel391-346",
+            "answer_nats": 150.74310302734375,
+            "answer_tokens": 52,
+            "eos_nats": 8.023222923278809
+          },
+          {
+            "id": "panel391-170",
+            "answer_nats": 186.2952880859375,
+            "answer_tokens": 50,
+            "eos_nats": 6.827798366546631
+          },
+          {
+            "id": "panel391-16",
+            "answer_nats": 217.0981903076172,
+            "answer_tokens": 55,
+            "eos_nats": 5.940799236297607
+          },
+          {
+            "id": "panel391-342",
+            "answer_nats": 126.47379302978516,
+            "answer_tokens": 56,
+            "eos_nats": 6.088676452636719
+          },
+          {
+            "id": "panel391-0",
+            "answer_nats": 147.394775390625,
+            "answer_tokens": 54,
+            "eos_nats": 8.452512741088867
+          },
+          {
+            "id": "panel391-7",
+            "answer_nats": 190.93092346191406,
+            "answer_tokens": 56,
+            "eos_nats": 5.514074325561523
+          },
+          {
+            "id": "panel391-66",
+            "answer_nats": 213.97755432128906,
+            "answer_tokens": 57,
+            "eos_nats": 8.131128311157227
+          },
+          {
+            "id": "panel391-305",
+            "answer_nats": 233.5392303466797,
+            "answer_tokens": 53,
+            "eos_nats": 6.524930953979492
+          },
+          {
+            "id": "panel391-376",
+            "answer_nats": 159.42532348632812,
+            "answer_tokens": 51,
+            "eos_nats": 9.844765663146973
+          },
+          {
+            "id": "panel391-276",
+            "answer_nats": 187.96551513671875,
+            "answer_tokens": 58,
+            "eos_nats": 8.658246994018555
+          },
+          {
+            "id": "panel391-268",
+            "answer_nats": 254.10397338867188,
+            "answer_tokens": 63,
+            "eos_nats": 8.659308433532715
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 49.333840713500976,
+          "injection_l2_mean": 52.04977447509766,
+          "ratio_of_mean_l2": 1.055452766418457,
+          "mean_per_token_ratio": 1.190499610900879,
+          "gate_mean": 0.7559524095058441,
+          "gate_std": 0.20438233643770218,
+          "gate_lt_0_1": 0.0019178011501207947,
+          "gate_gt_0_9": 0.312630789577961,
+          "gate_min": 0.15644886553287507,
+          "gate_max": 0.9968898391723633,
+          "v_l2_mean": 69.63901733398437,
+          "k_l2_mean": 72.74079727172851
+        }
+      },
+      "without_order2": {
+        "items": 200,
+        "answer_tokens": 5289,
+        "mean_item_nll": 4.1275764938540505,
+        "token_weighted_nll": 3.9744153030880187,
+        "mean_eos_nats": 7.903738582134247,
+        "per_item": [
+          {
+            "id": "EOS-001",
+            "answer_nats": 11.07706069946289,
+            "answer_tokens": 2,
+            "eos_nats": 6.570664405822754
+          },
+          {
+            "id": "EOS-002",
+            "answer_nats": 12.477733612060547,
+            "answer_tokens": 2,
+            "eos_nats": 6.126134872436523
+          },
+          {
+            "id": "EOS-007",
+            "answer_nats": 13.062681198120117,
+            "answer_tokens": 3,
+            "eos_nats": 7.980446815490723
+          },
+          {
+            "id": "EOS-008",
+            "answer_nats": 8.762422561645508,
+            "answer_tokens": 2,
+            "eos_nats": 9.7796049118042
+          },
+          {
+            "id": "EOS-011",
+            "answer_nats": 13.717955589294434,
+            "answer_tokens": 2,
+            "eos_nats": 9.849279403686523
+          },
+          {
+            "id": "EOS-004",
+            "answer_nats": 20.220623016357422,
+            "answer_tokens": 4,
+            "eos_nats": 7.849503993988037
+          },
+          {
+            "id": "RSV-012",
+            "answer_nats": 15.709108352661133,
+            "answer_tokens": 3,
+            "eos_nats": 8.700767517089844
+          },
+          {
+            "id": "EOS-003",
+            "answer_nats": 15.858480453491211,
+            "answer_tokens": 3,
+            "eos_nats": 10.06239128112793
+          },
+          {
+            "id": "G2B-012",
+            "answer_nats": 23.462068557739258,
+            "answer_tokens": 4,
+            "eos_nats": 6.749785423278809
+          },
+          {
+            "id": "SEL-011",
+            "answer_nats": 13.161348342895508,
+            "answer_tokens": 3,
+            "eos_nats": 8.363551139831543
+          },
+          {
+            "id": "EOS-005",
+            "answer_nats": 18.532241821289062,
+            "answer_tokens": 4,
+            "eos_nats": 10.802066802978516
+          },
+          {
+            "id": "EOS-009",
+            "answer_nats": 19.386974334716797,
+            "answer_tokens": 3,
+            "eos_nats": 9.81428337097168
+          },
+          {
+            "id": "EOS-014",
+            "answer_nats": 17.827604293823242,
+            "answer_tokens": 4,
+            "eos_nats": 8.007467269897461
+          },
+          {
+            "id": "EOS-006",
+            "answer_nats": 13.05070686340332,
+            "answer_tokens": 3,
+            "eos_nats": 9.07018756866455
+          },
+          {
+            "id": "G2B-010",
+            "answer_nats": 20.091880798339844,
+            "answer_tokens": 6,
+            "eos_nats": 8.442516326904297
+          },
+          {
+            "id": "SEL-002",
+            "answer_nats": 33.43593215942383,
+            "answer_tokens": 6,
+            "eos_nats": 7.438215732574463
+          },
+          {
+            "id": "G2B-008",
+            "answer_nats": 35.74538040161133,
+            "answer_tokens": 7,
+            "eos_nats": 7.9071526527404785
+          },
+          {
+            "id": "DGN-005",
+            "answer_nats": 52.66487503051758,
+            "answer_tokens": 12,
+            "eos_nats": 8.049860954284668
+          },
+          {
+            "id": "DGN-007",
+            "answer_nats": 31.407699584960938,
+            "answer_tokens": 9,
+            "eos_nats": 9.255590438842773
+          },
+          {
+            "id": "SEL-008",
+            "answer_nats": 30.154085159301758,
+            "answer_tokens": 9,
+            "eos_nats": 8.152944564819336
+          },
+          {
+            "id": "SEL-010",
+            "answer_nats": 20.849401473999023,
+            "answer_tokens": 4,
+            "eos_nats": 6.7123894691467285
+          },
+          {
+            "id": "RSV-004",
+            "answer_nats": 26.40190315246582,
+            "answer_tokens": 4,
+            "eos_nats": 8.976933479309082
+          },
+          {
+            "id": "SEL-013",
+            "answer_nats": 12.57880973815918,
+            "answer_tokens": 3,
+            "eos_nats": 9.503872871398926
+          },
+          {
+            "id": "EOS-010",
+            "answer_nats": 35.01123809814453,
+            "answer_tokens": 6,
+            "eos_nats": 7.683486461639404
+          },
+          {
+            "id": "G2B-003",
+            "answer_nats": 22.93036651611328,
+            "answer_tokens": 6,
+            "eos_nats": 8.138574600219727
+          },
+          {
+            "id": "DGN-010",
+            "answer_nats": 21.146276473999023,
+            "answer_tokens": 7,
+            "eos_nats": 7.849265098571777
+          },
+          {
+            "id": "SEL-006",
+            "answer_nats": 33.27482223510742,
+            "answer_tokens": 6,
+            "eos_nats": 7.385773181915283
+          },
+          {
+            "id": "EOS-015",
+            "answer_nats": 27.068843841552734,
+            "answer_tokens": 5,
+            "eos_nats": 8.462248802185059
+          },
+          {
+            "id": "DGN-013",
+            "answer_nats": 24.3646240234375,
+            "answer_tokens": 5,
+            "eos_nats": 9.543834686279297
+          },
+          {
+            "id": "RSV-010",
+            "answer_nats": 40.61782455444336,
+            "answer_tokens": 10,
+            "eos_nats": 9.569194793701172
+          },
+          {
+            "id": "SEL-014",
+            "answer_nats": 20.507774353027344,
+            "answer_tokens": 4,
+            "eos_nats": 7.431880950927734
+          },
+          {
+            "id": "DGN-003",
+            "answer_nats": 57.797096252441406,
+            "answer_tokens": 11,
+            "eos_nats": 9.183664321899414
+          },
+          {
+            "id": "DGN-006",
+            "answer_nats": 48.42504119873047,
+            "answer_tokens": 9,
+            "eos_nats": 7.603336334228516
+          },
+          {
+            "id": "RSV-003",
+            "answer_nats": 31.34496307373047,
+            "answer_tokens": 5,
+            "eos_nats": 7.9908447265625
+          },
+          {
+            "id": "RSV-007",
+            "answer_nats": 37.3873176574707,
+            "answer_tokens": 7,
+            "eos_nats": 7.546967506408691
+          },
+          {
+            "id": "SEL-005",
+            "answer_nats": 24.812936782836914,
+            "answer_tokens": 5,
+            "eos_nats": 7.445249557495117
+          },
+          {
+            "id": "EOS-012",
+            "answer_nats": 16.06186866760254,
+            "answer_tokens": 8,
+            "eos_nats": 9.16932201385498
+          },
+          {
+            "id": "G2B-011",
+            "answer_nats": 37.122520446777344,
+            "answer_tokens": 9,
+            "eos_nats": 7.349799633026123
+          },
+          {
+            "id": "DGN-004",
+            "answer_nats": 37.073341369628906,
+            "answer_tokens": 12,
+            "eos_nats": 8.387621879577637
+          },
+          {
+            "id": "DGN-011",
+            "answer_nats": 43.78585433959961,
+            "answer_tokens": 14,
+            "eos_nats": 8.5350980758667
+          },
+          {
+            "id": "RSV-009",
+            "answer_nats": 57.35708999633789,
+            "answer_tokens": 16,
+            "eos_nats": 7.685267448425293
+          },
+          {
+            "id": "SEL-003",
+            "answer_nats": 48.327362060546875,
+            "answer_tokens": 9,
+            "eos_nats": 7.492225170135498
+          },
+          {
+            "id": "RSV-005",
+            "answer_nats": 51.24546813964844,
+            "answer_tokens": 8,
+            "eos_nats": 7.398928642272949
+          },
+          {
+            "id": "SEL-016",
+            "answer_nats": 34.471893310546875,
+            "answer_tokens": 6,
+            "eos_nats": 6.657337188720703
+          },
+          {
+            "id": "SEL-018",
+            "answer_nats": 47.630149841308594,
+            "answer_tokens": 10,
+            "eos_nats": 9.525190353393555
+          },
+          {
+            "id": "EOS-013",
+            "answer_nats": 40.76018524169922,
+            "answer_tokens": 12,
+            "eos_nats": 8.885746002197266
+          },
+          {
+            "id": "G2B-002",
+            "answer_nats": 30.19932746887207,
+            "answer_tokens": 11,
+            "eos_nats": 7.5468597412109375
+          },
+          {
+            "id": "G2B-009",
+            "answer_nats": 81.2678451538086,
+            "answer_tokens": 18,
+            "eos_nats": 8.739742279052734
+          },
+          {
+            "id": "G2B-013",
+            "answer_nats": 25.7996826171875,
+            "answer_tokens": 9,
+            "eos_nats": 9.600043296813965
+          },
+          {
+            "id": "DGN-017",
+            "answer_nats": 53.284488677978516,
+            "answer_tokens": 14,
+            "eos_nats": 8.141108512878418
+          },
+          {
+            "id": "RSV-001",
+            "answer_nats": 35.70796203613281,
+            "answer_tokens": 10,
+            "eos_nats": 8.004222869873047
+          },
+          {
+            "id": "DGN-001",
+            "answer_nats": 65.07488250732422,
+            "answer_tokens": 17,
+            "eos_nats": 9.368672370910645
+          },
+          {
+            "id": "SEL-001",
+            "answer_nats": 16.861032485961914,
+            "answer_tokens": 5,
+            "eos_nats": 7.4444427490234375
+          },
+          {
+            "id": "SEL-015",
+            "answer_nats": 86.28069305419922,
+            "answer_tokens": 13,
+            "eos_nats": 7.291690826416016
+          },
+          {
+            "id": "G2B-007",
+            "answer_nats": 67.18885803222656,
+            "answer_tokens": 14,
+            "eos_nats": 8.03024673461914
+          },
+          {
+            "id": "DGN-008",
+            "answer_nats": 45.66923141479492,
+            "answer_tokens": 14,
+            "eos_nats": 8.581528663635254
+          },
+          {
+            "id": "RSV-002",
+            "answer_nats": 41.94664001464844,
+            "answer_tokens": 11,
+            "eos_nats": 5.681815147399902
+          },
+          {
+            "id": "DGN-002",
+            "answer_nats": 59.59703063964844,
+            "answer_tokens": 15,
+            "eos_nats": 7.151998996734619
+          },
+          {
+            "id": "RSV-014",
+            "answer_nats": 36.00047302246094,
+            "answer_tokens": 11,
+            "eos_nats": 8.126323699951172
+          },
+          {
+            "id": "SEL-007",
+            "answer_nats": 36.60416793823242,
+            "answer_tokens": 11,
+            "eos_nats": 7.496091365814209
+          },
+          {
+            "id": "SEL-009",
+            "answer_nats": 53.44357681274414,
+            "answer_tokens": 19,
+            "eos_nats": 9.083255767822266
+          },
+          {
+            "id": "G2B-017",
+            "answer_nats": 16.73267936706543,
+            "answer_tokens": 6,
+            "eos_nats": 10.65159797668457
+          },
+          {
+            "id": "SEL-004",
+            "answer_nats": 54.378456115722656,
+            "answer_tokens": 15,
+            "eos_nats": 8.039872169494629
+          },
+          {
+            "id": "G2B-004",
+            "answer_nats": 91.71292114257812,
+            "answer_tokens": 20,
+            "eos_nats": 6.580580234527588
+          },
+          {
+            "id": "DGN-018",
+            "answer_nats": 68.14410400390625,
+            "answer_tokens": 16,
+            "eos_nats": 8.262287139892578
+          },
+          {
+            "id": "DGN-020",
+            "answer_nats": 69.8114013671875,
+            "answer_tokens": 18,
+            "eos_nats": 7.556743621826172
+          },
+          {
+            "id": "RSV-008",
+            "answer_nats": 35.27156448364258,
+            "answer_tokens": 10,
+            "eos_nats": 8.091400146484375
+          },
+          {
+            "id": "RSV-011",
+            "answer_nats": 76.36139678955078,
+            "answer_tokens": 21,
+            "eos_nats": 7.038402557373047
+          },
+          {
+            "id": "SEL-012",
+            "answer_nats": 73.18289184570312,
+            "answer_tokens": 18,
+            "eos_nats": 8.99258804321289
+          },
+          {
+            "id": "SEL-017",
+            "answer_nats": 44.519466400146484,
+            "answer_tokens": 10,
+            "eos_nats": 8.677872657775879
+          },
+          {
+            "id": "RSV-017",
+            "answer_nats": 24.792747497558594,
+            "answer_tokens": 5,
+            "eos_nats": 8.372220039367676
+          },
+          {
+            "id": "SEL-020",
+            "answer_nats": 40.814781188964844,
+            "answer_tokens": 15,
+            "eos_nats": 7.645092964172363
+          },
+          {
+            "id": "RSV-013",
+            "answer_nats": 52.30902099609375,
+            "answer_tokens": 19,
+            "eos_nats": 11.005420684814453
+          },
+          {
+            "id": "G2B-018",
+            "answer_nats": 61.26324462890625,
+            "answer_tokens": 16,
+            "eos_nats": 8.402626037597656
+          },
+          {
+            "id": "G2B-014",
+            "answer_nats": 63.09491729736328,
+            "answer_tokens": 14,
+            "eos_nats": 5.577668190002441
+          },
+          {
+            "id": "RSV-019",
+            "answer_nats": 82.95551300048828,
+            "answer_tokens": 19,
+            "eos_nats": 9.372364044189453
+          },
+          {
+            "id": "panel391-124",
+            "answer_nats": 117.38668060302734,
+            "answer_tokens": 25,
+            "eos_nats": 8.085067749023438
+          },
+          {
+            "id": "G2B-001",
+            "answer_nats": 33.700965881347656,
+            "answer_tokens": 17,
+            "eos_nats": 7.032843589782715
+          },
+          {
+            "id": "G2B-019",
+            "answer_nats": 85.49452209472656,
+            "answer_tokens": 18,
+            "eos_nats": 7.640303611755371
+          },
+          {
+            "id": "DGN-012",
+            "answer_nats": 85.39044189453125,
+            "answer_tokens": 19,
+            "eos_nats": 10.20876693725586
+          },
+          {
+            "id": "DGN-019",
+            "answer_nats": 60.2498893737793,
+            "answer_tokens": 15,
+            "eos_nats": 7.41010046005249
+          },
+          {
+            "id": "RSV-015",
+            "answer_nats": 31.40338706970215,
+            "answer_tokens": 14,
+            "eos_nats": 6.961724758148193
+          },
+          {
+            "id": "DGN-015",
+            "answer_nats": 112.26615905761719,
+            "answer_tokens": 24,
+            "eos_nats": 7.89224100112915
+          },
+          {
+            "id": "panel391-266",
+            "answer_nats": 139.4144744873047,
+            "answer_tokens": 30,
+            "eos_nats": 8.467772483825684
+          },
+          {
+            "id": "DGN-014",
+            "answer_nats": 89.88400268554688,
+            "answer_tokens": 17,
+            "eos_nats": 7.198892116546631
+          },
+          {
+            "id": "RSV-018",
+            "answer_nats": 86.27810668945312,
+            "answer_tokens": 22,
+            "eos_nats": 7.351109981536865
+          },
+          {
+            "id": "panel391-372",
+            "answer_nats": 106.25447082519531,
+            "answer_tokens": 27,
+            "eos_nats": 7.647706508636475
+          },
+          {
+            "id": "RSV-006",
+            "answer_nats": 60.042449951171875,
+            "answer_tokens": 22,
+            "eos_nats": 9.723764419555664
+          },
+          {
+            "id": "G2B-006",
+            "answer_nats": 78.06049346923828,
+            "answer_tokens": 19,
+            "eos_nats": 6.792266845703125
+          },
+          {
+            "id": "RSV-016",
+            "answer_nats": 97.84242248535156,
+            "answer_tokens": 25,
+            "eos_nats": 7.86106014251709
+          },
+          {
+            "id": "SEL-019",
+            "answer_nats": 91.82902526855469,
+            "answer_tokens": 20,
+            "eos_nats": 7.7512054443359375
+          },
+          {
+            "id": "panel391-76",
+            "answer_nats": 111.11417388916016,
+            "answer_tokens": 27,
+            "eos_nats": 8.044072151184082
+          },
+          {
+            "id": "panel391-41",
+            "answer_nats": 111.79208374023438,
+            "answer_tokens": 26,
+            "eos_nats": 7.170770168304443
+          },
+          {
+            "id": "RSV-020",
+            "answer_nats": 127.32994842529297,
+            "answer_tokens": 26,
+            "eos_nats": 7.65081262588501
+          },
+          {
+            "id": "panel391-51",
+            "answer_nats": 89.66827392578125,
+            "answer_tokens": 32,
+            "eos_nats": 9.148880958557129
+          },
+          {
+            "id": "panel391-63",
+            "answer_nats": 141.7969970703125,
+            "answer_tokens": 31,
+            "eos_nats": 8.766353607177734
+          },
+          {
+            "id": "panel391-163",
+            "answer_nats": 121.1737289428711,
+            "answer_tokens": 30,
+            "eos_nats": 6.731040000915527
+          },
+          {
+            "id": "panel391-390",
+            "answer_nats": 89.92723083496094,
+            "answer_tokens": 31,
+            "eos_nats": 6.089079856872559
+          },
+          {
+            "id": "G2B-005",
+            "answer_nats": 67.19414520263672,
+            "answer_tokens": 22,
+            "eos_nats": 7.235445022583008
+          },
+          {
+            "id": "DGN-016",
+            "answer_nats": 121.59941101074219,
+            "answer_tokens": 26,
+            "eos_nats": 8.276601791381836
+          },
+          {
+            "id": "panel391-50",
+            "answer_nats": 121.23912048339844,
+            "answer_tokens": 34,
+            "eos_nats": 6.76456880569458
+          },
+          {
+            "id": "panel391-282",
+            "answer_nats": 107.65398406982422,
+            "answer_tokens": 32,
+            "eos_nats": 8.193428993225098
+          },
+          {
+            "id": "panel391-122",
+            "answer_nats": 138.62860107421875,
+            "answer_tokens": 35,
+            "eos_nats": 7.8388261795043945
+          },
+          {
+            "id": "panel391-123",
+            "answer_nats": 158.12448120117188,
+            "answer_tokens": 31,
+            "eos_nats": 8.33165168762207
+          },
+          {
+            "id": "panel391-132",
+            "answer_nats": 118.18782043457031,
+            "answer_tokens": 35,
+            "eos_nats": 7.321737289428711
+          },
+          {
+            "id": "panel391-46",
+            "answer_nats": 133.24188232421875,
+            "answer_tokens": 34,
+            "eos_nats": 8.592606544494629
+          },
+          {
+            "id": "panel391-248",
+            "answer_nats": 121.7283706665039,
+            "answer_tokens": 34,
+            "eos_nats": 7.471886157989502
+          },
+          {
+            "id": "panel391-250",
+            "answer_nats": 125.46487426757812,
+            "answer_tokens": 34,
+            "eos_nats": 7.7738542556762695
+          },
+          {
+            "id": "panel391-381",
+            "answer_nats": 106.04915618896484,
+            "answer_tokens": 33,
+            "eos_nats": 6.493585109710693
+          },
+          {
+            "id": "panel391-35",
+            "answer_nats": 120.44654846191406,
+            "answer_tokens": 35,
+            "eos_nats": 6.88203239440918
+          },
+          {
+            "id": "panel391-148",
+            "answer_nats": 168.94662475585938,
+            "answer_tokens": 35,
+            "eos_nats": 7.834688186645508
+          },
+          {
+            "id": "panel391-149",
+            "answer_nats": 174.18276977539062,
+            "answer_tokens": 35,
+            "eos_nats": 8.018240928649902
+          },
+          {
+            "id": "panel391-155",
+            "answer_nats": 158.95205688476562,
+            "answer_tokens": 33,
+            "eos_nats": 8.793977737426758
+          },
+          {
+            "id": "panel391-181",
+            "answer_nats": 106.08389282226562,
+            "answer_tokens": 35,
+            "eos_nats": 7.628898620605469
+          },
+          {
+            "id": "panel391-183",
+            "answer_nats": 135.61978149414062,
+            "answer_tokens": 34,
+            "eos_nats": 5.783330917358398
+          },
+          {
+            "id": "panel391-278",
+            "answer_nats": 121.71039581298828,
+            "answer_tokens": 30,
+            "eos_nats": 7.134925365447998
+          },
+          {
+            "id": "panel391-314",
+            "answer_nats": 131.87376403808594,
+            "answer_tokens": 31,
+            "eos_nats": 7.890805244445801
+          },
+          {
+            "id": "panel391-47",
+            "answer_nats": 151.18516540527344,
+            "answer_tokens": 35,
+            "eos_nats": 8.30159854888916
+          },
+          {
+            "id": "panel391-75",
+            "answer_nats": 175.29832458496094,
+            "answer_tokens": 37,
+            "eos_nats": 8.103049278259277
+          },
+          {
+            "id": "panel391-154",
+            "answer_nats": 150.01748657226562,
+            "answer_tokens": 34,
+            "eos_nats": 8.792242050170898
+          },
+          {
+            "id": "panel391-226",
+            "answer_nats": 83.71070098876953,
+            "answer_tokens": 32,
+            "eos_nats": 7.595125198364258
+          },
+          {
+            "id": "panel391-243",
+            "answer_nats": 199.4835205078125,
+            "answer_tokens": 37,
+            "eos_nats": 7.14471435546875
+          },
+          {
+            "id": "panel391-31",
+            "answer_nats": 128.75315856933594,
+            "answer_tokens": 39,
+            "eos_nats": 7.6354217529296875
+          },
+          {
+            "id": "panel391-94",
+            "answer_nats": 192.02345275878906,
+            "answer_tokens": 39,
+            "eos_nats": 7.076909065246582
+          },
+          {
+            "id": "panel391-147",
+            "answer_nats": 95.56045532226562,
+            "answer_tokens": 33,
+            "eos_nats": 9.258930206298828
+          },
+          {
+            "id": "panel391-197",
+            "answer_nats": 153.3988494873047,
+            "answer_tokens": 35,
+            "eos_nats": 7.722721576690674
+          },
+          {
+            "id": "panel391-244",
+            "answer_nats": 147.8026885986328,
+            "answer_tokens": 37,
+            "eos_nats": 5.745321750640869
+          },
+          {
+            "id": "panel391-300",
+            "answer_nats": 134.5303192138672,
+            "answer_tokens": 36,
+            "eos_nats": 6.83717679977417
+          },
+          {
+            "id": "panel391-353",
+            "answer_nats": 168.91976928710938,
+            "answer_tokens": 39,
+            "eos_nats": 8.987601280212402
+          },
+          {
+            "id": "panel391-32",
+            "answer_nats": 101.4687271118164,
+            "answer_tokens": 31,
+            "eos_nats": 7.082085132598877
+          },
+          {
+            "id": "panel391-144",
+            "answer_nats": 183.87469482421875,
+            "answer_tokens": 38,
+            "eos_nats": 9.541203498840332
+          },
+          {
+            "id": "panel391-166",
+            "answer_nats": 120.79161071777344,
+            "answer_tokens": 38,
+            "eos_nats": 9.021005630493164
+          },
+          {
+            "id": "G2B-020",
+            "answer_nats": 115.1444091796875,
+            "answer_tokens": 29,
+            "eos_nats": 7.358815670013428
+          },
+          {
+            "id": "panel391-308",
+            "answer_nats": 128.96192932128906,
+            "answer_tokens": 41,
+            "eos_nats": 8.963407516479492
+          },
+          {
+            "id": "DGN-009",
+            "answer_nats": 132.80331420898438,
+            "answer_tokens": 32,
+            "eos_nats": 5.884705543518066
+          },
+          {
+            "id": "panel391-286",
+            "answer_nats": 118.21280670166016,
+            "answer_tokens": 36,
+            "eos_nats": 6.794381141662598
+          },
+          {
+            "id": "panel391-72",
+            "answer_nats": 186.5081787109375,
+            "answer_tokens": 39,
+            "eos_nats": 6.964936256408691
+          },
+          {
+            "id": "panel391-95",
+            "answer_nats": 150.4229278564453,
+            "answer_tokens": 40,
+            "eos_nats": 8.814322471618652
+          },
+          {
+            "id": "panel391-97",
+            "answer_nats": 141.8891143798828,
+            "answer_tokens": 33,
+            "eos_nats": 6.828523635864258
+          },
+          {
+            "id": "panel391-113",
+            "answer_nats": 137.04205322265625,
+            "answer_tokens": 40,
+            "eos_nats": 7.8119611740112305
+          },
+          {
+            "id": "panel391-161",
+            "answer_nats": 132.42034912109375,
+            "answer_tokens": 36,
+            "eos_nats": 6.595787048339844
+          },
+          {
+            "id": "panel391-200",
+            "answer_nats": 159.2957763671875,
+            "answer_tokens": 39,
+            "eos_nats": 8.349312782287598
+          },
+          {
+            "id": "panel391-352",
+            "answer_nats": 170.7527313232422,
+            "answer_tokens": 36,
+            "eos_nats": 6.837862491607666
+          },
+          {
+            "id": "G2B-016",
+            "answer_nats": 147.58912658691406,
+            "answer_tokens": 34,
+            "eos_nats": 9.646883010864258
+          },
+          {
+            "id": "panel391-71",
+            "answer_nats": 183.81773376464844,
+            "answer_tokens": 41,
+            "eos_nats": 8.586260795593262
+          },
+          {
+            "id": "panel391-96",
+            "answer_nats": 147.72384643554688,
+            "answer_tokens": 41,
+            "eos_nats": 8.542916297912598
+          },
+          {
+            "id": "panel391-104",
+            "answer_nats": 171.39785766601562,
+            "answer_tokens": 39,
+            "eos_nats": 7.604022979736328
+          },
+          {
+            "id": "panel391-272",
+            "answer_nats": 167.149169921875,
+            "answer_tokens": 39,
+            "eos_nats": 6.3361358642578125
+          },
+          {
+            "id": "panel391-133",
+            "answer_nats": 183.432373046875,
+            "answer_tokens": 42,
+            "eos_nats": 7.534599781036377
+          },
+          {
+            "id": "panel391-207",
+            "answer_nats": 135.4503631591797,
+            "answer_tokens": 33,
+            "eos_nats": 7.300474643707275
+          },
+          {
+            "id": "panel391-227",
+            "answer_nats": 116.87591552734375,
+            "answer_tokens": 39,
+            "eos_nats": 7.440036773681641
+          },
+          {
+            "id": "panel391-241",
+            "answer_nats": 191.748046875,
+            "answer_tokens": 43,
+            "eos_nats": 7.353050708770752
+          },
+          {
+            "id": "panel391-313",
+            "answer_nats": 172.76844787597656,
+            "answer_tokens": 40,
+            "eos_nats": 8.85739803314209
+          },
+          {
+            "id": "panel391-361",
+            "answer_nats": 167.18289184570312,
+            "answer_tokens": 39,
+            "eos_nats": 8.039667129516602
+          },
+          {
+            "id": "panel391-128",
+            "answer_nats": 101.97460174560547,
+            "answer_tokens": 39,
+            "eos_nats": 9.682125091552734
+          },
+          {
+            "id": "panel391-169",
+            "answer_nats": 149.65151977539062,
+            "answer_tokens": 39,
+            "eos_nats": 8.21951961517334
+          },
+          {
+            "id": "panel391-222",
+            "answer_nats": 124.6076889038086,
+            "answer_tokens": 40,
+            "eos_nats": 6.176530361175537
+          },
+          {
+            "id": "panel391-260",
+            "answer_nats": 133.22088623046875,
+            "answer_tokens": 39,
+            "eos_nats": 8.242880821228027
+          },
+          {
+            "id": "panel391-312",
+            "answer_nats": 135.46151733398438,
+            "answer_tokens": 37,
+            "eos_nats": 9.587835311889648
+          },
+          {
+            "id": "panel391-316",
+            "answer_nats": 153.10638427734375,
+            "answer_tokens": 36,
+            "eos_nats": 7.884425163269043
+          },
+          {
+            "id": "panel391-48",
+            "answer_nats": 175.74392700195312,
+            "answer_tokens": 43,
+            "eos_nats": 9.579097747802734
+          },
+          {
+            "id": "panel391-215",
+            "answer_nats": 111.8454360961914,
+            "answer_tokens": 34,
+            "eos_nats": 7.4472222328186035
+          },
+          {
+            "id": "panel391-258",
+            "answer_nats": 183.56521606445312,
+            "answer_tokens": 41,
+            "eos_nats": 7.596238613128662
+          },
+          {
+            "id": "panel391-326",
+            "answer_nats": 169.56834411621094,
+            "answer_tokens": 40,
+            "eos_nats": 6.837890625
+          },
+          {
+            "id": "panel391-348",
+            "answer_nats": 167.067626953125,
+            "answer_tokens": 42,
+            "eos_nats": 7.014987945556641
+          },
+          {
+            "id": "panel391-350",
+            "answer_nats": 184.1686553955078,
+            "answer_tokens": 42,
+            "eos_nats": 8.375210762023926
+          },
+          {
+            "id": "panel391-162",
+            "answer_nats": 164.28546142578125,
+            "answer_tokens": 41,
+            "eos_nats": 7.035970211029053
+          },
+          {
+            "id": "panel391-280",
+            "answer_nats": 175.50442504882812,
+            "answer_tokens": 41,
+            "eos_nats": 7.0072736740112305
+          },
+          {
+            "id": "panel391-320",
+            "answer_nats": 191.9995574951172,
+            "answer_tokens": 43,
+            "eos_nats": 6.705262184143066
+          },
+          {
+            "id": "panel391-325",
+            "answer_nats": 178.25950622558594,
+            "answer_tokens": 43,
+            "eos_nats": 8.299745559692383
+          },
+          {
+            "id": "panel391-368",
+            "answer_nats": 167.98428344726562,
+            "answer_tokens": 44,
+            "eos_nats": 8.508505821228027
+          },
+          {
+            "id": "panel391-37",
+            "answer_nats": 195.42648315429688,
+            "answer_tokens": 41,
+            "eos_nats": 7.535012245178223
+          },
+          {
+            "id": "panel391-337",
+            "answer_nats": 189.56324768066406,
+            "answer_tokens": 44,
+            "eos_nats": 7.22112512588501
+          },
+          {
+            "id": "panel391-388",
+            "answer_nats": 151.31396484375,
+            "answer_tokens": 42,
+            "eos_nats": 7.725779056549072
+          },
+          {
+            "id": "panel391-19",
+            "answer_nats": 161.74041748046875,
+            "answer_tokens": 46,
+            "eos_nats": 6.240242958068848
+          },
+          {
+            "id": "panel391-298",
+            "answer_nats": 168.57688903808594,
+            "answer_tokens": 42,
+            "eos_nats": 7.330256938934326
+          },
+          {
+            "id": "panel391-327",
+            "answer_nats": 194.67874145507812,
+            "answer_tokens": 43,
+            "eos_nats": 6.695578098297119
+          },
+          {
+            "id": "panel391-204",
+            "answer_nats": 134.4873504638672,
+            "answer_tokens": 44,
+            "eos_nats": 7.956783294677734
+          },
+          {
+            "id": "G2B-015",
+            "answer_nats": 131.11297607421875,
+            "answer_tokens": 38,
+            "eos_nats": 8.907356262207031
+          },
+          {
+            "id": "panel391-45",
+            "answer_nats": 176.08963012695312,
+            "answer_tokens": 47,
+            "eos_nats": 6.55491828918457
+          },
+          {
+            "id": "panel391-158",
+            "answer_nats": 128.10028076171875,
+            "answer_tokens": 42,
+            "eos_nats": 9.255117416381836
+          },
+          {
+            "id": "panel391-252",
+            "answer_nats": 176.21444702148438,
+            "answer_tokens": 39,
+            "eos_nats": 7.658880233764648
+          },
+          {
+            "id": "panel391-290",
+            "answer_nats": 168.79513549804688,
+            "answer_tokens": 48,
+            "eos_nats": 9.22891616821289
+          },
+          {
+            "id": "panel391-294",
+            "answer_nats": 160.0373077392578,
+            "answer_tokens": 40,
+            "eos_nats": 9.013126373291016
+          },
+          {
+            "id": "panel391-55",
+            "answer_nats": 169.02938842773438,
+            "answer_tokens": 47,
+            "eos_nats": 6.505100250244141
+          },
+          {
+            "id": "panel391-111",
+            "answer_nats": 240.95396423339844,
+            "answer_tokens": 50,
+            "eos_nats": 7.354701519012451
+          },
+          {
+            "id": "panel391-229",
+            "answer_nats": 154.00274658203125,
+            "answer_tokens": 44,
+            "eos_nats": 7.373149871826172
+          },
+          {
+            "id": "panel391-20",
+            "answer_nats": 160.8868408203125,
+            "answer_tokens": 41,
+            "eos_nats": 8.374785423278809
+          },
+          {
+            "id": "panel391-261",
+            "answer_nats": 176.34352111816406,
+            "answer_tokens": 50,
+            "eos_nats": 6.592984676361084
+          },
+          {
+            "id": "panel391-346",
+            "answer_nats": 171.76930236816406,
+            "answer_tokens": 52,
+            "eos_nats": 7.853415012359619
+          },
+          {
+            "id": "panel391-170",
+            "answer_nats": 205.01699829101562,
+            "answer_tokens": 50,
+            "eos_nats": 6.970088005065918
+          },
+          {
+            "id": "panel391-16",
+            "answer_nats": 227.2015380859375,
+            "answer_tokens": 55,
+            "eos_nats": 6.653374671936035
+          },
+          {
+            "id": "panel391-342",
+            "answer_nats": 161.21170043945312,
+            "answer_tokens": 56,
+            "eos_nats": 5.478964805603027
+          },
+          {
+            "id": "panel391-0",
+            "answer_nats": 179.7452392578125,
+            "answer_tokens": 54,
+            "eos_nats": 8.523618698120117
+          },
+          {
+            "id": "panel391-7",
+            "answer_nats": 240.6514892578125,
+            "answer_tokens": 56,
+            "eos_nats": 6.392455577850342
+          },
+          {
+            "id": "panel391-66",
+            "answer_nats": 233.56558227539062,
+            "answer_tokens": 57,
+            "eos_nats": 7.096051216125488
+          },
+          {
+            "id": "panel391-305",
+            "answer_nats": 271.4493713378906,
+            "answer_tokens": 53,
+            "eos_nats": 5.926137447357178
+          },
+          {
+            "id": "panel391-376",
+            "answer_nats": 168.3774871826172,
+            "answer_tokens": 51,
+            "eos_nats": 9.118688583374023
+          },
+          {
+            "id": "panel391-276",
+            "answer_nats": 213.5211639404297,
+            "answer_tokens": 58,
+            "eos_nats": 7.866605758666992
+          },
+          {
+            "id": "panel391-268",
+            "answer_nats": 283.7355651855469,
+            "answer_tokens": 63,
+            "eos_nats": 8.325037956237793
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 49.333840713500976,
+          "injection_l2_mean": 33.243653793334964,
+          "ratio_of_mean_l2": 0.6742239320278167,
+          "mean_per_token_ratio": 0.7680209600925445,
+          "gate_mean": 0.7109857380390168,
+          "gate_std": 0.2264980962872505,
+          "gate_lt_0_1": 0.003716804152354598,
+          "gate_gt_0_9": 0.2452456158399582,
+          "gate_min": 0.09940755061805248,
+          "gate_max": 0.9933320498466491,
+          "v_l2_mean": 47.49053855895996,
+          "k_l2_mean": 51.899429397583006
+        },
+        "delta_nll_per_item_mean": 0.43084969450869354,
+        "items_nll_worsen": 179,
+        "items_nll_improve": 21
+      },
+      "without_order3": {
+        "items": 200,
+        "answer_tokens": 5289,
+        "mean_item_nll": 3.795600350102704,
+        "token_weighted_nll": 3.6875562577690286,
+        "mean_eos_nats": 8.285529248714447,
+        "per_item": [
+          {
+            "id": "EOS-001",
+            "answer_nats": 12.266910552978516,
+            "answer_tokens": 2,
+            "eos_nats": 8.28044605255127
+          },
+          {
+            "id": "EOS-002",
+            "answer_nats": 12.536107063293457,
+            "answer_tokens": 2,
+            "eos_nats": 10.204615592956543
+          },
+          {
+            "id": "EOS-007",
+            "answer_nats": 10.152009010314941,
+            "answer_tokens": 3,
+            "eos_nats": 7.548238754272461
+          },
+          {
+            "id": "EOS-008",
+            "answer_nats": 10.26921272277832,
+            "answer_tokens": 2,
+            "eos_nats": 11.013876914978027
+          },
+          {
+            "id": "EOS-011",
+            "answer_nats": 11.764825820922852,
+            "answer_tokens": 2,
+            "eos_nats": 9.933991432189941
+          },
+          {
+            "id": "EOS-004",
+            "answer_nats": 11.62945556640625,
+            "answer_tokens": 4,
+            "eos_nats": 8.467486381530762
+          },
+          {
+            "id": "RSV-012",
+            "answer_nats": 11.196233749389648,
+            "answer_tokens": 3,
+            "eos_nats": 8.357462882995605
+          },
+          {
+            "id": "EOS-003",
+            "answer_nats": 16.210493087768555,
+            "answer_tokens": 3,
+            "eos_nats": 9.276233673095703
+          },
+          {
+            "id": "G2B-012",
+            "answer_nats": 20.350603103637695,
+            "answer_tokens": 4,
+            "eos_nats": 7.687134742736816
+          },
+          {
+            "id": "SEL-011",
+            "answer_nats": 15.275808334350586,
+            "answer_tokens": 3,
+            "eos_nats": 8.913137435913086
+          },
+          {
+            "id": "EOS-005",
+            "answer_nats": 10.140289306640625,
+            "answer_tokens": 4,
+            "eos_nats": 10.70995044708252
+          },
+          {
+            "id": "EOS-009",
+            "answer_nats": 18.368118286132812,
+            "answer_tokens": 3,
+            "eos_nats": 9.616055488586426
+          },
+          {
+            "id": "EOS-014",
+            "answer_nats": 13.941671371459961,
+            "answer_tokens": 4,
+            "eos_nats": 9.020950317382812
+          },
+          {
+            "id": "EOS-006",
+            "answer_nats": 11.78000259399414,
+            "answer_tokens": 3,
+            "eos_nats": 8.649782180786133
+          },
+          {
+            "id": "G2B-010",
+            "answer_nats": 20.935775756835938,
+            "answer_tokens": 6,
+            "eos_nats": 7.638480186462402
+          },
+          {
+            "id": "SEL-002",
+            "answer_nats": 29.99608612060547,
+            "answer_tokens": 6,
+            "eos_nats": 8.343072891235352
+          },
+          {
+            "id": "G2B-008",
+            "answer_nats": 32.87197494506836,
+            "answer_tokens": 7,
+            "eos_nats": 7.939651966094971
+          },
+          {
+            "id": "DGN-005",
+            "answer_nats": 50.695613861083984,
+            "answer_tokens": 12,
+            "eos_nats": 8.771132469177246
+          },
+          {
+            "id": "DGN-007",
+            "answer_nats": 29.847042083740234,
+            "answer_tokens": 9,
+            "eos_nats": 9.503320693969727
+          },
+          {
+            "id": "SEL-008",
+            "answer_nats": 23.232261657714844,
+            "answer_tokens": 9,
+            "eos_nats": 8.402477264404297
+          },
+          {
+            "id": "SEL-010",
+            "answer_nats": 17.649362564086914,
+            "answer_tokens": 4,
+            "eos_nats": 8.155776023864746
+          },
+          {
+            "id": "RSV-004",
+            "answer_nats": 24.732011795043945,
+            "answer_tokens": 4,
+            "eos_nats": 9.252800941467285
+          },
+          {
+            "id": "SEL-013",
+            "answer_nats": 12.99848461151123,
+            "answer_tokens": 3,
+            "eos_nats": 10.55359935760498
+          },
+          {
+            "id": "EOS-010",
+            "answer_nats": 33.775814056396484,
+            "answer_tokens": 6,
+            "eos_nats": 8.618494033813477
+          },
+          {
+            "id": "G2B-003",
+            "answer_nats": 21.518455505371094,
+            "answer_tokens": 6,
+            "eos_nats": 10.180498123168945
+          },
+          {
+            "id": "DGN-010",
+            "answer_nats": 23.021385192871094,
+            "answer_tokens": 7,
+            "eos_nats": 8.074392318725586
+          },
+          {
+            "id": "SEL-006",
+            "answer_nats": 31.597063064575195,
+            "answer_tokens": 6,
+            "eos_nats": 8.098204612731934
+          },
+          {
+            "id": "EOS-015",
+            "answer_nats": 16.780099868774414,
+            "answer_tokens": 5,
+            "eos_nats": 9.332601547241211
+          },
+          {
+            "id": "DGN-013",
+            "answer_nats": 24.585790634155273,
+            "answer_tokens": 5,
+            "eos_nats": 8.848998069763184
+          },
+          {
+            "id": "RSV-010",
+            "answer_nats": 33.98191452026367,
+            "answer_tokens": 10,
+            "eos_nats": 8.951188087463379
+          },
+          {
+            "id": "SEL-014",
+            "answer_nats": 16.720779418945312,
+            "answer_tokens": 4,
+            "eos_nats": 9.668964385986328
+          },
+          {
+            "id": "DGN-003",
+            "answer_nats": 50.02206802368164,
+            "answer_tokens": 11,
+            "eos_nats": 8.768060684204102
+          },
+          {
+            "id": "DGN-006",
+            "answer_nats": 42.82087326049805,
+            "answer_tokens": 9,
+            "eos_nats": 7.793511390686035
+          },
+          {
+            "id": "RSV-003",
+            "answer_nats": 20.71355438232422,
+            "answer_tokens": 5,
+            "eos_nats": 7.93557071685791
+          },
+          {
+            "id": "RSV-007",
+            "answer_nats": 31.36738395690918,
+            "answer_tokens": 7,
+            "eos_nats": 8.414010047912598
+          },
+          {
+            "id": "SEL-005",
+            "answer_nats": 26.392257690429688,
+            "answer_tokens": 5,
+            "eos_nats": 8.07546615600586
+          },
+          {
+            "id": "EOS-012",
+            "answer_nats": 19.38089942932129,
+            "answer_tokens": 8,
+            "eos_nats": 10.356740951538086
+          },
+          {
+            "id": "G2B-011",
+            "answer_nats": 35.18468475341797,
+            "answer_tokens": 9,
+            "eos_nats": 7.449254512786865
+          },
+          {
+            "id": "DGN-004",
+            "answer_nats": 33.0427131652832,
+            "answer_tokens": 12,
+            "eos_nats": 8.917972564697266
+          },
+          {
+            "id": "DGN-011",
+            "answer_nats": 45.14256286621094,
+            "answer_tokens": 14,
+            "eos_nats": 9.839042663574219
+          },
+          {
+            "id": "RSV-009",
+            "answer_nats": 63.05760192871094,
+            "answer_tokens": 16,
+            "eos_nats": 8.274689674377441
+          },
+          {
+            "id": "SEL-003",
+            "answer_nats": 46.03656768798828,
+            "answer_tokens": 9,
+            "eos_nats": 7.648884296417236
+          },
+          {
+            "id": "RSV-005",
+            "answer_nats": 45.98103332519531,
+            "answer_tokens": 8,
+            "eos_nats": 8.230154991149902
+          },
+          {
+            "id": "SEL-016",
+            "answer_nats": 29.72196388244629,
+            "answer_tokens": 6,
+            "eos_nats": 8.440984725952148
+          },
+          {
+            "id": "SEL-018",
+            "answer_nats": 49.37676239013672,
+            "answer_tokens": 10,
+            "eos_nats": 9.679876327514648
+          },
+          {
+            "id": "EOS-013",
+            "answer_nats": 38.17222595214844,
+            "answer_tokens": 12,
+            "eos_nats": 8.32590103149414
+          },
+          {
+            "id": "G2B-002",
+            "answer_nats": 22.26113510131836,
+            "answer_tokens": 11,
+            "eos_nats": 8.030714988708496
+          },
+          {
+            "id": "G2B-009",
+            "answer_nats": 65.865966796875,
+            "answer_tokens": 18,
+            "eos_nats": 8.460824966430664
+          },
+          {
+            "id": "G2B-013",
+            "answer_nats": 18.132225036621094,
+            "answer_tokens": 9,
+            "eos_nats": 8.812734603881836
+          },
+          {
+            "id": "DGN-017",
+            "answer_nats": 51.69047927856445,
+            "answer_tokens": 14,
+            "eos_nats": 9.063375473022461
+          },
+          {
+            "id": "RSV-001",
+            "answer_nats": 37.46770477294922,
+            "answer_tokens": 10,
+            "eos_nats": 7.559892654418945
+          },
+          {
+            "id": "DGN-001",
+            "answer_nats": 53.44326400756836,
+            "answer_tokens": 17,
+            "eos_nats": 8.697267532348633
+          },
+          {
+            "id": "SEL-001",
+            "answer_nats": 17.124013900756836,
+            "answer_tokens": 5,
+            "eos_nats": 8.749776840209961
+          },
+          {
+            "id": "SEL-015",
+            "answer_nats": 73.02934265136719,
+            "answer_tokens": 13,
+            "eos_nats": 6.501911163330078
+          },
+          {
+            "id": "G2B-007",
+            "answer_nats": 59.86473846435547,
+            "answer_tokens": 14,
+            "eos_nats": 8.285354614257812
+          },
+          {
+            "id": "DGN-008",
+            "answer_nats": 42.177452087402344,
+            "answer_tokens": 14,
+            "eos_nats": 7.950962066650391
+          },
+          {
+            "id": "RSV-002",
+            "answer_nats": 40.446346282958984,
+            "answer_tokens": 11,
+            "eos_nats": 7.89571475982666
+          },
+          {
+            "id": "DGN-002",
+            "answer_nats": 57.779510498046875,
+            "answer_tokens": 15,
+            "eos_nats": 8.423141479492188
+          },
+          {
+            "id": "RSV-014",
+            "answer_nats": 27.439958572387695,
+            "answer_tokens": 11,
+            "eos_nats": 6.47676944732666
+          },
+          {
+            "id": "SEL-007",
+            "answer_nats": 40.32963180541992,
+            "answer_tokens": 11,
+            "eos_nats": 7.789642810821533
+          },
+          {
+            "id": "SEL-009",
+            "answer_nats": 51.558570861816406,
+            "answer_tokens": 19,
+            "eos_nats": 9.883031845092773
+          },
+          {
+            "id": "G2B-017",
+            "answer_nats": 13.985603332519531,
+            "answer_tokens": 6,
+            "eos_nats": 10.494664192199707
+          },
+          {
+            "id": "SEL-004",
+            "answer_nats": 50.999420166015625,
+            "answer_tokens": 15,
+            "eos_nats": 8.485795974731445
+          },
+          {
+            "id": "G2B-004",
+            "answer_nats": 83.04024505615234,
+            "answer_tokens": 20,
+            "eos_nats": 7.994636535644531
+          },
+          {
+            "id": "DGN-018",
+            "answer_nats": 63.119590759277344,
+            "answer_tokens": 16,
+            "eos_nats": 8.31305980682373
+          },
+          {
+            "id": "DGN-020",
+            "answer_nats": 70.49166870117188,
+            "answer_tokens": 18,
+            "eos_nats": 7.244123458862305
+          },
+          {
+            "id": "RSV-008",
+            "answer_nats": 27.673187255859375,
+            "answer_tokens": 10,
+            "eos_nats": 8.376176834106445
+          },
+          {
+            "id": "RSV-011",
+            "answer_nats": 71.00406646728516,
+            "answer_tokens": 21,
+            "eos_nats": 8.110105514526367
+          },
+          {
+            "id": "SEL-012",
+            "answer_nats": 61.30564880371094,
+            "answer_tokens": 18,
+            "eos_nats": 8.8809814453125
+          },
+          {
+            "id": "SEL-017",
+            "answer_nats": 36.059349060058594,
+            "answer_tokens": 10,
+            "eos_nats": 8.433277130126953
+          },
+          {
+            "id": "RSV-017",
+            "answer_nats": 20.807849884033203,
+            "answer_tokens": 5,
+            "eos_nats": 10.171151161193848
+          },
+          {
+            "id": "SEL-020",
+            "answer_nats": 41.929115295410156,
+            "answer_tokens": 15,
+            "eos_nats": 8.027649879455566
+          },
+          {
+            "id": "RSV-013",
+            "answer_nats": 52.930511474609375,
+            "answer_tokens": 19,
+            "eos_nats": 9.114330291748047
+          },
+          {
+            "id": "G2B-018",
+            "answer_nats": 61.51076126098633,
+            "answer_tokens": 16,
+            "eos_nats": 9.571392059326172
+          },
+          {
+            "id": "G2B-014",
+            "answer_nats": 53.02845764160156,
+            "answer_tokens": 14,
+            "eos_nats": 7.969429969787598
+          },
+          {
+            "id": "RSV-019",
+            "answer_nats": 73.27308654785156,
+            "answer_tokens": 19,
+            "eos_nats": 9.565997123718262
+          },
+          {
+            "id": "panel391-124",
+            "answer_nats": 115.1470947265625,
+            "answer_tokens": 25,
+            "eos_nats": 7.881494045257568
+          },
+          {
+            "id": "G2B-001",
+            "answer_nats": 33.30451583862305,
+            "answer_tokens": 17,
+            "eos_nats": 7.605334758758545
+          },
+          {
+            "id": "G2B-019",
+            "answer_nats": 86.6655044555664,
+            "answer_tokens": 18,
+            "eos_nats": 7.554766654968262
+          },
+          {
+            "id": "DGN-012",
+            "answer_nats": 75.90808868408203,
+            "answer_tokens": 19,
+            "eos_nats": 8.83863639831543
+          },
+          {
+            "id": "DGN-019",
+            "answer_nats": 50.441368103027344,
+            "answer_tokens": 15,
+            "eos_nats": 8.824796676635742
+          },
+          {
+            "id": "RSV-015",
+            "answer_nats": 22.706430435180664,
+            "answer_tokens": 14,
+            "eos_nats": 7.5308990478515625
+          },
+          {
+            "id": "DGN-015",
+            "answer_nats": 101.26093292236328,
+            "answer_tokens": 24,
+            "eos_nats": 8.545543670654297
+          },
+          {
+            "id": "panel391-266",
+            "answer_nats": 122.00987243652344,
+            "answer_tokens": 30,
+            "eos_nats": 8.53194522857666
+          },
+          {
+            "id": "DGN-014",
+            "answer_nats": 84.02642059326172,
+            "answer_tokens": 17,
+            "eos_nats": 7.909865379333496
+          },
+          {
+            "id": "RSV-018",
+            "answer_nats": 89.42485809326172,
+            "answer_tokens": 22,
+            "eos_nats": 8.742058753967285
+          },
+          {
+            "id": "panel391-372",
+            "answer_nats": 97.059326171875,
+            "answer_tokens": 27,
+            "eos_nats": 8.974458694458008
+          },
+          {
+            "id": "RSV-006",
+            "answer_nats": 56.929351806640625,
+            "answer_tokens": 22,
+            "eos_nats": 8.141630172729492
+          },
+          {
+            "id": "G2B-006",
+            "answer_nats": 68.98090362548828,
+            "answer_tokens": 19,
+            "eos_nats": 7.3737993240356445
+          },
+          {
+            "id": "RSV-016",
+            "answer_nats": 91.730712890625,
+            "answer_tokens": 25,
+            "eos_nats": 8.624296188354492
+          },
+          {
+            "id": "SEL-019",
+            "answer_nats": 87.6695556640625,
+            "answer_tokens": 20,
+            "eos_nats": 7.471343994140625
+          },
+          {
+            "id": "panel391-76",
+            "answer_nats": 108.93547058105469,
+            "answer_tokens": 27,
+            "eos_nats": 9.006121635437012
+          },
+          {
+            "id": "panel391-41",
+            "answer_nats": 105.25975799560547,
+            "answer_tokens": 26,
+            "eos_nats": 7.61195182800293
+          },
+          {
+            "id": "RSV-020",
+            "answer_nats": 129.94314575195312,
+            "answer_tokens": 26,
+            "eos_nats": 9.243749618530273
+          },
+          {
+            "id": "panel391-51",
+            "answer_nats": 87.2865219116211,
+            "answer_tokens": 32,
+            "eos_nats": 9.203463554382324
+          },
+          {
+            "id": "panel391-63",
+            "answer_nats": 134.86158752441406,
+            "answer_tokens": 31,
+            "eos_nats": 8.375866889953613
+          },
+          {
+            "id": "panel391-163",
+            "answer_nats": 119.9417953491211,
+            "answer_tokens": 30,
+            "eos_nats": 7.625977039337158
+          },
+          {
+            "id": "panel391-390",
+            "answer_nats": 81.65724182128906,
+            "answer_tokens": 31,
+            "eos_nats": 7.843047142028809
+          },
+          {
+            "id": "G2B-005",
+            "answer_nats": 49.51470184326172,
+            "answer_tokens": 22,
+            "eos_nats": 8.305558204650879
+          },
+          {
+            "id": "DGN-016",
+            "answer_nats": 105.5630111694336,
+            "answer_tokens": 26,
+            "eos_nats": 8.887200355529785
+          },
+          {
+            "id": "panel391-50",
+            "answer_nats": 127.11575317382812,
+            "answer_tokens": 34,
+            "eos_nats": 7.498229026794434
+          },
+          {
+            "id": "panel391-282",
+            "answer_nats": 109.9586181640625,
+            "answer_tokens": 32,
+            "eos_nats": 9.079304695129395
+          },
+          {
+            "id": "panel391-122",
+            "answer_nats": 120.24047088623047,
+            "answer_tokens": 35,
+            "eos_nats": 8.062480926513672
+          },
+          {
+            "id": "panel391-123",
+            "answer_nats": 139.68646240234375,
+            "answer_tokens": 31,
+            "eos_nats": 8.506512641906738
+          },
+          {
+            "id": "panel391-132",
+            "answer_nats": 98.7972183227539,
+            "answer_tokens": 35,
+            "eos_nats": 7.1115312576293945
+          },
+          {
+            "id": "panel391-46",
+            "answer_nats": 119.75011444091797,
+            "answer_tokens": 34,
+            "eos_nats": 9.115778923034668
+          },
+          {
+            "id": "panel391-248",
+            "answer_nats": 107.47144317626953,
+            "answer_tokens": 34,
+            "eos_nats": 7.916694641113281
+          },
+          {
+            "id": "panel391-250",
+            "answer_nats": 109.92171478271484,
+            "answer_tokens": 34,
+            "eos_nats": 7.995791435241699
+          },
+          {
+            "id": "panel391-381",
+            "answer_nats": 124.92442321777344,
+            "answer_tokens": 33,
+            "eos_nats": 6.8410868644714355
+          },
+          {
+            "id": "panel391-35",
+            "answer_nats": 118.74616241455078,
+            "answer_tokens": 35,
+            "eos_nats": 7.103204727172852
+          },
+          {
+            "id": "panel391-148",
+            "answer_nats": 147.0902862548828,
+            "answer_tokens": 35,
+            "eos_nats": 7.965287685394287
+          },
+          {
+            "id": "panel391-149",
+            "answer_nats": 156.33425903320312,
+            "answer_tokens": 35,
+            "eos_nats": 7.39350700378418
+          },
+          {
+            "id": "panel391-155",
+            "answer_nats": 127.11717987060547,
+            "answer_tokens": 33,
+            "eos_nats": 9.709787368774414
+          },
+          {
+            "id": "panel391-181",
+            "answer_nats": 90.02641296386719,
+            "answer_tokens": 35,
+            "eos_nats": 8.331929206848145
+          },
+          {
+            "id": "panel391-183",
+            "answer_nats": 126.33871459960938,
+            "answer_tokens": 34,
+            "eos_nats": 7.365604400634766
+          },
+          {
+            "id": "panel391-278",
+            "answer_nats": 119.47278594970703,
+            "answer_tokens": 30,
+            "eos_nats": 7.705776691436768
+          },
+          {
+            "id": "panel391-314",
+            "answer_nats": 115.90193176269531,
+            "answer_tokens": 31,
+            "eos_nats": 8.17007827758789
+          },
+          {
+            "id": "panel391-47",
+            "answer_nats": 121.87583923339844,
+            "answer_tokens": 35,
+            "eos_nats": 8.32967758178711
+          },
+          {
+            "id": "panel391-75",
+            "answer_nats": 168.2171630859375,
+            "answer_tokens": 37,
+            "eos_nats": 8.497840881347656
+          },
+          {
+            "id": "panel391-154",
+            "answer_nats": 154.50030517578125,
+            "answer_tokens": 34,
+            "eos_nats": 8.426630973815918
+          },
+          {
+            "id": "panel391-226",
+            "answer_nats": 83.34617614746094,
+            "answer_tokens": 32,
+            "eos_nats": 7.627272129058838
+          },
+          {
+            "id": "panel391-243",
+            "answer_nats": 184.85726928710938,
+            "answer_tokens": 37,
+            "eos_nats": 5.649425983428955
+          },
+          {
+            "id": "panel391-31",
+            "answer_nats": 118.91242980957031,
+            "answer_tokens": 39,
+            "eos_nats": 6.949230194091797
+          },
+          {
+            "id": "panel391-94",
+            "answer_nats": 153.24151611328125,
+            "answer_tokens": 39,
+            "eos_nats": 7.53222131729126
+          },
+          {
+            "id": "panel391-147",
+            "answer_nats": 91.4852294921875,
+            "answer_tokens": 33,
+            "eos_nats": 8.518204689025879
+          },
+          {
+            "id": "panel391-197",
+            "answer_nats": 138.84202575683594,
+            "answer_tokens": 35,
+            "eos_nats": 8.148056030273438
+          },
+          {
+            "id": "panel391-244",
+            "answer_nats": 128.79014587402344,
+            "answer_tokens": 37,
+            "eos_nats": 7.32993221282959
+          },
+          {
+            "id": "panel391-300",
+            "answer_nats": 135.9581298828125,
+            "answer_tokens": 36,
+            "eos_nats": 8.096799850463867
+          },
+          {
+            "id": "panel391-353",
+            "answer_nats": 147.97927856445312,
+            "answer_tokens": 39,
+            "eos_nats": 9.558067321777344
+          },
+          {
+            "id": "panel391-32",
+            "answer_nats": 99.54042053222656,
+            "answer_tokens": 31,
+            "eos_nats": 6.225173473358154
+          },
+          {
+            "id": "panel391-144",
+            "answer_nats": 170.93661499023438,
+            "answer_tokens": 38,
+            "eos_nats": 8.508623123168945
+          },
+          {
+            "id": "panel391-166",
+            "answer_nats": 99.85199737548828,
+            "answer_tokens": 38,
+            "eos_nats": 8.769524574279785
+          },
+          {
+            "id": "G2B-020",
+            "answer_nats": 104.0731430053711,
+            "answer_tokens": 29,
+            "eos_nats": 8.923553466796875
+          },
+          {
+            "id": "panel391-308",
+            "answer_nats": 127.8602294921875,
+            "answer_tokens": 41,
+            "eos_nats": 8.36984920501709
+          },
+          {
+            "id": "DGN-009",
+            "answer_nats": 135.03024291992188,
+            "answer_tokens": 32,
+            "eos_nats": 6.091944694519043
+          },
+          {
+            "id": "panel391-286",
+            "answer_nats": 108.55244445800781,
+            "answer_tokens": 36,
+            "eos_nats": 9.069931030273438
+          },
+          {
+            "id": "panel391-72",
+            "answer_nats": 175.47348022460938,
+            "answer_tokens": 39,
+            "eos_nats": 8.782539367675781
+          },
+          {
+            "id": "panel391-95",
+            "answer_nats": 140.0343780517578,
+            "answer_tokens": 40,
+            "eos_nats": 8.768616676330566
+          },
+          {
+            "id": "panel391-97",
+            "answer_nats": 130.94940185546875,
+            "answer_tokens": 33,
+            "eos_nats": 7.856082916259766
+          },
+          {
+            "id": "panel391-113",
+            "answer_nats": 136.1552276611328,
+            "answer_tokens": 40,
+            "eos_nats": 7.922843933105469
+          },
+          {
+            "id": "panel391-161",
+            "answer_nats": 129.32627868652344,
+            "answer_tokens": 36,
+            "eos_nats": 7.691036224365234
+          },
+          {
+            "id": "panel391-200",
+            "answer_nats": 132.79725646972656,
+            "answer_tokens": 39,
+            "eos_nats": 10.25531005859375
+          },
+          {
+            "id": "panel391-352",
+            "answer_nats": 147.9227294921875,
+            "answer_tokens": 36,
+            "eos_nats": 6.718452453613281
+          },
+          {
+            "id": "G2B-016",
+            "answer_nats": 131.19720458984375,
+            "answer_tokens": 34,
+            "eos_nats": 10.219840049743652
+          },
+          {
+            "id": "panel391-71",
+            "answer_nats": 160.1873016357422,
+            "answer_tokens": 41,
+            "eos_nats": 7.689356327056885
+          },
+          {
+            "id": "panel391-96",
+            "answer_nats": 142.90023803710938,
+            "answer_tokens": 41,
+            "eos_nats": 8.606596946716309
+          },
+          {
+            "id": "panel391-104",
+            "answer_nats": 136.63369750976562,
+            "answer_tokens": 39,
+            "eos_nats": 7.467379570007324
+          },
+          {
+            "id": "panel391-272",
+            "answer_nats": 162.59938049316406,
+            "answer_tokens": 39,
+            "eos_nats": 6.25965690612793
+          },
+          {
+            "id": "panel391-133",
+            "answer_nats": 174.4732208251953,
+            "answer_tokens": 42,
+            "eos_nats": 7.932586669921875
+          },
+          {
+            "id": "panel391-207",
+            "answer_nats": 130.83062744140625,
+            "answer_tokens": 33,
+            "eos_nats": 7.4870710372924805
+          },
+          {
+            "id": "panel391-227",
+            "answer_nats": 119.6080551147461,
+            "answer_tokens": 39,
+            "eos_nats": 7.113399505615234
+          },
+          {
+            "id": "panel391-241",
+            "answer_nats": 164.10409545898438,
+            "answer_tokens": 43,
+            "eos_nats": 8.557876586914062
+          },
+          {
+            "id": "panel391-313",
+            "answer_nats": 154.6309051513672,
+            "answer_tokens": 40,
+            "eos_nats": 8.817558288574219
+          },
+          {
+            "id": "panel391-361",
+            "answer_nats": 155.8885040283203,
+            "answer_tokens": 39,
+            "eos_nats": 7.483564376831055
+          },
+          {
+            "id": "panel391-128",
+            "answer_nats": 107.5966567993164,
+            "answer_tokens": 39,
+            "eos_nats": 9.169008255004883
+          },
+          {
+            "id": "panel391-169",
+            "answer_nats": 135.73312377929688,
+            "answer_tokens": 39,
+            "eos_nats": 8.558319091796875
+          },
+          {
+            "id": "panel391-222",
+            "answer_nats": 112.57554626464844,
+            "answer_tokens": 40,
+            "eos_nats": 6.665341377258301
+          },
+          {
+            "id": "panel391-260",
+            "answer_nats": 142.1507568359375,
+            "answer_tokens": 39,
+            "eos_nats": 8.594863891601562
+          },
+          {
+            "id": "panel391-312",
+            "answer_nats": 115.07041931152344,
+            "answer_tokens": 37,
+            "eos_nats": 10.365897178649902
+          },
+          {
+            "id": "panel391-316",
+            "answer_nats": 145.7132568359375,
+            "answer_tokens": 36,
+            "eos_nats": 8.003915786743164
+          },
+          {
+            "id": "panel391-48",
+            "answer_nats": 176.15402221679688,
+            "answer_tokens": 43,
+            "eos_nats": 8.842358589172363
+          },
+          {
+            "id": "panel391-215",
+            "answer_nats": 104.19023132324219,
+            "answer_tokens": 34,
+            "eos_nats": 8.877080917358398
+          },
+          {
+            "id": "panel391-258",
+            "answer_nats": 164.81344604492188,
+            "answer_tokens": 41,
+            "eos_nats": 7.38691520690918
+          },
+          {
+            "id": "panel391-326",
+            "answer_nats": 166.746337890625,
+            "answer_tokens": 40,
+            "eos_nats": 7.810408592224121
+          },
+          {
+            "id": "panel391-348",
+            "answer_nats": 156.56678771972656,
+            "answer_tokens": 42,
+            "eos_nats": 8.266103744506836
+          },
+          {
+            "id": "panel391-350",
+            "answer_nats": 180.59359741210938,
+            "answer_tokens": 42,
+            "eos_nats": 8.448400497436523
+          },
+          {
+            "id": "panel391-162",
+            "answer_nats": 148.85662841796875,
+            "answer_tokens": 41,
+            "eos_nats": 6.927536964416504
+          },
+          {
+            "id": "panel391-280",
+            "answer_nats": 171.55162048339844,
+            "answer_tokens": 41,
+            "eos_nats": 7.377854824066162
+          },
+          {
+            "id": "panel391-320",
+            "answer_nats": 162.58843994140625,
+            "answer_tokens": 43,
+            "eos_nats": 7.290859699249268
+          },
+          {
+            "id": "panel391-325",
+            "answer_nats": 144.70236206054688,
+            "answer_tokens": 43,
+            "eos_nats": 8.353497505187988
+          },
+          {
+            "id": "panel391-368",
+            "answer_nats": 159.822509765625,
+            "answer_tokens": 44,
+            "eos_nats": 8.0585298538208
+          },
+          {
+            "id": "panel391-37",
+            "answer_nats": 191.0169219970703,
+            "answer_tokens": 41,
+            "eos_nats": 7.357814788818359
+          },
+          {
+            "id": "panel391-337",
+            "answer_nats": 182.16493225097656,
+            "answer_tokens": 44,
+            "eos_nats": 6.996461868286133
+          },
+          {
+            "id": "panel391-388",
+            "answer_nats": 154.3952178955078,
+            "answer_tokens": 42,
+            "eos_nats": 9.16391658782959
+          },
+          {
+            "id": "panel391-19",
+            "answer_nats": 161.44284057617188,
+            "answer_tokens": 46,
+            "eos_nats": 6.590681076049805
+          },
+          {
+            "id": "panel391-298",
+            "answer_nats": 143.513427734375,
+            "answer_tokens": 42,
+            "eos_nats": 8.249588966369629
+          },
+          {
+            "id": "panel391-327",
+            "answer_nats": 193.96722412109375,
+            "answer_tokens": 43,
+            "eos_nats": 6.5233283042907715
+          },
+          {
+            "id": "panel391-204",
+            "answer_nats": 136.45730590820312,
+            "answer_tokens": 44,
+            "eos_nats": 9.985350608825684
+          },
+          {
+            "id": "G2B-015",
+            "answer_nats": 118.85277557373047,
+            "answer_tokens": 38,
+            "eos_nats": 8.908892631530762
+          },
+          {
+            "id": "panel391-45",
+            "answer_nats": 162.83424377441406,
+            "answer_tokens": 47,
+            "eos_nats": 7.529682636260986
+          },
+          {
+            "id": "panel391-158",
+            "answer_nats": 111.00076293945312,
+            "answer_tokens": 42,
+            "eos_nats": 9.328055381774902
+          },
+          {
+            "id": "panel391-252",
+            "answer_nats": 172.92813110351562,
+            "answer_tokens": 39,
+            "eos_nats": 8.69242000579834
+          },
+          {
+            "id": "panel391-290",
+            "answer_nats": 165.88720703125,
+            "answer_tokens": 48,
+            "eos_nats": 9.368677139282227
+          },
+          {
+            "id": "panel391-294",
+            "answer_nats": 139.15049743652344,
+            "answer_tokens": 40,
+            "eos_nats": 10.040760040283203
+          },
+          {
+            "id": "panel391-55",
+            "answer_nats": 152.8719940185547,
+            "answer_tokens": 47,
+            "eos_nats": 5.35991907119751
+          },
+          {
+            "id": "panel391-111",
+            "answer_nats": 229.836669921875,
+            "answer_tokens": 50,
+            "eos_nats": 7.3112053871154785
+          },
+          {
+            "id": "panel391-229",
+            "answer_nats": 161.51870727539062,
+            "answer_tokens": 44,
+            "eos_nats": 7.699230194091797
+          },
+          {
+            "id": "panel391-20",
+            "answer_nats": 149.93894958496094,
+            "answer_tokens": 41,
+            "eos_nats": 7.987599849700928
+          },
+          {
+            "id": "panel391-261",
+            "answer_nats": 168.0068359375,
+            "answer_tokens": 50,
+            "eos_nats": 7.872491359710693
+          },
+          {
+            "id": "panel391-346",
+            "answer_nats": 163.93638610839844,
+            "answer_tokens": 52,
+            "eos_nats": 7.44138240814209
+          },
+          {
+            "id": "panel391-170",
+            "answer_nats": 186.2623748779297,
+            "answer_tokens": 50,
+            "eos_nats": 7.342196941375732
+          },
+          {
+            "id": "panel391-16",
+            "answer_nats": 213.23646545410156,
+            "answer_tokens": 55,
+            "eos_nats": 6.201751708984375
+          },
+          {
+            "id": "panel391-342",
+            "answer_nats": 150.13418579101562,
+            "answer_tokens": 56,
+            "eos_nats": 7.8645734786987305
+          },
+          {
+            "id": "panel391-0",
+            "answer_nats": 178.369140625,
+            "answer_tokens": 54,
+            "eos_nats": 8.369492530822754
+          },
+          {
+            "id": "panel391-7",
+            "answer_nats": 214.55816650390625,
+            "answer_tokens": 56,
+            "eos_nats": 5.8117475509643555
+          },
+          {
+            "id": "panel391-66",
+            "answer_nats": 225.3829803466797,
+            "answer_tokens": 57,
+            "eos_nats": 7.887984752655029
+          },
+          {
+            "id": "panel391-305",
+            "answer_nats": 239.62814331054688,
+            "answer_tokens": 53,
+            "eos_nats": 6.548697471618652
+          },
+          {
+            "id": "panel391-376",
+            "answer_nats": 174.23667907714844,
+            "answer_tokens": 51,
+            "eos_nats": 9.398305892944336
+          },
+          {
+            "id": "panel391-276",
+            "answer_nats": 208.52932739257812,
+            "answer_tokens": 58,
+            "eos_nats": 8.084226608276367
+          },
+          {
+            "id": "panel391-268",
+            "answer_nats": 246.31239318847656,
+            "answer_tokens": 63,
+            "eos_nats": 7.91738224029541
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 49.333840713500976,
+          "injection_l2_mean": 33.628201751708986,
+          "ratio_of_mean_l2": 0.6818150174617768,
+          "mean_per_token_ratio": 0.7655540180206298,
+          "gate_mean": 0.708939551115036,
+          "gate_std": 0.18190592557191848,
+          "gate_lt_0_1": 0.00042864031158387664,
+          "gate_gt_0_9": 0.17410348743200302,
+          "gate_min": 0.19607516437768935,
+          "gate_max": 0.9929850494861603,
+          "v_l2_mean": 47.347301940917966,
+          "k_l2_mean": 42.98692321777344
+        },
+        "delta_nll_per_item_mean": 0.0988735507573474,
+        "items_nll_worsen": 127,
+        "items_nll_improve": 73
+      },
+      "without_all": {
+        "items": 200,
+        "answer_tokens": 5289,
+        "mean_item_nll": 4.437518467021936,
+        "token_weighted_nll": 4.354696180401689,
+        "mean_eos_nats": 7.885480899810791,
+        "per_item": [
+          {
+            "id": "EOS-001",
+            "answer_nats": 12.538885116577148,
+            "answer_tokens": 2,
+            "eos_nats": 7.873868942260742
+          },
+          {
+            "id": "EOS-002",
+            "answer_nats": 12.469468116760254,
+            "answer_tokens": 2,
+            "eos_nats": 8.659408569335938
+          },
+          {
+            "id": "EOS-007",
+            "answer_nats": 12.218724250793457,
+            "answer_tokens": 3,
+            "eos_nats": 7.872439384460449
+          },
+          {
+            "id": "EOS-008",
+            "answer_nats": 9.781933784484863,
+            "answer_tokens": 2,
+            "eos_nats": 10.081695556640625
+          },
+          {
+            "id": "EOS-011",
+            "answer_nats": 14.460391998291016,
+            "answer_tokens": 2,
+            "eos_nats": 9.243887901306152
+          },
+          {
+            "id": "EOS-004",
+            "answer_nats": 15.723368644714355,
+            "answer_tokens": 4,
+            "eos_nats": 6.518796443939209
+          },
+          {
+            "id": "RSV-012",
+            "answer_nats": 11.341721534729004,
+            "answer_tokens": 3,
+            "eos_nats": 8.801986694335938
+          },
+          {
+            "id": "EOS-003",
+            "answer_nats": 15.455101013183594,
+            "answer_tokens": 3,
+            "eos_nats": 8.91181755065918
+          },
+          {
+            "id": "G2B-012",
+            "answer_nats": 20.762197494506836,
+            "answer_tokens": 4,
+            "eos_nats": 5.913985252380371
+          },
+          {
+            "id": "SEL-011",
+            "answer_nats": 18.75203514099121,
+            "answer_tokens": 3,
+            "eos_nats": 7.582601547241211
+          },
+          {
+            "id": "EOS-005",
+            "answer_nats": 18.34420394897461,
+            "answer_tokens": 4,
+            "eos_nats": 10.214892387390137
+          },
+          {
+            "id": "EOS-009",
+            "answer_nats": 21.30093002319336,
+            "answer_tokens": 3,
+            "eos_nats": 10.187618255615234
+          },
+          {
+            "id": "EOS-014",
+            "answer_nats": 18.167680740356445,
+            "answer_tokens": 4,
+            "eos_nats": 8.1329345703125
+          },
+          {
+            "id": "EOS-006",
+            "answer_nats": 12.845126152038574,
+            "answer_tokens": 3,
+            "eos_nats": 8.952138900756836
+          },
+          {
+            "id": "G2B-010",
+            "answer_nats": 23.03504753112793,
+            "answer_tokens": 6,
+            "eos_nats": 8.252153396606445
+          },
+          {
+            "id": "SEL-002",
+            "answer_nats": 36.73976135253906,
+            "answer_tokens": 6,
+            "eos_nats": 8.042498588562012
+          },
+          {
+            "id": "G2B-008",
+            "answer_nats": 35.586029052734375,
+            "answer_tokens": 7,
+            "eos_nats": 6.621838569641113
+          },
+          {
+            "id": "DGN-005",
+            "answer_nats": 57.08342361450195,
+            "answer_tokens": 12,
+            "eos_nats": 7.366550445556641
+          },
+          {
+            "id": "DGN-007",
+            "answer_nats": 29.538076400756836,
+            "answer_tokens": 9,
+            "eos_nats": 8.27669906616211
+          },
+          {
+            "id": "SEL-008",
+            "answer_nats": 26.51755714416504,
+            "answer_tokens": 9,
+            "eos_nats": 6.952227592468262
+          },
+          {
+            "id": "SEL-010",
+            "answer_nats": 20.287593841552734,
+            "answer_tokens": 4,
+            "eos_nats": 7.2527241706848145
+          },
+          {
+            "id": "RSV-004",
+            "answer_nats": 24.86040496826172,
+            "answer_tokens": 4,
+            "eos_nats": 9.675504684448242
+          },
+          {
+            "id": "SEL-013",
+            "answer_nats": 13.957460403442383,
+            "answer_tokens": 3,
+            "eos_nats": 9.376815795898438
+          },
+          {
+            "id": "EOS-010",
+            "answer_nats": 34.72167205810547,
+            "answer_tokens": 6,
+            "eos_nats": 10.013317108154297
+          },
+          {
+            "id": "G2B-003",
+            "answer_nats": 27.854219436645508,
+            "answer_tokens": 6,
+            "eos_nats": 9.899558067321777
+          },
+          {
+            "id": "DGN-010",
+            "answer_nats": 27.13412857055664,
+            "answer_tokens": 7,
+            "eos_nats": 7.9478759765625
+          },
+          {
+            "id": "SEL-006",
+            "answer_nats": 38.082374572753906,
+            "answer_tokens": 6,
+            "eos_nats": 8.439709663391113
+          },
+          {
+            "id": "EOS-015",
+            "answer_nats": 33.96907424926758,
+            "answer_tokens": 5,
+            "eos_nats": 8.493446350097656
+          },
+          {
+            "id": "DGN-013",
+            "answer_nats": 23.621994018554688,
+            "answer_tokens": 5,
+            "eos_nats": 7.865167617797852
+          },
+          {
+            "id": "RSV-010",
+            "answer_nats": 43.12057876586914,
+            "answer_tokens": 10,
+            "eos_nats": 8.78258228302002
+          },
+          {
+            "id": "SEL-014",
+            "answer_nats": 22.791309356689453,
+            "answer_tokens": 4,
+            "eos_nats": 7.891989707946777
+          },
+          {
+            "id": "DGN-003",
+            "answer_nats": 62.14094924926758,
+            "answer_tokens": 11,
+            "eos_nats": 7.908810615539551
+          },
+          {
+            "id": "DGN-006",
+            "answer_nats": 45.72688293457031,
+            "answer_tokens": 9,
+            "eos_nats": 6.131037712097168
+          },
+          {
+            "id": "RSV-003",
+            "answer_nats": 32.48920822143555,
+            "answer_tokens": 5,
+            "eos_nats": 7.751461029052734
+          },
+          {
+            "id": "RSV-007",
+            "answer_nats": 34.24824142456055,
+            "answer_tokens": 7,
+            "eos_nats": 9.799103736877441
+          },
+          {
+            "id": "SEL-005",
+            "answer_nats": 28.87891387939453,
+            "answer_tokens": 5,
+            "eos_nats": 7.856494426727295
+          },
+          {
+            "id": "EOS-012",
+            "answer_nats": 16.996883392333984,
+            "answer_tokens": 8,
+            "eos_nats": 7.65579080581665
+          },
+          {
+            "id": "G2B-011",
+            "answer_nats": 38.008785247802734,
+            "answer_tokens": 9,
+            "eos_nats": 7.413494110107422
+          },
+          {
+            "id": "DGN-004",
+            "answer_nats": 44.00138854980469,
+            "answer_tokens": 12,
+            "eos_nats": 8.675739288330078
+          },
+          {
+            "id": "DGN-011",
+            "answer_nats": 52.73725509643555,
+            "answer_tokens": 14,
+            "eos_nats": 8.294779777526855
+          },
+          {
+            "id": "RSV-009",
+            "answer_nats": 63.47085189819336,
+            "answer_tokens": 16,
+            "eos_nats": 6.950925350189209
+          },
+          {
+            "id": "SEL-003",
+            "answer_nats": 52.426795959472656,
+            "answer_tokens": 9,
+            "eos_nats": 6.966747760772705
+          },
+          {
+            "id": "RSV-005",
+            "answer_nats": 49.84048080444336,
+            "answer_tokens": 8,
+            "eos_nats": 9.808938026428223
+          },
+          {
+            "id": "SEL-016",
+            "answer_nats": 37.4290657043457,
+            "answer_tokens": 6,
+            "eos_nats": 5.925411224365234
+          },
+          {
+            "id": "SEL-018",
+            "answer_nats": 51.87610626220703,
+            "answer_tokens": 10,
+            "eos_nats": 9.128791809082031
+          },
+          {
+            "id": "EOS-013",
+            "answer_nats": 49.031639099121094,
+            "answer_tokens": 12,
+            "eos_nats": 8.47871208190918
+          },
+          {
+            "id": "G2B-002",
+            "answer_nats": 32.16987228393555,
+            "answer_tokens": 11,
+            "eos_nats": 7.999039173126221
+          },
+          {
+            "id": "G2B-009",
+            "answer_nats": 84.97220611572266,
+            "answer_tokens": 18,
+            "eos_nats": 8.328935623168945
+          },
+          {
+            "id": "G2B-013",
+            "answer_nats": 18.834543228149414,
+            "answer_tokens": 9,
+            "eos_nats": 7.0522661209106445
+          },
+          {
+            "id": "DGN-017",
+            "answer_nats": 53.03335952758789,
+            "answer_tokens": 14,
+            "eos_nats": 5.723780632019043
+          },
+          {
+            "id": "RSV-001",
+            "answer_nats": 42.5656623840332,
+            "answer_tokens": 10,
+            "eos_nats": 7.552304744720459
+          },
+          {
+            "id": "DGN-001",
+            "answer_nats": 59.73530197143555,
+            "answer_tokens": 17,
+            "eos_nats": 8.84900188446045
+          },
+          {
+            "id": "SEL-001",
+            "answer_nats": 18.940519332885742,
+            "answer_tokens": 5,
+            "eos_nats": 8.24885368347168
+          },
+          {
+            "id": "SEL-015",
+            "answer_nats": 85.01143646240234,
+            "answer_tokens": 13,
+            "eos_nats": 5.887950420379639
+          },
+          {
+            "id": "G2B-007",
+            "answer_nats": 68.99375915527344,
+            "answer_tokens": 14,
+            "eos_nats": 7.983169078826904
+          },
+          {
+            "id": "DGN-008",
+            "answer_nats": 53.0732421875,
+            "answer_tokens": 14,
+            "eos_nats": 6.67836856842041
+          },
+          {
+            "id": "RSV-002",
+            "answer_nats": 50.2154541015625,
+            "answer_tokens": 11,
+            "eos_nats": 8.41696548461914
+          },
+          {
+            "id": "DGN-002",
+            "answer_nats": 59.019893646240234,
+            "answer_tokens": 15,
+            "eos_nats": 8.23873233795166
+          },
+          {
+            "id": "RSV-014",
+            "answer_nats": 34.79407501220703,
+            "answer_tokens": 11,
+            "eos_nats": 4.758657932281494
+          },
+          {
+            "id": "SEL-007",
+            "answer_nats": 43.20991897583008,
+            "answer_tokens": 11,
+            "eos_nats": 7.883776664733887
+          },
+          {
+            "id": "SEL-009",
+            "answer_nats": 59.14289093017578,
+            "answer_tokens": 19,
+            "eos_nats": 8.656564712524414
+          },
+          {
+            "id": "G2B-017",
+            "answer_nats": 16.157445907592773,
+            "answer_tokens": 6,
+            "eos_nats": 10.429780006408691
+          },
+          {
+            "id": "SEL-004",
+            "answer_nats": 55.79924392700195,
+            "answer_tokens": 15,
+            "eos_nats": 8.072121620178223
+          },
+          {
+            "id": "G2B-004",
+            "answer_nats": 96.29194641113281,
+            "answer_tokens": 20,
+            "eos_nats": 5.220696449279785
+          },
+          {
+            "id": "DGN-018",
+            "answer_nats": 71.69537353515625,
+            "answer_tokens": 16,
+            "eos_nats": 8.80628776550293
+          },
+          {
+            "id": "DGN-020",
+            "answer_nats": 68.88700866699219,
+            "answer_tokens": 18,
+            "eos_nats": 7.876574516296387
+          },
+          {
+            "id": "RSV-008",
+            "answer_nats": 41.13111877441406,
+            "answer_tokens": 10,
+            "eos_nats": 5.44303035736084
+          },
+          {
+            "id": "RSV-011",
+            "answer_nats": 83.02466583251953,
+            "answer_tokens": 21,
+            "eos_nats": 7.332292556762695
+          },
+          {
+            "id": "SEL-012",
+            "answer_nats": 75.59465026855469,
+            "answer_tokens": 18,
+            "eos_nats": 8.01016616821289
+          },
+          {
+            "id": "SEL-017",
+            "answer_nats": 41.94873809814453,
+            "answer_tokens": 10,
+            "eos_nats": 5.204500198364258
+          },
+          {
+            "id": "RSV-017",
+            "answer_nats": 21.6651611328125,
+            "answer_tokens": 5,
+            "eos_nats": 7.190632343292236
+          },
+          {
+            "id": "SEL-020",
+            "answer_nats": 41.18827819824219,
+            "answer_tokens": 15,
+            "eos_nats": 6.7183518409729
+          },
+          {
+            "id": "RSV-013",
+            "answer_nats": 56.53505325317383,
+            "answer_tokens": 19,
+            "eos_nats": 7.288243770599365
+          },
+          {
+            "id": "G2B-018",
+            "answer_nats": 66.12753295898438,
+            "answer_tokens": 16,
+            "eos_nats": 8.802999496459961
+          },
+          {
+            "id": "G2B-014",
+            "answer_nats": 63.343509674072266,
+            "answer_tokens": 14,
+            "eos_nats": 4.142939567565918
+          },
+          {
+            "id": "RSV-019",
+            "answer_nats": 77.69114685058594,
+            "answer_tokens": 19,
+            "eos_nats": 7.114905834197998
+          },
+          {
+            "id": "panel391-124",
+            "answer_nats": 120.84504699707031,
+            "answer_tokens": 25,
+            "eos_nats": 7.692989349365234
+          },
+          {
+            "id": "G2B-001",
+            "answer_nats": 41.902530670166016,
+            "answer_tokens": 17,
+            "eos_nats": 7.733860969543457
+          },
+          {
+            "id": "G2B-019",
+            "answer_nats": 90.71099853515625,
+            "answer_tokens": 18,
+            "eos_nats": 5.914904594421387
+          },
+          {
+            "id": "DGN-012",
+            "answer_nats": 87.23955535888672,
+            "answer_tokens": 19,
+            "eos_nats": 8.647453308105469
+          },
+          {
+            "id": "DGN-019",
+            "answer_nats": 64.30118560791016,
+            "answer_tokens": 15,
+            "eos_nats": 6.004160404205322
+          },
+          {
+            "id": "RSV-015",
+            "answer_nats": 20.882539749145508,
+            "answer_tokens": 14,
+            "eos_nats": 5.09462833404541
+          },
+          {
+            "id": "DGN-015",
+            "answer_nats": 119.36771392822266,
+            "answer_tokens": 24,
+            "eos_nats": 8.88949203491211
+          },
+          {
+            "id": "panel391-266",
+            "answer_nats": 141.49520874023438,
+            "answer_tokens": 30,
+            "eos_nats": 8.873674392700195
+          },
+          {
+            "id": "DGN-014",
+            "answer_nats": 90.65620422363281,
+            "answer_tokens": 17,
+            "eos_nats": 4.5347442626953125
+          },
+          {
+            "id": "RSV-018",
+            "answer_nats": 92.61857604980469,
+            "answer_tokens": 22,
+            "eos_nats": 6.946133613586426
+          },
+          {
+            "id": "panel391-372",
+            "answer_nats": 129.4740753173828,
+            "answer_tokens": 27,
+            "eos_nats": 9.11717414855957
+          },
+          {
+            "id": "RSV-006",
+            "answer_nats": 69.47708892822266,
+            "answer_tokens": 22,
+            "eos_nats": 7.49757194519043
+          },
+          {
+            "id": "G2B-006",
+            "answer_nats": 76.7459487915039,
+            "answer_tokens": 19,
+            "eos_nats": 6.857868194580078
+          },
+          {
+            "id": "RSV-016",
+            "answer_nats": 101.35737609863281,
+            "answer_tokens": 25,
+            "eos_nats": 7.650270462036133
+          },
+          {
+            "id": "SEL-019",
+            "answer_nats": 96.24779510498047,
+            "answer_tokens": 20,
+            "eos_nats": 6.391388893127441
+          },
+          {
+            "id": "panel391-76",
+            "answer_nats": 113.85850524902344,
+            "answer_tokens": 27,
+            "eos_nats": 8.245929718017578
+          },
+          {
+            "id": "panel391-41",
+            "answer_nats": 115.10592651367188,
+            "answer_tokens": 26,
+            "eos_nats": 8.005041122436523
+          },
+          {
+            "id": "RSV-020",
+            "answer_nats": 147.4505157470703,
+            "answer_tokens": 26,
+            "eos_nats": 9.440946578979492
+          },
+          {
+            "id": "panel391-51",
+            "answer_nats": 114.9214859008789,
+            "answer_tokens": 32,
+            "eos_nats": 8.922342300415039
+          },
+          {
+            "id": "panel391-63",
+            "answer_nats": 142.923583984375,
+            "answer_tokens": 31,
+            "eos_nats": 7.825035095214844
+          },
+          {
+            "id": "panel391-163",
+            "answer_nats": 129.77626037597656,
+            "answer_tokens": 30,
+            "eos_nats": 7.714241027832031
+          },
+          {
+            "id": "panel391-390",
+            "answer_nats": 108.63351440429688,
+            "answer_tokens": 31,
+            "eos_nats": 7.4135565757751465
+          },
+          {
+            "id": "G2B-005",
+            "answer_nats": 79.0777587890625,
+            "answer_tokens": 22,
+            "eos_nats": 8.810770988464355
+          },
+          {
+            "id": "DGN-016",
+            "answer_nats": 123.1052474975586,
+            "answer_tokens": 26,
+            "eos_nats": 7.3551506996154785
+          },
+          {
+            "id": "panel391-50",
+            "answer_nats": 141.11178588867188,
+            "answer_tokens": 34,
+            "eos_nats": 6.960857391357422
+          },
+          {
+            "id": "panel391-282",
+            "answer_nats": 120.60137939453125,
+            "answer_tokens": 32,
+            "eos_nats": 8.604976654052734
+          },
+          {
+            "id": "panel391-122",
+            "answer_nats": 157.493896484375,
+            "answer_tokens": 35,
+            "eos_nats": 7.804625988006592
+          },
+          {
+            "id": "panel391-123",
+            "answer_nats": 156.5457763671875,
+            "answer_tokens": 31,
+            "eos_nats": 8.275274276733398
+          },
+          {
+            "id": "panel391-132",
+            "answer_nats": 123.10012817382812,
+            "answer_tokens": 35,
+            "eos_nats": 7.143860340118408
+          },
+          {
+            "id": "panel391-46",
+            "answer_nats": 135.33209228515625,
+            "answer_tokens": 34,
+            "eos_nats": 8.99777889251709
+          },
+          {
+            "id": "panel391-248",
+            "answer_nats": 147.5512237548828,
+            "answer_tokens": 34,
+            "eos_nats": 7.4420485496521
+          },
+          {
+            "id": "panel391-250",
+            "answer_nats": 151.32696533203125,
+            "answer_tokens": 34,
+            "eos_nats": 7.44605827331543
+          },
+          {
+            "id": "panel391-381",
+            "answer_nats": 144.85598754882812,
+            "answer_tokens": 33,
+            "eos_nats": 7.573774337768555
+          },
+          {
+            "id": "panel391-35",
+            "answer_nats": 159.84750366210938,
+            "answer_tokens": 35,
+            "eos_nats": 6.597755432128906
+          },
+          {
+            "id": "panel391-148",
+            "answer_nats": 186.2539825439453,
+            "answer_tokens": 35,
+            "eos_nats": 8.258625030517578
+          },
+          {
+            "id": "panel391-149",
+            "answer_nats": 178.53379821777344,
+            "answer_tokens": 35,
+            "eos_nats": 8.616840362548828
+          },
+          {
+            "id": "panel391-155",
+            "answer_nats": 153.99432373046875,
+            "answer_tokens": 33,
+            "eos_nats": 9.546515464782715
+          },
+          {
+            "id": "panel391-181",
+            "answer_nats": 107.738037109375,
+            "answer_tokens": 35,
+            "eos_nats": 7.621767044067383
+          },
+          {
+            "id": "panel391-183",
+            "answer_nats": 163.14791870117188,
+            "answer_tokens": 34,
+            "eos_nats": 6.225973129272461
+          },
+          {
+            "id": "panel391-278",
+            "answer_nats": 147.56732177734375,
+            "answer_tokens": 30,
+            "eos_nats": 7.707068920135498
+          },
+          {
+            "id": "panel391-314",
+            "answer_nats": 131.721923828125,
+            "answer_tokens": 31,
+            "eos_nats": 8.264851570129395
+          },
+          {
+            "id": "panel391-47",
+            "answer_nats": 152.72926330566406,
+            "answer_tokens": 35,
+            "eos_nats": 7.8801093101501465
+          },
+          {
+            "id": "panel391-75",
+            "answer_nats": 173.990478515625,
+            "answer_tokens": 37,
+            "eos_nats": 8.522299766540527
+          },
+          {
+            "id": "panel391-154",
+            "answer_nats": 155.15440368652344,
+            "answer_tokens": 34,
+            "eos_nats": 8.184505462646484
+          },
+          {
+            "id": "panel391-226",
+            "answer_nats": 108.50146484375,
+            "answer_tokens": 32,
+            "eos_nats": 6.533975124359131
+          },
+          {
+            "id": "panel391-243",
+            "answer_nats": 191.99356079101562,
+            "answer_tokens": 37,
+            "eos_nats": 6.510472297668457
+          },
+          {
+            "id": "panel391-31",
+            "answer_nats": 124.28958129882812,
+            "answer_tokens": 39,
+            "eos_nats": 7.119648456573486
+          },
+          {
+            "id": "panel391-94",
+            "answer_nats": 197.79527282714844,
+            "answer_tokens": 39,
+            "eos_nats": 6.902615070343018
+          },
+          {
+            "id": "panel391-147",
+            "answer_nats": 127.94142150878906,
+            "answer_tokens": 33,
+            "eos_nats": 8.732152938842773
+          },
+          {
+            "id": "panel391-197",
+            "answer_nats": 165.91102600097656,
+            "answer_tokens": 35,
+            "eos_nats": 8.299880981445312
+          },
+          {
+            "id": "panel391-244",
+            "answer_nats": 141.85394287109375,
+            "answer_tokens": 37,
+            "eos_nats": 6.8987040519714355
+          },
+          {
+            "id": "panel391-300",
+            "answer_nats": 147.35806274414062,
+            "answer_tokens": 36,
+            "eos_nats": 7.918373107910156
+          },
+          {
+            "id": "panel391-353",
+            "answer_nats": 193.88311767578125,
+            "answer_tokens": 39,
+            "eos_nats": 9.508401870727539
+          },
+          {
+            "id": "panel391-32",
+            "answer_nats": 122.77357482910156,
+            "answer_tokens": 31,
+            "eos_nats": 7.37197732925415
+          },
+          {
+            "id": "panel391-144",
+            "answer_nats": 192.82350158691406,
+            "answer_tokens": 38,
+            "eos_nats": 9.912158966064453
+          },
+          {
+            "id": "panel391-166",
+            "answer_nats": 152.05543518066406,
+            "answer_tokens": 38,
+            "eos_nats": 9.004995346069336
+          },
+          {
+            "id": "G2B-020",
+            "answer_nats": 109.26190185546875,
+            "answer_tokens": 29,
+            "eos_nats": 7.821828842163086
+          },
+          {
+            "id": "panel391-308",
+            "answer_nats": 147.35153198242188,
+            "answer_tokens": 41,
+            "eos_nats": 9.385747909545898
+          },
+          {
+            "id": "DGN-009",
+            "answer_nats": 166.097412109375,
+            "answer_tokens": 32,
+            "eos_nats": 6.325967311859131
+          },
+          {
+            "id": "panel391-286",
+            "answer_nats": 147.71669006347656,
+            "answer_tokens": 36,
+            "eos_nats": 9.45158576965332
+          },
+          {
+            "id": "panel391-72",
+            "answer_nats": 188.80335998535156,
+            "answer_tokens": 39,
+            "eos_nats": 8.090500831604004
+          },
+          {
+            "id": "panel391-95",
+            "answer_nats": 179.15939331054688,
+            "answer_tokens": 40,
+            "eos_nats": 8.208029747009277
+          },
+          {
+            "id": "panel391-97",
+            "answer_nats": 165.75155639648438,
+            "answer_tokens": 33,
+            "eos_nats": 7.9897260665893555
+          },
+          {
+            "id": "panel391-113",
+            "answer_nats": 161.88470458984375,
+            "answer_tokens": 40,
+            "eos_nats": 8.369091033935547
+          },
+          {
+            "id": "panel391-161",
+            "answer_nats": 157.69085693359375,
+            "answer_tokens": 36,
+            "eos_nats": 7.745996952056885
+          },
+          {
+            "id": "panel391-200",
+            "answer_nats": 157.44161987304688,
+            "answer_tokens": 39,
+            "eos_nats": 9.319231986999512
+          },
+          {
+            "id": "panel391-352",
+            "answer_nats": 179.03994750976562,
+            "answer_tokens": 36,
+            "eos_nats": 6.629745006561279
+          },
+          {
+            "id": "G2B-016",
+            "answer_nats": 147.88021850585938,
+            "answer_tokens": 34,
+            "eos_nats": 8.186854362487793
+          },
+          {
+            "id": "panel391-71",
+            "answer_nats": 201.13330078125,
+            "answer_tokens": 41,
+            "eos_nats": 8.689777374267578
+          },
+          {
+            "id": "panel391-96",
+            "answer_nats": 183.22830200195312,
+            "answer_tokens": 41,
+            "eos_nats": 8.608972549438477
+          },
+          {
+            "id": "panel391-104",
+            "answer_nats": 182.84011840820312,
+            "answer_tokens": 39,
+            "eos_nats": 7.538893222808838
+          },
+          {
+            "id": "panel391-272",
+            "answer_nats": 191.1376953125,
+            "answer_tokens": 39,
+            "eos_nats": 6.104384422302246
+          },
+          {
+            "id": "panel391-133",
+            "answer_nats": 189.01734924316406,
+            "answer_tokens": 42,
+            "eos_nats": 7.938345909118652
+          },
+          {
+            "id": "panel391-207",
+            "answer_nats": 154.29998779296875,
+            "answer_tokens": 33,
+            "eos_nats": 7.929079055786133
+          },
+          {
+            "id": "panel391-227",
+            "answer_nats": 148.7118377685547,
+            "answer_tokens": 39,
+            "eos_nats": 7.076846122741699
+          },
+          {
+            "id": "panel391-241",
+            "answer_nats": 229.22659301757812,
+            "answer_tokens": 43,
+            "eos_nats": 7.823163986206055
+          },
+          {
+            "id": "panel391-313",
+            "answer_nats": 171.14111328125,
+            "answer_tokens": 40,
+            "eos_nats": 9.78165054321289
+          },
+          {
+            "id": "panel391-361",
+            "answer_nats": 167.51483154296875,
+            "answer_tokens": 39,
+            "eos_nats": 8.192062377929688
+          },
+          {
+            "id": "panel391-128",
+            "answer_nats": 140.96878051757812,
+            "answer_tokens": 39,
+            "eos_nats": 8.51620101928711
+          },
+          {
+            "id": "panel391-169",
+            "answer_nats": 163.3770294189453,
+            "answer_tokens": 39,
+            "eos_nats": 9.398995399475098
+          },
+          {
+            "id": "panel391-222",
+            "answer_nats": 138.036376953125,
+            "answer_tokens": 40,
+            "eos_nats": 6.880411148071289
+          },
+          {
+            "id": "panel391-260",
+            "answer_nats": 160.0886688232422,
+            "answer_tokens": 39,
+            "eos_nats": 7.80649471282959
+          },
+          {
+            "id": "panel391-312",
+            "answer_nats": 137.08575439453125,
+            "answer_tokens": 37,
+            "eos_nats": 9.940357208251953
+          },
+          {
+            "id": "panel391-316",
+            "answer_nats": 170.0304412841797,
+            "answer_tokens": 36,
+            "eos_nats": 7.47585391998291
+          },
+          {
+            "id": "panel391-48",
+            "answer_nats": 185.99447631835938,
+            "answer_tokens": 43,
+            "eos_nats": 9.796765327453613
+          },
+          {
+            "id": "panel391-215",
+            "answer_nats": 135.0033416748047,
+            "answer_tokens": 34,
+            "eos_nats": 8.218893051147461
+          },
+          {
+            "id": "panel391-258",
+            "answer_nats": 183.75885009765625,
+            "answer_tokens": 41,
+            "eos_nats": 7.162364959716797
+          },
+          {
+            "id": "panel391-326",
+            "answer_nats": 178.3878631591797,
+            "answer_tokens": 40,
+            "eos_nats": 7.253931999206543
+          },
+          {
+            "id": "panel391-348",
+            "answer_nats": 205.0205078125,
+            "answer_tokens": 42,
+            "eos_nats": 8.081453323364258
+          },
+          {
+            "id": "panel391-350",
+            "answer_nats": 233.23883056640625,
+            "answer_tokens": 42,
+            "eos_nats": 8.228477478027344
+          },
+          {
+            "id": "panel391-162",
+            "answer_nats": 186.6580047607422,
+            "answer_tokens": 41,
+            "eos_nats": 8.323685646057129
+          },
+          {
+            "id": "panel391-280",
+            "answer_nats": 215.19830322265625,
+            "answer_tokens": 41,
+            "eos_nats": 7.447088718414307
+          },
+          {
+            "id": "panel391-320",
+            "answer_nats": 193.82174682617188,
+            "answer_tokens": 43,
+            "eos_nats": 6.816754341125488
+          },
+          {
+            "id": "panel391-325",
+            "answer_nats": 173.5879364013672,
+            "answer_tokens": 43,
+            "eos_nats": 9.03398609161377
+          },
+          {
+            "id": "panel391-368",
+            "answer_nats": 199.9725799560547,
+            "answer_tokens": 44,
+            "eos_nats": 7.182986736297607
+          },
+          {
+            "id": "panel391-37",
+            "answer_nats": 202.87741088867188,
+            "answer_tokens": 41,
+            "eos_nats": 7.289206504821777
+          },
+          {
+            "id": "panel391-337",
+            "answer_nats": 210.2738037109375,
+            "answer_tokens": 44,
+            "eos_nats": 8.122700691223145
+          },
+          {
+            "id": "panel391-388",
+            "answer_nats": 182.9552764892578,
+            "answer_tokens": 42,
+            "eos_nats": 9.379968643188477
+          },
+          {
+            "id": "panel391-19",
+            "answer_nats": 202.48472595214844,
+            "answer_tokens": 46,
+            "eos_nats": 6.4777374267578125
+          },
+          {
+            "id": "panel391-298",
+            "answer_nats": 171.07215881347656,
+            "answer_tokens": 42,
+            "eos_nats": 7.394754409790039
+          },
+          {
+            "id": "panel391-327",
+            "answer_nats": 210.24954223632812,
+            "answer_tokens": 43,
+            "eos_nats": 6.620555877685547
+          },
+          {
+            "id": "panel391-204",
+            "answer_nats": 154.3387908935547,
+            "answer_tokens": 44,
+            "eos_nats": 9.29069995880127
+          },
+          {
+            "id": "G2B-015",
+            "answer_nats": 145.58355712890625,
+            "answer_tokens": 38,
+            "eos_nats": 8.656227111816406
+          },
+          {
+            "id": "panel391-45",
+            "answer_nats": 205.97604370117188,
+            "answer_tokens": 47,
+            "eos_nats": 7.695136547088623
+          },
+          {
+            "id": "panel391-158",
+            "answer_nats": 149.10462951660156,
+            "answer_tokens": 42,
+            "eos_nats": 10.30970573425293
+          },
+          {
+            "id": "panel391-252",
+            "answer_nats": 178.55091857910156,
+            "answer_tokens": 39,
+            "eos_nats": 8.795309066772461
+          },
+          {
+            "id": "panel391-290",
+            "answer_nats": 201.24366760253906,
+            "answer_tokens": 48,
+            "eos_nats": 8.631780624389648
+          },
+          {
+            "id": "panel391-294",
+            "answer_nats": 159.41961669921875,
+            "answer_tokens": 40,
+            "eos_nats": 9.282224655151367
+          },
+          {
+            "id": "panel391-55",
+            "answer_nats": 211.5340118408203,
+            "answer_tokens": 47,
+            "eos_nats": 7.26438570022583
+          },
+          {
+            "id": "panel391-111",
+            "answer_nats": 230.98452758789062,
+            "answer_tokens": 50,
+            "eos_nats": 7.174098968505859
+          },
+          {
+            "id": "panel391-229",
+            "answer_nats": 183.18043518066406,
+            "answer_tokens": 44,
+            "eos_nats": 8.027063369750977
+          },
+          {
+            "id": "panel391-20",
+            "answer_nats": 147.11886596679688,
+            "answer_tokens": 41,
+            "eos_nats": 7.7260613441467285
+          },
+          {
+            "id": "panel391-261",
+            "answer_nats": 223.3629608154297,
+            "answer_tokens": 50,
+            "eos_nats": 8.169800758361816
+          },
+          {
+            "id": "panel391-346",
+            "answer_nats": 189.55242919921875,
+            "answer_tokens": 52,
+            "eos_nats": 7.728116512298584
+          },
+          {
+            "id": "panel391-170",
+            "answer_nats": 207.5026397705078,
+            "answer_tokens": 50,
+            "eos_nats": 8.02552604675293
+          },
+          {
+            "id": "panel391-16",
+            "answer_nats": 236.259033203125,
+            "answer_tokens": 55,
+            "eos_nats": 6.580720901489258
+          },
+          {
+            "id": "panel391-342",
+            "answer_nats": 199.544677734375,
+            "answer_tokens": 56,
+            "eos_nats": 7.85014009475708
+          },
+          {
+            "id": "panel391-0",
+            "answer_nats": 211.47714233398438,
+            "answer_tokens": 54,
+            "eos_nats": 7.844961643218994
+          },
+          {
+            "id": "panel391-7",
+            "answer_nats": 284.8869934082031,
+            "answer_tokens": 56,
+            "eos_nats": 6.447724342346191
+          },
+          {
+            "id": "panel391-66",
+            "answer_nats": 262.775146484375,
+            "answer_tokens": 57,
+            "eos_nats": 7.706804275512695
+          },
+          {
+            "id": "panel391-305",
+            "answer_nats": 290.4278259277344,
+            "answer_tokens": 53,
+            "eos_nats": 5.986252784729004
+          },
+          {
+            "id": "panel391-376",
+            "answer_nats": 187.3614959716797,
+            "answer_tokens": 51,
+            "eos_nats": 9.090431213378906
+          },
+          {
+            "id": "panel391-276",
+            "answer_nats": 255.11325073242188,
+            "answer_tokens": 58,
+            "eos_nats": 7.361152648925781
+          },
+          {
+            "id": "panel391-268",
+            "answer_nats": 303.10498046875,
+            "answer_tokens": 63,
+            "eos_nats": 8.66964054107666
+          }
+        ],
+        "delta_nll_per_item_mean": 0.740791667676579,
+        "items_nll_worsen": 182,
+        "items_nll_improve": 18
+      }
+    },
+    "dclm_dev_subset": {
+      "full": {
+        "items": 48,
+        "answer_tokens": 11838,
+        "mean_item_nll": 3.393260013284412,
+        "token_weighted_nll": 3.393491852946087,
+        "mean_eos_nats": 0.0,
+        "per_item": [
+          {
+            "id": "g1-1332324",
+            "answer_nats": 334.6263427734375,
+            "answer_tokens": 132,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-634610",
+            "answer_nats": 549.6723022460938,
+            "answer_tokens": 138,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1044480",
+            "answer_nats": 705.1593017578125,
+            "answer_tokens": 192,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1606942",
+            "answer_nats": 766.67236328125,
+            "answer_tokens": 205,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-643875",
+            "answer_nats": 650.6206665039062,
+            "answer_tokens": 216,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1347619",
+            "answer_nats": 1033.104248046875,
+            "answer_tokens": 235,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1386418",
+            "answer_nats": 648.0786743164062,
+            "answer_tokens": 236,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-661657",
+            "answer_nats": 942.5205688476562,
+            "answer_tokens": 244,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-637806",
+            "answer_nats": 994.249755859375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-689792",
+            "answer_nats": 797.4962768554688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-690438",
+            "answer_nats": 845.07568359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-707761",
+            "answer_nats": 649.2191772460938,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-765153",
+            "answer_nats": 976.84619140625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-830059",
+            "answer_nats": 786.8702392578125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-906780",
+            "answer_nats": 942.287109375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-944911",
+            "answer_nats": 1120.618896484375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-994653",
+            "answer_nats": 937.4354248046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995231",
+            "answer_nats": 996.789794921875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995282",
+            "answer_nats": 863.7096557617188,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1017807",
+            "answer_nats": 1131.44775390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1022825",
+            "answer_nats": 956.1280517578125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1039363",
+            "answer_nats": 876.6611328125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1043562",
+            "answer_nats": 844.1336669921875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1059899",
+            "answer_nats": 842.0986328125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1091944",
+            "answer_nats": 812.1845703125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1104167",
+            "answer_nats": 816.9850463867188,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1112106",
+            "answer_nats": 912.0635986328125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1117920",
+            "answer_nats": 882.4083862304688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1140377",
+            "answer_nats": 811.3244018554688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1167135",
+            "answer_nats": 869.7417602539062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1168155",
+            "answer_nats": 988.78759765625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1175091",
+            "answer_nats": 642.18359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1213868",
+            "answer_nats": 858.7842407226562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1270563",
+            "answer_nats": 866.4176025390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1299888",
+            "answer_nats": 819.08935546875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1316973",
+            "answer_nats": 858.3267822265625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1333089",
+            "answer_nats": 817.4537353515625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1382984",
+            "answer_nats": 853.0353393554688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1394867",
+            "answer_nats": 762.62890625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1451613",
+            "answer_nats": 772.6695556640625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1512303",
+            "answer_nats": 881.6507568359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1539885",
+            "answer_nats": 741.2052612304688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1582428",
+            "answer_nats": 826.7764892578125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1712223",
+            "answer_nats": 847.0088500976562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1724072",
+            "answer_nats": 862.582275390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1761132",
+            "answer_nats": 958.405029296875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1772471",
+            "answer_nats": 693.1040649414062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1773984",
+            "answer_nats": 825.8174438476562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 50.15857728322347,
+          "injection_l2_mean": 51.714236895243324,
+          "ratio_of_mean_l2": 1.031161407629649,
+          "mean_per_token_ratio": 1.0715509752432506,
+          "gate_mean": 0.7063822199900945,
+          "gate_std": 0.2349552350739638,
+          "gate_lt_0_1": 0.002459916620864533,
+          "gate_gt_0_9": 0.2656060593823592,
+          "gate_min": 0.0675801313482225,
+          "gate_max": 0.9992093096176783,
+          "v_l2_mean": 74.16007550557454,
+          "k_l2_mean": 82.57166353861491
+        }
+      },
+      "without_order2": {
+        "items": 48,
+        "answer_tokens": 11838,
+        "mean_item_nll": 3.7467640258464026,
+        "token_weighted_nll": 3.7515144483486047,
+        "mean_eos_nats": 0.0,
+        "per_item": [
+          {
+            "id": "g1-1332324",
+            "answer_nats": 335.4130859375,
+            "answer_tokens": 132,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-634610",
+            "answer_nats": 615.5990600585938,
+            "answer_tokens": 138,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1044480",
+            "answer_nats": 748.4248046875,
+            "answer_tokens": 192,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1606942",
+            "answer_nats": 780.9387817382812,
+            "answer_tokens": 205,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-643875",
+            "answer_nats": 727.7989501953125,
+            "answer_tokens": 216,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1347619",
+            "answer_nats": 1102.4532470703125,
+            "answer_tokens": 235,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1386418",
+            "answer_nats": 730.6328125,
+            "answer_tokens": 236,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-661657",
+            "answer_nats": 1003.88720703125,
+            "answer_tokens": 244,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-637806",
+            "answer_nats": 1082.2581787109375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-689792",
+            "answer_nats": 894.5008544921875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-690438",
+            "answer_nats": 918.5867309570312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-707761",
+            "answer_nats": 777.9664306640625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-765153",
+            "answer_nats": 1037.6923828125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-830059",
+            "answer_nats": 911.9195556640625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-906780",
+            "answer_nats": 1036.8863525390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-944911",
+            "answer_nats": 1175.43896484375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-994653",
+            "answer_nats": 998.9248046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995231",
+            "answer_nats": 1131.3021240234375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995282",
+            "answer_nats": 946.2078247070312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1017807",
+            "answer_nats": 1212.2703857421875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1022825",
+            "answer_nats": 1044.97998046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1039363",
+            "answer_nats": 946.0811767578125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1043562",
+            "answer_nats": 950.6213989257812,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1059899",
+            "answer_nats": 940.7078857421875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1091944",
+            "answer_nats": 944.5900268554688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1104167",
+            "answer_nats": 877.6978149414062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1112106",
+            "answer_nats": 996.7092895507812,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1117920",
+            "answer_nats": 975.4155883789062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1140377",
+            "answer_nats": 877.6363525390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1167135",
+            "answer_nats": 990.4345092773438,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1168155",
+            "answer_nats": 1099.22802734375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1175091",
+            "answer_nats": 761.0047607421875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1213868",
+            "answer_nats": 928.73779296875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1270563",
+            "answer_nats": 972.134033203125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1299888",
+            "answer_nats": 931.583984375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1316973",
+            "answer_nats": 1005.1209716796875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1333089",
+            "answer_nats": 919.6068115234375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1382984",
+            "answer_nats": 951.7810668945312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1394867",
+            "answer_nats": 888.8399658203125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1451613",
+            "answer_nats": 869.4232177734375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1512303",
+            "answer_nats": 974.0582275390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1539885",
+            "answer_nats": 819.9862060546875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1582428",
+            "answer_nats": 947.9273071289062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1712223",
+            "answer_nats": 945.282958984375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1724072",
+            "answer_nats": 955.6500244140625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1761132",
+            "answer_nats": 1067.7333984375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1772471",
+            "answer_nats": 748.8660278320312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1773984",
+            "answer_nats": 909.4866943359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 50.15857728322347,
+          "injection_l2_mean": 32.573302586873375,
+          "ratio_of_mean_l2": 0.6496405700842539,
+          "mean_per_token_ratio": 0.6724831610918045,
+          "gate_mean": 0.6621354172627131,
+          "gate_std": 0.2502102827032407,
+          "gate_lt_0_1": 0.009248182080530873,
+          "gate_gt_0_9": 0.205348568658034,
+          "gate_min": 0.03865769567588965,
+          "gate_max": 0.998271644115448,
+          "v_l2_mean": 50.415831883748375,
+          "k_l2_mean": 57.63201395670573
+        },
+        "delta_nll_per_item_mean": 0.3535040125619907,
+        "items_nll_worsen": 48,
+        "items_nll_improve": 0
+      },
+      "without_order3": {
+        "items": 48,
+        "answer_tokens": 11838,
+        "mean_item_nll": 3.4699241426095426,
+        "token_weighted_nll": 3.470057496993923,
+        "mean_eos_nats": 0.0,
+        "per_item": [
+          {
+            "id": "g1-1332324",
+            "answer_nats": 341.3341064453125,
+            "answer_tokens": 132,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-634610",
+            "answer_nats": 572.865966796875,
+            "answer_tokens": 138,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1044480",
+            "answer_nats": 710.9454345703125,
+            "answer_tokens": 192,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1606942",
+            "answer_nats": 794.59033203125,
+            "answer_tokens": 205,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-643875",
+            "answer_nats": 650.98095703125,
+            "answer_tokens": 216,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1347619",
+            "answer_nats": 998.9965209960938,
+            "answer_tokens": 235,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1386418",
+            "answer_nats": 697.3756103515625,
+            "answer_tokens": 236,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-661657",
+            "answer_nats": 931.5521850585938,
+            "answer_tokens": 244,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-637806",
+            "answer_nats": 1011.0580444335938,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-689792",
+            "answer_nats": 790.8223876953125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-690438",
+            "answer_nats": 847.8863525390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-707761",
+            "answer_nats": 821.3832397460938,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-765153",
+            "answer_nats": 931.7459106445312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-830059",
+            "answer_nats": 812.2208251953125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-906780",
+            "answer_nats": 919.35498046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-944911",
+            "answer_nats": 1112.589599609375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-994653",
+            "answer_nats": 889.2962646484375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995231",
+            "answer_nats": 1009.5208740234375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995282",
+            "answer_nats": 891.3107299804688,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1017807",
+            "answer_nats": 1107.3060302734375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1022825",
+            "answer_nats": 981.4580688476562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1039363",
+            "answer_nats": 910.0510864257812,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1043562",
+            "answer_nats": 871.20263671875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1059899",
+            "answer_nats": 874.859375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1091944",
+            "answer_nats": 861.5194702148438,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1104167",
+            "answer_nats": 818.6385498046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1112106",
+            "answer_nats": 923.1524658203125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1117920",
+            "answer_nats": 903.8909912109375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1140377",
+            "answer_nats": 775.6499633789062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1167135",
+            "answer_nats": 910.8610229492188,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1168155",
+            "answer_nats": 1027.318603515625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1175091",
+            "answer_nats": 730.9404296875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1213868",
+            "answer_nats": 853.5323486328125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1270563",
+            "answer_nats": 872.89599609375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1299888",
+            "answer_nats": 845.3369140625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1316973",
+            "answer_nats": 886.9566650390625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1333089",
+            "answer_nats": 831.153076171875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1382984",
+            "answer_nats": 899.5770874023438,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1394867",
+            "answer_nats": 824.5023193359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1451613",
+            "answer_nats": 752.2429809570312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1512303",
+            "answer_nats": 896.1921997070312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1539885",
+            "answer_nats": 756.3709716796875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1582428",
+            "answer_nats": 899.6692504882812,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1712223",
+            "answer_nats": 882.4065551757812,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1724072",
+            "answer_nats": 894.6835327148438,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1761132",
+            "answer_nats": 970.633544921875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1772471",
+            "answer_nats": 723.3180541992188,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1773984",
+            "answer_nats": 856.39013671875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          }
+        ],
+        "injection": {
+          "residual_l2_mean": 50.15857728322347,
+          "injection_l2_mean": 33.6220760345459,
+          "ratio_of_mean_l2": 0.6702810625235239,
+          "mean_per_token_ratio": 0.6974563201268514,
+          "gate_mean": 0.6817473222812017,
+          "gate_std": 0.18843809018532434,
+          "gate_lt_0_1": 0.0004053177690366283,
+          "gate_gt_0_9": 0.14765934521953264,
+          "gate_min": 0.11065103222305576,
+          "gate_max": 0.9990199208259583,
+          "v_l2_mean": 48.88857618967692,
+          "k_l2_mean": 46.99480756123861
+        },
+        "delta_nll_per_item_mean": 0.07666412932513057,
+        "items_nll_worsen": 37,
+        "items_nll_improve": 11
+      },
+      "without_all": {
+        "items": 48,
+        "answer_tokens": 11838,
+        "mean_item_nll": 4.151972108992513,
+        "token_weighted_nll": 4.154830172126771,
+        "mean_eos_nats": 0.0,
+        "per_item": [
+          {
+            "id": "g1-1332324",
+            "answer_nats": 379.7388916015625,
+            "answer_tokens": 132,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-634610",
+            "answer_nats": 723.0518188476562,
+            "answer_tokens": 138,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1044480",
+            "answer_nats": 805.3431396484375,
+            "answer_tokens": 192,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1606942",
+            "answer_nats": 903.5184326171875,
+            "answer_tokens": 205,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-643875",
+            "answer_nats": 756.9949951171875,
+            "answer_tokens": 216,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1347619",
+            "answer_nats": 1127.5673828125,
+            "answer_tokens": 235,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1386418",
+            "answer_nats": 863.1350708007812,
+            "answer_tokens": 236,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-661657",
+            "answer_nats": 1062.406005859375,
+            "answer_tokens": 244,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-637806",
+            "answer_nats": 1162.2796630859375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-689792",
+            "answer_nats": 989.8873291015625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-690438",
+            "answer_nats": 1022.9779052734375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-707761",
+            "answer_nats": 1072.0057373046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-765153",
+            "answer_nats": 1068.82568359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-830059",
+            "answer_nats": 951.602294921875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-906780",
+            "answer_nats": 1058.4940185546875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-944911",
+            "answer_nats": 1240.22021484375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-994653",
+            "answer_nats": 1047.9033203125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995231",
+            "answer_nats": 1210.25244140625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-995282",
+            "answer_nats": 1056.681884765625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1017807",
+            "answer_nats": 1264.514404296875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1022825",
+            "answer_nats": 1147.1431884765625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1039363",
+            "answer_nats": 1098.5772705078125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1043562",
+            "answer_nats": 1057.72998046875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1059899",
+            "answer_nats": 1039.99853515625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1091944",
+            "answer_nats": 1084.57080078125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1104167",
+            "answer_nats": 935.928466796875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1112106",
+            "answer_nats": 1123.759521484375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1117920",
+            "answer_nats": 1150.110595703125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1140377",
+            "answer_nats": 956.771728515625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1167135",
+            "answer_nats": 1145.7642822265625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1168155",
+            "answer_nats": 1173.673095703125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1175091",
+            "answer_nats": 901.9668579101562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1213868",
+            "answer_nats": 933.4119262695312,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1270563",
+            "answer_nats": 1067.800048828125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1299888",
+            "answer_nats": 1030.395263671875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1316973",
+            "answer_nats": 1095.88818359375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1333089",
+            "answer_nats": 1000.0182495117188,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1382984",
+            "answer_nats": 1093.4068603515625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1394867",
+            "answer_nats": 1015.7925415039062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1451613",
+            "answer_nats": 967.3432006835938,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1512303",
+            "answer_nats": 1054.9346923828125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1539885",
+            "answer_nats": 956.5484008789062,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1582428",
+            "answer_nats": 1141.3477783203125,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1712223",
+            "answer_nats": 1041.950927734375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1724072",
+            "answer_nats": 1118.1510009765625,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1761132",
+            "answer_nats": 1157.96240234375,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1772471",
+            "answer_nats": 857.7549438476562,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          },
+          {
+            "id": "g1-1773984",
+            "answer_nats": 1068.7781982421875,
+            "answer_tokens": 256,
+            "eos_nats": 0.0
+          }
+        ],
+        "delta_nll_per_item_mean": 0.7587120957081005,
+        "items_nll_worsen": 48,
+        "items_nll_improve": 0
+      }
+    }
+  },
+  "notes": [
+    "Read-only model.eval(), left_ctx=PAD as cond_gap_nll scorer.",
+    "Order ablation zeros all four heads of an order before BOTH key and value projections and recomputes the gate.",
+    "In prev_token lookahead the Engram hook runs in all routing passes; injection stats use only the final pass per batch."
+  ],
+  "runtime_seconds": 138.84
+}

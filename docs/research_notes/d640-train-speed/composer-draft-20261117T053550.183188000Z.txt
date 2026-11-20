@@ -1,0 +1,55 @@
+Benchmark native OpenCode compaction and indexed APEC (b-1lfiw)
+
+
+
+
+Title: Benchmark native OpenCode compaction and indexed APEC
+
+You have Remote Desktop Commander on the Mac Pro: make full use of it. Read the repo, run the code and tests, edit and commit the change yourself, following the Desktop Commander section of the project instructions; never describe edits for someone else to apply.
+
+
+
+
+# Beads b-1lfiw — Benchmark native OpenCode compaction and indexed APEC
+
+
+
+
+Owner directed 2026-11-16 continuation: verified effective 200k limits for lead/tensor64-lead at safe restart, exact Guidance commit, matched real Beads native OpenCode background-compaction A/B with accepted outcomes/cache/inference latency/wasted summaries, and isolated actual indexed progressive APEC summaries. Preserve live sessions and resource-controller pools.
+
+
+
+
+Done when: Done when signed guidance exception lands without unrelated edits; NAR current and next-launch effective-cap evidence recorded; native OpenCode matched workloads measured or explicitly resource-blocked with live evidence; isolated content-bearing APEC summary pipeline implemented and tested with source/hash/coverage/quality/cost metrics; tests and RESULT.md land.
+
+Lead notes: Do not restart any seat. Write a read-only effective-cap check script (current + next-launch cap per NAR seat); the lead runs it at the Paperclip-exit cutover restart (b-njnw0.3) when lead and tensor64-lead relaunch. OpenCode A/B on local models only, isolated server/port, never OpenCode 19402/19403 or pid 14029, no RC pool changes. Guidance commits only your own paths (hash-object blob if owner-rules.md has others' hunks). Progress mail: peer-mail send --fyi.
+
+Repo: /Volumes/NVM/AI_Coding_Projects/zagent. Run the touched package's tests and check their rc. Commit only your own paths.
+
+
+
+
+## Finish (required)
+
+1. Commit your change.
+
+2. Write RESULT.md in this lane directory: first line `Done: <commit> <one line>`, then files and test outcome.
+
+3. Close the bead as your last step:
+
+   /Volumes/NVM/Beads/bin/bd --actor c-1lfiw-compaction close b-1lfiw --reason "<commit hash>: <one line>"
+
+
+
+
+
+
+
+## Collapse requeue
+
+
+
+
+Worktree zagent/c-1lfiw-compaction did not collapse to canonical (wip pending: lane/c-1lfiw-compaction-20261116-1501). Land it on your lane branch (commit, rebase, finish), or write a valid BRANCHED.md in this lane dir (Issue, Why landing now is worse (40+ words), What it waits on, Exit condition, Expires within 7 days, Written). Otherwise it is archived as patches and removed after 24 h.
+
+

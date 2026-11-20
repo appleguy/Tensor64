@@ -1,0 +1,16 @@
+{"meta": {"records": 23, "train": 27, "val": 3, "seq_len": 256, "packed": false, "epochs": 2, "updates": 12, "batch": 4, "labels_train": 275, "lr": 0.0001, "base_sha": "0000000000000000000000000000000000000000000000000000000000000000"}}
+{"epoch": 0, "val_ce": 5.561644554138184}
+{"step": 1, "epoch": 1, "lr": 1.25e-05, "train_ce": 5.487422769719904, "kd_ce": null, "kd_pos": 0, "gnorm": 4.684128761291504, "sec": 0.01, "tok_s": 7610.5}
+{"step": 2, "epoch": 1, "lr": 2.5e-05, "train_ce": 5.5247988019670755, "kd_ce": null, "kd_pos": 0, "gnorm": 4.499209403991699, "sec": 0.01, "tok_s": 8587.1}
+{"step": 3, "epoch": 1, "lr": 3.7500000000000003e-05, "train_ce": 5.5040104563643295, "kd_ce": null, "kd_pos": 0, "gnorm": 4.57204532623291, "sec": 0.01, "tok_s": 8686.0}
+{"step": 4, "epoch": 1, "lr": 5e-05, "train_ce": 5.54711679311899, "kd_ce": null, "kd_pos": 0, "gnorm": 4.478513717651367, "sec": 0.01, "tok_s": 8480.9}
+{"step": 5, "epoch": 1, "lr": 6.25e-05, "train_ce": 5.539229759803185, "kd_ce": null, "kd_pos": 0, "gnorm": 4.5260772705078125, "sec": 0.01, "tok_s": 8185.7}
+{"step": 6, "epoch": 1, "lr": 7.500000000000001e-05, "train_ce": 5.5061485290527346, "kd_ce": null, "kd_pos": 0, "gnorm": 4.347598552703857, "sec": 0.01, "tok_s": 9359.0}
+{"epoch": 1, "val_ce": 5.50313663482666}
+{"step": 7, "epoch": 2, "lr": 8.75e-05, "train_ce": 5.538807404346955, "kd_ce": null, "kd_pos": 0, "gnorm": 4.447291851043701, "sec": 0.01, "tok_s": 8574.7}
+{"step": 8, "epoch": 2, "lr": 0.0001, "train_ce": 5.501422979892829, "kd_ce": null, "kd_pos": 0, "gnorm": 4.2101826667785645, "sec": 0.01, "tok_s": 8316.4}
+{"step": 9, "epoch": 2, "lr": 0.0001, "train_ce": 5.394907042037609, "kd_ce": null, "kd_pos": 0, "gnorm": 4.357997894287109, "sec": 0.01, "tok_s": 9058.8}
+{"step": 10, "epoch": 2, "lr": 0.0001, "train_ce": 5.536748325123506, "kd_ce": null, "kd_pos": 0, "gnorm": 4.390700340270996, "sec": 0.01, "tok_s": 8658.0}
+{"step": 11, "epoch": 2, "lr": 0.0001, "train_ce": 5.328655666775173, "kd_ce": null, "kd_pos": 0, "gnorm": 4.3138933181762695, "sec": 0.01, "tok_s": 8992.6}
+{"step": 12, "epoch": 2, "lr": 5.500000000000001e-05, "train_ce": 5.402737129025343, "kd_ce": null, "kd_pos": 0, "gnorm": 4.02193546295166, "sec": 0.01, "tok_s": 9158.5}
+{"epoch": 2, "val_ce": 5.393149375915527}

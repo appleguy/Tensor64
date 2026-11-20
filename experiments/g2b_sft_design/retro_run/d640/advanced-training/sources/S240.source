@@ -1,0 +1,804 @@
+
+<!DOCTYPE html>
+<html lang="en" class="sub-site-nav alicloud-header alicloud-footer light" traceid="2ff617a317948753553011187e">
+<head>
+  <meta charset="UTF-8">
+  <title>Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency - Alibaba Cloud Community</title>
+  <link rel="shortcut icon" href="https://img.alicdn.com/tfs/TB1ugg7M9zqK1RjSZPxXXc4tVXa-32-32.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="keywords" content="AI,Artificial Intelligence,Open-Source,Qwen,Multimodal AI,AI Agents,Qwen3.8,Mixture-of-Experts,MoE,Qwen3.8-Flash,Qwen3.8-Flash-Next" />
+  <meta name="description" content="In this release we are opening the weights of Qwen3.8-Flash-Next, a multimodal MoE model that also serves as an early preview of the architecture used in Qwen4.">
+  <meta name="csrf-param" content="yunqi_csrf"/>
+  <meta name="csrf-token" content="88205I779O"/>
+  <meta name="data-spm" content="a2c65">
+      <meta name="aplus-rhost-v" content="intl.mmstat.com">
+    <meta name="aplus-rhost-g" content="intl.mmstat.com/alicloud">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+ <link rel="stylesheet" type="text/css" href="//g.alicdn.com/??alicloud-components/alicloud-ui3/0.0.7/acUI.css,alicloud-components/acApp/0.0.3/app.css,alicloud-components/i18n/0.0.29/css/en-us/index.css,alicloud-components/iconfont/0.0.7/product-icon.css">
+  <link rel="stylesheet" type="text/css" href="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/css/detail.css">
+  <link rel="stylesheet" type="text/css" href="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/css/nav.css">
+      <link rel="stylesheet" type="text/css" href="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/fonts/iconfont.css">
+  <link rel="stylesheet"  type="text/css" href="https://g.alicdn.com/ali-mod/b-alicloud-v3-bottom/0.0.19/index.css">
+      <link rel="stylesheet" type="text/css" href="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/fonts/iconfont.css">
+    <meta property="og:url" content="https://www.alibabacloud.com/blog/qwen3-8-flash-next-a-new-architecture-towards-ultimate-cost-efficiency_603501">
+    <meta property="og:site_name" content="Alibaba Cloud Community">
+    <meta property="og:title" content="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+    <meta property="og:description" content="In this release we are opening the weights of Qwen3.8-Flash-Next, a multimodal MoE model that also serves as an early preview of the architecture used in Qwen4.">
+    <meta property="og:image" content="https://yqintl.alicdn.com/6d4b05ef87eeef84faffc7365ffc1b27240ebcf4.png">    <meta property="og:image:type" content="image/png">
+    <meta property="twitter:creator" content="Alibaba Cloud Community">
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+    <meta property="twitter:description" content="In this release we are opening the weights of Qwen3.8-Flash-Next, a multimodal MoE model that also serves as an early preview of the architecture used in Qwen4.">
+    <meta property="twitter:image:src" content="https://yqintl.alicdn.com/6d4b05ef87eeef84faffc7365ffc1b27240ebcf4.png">  <script src="//g.alicdn.com/??alicloud-components/kloud/0.0.31/vendor/requirejs/require.js,alicloud-components/kloud/0.0.1/scripts/vendor/jquery/jquery.min.js,alicloud-components/common/scripts/layout.js,alicloud-components/alicloud-ui3/0.0.7/acUI.js" nonce="0DDF6T4R3I"></script>
+  <script src="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/js/layout.js" nonce="0DDF6T4R3I"></script>
+</head>
+
+<body data-spm="11461447"><script type="text/javascript"
+id="beacon-aplus"
+src="//g.alicdn.com/alilog/mlog/aplus_v2.js"
+exparams="category=&userid=&aplus&yunid=&yunpk=&channel=&cps="
+nonce="0DDF6T4R3I"
+cspx="0DDF6T4R3I"
+async>
+</script>
+
+    <div class="blog-nav">
+    <div class="container">
+      <div class="row">
+        <h1>
+          Community
+        </h1>
+        <main class="blog-nav-center">
+          <a href="https://www.alibabacloud.com/blog/" class="bg">
+             Blog
+          </a>
+          
+          <a href="https://resource.alibabacloud.com/event/index">
+             Events
+          </a>
+          <a href="https://resource.alibabacloud.com/webinar/index.htm">
+             Webinars
+          </a>
+          
+          <a href="https://community.alibabacloud.com/tags/type_blog-tagid_28404/">
+              Tutorials
+          </a>
+          <a href="https://www.alibabacloud.com/forum">
+              Forum
+          </a>
+        </main>
+       
+        <ul class="blog-nav-right">
+          <li class="search"><input type="text" placeholder="Search" id="search">
+          <i class="search-btn k-iconfont icon-sousuo1"></i>
+           <div class="close-box"><img data-original="https://img.alicdn.com/tfs/TB1BIBBsbPpK1RjSZFFXXa5PpXa-24-24.png"
+                                data-toggle="lazy-loading" class="off" /><img data-original="https://img.alicdn.com/tfs/TB1vrJ2shnaK1RjSZFBXXcW7VXa-24-24.png"
+                                data-toggle="lazy-loading" class="on" /></div>         
+                        
+                        </li>
+                       </ul>
+       
+        <div class="blog-nav-right-m">
+          <i class="k-iconfont icon-sousuo1 show-search"></i>
+          <i class="show-more"></i>
+        </div>
+      </div>
+      <div class="blog-nav-main-m">
+        <ol>
+          <li><a href="https://community.alibabacloud.com">Blog</a></li>
+           <li>
+            <a href="https://resource.alibabacloud.com/event/index">
+             Events
+            </a>
+           </li>
+           <li>
+             <a href="https://resource.alibabacloud.com/webinar/index.htm">
+              Webinars
+             </a>
+           </li>
+           <li>
+             <a href="https://www.alibabacloud.com/getting-started/projects">
+               Tutorials
+             </a>
+           </li>
+           <li>
+              <a href="https://www.alibabacloud.com/forum">
+                Forum
+              </a>
+           </li>
+                  </ol>
+        <div class="btn-box">
+                    <a href="https://account.alibabacloud.com/register/register.htm?from_type=yqclub&amp;oauth_callback=https%3A%2F%2Fwww.alibabacloud.com%2Fblog%2Fqwen3-8-flash-next-a-new-architecture-towardsultimate-cost-efficiency_603501%3Fdo%3Dlogin" class="free" style="display: block;">
+             Create Account
+          </a>
+          <a href="https://account.alibabacloud.com/login/login.htm?from_type=yqclub&amp;oauth_callback=https%3A%2F%2Fwww.alibabacloud.com%2Fblog%2Fqwen3-8-flash-next-a-new-architecture-towardsultimate-cost-efficiency_603501%3Fdo%3Dlogin" class="login" style="display: block;">
+             Log In
+          </a>
+                  </div>
+      </div>
+      <div class="container blog-nav-search-m">
+        <div class="blog-nav-search-m-top">
+          <input type="text" placeholder="Search" class="int-search">
+          <button>
+            <i class="k-iconfont icon-sousuo1"></i>
+          </button>
+          <span>
+             ×
+          </span>
+        </div>
+       
+      </div>
+    </div>
+  </div>
+      <div class="wrap container">
+        <div class="wrap-top">
+            <a href="https://community.alibabacloud.com">Community</a>
+            <i class="icon icon-more"></i>
+            <a href="https://www.alibabacloud.com/blog/">Blog</a>
+            <i class="icon icon-more"></i>
+            Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency
+        </div>
+        <div class="wrap-main">
+            <div class="col-md-8">
+                <div class="wrap-main-left">
+                    <h1>
+                                                Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency
+                                            </h1>
+                    <aside>
+                        <main>
+                            <a href="https://community.alibabacloud.com/users/5337701737861729">Alibaba Cloud Community</a>
+                            <span>August 27, 2026</span>
+                            <span>
+                                <img src="https://img.alicdn.com/tfs/TB19L9AbXuWBuNjSspnXXX1NVXa-40-26.png" alt=""> 31,557
+                            </span>
+                            <a href="#comment">
+                                <i class="icon icon-pinglun"></i><b class="comments-num">0</b>
+                            </a>
+                        </main>
+                        <div>
+                                                                                                                                </div>
+                    </aside>
+                    <div class="wrap-main-left-abstract">
+                        In this release we are opening the weights of Qwen3.8-Flash-Next, a multimodal MoE model that also serves as an early preview of the architecture used in Qwen4.
+                    </div>
+                    <div class="wrap-main-left-article markdown-body">
+                        
+<p><img src="https://yqintl.alicdn.com/4e71aced4b288efd56ff6214f435ad7341592722.jpeg" alt="Qwen3_8_flash_banner_en" title="Qwen3_8_flash_banner_en"></p>
+<h2>Introduction</h2>
+<p>In this release we are opening the weights of <strong>Qwen3.8-Flash-Next</strong>, a multimodal MoE model that also serves as an early preview of the architecture used in <strong>Qwen4</strong>. It plays the same role that <a href="https://qwen.ai/blog?id=qwen3-next" target="_blank">Qwen3-Next</a> played for Qwen3.5: the hybrid <strong>Gated DeltaNet + Gated Attention</strong> design introduced at that time has since been used across the Qwen3.5, Qwen3.6, Qwen3.7 and Qwen3.8 series. We are again releasing the architectural changes early, so that the community can examine them before the full Qwen4 model family is built on top of them.</p>
+<p>Qwen3.8-Flash-Next upgrades the model systematically along four aspects — <strong>attention, residual, embedding and optimization</strong> — improving model capability while further optimizing computational efficiency, model capacity and training stability:</p>
+<ul>
+<li>
+<strong>Attention</strong>: A <strong>GDN + QSA hybrid architecture</strong>. Gated DeltaNet (GDN) compresses the history efficiently; <strong>Qwen Sparse Attention (QSA)</strong> uses a compressed lightweight indexer to select the important context at micro-block granularity, substantially reducing the cost of attention on long sequences.</li>
+<li>
+<strong>Residual</strong>: <strong>Gated Residual (GR)</strong> widens the residual stream into 4 branches and controls reads and writes with a dynamic gate, strengthening cross-layer information flow and training stability.</li>
+<li>
+<strong>Embedding</strong>: <strong>N-gram Embedding</strong> looks up a table using the local context to scale model capacity with very little extra computation; the embedding table can be offloaded to host memory and overlapped with model computation through asynchronous prefetching.</li>
+<li>
+<strong>Optimization</strong>: The <strong>Muon optimizer</strong> is used, refined around orthogonalization accuracy, the division of labour between Muon and AdamW, and the splitting of fused parameters, with the scaling law refitted for the new architecture.</li>
+</ul>
+<p>Qwen3.8-Flash-Next features a <strong>125B</strong>-parameter main model, supplemented by an additional <strong>51B</strong> N-gram embeddings, with <strong>6B</strong> parameters activated per token. Compared with Qwen3.7-Plus, Qwen3.8-Flash-Next substantially reduces both training and inference cost — training takes only about 1/9 as much, yet it delivers superior capabilities in coding and office tasks.</p>
+<p>It natively supports <strong>262,144</strong> tokens of context and is extensible to <strong>1,000,000</strong> tokens with YaRN. For more technical details on the architecture, training methodology, and experimental analysis of Qwen3.8-Flash-Next, please refer to the <a href="https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf" target="_blank">technical report</a> in our GitHub repository.</p>
+<p>Qwen3.8-Flash-Next weights are now available on <a href="https://huggingface.co/Qwen/Qwen3.8-Flash-Next" target="_blank">Hugging Face</a> and <a href="https://modelscope.cn/models/Qwen/Qwen3.8-Flash-Next" target="_blank">ModelScope</a>. The production version, with 1M context by default and official built-in tools, is served as <strong>Qwen3.8-Flash</strong> on <a href="https://www.qwencloud.com/models/qwen3.8-flash" target="_blank">QwenCloud</a>, <strong>priced at 0.16 USD per million input tokens and 0.47 USD per million output tokens</strong>.</p>
+<h2>Performance</h2>
+<h3>Language</h3>
+<p><img src="https://yqintl.alicdn.com/8252f28612daaa001b6bf6672e71d91f169034ae.png" alt="table1" title="table1"></p>
+<h3>Vision Language</h3>
+<p><img src="https://yqintl.alicdn.com/67071e273162acb75c3e007fd11bdd6468e90b89.png" alt="table2" title="table2"></p>
+<h2>Model Architecture</h2>
+<p><img src="https://yqintl.alicdn.com/9c3b5adaab609fd602e6ca327febe72cd107634a.png" alt="3" title="3"></p>
+<h3>Attention: GDN + QSA for Efficient Memory and Precise Retrieval</h3>
+<p>Traditional Full Attention provides direct access to all previous tokens, but as the context grows longer, both computation and KV Cache memory-access costs increase substantially.</p>
+<p>Following the architecture design introduced in Qwen3.5, Qwen3.8-Flash-Next adopts a <strong>GDN</strong> <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref1" target="_blank">1</a></sup><strong>+ Attention Hybrid architecture</strong>: three out of every four layers use Gated DeltaNet (GDN) to continuously compress historical information into a fixed-size state, while the remaining layer uses global Attention for precise retrieval of information across the full context.</p>
+<p>For global Attention, we further introduce <strong>Qwen Sparse Attention (QSA)</strong>. Sparse Attention reduces long-sequence computation by attending only to important context. However, existing approaches such as DSA <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref2" target="_blank">2</a></sup> still rely on a token-level indexer to identify important positions; as the context grows, the indexer itself becomes a non-negligible source of computation.</p>
+<p>QSA further compresses this process: a lightweight indexer first aggregates the sequence into <strong>micro-blocks</strong>, estimates context importance at the block level, and then selects the most relevant regions for Attention. This reduces not only the cost of Attention itself, but also the indexing overhead required to identify important context. Compared with approaches that share indices across layers <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref3" target="_blank">3</a></sup>, QSA performs sequence compression independently within each layer, reducing its dependence on cross-layer Attention similarity and making it particularly well suited to Hybrid architectures where GDN and Attention layers are interleaved.</p>
+<p><img src="https://yqintl.alicdn.com/5943b1730871f26047ea4cc93bfcdd4a8349625f.png" alt="4" title="4"></p>
+<p>Put simply: <strong>GDN efficiently “remembers,” while QSA precisely “retrieves.”</strong></p>
+<p>At <strong>1M tokens</strong>, QSA’s Attention Kernel achieves up to <strong>7.6×</strong> and <strong>4.9×</strong> speedups in Prefill and Decode, respectively. In an experimental setup representative of online serving scenarios with high cache reuse (a <strong>90% Prefix Cache hit rate</strong>), Qwen3.8-Flash-Next achieves <strong>8.6×</strong> the Prefill throughput of Qwen3.7-Plus at a <strong>1M-token context length</strong>.</p>
+<p><img src="https://yqintl.alicdn.com/ac7a3a3912f9c905f2b9b00e26911f0c3f4e7e98.png" alt="5" title="5"></p>
+<h3>Gated Residual: More Paths for Information Flow</h3>
+<p>In a traditional Transformer, all layers continuously read from and write to the same Residual Stream. As the network becomes deeper, early features are repeatedly mixed with later information, making important signals more likely to be gradually diluted.</p>
+<p><strong>Gated Residual (GR)</strong> can be viewed as a combination of two ideas: it follows <strong>Hyper-Connection</strong> <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref4" target="_blank">4</a></sup> in widening the residual stream into multiple branches, while incorporating the element-wise dynamic gating of <strong>GatedNorm</strong> <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref5" target="_blank">5</a></sup> into the residual read. The original single residual stream is expanded into four parallel branches, allowing the model to dynamically determine how much information to read from each branch and how much to write back to each branch based on the current content.</p>
+<p>This can be conceptualized as expanding a single information channel into multiple parallel pathways: some branches handle local information flow, while others preserve early information directly deep into the network layers. Empirical analysis also reveals that one of these branches naturally emerges as a long-range pathway connecting the first Attention layer to most of the middle and subsequent layers.</p>
+<p>GR also further simplifies Hyper-Connection. Once the read and write operations are expressive enough, additional branch mixing yields no significant benefits and can thus be directly removed, thereby reducing memory access overhead and sources of instability. The Gate also effectively suppresses <strong>activation outliers</strong> and improves training stability. In addition, the Residual State supports <strong>FP8</strong> storage, further reducing memory-access overhead.</p>
+<h3>N-gram Embedding: Expanding Model Capacity at Low Cost</h3>
+<p>Inspired by Per-Layer Embedding in Gemma 3n and works such as DeepSeek Engram <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref6" target="_blank">6</a></sup>, we further introduce <strong>N-gram Embedding</strong> to scale model capacity beyond the parameters of the Transformer backbone.</p>
+<p>A standard Embedding performs a lookup based on a single token. N-gram Embedding instead performs lookups using the local context formed by the current token and several preceding tokens, providing additional representations for common phrases and local patterns.</p>
+<p>Its key advantage is that it <strong>can add a large number of parameters with almost no additional computation per token</strong>.</p>
+<p>Qwen3.8-Flash-Next introduces an additional <strong>51B N-gram Embedding parameters</strong>. Because lookup locations can be determined in advance, these parameters can be stored in Host Memory and asynchronously prefetched in parallel with model computation, without permanently occupying GPU memory.</p>
+<p>The final model uses only a single N-gram Embedding layer near the beginning of the network, effectively adding a large-scale <strong>“local-pattern memory”</strong> at relatively low additional cost.</p>
+<h3>Optimization: Co-designing Architecture and Optimization</h3>
+<p>Qwen3.8-Flash-Next is trained with the <strong>Muon Optimizer</strong> <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref7" target="_blank">7</a></sup>, with further improvements around three key aspects of applying Muon to large-scale model training: <strong>orthogonalization accuracy, parameter assignment between Muon and AdamW, and splitting fused parameter matrices</strong>.</p>
+<p>For parameters that genuinely act as two-dimensional linear maps, such as the main weights in Attention, GDN, and MoE Experts, we use Muon. Embeddings, the MoE Router, and the low-rank parameters in GR continue to use AdamW. For QKV, SwiGLU, and GDN projections that are fused in the implementation, we first split them according to the independent linear transformations they represent, and then perform orthogonalization separately.</p>
+<p>For the new architecture and Optimizer, we refit the Scaling Law. The results show that the model can stably use <strong>larger Learning Rates and Batch Sizes</strong>, further improving convergence efficiency and large-scale parallel training throughput.</p>
+<p>We also find that <strong>Batch Size Warmup</strong>, a common practice in large-scale model training, is no longer necessary: gradually increasing from a small Batch to the target Batch does not improve the final result, but instead requires <strong>18.8% more optimizer steps</strong>. In the final training Recipe, we therefore start directly with the target Batch Size.</p>
+<h3>Other Architecture Optimizations</h3>
+<p>The remaining components follow the design established in Qwen3-Next and refined through the Qwen3.5–Qwen3.8 series.</p>
+<ul>
+<li>
+<strong>Ultra-sparse MoE</strong>: With global load balancing <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref8" target="_blank">8</a></sup>, increasing total expert parameters while keeping the number of activated experts fixed steadily reduces training loss. Qwen3.8-Flash-Next therefore uses a large expert pool with a small number of routed experts per token, together with one shared expert.</li>
+<li>
+<strong>Multi-Token Prediction</strong>: The MTP module is trained with multiple steps, maintaining consistency between training and inference and thereby improving the acceptance rate of speculative decoding in real scenarios, while also enhancing the performance of the backbone. Its full-attention layers are replaced with QSA as well.</li>
+<li>
+<strong>Training stability</strong>: Zero-centered RMSNorm with weight decay applied to norm weights, the attention output gating mechanism <sup><a href="https://qwen.ai/blog?id=qwen3.8-flash-next#ref9" target="_blank">9</a></sup>, and normalized MoE router initialization are retained. These designs make small-scale ablations more reliable and help large-scale training run smoothly.</li>
+</ul>
+<h2>Base Model Performance</h2>
+<p>We compare Qwen3.8-Flash-Next-Base with the base models of Qwen3.8-27B and Qwen3.7-Plus.</p>
+<p><img src="https://yqintl.alicdn.com/d6d2d4a2d598e95aaf2166503148424522167624.png" alt="table3" title="table3"></p>
+<p>With 6B activated parameters, Qwen3.8-Flash-Next-Base achieves the best result on 8 of the 14 benchmarks, including MMLU-Pro, SuperGPQA, BBH, GSM8K, EvalPlus, SWEBench-Pretrain, MGSM and MMMLU, and remains close to Qwen3.7-Plus-Base on MMLU, MMLU-Redux, GPQA, MATH and MultiPL-E. The 51B N-gram embedding parameters are deterministically addressed and do not enter the per-token matrix-multiplication budget.</p>
+<h2>Develop with Qwen3.8-Flash-Next</h2>
+<p>Qwen3.8-Flash-Next is available as an open-weight model on <a href="https://huggingface.co/collections/Qwen/qwen38-flash-next" target="_blank">HuggingFace</a> and <a href="https://www.modelscope.cn/collections/Qwen/Qwen38-Flash-Next" target="_blank">ModelScope</a>, with official managed APIs on <a href="https://www.qwencloud.com/models/qwen3.8-flash" target="_blank">QwenCloud</a>. Designed to balance capability, latency, and cost, it is well suited for high-volume applications, tool-driven workflows, and coding &amp; coworking assistants. In the following, you can explore how to call the QwenCloud API and integrate Qwen3.8-Flash-Next into agentic systems and coding assistants.</p>
+<h3>API Usage</h3>
+<p>Qwen3.8-Flash-Next is available via API:</p>
+<h4>QwenCloud</h4>
+<p>On <a href="https://www.qwencloud.com/" target="_blank">QwenCloud</a>, the model is served under the name <a href="https://www.qwencloud.com/models/qwen3.8-flash" target="_blank">qwen3.8-flash</a>. QwenCloud supports industry-standard protocols, including OpenAI-compatible Chat Completions and Responses APIs, alongside an Anthropic-compatible interface.</p>
+<pre><code class="plain">"""
+Environment variables:
+  DASHSCOPE_API_KEY: Your API Key from https://home.qwencloud.com/
+  DASHSCOPE_BASE_URL: (optional) Base URL for compatible-mode API.
+    - Beijing: https://dashscope.aliyuncs.com/compatible-mode/v1
+    - Singapore: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+    - US (Virginia): https://dashscope-us.aliyuncs.com/compatible-mode/v1
+"""
+from openai import OpenAI
+import os
+
+api_key = os.environ.get("DASHSCOPE_API_KEY")
+if not api_key:
+    raise ValueError(
+        "DASHSCOPE_API_KEY is required. "
+        "Set it via: export DASHSCOPE_API_KEY='your-api-key'"
+    )
+
+client = OpenAI(
+    api_key=api_key,
+    base_url=os.environ.get(
+        "DASHSCOPE_BASE_URL",
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    ),
+)
+
+messages = [{"role": "user", "content": "Write a Python function to merge two sorted linked lists."}]
+
+completion = client.chat.completions.create(
+    model="qwen3.8-flash",
+    messages=messages,
+    extra_body={
+        "enable_thinking": True,
+        # "preserve_thinking": True,
+    },
+    reasoning_effort="xhigh",  # supported levels are xhigh, medium, and low
+    stream=True,
+)
+
+reasoning_content = ""
+answer_content = ""
+is_answering = False
+print("\n" + "=" * 20 + "Reasoning" + "=" * 20 + "\n")
+
+for chunk in completion:
+    if not chunk.choices:
+        print("\nUsage:")
+        print(chunk.usage)
+        continue
+
+    delta = chunk.choices[0].delta
+
+    if hasattr(delta, "reasoning_content") and delta.reasoning_content is not None:
+        if not is_answering:
+            print(delta.reasoning_content, end="", flush=True)
+        reasoning_content += delta.reasoning_content
+
+    if hasattr(delta, "content") and delta.content:
+        if not is_answering:
+            print("\n" + "=" * 20 + "Answer" + "=" * 20 + "\n")
+            is_answering = True
+        print(delta.content, end="", flush=True)
+        answer_content += delta.content
+</code></pre>
+<h3>Agent Frameworks &amp; Coding Assistants</h3>
+<p>Qwen3.8-Flash-Next integrates seamlessly with popular agent frameworks and coding assistants:</p>
+<h4>QwenWork (Coming Soon)</h4>
+<p><a href="https://qwenwork.ai/" target="_blank">QwenWork</a> is Alibaba’s flagship AI productivity platform, designed to help individuals and enterprises automate daily tasks and accelerate operational efficiency.</p>
+<p>We are excited to share that QwenWork has integrated <strong>Qwen3.8-Flash-Next</strong> to power its newly launched “Standard” mode, leveraging the model’s cutting-edge capabilities to deliver a seamless, cost-effective experience that sets a new standard for AI agents in the workplace.</p>
+<p><img src="https://yqintl.alicdn.com/19d39261729fd72a008114ae4dbb01438d77884a.png" alt="7" title="7"></p>
+<p>Learn more in the <a href="https://docs.qwenwork.ai/product-introduction" target="_blank">official documentation</a>!</p>
+<h4>Claude Code</h4>
+<p>Qwen APIs support the Anthropic API protocol, enabling direct use with <strong>Claude Code</strong>:</p>
+<pre><code class="plain">npm install -g @anthropic-ai/claude-code
+
+export ANTHROPIC_MODEL="qwen3.8-flash"
+export ANTHROPIC_SMALL_FAST_MODEL="qwen3.8-flash"
+export ANTHROPIC_BASE_URL=https://dashscope-intl.aliyuncs.com/apps/anthropic
+export ANTHROPIC_AUTH_TOKEN=&lt;your_api_key&gt;
+
+claude</code></pre>
+<h4>Codex</h4>
+<p>Qwen APIs support the OpenAI Responses protocol, enabling use with <strong>Codex</strong>:</p>
+<p>In <code>~/.codex/model-catalog.local.json</code></p>
+<pre><code class="plain">{
+  "models": [
+    {
+      "slug": "qwen3.8-flash",
+      "display_name": "qwen3.8-flash",
+      "description": "QwenCloud: Qwen3.8-Flash",
+      "default_reasoning_level": "xhigh",
+      "supported_reasoning_levels": [
+        {
+          "effort": "low",
+          "description": "Fast responses with lighter reasoning"
+        },
+        {
+          "effort": "medium",
+          "description": "Greater reasoning depth for complex problems"
+        },
+        {
+          "effort": "xhigh",
+          "description": "Extra high reasoning depth for complex problems"
+        }
+      ],
+      "context_window": 1000000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "supports_image_detail_original": true,
+      "input_modalities": ["text", "image"],
+      "shell_type": "default",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 1,
+      "base_instructions": "",
+      "support_verbosity": false,
+      "supports_reasoning_summaries": false,
+      "experimental_supported_tools": [],
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      }
+    }
+  ]
+}</code></pre>
+<p>In <code>~/.codex/config.toml</code></p>
+<pre><code class="plain">model_catalog_json = "~/.codex/model-catalog.local.json"
+
+model_provider = "QwenCloud"
+model = "qwen3.8-flash"
+
+[model_providers.QwenCloud]
+name = "QwenCloud"
+base_url = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"</code></pre>
+<pre><code class="plain">npm install -g @openai/codex
+
+export OPENAI_API_KEY=&lt;your_api_key&gt;
+
+codex</code></pre>
+<h4>Qoder CLI</h4>
+<p><a href="https://qoder.com/" target="_blank">Qoder</a> co-evolves with Qwen for agentic coding:</p>
+<pre><code class="plain">curl -fsSL https://qoder.com/install | bash
+
+qoder</code></pre>
+<h4>Qwen Code</h4>
+<p><a href="https://qwen.ai/qwencode" target="_blank">Qwen Code</a> is deeply optimized for the Qwen series:</p>
+<pre><code class="plain">npm install -g @qwen-code/qwen-code@latest
+
+qwen</code></pre>
+<h4>OpenClaw</h4>
+<p>Connect to <a href="https://openclaw.ai/" target="_blank">OpenClaw</a> via <a href="https://docs.qwencloud.com/developer-guides/clients-and-developer-tools/openclaw" target="_blank">QwenCloud</a>:</p>
+<pre><code class="plain">curl -fsSL https://openclaw.ai/install.sh | bash
+
+export DASHSCOPE_API_KEY=&lt;your_api_key&gt;
+
+openclaw dashboard</code></pre>
+<p>Configure <code>~/.openclaw/openclaw.json</code>:</p>
+<pre><code class="plain">{
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "qwencloud": {
+        "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "apiKey": "DASHSCOPE_API_KEY",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "qwen3.8-flash",
+            "name": "qwen3.8-flash",
+            "reasoning": true,
+            "input": ["text", "image"],
+            "contextWindow": 1000000,
+            "maxTokens": 65536
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "qwencloud/qwen3.8-flash"
+      }
+    }
+  }
+}
+</code></pre>
+<h2>Summary</h2>
+<p>Qwen3.8-Flash-Next extends the hybrid architecture introduced in Qwen3-Next along four directions: attention, residual, embedding and optimization. QSA compresses the sequence into micro-blocks within each layer, reducing both the attention cost and the indexing cost at long context while keeping precise retrieval. Gated Residual widens the residual stream into several parallel branches and controls reads and writes with an elementwise, data-dependent gate, improving cross-layer information flow and training stability at negligible arithmetic cost; the residual state can additionally be kept in FP8, which further reduces memory traffic. N-gram embedding scales capacity through deterministically addressed lookup memory, which can be scaled with negligible per-token computation and offloaded to host memory. On the optimization side, Muon is used as the main optimizer, with orthogonalization accuracy, parameter assignment and fused-matrix splitting as the decisive implementation choices, and the scaling law refitted for the new architecture.</p>
+<p>We release these weights early so that the architecture can be evaluated independently by the community, as we did with Qwen3-Next, and we will continue to refine it towards Qwen4.</p>
+<h2>Citation</h2>
+<pre><code class="plain">@techreport{qwen2026design,
+    title       = {On the Design of {Qwen3.8-Next} Architecture: Evaluation, Efficiency, and Training Stability},
+    author      = {{Qwen Team}},
+    institution = {Alibaba Group},
+    month       = {August},
+    year        = {2026}
+}
+
+@misc{qwen3.8flashnext,
+    title  = {{Qwen3.8-Flash-Next}: A New Architecture, Towards Ultimate Cost-Efficiency},
+    author = {{Qwen Team}},
+    month  = {August},
+    year   = {2026},
+    url    = {https://qwen.ai/blog?id=qwen3.8-flash-next}
+}</code></pre>
+<h1>References</h1>
+<p>[1] Gated Delta Networks: Improving Mamba2 with Delta Rule</p>
+<p>[2] DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models</p>
+<p>[3] IndexCache: Accelerating Sparse Attention via Cross-Layer Index Reuse</p>
+<p>[4] Hyper-Connections</p>
+<p>[5] A Unified View of Attention and Residual Sinks: Outlier-Driven Rescaling is Essential for Transformer Training</p>
+<p>[6] Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models</p>
+<p>[7] Muon: An Optimizer for Hidden Layers in Neural Networks</p>
+<p>[8] Demons in the Detail: On Implementing Load Balancing Loss for Training Specialized Mixture-of-Expert Models</p>
+<p>[9] Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free</p>
+
+                    </div>
+                                        <div class="wrap-main-left-bar">
+                                                <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_3219/">AI</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_16441/">Artificial Intelligence</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_29842/">Open-Source</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_36919/">Qwen</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_38166/">Multimodal AI</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_38621/">AI Agents</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_40397/">Qwen3.8</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_40500/">Mixture-of-Experts</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_40501/">MoE</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_40502/">Qwen3.8-Flash</a></span>
+                                            <span><a href="https://community.alibabacloud.com/tags/type_blog-tagid_40503/">Qwen3.8-Flash-Next</a></span>
+                                        </div>
+                                        <div class="wrap-main-left-action">
+                        <main>
+                            <a href="#comment">
+                                <i class="icon icon-pinglun"></i>
+                                0
+                            </a>
+                            <span class="action-zan" data-islogin="false" data-id="603501" data-already="false" rel="nofollow">
+                                <i class="icon icon-zan"></i>
+                                <b>1</b>
+                            </span>
+                            <span class="action-love" data-islogin="false" data-id="603501" data-already="false" rel="nofollow">
+                                <i class="icon icon-love"></i>
+                                <b>0</b>
+                            </span>
+                        </main>
+                        <div>
+                            <b>Share on</b>
+                            <a href="javascript:;" class="sharer" data-sharer="linkedin" data-url="" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                                <i class="icon icon-linkedin1"></i>
+                            </a>
+                            <a href="javascript:;" class="sharer" data-sharer="facebook" data-url="" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                                <i class="icon icon-lianshu1"></i>
+                            </a>
+                            <a href="javascript:;" class="sharer" data-sharer="twitter" data-url="" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                                <i class="icon icon-twitter1"></i>
+                            </a>
+                                                                                                                </div>
+                    </div>
+                    <div class="wrap-main-left-read">
+                                                <main>
+                            <h2>
+                                Read previous post:
+                            </h2>
+                            <p>
+                                <a href="/blog/alibaba-launches-qwenwork-international-edition-extending-its-all-in-one-workplace-ai-agent-to-global-markets_603500">
+                                    Alibaba Launches QwenWork International Edition, Extending Its All-in-One Workplace AI Agent to Global Markets
+                                </a>
+                            </p>
+                        </main>
+                                                                        <main>
+                            <h2>
+                                Read next post:
+                            </h2>
+                            <p>
+                                <a href="/blog/alibaba-releases-qwen3-8-flash-with-innovative-model-architecture-delivering-optimal-price-performance_603503">
+                                    Alibaba Releases Qwen3.8-Flash with Innovative Model Architecture Delivering Optimal Price-Performance
+                                </a>
+                            </p>
+                        </main>
+                                            </div>
+                    <div class="wrap-main-right-user wrap-main-right-user-mobile">
+                        <dl>
+                            <dt>
+                                <a href="https://community.alibabacloud.com/users/5337701737861729">
+                                <img src="https://yqintl.alicdn.com/img_531e6033ec1a08e66c0efa74584b93d4.jpg?x-oss-process=image/resize,m_fixed,h_64,w_64" alt="">
+                                </a>
+                            </dt>
+                            <dd>
+                                <h1>
+                                <a href="https://community.alibabacloud.com/users/5337701737861729">
+                                    Alibaba Cloud Community
+                                </a>
+                                </h1>
+                                <p>
+                                    1,599 posts | 526 followers
+                                </p>
+                                                                                                        <a href="#" class="follow-btn" data-islogin="false" data-uid="5337701737861729" data-isfollowed="false" id="follow-btn" rel="nofollow">Follow</a>
+                                                                                                </dd>
+                        </dl>
+                    </div>
+                                        <h3>
+                        You may also like
+                    </h3>
+                    <ul class="wrap-main-left-list">
+                                                <li>
+                            <span></span>
+                            <a href="/blog/qwen3-next-towards-ultimate-training-%26-inference-efficiency_602580">
+                                Qwen3-Next: Towards Ultimate Training &amp; Inference Efficiency
+                            </a>
+                            <p>
+                                Alibaba Cloud Community - October 14, 2025
+                            </p>
+                        </li>
+                                                <li>
+                            <span></span>
+                            <a href="/blog/polardb-series-2-improving-cost-efficiency_594648">
+                                PolarDB Series (2): Improving Cost-Efficiency
+                            </a>
+                            <p>
+                                ApsaraDB - April 1, 2019
+                            </p>
+                        </li>
+                                                <li>
+                            <span></span>
+                            <a href="/blog/alibaba-groups-eight-year-journey-towards-containerization_594229">
+                                Alibaba Group&#039;s Eight-Year Journey towards Containerization
+                            </a>
+                            <p>
+                                Alibaba System Software - November 29, 2018
+                            </p>
+                        </li>
+                                                <li>
+                            <span></span>
+                            <a href="/blog/moving-towards-multi-cloud_597210">
+                                Moving Towards Multi Cloud
+                            </a>
+                            <p>
+                                Alibaba Clouder - January 25, 2021
+                            </p>
+                        </li>
+                                                <li>
+                            <span></span>
+                            <a href="/blog/what-is-kibana-your-ultimate-guide-to-data-visualization-with-alibaba-cloud-elasticsearch_601059">
+                                What is Kibana? Your Ultimate Guide to Data Visualization with Alibaba Cloud Elasticsearch
+                            </a>
+                            <p>
+                                Data Geek - April 19, 2024
+                            </p>
+                        </li>
+                                                <li>
+                            <span></span>
+                            <a href="/blog/what-is-sla-and-why-is-it-important-for-your-business_595700">
+                                What Is SLA and Why Is It Important for Your Business?
+                            </a>
+                            <p>
+                                Alibaba Clouder - December 31, 2019
+                            </p>
+                        </li>
+                                            </ul>
+                                                            <h3 id="comment">
+                        Comments
+                    </h3>
+                                                            <div class="wrap-main-left-comments">
+                        
+<span class="hidden" id="pageCount" data-pageCount="0"></span>
+
+                    </div>
+                    <div class="page parent-page"></div>
+                    <div class="write-comments">
+                        <textarea name="" id="" cols="30" rows="10" placeholder="Write your comment..."></textarea>
+                        <div class="write-comments-btn">
+                            <button class="btn btn-primary add-parent-comment">Post</button>
+                        </div>
+                    </div>
+                                    </div>
+                <div class="wrap-main-iconBox">
+                    <a href="javascript:;" class="bg sharer" data-sharer="linkedin" data-url="https://www.alibabacloud.com/blog/qwen3-8-flash-next-a-new-architecture-towards-ultimate-cost-efficiency_603501" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                        <i class="icon icon-linkedin1"></i>
+                    </a>
+                    <a href="javascript:;" class="sharer" data-sharer="facebook" data-url="https://www.alibabacloud.com/blog/qwen3-8-flash-next-a-new-architecture-towards-ultimate-cost-efficiency_603501" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                        <i class="icon icon-lianshu1"></i>
+                    </a>
+                    <a href="javascript:;" class="sharer" data-sharer="twitter" data-url="https://www.alibabacloud.com/blog/qwen3-8-flash-next-a-new-architecture-towards-ultimate-cost-efficiency_603501" title="Qwen3.8-Flash-Next: A New Architecture, Towards Ultimate Cost-Efficiency">
+                        <i class="icon icon-twitter1"></i>
+                    </a>
+                                                                                </div>
+            </div>
+            <div class="wrap-main-right col-md-4">
+                <div class="wrap-main-right-user wrap-main-right-user-pc">
+                    <dl>
+                        <dt>
+                            <a href="https://community.alibabacloud.com/users/5337701737861729">
+                            <img src="https://yqintl.alicdn.com/img_531e6033ec1a08e66c0efa74584b93d4.jpg?x-oss-process=image/resize,m_fixed,h_64,w_64" alt="">
+                            </a>
+                        </dt>
+                        <dd>
+                            <h1>
+                            <a href="https://community.alibabacloud.com/users/5337701737861729">
+                                Alibaba Cloud Community
+                            </a>
+                            </h1>
+                            <p>
+                            1,599 posts | <span class="followers-num">526</span> followers
+                            </p>
+                                                                                            <a href="#" class="follow-btn" data-islogin="false" data-uid="5337701737861729" data-isfollowed="false" id="follow-btn" rel="nofollow">Follow</a>
+                                                                                    </dd>
+                    </dl>
+                </div>
+                                <div class="wrap-main-right-box">
+                    <h1>
+                         Related Products
+                    </h1>
+                    <ul>
+                                            <li>
+                            <h2>
+                                                                <a href="https://community.alibabacloud.com/go/1/480">
+                                                                    <img src="https://yqintl.alicdn.com/img_a95770120563cac54f3f5e247336d6c1.png" alt="">
+                                    Token Plan
+                                </a>
+                            </h2>
+                            <p>
+                            Build more, spend less. One plan, every modality.
+                            </p>
+                                                        <a href="https://community.alibabacloud.com/go/1/480" class="btn btn-default">
+                                                             Learn More
+                            </a>
+                        </li>
+                                            <li>
+                            <h2>
+                                                                <a href="https://community.alibabacloud.com/go/1/481">
+                                                                    <img src="https://yqintl.alicdn.com/img_71348a18aa704f1cd922b2bcc591bffe.png" alt="">
+                                    QwenWork
+                                </a>
+                            </h2>
+                            <p>
+                            QwenWork is dedicated to helping employees strengthen their professional competitiveness in the AI era and to enabling enterprises to improve organizational effectiveness.
+                            </p>
+                                                        <a href="https://community.alibabacloud.com/go/1/481" class="btn btn-default">
+                                                             Learn More
+                            </a>
+                        </li>
+                                            <li>
+                            <h2>
+                                                                <a href="https://community.alibabacloud.com/go/1/473">
+                                                                    <img src="https://yqintl.alicdn.com/img_a95770120563cac54f3f5e247336d6c1.png" alt="">
+                                    Alibaba Cloud Model Studio
+                                </a>
+                            </h2>
+                            <p>
+                            A one-stop generative AI platform to build intelligent applications that understand your business, based on Qwen model series such as Qwen-Max and other popular models
+                            </p>
+                                                        <a href="https://community.alibabacloud.com/go/1/473" class="btn btn-default">
+                                                             Learn More
+                            </a>
+                        </li>
+                                            <li>
+                            <h2>
+                                                                <a href="https://community.alibabacloud.com/go/1/472">
+                                                                    <img src="https://yqintl.alicdn.com/img_b4763d462404ba4c308a7ae0f5137a01.jpg" alt="">
+                                    Qwen
+                                </a>
+                            </h2>
+                            <p>
+                            Full-range, open-source, multimodal, and multi-functional
+                            </p>
+                                                        <a href="https://community.alibabacloud.com/go/1/472" class="btn btn-default">
+                                                             Learn More
+                            </a>
+                        </li>
+                                        </ul>
+                </div>
+                                                <div class="wrap-main-right-list">
+                    <div>
+                        <p>
+                            <b>
+                                 More Posts
+                            </b>
+                            <span>
+                                by Alibaba Cloud Community
+                            </span>
+                        </p>
+                        <main>
+                            <span>
+                                 <a href="https://community.alibabacloud.com/users/5337701737861729/article">See All</a>
+                            </span>
+                            <i class="icon icon-more"></i>
+                        </main>
+                    </div>
+                    <ul>
+                                                <li>
+                            <a href="/blog/high-risk-php-and-node-js-vulnerabilities-a-scan-costs-pennies--a-miss-could-cost-a-fortune-_603784">High-Risk PHP and Node.js Vulnerabilities: A Scan Costs Pennies. A Miss Could Cost a Fortune.</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/alibaba-unveils-qwen4-max-new-ai-teammate-for-work-creativity-and-discovery_603783">Alibaba Unveils Qwen4-Max: New AI Teammate for Work, Creativity, and Discovery</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/alibaba-brings-cloud-and-ai-to-the-first-youth-olympic-games-in-africa_603742">Alibaba Brings Cloud and AI to the First Youth Olympic Games in Africa</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/introducing-qoder-lite-start-creating-with-qoder-for-%2410-a-month_603718">Introducing Qoder Lite: Start creating with Qoder for $10 a month</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/qoder-fast-keeping-pace-with-your-thoughts_603717">Qoder Fast: Keeping Pace with Your Thoughts</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/qoder-cloud-agents-an-evaluation-loop-for-reliable-continuous-agent-improvement_603715">Qoder Cloud Agents: An Evaluation Loop for Reliable, Continuous Agent Improvement</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/making-fast-mode-faster_603714">Making Fast Mode Faster</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/your-databases-biggest-user-is-now-an-agent-%E2%80%94-and-that-changes-security_603709">Your Database&#039;s Biggest User Is Now an Agent — and That Changes Security</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/alibaba-cloud-launches-first-public-cloud-region-in-the-netherlands_603704">Alibaba Cloud Launches First Public Cloud Region in the Netherlands</a>
+                        </li>
+                                                <li>
+                            <a href="/blog/we-handed-qwenwork-20-real-tasks-see-how-it-solved-every-one_603696">We Handed QwenWork 20 Real Tasks: See How It Solved Every One</a>
+                        </li>
+                                            </ul>
+                </div>
+                            </div>
+
+        </div>
+
+    </div>
+
+      <script type="text/javascript"  nonce="0DDF6T4R3I">
+    window.localconfigs = {
+        'aid': 603501
+    };
+  </script>
+
+  <script type="text/javascript"  nonce="0DDF6T4R3I">
+  window.configs = {
+      "csrf-param": "yunqi_csrf",
+      "csrf-token": "88205I779O",
+      "islogin": false,
+      "registerurl": "https://account.alibabacloud.com/register/register.htm?from_type=yqclub&oauth_callback=https%3A%2F%2Fwww.alibabacloud.com%2Fblog%2Fqwen3-8-flash-next-a-new-architecture-towardsultimate-cost-efficiency_603501%3Fdo%3Dlogin",
+      "loginurl": "https://account.alibabacloud.com/login/login.htm?from_type=yqclub&oauth_callback=https%3A%2F%2Fwww.alibabacloud.com%2Fblog%2Fqwen3-8-flash-next-a-new-architecture-towardsultimate-cost-efficiency_603501%3Fdo%3Dlogin",
+      "isNeedNickname": false,
+      "baseurl": "/blog"
+  };
+  </script>
+
+  <script src="//cloud-assets.alicdn.com/alicdn/dawn/user-tracker/latest/js/index.js" crossorigin nonce="0DDF6T4R3I"></script>
+
+  <script src="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/js/detail.js" nonce="0DDF6T4R3I"></script>
+  <script src="//g.alicdn.com/aliyun-international/blog-assert/0.0.23/js/nav.js" nonce="0DDF6T4R3I"></script>
+  <script type="text/javascript"  nonce="0DDF6T4R3I">
+    (function (i, s, o, g, r, a, m) {
+      i['GoogleAnalyticsObject'] = r;
+      i[r] = i[r] || function () {
+        (i[r].q = i[r].q || []).push(arguments)
+      }, i[r].l = 1 * new Date();
+      a = s.createElement(o),
+        m = s.getElementsByTagName(o)[0];
+      a.async = 1;
+      a.src = g;
+      m.parentNode.insertBefore(a, m)
+    })(window, document, 'script', 'https://www.google-analytics.com/analytics.js', 'ga');
+
+    ga('create', 'UA-86123020-1', 'auto');
+    ga('send', 'pageview');
+  </script>
+</body>
+</html>

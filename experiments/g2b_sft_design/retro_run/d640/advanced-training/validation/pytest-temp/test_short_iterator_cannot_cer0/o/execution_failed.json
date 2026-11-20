@@ -1,0 +1,39 @@
+{
+ "attempted_not_completed": 0,
+ "attempted_updates": 2,
+ "completed_updates": 2,
+ "epochs": {
+  "1": {
+   "batches": 1,
+   "dropped_rows": 23,
+   "rows_yielded": 4
+  },
+  "2": {
+   "batches": 1,
+   "dropped_rows": 23,
+   "rows_yielded": 4
+  }
+ },
+ "exception": "RuntimeError",
+ "extra": {
+  "labels": 28,
+  "rows": 3,
+  "tokens": 67
+ },
+ "main": {
+  "labels": 55,
+  "rows": 5,
+  "tokens": 124
+ },
+ "multiplicity_digest": "f051525cdeacb11d6c75ad7a66bda4c19c624cd8d708b0d7577b01efac361006",
+ "multiplicity_hist": {
+  "1": 4,
+  "2": 2
+ },
+ "order_chain": "9bdca0240c5feb871f5d2972fc26c817e73faf70820a0c3462fd470c0c5e8c3b",
+ "run_id": "75c3743f9d4446fba88ad496f481b09d",
+ "schema": "sft_execution_failed_v1",
+ "start_sha256": "b24b19a7598826f2a01b5b1e35fb577ff0d9c9f75860ad53de8280002a7aa57e",
+ "success": false,
+ "unique_record_ids_trained": 6
+}

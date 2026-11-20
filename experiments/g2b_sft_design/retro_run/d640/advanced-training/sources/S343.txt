@@ -1,0 +1,944 @@
+                                        Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial
+                                                                        in LLMs
+
+
+                                                 Wuyang Zhou 1 Yuxuan Gu 1 Giorgos Iacovides 1 Yuning Qiu 2 Qibin Zhao 2 Danilo Mandic 1
+
+
+                                                                Abstract                                     contexts, i.e., short sequences of n adjacent tokens (Chen &
+                                                                                                             Goodman, 1999; Cheng et al., 2026; Basharin et al., 2024;
+                                             Modern language models represent text using                     Goodman, 2001; Huang et al., 2025; Manning & Schutze,
+                                             discrete token-level embeddings, which forces
+
+
+
+
+arXiv:2606.08347v1 [cs.CL] 6 Jun 2026
+                                                                                                             1999).
+                                             recurring multi-token patterns to be learned im-
+                                             plicitly across Transformer layers. Both Over-                  To utilize n-gram contexts, Over-tokenized Transformer
+                                             tokenized Transformers and Engram attempt to                    (Huang et al., 2025; Liu et al., 2026) expands the embed-
+                                             address this limitation by explicitly incorporat-               ding vocabulary with higher-order n-gram tokens, while
+                                             ing multi-token (n-gram) memories. However,                     DeepSeek’s Engram (Cheng et al., 2026) injects n-gram
+                                             they rely on separate hash tables for each n-gram               information through external memory layers, outperforming
+                                             order, which introduces hash collisions and pre-                the Over-tokenized Transformer. These works have demon-
+                                             vents nested n-grams from sharing the underly-                  strated that scaling explicit n-gram memories can be more
+                                             ing latent structures. To address these issues, we              effective than scaling the number of experts in the Mixture-
+                                             propose Tensorized Engram (TN-gram), a com-                     of-Experts (MoE) layers (Shazeer et al., 2017; Zhou et al.,
+                                             pact memory module that represents tensorized                   2022), and can improve the language modeling performance
+                                             n-gram embeddings through shared factors in the                 of LLMs without incurring much more FLOPs.
+                                             Canonical Polyadic (CP) form. TN-gram learns                    However, direct modeling of the whole n-gram space is
+                                             shared token-position factors together with order-              prohibitive in terms of the curse of dimensionality, as n-
+                                             absorption vectors to encode the embeddings of                  gram embedding requires exponentially growing number
+                                             different n-gram order. Comprehensive experi-                   of parameters, i.e., V n × d, where V is the vocabulary
+                                             ments demonstrate that TN-gram matches or even                  size, and d is the model dimension. Assume V = 30, 000
+                                             outperforms Engram-style n-gram modules while                   and d = 4096, then even the simplest 2-gram embedding
+                                             requiring much fewer parameters.                                already requires 3.69 trillion parameters. Thus, existing
+                                                                                                             works utilizing explicit n-gram memories in LLMs usually
+                                                                                                             resort to hash tables to obtain tractable lookup tables, but
+                                        1. Introduction                                                      suffer from hash collisions where distinct n-grams share the
+                                                                                                             same slot (Cheng et al., 2026; Huang et al., 2025; Liu et al.,
+                                        Modern Language Models (LMs) (OpenAI, 2023; Team,                    2026). Furthermore, since a n-gram has V n possible token
+                                        2024) represents text primarily through token-level embed-           combinations, if n is large (e.g., n = 6), the model might
+                                        dings (Brown et al., 2020; Devlin et al., 2019; Vaswani              not encounter all V n combinations in training, leaving their
+                                        et al., 2017). While this embedding design is simple and             embeddings in the hash tables completely untrained.
+                                        scalable, it requires recurring multi-token (n-gram) patterns,
+                                        such as phrases, collocations, and syntactic fragments, to be        Additionally, the separate hash tables for different n-gram
+                                        constructed implicitly across Transformer (Vaswani et al.,           orders in existing works (Cheng et al., 2026; Huang et al.,
+                                        2017) layers. This is inevitably inefficient, as model capac-        2025; Liu et al., 2026) completely overlook an important
+                                        ity must be split between reasoning and recovering frequent          intrinsic structure, i.e., an (n − 1)-gram is always con-
+                                        local dependencies that are naturally contiguous n-gram              tained within its higher-order n-grams. For example, as-
+                                           1
+                                                                                                             sume “New”, “York”, and “City” are three individual tokens
+                                             Department of Electrical and Electronic Engineering,            and we use all three n-gram orders (1-gram, 2-gram, and
+                                        Imperial College London, London, United Kingdom 2 AIP,
+                                        RIKEN, Tokyo, Japan. Correspondence to: Wuyang Zhou
+                                                                                                             3-gram). Representing the phrase “New York City” at the
+                                        <wuyang.zhou19@imperial.ac.uk>.                                      last position requires the 1-gram embedding of “City”, the
+                                                                                                             2-gram embedding of “York City”, and the 3-gram embed-
+                                        ICML 2026 The 2nd Workshop on Connecting Low-rank Represen-          ding of “New York City”. This nested structure naturally
+                                        tations in AI, Seoul, South Korea. PMLR 306, 2026. Copyright         suggests enforcing shared latent components across em-
+                                        2026 by the author(s).
+
+                                                                                                         1
+                        Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+
+
+                                                  Deepseek's Engram
+
+                                                             ❌
+                                                     Hash Collision
+                                                                             (2) Independent -gram hash memories
+                                                                                                                                                                                Concat.
+
+                                      NO Cross-Order Sharing ❌
+                                                                                   Separate tables for each order and head
+                                                                               Order    Head 1     Head 2         ...     Head
+              FFN
+                                                                                -gram                     🔥                🔥               ...                   🔥
+                                             Suffix -grams ending at
+                                                                                -gram                     🔥                🔥               ...                   🔥
+                                        -gram
+                                                                                                          🔥                🔥
+                                                                                   ...                ...              ...                 ...               ...
+                                                                                -gram                                                      ...                   🔥              ...
+                                        -gram
+                                                                              E.g. lookup for 2-gram, head K. Repeated for each
+            Attention                                       ...
+                                                                                                                      bucket id       Lookup
+                                         -gram
+
+
+                                                      Depthwise convolution                Context-aware Gating                              Key/Value Projection
+
+
+        External Memory
+                                                        TN-gram (Ours)                    Shared CP tensorized -gram memory
+
+                                                                         ✅          Factor matrices                     order-absorption vectors
+                                                     NO Hash Collision                          🔥          🔥                🔥
+                                                Cross-Order Sharing      ✅               ...         ...       ...    ...
+                                                                                                                                                   🔥
+                                                                                                                                                 ...
+                                                                                                                                                         🔥
+                                                                                                                                                       ...      ...    ...
+                                                                                                                                                                            🔥
+          Transformer Block              Suffix -grams ending at
+       Transformer Block
+                                                                                                                                                                Concat.
+                                             -gram                                        Extract per-order latent vectors
+                                                                                                   RMSNorm
+                                                                                                                                      🔥
+                                             -gram
+                                                                                                           RMSNorm
+                                                                                                                                      🔥
+                                                           ...
+                                                                                               ...              ...
+                                                                                                                                      🔥                               ...
+                                                                                                                                ...       ...
+       Vocab Embedding                                                                                                                    ...
+                                              -gram                                                        RMSNorm
+
+                                                      Depthwise convolution              Context-aware Gating                             Absorbed Key/Value Projection
+           Token IDs
+                              Input Hidden
+
+Figure 1. Architecture of Engram (Cheng et al., 2026) and the proposed TN-gram. Both methods inject explicit N -gram memory into
+selected Transformer blocks. Engram uses separate per-order, per-head hash tables En,k , while TN-gram replaces them with a tensorized
+CP memory module over shared factors ,A1 , . . . , AN , and order-absorption vectors, w1 , . . . , wN −2 , enabling cross-order latent sharing
+within differernt n-gram orders.
+
+
+beddings of different n-gram orders, which in turn enables                               order, to O(nV R + dR), which scales linearly in n under
+training embeddings for higher-order n-grams even without                                fixed tensor rank R.
+encountering them in the training set. This motivates us to
+                                                                                         In summary, our contributions are as follows:
+ask the following question:
+Can we model the complete n-gram spaces without the
+                                                                                               • We introduce TN-gram, a tensorized n-gram memory
+drawbacks of conventional hash tables, by allowing the
+                                                                                                 architecture that models the complete n-gram space
+embeddings of different n-gram orders in the LLM to share
+                                                                                                 efficiently using CP tensor network representations
+common latent structures?
+                                                                                                 instead of hash tables.
+To answer this question, we propose the Tensorized
+Engram (TN-gram), which models the whole n-gram space
+                                                                                               • TN-gram utilizes shared CP factors across the embed-
+in a tensorized format using compact tensor networks in
+                                                                                                 dings of different n-gram orders, effectively utilizing
+order to avoid hash collisions introduced by hash tables.
+                                                                                                 the intrinsic nested structure of multiple n-gram or-
+More specifically, we represent each n-gram order in their
+                                                                                                 ders, i.e., an (n − 1)-gram is always contained in the
+Canonical Polyadic (CP) decomposition format and enforce
+                                                                                                 higher-order n-grams.
+the sharing of CP components across n-gram orders. This
+shared higher-order low-rank structure allows for the train-
+ing of the embeddings of unseen n-grams. Additionally,                                         • Comprehensive experiments demonstrate that TN-
+benefiting from the super-compression capabilities of tensor                                     gram achieves comparable or better performance and
+networks, this drastically reduces the number of param-                                          requires less parameters at the same n-gram order
+eters needed to model the complete n-gram space from                                             compared to hashing-based solutions such as Engram
+O(V n × d), which scales exponentially with the n-gram                                           (Cheng et al., 2026).
+
+                                                                               2
+                  Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+2. Related Works                                                     chocki et al., 2015). A scalar, vector, matrix and tensor
+                                                                     is denoted as a, a, A, A, respectively. An order-N tensor
+Scaling embedding layers and explicit n-gram memo-                   T ∈ RI1 ×···×IN has N modes, with T (i1 , . . . , iN ) denot-
+ries. Recent work has explored scaling language model                ing the entry at index (i1 , . . . , iN ) (Cichocki et al., 2016).
+representations beyond standard token-level embeddings.              The mode-n product multiplies a tensor T ∈ RI1 ×···×IN
+Over-tokenized Transformer (Huang et al., 2025) expands              with a matrix A ∈ RJ×In along its n-th mode, produc-
+the embedding table to include higher-gram tokens and then           ing a tensor T ×n A ∈ RI1 ×···×In−1 ×J×In+1 ×···×IN . Its
+combines their embeddings with token embeddings, show-               element-wise entry is given by
+ing that local multi-token units can provide useful inductive
+bias. Engram (Cheng et al., 2026) instead reformulates ex-                      (T ×n A)(i1 , . . . , in−1 , j, in+1 , . . . , iN )
+plicit n-gram embedding as conditional memory, extracting                            In
+suffix n-grams ending at the current token for n-gram or-
+                                                                                     X                                                        (1)
+                                                                                 =            T (i1 , . . . , in , . . . , iN )A(j, in ).
+ders 2 to N through deterministic multi-head hashing. Each                           in =1
+extracted n-gram is hashed into an order-specific memory
+table, from which memory vectors are retrieved and pro-              Canonical Polyadic tensor network decomposition. A
+jected into Key/Value representations. A context-aware gate          fundamental multi-linear tensor network for representing
+compares the Key with the current hidden state and filters           large tensors is the Canonical Polyadic (CP) decomposition
+the Value before adding it to the residual stream. Similar           (Kolda & Bader, 2009), which approximates T as a sum of
+to Cheng et al. (2026), authors in Liu et al. (2026) also dis-       R rank-one components as follows
+covered the effectiveness in scaling the embedding layers
+compared to scaling the experts in the Mixture-of-Experts                             R
+                                                                                      X
+(MoE) layers. These works motivate embedding scaling as                        T =            a(1) (r) ◦ a(2) (r) ◦ · · · ◦ a(N ) (r),        (2)
+an orthogonal parameter-allocation direction once expert                              r=1
+scaling in MoE reaches diminishing returns. However, de-             or in the element-wise format
+spite their effectiveness, these approaches are limited by the
+                                                                                              R
+hashed memory design. Finite lookup tables can cause hash                                     X
+collisions (Liu et al., 2026) , and separate tables for each         T (i1 , . . . , iN ) =         A(1) (i1 , r)A(2) (i2 , r) · · · A(N ) (iN , r),
+                                                                                              r=1
+n-gram prevent related contexts from sharing parameters.                                                                      (3)
+                                                                     where ◦ denotes the outer product, R is the tensor rank,
+                                                                                                                           (k)
+Tensor networks for LLMs. Tensor network methods are                 A(k) ∈ RIk ×R is the factor matrix for mode k, and ar ∈
+                                                                       Ik                        (k)
+especially useful for achieving an efficient representation of       R is the r-th column of A Q     . CP decomposition reduces
+                                                                                                        N
+large-scale neural networks due to their super-compressed            the number of parameters from k=1 Ik in the original T to
+                                                                     PN
+capabilities. Early work showed that dense fully connected              k=1 Ik R, where R ≪ Ik , achieving super-compression
+layers can be replaced with Tensor-Train tensor networks,            via representing the original tensor in a higher-order low-
+significantly reducing parameters while preserving expres-           rank format.
+sivity (Novikov et al., 2015). More recently, TensorLLM
+applies Tucker decomposition for post-training compres-              The n-gram concept in Engram. Traditionally, n-gram
+sion and denoising (Gu et al., 2025), while TensorGPT                language models represent local dependencies in discrete
+compresses embedding layers for deployment on edge-                  token sequences by making a finite-context Markov assump-
+devices (Xu et al., 2023) using Tensor-Train decomposition.          tion, where the probability of the next token depends solely
+LoRETTA (Yang et al., 2024) and TeRA (Gu et al., 2026)               on the preceding n − 1 tokens (Manning & Schutze, 1999).
+use tensorized low-rank updates for parameter-efficient fine-        While classical n-gram models (Bojanowski et al., 2017;
+tuning (PEFT), and KromHC (Zhou et al., 2026) repre-                 Brants et al., 2007; Nguyen, 2024) compute these probabil-
+sents the tensorized residual hyper-connection weights with          ities through empirical corpus counts, recent efforts such
+Kronecker-structured matrices to reduce parameter com-               as Engram (Cheng et al., 2026) modernize this concept by
+plexity. Other studies analyze how tensor-network rank af-           formalizing n-grams as a conditional memory module for
+fects the efficiency-expressivity tradeoff (Zhou et al., 2025)       LLMs. More specifically, Engram uses the local context to
+and use LLMs to guide tensor network structure and rank              perform O(1) lookups (Pagnoni et al., 2025; Tito Svenstrup
+search (Iacovides et al., 2025).                                     et al., 2017; Yu et al., 2025) into an external embedding
+                                                                     table. To circumvent the intractable parameter size of the
+3. Preliminaries                                                     complete combinatorial space, Engram adopts a multi-head
+                                                                     hashing strategy. Given a maximum order N , Engram in-
+Tensor notations. A tensor is a multi-dimensional array              cludes all context orders n ∈ {2, . . . , N }. For each order
+that generalizes vectors and matrices to higher orders (Ci-          n and head k ∈ {1, . . . , K}, a deterministic hash function
+
+                                                                 3
+                    Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+maps the local context xt,n to an index, retrieving an em-              4.2. Tensorizing n-gram Embeddings in TN-gram
+bedding et,n,k . The final memory vector et concatenates
+                                                                        The collection of latent vectors indexed by the suffix con-
+the retrieved embeddings across all n-gram orders and hash
+                                                                        texts above can be viewed as an n-gram embedding table.
+heads as follows
+                                                                        For a single n-gram order, the original n-gram space is
+                            N    K                                          n
+
+                     et = ||     || et,n,k ,                 (4)        RV ×d , representing a conventional table that stores one
+                           n=2 k=1                                      d-dimensional vector for each of the V n possible contexts.
+                                                                        Therefore, we can naturally tensorize it to an order-(n + 1)
+where || denotes concatenation and K is the number of hash
+                                                                        tensor ∈ RV ×V ×···×V ×d where the first n modes index
+heads.
+                                                                        token positions and the final mode indexes the latent dimen-
+Unlike Over-tokenized Transformer (Huang et al., 2025)                  sion. This tensor view provides a structure that flat hashed
+which simply expands the embedding vocabulary beyond 1-                 tables lack, i.e., suffix contexts of different orders are nested.
+gram, Engram introduces a context-aware gating mechanism                For example, the 2-gram, (xt−1 , xt ), is the suffix of the 3-
+to filter the retrieved static memory using the hidden state            gram, (xt−2 , xt−1 , xt ), suggesting that their representations
+ht at the current sequence position t. It computes Key and              should share latent patterns rather than be learned indepen-
+Value vectors via linear projections, i.e., kt = WK et and              dently. TN-gram exploits this structure by sharing the CP
+vt = WV et , and then computes a scalar gate:                           factors for the tensors of different orders n ∈ {2, . . . , N }.
+                  RMSNorm(ht )⊤ RMSNorm(kt )
+                                                  
+       αt = σ                    √                   , (5)              4.3. TN-gram Formulation
+                                   d
+                                                                        Extracting lower-order n-grams from the largest-order
+where σ(·) is the sigmoid function and d is the representa-
+                                                                        N -gram. Let N be the largest n-gram order that we wish
+tion dimension. The gated output αt vt dynamically mod-
+                                                                        to include. For any order n ≤ N , TN-gram represents
+ulates the static n-gram memory. Although this approach
+                                                                        the corresponding embedding tensor using the shared CP
+successfully offloads the reconstruction of local patterns
+                                                                        factors. More specifically, the embedding tensor for N -gram
+from the Transformer layers to external lookups, its reliance
+                                                                        is defined as follows
+on independent hash tables per n-gram order fundamen-
+tally prevents the sharing of latent structures between nested              T (N ) = I ×1 A1 ×2 · · · ×N −n AN −n ×N −n+1
+n-gram contexts.                                                                                                                      (6)
+                                                                                       AN −n+1 · · · ×N AN ×N +1 F,
+
+4. Methodology                                                          where the order-(N + 1) tensor, T (N ) ∈ RV ×V ×···×d , is
+                                                                        the N -gram embedding tensor, I ∈ RR×···×R is a super-
+We first review how explicit n-gram contexts are extracted
+                                                                        diagonal identity tensor, and ×i denotes the mode-i product.
+and used in Engram-style memory modules. We then intro-
+                                                                        The N shared CP factors, A1 , . . . , AN ∈ RV ×R , are so-
+duce our proposed TN-gram, which replaces order-specific
+                                                                        called token-position factor matrices ordered from oldest
+hashed lookup tables with a shared tensorized n-gram CP
+                                                                        to newest token, while F ∈ Rd×R is the shared model
+representation space. Finally, we describe how the result-
+                                                                        dimension factor matrix, and R is the tensor rank.
+ing memory modules are integrated into Transformer blocks
+through context-aware gating and projection absorption. Fig-            For a lower-order n-gram, since the lower-order n-gram
+ure 1 provides an overview of this pipeline and compares                context simply occupy the last n token modes of the N -
+the separately hashed memory design of Engram with our                  gram, we use shared vectors, ŵ1 , . . . , ŵN −2 ∈ RR , to
+proposed shared CP-tensorized memory in TN-gram.                        obtain its embedding tensor
+
+4.1. Suffix n-gram Extraction                                                   T (n) = T (N ) ×1 ŵ1 ×2 · · · ×N −n ŵN −n .         (7)
+
+At each position t, we extract suffix n-grams ending                    Due to the multilinear property of tensor networks, notice
+at the current token. Given x1:T = (x1 , . . . , xT ) and               that Ak can be absorbed into ŵk for 1 ≤ k ≤ N − n.
+maximum order N , the order-n context is xt−n+1:t =                     In practice, we simply need to learn order-absorption
+(xt−n+1 , . . . , xt ) for n ∈ {2, . . . , N }, with left padding       vectors,wk , as wk = Ak ŵk . Therefore, the embedding
+when the context extends beyond the beginning of the se-                tensor for n-gram can be efficiently written with the shared
+quence. For example, the 2-gram and 3-gram contexts are                 token-position factor matrices, A1 , . . . , AN ∈ RV ×R , and
+(xt−1 , xt ) and (xt−2 , xt−1 , xt ). Similar to (Cheng et al.,         shared order-absorption matrices, w1 , . . . , wN −2 ∈ RR , as
+2026), we consider n ≥ 2 because 1-gram information is al-              follows
+ready captured by the standard token embedding. Each such
+context indexes an n-gram latent vector, whose compact                        T (n) = I ×1 w1 ×2 · · · ×N −n wN −n ×N −n+1
+                                                                                                                                      (8)
+parameterization is described next.                                                     AN −n+1 · · · ×N AN ×N +1 F,
+
+                                                                    4
+                                               Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+
+                                                                   Raw GPT                     Engram                          TN-gram
+                                                                                                  70.0
+
+
+
+
+Validation Loss at Final Step
+                                2.10
+
+
+
+                                                                                               Parameter count (M)
+                                                                                                  60.0
+                                2.08                                                              50.0
+                                2.06                                                              40.0
+                                                                                                  30.0
+                                2.04
+                                                                                                  20.0
+                                         1     2    3 4 5 6 7 8                           9                          1     2    3 4 5 6 7 8                         9
+                                                    N (number of grams)                                                         N (number of grams)
+    Figure 2. Left: Validation loss of the proposed TN-gram improves as N -gram order increases, with most of the gain achieved by 5-gram
+    and little improvement thereafter. Right: Parameter count of both methods grows roughly linearly with N , with TN-gram using fewer
+    parameters than the Engram baseline for the same N , with a CP tensor rank of 1200.
+
+
+   To obtain the embedding for a specific order-n context                                                   would first project each order to model dimension using
+   (x1 , . . . , xn ), since the CP core I is super-diagonal, the                                           the CP model dimension factor F, concatenate the resulting
+   first N mode-n products in Eq. (8) reduce to an element-                                                 embeddings, and then apply Key/Value projections to obtain
+                                                                                                            dconcat = e2 F⊤ | · · · | eN F⊤ . For the Key projection,
+                                                                                                                                            
+   wise (Hadamard) product of the selected token factors and
+                                                                                                                               
+   the order-absorption vectors, in the form                                                                             WK,2
+                                                                                                            let WK =  ...  ∈ R(N −1)dmodel ×dmodel , we have
+                                                                                                                               
+              bn (xN −n+1:N ) = w1 ⊙ · · · ⊙ wN −n
+                                                                                         (9)                             WK,N
+                                       ⊙ AN −n+1 (xN −n+1 , :) ⊙ · · · ⊙ AN (xN , :),
+    where ⊙ denotes the Hadamard product and Ai [x, :] selects                                                                               N
+                                                                                                                                             X
+                                                                                                                                                   en F⊤ WK,n
+                                                                                                                                                        
+    the xth row of Ai .                                                                                              kt = dconcat WK =
+                                                                                                                                             n=2
+     Under the standard CP-factorized parameterization, the                                                                                                         (11)
+                                                                                                                                             N
+     embedding vector would have been obtained by multiply-
+                                                                                                                                             X
+                                                                                                                                                   en F⊤ WK,n .
+                                                                                                                                                              
+                                                                                                                                         =
+     ing the vector bn (xN −n+1:N ) ∈ RR with F ∈ Rd×R as                                                                                    n=2
+     h(n) = bn F⊤ . For numerical stability in practice, we first
+     normalize and rescale the token-space representation as
+                                                                                                            Since both multiplications are linear, we can absorb
+                                             en = sn RMSNorm (bn ) ,                    (10)                F⊤ WK,n into a single learned matrix MK,n ∈ RR×dmodel ,
+                                                                                                            and do the same for the Value projection. In practice, we
+    where sn = exp(ln ) is a learnable scalar for n-gram order                                              concatenate the token-space vectors directly, econcat =
+    n ∈ {2, . . . , N }. RMSNorm stabilizes these vectors, while                                            [e2 | · · · | eN ] ∈ R1×(N −1)R , and compute
+    the learned scalar sn lets the model adaptively weigh n-gram
+    contexts of different order. To obtain the embedding vector,                                                     kt = econcat MK ,         vt = econcat MV ,    (12)
+    we simply need to do h(n) = en F⊤ ∈ Rd . In Section
+    4.3, we detail how TN-gram avoids materializing this mul-                                               where MK , MV ∈ R(N −1)R×dmodel . This avoids mate-
+    tiplication by absorbing F into the subsequent Key/Value                                                rializing intermediate matrix multiplications and removes
+    projections, allowing the memory module to operate directly                                             the constraint that each order-specific Key/Value map must
+    on en . We ablate these design choices comprehensively in                                               have the same model dimension factor F. Finally, TN-
+    Section 5.1.                                                                                            gram follows the same Engram context-aware gating mech-
+                                                                                                            anism (Cheng et al., 2026) as detailed in Eq. (5), where the
+    Efficient key and value projections by absorbing F.                                                     Value vector, vt , is filtered by a scalar gate computed from
+    We use the Engram-style context-aware gating mecha-                                                     the current hidden state and Key vector, kt , passed through
+    nism (Cheng et al., 2026) to filter n-gram memory using the                                             a depthwise causal convolution, and added to the residual
+    current hidden state, ht . Given the token-space represen-                                              stream. The full gating and convolution equations are given
+    tations e2 , . . . , eN from Eq. (10), a naive implementation                                           in Appendix D.
+
+                                                                                                5
+                   Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+                          Table 1. Comparison of Engram and TN-gram with raw GPT at 9 and 18 layers.
+
+      Method                         L = 9, N = 5 (R = 1024)                          L = 18, N = 5 (R = 1800)
+                         ∆ Params ↓ Train Loss ↓ Val BPB ↓ CORE ↑ ∆ Params ↓ Train Loss ↓ Val BPB ↓ CORE ↑
+      Raw GPT                 –           2.209        1.251           0.06      –           1.792       1.086     0.107
+      Engram                 26M          2.142        1.209          0.072     60M          1.771       1.070     0.115
+      TN-gram (Ours)         19M          2.141        1.208          0.083     48M          1.770       1.071     0.120
+
+
+4.4. Sharing Latents across n-gram Embeddings                          there is only one explicit n-gram order, which means the
+                                                                       cross-order sharing mechanism is absent. In this case, TN-
+The formulation of TN-gram uniquely ensures that the em-
+                                                                       gram behaves as a CP-factorized bigram memory, whereas
+beddings of a specific n-gram are constructed from the
+                                                                       Engram can assign more flexible independent embeddings
+shared factors across different n-gram orders. We formalize
+                                                                       through its hashed lookup table. Moreover, 2-gram contexts
+this into Theorem 4.1, which states that the token-space
+                                                                       are much denser and better observed than higher-order n-
+extraction vectors of a n − 1-gram is a linear combination
+                                                                       grams, so Engram suffers less from the occurrence sparsity
+of the token-space extraction vectors of a n-gram.
+                                                                       limitations that become more significant at larger N .
+Theorem 4.1. Shared latents across n-grams embeddings.
+Let bn (xN −n+1:N ) denote the unnormalized token-space               As N increases, TN-gram can exploit its shared factors and
+extraction vector of an n-gram as defined in Eq. (9), with to-        order-absorption vectors more effectively, which leads to
+kens ordered from oldest to newest. For any n ∈ {3, . . . , N }       better validation performance. Since most of the perfor-
+where N -gram is the largest order, if AN −n+1 has full col-          mance gains are achieved by N = 5, with only marginal
+umn rank, the token-space extraction vector of the shorter            improvements beyond that, we use N = 5 for the main
+(n − 1)-gram context, obtained by dropping the oldest token           comparisons in Tables 1 - 3.
+xN −n+1 , satisfies
+                           X                                          Accuracy-Efficiency Tradeoff. Table 1 compares En-
+ bn−1 (xN −n+2:N ) =              cxN −n+1 bn (xN −n+1:N ),           gram and TN-gram against a raw GPT baseline at two
+                        xN −n+1 ∈V
+                                                                      transformer depths. We report four metrics: (1) the num-
+                                           (13)
+                                                                      ber of additional parameters relative to the raw GPT; (2)
+where cxN −n+1 ∈ R depends only on wN −n+1 and
+                                                                      training loss; (3) validation bits-per-byte (BPB); and (4)
+AN −n+1 .
+                                                                      the CORE score on downstream tasks. BPB is computed
+                                                                                   L
+                                                                      as LBPB = cross-entropy
+                                                                                     ln(2)    × Total tokens
+                                                                                                Total bytes , while CORE score ag-
+5. Experiments                                                        gregates downstream task accuracy (See more details in
+To evaluate the performance of our proposed TN-gram                   Appendix B).
+method, we conducted experiments on LLM pretraining                   For a fair comparison, we chose the tensor rank in TN-gram
+at two scales, i.e., 9 transformer layers and 18 transformer          to be R = 1024 and R = 1800 for the 9- and 18-layer
+layers. Our experimental setup builds on Parameter-Golf               models, respectively, so that TN-gram has less number of
+(OpenAI, 2026). All models were trained on data from                  additional parameters to Engram. Also, both Engram and
+FineWeb (Penedo et al., 2024). Our results show that TN-              TN-gram use a 5-gram configuration. Across both depths,
+gram achieves performance on par or better than Engram                TN-gram achieved the best CORE score while adding fewer
+across all evaluated n-gram orders, while requiring fewer             parameters than Engram. For 9 layers, it also obtained the
+trainable parameters.                                                 best validation BPB, reducing BPB from 1.251 to 1.208. For
+                                                                      18 layers, it matches Engram in validation BPB (1.071 vs.
+Effect of n-gram Order. Figure 2 depicts how validation               1.070) while improving CORE from 0.107 to 0.120. These
+loss and parameter count vary with the maximum n-gram                 results suggest that TN-gram provides a stronger accuracy-
+order N . Validation loss generally improves as N increases,          efficiency tradeoff, since its shared CP-factorized memory
+with most gains achieved by N = 5 and only marginal                   couples well-observed lower-order n-grams with sparser
+improvements and sometimes degradations thereafter.                   higher-order ones, allowing latent structure from frequent
+An exception occurs at N = 2, where TN-gram has slightly              patterns to inform the representations of rarer long-context
+higher validation loss than Engram. This is expected, since           patterns.
+the main advantage of TN-gram comes from sharing latent
+factors across nested n-gram orders, i.e., using lower-order           Downstream Evaluation. Tables 2 and 3 compare Raw
+suffixes to support higher-order contexts. When N = 2,                 GPT, Engram, and TN-gram on downstream tasks. Across
+
+                                                                  6
+                   Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+     Table 2. Downstream performance comparison on multiple-choice tasks. Accuracy is reported. Best result per task is bolded.
+
+     L Method         Avg HS-ZS ARC-E ARC-C COPA CSQA PIQA OBQA HS LSAT-AR BoolQ LangID
+       Raw GPT 33.48 30.00              30.89   19.45    52.00 20.72 57.40 20.40 29.31                                              23.48         59.17     25.51
+     9 Engram 34.14 30.14               31.52   20.48    55.00 21.13 57.51 23.80 29.87                                              22.61         58.17     25.36
+       TN-gram 35.44 30.23              31.10   19.45    54.00 30.71 57.62 24.40 29.75                                              25.22         61.99     25.35
+        Raw GPT 36.85 34.57             34.05   22.70    58.00 26.78 62.02 22.80 33.99                                              24.35         60.55     25.50
+     18 Engram 37.16 35.56              35.90   22.44    60.00 26.13 60.99 22.20 34.60                                              23.04         62.14     25.72
+        TN-gram 37.82 35.05             36.07   22.44    60.00 28.58 63.00 23.60 34.41                                              25.22         62.08     25.53
+
+Table 3. Downstream performance comparison on language-modeling and BIG-bench tasks. Accuracy is reported. Best result per task is
+bolded.
+
+       L Method         Avg BBH-QA LAMB BBH-Dyck BBH-CS BBH-Op SQuAD CoQA WG WGrande
+           Raw GPT 21.68         3.23       20.53       13.40        38.41                               13.33         0.34         2.00 53.48            50.36
+       9   Engram 22.43          4.46       22.94       13.90        38.94                               11.90         0.45         5.45 53.48            50.36
+           TN-gram 22.72         6.29       23.31       13.90        37.42                               12.38         0.79         5.93 53.85            50.59
+          Raw GPT 25.35          9.05       28.64       16.90        39.77                               15.71         0.96         7.95 57.51            51.62
+       18 Engram 26.05          13.99       32.04       14.80        40.98                               12.38         0.92         8.18 60.07            51.07
+          TN-gram 26.29         12.32       31.83       15.20        41.36                               16.19         1.35         8.92 56.41            53.04
+
+
+both 9- and 18-layer settings, TN-gram consistently im-                                                          Engram                           TN-gram (Ours)
+
+
+
+
+                                                                     Final Step Validation Loss
+proves average downstream accuracy over the raw GPT                                               2.08
+baseline and Engram. On multiple-choice tasks, TN-gram
+achieves the best average accuracy, improving from 33.48                                          2.06
+to 35.44 for 9 layers and from 36.85 to 37.82 for 18 lay-
+ers. Similar gains were observed on language-modeling                                             2.04
+and BIG-bench tasks, where TN-gram obtains the highest
+                                                                                                         2        4         6       8       250     500 750        1000 1250
+average score at both depths. These results suggest that                                                  Number of Hashing Heads                   Tensor Rank
+TN-gram improves both validation loss and downstream
+                                                                        Figure 3. Scaling explicit n-gram memory capacity. Left: Increas-
+generalization.                                                         ing the number of hashing heads in Engram yields only limited
+                                                                        validation-loss improvement. Right: increasing the CP tensor rank
+                                                                        R in TN-gram consistently improves validation loss.
+Effect of Tensor Rank We next investigate whether ad-
+ditional explicit-memory capacity is more useful when al-
+located to independently hashed memories or to the shared
+tensorized latent space. For Engram, we scale capacity by                directly increases the expressivity of the shared tensorized
+increasing the number of hashing heads, which adds more                  n-gram space, while slightly increasing the parameter count.
+order-specific lookup tables. For our TN-gram, we scale                  More importantly, higher rank improves the shared latent
+capacity by increasing the CP tensor rank R, which enlarges              components from which different n-gram orders are com-
+the number of shared latent components used to construct                 posed, rather than simply adding more isolated memories.
+all n-gram orders.
+Figure 3 shows a clear difference between two scaling di-                5.1. Ablation Study
+rections. Increasing the number of Engram hashing heads
+                                                                        Effect of vocabulary size. Experiments in Tables 1, 2,
+yields modest improvements in validation loss, suggesting
+                                                                        3, and Figure 2 use vocabulary size 1024. To investigate
+that duplicating independent hash memories has diminish-
+                                                                        whether the advantages of TN-gram scale to a larger vo-
+ing returns. This is consistent with Engram’s design, in
+                                                                        cabulary, Figure 4 (left) compares Engram and TN-gram
+which additional heads increase the number of retrieved
+                                                                        at vocabulary size 8192, reporting loss reduction relative
+slots, but do not leverage the shared latent structure across
+                                                                        to the raw GPT baseline. Both methods improve training
+nested n-gram contexts.
+                                                                        and validation loss, confirming that explicit N -gram mod-
+By contrast, increasing the CP rank in TN-gram produces a               eling remains beneficial even at higher vocabulary sizes.
+more consistent reduction in validation loss. A larger rank             TN-gram yields larger reductions than Engram, improv-
+
+                                                                 7
+                                   Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+                                                      Engram          TN-gram                          TN-gram w/o RMS norm
+                               0                                                               2.055
+
+
+
+         Loss w.r.t. Raw GPT
+                               1                                                               2.050
+
+
+                                                                             Validation Loss
+                               2                                                               2.045
+                                                                                                                           w/o {wk}Nk = 1n & {sk}Nk= 2
+                                                                                               2.040                       w/o {sk}Nk= 2
+                               3                                                                                           w/o {wk}Nk = 1n
+                                                                                               2.035
+                               4    -3.99%                 -4.17%                              2.030
+                                             -4.27%                 -4.44%
+                                      Train loss               Val loss                                2    3     4     5 6          7       8      9
+                                                                                                                        N-gram
+Figure 4. Ablation Study. Left: Loss reduction relative to raw GPT for Engram and TN-gram for the vocabulary size 8192 with all
+5-grams. Right: Validation loss of N -gram order for TN-gram ablations, showing effects of removing RMS normalization, learnable
+                                                   N −n
+scale {sk }N
+           k=2 , and order-absorption vectors {wk }k=1 .
+
+
+
+
+ing training loss by 4.27% and validation loss by 4.44%,                                       Limitations and future work. TN-gram improves param-
+compared to 3.99% and 4.17% for Engram. This suggests                                          eter efficiency, but its current implementation is not yet fully
+that TN-gram provides a more effective parameterization of                                     optimized for wall-clock speed. Compared with hash-based
+N -gram statistics even as the vocabulary size increases.                                      Engram, TN-gram performs additional structured operations
+                                                                                               such as factor gathering, Hadamard products, normalization,
+                                                                                               and scaling. These operations are simple and highly par-
+Ablation of TN-gram components. Section 4.3 intro-                                             allelizable, and we expect the remaining overhead to be
+duces three components for stabilizing the learnt TN-gram                                      substantially reduced with customized CUDA kernels. An-
+representations: RMS normalization, learnable per-order                                        other practical consideration is the choice of tensor rank
+scaling {sk }N                                                                                 R. In our experiments, R is selected to match Engram’s
+              k=2 , and learnable order-absorption vectors
+{wk }N  −n                                                                                     parameter budget, but the best rank may vary with model
+       k=1 for unspecified context modes. We ablate these
+components to assess their individual contributions. As                                        scale, vocabulary size, maximum n-gram order, and com-
+shown in Figure 4 (right), each removal increases validation                                   pute constraints. Since tensor rank selection is a challenging
+loss, confirming that all three components are beneficial. In                                  and active research area, developing adaptive rank-selection
+particular, removing the learnable scales has a larger effect                                  strategies for TN-gram is an open direction for future work.
+than removing the order-absorption vectors alone, while
+removing both leads to the worst performance. The variant                                      Impact Statement
+without RMS normalization is consistently worse than the
+full TN-gram across n-gram orders, highlighting the im-                                        The proposed TN-gram may have positive societal impact
+portance of normalization for stabilizing CP-based n-gram                                      by improving parameter efficiency for explicit n-gram mem-
+representations.                                                                               ories, potentially contributing to more efficient and sustain-
+                                                                                               able language models. By compactly modeling recurring
+                                                                                               multi-token patterns, it may reduce the parameter overhead
+6. Conclusion                                                                                  in the neural network layers.
+We have introduced the Tensorized Engram (TN-gram),
+a compact explicit n-gram memory module for incorpo-                                           References
+rating local multi-token context into Transformer blocks.
+Unlike Engram-style approaches that use separate hash ta-                                      Basharin, A., Chertkov, A., and Oseledets, I. Faster lan-
+bles for each n-gram order, TN-gram represents the ten-                                          guage models with better multi-token prediction using
+sorized n-gram spaces with shared CP factors. This de-                                           tensor decomposition. arXiv preprint arXiv:2410.17765,
+sign removes hash collision and, more importantly, enables                                       2024.
+lower- and higher-order n-gram contexts to share latent
+structure through common token-position factors and learn-                                     Bisk, Y., Zellers, R., Gao, J., Choi, Y., et al. PIQA: Reason-
+able order-absorption vectors. We anticipate that this work                                      ing about Physical Commonsense in Natural Language.
+will open future avenues for explorations in tensorized n-                                       In Proceedings of the AAAI conference on Artificial Intel-
+gram memories.                                                                                   ligence, volume 34, pp. 7432–7439, 2020.
+
+                                                                                   8
+                  Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+Bojanowski, P., Grave, E., Joulin, A., and Mikolov, T. En-          Devlin, J., Chang, M.-W., Lee, K., and Toutanova, K. BERT:
+  riching Word Vectors with Subword Information. Trans-               Pre-training of Deep Bidirectional Transformers for Lan-
+  actions of the Association for Computational Linguistics,           guage Understanding. In Proceedings of the 2019 confer-
+  5:135–146, 2017.                                                    ence of the North American chapter of the Association for
+                                                                      Computational Linguistics: Human Language Technolo-
+Brants, T., Popat, A., Xu, P., Och, F. J., and Dean, J. Large         gies, Volume 1 (long and short papers), pp. 4171–4186,
+  Language Models in Machine Translation. In Proceed-                 2019.
+  ings of the 2007 Joint Conference on Empirical Methods
+  in Natural Language Processing and Computational Nat-             Goodman, J. T. A Bit of Progress in Language Modeling.
+  ural Language Learning (EMNLP-CoNLL), pp. 858–867,                 Computer Speech & Language, 15(4):403–434, 2001.
+  2007.
+                                                                    Gordon, A., Kozareva, Z., and Roemmele, M. SemEval-
+Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan, J. D.,           2012 Task 7: Choice of Plausible Alternatives: An Eval-
+  Dhariwal, P., Neelakantan, A., Shyam, P., Sastry, G.,               uation of Commonsense Causal Reasoning. In *SEM
+  Askell, A., et al. Language Models are Few-shot Learners.          2012: The First Joint Conference on Lexical and Com-
+  Advances in Neural Information Processing Systems, 33:              putational Semantics – Volume 1: Proceedings of the
+  1877–1901, 2020.                                                    main conference and the shared task, and Volume 2: Pro-
+                                                                      ceedings of the Sixth International Workshop on Seman-
+Chen, S. F. and Goodman, J. An Empirical Study of                     tic Evaluation (SemEval 2012), pp. 394–398, Montréal,
+  Smoothing Techniques for Language Modeling. Com-                    Canada, 7-8 June 2012. Association for Computational
+  puter Speech & Language, 13(4):359–394, 1999.                       Linguistics. URL https://aclanthology.org/
+                                                                      S12-1052/.
+Cheng, X., Zeng, W., Dai, D., Chen, Q., Wang, B., Xie,
+  Z., Huang, K., Yu, X., Hao, Z., Li, Y., et al. Condi-             Gu, Y., Zhou, W., Iacovides, G., and Mandic, D. Tensor-
+  tional Memory via Scalable Lookup: A New Axis of                    LLM: Tensorising Multi-Head Attention for Enhanced
+  Sparsity for Large Language Models. arXiv preprint                  Reasoning and Compression in LLMs. IEEE Interna-
+  arXiv:2601.07372, 2026.                                             tional Joint Conference on Neural Networks (IJCNN
+                                                                     2025), 2025.
+Cichocki, A., Mandic, D., De Lathauwer, L., Zhou, G.,
+  Zhao, Q., Caiafa, C., and PHAN, H. A. Tensor De-                  Gu, Y., Zhou, W., Iacovides, G., and Mandic, D. TeRA:
+  compositions for Signal Processing Applications: From              Vector-based random tensor network for high-rank adap-
+  two-way to multiway component analysis. IEEE Sig-                   tation of large language models. In The 64th Annual
+  nal Processing Magazine, 32(2):145–163, 2015. doi:                 Meeting of the Association for Computational Linguistics,
+  10.1109/MSP.2013.2297439.                                           2026.
+
+                                                                    Huang, H., Zhu, D., Wu, B., Zeng, Y., Wang, Y., Min,
+Cichocki, A., Lee, N., Oseledets, I., Phan, A.-H., Zhao, Q.,
+                                                                      Q., and Xun, Z. Over-tokenized transformer: Vocab-
+  and Mandic, D. P. Tensor Networks for Dimensionality
+                                                                      ulary is generally worth scaling. In Singh, A., Fazel,
+  Reduction and Large-scale Optimization Part 1 Low-rank
+                                                                      M., Hsu, D., Lacoste-Julien, S., Berkenkamp, F., Ma-
+  Tensor Decompositions. Foundations and Trends in Ma-
+                                                                      haraj, T., Wagstaff, K., and Zhu, J. (eds.), Proceed-
+  chine Learning, 9(4-5):249–429, 2016.
+                                                                      ings of the 42nd International Conference on Machine
+Clark, C., Lee, K., Chang, M.-W., Kwiatkowski, T., Collins,          Learning, volume 267 of Proceedings of Machine Learn-
+  M., and Toutanova, K. BoolQ: Exploring the Surpris-                 ing Research, pp. 26261–26282. PMLR, 13–19 Jul
+  ing Difficulty of Natural Yes/No Questions. In Pro-                 2025. URL https://proceedings.mlr.press/
+  ceedings of the 2019 Conference of the North American              v267/huang25bb.html.
+  Chapter of the Association for Computational Linguis-
+                                                                    Iacovides, G., Zhou, W., Li, C., Zhao, Q., and Mandic, D.
+  tics: Human Language Technologies, Volume 1 (Long
+                                                                      Domain-aware Tensor Network Structure Search. arXiv
+  and Short Papers), pp. 2924–2936, Minneapolis, Min-
+                                                                      preprint arXiv:2505.23537, 2025.
+  nesota, June 2019. Association for Computational Lin-
+  guistics. doi: 10.18653/v1/N19-1300. URL https:                   Jordan, K., Jin, Y., Boza, V., You, J., Cesista, F., New-
+  //aclanthology.org/N19-1300/.                                       house, L., and Bernstein, J. Muon: An Optimizer for
+                                                                      Hidden Layers in Neural Networks, 2024. URL https:
+Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A.,          //kellerjordan.github.io/posts/muon/.
+  Schoenick, C., and Tafjord, O. Think you have Solved
+  Question Answering? Try ARC, the AI2 Reasoning Chal-              Kingma, D. P. and Ba, J. Adam: A Method for Stochastic
+  lenge. arXiv preprint arXiv:1803.05457, 2018.                       Optimization. arXiv preprint arXiv:1412.6980, 2014.
+
+                                                                9
+                   Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+Kolda, T. G. and Bader, B. W. Tensor Decompositions and                  P16-1144. URL https://aclanthology.org/
+  Applications. SIAM Review, 51(3):455–500, 2009. doi:                   P16-1144/.
+ 10.1137/07070111X. URL https://doi.org/10.
+                                                                       Penedo, G., Kydlı́ček, H., allal, L. B., Lozhkov, A., Mitchell,
+  1137/07070111X.
+                                                                         M., Raffel, C., Werra, L. V., and Wolf, T. The FineWeb
+Levesque, H. J., Davis, E., and Morgenstern, L. The Wino-                Datasets: Decanting the Web for the Finest Text Data at
+  grad Schema Challenge. KR, 2012(13th):3, 2012.                         Scale. In The Thirty-eight Conference on Neural Informa-
+                                                                         tion Processing Systems Datasets and Benchmarks Track,
+Li, J., Fang, A., Smyrnis, G., Ivgi, M., Jordan, M., Gadre, S.,          2024. URL https://openreview.net/forum?
+   Bansal, H., Guha, E., Keh, S., Arora, K., et al. DataComp-            id=n6SCkn2QaG.
+   LM: In Search of the Next Generation of Training Sets
+   for Language Models. Advances in Neural Information                 Rajpurkar, P., Zhang, J., Lopyrev, K., and Liang, P. SQuAD:
+  Processing Systems, 37:14200–14282, 2024.                              100,000+ Questions for Machine Comprehension of
+                                                                         Text. In Proceedings of the 2016 Conference on Em-
+Liu, H., Zhang, J., Wang, C., Hu, X., Lyu, L., Sun, J., Yang,            pirical Methods in Natural Language Processing, pp.
+  X., Wang, B., Li, F., Qian, Y., et al. Scaling Embeddings              2383–2392, Austin, Texas, November 2016. Associa-
+  Outperforms Scaling Experts in Language Models. arXiv                  tion for Computational Linguistics. doi: 10.18653/v1/
+  preprint arXiv:2601.21204, 2026.                                       D16-1264. URL https://aclanthology.org/
+                                                                         D16-1264/.
+Manning, C. and Schutze, H. Foundations of Statistical
+ Natural Language Processing. MIT press, 1999.                         Reddy, S., Chen, D., and Manning, C. D. CoQA: A Con-
+                                                                         versational Question Answering Challenge. Transac-
+Mihaylov, T., Clark, P., Khot, T., and Sabharwal, A. Can                 tions of the Association for Computational Linguistics,
+ a Suit of Armor Conduct Electricity? A New Dataset                      7:249–266, 2019. doi: 10.1162/tacl a 00266. URL
+ for Open Book Question Answering. In Proceedings of                     https://aclanthology.org/Q19-1016/.
+ the 2018 Conference on Empirical Methods in Natural
+ Language Processing, pp. 2381–2391, 2018.                             Sakaguchi, K., Bras, R. L., Bhagavatula, C., and Choi, Y.
+                                                                         WinoGrande: An Adversarial Winograd Schema Chal-
+Nguyen, T. Understanding Transformers via n-gram Statis-                 lenge at Scale. Communications of the ACM, 64(9):99–
+  tics. Advances in Neural Information Processing Systems,               106, 2021.
+  37:98049–98082, 2024.
+                                                                       Shazeer, N., Mirhoseini, A., Maziarz, K., Davis, A., Le,
+Novikov, A., Podoprikhin, D., Osokin, A., and Vetrov, D. P.              Q., Hinton, G., and Dean, J. Outrageously Large Neural
+  Tensorizing Neural Networks. Advances in Neural Infor-                 Networks: The Sparsely-Gated Mixture-of-Experts Layer.
+  mation Processing Systems, 28, 2015.                                   In International Conference on Learning Representations,
+                                                                         2017. URL https://openreview.net/forum?
+OpenAI. GPT-4 Technical Report.               arXiv preprint             id=B1ckMDqlg.
+  arXiv:2303.08774, 2023.
+                                                                       Srivastava, A., Rastogi, A., Rao, A., Shoeb, A. A. M., Abid,
+OpenAI. OpenAI Model Craft Challenge: Parameter                          A., Fisch, A., Brown, A. R., Santoro, A., Gupta, A.,
+  Golf, 2026. URL https://github.com/openai/                              Garriga-Alonso, A., et al. Beyond the Imitation Game:
+  parameter-golf.                                                         Quantifying and Extrapolating the Capabilities of Lan-
+                                                                          guage Models. Transactions on Machine Learning Re-
+Pagnoni, A., Pasunuru, R., Rodriguez, P., Nguyen, J.,
+                                                                          search, 2023.
+  Muller, B., Li, M., Zhou, C., Yu, L., Weston, J. E., Zettle-
+  moyer, L., et al. Byte Latent Transformer: Patches Scale             Talmor, A., Herzig, J., Lourie, N., and Berant, J. Common-
+  Better Than Tokens. In Proceedings of the 63rd Annual                  senseQA: A Question Answering Challenge Targeting
+  Meeting of the Association for Computational Linguistics               Commonsense Knowledge. In Proceedings of the 2019
+  (Volume 1: Long Papers), pp. 9238–9258, 2025.                          Conference of the North American Chapter of the Associ-
+                                                                         ation for Computational Linguistics: Human Language
+Paperno, D., Kruszewski, G., Lazaridou, A., Pham, N. Q.,
+                                                                         Technologies, Volume 1 (Long and Short Papers), pp.
+  Bernardi, R., Pezzelle, S., Baroni, M., Boleda, G., and
+                                                                         4149–4158, Minneapolis, Minnesota, June 2019. Associ-
+  Fernández, R. The LAMBADA dataset: Word predic-
+                                                                         ation for Computational Linguistics. doi: 10.18653/v1/
+  tion requiring a broad discourse context. In Proceed-
+                                                                         N19-1421. URL https://aclanthology.org/
+  ings of the 54th Annual Meeting of the Association for
+                                                                         N19-1421/.
+  Computational Linguistics (Volume 1: Long Papers),
+  pp. 1525–1534, Berlin, Germany, August 2016. Asso-                   Team, L. The Llama 3 Herd of Models. arXiv preprint
+  ciation for Computational Linguistics. doi: 10.18653/v1/               arXiv:2407.21783, 2024.
+
+                                                                  10
+                  Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+Tito Svenstrup, D., Hansen, J., and Winther, O. Hash Em-
+  beddings for Efficient Word Representations. Advances
+  in Neural Information Processing Systems, 30, 2017.
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones,
+  L., Gomez, A. N., Kaiser, Ł., and Polosukhin, I. Atten-
+  tion is All You Need. Advances in Neural Information
+  Processing Systems, 30, 2017.
+
+Xu, M., Xu, Y. L., and Mandic, D. P. TensorGPT:
+  Efficient Compression of Large Language Models
+  Based on Tensor-Train Decomposition. arXiv preprint
+  arXiv:2307.00526, 2023.
+
+Yang, Y., Zhou, J., Wong, N., and Zhang, Z. LoRETTA:
+  Low-Rank Economic Tensor-Train Adaptation for Ultra-
+  Low-Parameter Fine-Tuning of Large Language Mod-
+  els. In Proceedings of the 2024 Conference of the
+  North American Chapter of the Association for Com-
+  putational Linguistics: Human Language Technologies
+  (Volume 1: Long Papers), pp. 3161–3176, Mexico
+  City, Mexico, June 2024. Association for Computa-
+  tional Linguistics. doi: 10.18653/v1/2024.naacl-long.
+  174. URL https://aclanthology.org/2024.
+  naacl-long.174/.
+
+Yu, D., Cohen, E., Ghazi, B., Huang, Y., Kamath, P., Kumar,
+  R., Liu, D., and Zhang, C. Scaling Embedding Layers
+  in Language Models. arXiv preprint arXiv:2502.01637,
+  2025.
+Zellers, R., Holtzman, A., Bisk, Y., Farhadi, A., and Choi, Y.
+  HellaSwag: Can a Machine Really Finish Your Sentence?
+  In Proceedings of the 57th Annual Meeting of the Asso-
+  ciation for Computational Linguistics, pp. 4791–4800,
+  2019.
+Zhong, W., Cui, R., Guo, Y., Liang, Y., Lu, S., Wang, Y.,
+  Saied, A., Chen, W., and Duan, N. AGIEval: A Human-
+  Centric Benchmark for Evaluating Foundation Models.
+  In Findings of the Association for Computational Linguis-
+  tics: NAACL 2024, pp. 2299–2314, 2024.
+Zhou, W., Iacovides, G., Konstantinidis, K., Kisil, I., and
+  Mandic, D. Understanding the Rank of Tensor Net-
+  works via an Intuitive Example-Driven Approach. arXiv
+  preprint arXiv:2507.10170, 2025.
+Zhou, W., Gu, Y., Iacovides, G., and Mandic, D. KromHC:
+  Manifold-constrained hyper-connections with kronecker-
+  product residual matrices. In Forty-third International
+  Conference on Machine Learning, 2026.
+
+Zhou, Y., Lei, T., Liu, H., Du, N., Huang, Y., Zhao, V.,
+  Dai, A. M., Le, Q. V., Laudon, J., et al. Mixture-of-
+  Experts with Expert Choice Routing. Advances in Neural
+  Information Processing Systems, 35:7103–7114, 2022.
+
+                                                                 11
+                  Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+A. Proof of Theorem 1
+Theorem A.1. Shared Latents Across n-grams. Let bn (xN −n+1:N ) denote the unnormalized token-space extraction vector
+of an n-gram as defined in Eq. (9), with tokens ordered from oldest to newest. For any n ∈ {3, . . . , N } where N -gram is
+the largest order, if AN −n+1 has full column rank, the token-space extraction vector of the shorter (n − 1)-gram context,
+obtained by dropping the oldest token xN −n+1 , satisfies
+                                                          X
+                                bn−1 (xN −n+2:N ) =                 cxN −n+1 bn (xN −n+1:N ),                          (14)
+                                                      xN −n+1 ∈V
+
+
+where cxN −n+1 ∈ R depends only on wN −n+1 and AN −n+1 .
+
+Proof. Let n ∈ {3, . . . , N } and let A = AN −n+1 ∈ RV ×R and w = wN −n+1 ∈ RR . We define the shared suffix vector
+as follows
+               q(xN −n+2:N ) := w1 ⊙ · · · ⊙ wN −n ⊙ AN −n+2 (xN −n+2 , :) ⊙ · · · ⊙ AN (xN , :) ∈ RR ,         (15)
+which collects every factor shared by orders n and n−1. Based on Eq. (9), we can write the two extraction vectors as
+
+             bn (xN −n+1:N ) = A(xN −n+1 , :) ⊙ q(xN −n+2:N ), bn−1 (xN −n+2:N ) = w ⊙ q(xN −n+2:N ).                  (16)
+
+     A has full column rank, its rows span RR . Therefore, there exist coefficients {cxN −n+1 }xN −n+1 ∈V satisfying
+SinceP
+w = xN −n+1 ∈V cxN −n+1 A(xN −n+1 , :). Writing out the Hadamard product gives
+                                                               X                                
+                        bn−1 (xN −n+2:N ) = w ⊙ q =                       cxN −n+1 A(xN −n+1 , :) ⊙ q
+                                                             xN −n+1 ∈V
+                                                              X                                                        (17)
+                                                     =                cxN −n+1 A(xN −n+1 , :) ⊙ q,
+                                                                               |     {z         }
+                                                         xN −n+1 ∈V
+                                                                                   bn (xN −n+1:N )
+
+
+where cxN −n+1 depends only on w = wN −n+1 and A = AN −n+1 .
+
+B. Downstream Tasks
+We evaluate downstream task performance using a broad suite of tasks covering commonsense reasoning, scientific question
+answering, reading comprehension, language modeling, symbolic reasoning, and factual knowledge. The multiple-choice
+group includes HellaSwag (Zellers et al., 2019) zero-shot and 10-shot variants for grounded commonsense completion,
+ARC-Easy and ARC-Challenge (Clark et al., 2018) for elementary and challenging scientific reasoning, COPA (Gordon
+et al., 2012) and CommonsenseQA (Talmor et al., 2019) for causal and commonsense inference, PIQA (Bisk et al., 2020) for
+physical commonsense, OpenBookQA (Mihaylov et al., 2018) for open-domain science facts, AGI-Eval LSAT-AR (Zhong
+et al., 2024) for analytical reasoning, BoolQ (Clark et al., 2019) for yes/no question answering, and BigBench (Srivastava
+et al., 2023) language identification.
+The language-modeling and generation-style group includes LAMBADA (Paperno et al., 2016) for long-range next-word
+prediction, SQuAD (Rajpurkar et al., 2016) and CoQA (Reddy et al., 2019) for extractive and conversational question
+answering, Winograd (Levesque et al., 2012) and Winogrande (Sakaguchi et al., 2021) for pronoun and commonsense
+coreference resolution, and BigBench (Srivastava et al., 2023) tasks such as Wikidata QA, Dyck languages, CS algorithms,
+operators, and repeat-copy logic, which test factual recall, formal-language structure, algorithmic reasoning, symbolic
+operations, and sequence-copying ability.
+Following DataComp-LM (Li et al., 2024), we report CORE as an aggregate downstream metric. CORE averages the
+centered accuracy across tasks, where each task score is normalized so that random guessing corresponds to 0 and perfect
+accuracy corresponds to 1. This makes results more comparable across tasks with different chance levels.
+Together, these benchmarks test whether TN-gram’s validation-loss improvements translate into broader downstream
+generalization. We report both individual task accuracies and CORE, using CORE as a compact summary of overall
+downstream performance.
+
+                                                               12
+                                          Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+
+                                                           Raw GPT               Engram                                   TN-gram
+
+
+
+
+Validation Loss at Final Step                                                    CORE metric at Final Step
+                                1.83                                                                         0.120
+
+                                                                                                             0.115
+                                1.82
+                                                                                                             0.110
+                                1.81
+                                       1 2 3 4 5 6 7 8 9                                                             1 2 3 4 5 6 7 8 9
+                                           N (number of grams)                                                           N (number of grams)
+    Figure 5. Final-step performance of 18-layer transformer models across n-gram orders N . Left: TN-gram yields the lowest validation
+    loss than Engram and raw GPT baseline. The tensor rank in TN-gram is configured such that it always has less parameters than Engram.
+    Right: TN-gram achieves higher CORE score, with strongest gain at larger N .
+
+
+     C. Scaling n-gram Order in a 19-Layer Transformer
+    To evaluate the scaling performance of our proposed TN-gram, we conducted experiments using 18-layer transformers with
+    embedding dimension 1024, and trained it for 10,000 steps. The validation loss and the CORE score at the final step are
+    shown in Figure 5.
+
+     D. Context-Aware Gating
+    This section details the Engram-style (Cheng et al., 2026) context-aware gating mechanism used to inject TN-gram memory
+    into the Transformer. At position t, let ht ∈ Rdmodel denote the current hidden state, and let kt , vt ∈ Rdmodel denote the
+    memory Key and Value vectors produced from the extracted n-gram representations. The gate compares the current context
+    with the memory Key and suppresses memory values that are poorly aligned with the hidden state.
+    We first compute a normalized alignment score and transform it into a scalar gate:
+                                                   RMSNorm(ht )⊤ RMSNorm(kt )                                                p             
+                                            αt =           √                  ,                               gt = σ sign(αt ) max(|αt |, ϵ) ,   (18)
+                                                             dmodel
+    where σ(·) is the sigmoid function and ϵ = 10−6 . The signed square-root transformation reduces the magnitude of extreme
+    dot products while preserving their sign. The gated memory is ṽt = gt vt .
+    Finally, following Engram (Cheng et al., 2026), we apply a short depthwise causal convolution to the sequence of gated
+    values before adding the memory output to the residual stream. Let ṽ denote the sequence of gated values over time. With
+    kernel size w = 3, dilation δ = N , and SiLU activation, the memory output added to the Transformer hidden state is
+
+                                                            yt = ṽt + SiLU(Conv1D (RMSNorm(ṽ)))t .                                             (19)
+
+     E. Hyperparameters
+    Table 4 reports the shared training and model hyperparameters. Unless otherwise noted, all models are trained for 6000
+    steps on length-1024 sequences with a global batch size of 524,288 tokens. Depending on the size of the model, training
+    was performed using either 4 × NVIDIA A100 (80GB) GPUs or a single L40S GPU (48GB). The backbone is a 9-layer
+    Transformer with hidden size 512, 8 query heads, 4 KV heads, RoPE base 10,000, tied input/output embeddings, and a
+    two-layer MLP with expansion factor 2. Engram and TN-gram insert Engram memory modules in layers 1 and 7.
+    We use Muon (Jordan et al., 2024) for matrix-shaped Transformer parameters and Adam (Kingma & Ba, 2014) for
+    embeddings, scalar/control parameters, and the LM head. Muon uses learning rate 0.04, Nesterov momentum ramped from
+
+                                                                                 13
+                  Tensorizing Engram: Sharing Latents Across N-Gram Embeddings is Beneficial in LLMs
+
+                                              Table 4. Shared hyperparameters.
+
+                                      Name                            Value
+                                      Sequence length                 1024
+                                      Global batch size               524,288 tokens
+                                      Training steps                  6000
+                                      Transformer blocks              9
+                                      Hidden dimension                512
+                                      Attention heads / KV heads      8/4
+                                      MLP expansion factor            2
+                                      RoPE base                       10,000
+                                      Tied embeddings                 Yes
+                                      Engram layers                   1, 7
+                                      Random seed                     1337
+
+
+0.85 to 0.95 over the first 500 steps, and 5 Newton–Schulz steps for orthogonalization. Adam uses β1 = 0.9, β2 = 0.95, and
+ϵ = 10−8 . For tied embeddings, the shared embedding table uses learning rate 0.05. Scalar/control parameters use learning
+rate 0.04. Learning rates are constant until the final 1200 steps, then linearly decayed to zero.
+
+                                             Table 5. Optimizer hyperparameters.
+
+                                   Name                     Value
+                                   Matrix optimizer         Muon
+                                   Matrix LR                0.04
+                                   Muon momentum            0.85 → 0.95 over 500 steps
+                                   Adam β1 , β2 , ϵ         0.9, 0.95, 10−8
+                                   Tied embedding LR        0.05
+                                   Scalar/control LR        0.04
+                                   Warmdown steps           1200
+
+
+
+
+                                                             14
+

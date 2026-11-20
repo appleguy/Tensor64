@@ -1,0 +1,63 @@
+{
+  "avg_active_context": 192.5,
+  "conditional_command_saving_b_vs_a_ms": 0.894,
+  "cpu_fixed_scale_pack_ms_bound": [
+    0.0,
+    107.0
+  ],
+  "cpu_fp32_softmax_saved_ms_bound": [
+    0.0,
+    107.5
+  ],
+  "heads_per_token": 160,
+  "measurement_gate": "do not infer a 750ms token result until 128/128 RSP-vs-C replay and isolated ABBA console runs",
+  "new_rsp_softmax_nominal_instructions_per_token": 4690800,
+  "new_rsp_softmax_single_cycle_lower_ms": 75.0528,
+  "new_rsp_softmax_uncalibrated_upper_ms": 120.0845,
+  "new_sp_dma": {
+    "lower_ms": 0.809,
+    "scope": "extra raw/scales DMAs plus stats/WCode/descriptor proxy; no overlap guarantees",
+    "upper_ms": 2.147
+  },
+  "physical_reference_ms": 783.77452,
+  "physical_target_ms": 750.0,
+  "rsp_softmax_static_instruction_model": {
+    "code_per_active_position": 30,
+    "code_per_padded_position": 10,
+    "exp_per_position": 57,
+    "max_per_position": 14,
+    "score_per_pass": 24
+  },
+  "rungs": {
+    "a_rsp_softmax_cpu_sequences": {
+      "hypothetical_nominal_ms": 805.305,
+      "new_rsp_command_count": 800,
+      "physical_ms_interval": [
+        752.136,
+        1013.006
+      ],
+      "tick_priced_only_nominal_ms": 815.56,
+      "waits_remaining": "CPU waits for K; still sequences V, final V wait"
+    },
+    "b_fused_head": {
+      "hypothetical_nominal_ms": 804.411,
+      "new_rsp_command_count": 160,
+      "physical_ms_interval": [
+        751.242,
+        1012.112
+      ],
+      "tick_priced_only_nominal_ms": 814.666,
+      "waits_removed": "160 K->CPU softmax->V handoffs; only final head wait remains"
+    },
+    "c_norm_activation_quant": {
+      "physical_ms_interval": null,
+      "reason": "not implemented; separate fixed numeric quality and RSP overlay needed; unpriced"
+    }
+  },
+  "schema": "g3.rsp-head.tick-uncertified.v1",
+  "tick_graph_complete": false,
+  "tick_priced_events": 64335,
+  "tick_priced_only_baseline_ms": 794.0288853333333,
+  "tick_unpriced_events": 27502,
+  "uncertainty": "not certified: physical gap after Q 107.5ms is not a softmax measurement, instruction timing and CPU scale packing unmeasured, Tick baseline has 27k+ unpriced events"
+}

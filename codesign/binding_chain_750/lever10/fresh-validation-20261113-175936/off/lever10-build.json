@@ -1,0 +1,12 @@
+{
+  "builder_sha256": "28db82c4acb1f56959d13c0f47a774b5af643eaeeec09eca33917f7f84e73262",
+  "compiled_rom_build_id": null,
+  "compiled_source_sha256": {},
+  "elf_sha256": "efd1ccab266a23624945fcec6c82276258eefe242d917a26efe8373dcac804d0",
+  "emulator": "NOT RUN",
+  "enabled": false,
+  "note": "upstream manifest build ID and source hashes are calculated before staging; the enabled ROM ID has an l10 suffix; use this receipt for final values",
+  "physical_console": "NOT RUN",
+  "rom_sha256": "7a2894aa55071b42245a183cd95bffa48a9eeb42f49f0435a223bcf3768cd679",
+  "staging_count": 0
+}

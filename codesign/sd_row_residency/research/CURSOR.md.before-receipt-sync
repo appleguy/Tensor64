@@ -1,0 +1,84 @@
+# Research cursor
+
+Current frontier: pass 9; conditional 24k/32k storage-space feasibility only, but no usable SC64 row transport is established. Hard blockers: no immutable allocator-backed row LBA map; no bounded all-writers-idle/abort on SD/PI timeout/error; unknown row+Engram physical endpoint and full runtime RDRAM peak. M1 submitted at 2026-11-13T08:50:17-08:00 with no reply/admission outcome observed; M2 not submitted or fired. Earlier pass-specific pending-M1 text below is superseded.
+
+Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
+
+Discovery rounds this pass: R2, R3, R4, five distinct queries each; all exact queries and search leads are logged at the end of `SYNTHESIS.md`. Three rounds did not discover another relevant N64 runtime implementation; R4 surfaced one USB GUI wrapper excluded as irrelevant to on-console reads. This is not the final saturation sequence: topic deepening remains in progress and conclusion changed in pass 2.
+
+Actual primary-source opens this pass: current SC64 protocol docs and memory map; pinned SC64 `sc64.c`, controller `cfg.c` and `sd.c`; pinned libdragon `cart.c`, `cart.h`, `n64sys.c`; libdragon DMA/cache API docs; Nintendo `osPiRawStartDma` reference; whole-image shape outputs and existing G3 runtime/tests/ABI read-only. SOURCES.tsv contains 10 normalized URL identities actually opened (repeat opens counted once); search-result snippets are excluded. Local corpus primary source paths and inspected Tensor64 files are separately identified in synthesis.
+
+## Topic status
+- Exact API/DMA/cache/alignment/ownership: deep — synchronous SC64 SD helper, controller copy to cart memory, libcart PI+cache stage, alignment paths source-inspected; actual device mapping and ninth-read timing unknown.
+- LBA allocation/bank integrity: first-pass — existing solver validates Engram extents/hash; input-row sidecar allocation/build rule and filesystem extent publication still need a concrete safe packing prescription.
+- Blocking/asynchronous lifecycle/Engram coexistence: deep in source and production scheduler — current wrappers and G3 hold policy serialize; physical contention/possible firmware-specific overlap remains unknown.
+- Worst-case movement/RDRAM buffers: first-pass — sector granularity and scratch estimates computed; exact allocator lifetime/fragmentation and safe cache eviction remain unknown.
+- Next-token dependency/prefetch: first-pass — next token ID is unavailable before decode; only speculation over multiple candidate IDs can prefetch; no useful hit-rate evidence.
+- Alternatives/negative cases at 24k/32k: deep shape-only counters and row packing alternatives recorded; complete rebuilt image/runtime fit remains unknown.
+- Integration decision/experiment: first-pass — conditionally viable, preserve fallback; need physical ninth/random/boundary comparison and packer/runtime adoption decision.
+
+## Milestones
+- M1: [fired 2026-11-13T08:50:17-08:00] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113; send.json sent=true/state=submitted (GPT-6, Extra High); thread https://chatgpt.com/g/g-p-6aeae2c708f88191a40dbe10a0cdd678-paperclipweb/c/6af73fcc-b538-83e8-8c87-5bd1513199f0. No reply yet.
+- M1 receipt also recorded in lane INBOX at 2026-11-13T08:55; research Bead `t-train.8.12`; M2 not fired.
+- M2 not fired. Stop at the lead-defined actionable physical unknown with an explicit incomplete handoff; do not add generic searches while awaiting M1.
+
+## Pass 3 recovery update
+
+Canonical research files recovered from AO common repo commit `5c19cfb3c1bcd3f50312f1e46f28d8315d8e78aa` (parent `42f06d17deb2e25e171122e4c2d662354dd77041`); see `RECOVERY.md`. Corrected raw 272-byte PI-DMA-length claim and separated dense-stream phase (16/32) from reset 15-row groups (7/15). No new external sources opened in this recovery pass. Next: resolve exact allocator/manifest LBA ownership and RDRAM/cache lifetimes; physical ninth-read/contention remains a hardware-only gate.
+
+
+## Pass 4 — source-backed service and unresolved physical gate
+
+- Current public libcart path is sync/serial by construction; separate raw SD->BRAM API path is physically shown to overlap a 64-KiB SDRAM PI stream (0.211-ms exposed of 0.834-ms SD, ~0.0005% DMA change; synthetic 8-read token saves 5.41-5.44 ms). Not evidence for input-row runtime or present Engram runtime.
+- C reader contract: sync callback; one 512-byte sector/token; borrowed 512-byte stage; timeout backend must stop all DMA before return; no async cancellation/cache/transport. 896 text, 64-byte local stack frame, stage and callback excluded.
+- LBA contract is enforceable bounds+disjointness only after packer-owned allocation exists; manifest bounds do not prove filesystem allocation. Existing post-Engram start is hypothetical only.
+- Actionable unknown: physical ninth row read integrated with eight Engram reads under random/cold and repeated/warm IDs, BRAM overlap and RDRAM copy; current bank bytes and LBA interval immutable.
+- M1 queue64 remains pending/not sent; M2 not fired.
+
+
+## Pass 5 — source-backed transport blocker and stopping handoff
+
+Inspected the committed fail-closed `sd_rows/sc64_transport` prototype and its implementation. It refuses all production fetches; model abort/quiescence events are hypothetical, not MMIO or physical evidence. The underlying controller timeout/error path does not wait for STOP acknowledgement, while the synchronous reader contract requires no SD/PI writer to reach the borrowed stage after callback return. This identifies the actionable integration unknown: bounded all-writers-idle proof on every error/timeout path (or an asynchronous quarantined-buffer contract). The local source and evidence are recorded in `SOURCES.tsv` and `SYNTHESIS.md`.
+
+This pass adopts the lead's stopping rule: stop broad discovery at this sourced integration decision/actionable physical unknown and make an explicitly incomplete handoff; do not pursue quiet-round or source-count churn.
+
+## Topic status (authoritative current state)
+- API/DMA/cache/alignment/ownership: deep source evidence; failure-path quiescence and physical endpoint unknown.
+- LBA allocation/bank integrity: actionable unknown; no packer-owned allocation/publication rule proves safe row LBAs. Preserve Engram bytes and extents exactly.
+- Blocking/asynchronous lifecycle and Engram coexistence: source/runtime schedule known; no proven bounded abort-and-idle contract for callback timeout/error; physical contention unknown.
+- Worst-case movement/RDRAM buffers: 512-byte stage and reader footprint known; runtime allocation/lifetime/fragmentation unknown.
+- Next-token/cache/prefetch: token dependency known; hit-rate evidence absent.
+- Alternatives/negative cases: shape/layout calculations only; no complete rebuilt-image/runtime proof.
+- Integration decision: do not adopt/enable transport; keep fail-closed, preserve fallback. Next gate: source-supported bounded quiescence or async ownership design, then allocated disposable scratch test, followed by actual G3 ninth-read/random/boundary/contention measurement.
+
+## Milestones
+- M1: [fired 2026-11-13] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113 (send.json: sent=true, state=submitted).
+- M2: not fired.
+- M2: not queued; not fired.
+
+
+## Pass 6 — model verification, unresolved actual contract
+
+Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests and compilation passed; 960 executable text bytes, with `size -A` total 1,171 bytes including ELF metadata; `model_begin`/`fail` stack frames 72 bytes each. Because the actual callback refuses reads and abort/quiescence signals are simulated, this does not prove hardware completion/deadline or runtime lifetime/allocator constraints. No topic promoted based on the test. Stop broad discovery under the lead's current criterion; outstanding handoff is precise: obtain supported bounded SD+PI all-writers-idle proof (or async quarantined ownership), implement real allocated extent/arbiter binding, then perform error-injection and row+Engram physical tests. M1 queue64 pending/not sent; M2 not fired.
+
+
+## Pass 7 — allocation prototype checked; integration handoff
+
+Inspected the packer-side geometry and manifest functions and ran its three unit tests successfully. The geometry helper explicitly returns `free_space_verified: false`; candidate start is merely Engram end, and tests only check bounds/overlap/shape. No allocator-produced row extent, final image relocation proof or runtime manifest exists. Hence exact LBA ownership is now an evidenced blocker rather than only a gap. Conditional shape-only 24k/32k feasibility does not imply allocated card/image/runtime feasibility. Full findings and required gates are in `SYNTHESIS.md`; integration Bead is `t-train.8.11` (lead `tensor64-lead`).
+
+Topic status: API/cache/alignment and source scheduling deep; real timeout quiescence unresolved. LBA/packer ownership not satisfied. Actual RDRAM lifetime/peak and row cache policy unknown. Next-token prediction hit rate unknown. 24k/32k calculations remain shape-only, no candidate image. Physical ninth-read gate remains unrun. M1 queue64 pending/not sent (not fired); M2 not fired.
+
+
+## Pass 8 — runtime consumer and generated-token ordering
+
+Source-inspected `guest_binding.h`, `input_row.h`, `e2e_core.c` and `main.c`: synchronous callback copies/decodes packed row into state at S_EMBED, then packed bytes may be reused; current DMA buffer 320 B aligned64, proposed sector stage must be 512 B. Optional cache off by default; W=16 adds 4,080 row+60 token bytes, W=32 adds 8,432+124; these do not establish total live RDRAM or hit rates. The generated next token becomes known only when e_step returns argmax; caller then Engram-prefetches it before following step. Prompt prefill is known-token case. Focused guest fake tests passed cache modes 0/1/16; no real SD. Findings, normalized commit/path sources and constraints added to synthesis.
+
+Topic updates: API/cache/DMA source behavior deepened; LBA allocation remains unproven; actual static-buffer placement/peak/stack still unknown; prefetch ordering is source-known but hit rate unknown; no candidate 24k/32k built and no physical ninth-row test. M1 queue64 pending/not sent; M2 not fired.
+
+
+## Pass 9 — M1 send receipt
+
+Verified actual Web run `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113`: `send.json` has `sent: true`, `state: submitted`, model GPT-6; no reply/output artifact was present at verification. M1 is now fired (not merely queued); M2 remains unfired. The send receipt arrived after Pass 8 analysis; the current local synthesis contains source-backed consumer/cache/token-order findings. Do not claim Web response or M2 completion until files/admission verify them.
+
+## Pass 9 — source-to-physical boundary and next gate
+Pinned libdragon trunk and preview both use synchronous `sc_card_rd_dram`/`sc_card_rd_cart`; `FF_USE_FASTSEEK=0` and upstream open PR #961 do not publish durable file LBAs. Pinned SC64 `sd_read_sectors`/bootloader lacks a bounded all-writers-idle acknowledgement for every failure. Verified source-code BRAM/SDRAM arbitration and corrected the top-level row-crossing fraction to 7/15 (reset blocks), 16/32 (continuous). Physical 2026-10-17 blocking random 512B p50/p99 0.793/0.839 ms is separate from 2026-10-21 raw BRAM 0.834 ms, 0.211 ms exposed; neither measures the added row+Engram path. Host tests: 3/3 row tests, sanitized fail-closed transport and VR4300/o64 build pass. Full integration gate and shape figures are in pass 9 of SYNTHESIS.md. Decision: shape-only conditional interest, no adoption or device writes. Next: a verified immutable allocation plus lifetime/abort contract; then only approved physical disposable-scratch and G3 ninth-read tests. M1 sent 2026-11-13T08:50:17-08:00, response absent; M2 not sent.

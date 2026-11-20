@@ -1,0 +1,5298 @@
+{
+  "canonical_spec_hash": "eadde4c5ff3cec56abf077909a23d3ac86be5f70d4fe8f324a53b11023c19933",
+  "certification_audit": {
+    "candidate_evidence_classes": {
+      "ANALYTIC-from-MEASURED-PHYS": 640,
+      "MEASURED-PHYS-INSITU-CANDIDATE": 7680,
+      "OBSERVED-PHYS-CONDITIONAL-UPPER": 11270
+    },
+    "candidate_groups": [
+      {
+        "calibration": "attention_service_calibration.json",
+        "count": 7680,
+        "evidence_class": "MEASURED-PHYS-INSITU-CANDIDATE",
+        "max_ticks": 423,
+        "min_ticks": 172,
+        "operation": "rsp_attention_chunk",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "sum_ms": 41.7792
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 6721,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 80,
+        "min_ticks": 61,
+        "operation": "sp_input_dma_activation",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "sum_ms": 8.746666666666666
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 2708,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 60,
+        "min_ticks": 60,
+        "operation": "sp_output_dma",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "sum_ms": 3.46624
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 880,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 60,
+        "min_ticks": 60,
+        "operation": "sp_output_dma",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "sum_ms": 1.1264
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 640,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 80,
+        "min_ticks": 61,
+        "operation": "sp_input_dma_attention_vector",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "sum_ms": 0.96256
+      },
+      {
+        "calibration": "attention_service_calibration.json",
+        "count": 320,
+        "evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+        "max_ticks": 16,
+        "min_ticks": 16,
+        "operation": "rsp_attention_result_init",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "sum_ms": 0.10922666666666667
+      },
+      {
+        "calibration": "attention_service_calibration.json",
+        "count": 320,
+        "evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+        "max_ticks": 7,
+        "min_ticks": 7,
+        "operation": "rsp_attention_vector_load",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "sum_ms": 0.047786666666666665
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 320,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 78,
+        "min_ticks": 78,
+        "operation": "sp_output_dma",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "sum_ms": 0.53248
+      },
+      {
+        "calibration": "g3_sp_dma_geometry_calibration.json",
+        "count": 1,
+        "evidence_class": "OBSERVED-PHYS-CONDITIONAL-UPPER",
+        "max_ticks": 60,
+        "min_ticks": 60,
+        "operation": "sp_input_dma_sums",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "sum_ms": 0.00128
+      }
+    ],
+    "candidate_priced": 19590,
+    "catalog_priced": 69775,
+    "catalog_unpriced": 22062,
+    "catalog_unpriced_groups": [
+      {
+        "count": 7680,
+        "example_id": "p00.attention.key0.half0.sp.compute0",
+        "operation": "rsp_attention_chunk",
+        "reason": "no matching exclusive physical service for this RSP operation; GEMV body cycles do not cover its control or command work (candidate: physical RSP probe needed)",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": null
+      },
+      {
+        "count": 6720,
+        "example_id": "p00.wd.sp.chunk0.activation0",
+        "operation": "sp_input_dma_activation",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 128,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 2708,
+        "example_id": "p00.q.sp.chunk0.output",
+        "operation": "sp_output_dma",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 128,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 880,
+        "example_id": "p00.wg.tile0.dma",
+        "operation": "sp_output_dma",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 128,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "byte"
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.value0.half0.sp.result_init",
+        "operation": "rsp_attention_result_init",
+        "reason": "no matching exclusive physical service for this RSP operation; GEMV body cycles do not cover its control or command work (candidate: physical RSP probe needed)",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": null
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.key0.half0.sp.vector_load",
+        "operation": "rsp_attention_vector_load",
+        "reason": "no matching exclusive physical service for this RSP operation; GEMV body cycles do not cover its control or command work (candidate: physical RSP probe needed)",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": null
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.key0.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.key0.half0.sp.input",
+        "operation": "sp_input_dma_attention_vector",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 128,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": "byte"
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.value0.half0.sp.input",
+        "operation": "sp_input_dma_attention_vector",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 256,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": "byte"
+      },
+      {
+        "count": 320,
+        "example_id": "p00.attention.value0.half0.sp.output",
+        "operation": "sp_output_dma",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 256,
+        "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+        "unit": "byte"
+      },
+      {
+        "count": 180,
+        "example_id": "p00.attention.key0.syncpoint",
+        "operation": "rsp_syncpoint_issue",
+        "reason": "CPU fence/syncpoint issue not separately timed; wait must not be charged again as CPU execution",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.value0.reduce",
+        "operation": "checked_ordered_add",
+        "reason": "7.402-ms V unpack+sum stage includes already-priced cache/unpack and must be reduced before assigning ordered adds",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.softmax0",
+        "operation": "ordered_softmax_quant",
+        "reason": "138.371-ms attn_softmax_wcodes is RSP-outstanding stage wall, not 160 exclusive CPU softmax prices",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.value0.flush",
+        "operation": "rsp_flush",
+        "reason": "RSP wait/poll is an inclusive observed wall, not exclusive CPU service",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 142,
+        "example_id": "p00.q.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 103,
+        "example_id": "p00.q.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": null
+      },
+      {
+        "count": 100,
+        "example_id": "p00.q.convert",
+        "operation": "q6_to_float",
+        "reason": "52.712-ms expert backend is inclusive of unpack, dequantization and SiLU; no exclusive conversion cycles",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+        "unit": null
+      },
+      {
+        "count": 80,
+        "example_id": "p00.q.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 2048,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 80,
+        "example_id": "p00.q.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 2048,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 62,
+        "example_id": "p00.q.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1024,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 62,
+        "example_id": "p00.q.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 52,
+        "example_id": "token.input_decode",
+        "operation": "cpu",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.shared_down_quant",
+        "operation": "activation_quant",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.expert_wb_act",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1024,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "byte"
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "byte"
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.init_done",
+        "operation": "counter_init_complete",
+        "reason": "RSP counter initialization has no exclusive cycle/clock measurement",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.init_issue",
+        "operation": "counter_init_issue",
+        "reason": "CPU counter initialization and IRQ dispatch are not individually measured",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.rsp_done",
+        "operation": "rsp_command_done",
+        "reason": "RSP completion edge is a synchronization milestone, not a measured RSP execution service",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.unpack",
+        "operation": "unpack_and_scale",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 21,
+        "example_id": "p00.k.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 512,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 21,
+        "example_id": "p00.k.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 512,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.attention.finish",
+        "operation": "attention_finish",
+        "reason": "Finish marker is an edge, not a second charge for observed head work",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1280,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1408,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 40,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 44,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_raw_prepare",
+        "operation": "cache_writeback_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_snapshot",
+        "operation": "quantized_input_snapshot",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.attention_residual",
+        "operation": "residual_add",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.rope_kv",
+        "operation": "rope",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ffn_residual",
+        "operation": "routed_residual_add",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_syncpoint",
+        "operation": "rsp_syncpoint_issue",
+        "reason": "CPU fence/syncpoint issue not separately timed; wait must not be charged again as CPU execution",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 40,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 44,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.step_embedding",
+        "operation": "step_embedding",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "load00.cache_finalize",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "load00.expert_address",
+        "operation": "expert_address",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "p00.kv_store",
+        "operation": "kv_store",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_cache_invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_projection.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 4096,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 65536,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 256,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 8,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_cache_prepare",
+        "operation": "cache_writeback_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_cpu",
+        "operation": "cpu",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_apply",
+        "operation": "engram_apply",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_pi",
+        "operation": "input_pi",
+        "reason": "272-byte input is outside measured PI fit and can cross 64-KiB page boundary",
+        "resources": [
+          "pi"
+        ],
+        "size": 272,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.logits_and_argmax",
+        "operation": "logits_conversion",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.final_norm_quant",
+        "operation": "norm_quant",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.next_routes_published",
+        "operation": "route_publish",
+        "reason": "Trace lacks route-publication-to-issue/retirement edge; wakeup cost and exposed waiting unknown",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.router_input",
+        "operation": "router_input",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.runtime_end",
+        "operation": "runtime_token_end",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.history_observe",
+        "operation": "sampler_history",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.sd_usb",
+        "operation": "sd_usb",
+        "reason": "SD/USB transfer shares PI/USB; no separately measured device occupancy",
+        "resources": [
+          "pi",
+          "sd_usb"
+        ],
+        "size": 4096,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.sp.activation_cached",
+        "operation": "sp_input_dma_activation",
+        "reason": "calibrated tile exposure includes overlap and is not an exclusive DMA occupancy (candidate: event_sim.sp_dma_term)",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 256,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 8,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.router_next",
+        "operation": "trained_router",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_projection.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 4096,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 65536,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      }
+    ],
+    "certificate_valid": false,
+    "coverage_sum_verified": true,
+    "graph_complete": false,
+    "graph_omissions": [
+      "GEMV and attention internal SP DMA and shared scratch ownership",
+      "expert queued-command internal SP DMA",
+      "cross-token ring ownership and scheduling",
+      "optional UI and tokenizer execution",
+      "SP DMA/DMEM contention and physical service durations",
+      "other DMEM regions and cross-kernel buffer ownership",
+      "guest cache and interrupt interactions",
+      "actual asynchronous DMA and compute overlap",
+      "attention query and KV bank buffer ownership"
+    ],
+    "obligations": [
+      "GRAPH: GEMV and attention internal SP DMA and shared scratch ownership",
+      "GRAPH: expert queued-command internal SP DMA",
+      "GRAPH: cross-token ring ownership and scheduling",
+      "GRAPH: optional UI and tokenizer execution",
+      "GRAPH: SP DMA/DMEM contention and physical service durations",
+      "GRAPH: other DMEM regions and cross-kernel buffer ownership",
+      "GRAPH: guest cache and interrupt interactions",
+      "GRAPH: actual asynchronous DMA and compute overlap",
+      "GRAPH: attention query and KV bank buffer ownership",
+      "UNPRICED: 2472 event services without exclusive service prices",
+      "CONDITIONAL: 19590 measured-source candidates are not verified exclusive in-situ service prices"
+    ],
+    "remaining_event_ids": [
+      "load00.cache_finalize",
+      "load00.expert_address",
+      "load01.cache_finalize",
+      "load01.expert_address",
+      "load02.cache_finalize",
+      "load02.expert_address",
+      "load03.cache_finalize",
+      "load03.expert_address",
+      "load04.cache_finalize",
+      "load04.expert_address",
+      "load05.cache_finalize",
+      "load05.expert_address",
+      "load06.cache_finalize",
+      "load06.expert_address",
+      "load07.cache_finalize",
+      "load07.expert_address",
+      "load08.cache_finalize",
+      "load08.expert_address",
+      "load09.cache_finalize",
+      "load09.expert_address",
+      "p00.attention.finish",
+      "p00.attention.key0.submit",
+      "p00.attention.key0.syncpoint",
+      "p00.attention.key1.submit",
+      "p00.attention.key1.syncpoint",
+      "p00.attention.key2.submit",
+      "p00.attention.key2.syncpoint",
+      "p00.attention.key3.submit",
+      "p00.attention.key3.syncpoint",
+      "p00.attention.key4.submit",
+      "p00.attention.key4.syncpoint",
+      "p00.attention.key5.submit",
+      "p00.attention.key5.syncpoint",
+      "p00.attention.key6.submit",
+      "p00.attention.key6.syncpoint",
+      "p00.attention.key7.submit",
+      "p00.attention.key7.syncpoint",
+      "p00.attention.softmax0",
+      "p00.attention.softmax1",
+      "p00.attention.softmax2",
+      "p00.attention.softmax3",
+      "p00.attention.softmax4",
+      "p00.attention.softmax5",
+      "p00.attention.softmax6",
+      "p00.attention.softmax7",
+      "p00.attention.value.syncpoint",
+      "p00.attention.value0.flush",
+      "p00.attention.value0.reduce",
+      "p00.attention.value0.submit",
+      "p00.attention.value1.flush",
+      "p00.attention.value1.reduce",
+      "p00.attention.value1.submit",
+      "p00.attention.value2.flush",
+      "p00.attention.value2.reduce",
+      "p00.attention.value2.submit",
+      "p00.attention.value3.flush",
+      "p00.attention.value3.reduce",
+      "p00.attention.value3.submit",
+      "p00.attention.value4.flush",
+      "p00.attention.value4.reduce",
+      "p00.attention.value4.submit",
+      "p00.attention.value5.flush",
+      "p00.attention.value5.reduce",
+      "p00.attention.value5.submit",
+      "p00.attention.value6.flush",
+      "p00.attention.value6.reduce",
+      "p00.attention.value6.submit",
+      "p00.attention.value7.flush",
+      "p00.attention.value7.reduce",
+      "p00.attention.value7.submit",
+      "p00.attention_residual",
+      "p00.ed.activation_writeback",
+      "p00.ed.convert",
+      "p00.ed.invalidate",
+      "p00.ed.sp.sums",
+      "p00.ed.submit",
+      "p00.ed.sums_writeback",
+      "p00.ed.unpack",
+      "p00.eg.invalidate",
+      "p00.eg.sp.sums",
+      "p00.eg.submit",
+      "p00.eg.unpack",
+      "p00.eu.invalidate",
+      "p00.eu.sp.sums",
+      "p00.eu.submit",
+      "p00.eu.unpack",
+      "p00.expert_down_quant",
+      "p00.expert_raw_prepare",
+      "p00.expert_snapshot",
+      "p00.expert_syncpoint",
+      "p00.expert_wb_act",
+      "p00.expert_wb_sums",
+      "p00.ffn_residual",
+      "p00.k.activation_writeback",
+      "p00.k.convert",
+      "p00.k.invalidate",
+      "p00.k.sp.sums",
+      "p00.k.submit",
+      "p00.k.sums_writeback",
+      "p00.k.unpack",
+      "p00.kv_store",
+      "p00.o.activation_writeback",
+      "p00.o.convert",
+      "p00.o.invalidate",
+      "p00.o.sp.sums",
+      "p00.o.submit",
+      "p00.o.sums_writeback",
+      "p00.o.unpack",
+      "p00.q.activation_writeback",
+      "p00.q.convert",
+      "p00.q.invalidate",
+      "p00.q.sp.sums",
+      "p00.q.submit",
+      "p00.q.sums_writeback",
+      "p00.q.unpack",
+      "p00.rope_kv",
+      "p00.shared_down_quant",
+      "p00.step_embedding",
+      "p00.swiglu_expert",
+      "p00.swiglu_shared",
+      "p00.v.activation_writeback",
+      "p00.v.convert",
+      "p00.v.invalidate",
+      "p00.v.sp.sums",
+      "p00.v.submit",
+      "p00.v.sums_writeback",
+      "p00.v.unpack",
+      "p00.wd.activation_writeback",
+      "p00.wd.convert",
+      "p00.wd.invalidate",
+      "p00.wd.sp.sums",
+      "p00.wd.submit",
+      "p00.wd.sums_writeback",
+      "p00.wd.unpack",
+      "p00.wg.activation_writeback",
+      "p00.wg.init_done",
+      "p00.wg.init_issue",
+      "p00.wg.rsp_done",
+      "p00.wg.sp.sums",
+      "p00.wg.submit",
+      "p00.wg.sums_writeback",
+      "p00.wu.activation_writeback",
+      "p00.wu.init_done",
+      "p00.wu.init_issue",
+      "p00.wu.rsp_done",
+      "p00.wu.sp.sums",
+      "p00.wu.submit",
+      "p00.wu.sums_writeback",
+      "p01.attention.finish",
+      "p01.attention.key0.submit",
+      "p01.attention.key0.syncpoint",
+      "p01.attention.key1.submit",
+      "p01.attention.key1.syncpoint",
+      "p01.attention.key2.submit",
+      "p01.attention.key2.syncpoint",
+      "p01.attention.key3.submit",
+      "p01.attention.key3.syncpoint",
+      "p01.attention.key4.submit",
+      "p01.attention.key4.syncpoint",
+      "p01.attention.key5.submit",
+      "p01.attention.key5.syncpoint",
+      "p01.attention.key6.submit",
+      "p01.attention.key6.syncpoint",
+      "p01.attention.key7.submit",
+      "p01.attention.key7.syncpoint",
+      "p01.attention.softmax0",
+      "p01.attention.softmax1",
+      "p01.attention.softmax2",
+      "p01.attention.softmax3",
+      "p01.attention.softmax4",
+      "p01.attention.softmax5",
+      "p01.attention.softmax6",
+      "p01.attention.softmax7",
+      "p01.attention.value.syncpoint",
+      "p01.attention.value0.flush",
+      "p01.attention.value0.reduce",
+      "p01.attention.value0.submit",
+      "p01.attention.value1.flush",
+      "p01.attention.value1.reduce",
+      "p01.attention.value1.submit",
+      "p01.attention.value2.flush",
+      "p01.attention.value2.reduce",
+      "p01.attention.value2.submit",
+      "p01.attention.value3.flush",
+      "p01.attention.value3.reduce",
+      "p01.attention.value3.submit",
+      "p01.attention.value4.flush",
+      "p01.attention.value4.reduce",
+      "p01.attention.value4.submit",
+      "p01.attention.value5.flush",
+      "p01.attention.value5.reduce",
+      "p01.attention.value5.submit",
+      "p01.attention.value6.flush",
+      "p01.attention.value6.reduce",
+      "p01.attention.value6.submit",
+      "p01.attention.value7.flush",
+      "p01.attention.value7.reduce",
+      "p01.attention.value7.submit",
+      "p01.attention_residual",
+      "p01.ed.activation_writeback",
+      "p01.ed.convert",
+      "p01.ed.invalidate",
+      "p01.ed.sp.sums",
+      "p01.ed.submit",
+      "p01.ed.sums_writeback",
+      "p01.ed.unpack",
+      "p01.eg.invalidate",
+      "p01.eg.sp.sums",
+      "p01.eg.submit",
+      "p01.eg.unpack",
+      "p01.eu.invalidate",
+      "p01.eu.sp.sums",
+      "p01.eu.submit",
+      "p01.eu.unpack",
+      "p01.expert_down_quant",
+      "p01.expert_raw_prepare",
+      "p01.expert_snapshot",
+      "p01.expert_syncpoint",
+      "p01.expert_wb_act",
+      "p01.expert_wb_sums",
+      "p01.ffn_residual",
+      "p01.k.activation_writeback",
+      "p01.k.convert",
+      "p01.k.invalidate",
+      "p01.k.sp.sums",
+      "p01.k.submit",
+      "p01.k.sums_writeback",
+      "p01.k.unpack",
+      "p01.kv_store",
+      "p01.o.activation_writeback",
+      "p01.o.convert",
+      "p01.o.invalidate",
+      "p01.o.sp.sums",
+      "p01.o.submit",
+      "p01.o.sums_writeback",
+      "p01.o.unpack",
+      "p01.q.activation_writeback",
+      "p01.q.convert",
+      "p01.q.invalidate",
+      "p01.q.sp.sums",
+      "p01.q.submit",
+      "p01.q.sums_writeback",
+      "p01.q.unpack",
+      "p01.rope_kv",
+      "p01.shared_down_quant",
+      "p01.step_embedding",
+      "p01.swiglu_expert",
+      "p01.swiglu_shared",
+      "p01.v.activation_writeback",
+      "p01.v.convert",
+      "p01.v.invalidate",
+      "p01.v.sp.sums",
+      "p01.v.submit",
+      "p01.v.sums_writeback",
+      "p01.v.unpack",
+      "p01.wd.activation_writeback",
+      "p01.wd.convert",
+      "p01.wd.invalidate",
+      "p01.wd.sp.sums",
+      "p01.wd.submit",
+      "p01.wd.sums_writeback",
+      "p01.wd.unpack",
+      "p01.wg.activation_writeback",
+      "p01.wg.init_done",
+      "p01.wg.init_issue",
+      "p01.wg.rsp_done",
+      "p01.wg.sp.sums",
+      "p01.wg.submit",
+      "p01.wg.sums_writeback",
+      "p01.wu.activation_writeback",
+      "p01.wu.init_done",
+      "p01.wu.init_issue",
+      "p01.wu.rsp_done",
+      "p01.wu.sp.sums",
+      "p01.wu.submit",
+      "p01.wu.sums_writeback",
+      "p02.attention.finish",
+      "p02.attention.key0.submit",
+      "p02.attention.key0.syncpoint",
+      "p02.attention.key1.submit",
+      "p02.attention.key1.syncpoint",
+      "p02.attention.key2.submit",
+      "p02.attention.key2.syncpoint",
+      "p02.attention.key3.submit",
+      "p02.attention.key3.syncpoint",
+      "p02.attention.key4.submit",
+      "p02.attention.key4.syncpoint",
+      "p02.attention.key5.submit",
+      "p02.attention.key5.syncpoint",
+      "p02.attention.key6.submit",
+      "p02.attention.key6.syncpoint",
+      "p02.attention.key7.submit",
+      "p02.attention.key7.syncpoint",
+      "p02.attention.softmax0",
+      "p02.attention.softmax1",
+      "p02.attention.softmax2",
+      "p02.attention.softmax3",
+      "p02.attention.softmax4",
+      "p02.attention.softmax5",
+      "p02.attention.softmax6",
+      "p02.attention.softmax7",
+      "p02.attention.value.syncpoint",
+      "p02.attention.value0.flush",
+      "p02.attention.value0.reduce",
+      "p02.attention.value0.submit",
+      "p02.attention.value1.flush",
+      "p02.attention.value1.reduce",
+      "p02.attention.value1.submit",
+      "p02.attention.value2.flush",
+      "p02.attention.value2.reduce",
+      "p02.attention.value2.submit",
+      "p02.attention.value3.flush",
+      "p02.attention.value3.reduce",
+      "p02.attention.value3.submit",
+      "p02.attention.value4.flush",
+      "p02.attention.value4.reduce",
+      "p02.attention.value4.submit",
+      "p02.attention.value5.flush",
+      "p02.attention.value5.reduce",
+      "p02.attention.value5.submit",
+      "p02.attention.value6.flush",
+      "p02.attention.value6.reduce",
+      "p02.attention.value6.submit",
+      "p02.attention.value7.flush",
+      "p02.attention.value7.reduce",
+      "p02.attention.value7.submit",
+      "p02.attention_residual",
+      "p02.ed.activation_writeback",
+      "p02.ed.convert",
+      "p02.ed.invalidate",
+      "p02.ed.sp.sums",
+      "p02.ed.submit",
+      "p02.ed.sums_writeback",
+      "p02.ed.unpack",
+      "p02.eg.invalidate",
+      "p02.eg.sp.sums",
+      "p02.eg.submit",
+      "p02.eg.unpack",
+      "p02.eu.invalidate",
+      "p02.eu.sp.sums",
+      "p02.eu.submit",
+      "p02.eu.unpack",
+      "p02.expert_down_quant",
+      "p02.expert_raw_prepare",
+      "p02.expert_snapshot",
+      "p02.expert_syncpoint",
+      "p02.expert_wb_act",
+      "p02.expert_wb_sums",
+      "p02.ffn_residual",
+      "p02.o.activation_writeback",
+      "p02.o.convert",
+      "p02.o.invalidate",
+      "p02.o.sp.sums",
+      "p02.o.submit",
+      "p02.o.sums_writeback",
+      "p02.o.unpack",
+      "p02.q.activation_writeback",
+      "p02.q.convert",
+      "p02.q.invalidate",
+      "p02.q.sp.sums",
+      "p02.q.submit",
+      "p02.q.sums_writeback",
+      "p02.q.unpack",
+      "p02.rope_kv",
+      "p02.shared_down_quant",
+      "p02.step_embedding",
+      "p02.swiglu_expert",
+      "p02.swiglu_shared",
+      "p02.wd.activation_writeback",
+      "p02.wd.convert",
+      "p02.wd.invalidate",
+      "p02.wd.sp.sums",
+      "p02.wd.submit",
+      "p02.wd.sums_writeback",
+      "p02.wd.unpack",
+      "p02.wg.activation_writeback",
+      "p02.wg.init_done",
+      "p02.wg.init_issue",
+      "p02.wg.rsp_done",
+      "p02.wg.sp.sums",
+      "p02.wg.submit",
+      "p02.wg.sums_writeback",
+      "p02.wu.activation_writeback",
+      "p02.wu.init_done",
+      "p02.wu.init_issue",
+      "p02.wu.rsp_done",
+      "p02.wu.sp.sums",
+      "p02.wu.submit",
+      "p02.wu.sums_writeback",
+      "p03.attention.finish",
+      "p03.attention.key0.submit",
+      "p03.attention.key0.syncpoint",
+      "p03.attention.key1.submit",
+      "p03.attention.key1.syncpoint",
+      "p03.attention.key2.submit",
+      "p03.attention.key2.syncpoint",
+      "p03.attention.key3.submit",
+      "p03.attention.key3.syncpoint",
+      "p03.attention.key4.submit",
+      "p03.attention.key4.syncpoint",
+      "p03.attention.key5.submit",
+      "p03.attention.key5.syncpoint",
+      "p03.attention.key6.submit",
+      "p03.attention.key6.syncpoint",
+      "p03.attention.key7.submit",
+      "p03.attention.key7.syncpoint",
+      "p03.attention.softmax0",
+      "p03.attention.softmax1",
+      "p03.attention.softmax2",
+      "p03.attention.softmax3",
+      "p03.attention.softmax4",
+      "p03.attention.softmax5",
+      "p03.attention.softmax6",
+      "p03.attention.softmax7",
+      "p03.attention.value.syncpoint",
+      "p03.attention.value0.flush",
+      "p03.attention.value0.reduce",
+      "p03.attention.value0.submit",
+      "p03.attention.value1.flush",
+      "p03.attention.value1.reduce",
+      "p03.attention.value1.submit",
+      "p03.attention.value2.flush",
+      "p03.attention.value2.reduce",
+      "p03.attention.value2.submit",
+      "p03.attention.value3.flush",
+      "p03.attention.value3.reduce",
+      "p03.attention.value3.submit",
+      "p03.attention.value4.flush",
+      "p03.attention.value4.reduce",
+      "p03.attention.value4.submit",
+      "p03.attention.value5.flush",
+      "p03.attention.value5.reduce",
+      "p03.attention.value5.submit",
+      "p03.attention.value6.flush",
+      "p03.attention.value6.reduce",
+      "p03.attention.value6.submit",
+      "p03.attention.value7.flush",
+      "p03.attention.value7.reduce",
+      "p03.attention.value7.submit",
+      "p03.attention_residual",
+      "p03.ed.activation_writeback",
+      "p03.ed.convert",
+      "p03.ed.invalidate",
+      "p03.ed.sp.sums",
+      "p03.ed.submit",
+      "p03.ed.sums_writeback",
+      "p03.ed.unpack",
+      "p03.eg.invalidate",
+      "p03.eg.sp.sums",
+      "p03.eg.submit",
+      "p03.eg.unpack",
+      "p03.eu.invalidate",
+      "p03.eu.sp.sums",
+      "p03.eu.submit",
+      "p03.eu.unpack",
+      "p03.expert_down_quant",
+      "p03.expert_raw_prepare",
+      "p03.expert_snapshot",
+      "p03.expert_syncpoint",
+      "p03.expert_wb_act",
+      "p03.expert_wb_sums",
+      "p03.ffn_residual",
+      "p03.o.activation_writeback",
+      "p03.o.convert",
+      "p03.o.invalidate",
+      "p03.o.sp.sums",
+      "p03.o.submit",
+      "p03.o.sums_writeback",
+      "p03.o.unpack",
+      "p03.q.activation_writeback",
+      "p03.q.convert",
+      "p03.q.invalidate",
+      "p03.q.sp.sums",
+      "p03.q.submit",
+      "p03.q.sums_writeback",
+      "p03.q.unpack",
+      "p03.rope_kv",
+      "p03.shared_down_quant",
+      "p03.step_embedding",
+      "p03.swiglu_expert",
+      "p03.swiglu_shared",
+      "p03.wd.activation_writeback",
+      "p03.wd.convert",
+      "p03.wd.invalidate",
+      "p03.wd.sp.sums",
+      "p03.wd.submit",
+      "p03.wd.sums_writeback",
+      "p03.wd.unpack",
+      "p03.wg.activation_writeback",
+      "p03.wg.init_done",
+      "p03.wg.init_issue",
+      "p03.wg.rsp_done",
+      "p03.wg.sp.sums",
+      "p03.wg.submit",
+      "p03.wg.sums_writeback",
+      "p03.wu.activation_writeback",
+      "p03.wu.init_done",
+      "p03.wu.init_issue",
+      "p03.wu.rsp_done",
+      "p03.wu.sp.sums",
+      "p03.wu.submit",
+      "p03.wu.sums_writeback",
+      "p04.attention.finish",
+      "p04.attention.key0.submit",
+      "p04.attention.key0.syncpoint",
+      "p04.attention.key1.submit",
+      "p04.attention.key1.syncpoint",
+      "p04.attention.key2.submit",
+      "p04.attention.key2.syncpoint",
+      "p04.attention.key3.submit",
+      "p04.attention.key3.syncpoint",
+      "p04.attention.key4.submit",
+      "p04.attention.key4.syncpoint",
+      "p04.attention.key5.submit",
+      "p04.attention.key5.syncpoint",
+      "p04.attention.key6.submit",
+      "p04.attention.key6.syncpoint",
+      "p04.attention.key7.submit",
+      "p04.attention.key7.syncpoint",
+      "p04.attention.softmax0",
+      "p04.attention.softmax1",
+      "p04.attention.softmax2",
+      "p04.attention.softmax3",
+      "p04.attention.softmax4",
+      "p04.attention.softmax5",
+      "p04.attention.softmax6",
+      "p04.attention.softmax7",
+      "p04.attention.value.syncpoint",
+      "p04.attention.value0.flush",
+      "p04.attention.value0.reduce",
+      "p04.attention.value0.submit",
+      "p04.attention.value1.flush",
+      "p04.attention.value1.reduce",
+      "p04.attention.value1.submit",
+      "p04.attention.value2.flush",
+      "p04.attention.value2.reduce",
+      "p04.attention.value2.submit",
+      "p04.attention.value3.flush",
+      "p04.attention.value3.reduce",
+      "p04.attention.value3.submit",
+      "p04.attention.value4.flush",
+      "p04.attention.value4.reduce",
+      "p04.attention.value4.submit",
+      "p04.attention.value5.flush",
+      "p04.attention.value5.reduce",
+      "p04.attention.value5.submit",
+      "p04.attention.value6.flush",
+      "p04.attention.value6.reduce",
+      "p04.attention.value6.submit",
+      "p04.attention.value7.flush",
+      "p04.attention.value7.reduce",
+      "p04.attention.value7.submit",
+      "p04.attention_residual",
+      "p04.ed.activation_writeback",
+      "p04.ed.convert",
+      "p04.ed.invalidate",
+      "p04.ed.sp.sums",
+      "p04.ed.submit",
+      "p04.ed.sums_writeback",
+      "p04.ed.unpack",
+      "p04.eg.invalidate",
+      "p04.eg.sp.sums",
+      "p04.eg.submit",
+      "p04.eg.unpack",
+      "p04.eu.invalidate",
+      "p04.eu.sp.sums",
+      "p04.eu.submit",
+      "p04.eu.unpack",
+      "p04.expert_down_quant",
+      "p04.expert_raw_prepare",
+      "p04.expert_snapshot",
+      "p04.expert_syncpoint",
+      "p04.expert_wb_act",
+      "p04.expert_wb_sums",
+      "p04.ffn_residual",
+      "p04.k.activation_writeback",
+      "p04.k.convert",
+      "p04.k.invalidate",
+      "p04.k.sp.sums",
+      "p04.k.submit",
+      "p04.k.sums_writeback",
+      "p04.k.unpack",
+      "p04.kv_store",
+      "p04.o.activation_writeback",
+      "p04.o.convert",
+      "p04.o.invalidate",
+      "p04.o.sp.sums",
+      "p04.o.submit",
+      "p04.o.sums_writeback",
+      "p04.o.unpack",
+      "p04.q.activation_writeback",
+      "p04.q.convert",
+      "p04.q.invalidate",
+      "p04.q.sp.sums",
+      "p04.q.submit",
+      "p04.q.sums_writeback",
+      "p04.q.unpack",
+      "p04.rope_kv",
+      "p04.shared_down_quant",
+      "p04.step_embedding",
+      "p04.swiglu_expert",
+      "p04.swiglu_shared",
+      "p04.v.activation_writeback",
+      "p04.v.convert",
+      "p04.v.invalidate",
+      "p04.v.sp.sums",
+      "p04.v.submit",
+      "p04.v.sums_writeback",
+      "p04.v.unpack",
+      "p04.wd.activation_writeback",
+      "p04.wd.convert",
+      "p04.wd.invalidate",
+      "p04.wd.sp.sums",
+      "p04.wd.submit",
+      "p04.wd.sums_writeback",
+      "p04.wd.unpack",
+      "p04.wg.activation_writeback",
+      "p04.wg.init_done",
+      "p04.wg.init_issue",
+      "p04.wg.rsp_done",
+      "p04.wg.sp.sums",
+      "p04.wg.submit",
+      "p04.wg.sums_writeback",
+      "p04.wu.activation_writeback",
+      "p04.wu.init_done",
+      "p04.wu.init_issue",
+      "p04.wu.rsp_done",
+      "p04.wu.sp.sums",
+      "p04.wu.submit",
+      "p04.wu.sums_writeback",
+      "p05.attention.finish",
+      "p05.attention.key0.submit",
+      "p05.attention.key0.syncpoint",
+      "p05.attention.key1.submit",
+      "p05.attention.key1.syncpoint",
+      "p05.attention.key2.submit",
+      "p05.attention.key2.syncpoint",
+      "p05.attention.key3.submit",
+      "p05.attention.key3.syncpoint",
+      "p05.attention.key4.submit",
+      "p05.attention.key4.syncpoint",
+      "p05.attention.key5.submit",
+      "p05.attention.key5.syncpoint",
+      "p05.attention.key6.submit",
+      "p05.attention.key6.syncpoint",
+      "p05.attention.key7.submit",
+      "p05.attention.key7.syncpoint",
+      "p05.attention.softmax0",
+      "p05.attention.softmax1",
+      "p05.attention.softmax2",
+      "p05.attention.softmax3",
+      "p05.attention.softmax4",
+      "p05.attention.softmax5",
+      "p05.attention.softmax6",
+      "p05.attention.softmax7",
+      "p05.attention.value.syncpoint",
+      "p05.attention.value0.flush",
+      "p05.attention.value0.reduce",
+      "p05.attention.value0.submit",
+      "p05.attention.value1.flush",
+      "p05.attention.value1.reduce",
+      "p05.attention.value1.submit",
+      "p05.attention.value2.flush",
+      "p05.attention.value2.reduce",
+      "p05.attention.value2.submit",
+      "p05.attention.value3.flush",
+      "p05.attention.value3.reduce",
+      "p05.attention.value3.submit",
+      "p05.attention.value4.flush",
+      "p05.attention.value4.reduce",
+      "p05.attention.value4.submit",
+      "p05.attention.value5.flush",
+      "p05.attention.value5.reduce",
+      "p05.attention.value5.submit",
+      "p05.attention.value6.flush",
+      "p05.attention.value6.reduce",
+      "p05.attention.value6.submit",
+      "p05.attention.value7.flush",
+      "p05.attention.value7.reduce",
+      "p05.attention.value7.submit",
+      "p05.attention_residual",
+      "p05.ed.activation_writeback",
+      "p05.ed.convert",
+      "p05.ed.invalidate",
+      "p05.ed.sp.sums",
+      "p05.ed.submit",
+      "p05.ed.sums_writeback",
+      "p05.ed.unpack",
+      "p05.eg.invalidate",
+      "p05.eg.sp.sums",
+      "p05.eg.submit",
+      "p05.eg.unpack",
+      "p05.eu.invalidate",
+      "p05.eu.sp.sums",
+      "p05.eu.submit",
+      "p05.eu.unpack",
+      "p05.expert_down_quant",
+      "p05.expert_raw_prepare",
+      "p05.expert_snapshot",
+      "p05.expert_syncpoint",
+      "p05.expert_wb_act",
+      "p05.expert_wb_sums",
+      "p05.ffn_residual",
+      "p05.k.activation_writeback",
+      "p05.k.convert",
+      "p05.k.invalidate",
+      "p05.k.sp.sums",
+      "p05.k.submit",
+      "p05.k.sums_writeback",
+      "p05.k.unpack",
+      "p05.kv_store",
+      "p05.o.activation_writeback",
+      "p05.o.convert",
+      "p05.o.invalidate",
+      "p05.o.sp.sums",
+      "p05.o.submit",
+      "p05.o.sums_writeback",
+      "p05.o.unpack",
+      "p05.q.activation_writeback",
+      "p05.q.convert",
+      "p05.q.invalidate",
+      "p05.q.sp.sums",
+      "p05.q.submit",
+      "p05.q.sums_writeback",
+      "p05.q.unpack",
+      "p05.rope_kv",
+      "p05.shared_down_quant",
+      "p05.step_embedding",
+      "p05.swiglu_expert",
+      "p05.swiglu_shared",
+      "p05.v.activation_writeback",
+      "p05.v.convert",
+      "p05.v.invalidate",
+      "p05.v.sp.sums",
+      "p05.v.submit",
+      "p05.v.sums_writeback",
+      "p05.v.unpack",
+      "p05.wd.activation_writeback",
+      "p05.wd.convert",
+      "p05.wd.invalidate",
+      "p05.wd.sp.sums",
+      "p05.wd.submit",
+      "p05.wd.sums_writeback",
+      "p05.wd.unpack",
+      "p05.wg.activation_writeback",
+      "p05.wg.init_done",
+      "p05.wg.init_issue",
+      "p05.wg.rsp_done",
+      "p05.wg.sp.sums",
+      "p05.wg.submit",
+      "p05.wg.sums_writeback",
+      "p05.wu.activation_writeback",
+      "p05.wu.init_done",
+      "p05.wu.init_issue",
+      "p05.wu.rsp_done",
+      "p05.wu.sp.sums",
+      "p05.wu.submit",
+      "p05.wu.sums_writeback",
+      "p06.attention.finish",
+      "p06.attention.key0.submit",
+      "p06.attention.key0.syncpoint",
+      "p06.attention.key1.submit",
+      "p06.attention.key1.syncpoint",
+      "p06.attention.key2.submit",
+      "p06.attention.key2.syncpoint",
+      "p06.attention.key3.submit",
+      "p06.attention.key3.syncpoint",
+      "p06.attention.key4.submit",
+      "p06.attention.key4.syncpoint",
+      "p06.attention.key5.submit",
+      "p06.attention.key5.syncpoint",
+      "p06.attention.key6.submit",
+      "p06.attention.key6.syncpoint",
+      "p06.attention.key7.submit",
+      "p06.attention.key7.syncpoint",
+      "p06.attention.softmax0",
+      "p06.attention.softmax1",
+      "p06.attention.softmax2",
+      "p06.attention.softmax3",
+      "p06.attention.softmax4",
+      "p06.attention.softmax5",
+      "p06.attention.softmax6",
+      "p06.attention.softmax7",
+      "p06.attention.value.syncpoint",
+      "p06.attention.value0.flush",
+      "p06.attention.value0.reduce",
+      "p06.attention.value0.submit",
+      "p06.attention.value1.flush",
+      "p06.attention.value1.reduce",
+      "p06.attention.value1.submit",
+      "p06.attention.value2.flush",
+      "p06.attention.value2.reduce",
+      "p06.attention.value2.submit",
+      "p06.attention.value3.flush",
+      "p06.attention.value3.reduce",
+      "p06.attention.value3.submit",
+      "p06.attention.value4.flush",
+      "p06.attention.value4.reduce",
+      "p06.attention.value4.submit",
+      "p06.attention.value5.flush",
+      "p06.attention.value5.reduce",
+      "p06.attention.value5.submit",
+      "p06.attention.value6.flush",
+      "p06.attention.value6.reduce",
+      "p06.attention.value6.submit",
+      "p06.attention.value7.flush",
+      "p06.attention.value7.reduce",
+      "p06.attention.value7.submit",
+      "p06.attention_residual",
+      "p06.ed.activation_writeback",
+      "p06.ed.convert",
+      "p06.ed.invalidate",
+      "p06.ed.sp.sums",
+      "p06.ed.submit",
+      "p06.ed.sums_writeback",
+      "p06.ed.unpack",
+      "p06.eg.invalidate",
+      "p06.eg.sp.sums",
+      "p06.eg.submit",
+      "p06.eg.unpack",
+      "p06.eu.invalidate",
+      "p06.eu.sp.sums",
+      "p06.eu.submit",
+      "p06.eu.unpack",
+      "p06.expert_down_quant",
+      "p06.expert_raw_prepare",
+      "p06.expert_snapshot",
+      "p06.expert_syncpoint",
+      "p06.expert_wb_act",
+      "p06.expert_wb_sums",
+      "p06.ffn_residual",
+      "p06.o.activation_writeback",
+      "p06.o.convert",
+      "p06.o.invalidate",
+      "p06.o.sp.sums",
+      "p06.o.submit",
+      "p06.o.sums_writeback",
+      "p06.o.unpack",
+      "p06.q.activation_writeback",
+      "p06.q.convert",
+      "p06.q.invalidate",
+      "p06.q.sp.sums",
+      "p06.q.submit",
+      "p06.q.sums_writeback",
+      "p06.q.unpack",
+      "p06.rope_kv",
+      "p06.shared_down_quant",
+      "p06.step_embedding",
+      "p06.swiglu_expert",
+      "p06.swiglu_shared",
+      "p06.wd.activation_writeback",
+      "p06.wd.convert",
+      "p06.wd.invalidate",
+      "p06.wd.sp.sums",
+      "p06.wd.submit",
+      "p06.wd.sums_writeback",
+      "p06.wd.unpack",
+      "p06.wg.activation_writeback",
+      "p06.wg.init_done",
+      "p06.wg.init_issue",
+      "p06.wg.rsp_done",
+      "p06.wg.sp.sums",
+      "p06.wg.submit",
+      "p06.wg.sums_writeback",
+      "p06.wu.activation_writeback",
+      "p06.wu.init_done",
+      "p06.wu.init_issue",
+      "p06.wu.rsp_done",
+      "p06.wu.sp.sums",
+      "p06.wu.submit",
+      "p06.wu.sums_writeback",
+      "p07.attention.finish",
+      "p07.attention.key0.submit",
+      "p07.attention.key0.syncpoint",
+      "p07.attention.key1.submit",
+      "p07.attention.key1.syncpoint",
+      "p07.attention.key2.submit",
+      "p07.attention.key2.syncpoint",
+      "p07.attention.key3.submit",
+      "p07.attention.key3.syncpoint",
+      "p07.attention.key4.submit",
+      "p07.attention.key4.syncpoint",
+      "p07.attention.key5.submit",
+      "p07.attention.key5.syncpoint",
+      "p07.attention.key6.submit",
+      "p07.attention.key6.syncpoint",
+      "p07.attention.key7.submit",
+      "p07.attention.key7.syncpoint",
+      "p07.attention.softmax0",
+      "p07.attention.softmax1",
+      "p07.attention.softmax2",
+      "p07.attention.softmax3",
+      "p07.attention.softmax4",
+      "p07.attention.softmax5",
+      "p07.attention.softmax6",
+      "p07.attention.softmax7",
+      "p07.attention.value.syncpoint",
+      "p07.attention.value0.flush",
+      "p07.attention.value0.reduce",
+      "p07.attention.value0.submit",
+      "p07.attention.value1.flush",
+      "p07.attention.value1.reduce",
+      "p07.attention.value1.submit",
+      "p07.attention.value2.flush",
+      "p07.attention.value2.reduce",
+      "p07.attention.value2.submit",
+      "p07.attention.value3.flush",
+      "p07.attention.value3.reduce",
+      "p07.attention.value3.submit",
+      "p07.attention.value4.flush",
+      "p07.attention.value4.reduce",
+      "p07.attention.value4.submit",
+      "p07.attention.value5.flush",
+      "p07.attention.value5.reduce",
+      "p07.attention.value5.submit",
+      "p07.attention.value6.flush",
+      "p07.attention.value6.reduce",
+      "p07.attention.value6.submit",
+      "p07.attention.value7.flush",
+      "p07.attention.value7.reduce",
+      "p07.attention.value7.submit",
+      "p07.attention_residual",
+      "p07.ed.activation_writeback",
+      "p07.ed.convert",
+      "p07.ed.invalidate",
+      "p07.ed.sp.sums",
+      "p07.ed.submit",
+      "p07.ed.sums_writeback",
+      "p07.ed.unpack",
+      "p07.eg.invalidate",
+      "p07.eg.sp.sums",
+      "p07.eg.submit",
+      "p07.eg.unpack",
+      "p07.eu.invalidate",
+      "p07.eu.sp.sums",
+      "p07.eu.submit",
+      "p07.eu.unpack",
+      "p07.expert_down_quant",
+      "p07.expert_raw_prepare",
+      "p07.expert_snapshot",
+      "p07.expert_syncpoint",
+      "p07.expert_wb_act",
+      "p07.expert_wb_sums",
+      "p07.ffn_residual",
+      "p07.o.activation_writeback",
+      "p07.o.convert",
+      "p07.o.invalidate",
+      "p07.o.sp.sums",
+      "p07.o.submit",
+      "p07.o.sums_writeback",
+      "p07.o.unpack",
+      "p07.q.activation_writeback",
+      "p07.q.convert",
+      "p07.q.invalidate",
+      "p07.q.sp.sums",
+      "p07.q.submit",
+      "p07.q.sums_writeback",
+      "p07.q.unpack",
+      "p07.rope_kv",
+      "p07.shared_down_quant",
+      "p07.step_embedding",
+      "p07.swiglu_expert",
+      "p07.swiglu_shared",
+      "p07.wd.activation_writeback",
+      "p07.wd.convert",
+      "p07.wd.invalidate",
+      "p07.wd.sp.sums",
+      "p07.wd.submit",
+      "p07.wd.sums_writeback",
+      "p07.wd.unpack",
+      "p07.wg.activation_writeback",
+      "p07.wg.init_done",
+      "p07.wg.init_issue",
+      "p07.wg.rsp_done",
+      "p07.wg.sp.sums",
+      "p07.wg.submit",
+      "p07.wg.sums_writeback",
+      "p07.wu.activation_writeback",
+      "p07.wu.init_done",
+      "p07.wu.init_issue",
+      "p07.wu.rsp_done",
+      "p07.wu.sp.sums",
+      "p07.wu.submit",
+      "p07.wu.sums_writeback",
+      "p08.attention.finish",
+      "p08.attention.key0.submit",
+      "p08.attention.key0.syncpoint",
+      "p08.attention.key1.submit",
+      "p08.attention.key1.syncpoint",
+      "p08.attention.key2.submit",
+      "p08.attention.key2.syncpoint",
+      "p08.attention.key3.submit",
+      "p08.attention.key3.syncpoint",
+      "p08.attention.key4.submit",
+      "p08.attention.key4.syncpoint",
+      "p08.attention.key5.submit",
+      "p08.attention.key5.syncpoint",
+      "p08.attention.key6.submit",
+      "p08.attention.key6.syncpoint",
+      "p08.attention.key7.submit",
+      "p08.attention.key7.syncpoint",
+      "p08.attention.softmax0",
+      "p08.attention.softmax1",
+      "p08.attention.softmax2",
+      "p08.attention.softmax3",
+      "p08.attention.softmax4",
+      "p08.attention.softmax5",
+      "p08.attention.softmax6",
+      "p08.attention.softmax7",
+      "p08.attention.value.syncpoint",
+      "p08.attention.value0.flush",
+      "p08.attention.value0.reduce",
+      "p08.attention.value0.submit",
+      "p08.attention.value1.flush",
+      "p08.attention.value1.reduce",
+      "p08.attention.value1.submit",
+      "p08.attention.value2.flush",
+      "p08.attention.value2.reduce",
+      "p08.attention.value2.submit",
+      "p08.attention.value3.flush",
+      "p08.attention.value3.reduce",
+      "p08.attention.value3.submit",
+      "p08.attention.value4.flush",
+      "p08.attention.value4.reduce",
+      "p08.attention.value4.submit",
+      "p08.attention.value5.flush",
+      "p08.attention.value5.reduce",
+      "p08.attention.value5.submit",
+      "p08.attention.value6.flush",
+      "p08.attention.value6.reduce",
+      "p08.attention.value6.submit",
+      "p08.attention.value7.flush",
+      "p08.attention.value7.reduce",
+      "p08.attention.value7.submit",
+      "p08.attention_residual",
+      "p08.ed.activation_writeback",
+      "p08.ed.convert",
+      "p08.ed.invalidate",
+      "p08.ed.sp.sums",
+      "p08.ed.submit",
+      "p08.ed.sums_writeback",
+      "p08.ed.unpack",
+      "p08.eg.invalidate",
+      "p08.eg.sp.sums",
+      "p08.eg.submit",
+      "p08.eg.unpack",
+      "p08.eu.invalidate",
+      "p08.eu.sp.sums",
+      "p08.eu.submit",
+      "p08.eu.unpack",
+      "p08.expert_down_quant",
+      "p08.expert_raw_prepare",
+      "p08.expert_snapshot",
+      "p08.expert_syncpoint",
+      "p08.expert_wb_act",
+      "p08.expert_wb_sums",
+      "p08.ffn_residual",
+      "p08.k.activation_writeback",
+      "p08.k.convert",
+      "p08.k.invalidate",
+      "p08.k.sp.sums",
+      "p08.k.submit",
+      "p08.k.sums_writeback",
+      "p08.k.unpack",
+      "p08.kv_store",
+      "p08.o.activation_writeback",
+      "p08.o.convert",
+      "p08.o.invalidate",
+      "p08.o.sp.sums",
+      "p08.o.submit",
+      "p08.o.sums_writeback",
+      "p08.o.unpack",
+      "p08.q.activation_writeback",
+      "p08.q.convert",
+      "p08.q.invalidate",
+      "p08.q.sp.sums",
+      "p08.q.submit",
+      "p08.q.sums_writeback",
+      "p08.q.unpack",
+      "p08.rope_kv",
+      "p08.shared_down_quant",
+      "p08.step_embedding",
+      "p08.swiglu_expert",
+      "p08.swiglu_shared",
+      "p08.v.activation_writeback",
+      "p08.v.convert",
+      "p08.v.invalidate",
+      "p08.v.sp.sums",
+      "p08.v.submit",
+      "p08.v.sums_writeback",
+      "p08.v.unpack",
+      "p08.wd.activation_writeback",
+      "p08.wd.convert",
+      "p08.wd.invalidate",
+      "p08.wd.sp.sums",
+      "p08.wd.submit",
+      "p08.wd.sums_writeback",
+      "p08.wd.unpack",
+      "p08.wg.activation_writeback",
+      "p08.wg.init_done",
+      "p08.wg.init_issue",
+      "p08.wg.rsp_done",
+      "p08.wg.sp.sums",
+      "p08.wg.submit",
+      "p08.wg.sums_writeback",
+      "p08.wu.activation_writeback",
+      "p08.wu.init_done",
+      "p08.wu.init_issue",
+      "p08.wu.rsp_done",
+      "p08.wu.sp.sums",
+      "p08.wu.submit",
+      "p08.wu.sums_writeback",
+      "p09.attention.finish",
+      "p09.attention.key0.submit",
+      "p09.attention.key0.syncpoint",
+      "p09.attention.key1.submit",
+      "p09.attention.key1.syncpoint",
+      "p09.attention.key2.submit",
+      "p09.attention.key2.syncpoint",
+      "p09.attention.key3.submit",
+      "p09.attention.key3.syncpoint",
+      "p09.attention.key4.submit",
+      "p09.attention.key4.syncpoint",
+      "p09.attention.key5.submit",
+      "p09.attention.key5.syncpoint",
+      "p09.attention.key6.submit",
+      "p09.attention.key6.syncpoint",
+      "p09.attention.key7.submit",
+      "p09.attention.key7.syncpoint",
+      "p09.attention.softmax0",
+      "p09.attention.softmax1",
+      "p09.attention.softmax2",
+      "p09.attention.softmax3",
+      "p09.attention.softmax4",
+      "p09.attention.softmax5",
+      "p09.attention.softmax6",
+      "p09.attention.softmax7",
+      "p09.attention.value.syncpoint",
+      "p09.attention.value0.flush",
+      "p09.attention.value0.reduce",
+      "p09.attention.value0.submit",
+      "p09.attention.value1.flush",
+      "p09.attention.value1.reduce",
+      "p09.attention.value1.submit",
+      "p09.attention.value2.flush",
+      "p09.attention.value2.reduce",
+      "p09.attention.value2.submit",
+      "p09.attention.value3.flush",
+      "p09.attention.value3.reduce",
+      "p09.attention.value3.submit",
+      "p09.attention.value4.flush",
+      "p09.attention.value4.reduce",
+      "p09.attention.value4.submit",
+      "p09.attention.value5.flush",
+      "p09.attention.value5.reduce",
+      "p09.attention.value5.submit",
+      "p09.attention.value6.flush",
+      "p09.attention.value6.reduce",
+      "p09.attention.value6.submit",
+      "p09.attention.value7.flush",
+      "p09.attention.value7.reduce",
+      "p09.attention.value7.submit",
+      "p09.attention_residual",
+      "p09.ed.activation_writeback",
+      "p09.ed.convert",
+      "p09.ed.invalidate",
+      "p09.ed.sp.sums",
+      "p09.ed.submit",
+      "p09.ed.sums_writeback",
+      "p09.ed.unpack",
+      "p09.eg.invalidate",
+      "p09.eg.sp.sums",
+      "p09.eg.submit",
+      "p09.eg.unpack",
+      "p09.eu.invalidate",
+      "p09.eu.sp.sums",
+      "p09.eu.submit",
+      "p09.eu.unpack",
+      "p09.expert_down_quant",
+      "p09.expert_raw_prepare",
+      "p09.expert_snapshot",
+      "p09.expert_syncpoint",
+      "p09.expert_wb_act",
+      "p09.expert_wb_sums",
+      "p09.ffn_residual",
+      "p09.k.activation_writeback",
+      "p09.k.convert",
+      "p09.k.invalidate",
+      "p09.k.sp.sums",
+      "p09.k.submit",
+      "p09.k.sums_writeback",
+      "p09.k.unpack",
+      "p09.kv_store",
+      "p09.o.activation_writeback",
+      "p09.o.convert",
+      "p09.o.invalidate",
+      "p09.o.sp.sums",
+      "p09.o.submit",
+      "p09.o.sums_writeback",
+      "p09.o.unpack",
+      "p09.q.activation_writeback",
+      "p09.q.convert",
+      "p09.q.invalidate",
+      "p09.q.sp.sums",
+      "p09.q.submit",
+      "p09.q.sums_writeback",
+      "p09.q.unpack",
+      "p09.rope_kv",
+      "p09.shared_down_quant",
+      "p09.step_embedding",
+      "p09.swiglu_expert",
+      "p09.swiglu_shared",
+      "p09.v.activation_writeback",
+      "p09.v.convert",
+      "p09.v.invalidate",
+      "p09.v.sp.sums",
+      "p09.v.submit",
+      "p09.v.sums_writeback",
+      "p09.v.unpack",
+      "p09.wd.activation_writeback",
+      "p09.wd.convert",
+      "p09.wd.invalidate",
+      "p09.wd.sp.sums",
+      "p09.wd.submit",
+      "p09.wd.sums_writeback",
+      "p09.wd.unpack",
+      "p09.wg.activation_writeback",
+      "p09.wg.init_done",
+      "p09.wg.init_issue",
+      "p09.wg.rsp_done",
+      "p09.wg.sp.sums",
+      "p09.wg.submit",
+      "p09.wg.sums_writeback",
+      "p09.wu.activation_writeback",
+      "p09.wu.init_done",
+      "p09.wu.init_issue",
+      "p09.wu.rsp_done",
+      "p09.wu.sp.sums",
+      "p09.wu.submit",
+      "p09.wu.sums_writeback",
+      "p10.attention.finish",
+      "p10.attention.key0.submit",
+      "p10.attention.key0.syncpoint",
+      "p10.attention.key1.submit",
+      "p10.attention.key1.syncpoint",
+      "p10.attention.key2.submit",
+      "p10.attention.key2.syncpoint",
+      "p10.attention.key3.submit",
+      "p10.attention.key3.syncpoint",
+      "p10.attention.key4.submit",
+      "p10.attention.key4.syncpoint",
+      "p10.attention.key5.submit",
+      "p10.attention.key5.syncpoint",
+      "p10.attention.key6.submit",
+      "p10.attention.key6.syncpoint",
+      "p10.attention.key7.submit",
+      "p10.attention.key7.syncpoint",
+      "p10.attention.softmax0",
+      "p10.attention.softmax1",
+      "p10.attention.softmax2",
+      "p10.attention.softmax3",
+      "p10.attention.softmax4",
+      "p10.attention.softmax5",
+      "p10.attention.softmax6",
+      "p10.attention.softmax7",
+      "p10.attention.value.syncpoint",
+      "p10.attention.value0.flush",
+      "p10.attention.value0.reduce",
+      "p10.attention.value0.submit",
+      "p10.attention.value1.flush",
+      "p10.attention.value1.reduce",
+      "p10.attention.value1.submit",
+      "p10.attention.value2.flush",
+      "p10.attention.value2.reduce",
+      "p10.attention.value2.submit",
+      "p10.attention.value3.flush",
+      "p10.attention.value3.reduce",
+      "p10.attention.value3.submit",
+      "p10.attention.value4.flush",
+      "p10.attention.value4.reduce",
+      "p10.attention.value4.submit",
+      "p10.attention.value5.flush",
+      "p10.attention.value5.reduce",
+      "p10.attention.value5.submit",
+      "p10.attention.value6.flush",
+      "p10.attention.value6.reduce",
+      "p10.attention.value6.submit",
+      "p10.attention.value7.flush",
+      "p10.attention.value7.reduce",
+      "p10.attention.value7.submit",
+      "p10.attention_residual",
+      "p10.ed.activation_writeback",
+      "p10.ed.convert",
+      "p10.ed.invalidate",
+      "p10.ed.sp.sums",
+      "p10.ed.submit",
+      "p10.ed.sums_writeback",
+      "p10.ed.unpack",
+      "p10.eg.invalidate",
+      "p10.eg.sp.sums",
+      "p10.eg.submit",
+      "p10.eg.unpack",
+      "p10.eu.invalidate",
+      "p10.eu.sp.sums",
+      "p10.eu.submit",
+      "p10.eu.unpack",
+      "p10.expert_down_quant",
+      "p10.expert_raw_prepare",
+      "p10.expert_snapshot",
+      "p10.expert_syncpoint",
+      "p10.expert_wb_act",
+      "p10.expert_wb_sums",
+      "p10.ffn_residual",
+      "p10.o.activation_writeback",
+      "p10.o.convert",
+      "p10.o.invalidate",
+      "p10.o.sp.sums",
+      "p10.o.submit",
+      "p10.o.sums_writeback",
+      "p10.o.unpack",
+      "p10.q.activation_writeback",
+      "p10.q.convert",
+      "p10.q.invalidate",
+      "p10.q.sp.sums",
+      "p10.q.submit",
+      "p10.q.sums_writeback",
+      "p10.q.unpack",
+      "p10.rope_kv",
+      "p10.shared_down_quant",
+      "p10.step_embedding",
+      "p10.swiglu_expert",
+      "p10.swiglu_shared",
+      "p10.wd.activation_writeback",
+      "p10.wd.convert",
+      "p10.wd.invalidate",
+      "p10.wd.sp.sums",
+      "p10.wd.submit",
+      "p10.wd.sums_writeback",
+      "p10.wd.unpack",
+      "p10.wg.activation_writeback",
+      "p10.wg.init_done",
+      "p10.wg.init_issue",
+      "p10.wg.rsp_done",
+      "p10.wg.sp.sums",
+      "p10.wg.submit",
+      "p10.wg.sums_writeback",
+      "p10.wu.activation_writeback",
+      "p10.wu.init_done",
+      "p10.wu.init_issue",
+      "p10.wu.rsp_done",
+      "p10.wu.sp.sums",
+      "p10.wu.submit",
+      "p10.wu.sums_writeback",
+      "p11.attention.finish",
+      "p11.attention.key0.submit",
+      "p11.attention.key0.syncpoint",
+      "p11.attention.key1.submit",
+      "p11.attention.key1.syncpoint",
+      "p11.attention.key2.submit",
+      "p11.attention.key2.syncpoint",
+      "p11.attention.key3.submit",
+      "p11.attention.key3.syncpoint",
+      "p11.attention.key4.submit",
+      "p11.attention.key4.syncpoint",
+      "p11.attention.key5.submit",
+      "p11.attention.key5.syncpoint",
+      "p11.attention.key6.submit",
+      "p11.attention.key6.syncpoint",
+      "p11.attention.key7.submit",
+      "p11.attention.key7.syncpoint",
+      "p11.attention.softmax0",
+      "p11.attention.softmax1",
+      "p11.attention.softmax2",
+      "p11.attention.softmax3",
+      "p11.attention.softmax4",
+      "p11.attention.softmax5",
+      "p11.attention.softmax6",
+      "p11.attention.softmax7",
+      "p11.attention.value.syncpoint",
+      "p11.attention.value0.flush",
+      "p11.attention.value0.reduce",
+      "p11.attention.value0.submit",
+      "p11.attention.value1.flush",
+      "p11.attention.value1.reduce",
+      "p11.attention.value1.submit",
+      "p11.attention.value2.flush",
+      "p11.attention.value2.reduce",
+      "p11.attention.value2.submit",
+      "p11.attention.value3.flush",
+      "p11.attention.value3.reduce",
+      "p11.attention.value3.submit",
+      "p11.attention.value4.flush",
+      "p11.attention.value4.reduce",
+      "p11.attention.value4.submit",
+      "p11.attention.value5.flush",
+      "p11.attention.value5.reduce",
+      "p11.attention.value5.submit",
+      "p11.attention.value6.flush",
+      "p11.attention.value6.reduce",
+      "p11.attention.value6.submit",
+      "p11.attention.value7.flush",
+      "p11.attention.value7.reduce",
+      "p11.attention.value7.submit",
+      "p11.attention_residual",
+      "p11.ed.activation_writeback",
+      "p11.ed.convert",
+      "p11.ed.invalidate",
+      "p11.ed.sp.sums",
+      "p11.ed.submit",
+      "p11.ed.sums_writeback",
+      "p11.ed.unpack",
+      "p11.eg.invalidate",
+      "p11.eg.sp.sums",
+      "p11.eg.submit",
+      "p11.eg.unpack",
+      "p11.eu.invalidate",
+      "p11.eu.sp.sums",
+      "p11.eu.submit",
+      "p11.eu.unpack",
+      "p11.expert_down_quant",
+      "p11.expert_raw_prepare",
+      "p11.expert_snapshot",
+      "p11.expert_syncpoint",
+      "p11.expert_wb_act",
+      "p11.expert_wb_sums",
+      "p11.ffn_residual",
+      "p11.o.activation_writeback",
+      "p11.o.convert",
+      "p11.o.invalidate",
+      "p11.o.sp.sums",
+      "p11.o.submit",
+      "p11.o.sums_writeback",
+      "p11.o.unpack",
+      "p11.q.activation_writeback",
+      "p11.q.convert",
+      "p11.q.invalidate",
+      "p11.q.sp.sums",
+      "p11.q.submit",
+      "p11.q.sums_writeback",
+      "p11.q.unpack",
+      "p11.rope_kv",
+      "p11.shared_down_quant",
+      "p11.step_embedding",
+      "p11.swiglu_expert",
+      "p11.swiglu_shared",
+      "p11.wd.activation_writeback",
+      "p11.wd.convert",
+      "p11.wd.invalidate",
+      "p11.wd.sp.sums",
+      "p11.wd.submit",
+      "p11.wd.sums_writeback",
+      "p11.wd.unpack",
+      "p11.wg.activation_writeback",
+      "p11.wg.init_done",
+      "p11.wg.init_issue",
+      "p11.wg.rsp_done",
+      "p11.wg.sp.sums",
+      "p11.wg.submit",
+      "p11.wg.sums_writeback",
+      "p11.wu.activation_writeback",
+      "p11.wu.init_done",
+      "p11.wu.init_issue",
+      "p11.wu.rsp_done",
+      "p11.wu.sp.sums",
+      "p11.wu.submit",
+      "p11.wu.sums_writeback",
+      "p12.attention.finish",
+      "p12.attention.key0.submit",
+      "p12.attention.key0.syncpoint",
+      "p12.attention.key1.submit",
+      "p12.attention.key1.syncpoint",
+      "p12.attention.key2.submit",
+      "p12.attention.key2.syncpoint",
+      "p12.attention.key3.submit",
+      "p12.attention.key3.syncpoint",
+      "p12.attention.key4.submit",
+      "p12.attention.key4.syncpoint",
+      "p12.attention.key5.submit",
+      "p12.attention.key5.syncpoint",
+      "p12.attention.key6.submit",
+      "p12.attention.key6.syncpoint",
+      "p12.attention.key7.submit",
+      "p12.attention.key7.syncpoint",
+      "p12.attention.softmax0",
+      "p12.attention.softmax1",
+      "p12.attention.softmax2",
+      "p12.attention.softmax3",
+      "p12.attention.softmax4",
+      "p12.attention.softmax5",
+      "p12.attention.softmax6",
+      "p12.attention.softmax7",
+      "p12.attention.value.syncpoint",
+      "p12.attention.value0.flush",
+      "p12.attention.value0.reduce",
+      "p12.attention.value0.submit",
+      "p12.attention.value1.flush",
+      "p12.attention.value1.reduce",
+      "p12.attention.value1.submit",
+      "p12.attention.value2.flush",
+      "p12.attention.value2.reduce",
+      "p12.attention.value2.submit",
+      "p12.attention.value3.flush",
+      "p12.attention.value3.reduce",
+      "p12.attention.value3.submit",
+      "p12.attention.value4.flush",
+      "p12.attention.value4.reduce",
+      "p12.attention.value4.submit",
+      "p12.attention.value5.flush",
+      "p12.attention.value5.reduce",
+      "p12.attention.value5.submit",
+      "p12.attention.value6.flush",
+      "p12.attention.value6.reduce",
+      "p12.attention.value6.submit",
+      "p12.attention.value7.flush",
+      "p12.attention.value7.reduce",
+      "p12.attention.value7.submit",
+      "p12.attention_residual",
+      "p12.ed.activation_writeback",
+      "p12.ed.convert",
+      "p12.ed.invalidate",
+      "p12.ed.sp.sums",
+      "p12.ed.submit",
+      "p12.ed.sums_writeback",
+      "p12.ed.unpack",
+      "p12.eg.invalidate",
+      "p12.eg.sp.sums",
+      "p12.eg.submit",
+      "p12.eg.unpack",
+      "p12.eu.invalidate",
+      "p12.eu.sp.sums",
+      "p12.eu.submit",
+      "p12.eu.unpack",
+      "p12.expert_down_quant",
+      "p12.expert_raw_prepare",
+      "p12.expert_snapshot",
+      "p12.expert_syncpoint",
+      "p12.expert_wb_act",
+      "p12.expert_wb_sums",
+      "p12.ffn_residual",
+      "p12.k.activation_writeback",
+      "p12.k.convert",
+      "p12.k.invalidate",
+      "p12.k.sp.sums",
+      "p12.k.submit",
+      "p12.k.sums_writeback",
+      "p12.k.unpack",
+      "p12.kv_store",
+      "p12.o.activation_writeback",
+      "p12.o.convert",
+      "p12.o.invalidate",
+      "p12.o.sp.sums",
+      "p12.o.submit",
+      "p12.o.sums_writeback",
+      "p12.o.unpack",
+      "p12.q.activation_writeback",
+      "p12.q.convert",
+      "p12.q.invalidate",
+      "p12.q.sp.sums",
+      "p12.q.submit",
+      "p12.q.sums_writeback",
+      "p12.q.unpack",
+      "p12.rope_kv",
+      "p12.shared_down_quant",
+      "p12.step_embedding",
+      "p12.swiglu_expert",
+      "p12.swiglu_shared",
+      "p12.v.activation_writeback",
+      "p12.v.convert",
+      "p12.v.invalidate",
+      "p12.v.sp.sums",
+      "p12.v.submit",
+      "p12.v.sums_writeback",
+      "p12.v.unpack",
+      "p12.wd.activation_writeback",
+      "p12.wd.convert",
+      "p12.wd.invalidate",
+      "p12.wd.sp.sums",
+      "p12.wd.submit",
+      "p12.wd.sums_writeback",
+      "p12.wd.unpack",
+      "p12.wg.activation_writeback",
+      "p12.wg.init_done",
+      "p12.wg.init_issue",
+      "p12.wg.rsp_done",
+      "p12.wg.sp.sums",
+      "p12.wg.submit",
+      "p12.wg.sums_writeback",
+      "p12.wu.activation_writeback",
+      "p12.wu.init_done",
+      "p12.wu.init_issue",
+      "p12.wu.rsp_done",
+      "p12.wu.sp.sums",
+      "p12.wu.submit",
+      "p12.wu.sums_writeback",
+      "p13.attention.finish",
+      "p13.attention.key0.submit",
+      "p13.attention.key0.syncpoint",
+      "p13.attention.key1.submit",
+      "p13.attention.key1.syncpoint",
+      "p13.attention.key2.submit",
+      "p13.attention.key2.syncpoint",
+      "p13.attention.key3.submit",
+      "p13.attention.key3.syncpoint",
+      "p13.attention.key4.submit",
+      "p13.attention.key4.syncpoint",
+      "p13.attention.key5.submit",
+      "p13.attention.key5.syncpoint",
+      "p13.attention.key6.submit",
+      "p13.attention.key6.syncpoint",
+      "p13.attention.key7.submit",
+      "p13.attention.key7.syncpoint",
+      "p13.attention.softmax0",
+      "p13.attention.softmax1",
+      "p13.attention.softmax2",
+      "p13.attention.softmax3",
+      "p13.attention.softmax4",
+      "p13.attention.softmax5",
+      "p13.attention.softmax6",
+      "p13.attention.softmax7",
+      "p13.attention.value.syncpoint",
+      "p13.attention.value0.flush",
+      "p13.attention.value0.reduce",
+      "p13.attention.value0.submit",
+      "p13.attention.value1.flush",
+      "p13.attention.value1.reduce",
+      "p13.attention.value1.submit",
+      "p13.attention.value2.flush",
+      "p13.attention.value2.reduce",
+      "p13.attention.value2.submit",
+      "p13.attention.value3.flush",
+      "p13.attention.value3.reduce",
+      "p13.attention.value3.submit",
+      "p13.attention.value4.flush",
+      "p13.attention.value4.reduce",
+      "p13.attention.value4.submit",
+      "p13.attention.value5.flush",
+      "p13.attention.value5.reduce",
+      "p13.attention.value5.submit",
+      "p13.attention.value6.flush",
+      "p13.attention.value6.reduce",
+      "p13.attention.value6.submit",
+      "p13.attention.value7.flush",
+      "p13.attention.value7.reduce",
+      "p13.attention.value7.submit",
+      "p13.attention_residual",
+      "p13.ed.activation_writeback",
+      "p13.ed.convert",
+      "p13.ed.invalidate",
+      "p13.ed.sp.sums",
+      "p13.ed.submit",
+      "p13.ed.sums_writeback",
+      "p13.ed.unpack",
+      "p13.eg.invalidate",
+      "p13.eg.sp.sums",
+      "p13.eg.submit",
+      "p13.eg.unpack",
+      "p13.eu.invalidate",
+      "p13.eu.sp.sums",
+      "p13.eu.submit",
+      "p13.eu.unpack",
+      "p13.expert_down_quant",
+      "p13.expert_raw_prepare",
+      "p13.expert_snapshot",
+      "p13.expert_syncpoint",
+      "p13.expert_wb_act",
+      "p13.expert_wb_sums",
+      "p13.ffn_residual",
+      "p13.k.activation_writeback",
+      "p13.k.convert",
+      "p13.k.invalidate",
+      "p13.k.sp.sums",
+      "p13.k.submit",
+      "p13.k.sums_writeback",
+      "p13.k.unpack",
+      "p13.kv_store",
+      "p13.o.activation_writeback",
+      "p13.o.convert",
+      "p13.o.invalidate",
+      "p13.o.sp.sums",
+      "p13.o.submit",
+      "p13.o.sums_writeback",
+      "p13.o.unpack",
+      "p13.q.activation_writeback",
+      "p13.q.convert",
+      "p13.q.invalidate",
+      "p13.q.sp.sums",
+      "p13.q.submit",
+      "p13.q.sums_writeback",
+      "p13.q.unpack",
+      "p13.rope_kv",
+      "p13.shared_down_quant",
+      "p13.step_embedding",
+      "p13.swiglu_expert",
+      "p13.swiglu_shared",
+      "p13.v.activation_writeback",
+      "p13.v.convert",
+      "p13.v.invalidate",
+      "p13.v.sp.sums",
+      "p13.v.submit",
+      "p13.v.sums_writeback",
+      "p13.v.unpack",
+      "p13.wd.activation_writeback",
+      "p13.wd.convert",
+      "p13.wd.invalidate",
+      "p13.wd.sp.sums",
+      "p13.wd.submit",
+      "p13.wd.sums_writeback",
+      "p13.wd.unpack",
+      "p13.wg.activation_writeback",
+      "p13.wg.init_done",
+      "p13.wg.init_issue",
+      "p13.wg.rsp_done",
+      "p13.wg.sp.sums",
+      "p13.wg.submit",
+      "p13.wg.sums_writeback",
+      "p13.wu.activation_writeback",
+      "p13.wu.init_done",
+      "p13.wu.init_issue",
+      "p13.wu.rsp_done",
+      "p13.wu.sp.sums",
+      "p13.wu.submit",
+      "p13.wu.sums_writeback",
+      "p14.attention.finish",
+      "p14.attention.key0.submit",
+      "p14.attention.key0.syncpoint",
+      "p14.attention.key1.submit",
+      "p14.attention.key1.syncpoint",
+      "p14.attention.key2.submit",
+      "p14.attention.key2.syncpoint",
+      "p14.attention.key3.submit",
+      "p14.attention.key3.syncpoint",
+      "p14.attention.key4.submit",
+      "p14.attention.key4.syncpoint",
+      "p14.attention.key5.submit",
+      "p14.attention.key5.syncpoint",
+      "p14.attention.key6.submit",
+      "p14.attention.key6.syncpoint",
+      "p14.attention.key7.submit",
+      "p14.attention.key7.syncpoint",
+      "p14.attention.softmax0",
+      "p14.attention.softmax1",
+      "p14.attention.softmax2",
+      "p14.attention.softmax3",
+      "p14.attention.softmax4",
+      "p14.attention.softmax5",
+      "p14.attention.softmax6",
+      "p14.attention.softmax7",
+      "p14.attention.value.syncpoint",
+      "p14.attention.value0.flush",
+      "p14.attention.value0.reduce",
+      "p14.attention.value0.submit",
+      "p14.attention.value1.flush",
+      "p14.attention.value1.reduce",
+      "p14.attention.value1.submit",
+      "p14.attention.value2.flush",
+      "p14.attention.value2.reduce",
+      "p14.attention.value2.submit",
+      "p14.attention.value3.flush",
+      "p14.attention.value3.reduce",
+      "p14.attention.value3.submit",
+      "p14.attention.value4.flush",
+      "p14.attention.value4.reduce",
+      "p14.attention.value4.submit",
+      "p14.attention.value5.flush",
+      "p14.attention.value5.reduce",
+      "p14.attention.value5.submit",
+      "p14.attention.value6.flush",
+      "p14.attention.value6.reduce",
+      "p14.attention.value6.submit",
+      "p14.attention.value7.flush",
+      "p14.attention.value7.reduce",
+      "p14.attention.value7.submit",
+      "p14.attention_residual",
+      "p14.ed.activation_writeback",
+      "p14.ed.convert",
+      "p14.ed.invalidate",
+      "p14.ed.sp.sums",
+      "p14.ed.submit",
+      "p14.ed.sums_writeback",
+      "p14.ed.unpack",
+      "p14.eg.invalidate",
+      "p14.eg.sp.sums",
+      "p14.eg.submit",
+      "p14.eg.unpack",
+      "p14.eu.invalidate",
+      "p14.eu.sp.sums",
+      "p14.eu.submit",
+      "p14.eu.unpack",
+      "p14.expert_down_quant",
+      "p14.expert_raw_prepare",
+      "p14.expert_snapshot",
+      "p14.expert_syncpoint",
+      "p14.expert_wb_act",
+      "p14.expert_wb_sums",
+      "p14.ffn_residual",
+      "p14.o.activation_writeback",
+      "p14.o.convert",
+      "p14.o.invalidate",
+      "p14.o.sp.sums",
+      "p14.o.submit",
+      "p14.o.sums_writeback",
+      "p14.o.unpack",
+      "p14.q.activation_writeback",
+      "p14.q.convert",
+      "p14.q.invalidate",
+      "p14.q.sp.sums",
+      "p14.q.submit",
+      "p14.q.sums_writeback",
+      "p14.q.unpack",
+      "p14.rope_kv",
+      "p14.shared_down_quant",
+      "p14.step_embedding",
+      "p14.swiglu_expert",
+      "p14.swiglu_shared",
+      "p14.wd.activation_writeback",
+      "p14.wd.convert",
+      "p14.wd.invalidate",
+      "p14.wd.sp.sums",
+      "p14.wd.submit",
+      "p14.wd.sums_writeback",
+      "p14.wd.unpack",
+      "p14.wg.activation_writeback",
+      "p14.wg.init_done",
+      "p14.wg.init_issue",
+      "p14.wg.rsp_done",
+      "p14.wg.sp.sums",
+      "p14.wg.submit",
+      "p14.wg.sums_writeback",
+      "p14.wu.activation_writeback",
+      "p14.wu.init_done",
+      "p14.wu.init_issue",
+      "p14.wu.rsp_done",
+      "p14.wu.sp.sums",
+      "p14.wu.submit",
+      "p14.wu.sums_writeback",
+      "p15.attention.finish",
+      "p15.attention.key0.submit",
+      "p15.attention.key0.syncpoint",
+      "p15.attention.key1.submit",
+      "p15.attention.key1.syncpoint",
+      "p15.attention.key2.submit",
+      "p15.attention.key2.syncpoint",
+      "p15.attention.key3.submit",
+      "p15.attention.key3.syncpoint",
+      "p15.attention.key4.submit",
+      "p15.attention.key4.syncpoint",
+      "p15.attention.key5.submit",
+      "p15.attention.key5.syncpoint",
+      "p15.attention.key6.submit",
+      "p15.attention.key6.syncpoint",
+      "p15.attention.key7.submit",
+      "p15.attention.key7.syncpoint",
+      "p15.attention.softmax0",
+      "p15.attention.softmax1",
+      "p15.attention.softmax2",
+      "p15.attention.softmax3",
+      "p15.attention.softmax4",
+      "p15.attention.softmax5",
+      "p15.attention.softmax6",
+      "p15.attention.softmax7",
+      "p15.attention.value.syncpoint",
+      "p15.attention.value0.flush",
+      "p15.attention.value0.reduce",
+      "p15.attention.value0.submit",
+      "p15.attention.value1.flush",
+      "p15.attention.value1.reduce",
+      "p15.attention.value1.submit",
+      "p15.attention.value2.flush",
+      "p15.attention.value2.reduce",
+      "p15.attention.value2.submit",
+      "p15.attention.value3.flush",
+      "p15.attention.value3.reduce",
+      "p15.attention.value3.submit",
+      "p15.attention.value4.flush",
+      "p15.attention.value4.reduce",
+      "p15.attention.value4.submit",
+      "p15.attention.value5.flush",
+      "p15.attention.value5.reduce",
+      "p15.attention.value5.submit",
+      "p15.attention.value6.flush",
+      "p15.attention.value6.reduce",
+      "p15.attention.value6.submit",
+      "p15.attention.value7.flush",
+      "p15.attention.value7.reduce",
+      "p15.attention.value7.submit",
+      "p15.attention_residual",
+      "p15.ed.activation_writeback",
+      "p15.ed.convert",
+      "p15.ed.invalidate",
+      "p15.ed.sp.sums",
+      "p15.ed.submit",
+      "p15.ed.sums_writeback",
+      "p15.ed.unpack",
+      "p15.eg.invalidate",
+      "p15.eg.sp.sums",
+      "p15.eg.submit",
+      "p15.eg.unpack",
+      "p15.eu.invalidate",
+      "p15.eu.sp.sums",
+      "p15.eu.submit",
+      "p15.eu.unpack",
+      "p15.expert_down_quant",
+      "p15.expert_raw_prepare",
+      "p15.expert_snapshot",
+      "p15.expert_syncpoint",
+      "p15.expert_wb_act",
+      "p15.expert_wb_sums",
+      "p15.ffn_residual",
+      "p15.o.activation_writeback",
+      "p15.o.convert",
+      "p15.o.invalidate",
+      "p15.o.sp.sums",
+      "p15.o.submit",
+      "p15.o.sums_writeback",
+      "p15.o.unpack",
+      "p15.q.activation_writeback",
+      "p15.q.convert",
+      "p15.q.invalidate",
+      "p15.q.sp.sums",
+      "p15.q.submit",
+      "p15.q.sums_writeback",
+      "p15.q.unpack",
+      "p15.rope_kv",
+      "p15.shared_down_quant",
+      "p15.step_embedding",
+      "p15.swiglu_expert",
+      "p15.swiglu_shared",
+      "p15.wd.activation_writeback",
+      "p15.wd.convert",
+      "p15.wd.invalidate",
+      "p15.wd.sp.sums",
+      "p15.wd.submit",
+      "p15.wd.sums_writeback",
+      "p15.wd.unpack",
+      "p15.wg.activation_writeback",
+      "p15.wg.init_done",
+      "p15.wg.init_issue",
+      "p15.wg.rsp_done",
+      "p15.wg.sp.sums",
+      "p15.wg.submit",
+      "p15.wg.sums_writeback",
+      "p15.wu.activation_writeback",
+      "p15.wu.init_done",
+      "p15.wu.init_issue",
+      "p15.wu.rsp_done",
+      "p15.wu.sp.sums",
+      "p15.wu.submit",
+      "p15.wu.sums_writeback",
+      "p16.attention.finish",
+      "p16.attention.key0.submit",
+      "p16.attention.key0.syncpoint",
+      "p16.attention.key1.submit",
+      "p16.attention.key1.syncpoint",
+      "p16.attention.key2.submit",
+      "p16.attention.key2.syncpoint",
+      "p16.attention.key3.submit",
+      "p16.attention.key3.syncpoint",
+      "p16.attention.key4.submit",
+      "p16.attention.key4.syncpoint",
+      "p16.attention.key5.submit",
+      "p16.attention.key5.syncpoint",
+      "p16.attention.key6.submit",
+      "p16.attention.key6.syncpoint",
+      "p16.attention.key7.submit",
+      "p16.attention.key7.syncpoint",
+      "p16.attention.softmax0",
+      "p16.attention.softmax1",
+      "p16.attention.softmax2",
+      "p16.attention.softmax3",
+      "p16.attention.softmax4",
+      "p16.attention.softmax5",
+      "p16.attention.softmax6",
+      "p16.attention.softmax7",
+      "p16.attention.value.syncpoint",
+      "p16.attention.value0.flush",
+      "p16.attention.value0.reduce",
+      "p16.attention.value0.submit",
+      "p16.attention.value1.flush",
+      "p16.attention.value1.reduce",
+      "p16.attention.value1.submit",
+      "p16.attention.value2.flush",
+      "p16.attention.value2.reduce",
+      "p16.attention.value2.submit",
+      "p16.attention.value3.flush",
+      "p16.attention.value3.reduce",
+      "p16.attention.value3.submit",
+      "p16.attention.value4.flush",
+      "p16.attention.value4.reduce",
+      "p16.attention.value4.submit",
+      "p16.attention.value5.flush",
+      "p16.attention.value5.reduce",
+      "p16.attention.value5.submit",
+      "p16.attention.value6.flush",
+      "p16.attention.value6.reduce",
+      "p16.attention.value6.submit",
+      "p16.attention.value7.flush",
+      "p16.attention.value7.reduce",
+      "p16.attention.value7.submit",
+      "p16.attention_residual",
+      "p16.ed.activation_writeback",
+      "p16.ed.convert",
+      "p16.ed.invalidate",
+      "p16.ed.sp.sums",
+      "p16.ed.submit",
+      "p16.ed.sums_writeback",
+      "p16.ed.unpack",
+      "p16.eg.invalidate",
+      "p16.eg.sp.sums",
+      "p16.eg.submit",
+      "p16.eg.unpack",
+      "p16.eu.invalidate",
+      "p16.eu.sp.sums",
+      "p16.eu.submit",
+      "p16.eu.unpack",
+      "p16.expert_down_quant",
+      "p16.expert_raw_prepare",
+      "p16.expert_snapshot",
+      "p16.expert_syncpoint",
+      "p16.expert_wb_act",
+      "p16.expert_wb_sums",
+      "p16.ffn_residual",
+      "p16.k.activation_writeback",
+      "p16.k.convert",
+      "p16.k.invalidate",
+      "p16.k.sp.sums",
+      "p16.k.submit",
+      "p16.k.sums_writeback",
+      "p16.k.unpack",
+      "p16.kv_store",
+      "p16.o.activation_writeback",
+      "p16.o.convert",
+      "p16.o.invalidate",
+      "p16.o.sp.sums",
+      "p16.o.submit",
+      "p16.o.sums_writeback",
+      "p16.o.unpack",
+      "p16.q.activation_writeback",
+      "p16.q.convert",
+      "p16.q.invalidate",
+      "p16.q.sp.sums",
+      "p16.q.submit",
+      "p16.q.sums_writeback",
+      "p16.q.unpack",
+      "p16.rope_kv",
+      "p16.shared_down_quant",
+      "p16.step_embedding",
+      "p16.swiglu_expert",
+      "p16.swiglu_shared",
+      "p16.v.activation_writeback",
+      "p16.v.convert",
+      "p16.v.invalidate",
+      "p16.v.sp.sums",
+      "p16.v.submit",
+      "p16.v.sums_writeback",
+      "p16.v.unpack",
+      "p16.wd.activation_writeback",
+      "p16.wd.convert",
+      "p16.wd.invalidate",
+      "p16.wd.sp.sums",
+      "p16.wd.submit",
+      "p16.wd.sums_writeback",
+      "p16.wd.unpack",
+      "p16.wg.activation_writeback",
+      "p16.wg.init_done",
+      "p16.wg.init_issue",
+      "p16.wg.rsp_done",
+      "p16.wg.sp.sums",
+      "p16.wg.submit",
+      "p16.wg.sums_writeback",
+      "p16.wu.activation_writeback",
+      "p16.wu.init_done",
+      "p16.wu.init_issue",
+      "p16.wu.rsp_done",
+      "p16.wu.sp.sums",
+      "p16.wu.submit",
+      "p16.wu.sums_writeback",
+      "p17.attention.finish",
+      "p17.attention.key0.submit",
+      "p17.attention.key0.syncpoint",
+      "p17.attention.key1.submit",
+      "p17.attention.key1.syncpoint",
+      "p17.attention.key2.submit",
+      "p17.attention.key2.syncpoint",
+      "p17.attention.key3.submit",
+      "p17.attention.key3.syncpoint",
+      "p17.attention.key4.submit",
+      "p17.attention.key4.syncpoint",
+      "p17.attention.key5.submit",
+      "p17.attention.key5.syncpoint",
+      "p17.attention.key6.submit",
+      "p17.attention.key6.syncpoint",
+      "p17.attention.key7.submit",
+      "p17.attention.key7.syncpoint",
+      "p17.attention.softmax0",
+      "p17.attention.softmax1",
+      "p17.attention.softmax2",
+      "p17.attention.softmax3",
+      "p17.attention.softmax4",
+      "p17.attention.softmax5",
+      "p17.attention.softmax6",
+      "p17.attention.softmax7",
+      "p17.attention.value.syncpoint",
+      "p17.attention.value0.flush",
+      "p17.attention.value0.reduce",
+      "p17.attention.value0.submit",
+      "p17.attention.value1.flush",
+      "p17.attention.value1.reduce",
+      "p17.attention.value1.submit",
+      "p17.attention.value2.flush",
+      "p17.attention.value2.reduce",
+      "p17.attention.value2.submit",
+      "p17.attention.value3.flush",
+      "p17.attention.value3.reduce",
+      "p17.attention.value3.submit",
+      "p17.attention.value4.flush",
+      "p17.attention.value4.reduce",
+      "p17.attention.value4.submit",
+      "p17.attention.value5.flush",
+      "p17.attention.value5.reduce",
+      "p17.attention.value5.submit",
+      "p17.attention.value6.flush",
+      "p17.attention.value6.reduce",
+      "p17.attention.value6.submit",
+      "p17.attention.value7.flush",
+      "p17.attention.value7.reduce",
+      "p17.attention.value7.submit",
+      "p17.attention_residual",
+      "p17.ed.activation_writeback",
+      "p17.ed.convert",
+      "p17.ed.invalidate",
+      "p17.ed.sp.sums",
+      "p17.ed.submit",
+      "p17.ed.sums_writeback",
+      "p17.ed.unpack",
+      "p17.eg.invalidate",
+      "p17.eg.sp.sums",
+      "p17.eg.submit",
+      "p17.eg.unpack",
+      "p17.eu.invalidate",
+      "p17.eu.sp.sums",
+      "p17.eu.submit",
+      "p17.eu.unpack",
+      "p17.expert_down_quant",
+      "p17.expert_raw_prepare",
+      "p17.expert_snapshot",
+      "p17.expert_syncpoint",
+      "p17.expert_wb_act",
+      "p17.expert_wb_sums",
+      "p17.ffn_residual",
+      "p17.k.activation_writeback",
+      "p17.k.convert",
+      "p17.k.invalidate",
+      "p17.k.sp.sums",
+      "p17.k.submit",
+      "p17.k.sums_writeback",
+      "p17.k.unpack",
+      "p17.kv_store",
+      "p17.o.activation_writeback",
+      "p17.o.convert",
+      "p17.o.invalidate",
+      "p17.o.sp.sums",
+      "p17.o.submit",
+      "p17.o.sums_writeback",
+      "p17.o.unpack",
+      "p17.q.activation_writeback",
+      "p17.q.convert",
+      "p17.q.invalidate",
+      "p17.q.sp.sums",
+      "p17.q.submit",
+      "p17.q.sums_writeback",
+      "p17.q.unpack",
+      "p17.rope_kv",
+      "p17.shared_down_quant",
+      "p17.step_embedding",
+      "p17.swiglu_expert",
+      "p17.swiglu_shared",
+      "p17.v.activation_writeback",
+      "p17.v.convert",
+      "p17.v.invalidate",
+      "p17.v.sp.sums",
+      "p17.v.submit",
+      "p17.v.sums_writeback",
+      "p17.v.unpack",
+      "p17.wd.activation_writeback",
+      "p17.wd.convert",
+      "p17.wd.invalidate",
+      "p17.wd.sp.sums",
+      "p17.wd.submit",
+      "p17.wd.sums_writeback",
+      "p17.wd.unpack",
+      "p17.wg.activation_writeback",
+      "p17.wg.init_done",
+      "p17.wg.init_issue",
+      "p17.wg.rsp_done",
+      "p17.wg.sp.sums",
+      "p17.wg.submit",
+      "p17.wg.sums_writeback",
+      "p17.wu.activation_writeback",
+      "p17.wu.init_done",
+      "p17.wu.init_issue",
+      "p17.wu.rsp_done",
+      "p17.wu.sp.sums",
+      "p17.wu.submit",
+      "p17.wu.sums_writeback",
+      "p18.attention.finish",
+      "p18.attention.key0.submit",
+      "p18.attention.key0.syncpoint",
+      "p18.attention.key1.submit",
+      "p18.attention.key1.syncpoint",
+      "p18.attention.key2.submit",
+      "p18.attention.key2.syncpoint",
+      "p18.attention.key3.submit",
+      "p18.attention.key3.syncpoint",
+      "p18.attention.key4.submit",
+      "p18.attention.key4.syncpoint",
+      "p18.attention.key5.submit",
+      "p18.attention.key5.syncpoint",
+      "p18.attention.key6.submit",
+      "p18.attention.key6.syncpoint",
+      "p18.attention.key7.submit",
+      "p18.attention.key7.syncpoint",
+      "p18.attention.softmax0",
+      "p18.attention.softmax1",
+      "p18.attention.softmax2",
+      "p18.attention.softmax3",
+      "p18.attention.softmax4",
+      "p18.attention.softmax5",
+      "p18.attention.softmax6",
+      "p18.attention.softmax7",
+      "p18.attention.value.syncpoint",
+      "p18.attention.value0.flush",
+      "p18.attention.value0.reduce",
+      "p18.attention.value0.submit",
+      "p18.attention.value1.flush",
+      "p18.attention.value1.reduce",
+      "p18.attention.value1.submit",
+      "p18.attention.value2.flush",
+      "p18.attention.value2.reduce",
+      "p18.attention.value2.submit",
+      "p18.attention.value3.flush",
+      "p18.attention.value3.reduce",
+      "p18.attention.value3.submit",
+      "p18.attention.value4.flush",
+      "p18.attention.value4.reduce",
+      "p18.attention.value4.submit",
+      "p18.attention.value5.flush",
+      "p18.attention.value5.reduce",
+      "p18.attention.value5.submit",
+      "p18.attention.value6.flush",
+      "p18.attention.value6.reduce",
+      "p18.attention.value6.submit",
+      "p18.attention.value7.flush",
+      "p18.attention.value7.reduce",
+      "p18.attention.value7.submit",
+      "p18.attention_residual",
+      "p18.ed.activation_writeback",
+      "p18.ed.convert",
+      "p18.ed.invalidate",
+      "p18.ed.sp.sums",
+      "p18.ed.submit",
+      "p18.ed.sums_writeback",
+      "p18.ed.unpack",
+      "p18.eg.invalidate",
+      "p18.eg.sp.sums",
+      "p18.eg.submit",
+      "p18.eg.unpack",
+      "p18.eu.invalidate",
+      "p18.eu.sp.sums",
+      "p18.eu.submit",
+      "p18.eu.unpack",
+      "p18.expert_down_quant",
+      "p18.expert_raw_prepare",
+      "p18.expert_snapshot",
+      "p18.expert_syncpoint",
+      "p18.expert_wb_act",
+      "p18.expert_wb_sums",
+      "p18.ffn_residual",
+      "p18.o.activation_writeback",
+      "p18.o.convert",
+      "p18.o.invalidate",
+      "p18.o.sp.sums",
+      "p18.o.submit",
+      "p18.o.sums_writeback",
+      "p18.o.unpack",
+      "p18.q.activation_writeback",
+      "p18.q.convert",
+      "p18.q.invalidate",
+      "p18.q.sp.sums",
+      "p18.q.submit",
+      "p18.q.sums_writeback",
+      "p18.q.unpack",
+      "p18.rope_kv",
+      "p18.shared_down_quant",
+      "p18.step_embedding",
+      "p18.swiglu_expert",
+      "p18.swiglu_shared",
+      "p18.wd.activation_writeback",
+      "p18.wd.convert",
+      "p18.wd.invalidate",
+      "p18.wd.sp.sums",
+      "p18.wd.submit",
+      "p18.wd.sums_writeback",
+      "p18.wd.unpack",
+      "p18.wg.activation_writeback",
+      "p18.wg.init_done",
+      "p18.wg.init_issue",
+      "p18.wg.rsp_done",
+      "p18.wg.sp.sums",
+      "p18.wg.submit",
+      "p18.wg.sums_writeback",
+      "p18.wu.activation_writeback",
+      "p18.wu.init_done",
+      "p18.wu.init_issue",
+      "p18.wu.rsp_done",
+      "p18.wu.sp.sums",
+      "p18.wu.submit",
+      "p18.wu.sums_writeback",
+      "p19.attention.finish",
+      "p19.attention.key0.submit",
+      "p19.attention.key0.syncpoint",
+      "p19.attention.key1.submit",
+      "p19.attention.key1.syncpoint",
+      "p19.attention.key2.submit",
+      "p19.attention.key2.syncpoint",
+      "p19.attention.key3.submit",
+      "p19.attention.key3.syncpoint",
+      "p19.attention.key4.submit",
+      "p19.attention.key4.syncpoint",
+      "p19.attention.key5.submit",
+      "p19.attention.key5.syncpoint",
+      "p19.attention.key6.submit",
+      "p19.attention.key6.syncpoint",
+      "p19.attention.key7.submit",
+      "p19.attention.key7.syncpoint",
+      "p19.attention.softmax0",
+      "p19.attention.softmax1",
+      "p19.attention.softmax2",
+      "p19.attention.softmax3",
+      "p19.attention.softmax4",
+      "p19.attention.softmax5",
+      "p19.attention.softmax6",
+      "p19.attention.softmax7",
+      "p19.attention.value.syncpoint",
+      "p19.attention.value0.flush",
+      "p19.attention.value0.reduce",
+      "p19.attention.value0.submit",
+      "p19.attention.value1.flush",
+      "p19.attention.value1.reduce",
+      "p19.attention.value1.submit",
+      "p19.attention.value2.flush",
+      "p19.attention.value2.reduce",
+      "p19.attention.value2.submit",
+      "p19.attention.value3.flush",
+      "p19.attention.value3.reduce",
+      "p19.attention.value3.submit",
+      "p19.attention.value4.flush",
+      "p19.attention.value4.reduce",
+      "p19.attention.value4.submit",
+      "p19.attention.value5.flush",
+      "p19.attention.value5.reduce",
+      "p19.attention.value5.submit",
+      "p19.attention.value6.flush",
+      "p19.attention.value6.reduce",
+      "p19.attention.value6.submit",
+      "p19.attention.value7.flush",
+      "p19.attention.value7.reduce",
+      "p19.attention.value7.submit",
+      "p19.attention_residual",
+      "p19.ed.activation_writeback",
+      "p19.ed.convert",
+      "p19.ed.invalidate",
+      "p19.ed.sp.sums",
+      "p19.ed.submit",
+      "p19.ed.sums_writeback",
+      "p19.ed.unpack",
+      "p19.eg.invalidate",
+      "p19.eg.sp.sums",
+      "p19.eg.submit",
+      "p19.eg.unpack",
+      "p19.eu.invalidate",
+      "p19.eu.sp.sums",
+      "p19.eu.submit",
+      "p19.eu.unpack",
+      "p19.expert_down_quant",
+      "p19.expert_raw_prepare",
+      "p19.expert_snapshot",
+      "p19.expert_syncpoint",
+      "p19.expert_wb_act",
+      "p19.expert_wb_sums",
+      "p19.ffn_residual",
+      "p19.o.activation_writeback",
+      "p19.o.convert",
+      "p19.o.invalidate",
+      "p19.o.sp.sums",
+      "p19.o.submit",
+      "p19.o.sums_writeback",
+      "p19.o.unpack",
+      "p19.q.activation_writeback",
+      "p19.q.convert",
+      "p19.q.invalidate",
+      "p19.q.sp.sums",
+      "p19.q.submit",
+      "p19.q.sums_writeback",
+      "p19.q.unpack",
+      "p19.rope_kv",
+      "p19.shared_down_quant",
+      "p19.step_embedding",
+      "p19.swiglu_expert",
+      "p19.swiglu_shared",
+      "p19.wd.activation_writeback",
+      "p19.wd.convert",
+      "p19.wd.invalidate",
+      "p19.wd.sp.sums",
+      "p19.wd.submit",
+      "p19.wd.sums_writeback",
+      "p19.wd.unpack",
+      "p19.wg.activation_writeback",
+      "p19.wg.init_done",
+      "p19.wg.init_issue",
+      "p19.wg.rsp_done",
+      "p19.wg.sp.sums",
+      "p19.wg.submit",
+      "p19.wg.sums_writeback",
+      "p19.wu.activation_writeback",
+      "p19.wu.init_done",
+      "p19.wu.init_issue",
+      "p19.wu.rsp_done",
+      "p19.wu.sp.sums",
+      "p19.wu.submit",
+      "p19.wu.sums_writeback",
+      "pass00.map",
+      "pass01.map",
+      "pass04.map",
+      "pass05.map",
+      "pass08.map",
+      "pass09.map",
+      "pass12.map",
+      "pass13.map",
+      "pass16.map",
+      "pass17.map",
+      "token.engram_apply",
+      "token.engram_cpu",
+      "token.engram_projection.activation_writeback",
+      "token.engram_projection.invalidate",
+      "token.engram_projection.sp.sums",
+      "token.engram_projection.submit",
+      "token.engram_projection.sums_writeback",
+      "token.engram_projection.unpack",
+      "token.final_norm_quant",
+      "token.head_rank_quant",
+      "token.history_observe",
+      "token.input_cache_invalidate",
+      "token.input_cache_prepare",
+      "token.input_decode",
+      "token.input_pi",
+      "token.logits_and_argmax",
+      "token.next_routes_published",
+      "token.rank_a.activation_writeback",
+      "token.rank_a.invalidate",
+      "token.rank_a.sp.sums",
+      "token.rank_a.submit",
+      "token.rank_a.sums_writeback",
+      "token.rank_a.unpack",
+      "token.rank_b.activation_writeback",
+      "token.rank_b.invalidate",
+      "token.rank_b.submit",
+      "token.rank_b.sums_writeback",
+      "token.rank_b.unpack",
+      "token.router_input",
+      "token.router_next",
+      "token.runtime_end",
+      "token.sd_usb"
+    ],
+    "remaining_groups": [
+      {
+        "count": 320,
+        "example_id": "p00.attention.key0.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 180,
+        "example_id": "p00.attention.key0.syncpoint",
+        "operation": "rsp_syncpoint_issue",
+        "reason": "CPU fence/syncpoint issue not separately timed; wait must not be charged again as CPU execution",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.value0.reduce",
+        "operation": "checked_ordered_add",
+        "reason": "7.402-ms V unpack+sum stage includes already-priced cache/unpack and must be reduced before assigning ordered adds",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.softmax0",
+        "operation": "ordered_softmax_quant",
+        "reason": "138.371-ms attn_softmax_wcodes is RSP-outstanding stage wall, not 160 exclusive CPU softmax prices",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 160,
+        "example_id": "p00.attention.value0.flush",
+        "operation": "rsp_flush",
+        "reason": "RSP wait/poll is an inclusive observed wall, not exclusive CPU service",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 142,
+        "example_id": "p00.q.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 103,
+        "example_id": "p00.q.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": null
+      },
+      {
+        "count": 100,
+        "example_id": "p00.q.convert",
+        "operation": "q6_to_float",
+        "reason": "52.712-ms expert backend is inclusive of unpack, dequantization and SiLU; no exclusive conversion cycles",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+        "unit": null
+      },
+      {
+        "count": 80,
+        "example_id": "p00.q.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 2048,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 80,
+        "example_id": "p00.q.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 2048,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 62,
+        "example_id": "p00.q.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1024,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 62,
+        "example_id": "p00.q.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 52,
+        "example_id": "token.input_decode",
+        "operation": "cpu",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.shared_down_quant",
+        "operation": "activation_quant",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.expert_wb_act",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1024,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "byte"
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 32,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "byte"
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.init_done",
+        "operation": "counter_init_complete",
+        "reason": "RSP counter initialization has no exclusive cycle/clock measurement",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.init_issue",
+        "operation": "counter_init_issue",
+        "reason": "CPU counter initialization and IRQ dispatch are not individually measured",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.rsp_done",
+        "operation": "rsp_command_done",
+        "reason": "RSP completion edge is a synchronization milestone, not a measured RSP execution service",
+        "resources": [
+          "rsp"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.wg.submit",
+        "operation": "rsp_submit",
+        "reason": "CPU launch/setup instructions are not separately timed; RSP stage wall includes command lifetime",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": null
+      },
+      {
+        "count": 40,
+        "example_id": "p00.eg.unpack",
+        "operation": "unpack_and_scale",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 21,
+        "example_id": "p00.k.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 512,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 21,
+        "example_id": "p00.k.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 512,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.attention.finish",
+        "operation": "attention_finish",
+        "reason": "Finish marker is an edge, not a second charge for observed head work",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1280,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 1408,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 40,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 44,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_raw_prepare",
+        "operation": "cache_writeback_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_snapshot",
+        "operation": "quantized_input_snapshot",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.attention_residual",
+        "operation": "residual_add",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.rope_kv",
+        "operation": "rope",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ffn_residual",
+        "operation": "routed_residual_add",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.expert_syncpoint",
+        "operation": "rsp_syncpoint_issue",
+        "reason": "CPU fence/syncpoint issue not separately timed; wait must not be charged again as CPU execution",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": null
+      },
+      {
+        "count": 20,
+        "example_id": "p00.ed.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 40,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.wd.sp.sums",
+        "operation": "sp_input_dma_sums",
+        "reason": "Sub-512-byte/strided shape lacks exclusive physical SP-DMA busy measurement; a CPU poll wall is not a service price",
+        "resources": [
+          "sp_dma"
+        ],
+        "size": 44,
+        "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+        "unit": "byte"
+      },
+      {
+        "count": 20,
+        "example_id": "p00.step_embedding",
+        "operation": "step_embedding",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "load00.cache_finalize",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "load00.expert_address",
+        "operation": "expert_address",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": null
+      },
+      {
+        "count": 10,
+        "example_id": "p00.kv_store",
+        "operation": "kv_store",
+        "reason": "inclusive scaled CPU stage wall is not isolated service for this operation (candidate: event_sim.g3_sim CPU proxy)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_cache_invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_projection.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 4096,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.invalidate",
+        "operation": "cache_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 65536,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.activation_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 256,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.sums_writeback",
+        "operation": "cache_writeback",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 8,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_cache_prepare",
+        "operation": "cache_writeback_invalidate",
+        "reason": "no matched physical exclusive cache price with this source, length, and cache state (candidate: cache operation probe)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_cpu",
+        "operation": "cpu",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_apply",
+        "operation": "engram_apply",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.input_pi",
+        "operation": "input_pi",
+        "reason": "272-byte input is outside measured PI fit and can cross 64-KiB page boundary",
+        "resources": [
+          "pi"
+        ],
+        "size": 272,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.logits_and_argmax",
+        "operation": "logits_conversion",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.final_norm_quant",
+        "operation": "norm_quant",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.next_routes_published",
+        "operation": "route_publish",
+        "reason": "Trace lacks route-publication-to-issue/retirement edge; wakeup cost and exposed waiting unknown",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.router_input",
+        "operation": "router_input",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.runtime_end",
+        "operation": "runtime_token_end",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.history_observe",
+        "operation": "sampler_history",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.sd_usb",
+        "operation": "sd_usb",
+        "reason": "SD/USB transfer shares PI/USB; no separately measured device occupancy",
+        "resources": [
+          "pi",
+          "sd_usb"
+        ],
+        "size": 4096,
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.router_next",
+        "operation": "trained_router",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": null,
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": null
+      },
+      {
+        "count": 1,
+        "example_id": "token.engram_projection.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 4096,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      },
+      {
+        "count": 1,
+        "example_id": "token.rank_b.unpack",
+        "operation": "unpack_dots",
+        "reason": "no matching isolated physical service with this source and shape (candidate: physical microbenchmark needed)",
+        "resources": [
+          "cpu"
+        ],
+        "size": 65536,
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "byte"
+      }
+    ],
+    "remaining_unpriced": 2472,
+    "service_events": 91837,
+    "status": "UNCERTIFIED",
+    "total_events": 159983,
+    "warning": "Measured-source candidate != exclusive service. Console stage totals are inclusive; RSP-outstanding != RSP busy. A zero-priced diagnostic event is not a real zero.",
+    "zero_service_events": 68146
+  },
+  "certification_reason": "uncertified: graph_complete=False, 22062 catalog-unpriced events present; measured-source candidates=19590, unsupported residue=2472, graph omissions=9; held-out status VALIDATED covers the priced domain only",
+  "certified": false,
+  "conditional_serial_upper_gap_ms": 982.4641549999999,
+  "conditional_serial_upper_ms": 1759.556416,
+  "events": 159983,
+  "evidence_status": "VALIDATED",
+  "graph_complete": false,
+  "groups": {
+    "activation_quant": {
+      "priced": 40,
+      "unpriced": 40
+    },
+    "attention_finish": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "cache_invalidate": {
+      "priced": 1080,
+      "unpriced": 154
+    },
+    "cache_writeback": {
+      "priced": 160,
+      "unpriced": 326
+    },
+    "cache_writeback_invalidate": {
+      "priced": 0,
+      "unpriced": 21
+    },
+    "checked_ordered_add": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "counter_init_complete": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "counter_init_issue": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "cpu": {
+      "priced": 0,
+      "unpriced": 53
+    },
+    "engram_apply": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "expert_address": {
+      "priced": 0,
+      "unpriced": 10
+    },
+    "input_pi": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "kv_store": {
+      "priced": 0,
+      "unpriced": 10
+    },
+    "logits_conversion": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "norm_quant": {
+      "priced": 40,
+      "unpriced": 1
+    },
+    "ordered_softmax_quant": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "pi_weight": {
+      "priced": 20,
+      "unpriced": 0
+    },
+    "q6_to_float": {
+      "priced": 0,
+      "unpriced": 100
+    },
+    "quantized_input_snapshot": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "residual_add": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "rope": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "route_publish": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "routed_residual_add": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "router_input": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "rsp_attention_chunk": {
+      "priced": 0,
+      "unpriced": 7680
+    },
+    "rsp_attention_result_init": {
+      "priced": 0,
+      "unpriced": 320
+    },
+    "rsp_attention_vector_load": {
+      "priced": 0,
+      "unpriced": 320
+    },
+    "rsp_command_done": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "rsp_flush": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "rsp_scaled_i4_group": {
+      "priced": 27232,
+      "unpriced": 0
+    },
+    "rsp_submit": {
+      "priced": 0,
+      "unpriced": 503
+    },
+    "rsp_syncpoint_issue": {
+      "priced": 0,
+      "unpriced": 200
+    },
+    "runtime_token_end": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sampler": {
+      "priced": 1,
+      "unpriced": 0
+    },
+    "sampler_history": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sd_usb": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sp_input_dma_activation": {
+      "priced": 142,
+      "unpriced": 6721
+    },
+    "sp_input_dma_attention_bank": {
+      "priced": 7680,
+      "unpriced": 0
+    },
+    "sp_input_dma_attention_vector": {
+      "priced": 0,
+      "unpriced": 640
+    },
+    "sp_input_dma_scales_2d": {
+      "priced": 3588,
+      "unpriced": 0
+    },
+    "sp_input_dma_sums": {
+      "priced": 0,
+      "unpriced": 183
+    },
+    "sp_input_dma_weight": {
+      "priced": 27232,
+      "unpriced": 0
+    },
+    "sp_output_dma": {
+      "priced": 320,
+      "unpriced": 3908
+    },
+    "step_embedding": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "tile_counter_publish": {
+      "priced": 880,
+      "unpriced": 0
+    },
+    "tile_epilogue": {
+      "priced": 880,
+      "unpriced": 0
+    },
+    "trained_router": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "unpack_and_scale": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "unpack_dots": {
+      "priced": 480,
+      "unpriced": 103
+    }
+  },
+  "heldout_benchmark": "sft_a_phys1",
+  "heldout_console_ms": 783.779,
+  "heldout_error_percent": 1.315,
+  "missing_bound_operations": [],
+  "omissions": [
+    "GEMV and attention internal SP DMA and shared scratch ownership",
+    "expert queued-command internal SP DMA",
+    "cross-token ring ownership and scheduling",
+    "optional UI and tokenizer execution",
+    "SP DMA/DMEM contention and physical service durations",
+    "other DMEM regions and cross-kernel buffer ownership",
+    "guest cache and interrupt interactions",
+    "actual asynchronous DMA and compute overlap",
+    "attention query and KV bank buffer ownership"
+  ],
+  "priced_events": 69775,
+  "priced_only_gap_to_reference_ms": 16.99102433333337,
+  "priced_only_replay_ms": 794.0832853333334,
+  "priced_only_warning": "unpriced events set to zero for diagnostic replay; fitted prices and incomplete coverage prevent a certified lower bound",
+  "pricing_profiles": {
+    "cache_profile": "hot-traced",
+    "dma_profile": "pi_idle_lower",
+    "numerics_profile": "synthetic-warm",
+    "scaled_group_profile": "synthetic-resident",
+    "tile_profile": "synthetic-cold",
+    "unpack_profile": "synthetic-cold",
+    "wb_profile": "dirty-traced"
+  },
+  "reference_ms": 777.092261,
+  "source_groups": [
+    {
+      "operation": "activation_quant",
+      "priced": 40,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 40
+    },
+    {
+      "operation": "attention_finish",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 20
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 200,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "unpriced": 1
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 880,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "unpriced": 10
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 160,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 80
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 206
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 20
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "unpriced": 1
+    },
+    {
+      "operation": "checked_ordered_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "counter_init_complete",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "counter_init_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "cpu",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "unpriced": 1
+    },
+    {
+      "operation": "cpu",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 52
+    },
+    {
+      "operation": "engram_apply",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "unpriced": 1
+    },
+    {
+      "operation": "expert_address",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "unpriced": 10
+    },
+    {
+      "operation": "input_pi",
+      "priced": 0,
+      "resources": [
+        "pi"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 1
+    },
+    {
+      "operation": "kv_store",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 10
+    },
+    {
+      "operation": "logits_conversion",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "unpriced": 1
+    },
+    {
+      "operation": "norm_quant",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "unpriced": 1
+    },
+    {
+      "operation": "norm_quant",
+      "priced": 40,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 0
+    },
+    {
+      "operation": "ordered_softmax_quant",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "pi_weight",
+      "priced": 20,
+      "resources": [
+        "pi"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 0
+    },
+    {
+      "operation": "q6_to_float",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+      "unpriced": 100
+    },
+    {
+      "operation": "quantized_input_snapshot",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+      "unpriced": 20
+    },
+    {
+      "operation": "residual_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "rope",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "route_publish",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "routed_residual_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "router_input",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "rsp_attention_chunk",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 7680
+    },
+    {
+      "operation": "rsp_attention_result_init",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_attention_vector_load",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_command_done",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_flush",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "rsp_scaled_i4_group",
+      "priced": 27232,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 180
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 20
+    },
+    {
+      "operation": "runtime_token_end",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "unpriced": 1
+    },
+    {
+      "operation": "sampler",
+      "priced": 1,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "unpriced": 0
+    },
+    {
+      "operation": "sampler_history",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "unpriced": 1
+    },
+    {
+      "operation": "sd_usb",
+      "priced": 0,
+      "resources": [
+        "pi",
+        "sd_usb"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 1
+    },
+    {
+      "operation": "sp_input_dma_activation",
+      "priced": 142,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 6721
+    },
+    {
+      "operation": "sp_input_dma_attention_bank",
+      "priced": 7680,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_input_dma_attention_vector",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 640
+    },
+    {
+      "operation": "sp_input_dma_scales_2d",
+      "priced": 3588,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_input_dma_sums",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 183
+    },
+    {
+      "operation": "sp_input_dma_weight",
+      "priced": 27232,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 880
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 320,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 2708
+    },
+    {
+      "operation": "step_embedding",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "tile_counter_publish",
+      "priced": 880,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "tile_epilogue",
+      "priced": 880,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "trained_router",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "unpack_and_scale",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "unpack_dots",
+      "priced": 480,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "unpack_dots",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    }
+  ],
+  "supplied_bounds": {
+    "activation_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 43554
+    },
+    "attention_finish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_finish",
+      "ticks": 8117
+    },
+    "cache_invalidate": {
+      "source": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json",
+      "ticks": 200
+    },
+    "cache_writeback": {
+      "source": "codesign/tick_e2e/cache_wb_calibration.json",
+      "ticks": 800
+    },
+    "cache_writeback_invalidate": {
+      "source": "codesign/tick_e2e/cache_wb_calibration.json",
+      "ticks": 1000
+    },
+    "checked_ordered_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention",
+      "ticks": 4688
+    },
+    "counter_init_complete": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 100
+    },
+    "counter_init_issue": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 100
+    },
+    "cpu": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer",
+      "ticks": 100
+    },
+    "engram_apply": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:engram",
+      "ticks": 123234
+    },
+    "expert_address": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "ticks": 100
+    },
+    "input_pi": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:input_pi",
+      "ticks": 4349953
+    },
+    "kv_store": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:kv_store",
+      "ticks": 14109
+    },
+    "logits_conversion": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rank_head",
+      "ticks": 1000
+    },
+    "norm_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:norm_quant",
+      "ticks": 85728
+    },
+    "ordered_softmax_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:softmax_weight",
+      "ticks": 37133
+    },
+    "q6_to_float": {
+      "source": "codesign/event_sim/q6_calibration_prediction_v1.json",
+      "ticks": 200
+    },
+    "quantized_input_snapshot": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:ffn_overlap",
+      "ticks": 100
+    },
+    "residual_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 50523
+    },
+    "rope": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rope",
+      "ticks": 27267
+    },
+    "route_publish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router",
+      "ticks": 100
+    },
+    "routed_residual_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 36586
+    },
+    "router_input": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router",
+      "ticks": 100
+    },
+    "rsp_attention_chunk": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 400
+    },
+    "rsp_attention_result_init": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_attention_vector_load": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_command_done": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_epilogue",
+      "ticks": 50
+    },
+    "rsp_flush": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_scaled_i4_group": {
+      "source": "codesign/event_sim/g3_sim.py:RSP_BODY_PAIR_CLK",
+      "ticks": 386
+    },
+    "rsp_submit": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_submit",
+      "ticks": 50
+    },
+    "rsp_syncpoint_issue": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_syncpoint",
+      "ticks": 50
+    },
+    "runtime_token_end": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "ticks": 100
+    },
+    "sampler_history": {
+      "source": "codesign/tick_e2e/sampler_calibration.json",
+      "ticks": 100
+    },
+    "sd_usb": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:sd_job",
+      "ticks": 315093
+    },
+    "sp_input_dma_activation": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_attention_bank": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_attention_vector": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_scales_2d": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_sums": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_weight": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_output_dma": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "step_embedding": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:embed",
+      "ticks": 223434
+    },
+    "tile_counter_publish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 50
+    },
+    "tile_epilogue": {
+      "source": "codesign/tick_e2e/tile_epilogue_calibration.json",
+      "ticks": 1565
+    },
+    "trained_router": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "ticks": 500
+    },
+    "unpack_and_scale": {
+      "source": "codesign/tick_e2e/unpack_calibration.json",
+      "ticks": 200
+    },
+    "unpack_dots": {
+      "source": "codesign/tick_e2e/unpack_calibration.json",
+      "ticks": 150
+    }
+  },
+  "unpriced_events": 22062,
+  "upper_warning": "not a full-token bound unless the graph is complete, prices and supplied bounds are valid upper bounds, and all relevant waits are represented",
+  "zero_service_events": 68146
+}

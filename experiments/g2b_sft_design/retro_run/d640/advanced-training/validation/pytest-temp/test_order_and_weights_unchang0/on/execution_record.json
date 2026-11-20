@@ -1,0 +1,42 @@
+{
+ "attempted_updates": 12,
+ "batches_sha256": "17c1c6c4b23167819b91247c9570d31e9d897582e08bfe792ab8c5f2a554b544",
+ "completed_updates": 12,
+ "epochs": {
+  "1": {
+   "batches": 6,
+   "dropped_rows": 3,
+   "rows_yielded": 24
+  },
+  "2": {
+   "batches": 6,
+   "dropped_rows": 3,
+   "rows_yielded": 24
+  }
+ },
+ "extra": {
+  "labels": 134,
+  "rows": 14,
+  "tokens": 312
+ },
+ "final_pt_bytes": 285772,
+ "final_pt_sha256": "8e323c38b1589f852e6f1ff54181258db82f62698fa3c3e7b3359e740da00dce",
+ "finished_unix": 1794975346,
+ "main": {
+  "labels": 352,
+  "rows": 34,
+  "tokens": 816
+ },
+ "multiplicity_digest": "bea322f33991a1614b132ae7a17d480d3456950bd42472cd2299c08ab655e6d6",
+ "multiplicity_hist": {
+  "1": 6,
+  "2": 21
+ },
+ "nominal_updates": 12,
+ "order_chain": "6a20123b0e3035e2c7b74cfa6071803cc2d76337e872b4455a5920cf3fab643d",
+ "run_id": "51d8d6ec0b454b128473e71a8afc241b",
+ "schema": "sft_execution_record_v1",
+ "start_sha256": "b5e1f2b16121c9b9c2055e53b2accbeb1b6fd349078d5a5b2a818a0b507fbece",
+ "success": true,
+ "unique_record_ids_trained": 27
+}

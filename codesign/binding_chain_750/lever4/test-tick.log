@@ -1,0 +1,8 @@
+test_default_depth_is_identical (codesign.binding_chain_750.lever4.test_tick_graph.LookaheadTickGraph.test_default_depth_is_identical) ... ok
+test_head_lookahead_ownership (codesign.binding_chain_750.lever4.test_tick_graph.LookaheadTickGraph.test_head_lookahead_ownership) ... ok
+test_reject_unsupported_depth (codesign.binding_chain_750.lever4.test_tick_graph.LookaheadTickGraph.test_reject_unsupported_depth) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.925s
+
+OK

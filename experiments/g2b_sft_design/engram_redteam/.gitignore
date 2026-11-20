@@ -1,0 +1,12 @@
+# Large read-only checkpoint and reproducible source-derived inputs; do not commit.
+base81.pt
+tokenizer.json
+dclm_DEV.jsonl
+dclm_DEV.utf8.bin
+train_sample.u16docs
+prepared.json
+# Logs, temporary smoke output and bytecode.
+*.log
+smoke_float.json
+__pycache__/
+*.pyc

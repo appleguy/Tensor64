@@ -1,0 +1,12 @@
+{
+  "certification_reason": "uncertified: graph_complete=False, 22062 unpriced events present; held-out status VALIDATED covers the priced domain only",
+  "certified": false,
+  "evidence_status": "VALIDATED",
+  "heldout_benchmark": "sft_a_phys1",
+  "heldout_console_ms": 783.779,
+  "heldout_error_percent": 1.315,
+  "optimality_gap": null,
+  "placement_verified": true,
+  "priced_domain_optimality_gap": 0.0,
+  "schedule_verified": true
+}

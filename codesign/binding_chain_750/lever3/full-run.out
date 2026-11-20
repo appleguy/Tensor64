@@ -1,0 +1,28 @@
+{
+  "ares_library_sha256": "c47c5fc8732f5de1dc8e0a1f15735b8955cfaab5ef298edbd6b7a296b612e86a",
+  "cases": 128,
+  "command": [
+    "python3",
+    "codesign/binding_chain_750/lever3/run_ares_vsum.py"
+  ],
+  "console_touched": false,
+  "dmas": 368640,
+  "element_fnv": "bc6f058f",
+  "elements": 1310720,
+  "exact": 128,
+  "fp32_t75_crc_exact": 128,
+  "headless": true,
+  "heads": 20480,
+  "host_replay_crc_exact": 128,
+  "instructions": 183029760,
+  "output_lines": 128,
+  "reference": "lever3/vsum_c_reference.c",
+  "reference_lines": 128,
+  "returncode": 0,
+  "rom_sha256": "45a6fffc94e526fb1ad3fa78ba125b73a2450aeaf29c72ed183cdc0cd2d524c5",
+  "rsp_dmem_sha256": "5ef2de61c725bdb5acd7473f4de9daadf24ee9bcd638d6b2328aa04bc32d4c25",
+  "rsp_overlay_executed": true,
+  "rsp_text_sha256": "4674e569f8ee131df1479c44c1a50ac39a4acdf4187699dc8fcaa2576e94b09f",
+  "schema": "g3-vsum-ares-real-t75-v1",
+  "source_sha256": "e8f50f901bb1edffad1508595f5cd44e38fbb73c16804932ebd692e0973ed946"
+}

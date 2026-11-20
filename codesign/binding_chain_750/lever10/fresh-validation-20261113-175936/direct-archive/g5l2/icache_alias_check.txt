@@ -1,0 +1,49 @@
+{
+  "any_overlap": false,
+  "elf": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/x5v6_g5l2.elf",
+  "icache_bytes": 16384,
+  "line_bytes": 32,
+  "results": [
+    {
+      "a_addr": "0x80022c00",
+      "a_size": 2340,
+      "b_addr": "0x80000870",
+      "b_size": 228,
+      "overlap": false,
+      "overlap_line_indices": [],
+      "overlap_lines": 0,
+      "pair": "attention:lrintf"
+    },
+    {
+      "a_addr": "0x80025000",
+      "a_size": 716,
+      "b_addr": "0x80000870",
+      "b_size": 228,
+      "overlap": false,
+      "overlap_line_indices": [],
+      "overlap_lines": 0,
+      "pair": "t64_quantize_act:lrintf"
+    },
+    {
+      "a_addr": "0x80026240",
+      "a_size": 1052,
+      "b_addr": "0x80000870",
+      "b_size": 228,
+      "overlap": false,
+      "overlap_line_indices": [],
+      "overlap_lines": 0,
+      "pair": "t64_norm_quant:lrintf"
+    },
+    {
+      "a_addr": "0x80027200",
+      "a_size": 724,
+      "b_addr": "0x80000870",
+      "b_size": 228,
+      "overlap": false,
+      "overlap_line_indices": [],
+      "overlap_lines": 0,
+      "pair": "t64_kv_store:lrintf"
+    }
+  ],
+  "schema": "tensor64-icache-alias-check-v1"
+}

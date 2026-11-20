@@ -1,0 +1,21 @@
+depth 0 events 159983 originally unpriced 61984
+cpu_dominant depth 0 ms 790.69 keywait 1.993 vwait 2.0
+balanced depth 0 ms 802.091 keywait 8.001 vwait 8.001
+rsp_dominant depth 0 ms 817.445 keywait 143.561 vwait 38.796
+depth 2 events 159983 originally unpriced 61984
+cpu_dominant depth 2 ms 790.69 keywait 1.993 vwait 2.0
+balanced depth 2 ms 802.091 keywait 8.001 vwait 8.001
+rsp_dominant depth 2 ms 817.445 keywait 143.561 vwait 38.796
+depth 3 events 159983 originally unpriced 61984
+cpu_dominant depth 3 ms 790.69 keywait 1.993 vwait 2.0
+balanced depth 3 ms 802.091 keywait 8.001 vwait 8.001
+rsp_dominant depth 3 ms 817.445 keywait 127.559 vwait 54.798
+depth 4 events 159983 originally unpriced 61984
+cpu_dominant depth 4 ms 790.69 keywait 1.993 vwait 2.0
+balanced depth 4 ms 802.091 keywait 8.001 vwait 8.001
+rsp_dominant depth 4 ms 817.445 keywait 111.558 vwait 70.8
+depth 8 events 159983 originally unpriced 61984
+cpu_dominant depth 8 ms 790.69 keywait 1.993 vwait 2.0
+balanced depth 8 ms 802.091 keywait 8.001 vwait 8.001
+rsp_dominant depth 8 ms 817.445 keywait 63.552 vwait 118.805
+WROTE /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever4/TICK_SWEEP.json

@@ -1,0 +1,156 @@
+{
+ "argv": [
+  "sft_open.py",
+  "--base",
+  "none",
+  "--base-sha",
+  "0000000000000000000000000000000000000000000000000000000000000000",
+  "--tokenizer",
+  "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/tok.json",
+  "--records",
+  "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/rec.jsonl",
+  "--out",
+  "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/o",
+  "--epochs",
+  "2",
+  "--batch",
+  "4",
+  "--micro",
+  "2",
+  "--device",
+  "cpu",
+  "--smoke",
+  "--holdout-frac",
+  "0.1",
+  "--extra-records",
+  "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/ext.jsonl",
+  "--execution-record"
+ ],
+ "config": {
+  "aux_coef": 0.01,
+  "base": "none",
+  "base_sha": "0000000000000000000000000000000000000000000000000000000000000000",
+  "batch": 4,
+  "compile": false,
+  "cooldown_frac": 0.1,
+  "d640": false,
+  "device": "cpu",
+  "engram_lr_mult": 5.0,
+  "epochs": 2,
+  "execution_record": true,
+  "extra_records": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/ext.jsonl",
+  "holdout_frac": 0.1,
+  "kd_cache": null,
+  "kd_weight": 0.5,
+  "lr": 0.0001,
+  "micro": 2,
+  "min_lr_frac": 0.1,
+  "out": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/o",
+  "profile": false,
+  "records": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/rec.jsonl",
+  "run_id": null,
+  "seed": 1996,
+  "seq_len": 256,
+  "sequence_pack": false,
+  "smoke": true,
+  "threads": 0,
+  "tokenizer": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/tok.json",
+  "warmup": 8,
+  "weight_decay": 0.1
+ },
+ "identity_limits": "inputs hashed before loading and metadata checked before optimization, not immutable snapshots; source hashes identify on-disk imported modules, not loaded bytecode",
+ "inputs": {
+  "base": {
+   "claimed": "0000000000000000000000000000000000000000000000000000000000000000",
+   "sha256_verified": null,
+   "smoke": true
+  },
+  "extra_records": {
+   "bytes": 998,
+   "sha256": "8e271200aa47f616930c947623cda90f058baa2bc7c3a7d5f40a184cb07ce319",
+   "stat": {
+    "st_ctime_ns": 1794975346736747971,
+    "st_dev": 16777274,
+    "st_ino": 176724494,
+    "st_mtime_ns": 1794975346736747971,
+    "st_size": 998
+   }
+  },
+  "kd_cache": null,
+  "records": {
+   "bytes": 3378,
+   "sha256": "f75183e36089327d20a73d1e5d1c4e9709b32c3368af6b80ae0589ef5c040f26",
+   "stat": {
+    "st_ctime_ns": 1794975346736641430,
+    "st_dev": 16777274,
+    "st_ino": 176724493,
+    "st_mtime_ns": 1794975346736641430,
+    "st_size": 3378
+   }
+  },
+  "tokenizer": {
+   "bytes": 12755,
+   "sha256": "9f6c3c1f466eb06b1374c109ebfdef4baa5394e1c5dcbcb73601a8574b69c000",
+   "stat": {
+    "st_ctime_ns": 1794975346736453263,
+    "st_dev": 16777274,
+    "st_ino": 176724492,
+    "st_mtime_ns": 1794975346736453263,
+    "st_size": 12755
+   }
+  },
+  "train": 27,
+  "val": 3,
+  "windows": 23
+ },
+ "nominal_extra_rows": 7,
+ "nominal_train_labels": 275,
+ "nominal_train_rows": 27,
+ "run_id": "b31a571c7bb54f36aec053cdee4121f3",
+ "runtime": {
+  "device": "cpu",
+  "env": {
+   "MKL_NUM_THREADS": "2",
+   "OMP_NUM_THREADS": "2",
+   "TORCHINDUCTOR_CACHE_DIR": "/tmp/torchinductor_tech"
+  },
+  "machine": "arm64",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "python": "3.15.0",
+  "tokenizers": "0.23.3",
+  "torch": "2.16.0.dev20261022",
+  "torch_threads": 1,
+  "unbound_external": [
+   "python interpreter/stdlib",
+   "torch (version recorded, files not hashed)",
+   "tokenizers (version recorded)",
+   "CUDA/driver/GPU firmware",
+   "compiled kernels (torch.compile/inductor caches)",
+   "OS libraries"
+  ]
+ },
+ "schema": "sft_execution_start_v1",
+ "scope": "future opt-in runs only; no historical hypothetical15-18 authentication",
+ "sources": {
+  "experiments.g2b_sft_design.sft_exec_record": "ca07355777b89d6cbdb49606a852598dc821d1c4c4f390fb412d49f228c340b8",
+  "experiments.g2b_sft_design.sft_open": "e961aaa829552814c73d98948f772da2dd25f5e17e64d22880dedb3500d93b3a",
+  "experiments.g2b_sft_design.templates": "e00e38ee3fd5d1d9b61cfbd53517d0d1b15d60ac34bd76702504bc1563b26dd6",
+  "experiments.t64_quality.document_masked_sampler_v2": "bfe275da1a31bbadea115a844ac235b146bdb27b90abbd789df69831598fb5cd",
+  "experiments.t64_quality.eval_persona_quality": "6100346b992b4112024778a8740333a72f0b7802bc99306be8ec3265dcd81798",
+  "experiments.t64_quality.locked_eval_exclusion_sampler_v1": "cff99a17b2b5b4908a6fa908291d903cd153904a58f99c1fcd133f26246c1a3d",
+  "experiments.t64_quality.lr_schedule": "8e4defaa1f9f0584f0ea37086a6aef0c7a8d768ed3530f0649ed11a567a1a3da",
+  "experiments.t64_quality.model": "581e63a0d6cae2a41fde28d2af4d11393723e225a50f87b979d5638b5e9d8463",
+  "experiments.t64_quality.moe_lookahead": "02287c7b6bb541ce3b9ea9f353e2584e8f9d167ba2c9e61a53a282d64e737d49",
+  "experiments.t64_quality.pretraining_quality_eval": "15ca77808dcb74f200ec6e004a65b1091e4faffbb8150162ca4879536f4200a3",
+  "experiments.t64_quality.qat_bits_v1": "12cb47290cc2e02a5156c57df7bebf3b9404013199b57e2afa92cdd4c7ee49ef",
+  "experiments.t64_quality.qat_scales": "487ed7a4ab7358e9ee8332aee60f365f104717cf06a831aea70ff49b875aae43",
+  "experiments.t64_quality.t64cs_hybrid": "fdef27949d4deaad746ea82557afe80abd4361f1dbcd2d5dd6039b2181a12ab8",
+  "experiments.t64_quality.train_t64cs": "0fa234f1bb26fbfcf7845b96239376d59b51a01975966664d13801cb744ca66a",
+  "experiments.t64_quality.training_mix": "2bac7752ea80a200af59303fd0003e823a070bc2d02eab3f29624d3c436f2a37",
+  "experiments.t64_quality.v2_training_adapter": "2ac660920209be4a7c4b7d2a212040fdf79ff8c9517930715e0bf7f240c58c66",
+  "sparse_kd_loss": "044aa0ae898a4adc4f8ee5158c9c1101c9d66f1ec1ce82b43b2ac357e8b5f7f8",
+  "test_inline_sft_objective": "63a6ca4a2f6efd3f5474e78ddc54d982a778a8880a4222cde5fbb3a85db67c8a",
+  "test_sft_open_execution": "952227db007d0c6a28423f075d55d04e84180ac1ae308ac733235209cfde4ea2",
+  "test_sparse_kd_loss": "a21d2cae6a9a83b95698ab28df7a34cb57b575d4fdaf37aecf69500ce7c7d2e0"
+ }
+}

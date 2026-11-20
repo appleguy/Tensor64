@@ -1,0 +1,12 @@
+In file included from /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/shadow-both/e2e_core.c:18:
+/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/offload_probe.h:129:36: warning: use of logical '&&' with constant operand [-Wconstant-logical-operand]
+  129 |         if(l10_per_token[1][i]!=41 && (T64_L10_MODE & L10_QUANT)) quant_ok=0;
+      |                                    ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/offload_probe.h:129:36: note: use '&' for a bitwise operation
+  129 |         if(l10_per_token[1][i]!=41 && (T64_L10_MODE & L10_QUANT)) quant_ok=0;
+      |                                    ^~
+      |                                    &
+/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/offload_probe.h:129:36: note: remove constant to silence this warning
+  129 |         if(l10_per_token[1][i]!=41 && (T64_L10_MODE & L10_QUANT)) quant_ok=0;
+      |                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.

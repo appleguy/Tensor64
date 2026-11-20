@@ -1,0 +1,26 @@
+make: codesign/binding_chain_750/build-phys/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile: No such file or directory
+make: *** No rule to make target `codesign/binding_chain_750/build-phys/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile'.  Stop.
+Traceback (most recent call last):
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_g3_stream_decoder_v1.py", line 1219, in <module>
+    upstream.main()
+    ~~~~~~~~~~~~~^^
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_heldout_x5_v6.py", line 1125, in main
+    results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e,
+                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv,
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap,
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad,
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           a.ffn_state_gap_after_gate, vocab=a.vocab, ctx=a.ctx)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_heldout_x5_v6.py", line 831, in build_one
+    subprocess.run(cmd, cwd=work, env=env, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_g3_stream_decoder_v1.py", line 140, in native_run
+    return old_run(argv, *args, **kwargs)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['make', '-f', 'codesign/binding_chain_750/build-phys/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile', '-j4', 'PROJECT_ROOT=codesign/binding_chain_750/build-phys/g5l2/source', 'BUILD_DIR=obj', 'ROM_BUILD_ID=t64rom1:x5v6g5l2realmoe10f70446c97f6f539c9ba849', 'T64_SOURCE_SHA=6c48a012', 'X5V6_F=704', 'X5V6_G=5', 'X5V6_R=2', 'X5V6_ENGRAM_REAL=1', 'X5V6_MOE_E=10', 'X5V6_MOE_EXPERT=640', 'X5V6_MOE_ROUTER_GEMV=0', 'X5V6_SD_BRAM=0', 'X5V6_RDRAM_LIMIT=8357228', 'X5V6_OPT=', 'X5V6_A2=1', 'X5V6_TEXT_PAD=4096', 'X5V6_PI_FAST=1', 'X5V6_CTX=256', 'X5V6_VOCAB=16384', 'all'] returned non-zero exit status 2.

@@ -1,0 +1,166 @@
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/e2e_core.c
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/e2e_core.c:130:13:[m[K [01;35m[Kwarning: [m[K'[01m[Krms_norm[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  130 | static void [01;35m[Krms_norm[m[K(const float *x, const float *g, float *y) {
+      |             [01;35m[K^~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:456:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_fast_signature[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  456 | static uint32_t [01;35m[Khw_fast_signature[m[K(const uint8_t *bytes, uint32_t length, uint32_t seed)
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:449:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_rate_milli_mb_s[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  449 | static uint32_t [01;35m[Khw_rate_milli_mb_s[m[K(uint32_t bytes, uint64_t ticks)
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:440:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_percentile[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  440 | static uint32_t [01;35m[Khw_percentile[m[K(const uint32_t *sorted, uint32_t count, uint32_t pct)
+      |                 [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:428:13:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_sort_u32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  428 | static void [01;35m[Khw_sort_u32[m[K(uint32_t *values, uint32_t count)
+      |             [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:418:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_xorshift32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  418 | static uint32_t [01;35m[Khw_xorshift32[m[K(uint32_t *state)
+      |                 [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:186:13:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_pi_read[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  186 | static bool [01;35m[Khw_model_pi_read[m[K(void *dst, uint32_t pi_address, uint32_t bytes)
+      |             [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:119:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_get_be32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  119 | static uint32_t [01;35m[Khw_get_be32[m[K(const uint8_t *p)
+      |                 [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:88:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_checksums[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   88 | static uint32_t [01;35m[Khw_model_rsp_checksums[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:87:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_output[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   87 | static uint32_t [01;35m[Khw_model_rsp_output[m[K[HW_MODEL_RSP_ROWS] __attribute__((aligned(16)));
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:85:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_activation[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   85 | static int16_t [01;35m[Khw_model_rsp_activation[m[K[64] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:84:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_weights[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   84 | static uint8_t [01;35m[Khw_model_rsp_weights[m[K[HW_MODEL_RSP_WEIGHT_BYTES] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:83:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_buffer_bytes[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   83 | static uint32_t [01;35m[Khw_model_buffer_bytes[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:82:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_buffer[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   82 | static uint8_t *[01;35m[Khw_model_buffer[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:81:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_directory[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   81 | static uint8_t [01;35m[Khw_model_directory[m[K[HW_MODEL_MAX_TENSORS * 32u] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/hardware_telemetry.c:80:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_header[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   80 | static uint8_t [01;35m[Khw_model_header[m[K[256] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1360:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksector_dump[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1360 | static void [01;35m[Ksector_dump[m[K(const char *name) {
+      |             [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1350:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_dump[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1350 | static void [01;35m[Ktrace_dump[m[K(const char *name, const x5_tbuf *b, char tag) {
+      |             [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1340:17:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_crc[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1340 | static uint32_t [01;35m[Ktrace_crc[m[K(const x5_tbuf *b) {
+      |                 [01;35m[K^~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1313:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klog_boundaries[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1313 | static void [01;35m[Klog_boundaries[m[K(const char *case_name, unsigned rep, unsigned token) {
+      |             [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1301:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klog_stages[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1301 | static void [01;35m[Klog_stages[m[K(const char *case_name, unsigned rep, unsigned tokens, const uint64_t *ticks, uint64_t total) {
+      |             [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1145:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kw7_window_close_p5[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1145 | static void [01;35m[Kw7_window_close_p5[m[K(void) {
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:1139:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kw7_window_begin[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1139 | static void [01;35m[Kw7_window_begin[m[K(void) {
+      |             [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:731:35:[m[K [01;35m[Kwarning: [m[K'[01m[Kx5_pf_held[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  731 | static uint32_t x5_pf_spin_ticks, [01;35m[Kx5_pf_held[m[K;
+      |                                   [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:113:17:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_mem[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  113 | static uint8_t *[01;35m[Ktrace_mem[m[K;
+      |                 [01;35m[K^~~~~~~~~[m[K
+In file included from [01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/main.c:19[m[K:
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/x5v6_expected.h:7:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kx5v6_expected[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+    7 | static bool [01;35m[Kx5v6_expected[m[K(const char *name, unsigned rep, unsigned tok_idx, unsigned *id, uint32_t *crc) {
+      |             [01;35m[K^~~~~~~~~~~~~[m[K
+    [RSP] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/rsp_scaled_i4.S
+    [RSP] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/rsp_attention_kv.S
+      text       data        bss      total filename
+      3840       3984          0       7824 obj/rsp_scaled_i4.elf
+    [RSP] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/rsp_l10_guest.S
+      text       data        bss      total filename
+      1080       3104          0       4184 obj/rsp_l10_guest.elf
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c
+In file included from [01m[K/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include/libdragon.h:29[m[K,
+                 from [01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:2[m[K:
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:[m[K In function '[01m[Kl10_guest_report[m[K':
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:12:[m[K [01;31m[Kerror: [m[Kformat '[01m[K[01;32m[K%u[m[K[m[K' expects argument of type '[01m[K[01;32m[Kunsigned int[m[K[m[K', but argument 3 has type '[01m[K[01;34m[Kuint32_t[m[K' {aka [m[K'[01m[K[01;34m[Klong unsigned int[m[K'}[m[K [[01;31m[K-Werror=format=[m[K]
+   42 |     debugf([01;32m[K"L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n"[m[K,
+      |            [01;32m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+   43 |         [01;34m[Kstats.calls[m[K, stats.errors, (unsigned long long)stats.submit,
+      |         [01;34m[K~~~~~~~~~~~[m[K
+      |              [01;34m[K|[m[K
+      |              [01;34m[Kuint32_t {aka long unsigned int}[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:23:[m[K [01;36m[Knote: [m[Kformat string is defined here
+   42 |     debugf("L10_GUEST[01;32m[K,q[m[Kuant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n",
+      |                      [01;32m[K~^[m[K
+      |                       [01;32m[K|[m[K
+      |                       [01;32m[Kunsigned int[m[K
+      |                      [32m[K,lu[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:12:[m[K [01;31m[Kerror: [m[Kformat '[01m[K[01;32m[K%u[m[K[m[K' expects argument of type '[01m[K[01;32m[Kunsigned int[m[K[m[K', but argument 4 has type '[01m[K[01;34m[Kuint32_t[m[K' {aka [m[K'[01m[K[01;34m[Klong unsigned int[m[K'}[m[K [[01;31m[K-Werror=format=[m[K]
+   42 |     debugf([01;32m[K"L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n"[m[K,
+      |            [01;32m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+   43 |         stats.calls, [01;34m[Kstats.errors[m[K, (unsigned long long)stats.submit,
+      |                      [01;34m[K~~~~~~~~~~~~[m[K
+      |                           [01;34m[K|[m[K
+      |                           [01;34m[Kuint32_t {aka long unsigned int}[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:42:[m[K [01;36m[Knote: [m[Kformat string is defined here
+   42 |     debugf("L10_GUEST,quant_calls=%u,mis[01;32m[Kma[m[Ktch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n",
+      |                                         [01;32m[K~^[m[K
+      |                                          [01;32m[K|[m[K
+      |                                          [01;32m[Kunsigned int[m[K
+      |                                         [32m[Kmlu[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:12:[m[K [01;31m[Kerror: [m[Kformat '[01m[K[01;32m[K%u[m[K[m[K' expects argument of type '[01m[K[01;32m[Kunsigned int[m[K[m[K', but argument 7 has type '[01m[K[01;34m[Kuint32_t[m[K' {aka [m[K'[01m[K[01;34m[Klong unsigned int[m[K'}[m[K [[01;31m[K-Werror=format=[m[K]
+   42 |     debugf([01;32m[K"L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n"[m[K,
+      |            [01;32m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+   43 |         stats.calls, stats.errors, (unsigned long long)stats.submit,
+   44 |         (unsigned long long)stats.wait, [01;34m[Kstats.controls[m[K,
+      |                                         [01;34m[K~~~~~~~~~~~~~~[m[K
+      |                                              [01;34m[K|[m[K
+      |                                              [01;34m[Kuint32_t {aka long unsigned int}[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:93:[m[K [01;36m[Knote: [m[Kformat string is defined here
+   42 |     debugf("L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,c[01;32m[Kon[m[Ktrol_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n",
+      |                                                                                            [01;32m[K~^[m[K
+      |                                                                                             [01;32m[K|[m[K
+      |                                                                                             [01;32m[Kunsigned int[m[K
+      |                                                                                            [32m[Kolu[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:12:[m[K [01;31m[Kerror: [m[Kformat '[01m[K[01;32m[K%u[m[K[m[K' expects argument of type '[01m[K[01;32m[Kunsigned int[m[K[m[K', but argument 10 has type '[01m[K[01;34m[Klong unsigned int[m[K[m[K' [[01;31m[K-Werror=format=[m[K]
+   42 |     debugf([01;32m[K"L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n"[m[K,
+      |            [01;32m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+......
+   46 |         [01;34m[Kstats.calls * 2u[m[K, stats.calls * 1056u, (unsigned)TICKS_PER_SECOND);
+      |         [01;34m[K~~~~~~~~~~~~~~~~[m[K
+      |                     [01;34m[K|[m[K
+      |                     [01;34m[Klong unsigned int[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:164:[m[K [01;36m[Knote: [m[Kformat string is defined here
+   42 |     debugf("L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,paylo[01;32m[Kad[m[K_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n",
+      |                                                                                                                                                                   [01;32m[K~^[m[K
+      |                                                                                                                                                                    [01;32m[K|[m[K
+      |                                                                                                                                                                    [01;32m[Kunsigned int[m[K
+      |                                                                                                                                                                   [32m[Kalu[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:12:[m[K [01;31m[Kerror: [m[Kformat '[01m[K[01;32m[K%u[m[K[m[K' expects argument of type '[01m[K[01;32m[Kunsigned int[m[K[m[K', but argument 11 has type '[01m[K[01;34m[Klong unsigned int[m[K[m[K' [[01;31m[K-Werror=format=[m[K]
+   42 |     debugf([01;32m[K"L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n"[m[K,
+      |            [01;32m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+......
+   46 |         stats.calls * 2u, [01;34m[Kstats.calls * 1056u[m[K, (unsigned)TICKS_PER_SECOND);
+      |                           [01;34m[K~~~~~~~~~~~~~~~~~~~[m[K
+      |                                       [01;34m[K|[m[K
+      |                                       [01;34m[Klong unsigned int[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:42:185:[m[K [01;36m[Knote: [m[Kformat string is defined here
+   42 |     debugf("L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,paylo[01;32m[Kad[m[K_dma_bytes=%u,ticks_per_sec=%u\n",
+      |                                                                                                                                                                                        [01;32m[K~^[m[K
+      |                                                                                                                                                                                         [01;32m[K|[m[K
+      |                                                                                                                                                                                         [01;32m[Kunsigned int[m[K
+      |                                                                                                                                                                                        [32m[Kalu[m[K
+      text       data        bss      total filename
+      2336       3376          0       5712 obj/rsp_attention_kv.elf
+cc1: all warnings being treated as errors
+make: *** [obj/guest_probe.o] Error 1
+make: *** Waiting for unfinished jobs....
+    [DFS] obj/e2e_decoder_v1.dfs

@@ -1,0 +1,1036 @@
+{
+  "canonical_spec_hash": "eadde4c5ff3cec56abf077909a23d3ac86be5f70d4fe8f324a53b11023c19933",
+  "certification_reason": "uncertified: graph_complete=False, 22062 unpriced events present; held-out status VALIDATED covers the priced domain only",
+  "certified": false,
+  "conditional_serial_upper_gap_ms": 982.4641549999999,
+  "conditional_serial_upper_ms": 1759.556416,
+  "events": 159983,
+  "evidence_status": "VALIDATED",
+  "graph_complete": false,
+  "groups": {
+    "activation_quant": {
+      "priced": 40,
+      "unpriced": 40
+    },
+    "attention_finish": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "cache_invalidate": {
+      "priced": 1080,
+      "unpriced": 154
+    },
+    "cache_writeback": {
+      "priced": 160,
+      "unpriced": 326
+    },
+    "cache_writeback_invalidate": {
+      "priced": 0,
+      "unpriced": 21
+    },
+    "checked_ordered_add": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "counter_init_complete": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "counter_init_issue": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "cpu": {
+      "priced": 0,
+      "unpriced": 53
+    },
+    "engram_apply": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "expert_address": {
+      "priced": 0,
+      "unpriced": 10
+    },
+    "input_pi": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "kv_store": {
+      "priced": 0,
+      "unpriced": 10
+    },
+    "logits_conversion": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "norm_quant": {
+      "priced": 40,
+      "unpriced": 1
+    },
+    "ordered_softmax_quant": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "pi_weight": {
+      "priced": 20,
+      "unpriced": 0
+    },
+    "q6_to_float": {
+      "priced": 0,
+      "unpriced": 100
+    },
+    "quantized_input_snapshot": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "residual_add": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "rope": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "route_publish": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "routed_residual_add": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "router_input": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "rsp_attention_chunk": {
+      "priced": 0,
+      "unpriced": 7680
+    },
+    "rsp_attention_result_init": {
+      "priced": 0,
+      "unpriced": 320
+    },
+    "rsp_attention_vector_load": {
+      "priced": 0,
+      "unpriced": 320
+    },
+    "rsp_command_done": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "rsp_flush": {
+      "priced": 0,
+      "unpriced": 160
+    },
+    "rsp_scaled_i4_group": {
+      "priced": 27232,
+      "unpriced": 0
+    },
+    "rsp_submit": {
+      "priced": 0,
+      "unpriced": 503
+    },
+    "rsp_syncpoint_issue": {
+      "priced": 0,
+      "unpriced": 200
+    },
+    "runtime_token_end": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sampler": {
+      "priced": 1,
+      "unpriced": 0
+    },
+    "sampler_history": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sd_usb": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "sp_input_dma_activation": {
+      "priced": 142,
+      "unpriced": 6721
+    },
+    "sp_input_dma_attention_bank": {
+      "priced": 7680,
+      "unpriced": 0
+    },
+    "sp_input_dma_attention_vector": {
+      "priced": 0,
+      "unpriced": 640
+    },
+    "sp_input_dma_scales_2d": {
+      "priced": 3588,
+      "unpriced": 0
+    },
+    "sp_input_dma_sums": {
+      "priced": 0,
+      "unpriced": 183
+    },
+    "sp_input_dma_weight": {
+      "priced": 27232,
+      "unpriced": 0
+    },
+    "sp_output_dma": {
+      "priced": 320,
+      "unpriced": 3908
+    },
+    "step_embedding": {
+      "priced": 0,
+      "unpriced": 20
+    },
+    "tile_counter_publish": {
+      "priced": 880,
+      "unpriced": 0
+    },
+    "tile_epilogue": {
+      "priced": 880,
+      "unpriced": 0
+    },
+    "trained_router": {
+      "priced": 0,
+      "unpriced": 1
+    },
+    "unpack_and_scale": {
+      "priced": 0,
+      "unpriced": 40
+    },
+    "unpack_dots": {
+      "priced": 480,
+      "unpriced": 103
+    }
+  },
+  "heldout_benchmark": "sft_a_phys1",
+  "heldout_console_ms": 783.779,
+  "heldout_error_percent": 1.315,
+  "missing_bound_operations": [],
+  "omissions": [
+    "GEMV and attention internal SP DMA and shared scratch ownership",
+    "expert queued-command internal SP DMA",
+    "cross-token ring ownership and scheduling",
+    "optional UI and tokenizer execution",
+    "SP DMA/DMEM contention and physical service durations",
+    "other DMEM regions and cross-kernel buffer ownership",
+    "guest cache and interrupt interactions",
+    "actual asynchronous DMA and compute overlap",
+    "attention query and KV bank buffer ownership"
+  ],
+  "priced_events": 69775,
+  "priced_only_gap_to_reference_ms": 16.99102433333337,
+  "priced_only_replay_ms": 794.0832853333334,
+  "priced_only_warning": "unpriced events set to zero for diagnostic replay; fitted prices and incomplete coverage prevent a certified lower bound",
+  "pricing_profiles": {
+    "cache_profile": "hot-traced",
+    "dma_profile": "pi_idle_lower",
+    "numerics_profile": "synthetic-warm",
+    "scaled_group_profile": "synthetic-resident",
+    "tile_profile": "synthetic-cold",
+    "unpack_profile": "synthetic-cold",
+    "wb_profile": "dirty-traced"
+  },
+  "reference_ms": 777.092261,
+  "source_groups": [
+    {
+      "operation": "activation_quant",
+      "priced": 40,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 40
+    },
+    {
+      "operation": "attention_finish",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 20
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 200,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "unpriced": 1
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 880,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "unpriced": 10
+    },
+    {
+      "operation": "cache_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 160,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 80
+    },
+    {
+      "operation": "cache_writeback",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 206
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 20
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "unpriced": 1
+    },
+    {
+      "operation": "checked_ordered_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "counter_init_complete",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "counter_init_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "cpu",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "unpriced": 1
+    },
+    {
+      "operation": "cpu",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 52
+    },
+    {
+      "operation": "engram_apply",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "unpriced": 1
+    },
+    {
+      "operation": "expert_address",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "unpriced": 10
+    },
+    {
+      "operation": "input_pi",
+      "priced": 0,
+      "resources": [
+        "pi"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 1
+    },
+    {
+      "operation": "kv_store",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 10
+    },
+    {
+      "operation": "logits_conversion",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "unpriced": 1
+    },
+    {
+      "operation": "norm_quant",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "unpriced": 1
+    },
+    {
+      "operation": "norm_quant",
+      "priced": 40,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 0
+    },
+    {
+      "operation": "ordered_softmax_quant",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "pi_weight",
+      "priced": 20,
+      "resources": [
+        "pi"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 0
+    },
+    {
+      "operation": "q6_to_float",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+      "unpriced": 100
+    },
+    {
+      "operation": "quantized_input_snapshot",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+      "unpriced": 20
+    },
+    {
+      "operation": "residual_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "rope",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "route_publish",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "routed_residual_add",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "router_input",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "rsp_attention_chunk",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 7680
+    },
+    {
+      "operation": "rsp_attention_result_init",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_attention_vector_load",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_command_done",
+      "priced": 0,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_flush",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 160
+    },
+    {
+      "operation": "rsp_scaled_i4_group",
+      "priced": 27232,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 320
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 40
+    },
+    {
+      "operation": "rsp_submit",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 180
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 20
+    },
+    {
+      "operation": "runtime_token_end",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "unpriced": 1
+    },
+    {
+      "operation": "sampler",
+      "priced": 1,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "unpriced": 0
+    },
+    {
+      "operation": "sampler_history",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "unpriced": 1
+    },
+    {
+      "operation": "sd_usb",
+      "priced": 0,
+      "resources": [
+        "pi",
+        "sd_usb"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 1
+    },
+    {
+      "operation": "sp_input_dma_activation",
+      "priced": 142,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 6721
+    },
+    {
+      "operation": "sp_input_dma_attention_bank",
+      "priced": 7680,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_input_dma_attention_vector",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 640
+    },
+    {
+      "operation": "sp_input_dma_scales_2d",
+      "priced": 3588,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_input_dma_sums",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 183
+    },
+    {
+      "operation": "sp_input_dma_weight",
+      "priced": 27232,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 0
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 880
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 320,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run",
+      "unpriced": 320
+    },
+    {
+      "operation": "sp_output_dma",
+      "priced": 0,
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch",
+      "unpriced": 2708
+    },
+    {
+      "operation": "step_embedding",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "unpriced": 20
+    },
+    {
+      "operation": "tile_counter_publish",
+      "priced": 880,
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "tile_epilogue",
+      "priced": 880,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "unpriced": 0
+    },
+    {
+      "operation": "trained_router",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "unpriced": 1
+    },
+    {
+      "operation": "unpack_and_scale",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "unpriced": 40
+    },
+    {
+      "operation": "unpack_dots",
+      "priced": 480,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "unpriced": 0
+    },
+    {
+      "operation": "unpack_dots",
+      "priced": 0,
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "unpriced": 103
+    }
+  ],
+  "supplied_bounds": {
+    "activation_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 43554
+    },
+    "attention_finish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_finish",
+      "ticks": 8117
+    },
+    "cache_invalidate": {
+      "source": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json",
+      "ticks": 200
+    },
+    "cache_writeback": {
+      "source": "codesign/tick_e2e/cache_wb_calibration.json",
+      "ticks": 800
+    },
+    "cache_writeback_invalidate": {
+      "source": "codesign/tick_e2e/cache_wb_calibration.json",
+      "ticks": 1000
+    },
+    "checked_ordered_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention",
+      "ticks": 4688
+    },
+    "counter_init_complete": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 100
+    },
+    "counter_init_issue": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 100
+    },
+    "cpu": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer",
+      "ticks": 100
+    },
+    "engram_apply": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:engram",
+      "ticks": 123234
+    },
+    "expert_address": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "ticks": 100
+    },
+    "input_pi": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:input_pi",
+      "ticks": 4349953
+    },
+    "kv_store": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:kv_store",
+      "ticks": 14109
+    },
+    "logits_conversion": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rank_head",
+      "ticks": 1000
+    },
+    "norm_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:norm_quant",
+      "ticks": 85728
+    },
+    "ordered_softmax_quant": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:softmax_weight",
+      "ticks": 37133
+    },
+    "q6_to_float": {
+      "source": "codesign/event_sim/q6_calibration_prediction_v1.json",
+      "ticks": 200
+    },
+    "quantized_input_snapshot": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:ffn_overlap",
+      "ticks": 100
+    },
+    "residual_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 50523
+    },
+    "rope": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rope",
+      "ticks": 27267
+    },
+    "route_publish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router",
+      "ticks": 100
+    },
+    "routed_residual_add": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation",
+      "ticks": 36586
+    },
+    "router_input": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router",
+      "ticks": 100
+    },
+    "rsp_attention_chunk": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 400
+    },
+    "rsp_attention_result_init": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_attention_vector_load": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_command_done": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_epilogue",
+      "ticks": 50
+    },
+    "rsp_flush": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline",
+      "ticks": 50
+    },
+    "rsp_scaled_i4_group": {
+      "source": "codesign/event_sim/g3_sim.py:RSP_BODY_PAIR_CLK",
+      "ticks": 386
+    },
+    "rsp_submit": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_submit",
+      "ticks": 50
+    },
+    "rsp_syncpoint_issue": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_syncpoint",
+      "ticks": 50
+    },
+    "runtime_token_end": {
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "ticks": 100
+    },
+    "sampler_history": {
+      "source": "codesign/tick_e2e/sampler_calibration.json",
+      "ticks": 100
+    },
+    "sd_usb": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:sd_job",
+      "ticks": 315093
+    },
+    "sp_input_dma_activation": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_attention_bank": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_attention_vector": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_scales_2d": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_sums": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_input_dma_weight": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "sp_output_dma": {
+      "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK",
+      "ticks": 89
+    },
+    "step_embedding": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:embed",
+      "ticks": 223434
+    },
+    "tile_counter_publish": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter",
+      "ticks": 50
+    },
+    "tile_epilogue": {
+      "source": "codesign/tick_e2e/tile_epilogue_calibration.json",
+      "ticks": 1565
+    },
+    "trained_router": {
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "ticks": 500
+    },
+    "unpack_and_scale": {
+      "source": "codesign/tick_e2e/unpack_calibration.json",
+      "ticks": 200
+    },
+    "unpack_dots": {
+      "source": "codesign/tick_e2e/unpack_calibration.json",
+      "ticks": 150
+    }
+  },
+  "unpriced_events": 22062,
+  "upper_warning": "not a full-token bound unless the graph is complete, prices and supplied bounds are valid upper bounds, and all relevant waits are represented",
+  "zero_service_events": 68146
+}

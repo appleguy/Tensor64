@@ -1,0 +1,6 @@
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/guest-archive-build-20261113/build/../source/benchmarks/n64/e2e_decoder_v1/guest_probe.c
+    [LD] obj/e2e_decoder_v1.elf
+      text       data        bss      total filename
+    290744      53524    1144724    1488992 obj/e2e_decoder_v1.elf
+    [Z64] e2e_decoder_v1.z64
+WARNING: Title will be truncated to 20 characters

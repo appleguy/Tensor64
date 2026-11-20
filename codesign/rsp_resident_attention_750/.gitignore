@@ -1,0 +1,13 @@
+# Generated experiments stay local. Rebuild using build_variants.py.
+variants/
+generated/
+shadow/
+tick-baseline/
+host-replay-*
+host-baseline-*
+*-t75.txt
+*-metrics.txt
+*.log
+*.err
+__pycache__/
+host-eval-summary.invalid-q8-*

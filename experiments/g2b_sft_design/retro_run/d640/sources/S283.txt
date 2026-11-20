@@ -1,0 +1,1497 @@
+                                            L OOPING D EEPER W ITHOUT G ROWING THE KV C ACHE : R ECURRENT
+                                                        D EPTH FOR C AUSAL E NCODER –D ECODERS
+
+
+                                                       Jiaqi Leng 1 Minshen Zhang 1 Zhaofeng Sun 2 Yu-Yang Qian 3 Peng Zhao 3 Hao Zhang 1
+
+
+                                                                                                   A BSTRACT
+                                                Looped language models deepen computation without adding parameters, yet caching full-context key–value (KV)
+                                                states across layers and rounds severely bounds serving batch size. We design a looped causal encoder–decoder
+
+
+
+
+arXiv:2611.13378v1 [cs.LG] 9 Nov 2026
+                                                (CED) that achieves recurrent depth with zero round-wise KV growth, addressing where and how to loop an
+                                                asymmetric stack in which only sparse encoder layers generate global KV. We find that recurrence must be placed
+                                                in the encoder to iteratively refine global KV representations rather than re-reading static decoder projections,
+                                                which both drives language-modeling gains and preserves long-context scaling. Furthermore, training the encoder
+                                                loop under stochastic recurrence depth induces a fixed-point equilibrium where every round losslessly shares
+                                                the last round’s KV cache. Compounding cross-layer and cross-round KV sharing, the resulting Looped CED
+                                                matches an unlooped CED’s minimal memory footprint and recovers 86–93% of a looped Transformer’s gain
+                                                with 1/6 of its global KV. To test serving at production scale, we loop the 552B-parameter DeepSeek-V4.1-Flash
+                                                for 8 rounds on one 4×GB200 node: with per-layer and per-round KV the loop cannot fit a single 128K-token
+                                                request, whereas Looped CED holds 36.8× less KV per token, fits 38 such requests (as many as the unlooped
+                                                model), and serves 3.6× higher throughput on 8K-token prompts.
+
+                                        1       I NTRODUCTION                                             efficiency. In a homogeneous dense Transformer, every
+                                                                                                          layer generates and consumes full-context KV during both
+                                        Looped language models scale compute without scaling pa-          prefill and decode. In a CED, by contrast, layer depth di-
+                                        rameters by repeatedly applying a weight-tied layer block         rectly governs both global KV generation and prefill exe-
+                                        across recurrent rounds (Dehghani et al., 2019; Saunshi           cution (Fig. 1a), while repeating layers across rounds risks
+                                        et al., 2025; Prairie et al., 2026a; Geiping et al., 2025; Zhu    multiplying resident KV states (Fig. 1b). Designing a looped
+                                        et al., 2025). Yet in production serving, memory capacity         CED therefore comes down to two questions: (1) Where in
+                                        and decode throughput are bottlenecked not by parameter           the asymmetric CED stack should recurrence be placed
+                                        count alone, but by the resident KV cache per request (Kwon       to maximize modeling capability, and how does that place-
+                                        et al., 2023; Zadouri et al., 2025). To shrink this KV foot-      ment affect prefill and decode cost? (2) How can a looped
+                                        print, recent system-co-designed architectures replace ho-        CED be trained and cached so that multi-round recurrence
+                                        mogeneous full-context layers with asymmetric KV rout-            adds zero resident KV overhead over an unlooped CED
+                                        ing (Brandon et al., 2024; Sun et al., 2024; DeepSeek-AI,         without sacrificing quality?
+                                        2026). Most notably, the causal encoder–decoder (CED)
+                                        in DeepSeek-V4.1-Flash (DeepSeek-AI, 2026) equips ev-             To answer these questions, we compare looping the CED
+                                        ery layer with bounded sliding-window attention (SWA)             encoder against looping the decoder (Fig. 1a), and train
+                                        while restricting full-context (global) KV generation to a        the recurrent core under stochastic recurrence depth (Bai
+                                        few encoder layers; all decoder layers share a single global      et al., 2019; Prairie et al., 2026a; Huang et al., 2026b) so
+                                        KV projected once from the final encoder output, allowing         that inference caches only the last round’s KV rather than
+                                        prompt prefill to bypass the decoder entirely.                    all T rounds (Fig. 1b). We call the encoder loop trained and
+                                                                                                          cached this way Looped CED: at any number of rounds, it
+                                        Our goal is to combine recurrent looping with a CED to            keeps the resident KV of an unlooped CED. Furthermore,
+                                        match the modeling quality and long-range scaling of a            because standard pretraining corpora and benchmarks are
+                                        looped dense Transformer while preserving CED’s serving           dominated by short sequences, we introduce offset-averaged
+                                            1
+                                             University of California, San Diego 2 Tsinghua Univer-       long-document BPB to directly probe long-range routing
+                                        sity 3 Nanjing University. Correspondence to: Jiaqi Leng          through CED’s global KV bottleneck. Training CED and
+                                        <jileng@ucsd.edu>.                                                dense models from scratch across three scales (§4), paired
+                                                                                                          with a serving cost analysis at DeepSeek-V4.1-Flash scale
+                                                   Looping Deeper Without Growing the KV Cache
+
+                                              ← prefill   skipped by prefill →
+                                  T rounds                                                                                             L + (T−1)LR                           per-round KV
+
+
+
+
+                                                                                                   Global KV per token (layers)
+                                                                                                                                           = 40                              last-round KV
+                                                                                                                                  40
+ CED, encoder loop   0   1    2    3    4      5     6    7     8    9      10   11
+
+                                                              T rounds                                                            30
+                                                                                                                                                            20× less than dense per-round
+ CED, decoder loop   0   1    2    3    4      5     6    7     8    9      10   11
+                                                                                                                                                             6× less than dense last-round
+                                                                                                                                  20
+                                                                                                                                                      L
+                                  T rounds                                                                                                           = 12     nsT + 1
+                                                                                                                                  10                            =9
+                                                                                                                                                                         ns + 1
+       Dense loop    0   1    2    3    4      5     6    7     8    9      10   11                                                                                       =2
+                                                                                                                                   0
+     SWA only        SWA + global KV source         SWA + reads global KV        Full-context KV                                           Dense loop            CED loop
+
+                     (a) Layer layout and loop placement                                      (b) Resident global KV per token
+Figure 1. Where and how to loop a Causal Encoder–Decoder. (a) Our 12-layer models; a loop repeats LR =4 layers for T rounds.
+Prefill runs only the layers left of the dashed line, so an encoder loop puts all T rounds on the prefill path and a decoder loop does not; a
+dense loop runs every layer in prefill and decode. (b) Global KV per token in units of one full-context layer (L=12, LR =4, T =8, ns =1
+encoder KV source). Hatched bars keep KV for every round; solid bars keep only the last round’s KV, which stochastic-depth training
+makes lossless (§3.2).
+
+
+(§6), we establish three main findings:                                                      workloads the encoder loop pays a prefill premium
+                                                                                             (§6).
+  1. Where to loop. Looping the CED encoder matches
+     looped dense quality and long-context scaling across                             2      P RELIMINARIES
+     model scales (§5.1–§5.3). We find that looping the
+     encoder is essential because effective recurrence must                           Looped language models. Following Huginn (Geiping
+     iteratively refine the global KV source itself, whereas                          et al., 2025), modern looped Transformers adopt a “sand-
+     loops that only re-read static global KV or local sliding                        wich” topology that partitions the network into a non-
+     windows fail to scale beyond the window. Across all                              recurrent prelude P, a weight-tied recurrent core R, and a
+     three model sizes and extended training horizons, our                            non-recurrent coda C. For input tokens x,
+     encoder-looped CED consistently scales in capability,
+     raising DCLM CORE accuracy by +2.54 points and                                       e = P(x),                                      hr = R(hr−1 , e),              y = C(hT ), (1)
+     matching both the validation BPB and long-context
+                                                                                      where hr ∈ Rd is the per-token state after round r of T
+     scaling of a looped dense model.
+                                                                                      (hidden size d) and y gives the next-token logits. Con-
+  2. How to loop. Cross-round and cross-layer KV shar-                                centrating recurrence within a middle core surrounded by
+     ing compound losslessly, adding zero KV overhead                                 dedicated entry and exit blocks consistently outperforms
+     and cutting global KV by 6–20× (§5.4). Stochastic-                               looping the entire layer stack (Saunshi et al., 2025; Huang
+     depth training induces a contractive fixed point in the                          et al., 2026a). To stabilize recurrent dynamics and preserve
+     CED encoder that makes cross-round KV sharing loss-                              token-level grounding across rounds, we adopt the gated in-
+     less at inference. Looping thus adds no resident KV                              put injection of Parcae (Prairie et al., 2026a), which blends
+     over an unlooped CED, retaining only 1/6 of the global                           ẽ = RMSNorm(e) into the state at each round:
+     KV of a fixed-point looped dense model and 1/20 of a
+                                                                                                                                                 (2)
+                                                                                                                                         
+     per-round cached one (Fig. 1b).                                                            R(hr−1 , e) = f Ā ⊙ hr−1 + ∆ ⊙ (Bẽ) ,
+
+  3. Serving analysis. Removing per-round KV turns                                    where f is one core pass, ⊙ is the element-wise product,
+     an out-of-memory loop into a servable one at 552B                                and learned ∆ ∈ Rd>0 , A ∈ Rd<0 , B ∈ Rd×d give the step
+     scale (§6). Looping the 552B-parameter DeepSeek-                                 size, decay Ā = exp(∆ ⊙ A), and input projection.
+     V4.1-Flash for 8 rounds with per-layer and per-round
+     KV cannot fit a single 128K-token request on a                                   Causal encoder–decoder (CED). Introduced in
+     4×GB200 node; Looped CED cuts per-token KV by                                    DeepSeek-V4.1-Flash (DeepSeek-AI, 2026), a CED
+     36.8× and fits 38 such requests like the unlooped                                partitions an L-layer stack into an encoder followed by a
+     model, raising 8K/1K throughput by 3.6× and cut-                                 decoder. To bound local attention memory, every layer
+     ting multi-turn agent TTFT by up to 29.7×. The cost                              maintains its own sliding-window attention (SWA) cache
+     of looping is compute, not memory: each round re-runs                            over the most recent w tokens. Full-context (global) KV
+     only the 18-layer recurrent core, and on prompt-heavy                            includes a sparse subset of source layers within the encoder,
+                                       Looping Deeper Without Growing the KV Cache
+
+and a single shared decoder KV entry linearly projected          autoregressive decoding, every token traverses the full net-
+once at the encoder–decoder boundary from the normalized         work, so looping a block of layers for T rounds adds the
+final encoder output. Any layer equipped with global             exact same number of single-layer passes per token in either
+attention jointly attends to its own local SWA cache and         placement. During prompt prefill, however, a decoder loop
+its designated global KV source—either the most recent           executes only the unlooped encoder, whereas an encoder
+encoder source preceding that layer, or the shared boundary      loop must execute all T rounds of its recurrent core before
+projection—within a single unified softmax. Crucially,           projecting the boundary KV.
+because all global KV entries are fully determined by the
+                                                                 In our 12-layer experimental configuration with a 6-layer
+encoder output, prompt prefill only needs to execute the
+                                                                 encoder, a 4-layer recurrent core, and T =8 rounds (Fig. 1a),
+encoder layers, bypassing the decoder entirely.
+                                                                 an unlooped CED requires 6 layer passes per prompt token
+                                                                 (plus the boundary projection), halving the 12 passes of an
+3     L OOPING A C AUSAL                                         unlooped dense baseline. Looping the decoder preserves
+      E NCODER –D ECODER                                         this lightweight 6-pass prefill, whereas looping the encoder
+                                                                 expands prefill to 34 layer passes per token; during decode,
+Unlike a homogeneous dense Transformer—where every               both placements expand execution from 12 to 40 passes. The
+layer generates and consumes full-context KV, making loop        two placements also differ in KV footprint. Decoder layers
+depth a purely representational choice—layer depth in a          produce no global KV, so a decoder loop keeps the unlooped
+CED is directly coupled to both global KV routing and            CED’s 8 KB of global KV per token (150M models, bf16)
+prefill execution (§2). Combining recurrence with a CED          even if every round caches its own KV; an encoder loop
+therefore requires jointly resolving two questions: where in     rewrites its global KV source in every round, so per-round
+the asymmetric stack to place the recurrent core (§3.1), and     caching grows the global KV to 36 KB per token. Thus,
+how to train and cache recurrent states so that multi-round      comparing encoder and decoder loops directly tests whether
+iteration does not inflate resident KV memory (§3.2).            high-quality recurrence requires actively refining the global
+                                                                 KV source at the cost of prefill compute, or whether iterating
+3.1   Where to Loop: Architectural Placement and                 over a fixed global context during decode suffices.
+      Serving Asymmetry
+Because a weight-tied recurrent block cannot straddle the        3.2   How to Loop: Fixed-Point Training and
+encoder–decoder boundary without breaking the single-                  Last-Round KV Caching
+projection invariant that enables decoder-free prefill, the      Even when a loop improves modeling quality, naively
+CED topology naturally partitions loop placement into two        caching distinct keys and values across all T rounds mul-
+regimes (Figure 1a):                                             tiplies the resident KV footprint of every looped layer by
+Encoder loop (Iterative Global KV Refinement). The               T , negating CED’s memory advantage. Eliminating this
+recurrent core resides entirely within the encoder and en-       factor requires bridging a fundamental discrepancy between
+compasses at least one global KV source layer. Across the        parallel training and memory-efficient inference.
+T rounds, the core iteratively refines both its local sliding-
+window representations and the encoder’s global KV source.
+Because the final encoder representation—and by exten-           Per-round training vs. last-round inference. During
+sion the projected decoder global KV—depends on the last         training, sequences are processed in parallel across tokens
+round, prompt prefill must run all T encoder rounds.             by unrolling the recurrent core: at round r, each layer inside
+                                                                 the core attends to the round-r keys and values of preceding
+Decoder loop (Static-Context Iterative Readout). The
+                                                                 tokens, which we term per-round KV. Caching all T trajec-
+recurrent core resides entirely within the decoder, down-
+                                                                 tories during serving would require T copies of the core’s
+stream of the boundary projection. Here, all global KV
+                                                                 global and SWA caches: for the 150M encoder loop at T =8,
+entries—both in the encoder and at the boundary—are final-
+                                                                 the global KV per token grows from 8 KB to 36 KB (§3.1;
+ized before the loop begins. Each recurrent round refines its
+                                                                 Fig. 1b, hatched bars). To avoid this overhead, at inference
+local SWA states while repeatedly querying a static global
+                                                                 we apply last-round KV (or terminal KV sharing (Huang
+KV cache. Because the decoder is skipped during prefill,
+                                                                 et al., 2026b; Prairie et al., 2026b)): once a token completes
+this placement leaves prefill compute unchanged relative
+                                                                 all T rounds, we retain only its last-round KV states—both
+to an unlooped CED, apart from the last w prompt tokens,
+                                                                 the global KV from the core’s source layer and the local
+which run the decoder to fill its SWA caches.
+                                                                 SWA KV of every looped layer—and discard all intermedi-
+                                                                 ate rounds. When a subsequent token executes any round
+Compute and execution asymmetry. In a CED, represen-             r, it attends to its own round-r state for the current step
+tational role and system execution move in lockstep. During      alongside the cached last-round KV for all past tokens.
+                                       Looping Deeper Without Growing the KV Cache
+
+Fixed-point convergence under stochastic depth. Sub-             Finally, two 150M CED ablations isolate our core mech-
+stituting last-round KV for intermediate-round KV at in-         anisms: (i) a fixed-depth encoder loop trained with a de-
+ference avoids distribution shift only if the recurrent core     terministic 8-round unroll to test whether cross-round KV
+converges toward a contractive fixed point across rounds, so     sharing requires stochastic-depth training (§5.4); and (ii) a
+that both the local SWA representations and the global KV        YOCO-U variant (Sun et al., 2026) that loops layers 2–5
+source stabilize in late rounds. Unlike a deterministic fixed-   within an SWA-only encoder (making layer 6 the sole global
+depth unroll—which allows the core to learn round-specific       KV source), testing whether the loop itself must recompute
+feature transformations that diverge across rounds—we sam-       global KV (§5.3).
+ple a stochastic recurrence depth per training sequence from
+a Poisson distribution with mean 8 (clipped to at least 1,       Training and evaluation. Models are trained from scratch
+backpropagating gradients through the final 4 rounds) while      on FineWeb-Edu (Penedo et al., 2024) using Muon (Liu
+executing a deterministic 8 rounds at inference (Table 8).       et al., 2025) and AdamW under a unified learning-rate sched-
+Exposing the coda and downstream layers to recurrent states      ule (Appendix E). Standard runs allocate ∼40 tokens per
+across variable depths pressures the core to settle rapidly      non-embedding parameter (3.4B, 6.0B, and 13.6B tokens
+into a depth-invariant equilibrium (Huang et al., 2026b;         for 90M, 150M, and 340M). To evaluate extended scaling,
+Prairie et al., 2026b). When this equilibrium holds (§5.4),      we also train the 150M models for 29.6B tokens, match-
+Looped CED retains the exact same resident KV footprint          ing the budget of 370M Parcae (Prairie et al., 2026a), our
+per token as an unlooped CED (8 KB of global KV per token        150M configuration (Parcae counts embeddings). Within
+at 150M, against 36 KB with per-round caching).                  each scale and budget, all runs see identical data orders,
+                                                                 matching parameter counts and training tokens rather than
+4   E XPERIMENTAL S ETUP                                         FLOPs.
+
+Architectures and model scales. We instantiate                   We report upstream bits per byte (BPB) on FineWeb-Edu val-
+DeepSeek-V4.1-Flash’s asymmetric CED topology across             idation and downstream zero/few-shot accuracy on DCLM
+an L=12-layer stack (Figure 1a), split evenly into an            CORE and CORE-Extended (Li et al., 2024). Furthermore,
+encoder (layers 0–5) and a decoder (layers 6–11). Every          because dependencies beyond CED’s 128-token SWA win-
+layer maintains a local SWA cache over a w=128-token             dow rely exclusively on global KV—and standard FineWeb-
+window. In the encoder, layers 0–1 use SWA only, while           Edu documents are too short to span our 2048-token con-
+layer 2 serves as the sole encoder global KV source, read        text (median 617 tokens)—we evaluate position-wise BPB
+by layers 3–5. At the boundary, layer 6 projects the shared      across contiguous 2048-token chunks drawn from three
+decoder global KV from the encoder output, read by layers        long-document corpora: PG19 (Rae et al., 2020), FinePDFs
+7–11. All global-reading layers merge local SWA and              (≥ 4,096 tokens) (Kydlı́ček et al., 2025), and GovReport
+global KV in a single softmax (§2). Each token thus stores       (≥ 2,048 tokens) (Huang et al., 2021) (protocol details in
+only two global KV entries—one from the encoder and              Appendix H).
+one from the decoder. To isolate CED’s cross-layer KV
+topology, we use standard multi-head attention and dense         5     R ESULTS
+FFNs without intra-layer KV compression (e.g., GQA or
+MLA) or MoE modules. Our dense Transformer baseline              We evaluate our models along two complementary axes:
+uses the exact same dimensions but equips every layer with       overall language modeling quality via validation BPB on
+full-causal KV and no SWA, caching 6× more global KV             FineWeb-Edu across the full 2048-token training context
+per token than CED. Fixing this 12-layer layout, we scale        (Table 1, Figure 2; §5.1–§5.2), and true long-range depen-
+hidden dimensions across d ∈ {768, 1024, 1536}, yielding         dency utilization via position-wise BPB on contiguous long
+approximately 90M, 150M, and 340M non-embedding                  documents (Figure 3; §5.3), followed by cross-round KV
+parameters over a 2048-token context (adding a loop              sharing (§5.4) and extended training evaluations (§5.5).
+introduces ∼1% parameters for input injection; full
+architectural specifications are in Appendix E).                 5.1   Where to Loop: Iterate the Encoder, Not the
+                                                                       Decoder
+Compared configurations and ablations. At each scale,            Evaluating validation BPB across placements (Table 1) re-
+we compare an unlooped baseline against a 4-layer recur-         veals a striking asymmetry: looping the CED encoder yields
+rent loop (T =8 rounds) placed at layers 2–5 for both CED        a substantial quality improvement over the unlooped CED
+(encoder loop) and the dense model, alongside a CED de-          baseline, whereas looping the decoder—despite introduc-
+coder loop at layers 7–10. At 90M and 150M, we also              ing the exact same parameter overhead, recurrence depth,
+train a dense model looped at the middle third (layers 4–7)      and per-token decode compute (40 layer passes per token,
+to match Parcae’s default placement (Prairie et al., 2026a).     §3.1)—recovers only 16%, 27%, and 40% of the encoder
+                                                                                     Looping Deeper Without Growing the KV Cache
+
+                        (a) BPB                                                     (b) gain over no loop
+                 0.92                                                       0.030                                  Table 1. Validation BPB of the 150M models. Trained for 6.0B
+                                                                                                                   tokens and evaluated at T =8 rounds on FineWeb-Edu over the full
+                 0.90                                                       0.025
+                                                                                                                   2048-token context (Appendix C); lower is better. “Gain” denotes
+
+
+
+
+                                                    BPB gain from looping
+                                                                                                                   the BPB reduction relative to the corresponding unlooped baseline.
+
+
+validation BPB
+                 0.88                                                       0.020
+                                                                                                                   Resident global KV is reported per token in bf16 under last-round
+                 0.86                                                                                              KV caching.
+                                                                            0.015
+                 0.84                                                                                                                                 Params KV
+                                                                            0.010                                   Model                                       BPB          Gain
+                                                                                                                                                       (M) (KB)
+                 0.82
+                                                                            0.005                                   Dense, no loop                    151.0    48 0.8747    –
+                 0.80                                                                                               Dense, loop L2–5                  153.1    48 0.8461 0.0287
+                                                                            0.000                                   Dense, loop L4–7 (Parcae)         153.1    48 0.8514 0.0233
+                         90M      150M       340M                                   90M     150M       340M
+                                model size                                                model size                CED, no loop                      155.2     8   0.8716    –
+                                                                                                                    CED, encoder loop L2–5            157.3     8   0.8468 0.0248
+                        Dense       CED         CED, decoder loop                            loop        no loop    CED, decoder loop L7–10           157.3     8   0.8648 0.0068
+Figure 2. Validation BPB and recurrent loop gains across model                                                      Ablations
+scales. Model size reflects non-embedding parameters, with each                                                     CED, encoder loop, fixed rounds 157.3       8   0.8487 0.0229
+                                                                                                                    YOCO-U style, no loop           153.1       4   0.8745    –
+scale trained on 40 tokens per block parameter. (a) Upstream
+                                                                                                                    YOCO-U style, loop L2–5         155.2       4   0.8506 0.0239
+validation BPB. (b) BPB reduction of each loop over its unlooped
+counterpart. Solid: looped (L2–5; decoder loop L7–10); dashed:
+unlooped.
+
+
+loop’s gain at 90M, 150M, and 340M. Crucially, this gap                                                            refines a single global-KV source alongside local SWA).
+is not an artifact of limited training tokens: even after 5×
+                                                                                                                   We also benchmark against Parcae’s default middle-third
+longer training (29.6B tokens), the decoder loop captures
+                                                                                                                   loop placement (layers 4–7) (Prairie et al., 2026a). In a
+only 38% of the encoder loop’s improvement (Table 2).
+                                                                                                                   dense Transformer, looping layers 4–7 slightly underper-
+This disparity stems directly from how each placement in-                                                          forms looping layers 2–5 at both 90M and 150M; we there-
+teracts with global KV formation (§3.1). Looping the en-                                                           fore use layers 2–5 as our primary dense baseline and in-
+coder iteratively refines the representations that feed both                                                       clude layers 4–7 as a literature reference. Over our extended
+global caches: layer 2 actively updates its encoder global                                                         29.6B-token training horizon—where the dense reference is
+KV across all T rounds, and the shared decoder KV is                                                               looped at layers 4–7—the CED encoder loop finishes ahead
+projected from the fully refined terminal encoder output                                                           by a margin matching this placement offset (Table 2), con-
+HE . Conversely, a decoder loop operates downstream of                                                             firming that quality parity between looped CED and looped
+the boundary projection; its recurrent rounds can only re-                                                         dense models persists across training scales.
+peatedly query a static global KV representation that was
+frozen before the loop began. Thus, effective recurrence in a                                                      5.3   Long-Context Evaluation: Recurrence Must
+CED requires placing the loop where global representations                                                               Refine Global KV
+are constructed rather than where they are merely read.
+                                                                                                                   Because standard validation corpora are dominated by short
+                                                                                                                   documents, aggregate BPB masks how models utilize long-
+5.2                Quality Parity with Looped Dense Transformers
+                                                                                                                   range context. Evaluating position-wise BPB on contiguous
+                   at 1/6 Global KV
+                                                                                                                   long documents (§4, Figure 3; values in Table 12) directly
+When matched for parameter count, loop position (layers                                                            tests whether recurrent computation in a CED can propagate
+2–5), training tokens, and recurrence depth, our looped                                                            information beyond its local 128-token SWA window.
+CED matches the validation BPB of the looped dense Trans-
+former within 0.001 at all three scales while retaining only
+one-sixth of the resident global KV (Table 1, Figure 2). In                                                        Looped CED preserves full-context scaling. Because
+the unlooped regime, CED slightly outperforms the dense                                                            SWA layers cannot attend beyond 128 tokens, any long-
+baseline across all three scales; adding the encoder loop am-                                                      range dependency must route through global KV. Strikingly,
+plifies CED capability nearly as strongly as looping benefits                                                      the quality gap between the CED encoder loop and the
+the dense stack, capturing 89%, 86%, and 93% of the dense                                                          dense loop remains invariant to context length across all
+loop gain at 90M, 150M, and 340M (the slight difference                                                            three long-document benchmarks (Figure 3c; Table 11), just
+in relative gain likely reflects that the dense loop iteratively                                                   as unlooped CED maintains a constant lead over unlooped
+refines four full-KV layers whereas the CED encoder loop                                                           dense (Figure 3b). Storing more global KV layers does
+                                                                                                                   not by itself improve long-range modeling: the unlooped
+                                                       Looping Deeper Without Growing the KV Cache
+
+             (a) BPB                                        (b) no loop: gap to dense                            (c) loop: gap to dense loop
+      1.20
+                SWA window                          0.000                                               0.030
+                (128 tokens)
+      1.15                                                                                                                                      Dense, no loop
+
+
+                                                                                           BPB − dense loop
+                                                                                                        0.020                                   Dense, loop L2–5
+
+                                      BPB − dense
+                                               −0.004
+                                                                                                                                                CED, no loop
+      1.10
+BPB                                                                                                                                             CED, encoder loop L2–5
+                                                                                                        0.010                                   CED, decoder loop L7–10
+      1.05                                     −0.008
+                                                                                                                                                YOCO-U style, no loop
+                                                                                                                                                YOCO-U style, loop L2–5
+      1.00                                                                                              0.000
+                                               −0.012
+              128        512        2048                      128        512        2048                           128        512        2048
+                 context (tokens)                                context (tokens)                                     context (tokens)
+Figure 3. Position-wise BPB across long documents. Pooled over PG19 test, FinePDFs, and GovReport (Appendix H); 150M models
+trained on 6.0B tokens. (a) Absolute BPB as a function of available context length; lines fit a + b n−c . (b) Unlooped models minus the
+unlooped dense model. (c) Looped models minus the L2–5 dense loop. In (b) and (c), lines are least-squares fits in log2 n. Markers are
+measurements; solid curves are looped (layers 2–5; the CED decoder loop, layers 7–10), dashed curves are unlooped. The red dashed line
+marks the 128-token SWA window (per-corpus breakdowns in Figure 9).
+
+
+dense baseline caches 6× more global KV than CED yet                                    rent computation to scale across long contexts, the looped
+performs worst at every context position (Figure 3a, dashed).                           block must actively recompute a global KV source. A copy
+Instead, a single iteratively refined encoder KV source suf-                            test isolates this mechanism: each sample’s first 1,024 to-
+fices—both the dense loop and the CED encoder loop am-                                  kens are repeated verbatim, so every copied token must be
+plify their quality gains over their unlooped counterparts at                           retrieved through global KV (Figure 10 in Appendix H). At
+nearly identical rates as context length scales (and maintain                           90M and 150M, unlooped CED recalls worse than unlooped
+parity over the 29.6B-token horizon, with CED’s positional                              dense (+0.106 and +0.014 BPB on the copied half). The en-
+lead over the L4–7 dense loop narrowing only marginally at                              coder loop removes this deficit (−0.160 and −0.084 against
+the longest positions).                                                                 unlooped CED; looping the dense model gives −0.036 and
+                                                                                        −0.044) and recalls as well as the dense loop, whereas the
+Why looping local SWA alone fails at long range (CED                                    decoder loop barely changes recall (−0.014 and +0.005)
+vs. YOCO-U). Given that looping the lower half of the                                   and the YOCO-U loop recalls worst of the looped models
+network is essential (§5.1), a natural question is whether the                          (+0.105 and +0.108 against the dense loop). At 340M the
+looped encoder even needs a global KV source, or whether                                differences shrink, and all five models lie between 0.357
+iterating purely over local SWA layers suffices—the archi-                              and 0.388 BPB.
+tectural choice made by YOCO-U (Sun et al., 2026). On
+aggregate validation BPB (Table 1), our YOCO-U-style                                    5.4                   Lossless Cross-Round KV Sharing via Fixed-Point
+ablation (which loops layers 2–5 inside an SWA-only en-                                                       Convergence
+coder, deferring all global KV generation to layer 6) appears
+                                                                                        To verify whether cross-round KV sharing (§3.2) degrades
+highly competitive, recovering 97% of the CED encoder
+                                                                                        generation quality, Table 3 evaluates exact token-by-token
+loop’s average gain.
+                                                                                        decoding where every recurrent round queries only the his-
+Position-wise evaluation on long documents, however, ex-                                torical tokens’ last-round KV cache. Across every model
+poses what this short-context average hides (Figure 3c).                                trained with stochastic recurrence depth—whether CED or
+Within the 128-token SWA window, the YOCO-U loop per-                                   dense, encoder or decoder loop, 90M to 340M scale, or stan-
+forms slightly better than CED. Beyond the SWA window,                                  dard (6.0B) versus extended (29.6B) training—switching
+however, YOCO-U degrades progressively relative to the                                  from per-round KV to last-round KV alters BPB by less
+dense and CED encoder loops with every doubling of con-                                 than 0.001. On all 2829 validation samples, the change
+text length across every corpus; by the end of the training                             for the CED encoder loop is at most 0.0002 BPB at every
+context (1,024–2,048 tokens), it forfeits 30% of the long-                              scale, with 95% intervals within ±0.0002 (Appendix C).
+range gain achieved by the CED encoder loop, with the                                   Consequently, Looped CED retains only a single copy of
+deficit continuing to widen. The CED decoder loop suffers                               its recurrent KV states instead of 8 (Figure 1b). We further
+a symmetric failure mode from the opposite side: because                                confirm that this invariance holds under a realistic long-
+its rounds repeatedly query a frozen global KV projection,                              document serving protocol—where a long prompt is pre-
+it falls further behind the dense loop as context grows (Fig-                           filled in parallel while caching only final-round KV before
+ure 3c), and still does after 5× longer training. Together,                             autoregressively decoding the continuation—yielding zero
+these ablations establish a core design principle: for recur-
+                                               Looping Deeper Without Growing the KV Cache
+
+
+Table 2. Extended training (29.6B tokens) and downstream               Table 3. Per-round versus last-round KV caching. Valida-
+benchmark accuracy. 150M models trained to match the token             tion BPB under exact fp32 token-by-token decoding at T =8
+budget of 370M Parcae (Prairie et al., 2026a). BPBtrain denotes val-   rounds with per-round (Per) or last-round (Last) KV. Scale: non-
+idation BPB on the training-time evaluation subset (Appendix C).       embedding parameters, training tokens. Last-round KV keeps one
+Downstream metrics report zero/few-shot accuracy on DCLM               terminal copy of the core’s global and SWA KV per token, read by
+CORE and CORE-Extended (higher is better). Parcae reference            all rounds of later tokens.
+rows are cited from Prairie et al. (2026a) (Table 5), which use        Model                       Scale        Per     Last Last−Per
+a different tokenizer and data ordering. Bold: best; underline:
+                                                                       CED, encoder loop   90M, 3.4B 0.8921 0.8919           −0.0002
+second best among our models.                                          CED, encoder loop  150M, 6.0B 0.8465 0.8463           −0.0002
+                                                          CORE-        CED, encoder loop 340M, 13.6B 0.7965 0.7965            0.0000
+      Model                   BPBtrain   BPB CORE
+                                                           Ext.        CED, encoder loop 150M, 29.6B 0.8124 0.8123           −0.0001
+                                                                       CED, decoder loop  150M, 6.0B 0.8648 0.8648            0.0000
+      CED, no loop            0.8386     0.8401   19.09   12.32
+                                                                       Dense, loop L2–5   150M, 6.0B 0.8457 0.8460           +0.0003
+      CED, encoder loop       0.8106     0.8124   21.63   13.54
+                                                                       Dense, loop L4–7   150M, 6.0B 0.8510 0.8510            0.0000
+      CED, decoder loop       0.8278     0.8295   21.56   13.65
+                                                                       YOCO-U style, loop 150M, 6.0B 0.8503 0.8502           −0.0001
+      Dense, no loop          0.8389     0.8406   18.50   11.57
+      Dense, loop L4–7        0.8157     0.8178   22.60   14.84         Fixed recurrence depth
+                                                                       CED, encoder loop     150M, 6.0B     0.8484 0.8801     +0.0317
+      Parcae: Transformer        –         –      17.46   11.71
+      Parcae: looped (T =8)      –         –      20.00   12.75
+
+
+quality loss across all prompt lengths. In stark contrast,             CORE-Extended by +1.22 points. Notably, while absolute
+training the exact same CED encoder loop with a determin-              scores across studies reflect differences in tokenizer and data
+istic fixed depth (T =8) causes last-round KV sharing to fail          ordering, the magnitude of our encoder loop’s downstream
+catastrophically (and degrades baseline per-round stability;           gain matches that reported by Prairie et al. (2026a) for 370M
+preliminary experiments on shallower 6-layer, 45M CED                  looped dense models at the identical token budget (+2.54
+models exhibit the exact same dichotomy).                              points on CORE and +1.04 on CORE-Extended). Compared
+                                                                       against our own looped dense reference—which caches 6×
+Appendix D traces this behavior directly to the recurrent
+                                                                       as much global KV—the CED encoder loop leads on val-
+core’s dynamical trajectory. Under stochastic-depth training,
+                                                                       idation BPB (0.8124 vs. 0.8178) and remains statistically
+the CED encoder state contracts geometrically toward a
+                                                                       indistinguishable on CORE under paired item-bootstrap test-
+fixed point across late rounds—stabilizing both its local
+                                                                       ing (−1.0 points, 95% CI [−2.0, +0.0]). Moreover, across
+SWA keys/values and its global KV source (§3.2)—such
+                                                                       our standard-budget width sweep against the stronger L2–5
+that unrolling up to 4× more rounds at test time leaves BPB
+                                                                       dense loop, the modest downstream gap at 90M and 150M
+virtually unchanged. Conversely, deterministic fixed-depth
+                                                                       shrinks with model width and becomes statistically indistin-
+models (trained with truncated backpropagation through
+                                                                       guishable from zero at 340M.
+the final 4 of 8 rounds) fail to contract and instead enter
+a limit cycle of period 4, rendering last-round KV states              Comparing the two CED loop placements on CORE fur-
+incompatible with early rounds (Huang et al., 2026b; Prairie           ther underscores the role of scale and context length. At
+et al., 2026b). While Prairie et al. (2026b) find that Parcae          standard token budgets, the decoder loop significantly trails
+models from 770M (about our 340M) can require a brief                  the encoder loop across every model size, with its deficit
+post-training phase to share KV losslessly, stochastic depth           widening to −3.4 points (95% CI [−4.5, −2.4]) at 340M.
+alone suffices across all scales studied here, and our serving         While extending training to 29.6B tokens allows the 150M
+analysis in §6 assumes that lossless last-round KV caching             decoder loop to narrow this gap on CORE (21.56 vs. 21.63),
+is maintained at production scale.                                     this convergence is confined to short-prompt zero/few-shot
+                                                                       items that largely fit within or near the 128-token local SWA
+5.5    Extended Training Horizon and Downstream                        window—leaving the decoder loop’s large deficits in valida-
+       Generalization                                                  tion BPB (0.8295 vs. 0.8124), long-document scaling (§5.3),
+                                                                       and long-range in-context recall (Appendix H) unchanged.
+Finally, Table 2 evaluates whether the upstream BPB advan-
+tages of looping the CED encoder translate into downstream
+task accuracy over an extended 29.6B-token training horizon            6    S ERVING C OST A NALYSIS
+(∼200 tokens per non-embedding parameter). Looping the                 Sections 3–5 showed that looping the CED encoder pre-
+CED encoder substantially boosts downstream performance                serves long-context scaling while stochastic-depth train-
+over the unlooped CED baseline, improving DCLM CORE                    ing allows inference to cache only the last round’s KV
+by +2.54 points (95% paired bootstrap CI [+1.4, +3.6]) and             state. To verify that these dual memory savings trans-
+                                                                          Looping Deeper Without Growing the KV Cache
+
+                                 (a) 8K in / 1K out: throughput vs. load                                                  (b) Peak throughput by workload                                                     (c) Agent trace, T=8: TTFT
+                                                                                                                                                                                                        400
+                           400    ○ KV pool full beyond this load T=4         392                                   500
+                                                                                                                                                                                                                                          345 s
+
+
+
+
+                                                                                    Peak output tok/s per GPU (↑)
+                                  ··· ceiling of that baseline                                                                  3.1×                          16.5×
+
+
+
+
+Output tok/s per GPU (↑)
+                                                                        308                                                     392                         38 vs 1 req
+                                                                                                                    400                                                                                 300
+
+
+
+
+                                                                                                                                                                                   Median TTFT, s (↓)
+                           300                                                                                                                                   347
+                                                                                                                                                     5.0×
+                                                                                                                            308
+                                                                                                                    300                              286                  38 req                              KV pool (tokens):
+                                                                                                                                                                         vs OOM                               per-round 1.5M, full
+                                                                 T=8                                                                        3.6×                                                        200
+                                                                                                                                                                                                                                                   29.7×
+                           200                                                                                                                                                                                last-round 7.9M, ≤77%
+                                                                              185
+                                                                                                                                        142                  186           199
+                                                                        142                                         200                                                                                                       95 s
+                                                                                                                                           185
+                                                                        127                                               127                                                                                             KV 100%
+                           100                                                                                                                                                                          100
+                                                                                                                    100
+                                                                                                                                                                       OOM
+                                                                                                                                                                                                                                  13.6×
+                                                                         51                                                            51          58
+                                                                                                                                                            21                                                       7s                   11.6 s
+                                                                                                                                                                          69
+                             0                                                                                       0                                                                                   0
+                                 1            8           64             512                                               8K/1K 8K/1K ShareGPT 128K                    128K                                   64     128           256        512
+                                                                                                                            T=4   T=8    T=8     T=4                     T=8
+                                          Concurrent requests                                                                   Workload (128K: decode only)                                                    Concurrent agent sessions
+
+                                             CED, last-round KV (ours)              CED, per-round KV                                            Per-layer KV, per-round KV (baseline)                         T=4          T=8
+
+
+   Figure 4. Serving looped DeepSeek-V4.1-Flash on 4 × GB200: last-round KV vs. per-round KV. (a) Throughput vs. concurrency on
+   8K-input / 1K-output requests; open markers show where per-round KV fills the KV pool. (b) Peak preemption-free throughput; bold
+   ratios are last-round CED over the baseline with per-layer and per-round KV. (c) Median time to first token on a multi-turn agent trace.
+   Setup and further numbers are in Appendix I.
+
+
+     late directly into low-cost production serving at frontier                                                                                  ShareGPT), boosting HBM-saturated decode throughput by
+     scale, we benchmark a 40-layer, 552B-parameter CED MoE                                                                                      up to 2.8× over per-round CED (Table 14), and scaling
+     backbone (DeepSeek-V4.1-Flash (DeepSeek-AI, 2026)) in                                                                                       to 38 concurrent 128K requests (16.5× higher throughput
+     SGLang (Zheng et al., 2024) on NVIDIA GB200 (4 ×                                                                                            than the baseline at T = 4). Only a small fraction of this
+     GB200, TP4) and HGX H200 (8 × H200, TP8) nodes, with                                                                                        gain comes from compute: at low concurrency where no
+     dummy or original DeepSeek-V4.1-Flash weights, to test                                                                                      KV pool is full, the baseline is only ∼ 14% slower (since
+     serving cost rather than quality (setup in Appendix I). Our                                                                                 its prefill runs all layers on every prompt token and every
+     baseline shares the same MoE, sparse attention, and looped                                                                                  layer keeps its own KV cache and indexer); the rest comes
+     layers, but follows standard Transformers by caching global                                                                                 from KV capacity. At matched per-user interactivity tar-
+     KV at every layer (per-layer KV) and follows prior looped                                                                                   gets, the throughput advantage is much larger than this raw
+     models (Prairie et al., 2026a) by caching a separate copy at                                                                                compute gap because the faster model reaches a given per-
+     every recurrence round (per-round KV, emulated at identical                                                                                 user speed at higher concurrency (Figure 5a,b). A 2 × 2
+     compute by capping the KV pool; Appendix I). CED’s cross-                                                                                   ablation confirms that cross-layer and cross-round sharing
+     layer KV sharing shrinks per-token global KV by 11.6×,                                                                                      each improve throughput and compound multiplicatively
+     and cross-round KV sharing (last-round KV) eliminates the                                                                                   (Table 5, Appendix B). This capacity advantage extends up
+     per-round expansion. Together, Looped CED reduces the                                                                                       to 1M-token contexts on 8 × H200, where Looped CED at
+     per-token KV footprint by 36.8× at T = 8, expanding the                                                                                     T = 8 matches the request capacity of unlooped CED and
+     usable KV pool on a single GB200 node to 5.11 M tokens                                                                                      decodes 3.5× faster at 524K context than per-round KV
+     regardless of recurrence depth (Table 4).                                                                                                   (Table 7).
+
+
+     Eliminating the KV capacity wall in single-turn and                                                                                         Preventing prefix-cache eviction collapse in multi-turn
+     long-context serving. In a large MoE model, high serving                                                                                    agents. A minimal KV footprint is equally critical for
+     throughput requires batching many concurrent requests to                                                                                    multi-turn conversational and agentic workloads, where
+     amortize expert weight streaming across tokens. As shown                                                                                    long prompts consist mostly of shared session history (Qin
+     in Figure 4(a,b) and Table 4, the baseline with per-layer and                                                                               et al., 2024; Liu et al., 2026). Because a radix prefix-cache
+     per-round KV quickly exhausts HBM on standard 8K/1K                                                                                         hit in SGLang costs only ∼ 1% of computing a new prompt
+     prompts and cannot fit even a single 128K-context request                                                                                   token, multi-turn latency hinges on keeping active session
+     at T = 8 (OOM). Sharing KV across layers (CED with per-                                                                                     histories resident in HBM without eviction. As shown in
+     round KV) raises this concurrency ceiling, but per-round KV                                                                                 Figure 4(c) and Table 4 (bottom), under high concurrency
+     growth still caps the decode batch size. Adding cross-round                                                                                 on the Mooncake toolagent trace, per-round KV satu-
+     KV sharing (Looped CED) makes the KV footprint invariant                                                                                    rates its cache pool (100% utilization), triggering contin-
+     to recurrence depth, raising peak preemption-free through-                                                                                  uous evictions that force the server to recompute evicted
+     put on 8K/1K to 3.1×–3.6× that of the baseline (5.0× on                                                                                     histories from scratch across all rounds. Cross-round KV
+                                        Looping Deeper Without Growing the KV Cache
+
+
+Table 4. Production serving summary at T = 8 on 4 × GB200 (TP4) with DeepSeek-V4.1-Flash in SGLang. Comparing the baseline
+with per-layer and per-round KV, CED with per-round KV, and Looped CED (ours; CED, last-round KV); KV pools at the server
+settings of Figure 4(a). All three loop L2–19 with the same MoE FLOPs per decoded token; the baseline also runs every layer on every
+prompt token in prefill. Full T = 4 and 8 × H200 results are in Appendix I.
+                                     Per-layer KV,    CED,               Looped CED
+Workload / Metric (T =8, GB200)                                                                      Advantage (Ours)
+                                     per-round KV per-round KV             (Ours)
+Global KV per Token (KB)                  60.0              8.5               1.6         36.8× smaller (5.2× vs. CED per-round)
+Usable KV Pool per Node (M tok)           0.13             0.98              5.11          39× larger (5.2× vs. CED per-round)
+8K In / 1K Out (tok/s/GPU)              50.9               142.5            185.1          3.6× higher (1.3× vs. CED per-round)
+32K HBM Decode (tok/s/GPU)               —                 289.3            818.5             2.8× higher decode throughput
+128K Long-Context (tok/s/GPU)         OOM (0 req)       7 reqs max      199.2 (38 reqs)      38 reqs vs. OOM (16.5× at T =4)
+Multi-Turn Agent TTFT (c=512)            —                345.1 s           11.6 s                 29.7× lower latency
+
+
+sharing expands the cache pool so it never fills, cutting me-        ern prelude–core–coda language models and their routed or
+dian time-to-first-token (TTFT) by up to 29.7× on GB200,             adapted variants scale reasoning and sample efficiency via
+where per-round KV stalls for minutes (Figure 7c), while             recurrent depth (Saunshi et al., 2025; Geiping et al., 2025;
+similarly preserving higher prefix-cache hit rates on H200           Prairie et al., 2026a; Zhu et al., 2025; Schwethelm et al.,
+(Appendix B).                                                        2026a; Csordás et al., 2024; Bae et al., 2025a;b). To avoid
+                                                                     linear KV growth across rounds, prior work either bounds
+                                                                     and compresses cross-round caches (Geiping et al., 2025;
+Compute grows only with the looped layers. With the                  Bae et al., 2025b; Wu et al., 2025; Conchello Vendrell et al.,
+KV capacity bottleneck removed, compute cost grows lin-              2026; O’Neill & Reid, 2026) or reuses only the last round’s
+early with recurrence depth, but each extra round re-runs            KV—which collapses fixed-depth models (O’Neill & Reid,
+only the recurrent core (Appendix I, Table 13). Because              2026; Schwethelm et al., 2026b; Huang et al., 2026b) but is
+the recurrent core spans less than half of the 40-layer stack,       lossless when stochastic-depth training induces a contrac-
+looping T = 8 rounds increases physical layer passes per             tive fixed point (Prairie et al., 2026a; Huang et al., 2026b;
+decoded token by 4.15× over unlooped CED, and measured               Prairie et al., 2026b). We extend it to asymmetric SWA and
+per-step decode latency rises by 3.95×. Since decode ex-             global-KV stacks.
+ecutes every layer under either loop placement, encoder
+and decoder loops have identical decode cost (Appendix B).           Asymmetric KV topologies and loop placement. Be-
+Consequently, on decode-dominated workloads such as long             yond head sharing, latent compression, and local win-
+chain-of-thought reasoning (> 95% decode time), the en-              dows (Shazeer, 2019; Ainslie et al., 2023; DeepSeek-AI,
+coder loop matches the decoder loop in end-to-end serving            2024; Zadouri et al., 2025; Beltagy et al., 2020; Xiao et al.,
+cost (3.7× that of T = 1 at T = 8; Figure 5c) while pre-             2024), cross-layer KV sharing and hierarchical sparse at-
+serving all long-context modeling gains (§5). Across all             tention restrict global KV generation to a few or single
+four workloads in Figure 5(c), Looped CED consistently               layers (Brandon et al., 2024; Sun et al., 2024; Hu et al.,
+uses less GPU time per request than both per-layer KV base-          2025; Leng et al., 2026), culminating in CED’s split be-
+lines. In prefill, the encoder loop still skips the decoder          tween sparse encoder global-KV sources and a single pro-
+on all but the local window, prefilling uncached prompts             jected decoder KV (DeepSeek-AI, 2026). Whereas prior
+and cached long-context suffixes 1.4×–2.4× faster than               recurrent cross-layer designs loop downstream of a frozen
+the per-layer KV baseline, which runs every layer over the           prelude KV or only over local SWA layers under fixed
+entire prompt (Table 6). Even on uncached prompt-heavy               depth (Capps, 2026; Sun et al., 2026), we show that preserv-
+workloads, stochastic-depth training enables asymmetric              ing long-context quality requires recomputing a global KV
+prefill–decode recurrence (Tp < Td ; Appendix G, Table 10):          source inside a stochastically trained encoder loop.
+halving prefill depth from 8 to 4 rounds retains over 99% of
+the 8-round validation loss improvement while reducing the           Concurrent work. Several concurrent preprints explore
+GB200 prefill cost multiplier from 5.1× to 2.7× (Table 13).          nearby points in this design space (Appendix A). Asym-
+                                                                     Loop (Liang et al., 2026) loops a CED-style decoder over
+7    R ELATED W ORK                                                  fixed per-layer encoder KV, but each decoder layer recom-
+                                                                     putes a full-length local KV in every round, so its cache
+Recurrent-depth models and cross-round KV sharing.                   grows with the number of rounds unless that KV is shared.
+Building on early weight-tied and equilibrium networks (De-          LPT (Monea et al., 2026) and Kirsch (2026) share one
+hghani et al., 2019; Lan et al., 2020; Bai et al., 2019), mod-       round’s KV across rounds—the first round’s alongside a
+                                                                   Looping Deeper Without Growing the KV Cache
+
+                                 (a) GB200, 8K/1K                            (b) H200, 8K/1K                                                              (c) Measured cost per request
+                                        T=4                                         T=4                                                            15.0
+
+
+
+
+                                                                                                                GPU-s per request, × no loop (↓)
+                           400                                                                                                                                                                                                                13.2
+
+
+
+
+Output tok/s per GPU (↑)
+                                                                       60                                                                          12.5
+                           300                                                                                                                     10.0
+                                                                       40     T=8                                                                                                             7.8                     7.5               7.3
+                                  T=8                                                                                                               7.5
+                           200                                                                                                                                                          6.3
+                                                                                                                                                                                                                5.6
+                                                                                                                                                                            4.7                                             4.7
+                                                                                                                                                    5.0                                             4.2
+                                                                       20                                                                                 3.7 3.7 3.9 3.9
+                                                                                                                                                                                  3.2                     3.1
+                           100                                                                                                                                                                                                    2.8
+                                                                                                                                                    2.5
+
+                             0                                           0                                                                          0.0
+                                              10             100                              10                                                           Reasoning        Conversation             Tool agent              Long doc
+                                                                                                                                                            2K→4K              trace                   trace                100K→1K
+                                    p90 tok/s per user (→)                       p90 tok/s per user (→)
+
+                                                      CED, last-round KV (ours)                    Per-layer KV, last-round KV                                               T=4 (a, b)
+                                                      Per-layer KV, per-round KV (baseline)        CED decoder loop, last-round KV                                           T=8 (a, b)
+
+Figure 5. Looped CED at interactive speeds and on real workloads. (a, b) Output throughput against p90 per-user decode speed
+on 8K-input / 1K-output requests, preemption-free points only, on (a) one 4 × GB200 tray and (b) one 8 × H200 node. (c) Measured
+GPU-seconds per completed request relative to unlooped CED on four closed-loop workloads at T = 8 (4 × GB200; 32, 64, 64 and 8
+concurrent requests). Setup, model weights and further results are in Appendix B.
+
+
+short local window, or the final round’s with a consistency                                          DeepSeek-V4.1-Flash runs with dummy or original weights
+loss—and HLA (Chen et al., 2026) adds a compact latent                                               that were not trained to loop, so lossless last-round KV at
+cache to frozen pretrained Ouro models. In contrast, Looped                                          this scale is assumed from our smaller models (§5.4). Per-
+CED loops the CED encoder so that each round refines a                                               round KV is emulated by capping the KV pool, and every
+global KV source, keeps prefill decoder-free apart from the                                          run uses a single GB200 tray or H200 node rather than
+local window, and shares last-round KV through stochastic-                                           disaggregated or large expert-parallel deployments. Finally,
+depth training alone, without auxiliary losses or full-length                                        because the encoder loop runs every round over the prompt,
+per-round caches.                                                                                    it costs more per request than a decoder loop on prompt-
+                                                                                                     heavy workloads (Appendix B), and this premium grows
+                                                                                                     with larger decode batches.
+KV-centric serving systems. Modern serving engines
+maximize throughput through paged KV management, pre-
+fix caching, and prefill–decode disaggregation (Kwon et al.,                                         9     C ONCLUSION
+2023; Zheng et al., 2024; Qin et al., 2024; Zhong et al., 2024;
+                                                                                                     This work introduces Looped CED and establishes how
+Patel et al., 2024). Because an encoder loop trades prefill
+                                                                                                     to combine cross-layer KV consolidation (CED) with
+compute for a minimal decode KV cache, we evaluate our
+                                                                                                     recurrent-depth computation (Looped Transformers) so that
+serving trade-offs (§6) under empirical prefix-cache hit rates
+                                                                                                     looping deeper does not inflate KV memory. First, resolving
+and prefill-to-decode ratios from production traces (Wang
+                                                                                                     where to loop, we show that recurrence must be placed in
+et al., 2025; Qin et al., 2024; Liu et al., 2026).
+                                                                                                     the CED encoder so that each round actively refines a global
+                                                                                                     KV source, matching looped dense Transformers in vali-
+8                          L IMITATIONS                                                              dation BPB and long-document scaling while avoiding the
+                                                                                                     long-range degradation of decoder or local-window loops.
+While our production serving benchmarks evaluate a fron-
+                                                                                                     Second, resolving how to loop, we demonstrate that training
+tier MoE architecture (DeepSeek-V4.1-Flash, with a 552B-
+                                                                                                     with stochastic recurrence depth drives the recurrent encoder
+parameter backbone), our controlled pretraining quality ab-
+                                                                                                     toward a contractive fixed point, enabling lossless cross-
+lations are conducted on dense models up to 340M parame-
+                                                                                                     round KV sharing with zero additional KV memory over an
+ters within a 2048-token context. Pretraining a frontier-scale
+                                                                                                     unlooped model. Third, in production serving on 4×GB200
+looped CED MoE end-to-end—potentially incorporating
+                                                                                                     and 8 × H200 nodes with DeepSeek-V4.1-Flash, these dual
+lightweight post-training alignment (Prairie et al., 2026b)
+                                                                                                     savings shrink resident KV memory by 36.8× over loops
+to guarantee fixed-point convergence at extreme scale—and
+                                                                                                     with per-layer and per-round KV (5.2× from cross-round
+evaluating on broader long-context reasoning benchmarks
+                                                                                                     sharing alone at T = 8), delivering 3.1×–16.5× higher
+remain important next steps.
+                                                                                                     throughput across standard and 128K long-context work-
+Our serving results measure cost, not quality: the looped                                            loads while cutting multi-turn agent TTFT by 13.6×–29.7×
+                                 Looping Deeper Without Growing the KV Cache
+
+against per-round KV.
+
+ACKNOWLEDGEMENTS
+We thank NVIDIA for supporting our development on
+GB200 NVL72 and for providing access to the rack used
+for all experiments in this paper.
+                                     Looping Deeper Without Growing the KV Cache
+
+R EFERENCES                                                   Csordás, R., Irie, K., Schmidhuber, J., Potts, C., and Man-
+                                                                ning, C. D. MoEUT: Mixture-of-experts universal trans-
+Ainslie, J., Lee-Thorp, J., de Jong, M., Zemlyanskiy, Y.,
+                                                                formers. In Advances in Neural Information Processing
+  Lebrón, F., and Sanghai, S. GQA: Training generalized
+                                                                Systems (NeurIPS), 2024.
+  multi-query transformer models from multi-head check-
+  points. In Proceedings of the 2023 Conference on Empir-     DeepSeek-AI. DeepSeek-V2: A strong, economical, and ef-
+  ical Methods in Natural Language Processing (EMNLP),          ficient mixture-of-experts language model. arXiv preprint
+  pp. 4895–4901, 2023. doi: 10.18653/v1/2023.emnlp-             arXiv:2405.04434, 2024.
+  main.298.
+                                                              DeepSeek-AI. DeepSeek-V4.1-Flash: Pushing the limits of
+Azerbayev, Z., Schoelkopf, H., Paster, K., Dos Santos, M.,      KV cache compression. arXiv preprint arXiv:2609.19969,
+  McAleer, S., Jiang, A. Q., Deng, J., Biderman, S., and        2026.
+ Welleck, S. Llemma: An open language model for math-
+  ematics. In International Conference on Learning Repre-     Dehghani, M., Gouws, S., Vinyals, O., Uszkoreit, J., and
+  sentations, 2024.                                             Kaiser, Ł. Universal transformers. In International Con-
+                                                                ference on Learning Representations (ICLR), 2019.
+Bae, S., Fisch, A., Harutyunyan, H., Ji, Z., Kim, S., and
+  Schuster, T. Relaxed recursive transformers: Effective      Geiping, J., McLeish, S., Jain, N., Kirchenbauer, J., Singh,
+  parameter sharing with layer-wise LoRA. In Interna-           S., Bartoldson, B. R., Kailkhura, B., Bhatele, A., and
+  tional Conference on Learning Representations (ICLR),         Goldstein, T. Scaling up test-time compute with latent
+  pp. 34282–34327, 2025a.                                       reasoning: A recurrent depth approach. In Advances in
+                                                                Neural Information Processing Systems (NeurIPS), 2025.
+Bae, S., Kim, Y., Bayat, R., Kim, S., Ha, J., Schuster, T.,
+                                                              Hu, X., Leng, J., Zhao, J., Tu, K., and Wu, W. Hardware-
+  Fisch, A., Harutyunyan, H., Ji, Z., Courville, A., and
+                                                                aligned hierarchical sparse attention for efficient long-
+  Yun, S.-Y. Mixture-of-recursions: Learning dynamic
+                                                                term memory access. In Advances in Neural Information
+  recursive depths for adaptive token-level computation.
+                                                               Processing Systems (NeurIPS), 2025.
+  In Advances in Neural Information Processing Systems
+  (NeurIPS), volume 38, pp. 96572–96617, 2025b. doi:          Huang, B., Shi, C., Chen, J., Wen, S., Liu, Z., Xing, E.,
+  10.52202/085713-3229.                                         and Ma, X. Towards looped models done right, Part I:
+                                                               Topology, input injection, recurrent-state design. arXiv
+Bai, S., Kolter, J. Z., and Koltun, V. Deep equilibrium
+                                                                preprint arXiv:2610.23036, 2026a.
+  models. In Advances in Neural Information Processing
+  Systems (NeurIPS), 2019.                                    Huang, B., Shi, C., Chen, J., Wen, S., Liu, Z., Xing, E., and
+                                                                Ma, X. Towards looped models done right, Part II: Re-
+Beltagy, I., Peters, M. E., and Cohan, A.        Long-          thinking at fixed points. arXiv preprint arXiv:2610.06833,
+  former: The long-document transformer. arXiv preprint         2026b.
+  arXiv:2004.05150, 2020.
+                                                              Huang, L., Cao, S., Parulian, N., Ji, H., and Wang, L. Effi-
+Brandon, W., Mishra, M., Nrusimha, A., Panda, R., and           cient attentions for long document summarization. In Pro-
+  Ragan-Kelley, J. Reducing transformer key-value cache         ceedings of the 2021 Conference of the North American
+  size with cross-layer attention. In Advances in Neural       Chapter of the Association for Computational Linguistics:
+  Information Processing Systems (NeurIPS), volume 37,         Human Language Technologies (NAACL-HLT), pp. 1419–
+  pp. 86927–86957, 2024. doi: 10.52202/079017-2758.            1436, 2021. doi: 10.18653/v1/2021.naacl-main.112.
+Capps, C. A. CART: Context-anchored recurrent trans-          Kirsch, A. LSTM-style looped transformers with shared
+  former – a parameter-efficient architecture with learned      KV caches. arXiv preprint arXiv:2610.33360, 2026.
+  stability. arXiv preprint arXiv:2606.01495, 2026.
+                                                              Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Yu,
+Chen, Y., Zhang, S., Wang, N., Kang, F., and Jia, R. Hy-       C. H., Gonzalez, J. E., Zhang, H., and Stoica, I. Efficient
+  brid latent attention for looped language models. arXiv      memory management for large language model serving
+  preprint arXiv:2610.07940, 2026.                             with PagedAttention. In Proceedings of the 29th Sympo-
+                                                               sium on Operating Systems Principles (SOSP), 2023. doi:
+Conchello Vendrell, V., Padrés Masdemont, A., Grillo, N.,     10.1145/3600006.3613165.
+  Ros-Giralt, J., Behboodi, A., and Massoli, F. V. Memory-
+  efficient looped transformer: Decoupling compute from       Kydlı́ček, H., Penedo, G., and von Werra, L. FinePDFs.
+  memory in looped language models. arXiv preprint              https://huggingface.co/datasets/
+  arXiv:2605.07721, 2026.                                       HuggingFaceFW/finepdfs, 2025.
+                                       Looping Deeper Without Growing the KV Cache
+
+Lan, Z., Chen, M., Goodman, S., Gimpel, K., Sharma, P.,            ACM/IEEE 51st Annual International Symposium on
+  and Soricut, R. ALBERT: A lite BERT for self-supervised          Computer Architecture (ISCA), pp. 118–132, 2024. doi:
+  learning of language representations. In International           10.1109/ISCA59077.2024.00019.
+  Conference on Learning Representations (ICLR), 2020.
+                                                                 Penedo, G., Kydlı́ček, H., Ben allal, L., Lozhkov, A.,
+Leng, J., Hu, X., Wang, J., Li, J., Wu, W., and Lu, Y. Under-      Mitchell, M., Raffel, C., Von Werra, L., and Wolf, T.
+  standing and improving length generalization in hierarchi-       The FineWeb datasets: Decanting the web for the finest
+  cal sparse attention models. In International Conference         text data at scale. In Advances in Neural Information
+  on Learning Representations (ICLR), 2026.                        Processing Systems (NeurIPS), Datasets and Benchmarks
+                                                                   Track, 2024.
+Li, J., Fang, A., Smyrnis, G., Ivgi, M., Jordan, M., Gadre,
+  S., Bansal, H., Guha, E., Keh, S., Arora, K., Garg, S., Xin,   Prairie, H., Novack, Z., Berg-Kirkpatrick, T., and Fu, D. Y.
+  R., Muennighoff, N., Heckel, R., Mercat, J., Chen, M.,           Parcae: Scaling laws for stable looped language models.
+  Gururangan, S., Wortsman, M., Albalak, A., Bitton, Y.,           arXiv preprint arXiv:2604.12946, 2026a.
+  Nezhurina, M., Abbas, A., Hsieh, C.-Y., Ghosh, D., Gard-
+  ner, J., Kilian, M., Zhang, H., Shao, R., Pratt, S., Sanyal,   Prairie, H., Ryan, J. M., Berg-Kirkpatrick, T., and Fu, D. Y.
+  S., Ilharco, G., Daras, G., Marathe, K., Gokaslan, A.,           BeNice! closing looping’s inference-memory gap via
+  Zhang, J., Chandu, K., Nguyen, T., Vasiljevic, I., Kakade,       KV-sharing. arXiv preprint arXiv:2610.31633, 2026b.
+  S., Song, S., Sanghavi, S., Faghri, F., Oh, S., Zettlemoyer,
+  L., Lo, K., El-Nouby, A., Pouransari, H., Toshev, A.,          Qin, R., Li, Z., He, W., Zhang, M., Wu, Y., Zheng, W.,
+  Wang, S., Groeneveld, D., Soldaini, L., Koh, P. W., Jit-         and Xu, X. Mooncake: A KVCache-centric disaggre-
+  sev, J., Kollar, T., Dimakis, A. G., Carmon, Y., Dave, A.,       gated architecture for LLM serving. arXiv preprint
+  Schmidt, L., and Shankar, V. DataComp-LM: In search of           arXiv:2407.00079, 2024.
+  the next generation of training sets for language models.
+  In Advances in Neural Information Processing Systems           Rae, J. W., Potapenko, A., Jayakumar, S. M., Hillier, C.,
+  (NeurIPS), Datasets and Benchmarks Track, volume 37,             and Lillicrap, T. P. Compressive transformers for long-
+  pp. 14200–14282, 2024. doi: 10.52202/079017-0455.                range sequence modelling. In International Conference
+                                                                   on Learning Representations (ICLR), 2020.
+Liang, C., Zhang, T., Du, W., Wu, J., Ma, C., Pu, S., Zhang,
+  Y., Wang, Y., and Lin, Z. Asymmetric looped transform-         Saunshi, N., Dikkala, N., Li, Z., Kumar, S., and Reddi, S. J.
+  ers: Fixed global representations for an iterative decoder.      Reasoning with latent thoughts: On the power of looped
+  arXiv preprint arXiv:2610.28489, 2026.                           transformers. In International Conference on Learning
+                                                                   Representations (ICLR), 2025.
+Liu, B., Qiu, H., Goiri, Í., Fonseca, R., Bianchini, R., and
+  Choukse, E. Agentic coding in the wild: Characterizing         Schwethelm, K., Rückert, D., and Kaissis, G. How much is
+  GitHub Copilot traces at production scale. arXiv preprint        one recurrence worth? Iso-Depth scaling laws for looped
+  arXiv:2608.00101, 2026.                                          language models. In Advances in Neural Information
+Liu, J., Su, J., Yao, X., Jiang, Z., Lai, G., Du, Y., Qin, Y.,     Processing Systems (NeurIPS), 2026a.
+  Xu, W., Lu, E., Yan, J., Chen, Y., Zheng, H., Liu, Y., Liu,
+                                                                 Schwethelm, K., Rückert, D., and Kaissis, G. Depth-
+  S., Yin, B., He, W., Zhu, H., Wang, Y., Wang, J., Dong,
+                                                                   adaptive inference of looped language models via contin-
+  M., Zhang, Z., Kang, Y., Zhang, H., Xu, X., Zhang, Y.,
+                                                                   uous depth batching. arXiv preprint arXiv:2608.09444,
+  Wu, Y., Zhou, X., and Yang, Z. Muon is scalable for
+                                                                   2026b.
+  LLM training. arXiv preprint arXiv:2502.16982, 2025.
+
+Monea, G., Ramji, K., El-Kurdi, Y., Lastras, L. A., Artzi, Y.,   Shazeer, N. Fast transformer decoding: One write-head is
+ Godey, N., and Fernandez Astudillo, R. The surprising             all you need. arXiv preprint arXiv:1911.02150, 2019.
+ effectiveness of shared memory in looped transformers.
+                                                                 Sun, Y., Dong, L., Zhu, Y., Huang, S., Wang, W., Ma,
+ arXiv preprint arXiv:2610.02383, 2026.
+                                                                   S., Zhang, Q., Wang, J., and Wei, F. You only cache
+O’Neill, J. and Reid, F. Looped latent attention: Cross-loop       once: Decoder-decoder architectures for language models.
+  KV compression for looped transformers. arXiv preprint           In Advances in Neural Information Processing Systems
+  arXiv:2607.15456, 2026.                                          (NeurIPS), 2024.
+
+Patel, P., Choukse, E., Zhang, C., Shah, A., Goiri, Í.,         Sun, Y., Dong, L., Ye, T., Huang, S., Wang, J., and Wei,
+  Maleki, S., and Bianchini, R. Splitwise: Efficient gen-          F. Universal YOCO for efficient depth scaling. arXiv
+  erative LLM inference using phase splitting. In 2024             preprint arXiv:2604.01220, 2026.
+                                       Looping Deeper Without Growing the KV Cache
+
+Wang, J., Han, J., Wei, X., Shen, S., Zhang, D., Fang, C.,        implementation of parts of the training, evaluation, and data-
+ Chen, R., Yu, W., and Chen, H. KVCache cache in the              processing scripts under the authors’ direct specification and
+ wild: Characterizing and optimizing KVCache cache at a           verification. AI tools were also used to assist in literature re-
+ large cloud provider. In 2025 USENIX Annual Technical            trieval, citation metadata checking, and language editing and
+ Conference (USENIX ATC 25), pp. 465–482. USENIX                  polishing of the manuscript based on the authors’ drafts and
+ Association, 2025.                                               outlines. All experimental designs, core implementations,
+                                                                  data analyses, and scientific conclusions are the original
+Wu, B., Chen, M., Luo, X., Yan, S., Yu, Q., Xia, F., Zhang,       work of the authors. The authors have carefully reviewed
+ T., Zhan, H., Zhong, Z., Zhou, X., Qiao, S., and Bin, X.         and verified all code and text, and take full responsibility
+ Parallel loop transformer for efficient test-time computa-       for the integrity and content of this paper.
+ tion scaling. arXiv preprint arXiv:2510.24824, 2025.
+
+Xian, X. Shared global KV with layer-specific local history.
+  arXiv preprint arXiv:2609.28006, 2026.
+
+Xiao, G., Tian, Y., Chen, B., Han, S., and Lewis, M. Effi-
+  cient streaming language models with attention sinks. In
+  International Conference on Learning Representations
+  (ICLR), 2024.
+
+Zadouri, T., Strauss, H., and Dao, T.        Hardware-
+  efficient attention for fast decoding. arXiv preprint
+  arXiv:2505.21487, 2025.
+
+Zhang, Y., Feng, J., Qin, S., Kung, S.-Y., and Wang,
+  M. Recurrent looped transformer. arXiv preprint
+  arXiv:2610.07591, 2026.
+
+Zheng, L., Yin, L., Xie, Z., Sun, C., Huang, J., Yu, C. H.,
+  Cao, S., Kozyrakis, C., Stoica, I., Gonzalez, J. E., Barrett,
+  C., and Sheng, Y. SGLang: Efficient execution of struc-
+  tured language model programs. In Advances in Neural
+  Information Processing Systems (NeurIPS), volume 37,
+  pp. 62557–62583, 2024. doi: 10.52202/079017-2000.
+
+Zhong, Y., Liu, S., Chen, J., Hu, J., Zhu, Y., Liu, X., Jin,
+  X., and Zhang, H. DistServe: Disaggregating prefill and
+  decoding for goodput-optimized large language model
+  serving. In 18th USENIX Symposium on Operating Sys-
+  tems Design and Implementation (OSDI 24), pp. 193–210.
+  USENIX Association, 2024.
+
+Zhu, R.-J., Wang, Z., Hua, K., Zhang, T., Li, Z., Que,
+  H., Wei, B., Wen, Z., Yin, F., Xing, H., Li, L., Shi, J.,
+  Ma, K., Li, S., Kergan, T., Smith, A., Qu, X., Hui, M.,
+  Wu, B., Min, Q., Huang, H., Zhou, X., Ye, W., Liu, J.,
+  Yang, J., Shi, Y., Lin, C., Zhao, E., Cai, T., Zhang, G.,
+  Huang, W., Bengio, Y., and Eshraghian, J. Scaling latent
+  reasoning via looped language models. arXiv preprint
+  arXiv:2510.25741, 2025.
+
+
+AI U SAGE D ISCLOSURE
+In preparing this work, the authors used AI-based tools,
+including Claude Code, in an assistive capacity. Specifi-
+cally, AI coding assistants were employed to accelerate the
+                                       Looping Deeper Without Growing the KV Cache
+
+A    C ONCURRENT WORK                                             higher loss than this late producer at equal training tokens
+                                                                  but lower loss at equal training compute; the author does
+The works below appeared on arXiv in September and Oc-            not conclude that either placement is better in general.
+tober 2026, while this paper was being finished. Section 7
+contrasts the closest of them with Looped CED in brief; here
+                                                                  Compressing the caches of pretrained looped models.
+we describe each in more detail. We have not compared
+                                                                  HLA (Chen et al., 2026) adds a compact cache to pretrained
+against them experimentally. The fixed-point analyses of
+                                                                  Ouro models while keeping their weights frozen: exact KV
+Huang et al. (2026b) and BeNice! (Prairie et al., 2026b),
+                                                                  for a window of recent tokens, and one latent per older
+which we build on throughout, appeared in the same period.
+                                                                  token that every loop reads directly. The cache per token
+                                                                  shrinks by an order of magnitude. Like LLA (O’Neill &
+Looped encoder–decoders. AsymLoop (Liang et al.,                  Reid, 2026), HLA finds that reusing the last loop’s KV in
+2026) builds on the CED of DeepSeek-V4.1-Flash and loops          Ouro is unsafe for long generations, consistent with Ouro’s
+the decoder. A causal encoder runs once and projects a            states not reaching a fixed point (Huang et al., 2026b).
+global KV for each decoder layer, which stays fixed across
+rounds; each layer of a weight-tied decoder reads it together     Shared global KV with local history. Xian (2026) stud-
+with a full-length local KV recomputed from the decoder’s         ies a non-looped decoder in which a lower stack produces
+state in every round. From 60M to 1B parameters it im-            one global KV that every upper layer reads, through one
+proves on looping the whole stack, but it is not compared         softmax, together with its own sliding-window KV, the same
+with an encoder loop. AsymLoop does not discuss caching           split as in a CED decoder. It proves that prefill can rebuild
+for decoding, but its decoder has a full-length KV of its         the complete local caches exactly while each upper layer
+own, recomputed every round, so its cache grows with the          processes only a suffix of the prompt that shrinks with depth.
+number of rounds unless that KV is shared across rounds.          Our estimate of exact SWA replay in §6 already shrinks the
+Our decoder, like that of DeepSeek-V4.1-Flash, keeps only         replayed suffix pass by pass in this way; the proof also lets
+sliding-window KV of its own: in our CED, a loop recom-           queries and feed-forward layers run on a suffix shorter than
+putes global KV every round only if it sits in the encoder        the one used for keys and values, which would lower that
+and contains a global-KV source. RLT (Zhang et al., 2026)         estimate slightly.
+also pairs a parallel causal encoder, whose output is pro-
+jected into a global KV that the decoder layers read, with a
+decoder that keeps sliding-window KV, but it recurs across        B    A DDITIONAL S ERVING R ESULTS
+tokens rather than across depth: each token’s decoder input       This appendix collects serving measurements that Section 6
+merges the final decoder state of the previous token. It is       does not show. They come from the same two setups:
+evaluated on algorithmic tasks, and its decoder processes         one 4 × GB200 tray (TP4/EP4) and one 8 × H200 node
+prompt tokens one after another. Our loops repeat layers          (TP8/EP8), both running SGLang da64c5cbb with our
+within each token and keep prefill parallel across tokens.        plugin. Runs marked dummy weights use random weights
+                                                                  with standard deviation 0.02, which route tokens to experts
+Sharing KV across rounds. LPT (Monea et al., 2026)                almost uniformly. In an A/B test, dummy weights decoded
+pretrains looped models in which only the first round writes      15–36% slower than the real ones, while the ratios between
+a full-length cache; later rounds read it together with a short   models moved by 2–4%. All other runs use the original
+window of their own KV. From 150M to 1B parameters this           (real) DeepSeek-V4.1-Flash weights, unchanged. In Fig-
+sharing improves quality over a looped model that caches          ure 5, panel (a) uses dummy weights and panels (b) and (c)
+every round. We share the last round’s KV instead. Both           use the real weights. Every comparison is at equal rounds T ,
+policies cache the looped layers’ KV once instead of once         and the names are those of Section 6. Across layers, a model
+per round (LPT adds a short window per round), and both           either shares global KV as CED does or keeps per-layer
+compose with the reduction across layers that CED provides.       KV (every layer L2–39 caches its own global KV and runs
+In a CED, however, the choice does not change prefill: the        over every prompt token in prefill). Across rounds, it keeps
+decoder’s global KV is projected from the encoder output          last-round KV or per-round KV. The baseline keeps per-
+of the final round, so an encoder loop runs every round           layer and per-round KV; Looped CED keeps neither. The
+on prompt tokens whichever round’s KV the later rounds            decoder loop loops L21–38 of CED instead of the encoder.
+read. The LSTM-style looped transformer of Kirsch (2026)          Per-round KV is always emulated by shrinking the KV pool,
+shares one cache across its whole recurrent core: every core      so a model and its per-round variant run identical compute.
+block reads the KV that the last core block writes in the
+final round, and a consistency loss late in training narrows      The gain holds at interactive speeds. The 3.1×–3.6× of
+the gap between parallel training and recursive decoding. In      Section 6 compares peak throughput, which Looped CED
+an ablation, a cache producer placed before the loop gives        reaches at c = 512. Figures 5(a, b) and 7(a) plot throughput
+                                                                           Looping Deeper Without Growing the KV Cache
+
+                                            90M, 3.4B tokens                   150M, 6.0B tokens                                         340M, 13.6B tokens                                                 150M, 29.6B tokens
+                                    0.003
+                                                                                          fixed-round CED: +0.045
+                                                                                                  (off scale)
+                                    0.002
+
+
+BPB, last-round −
+                                    0.001
+
+                                    0.000
+
+  per-round KV                 −0.001
+
+                               −0.002
+
+                               −0.003
+                                              0    127   383    895 1919         0                         127    383     895 1919         0     127      383                      895 1919                   0    127      383    895 1919
+                                               prompt length (tokens)             prompt length (tokens)                                    prompt length (tokens)                                             prompt length (tokens)
+                                                                Dense, loop                            CED, encoder loop                 CED, decoder loop                                           YOCO-U style, loop
+
+Figure 6. Last-round KV when serving a prompt. The prompt is prefilled in one parallel pass, and the next 128 tokens are decoded one
+at a time; the plot shows their BPB with last-round KV minus with per-round KV, pooled over PG19 test, FinePDFs and GovReport, with
+95% paired bootstrap intervals. Each panel compares the looped models of one size and token budget (dense loop: L2–5; L4–7 in the last
+panel). The fixed-round CED encoder loop (150M) is off the scale.
+
+                                    (a) GB200, ShareGPT                                                          (b) Agent trace: prefix-cache hit                                                   (c) Agent trace: TTFT ≤ 10 s
+                                                                                                           45                                                                                  100
+                                             T=4
+
+
+
+
+                                                                                                                                                                Requests with TTFT ≤ 10 s, %
+                              500
+
+
+
+
+   Output tok/s per GPU (↑)
+                                                                                                           40                                                                                  80
+
+
+
+
+                                                                                     Prefix-cache hit, %
+                              400
+                                       T=8                                                                 35                                                                                  60
+                              300
+
+                                                                                                           30                                                                                  40
+                              200
+
+                              100                                                                          25                                                                                  20
+
+                                0                                                                          20                                                                                   0
+                                       1                 10              100                                      64          128        256        512                                                64         128        256        512
+                                              p90 tok/s per user (→)                                                    Concurrent agent sessions                                                           Concurrent agent sessions
+                                                    CED, last-round KV (ours)                                          CED decoder loop, last-round KV                     CED, no loop                           T=4 (a)
+                                                    Per-layer KV, per-round KV (baseline)                              CED, per-round KV                                                                          T=8 (a)
+
+Figure 7. Further serving measurements. (a) As Figure 5(a), for ShareGPT on one GB200 tray (dummy weights): output tokens/s per
+GPU against the p90 per-user decode speed (1000/p90 TPOT), one point per concurrency, preemption-free points only. (b, c) Mooncake
+tool-agent trace, closed loop, T = 8, real weights (the runs of Figure 4c): (b) prefix-cache hit rate over the second half of each run;
+(c) share of requests with TTFT ≤ 10 s.
+
+
+against the p90 per-user speed instead. Reading the curves                                                                          ShareGPT (c = 1–256); its single-request TTFT is 1.95 s in-
+by linear interpolation between neighbouring points, at 30                                                                          stead of 3.23 s (T = 4) and 3.56 s instead of 5.61 s (T = 8).
+and 50 tokens/s per user Looped CED serves 1.39×–1.67×                                                                              On 8K/1K the H200 baseline preempts at c = 112 (T = 4)
+the throughput of the baseline on 8K/1K and 1.42×–1.61×                                                                             and fills 96% of its pool at c = 64 (T = 8), while Looped
+on ShareGPT. No KV pool is full at these speeds, so this                                                                            CED runs c = 256 at 16% KV use. On H200 ShareGPT the
+part of the gain comes from cross-layer sharing, not from                                                                           baseline’s pool never exceeds 28%, so the 1.72×–1.73×
+capacity: the baseline runs every layer on every prompt                                                                             there at c = 256 comes from cross-layer sharing alone.
+token (166 instead of 147 layer passes at T = 8) and keeps
+a KV cache and an indexer in all 38 layers. A single request                                                                        Both kinds of sharing contribute, and they multiply. Ta-
+shows the same: its time to first token (TTFT) on 8K/1K is                                                                          ble 5 measures all four combinations of cross-layer sharing
+0.98 s instead of 1.47 s at T = 4 and 1.68 s instead of 2.65 s                                                                      (CED or per-layer KV) and cross-round sharing (last-round
+at T = 8, and its time per output token is 10% lower. On                                                                            or per-round KV). With last-round KV in both, cross-layer
+H200 with real weights the gap is larger. At equal concur-                                                                          sharing alone gives 2.0×–2.4× the peak 8K/1K through-
+rency, Looped CED serves 1.48×–1.64× the throughput of                                                                              put and 6.7× the 128K decode throughput, because CED
+the baseline on 8K/1K (c = 1–64) and 1.47×–1.73× on                                                                                 fits 38 requests of 128K tokens where per-layer KV fits
+                                         Looping Deeper Without Growing the KV Cache
+
+
+Table 5. Cross-layer and cross-round sharing, measured separately (4 × GB200, dummy weights). Left: peak preemption-free output
+tokens/s per GPU on 8K/1K, with the largest preemption-free concurrency in parentheses. Right: decode tokens/s per GPU at the largest
+batch of 128K-token requests that fits the KV pool, with that batch in parentheses. Without a loop, CED reaches 887.8 and 780.3 and the
+per-layer-KV model 371.7 and 116.7. The ratios compare rows at equal T .
+                                                                       8K in / 1K out, peak        128K decode at the KV limit
+     KV across layers             KV across rounds                    T =4            T =8           T =4            T =8
+     CED (Looped CED, ours)       last round                       391.8 (c 512)   185.1 (c 512)   347.4 (38)      199.2 (38)
+     CED                          per round                        308.4 (c 128)    142.5 (c 64)   186.1 (13)       69.4 (7)
+     per layer                    last round                       161.6 (c 32)     92.4 (c 32)     51.7 (3)        29.6 (3)
+     per layer (baseline)         per round                         127.3 (c 16)     50.9 (c 8)     21.1 (1)     does not fit (0)
+     Cross-layer sharing, both last-round KV (CED ÷ per layer)        2.43×           2.00×          6.72×          6.73×
+     Cross-layer sharing, both per-round KV                           2.42×           2.80×          8.82×             —
+     Cross-round sharing in CED (last round ÷ per round)              1.27×           1.30×          1.87×          2.87×
+     Cross-round sharing with per-layer KV                            1.27×           1.82×          2.45×             —
+     Both (Looped CED ÷ baseline)                                     3.08×           3.64×          16.5×       199.2 vs. none
+
+
+3. Cross-round sharing alone gives 1.27×–1.30× in CED                tokens, 8 concurrent requests). Looped CED costs 3.7×–
+and 1.27×–1.82× with per-layer KV on 8K/1K, and 1.87×–               4.7× the GPU time per request of an unlooped CED. That is
+2.87× in CED at 128K. The 8K/1K factors multiply to the              0.64×–0.93× the cost of per-layer KV with last-round KV,
+headline exactly (1.27 × 2.43 = 3.08, 1.82 × 2.00 = 3.64).           and 0.36×–0.93× the cost of the baseline. The largest sav-
+Cross-round sharing thus also helps a model with per-layer           ing is on long documents, where the baseline’s pool holds
+KV: the benefit of stochastic-depth training is not specific         one 101K-token request at a time. The cost model, evaluated
+to CED. At equal batch, a model and its per-round variant            for the same runs, matches the two CED loops (measured
+decode within 3% of each other (one point differs by 6%), as         over predicted 0.78–1.04). It underpredicts per-layer KV
+the emulation intends, so these gains come from the larger           with last-round KV by 9–44% on the three workloads where
+batch that fits. For the same reason, cross-round sharing            that model’s KV pool fills (95–100%), an effect that a model
+changes nothing in CED at 30 or 50 tokens/s per user (factor         of FLOPs and bytes does not capture. The encoder loop
+1.00), where its pool is at most a third full. It pays off once      costs the same as the decoder loop on reasoning (1.00×)
+the pool fills: at long context, on agent traces and under           and 1.37×–1.64× as much on the three prompt-heavy work-
+heavy load.                                                          loads, where its rounds run over every prompt token. These
+                                                                     runs decode 8–64 requests at a time on one tray. With larger
+Prefill: skipping the decoder survives looping. A CED                decode batches, as in expert-parallel serving across many
+prompt runs the encoder and a 128-token decoder tail, and            GPUs, each output token costs less and prompt tokens take
+an encoder loop keeps that property (Table 6). Even without          a larger share of a request, so the premium grows; running
+a loop, running the decoder over the whole prompt costs              prompts at fewer rounds (Tp < Td , Appendix G) lowers it.
+1.32× at 512 tokens and 1.75× at 64K tokens on H200,
+and 1.30× at 8K tokens on GB200. With eight rounds, the              Cross-round sharing leaves prefix caching as it is without
+model with per-layer KV takes 1.40×–1.65× (GB200) and                a loop. Figure 7(b, c) replays the Mooncake tool-agent
+1.44×–2.43× (H200) as long as the CED encoder loop to                trace in closed loop with 64–512 concurrent sessions, real
+prefill the same prompt. Behind a cached 60K–124K-token              weights and T = 8 (the runs of Figure 4c); each point
+prefix, Looped CED at T = 4 prefills 1.60×–1.83× as                  replays 600–1,536 complete requests from the trace. With
+many new tokens per second as the baseline at the same               last-round KV, both the encoder and the decoder loop hit the
+chunk size, and 1.56× at T = 8 (64K context, 4K chunk).              prefix cache within 0.8 points as often as the unlooped CED
+The encoder loop’s own prefill grows more slowly than its            at every concurrency, so looping does not change which
+round count (Table 13).                                              session histories stay resident. With per-round KV, the
+                                                                     1.5M-token pool is full from c = 128, and the hit rate is 4.3,
+Cost per request on four workloads. Figure 5(c) runs                 6.4, 8.1 and 11.6 points lower than with last-round KV at
+four closed-loop workloads on one GB200 tray with real               c = 64, 128, 256 and 512. The share of requests with TTFT
+weights at T = 8, one run each: synthetic reasoning (2K-             ≤ 10 s then falls to 4.8% at c = 256 (58.3% with last-round
+token prompts, 4K output tokens, 32 concurrent requests),            KV) and 1.4% at c = 512 (46.0%). A synthetic multi-turn
+the Mooncake conversation and tool-agent traces (Qin et al.,         agent workload on H200 (80 sessions of 4 turns, 32K–40K-
+2024) (64 concurrent requests, starting at minute 10), and           token contexts, 0.2 requests/s) shows the same direction:
+synthetic long documents (100K-token prompts, 1K output              per-round KV lowers the hit rate of the encoder loop from
+                                          Looping Deeper Without Growing the KV Cache
+
+
+Table 6. Prefill cost of running every layer over the prompt. Top: ratio of per-request prefill time for uncached prompts (batch 1, real
+weights); both models keep last-round KV. Full replay runs the CED decoder over every prompt token instead of the last 128. Bottom:
+ratio of new prompt tokens prefilled per second behind one cached prefix (4 × GB200, dummy weights, 4K new tokens per request).
+Values above 1 mean the CED variant is faster.
+                                                                                            Prompt length (tokens)
+                   Ratio                                               512             2K             4K           16K           64K
+         H200      CED, no loop: full replay ÷ 128-token tail          1.32           1.45            1.50         1.60          1.75
+         H200      Per-layer KV ÷ CED, encoder loop T = 8              1.87           1.45            1.44         1.69          2.43
+         GB200     Per-layer KV ÷ CED, encoder loop T = 8              1.65           1.48            1.41         1.40          1.48
+                                                                                   Context length / prefill chunk (tokens)
+                                                                  64K / 4K          64K / 8K     64K / 16K    128K / 4K        128K / 8K
+         GB200     Looped CED ÷ baseline, T = 4                        1.60           1.64            1.70         1.65          1.83
+
+
+Table 7. Requests that fit the KV pool at long context. 4 × GB200: one tray with the flags of Figure 4, dummy weights; requests of
+L + 256 tokens; the last column is decode tokens/s per GPU at the largest 128K batch that fits. The CED limit of 604 at 8K is computed
+from the pool (the sweep stopped at 256). 8 × H200: one node, real weights, requests that fit at full length. The H200 per-round pool also
+charges each round’s sliding-window rings; the GB200 one does not.
+                                                                                   4 × GB200                       8 × H200
+              Model                         KV across rounds     8K       128K        tok/s/GPU at 128K      120K     524K      1M
+              CED, no loop                  —                    604          38              780.3          195          44     23
+              CED encoder loop, T = 4       last round           604          38              347.4           —           —      —
+              CED encoder loop, T = 8       last round           604          38              199.2          195          44     23
+              CED decoder loop, T = 8       last round            —           —                 —            195          44     23
+              CED encoder loop, T = 4       per round            215          13              186.1           —           —      —
+              CED encoder loop, T = 8       per round            116           7               69.4           23           5      2
+              Per-layer KV, no loop         —                     49          3               116.7           16          3      1
+              Per-layer KV, T = 4           last round            49          3               51.7            —           —      —
+              Per-layer KV, T = 8           last round            49          3               29.6            16          3      1
+              Per-layer KV, T = 4           per round             25          1               21.1            —           —      —
+              Per-layer KV, T = 8           per round             15          0                —              —           —      —
+
+
+72.3% to 63.8% and its completed rate from 0.199 to 0.171                Long and very long contexts. With last-round KV, a
+requests/s. Cross-layer sharing matters even more on this                looped CED fits as many requests as the unlooped CED
+workload. In the same runs, per-layer KV with last-round                 at every T (Table 7): 38 requests of 128K tokens on one
+KV holds 2.0M tokens against CED’s 23.4M, so the session                 GB200 tray, and 44 of 524K tokens and 23 of 1M tokens on
+histories (about 3.2M tokens) do not stay resident: its hit              one H200 node, where the unlooped model with per-layer
+rate is 3.4% and it completes 0.039 requests/s, 5.1× fewer               KV fits 3 and 1. At 524K tokens on H200, last-round KV
+than Looped CED.                                                         decodes 195 tokens/s per node at a batch of 32. Per-round
+                                                                         KV fits only 5 such requests and peaks at 55.7 tokens/s at
+                                                                         a batch of 4, 3.5× less. For every model, the long-context
+                                                                         decode measurements use KV that is allocated without being
+                                                                         computed, so that they measure decode alone; on H200,
+Encoder and decoder loops decode at the same cost. De-                   decoding over such KV was within 3% of decoding after a
+code runs every layer under either loop placement. In a                  real prefill.
+pure-decode sweep with real weights on GB200 that fills
+the KV pool (8K, 16K and 32K-token contexts, 256 output
+tokens per request), the encoder loop and the decoder loop               C         E VALUATION PROTOCOL
+at T = 8 reach 1,451 / 1,118 / 818 and 1,460 / 1,112 /                   Validation BPB. We tokenize the FineWeb-Edu valida-
+828 output tokens/s per GPU (the 8K values are capped at                 tion split into one token stream and cut it into consecutive
+768 requests). With last-round KV neither loop adds global               samples of 2048 tokens, the training context; a sample may
+KV, so both hold the same pool, and both take 33.1 ms per                span document boundaries. Every model is scored on all
+decode step at 8K context and batch 32.
+                                      Looping Deeper Without Growing the KV Cache
+
+2829 samples, about 5.8M tokens. BPB is the total negative                      (a) change of the core state                       (b) BPB by round
+                                                                          103                                               0.15
+log-likelihood of the predicted tokens in bits, divided by
+their total number of UTF-8 bytes, so it does not depend                  102
+
+
+
+
+                                                                                                            BPB(r)−BPB(8)
+on the tokenizer. Looped models run 8 rounds. During                      101
+                                                                                                                            0.10
+training we evaluated only the first 512 samples (128 for
+the 29.6B-token runs; BPBtrain in Table 2); on the first 512    ρr (%)    100
+                                                                                                                            0.05
+samples, every model’s BPB is within 0.001 of its value on               10−1
+all samples, and no ranking of models changes.
+                                                                         10−2
+                                                                                                                            0.00
+Last-round KV. Last-round KV cannot be scored in one                            1   8     16      24   32                          1    8     16      24   32
+parallel pass, because a token’s last-round KV exists only                              round r                                             round r
+after that token has run all its rounds. We therefore decode
+                                                                                                  random rounds                        fixed rounds
+every sample token by token with teacher forcing, in fp32,
+as Prairie et al. (2026b) do for shared-KV perplexity. With     Figure 8. Fixed-point analysis. The 150M CED encoder loop
+per-round KV, the parallel pass gives the same result as        (6.0B tokens), trained with a random or a fixed number of rounds
+token-by-token decoding, which we check in our tests. The       and run for up to 32 rounds on FineWeb-Edu validation data in
+deployment protocol of §5.4 instead prefills a prompt in one    fp32. (a) Median relative change of the core state between rounds,
+parallel pass and decodes only the answer. With last-round      ρr = ∥hr − hr−1 ∥/∥hr−1 ∥, over tokens, with the interquartile
+KV the prompt keeps only its tokens’ final-round KV, which      band. (b) BPB after r rounds minus BPB after the trained mean of
+                                                                8 rounds (dashed line).
+every round of the answer reads; Figure 6 shows that this
+loses nothing at any prompt length. Table 3 decodes the
+first 512 validation samples. For the CED encoder loop
+we also decode all 2829 samples of the validation split and     fixed-round CED shows the same cycle. Every fixed-round
+bootstrap the paired difference over samples: last-round        model we have backpropagates through only the last 4 of its
+minus per-round KV is −0.00018 [−0.00021, −0.00015] at          8 rounds, which likely causes the period-4 cycle; we do not
+90M, −0.00015 [−0.00018, −0.00012] at 150M, 0.00000             claim it for fixed-depth training in general. These models
+[−0.00003, +0.00004] at 340M, and −0.00018 [−0.00021,           thus learn an orbit that reaches a good state at the trained
+−0.00014] after 29.6B tokens.                                   depth, not a fixed point, and the last round’s KV is then a
+                                                                poor stand-in for earlier rounds’.
+Downstream intervals. CORE scores are mean centered
+accuracy over the suite’s tasks. Their 95% intervals come       E         H YPERPARAMETERS
+from 1,000 bootstrap resamples of items, stratified by task;
+differences between two models are paired over items where      Every 12-layer run uses the hyperparameters of Table 8; the
+both have per-item results, and use unpaired resamples oth-     three sizes differ only in width, heads, steps and training
+erwise.                                                         tokens.
+
+D    F IXED - POINT ANALYSIS                                    F         T EST- TIME ROUNDS
+We run each loop for up to 32 rounds and track ρr , the         Table 9 evaluates the 150M looped models with T = 1 to
+relative change of the core state between rounds, as Prairie    16 rounds. Running 12 or 16 rounds instead of the trained
+et al. (2026b) do. With random rounds, ρr shrinks by a          mean of 8 lowers BPB by at most 0.0004 and never raises it,
+factor of about 0.61 per round, from 13% at round 4 to 1.7%     so these models can run more rounds than they were trained
+at the 8 rounds we deploy and 0.014% at round 32: the core      with (Appendix D).
+contracts to a fixed point. Between rounds 7 and 8, layer 2’s
+global KV changes by only 3%, which is why every round          G          F EWER ROUNDS FOR PROMPT TOKENS
+can read the last round’s. From round 8 to 32, BPB stays
+within 0.0003 of its 8-round value, so running more rounds      The encoder loop’s prefill cost scales with the number of
+than trained is safe. The same holds after 29.6B tokens         rounds that prompt tokens run. The unified evaluation splits
+(ρ8 = 1.8%), for the decoder loop (0.62%) and for the 45M       each validation sequence after its first half. It runs the first
+CED (2.7%). With a fixed number of rounds, ρr never falls       half with Tp rounds and caches its final-round KV, then
+below 30% after round 8, and layer 2’s KV changes by            scores the second half with Td rounds. Table 10 shows
+31% per round. The state does not converge but cycles with      BPB on the second half only, so it is not comparable to the
+period 4: BPB matches its 8-round value whenever r is a         other tables. A prefill at Tp rounds runs the same layers
+multiple of 4 and is 0.06–0.08 higher otherwise. The 45M        as a T = Tp model. On 4 × GB200, the measured prefill
+                                                   Looping Deeper Without Growing the KV Cache
+
+                   long documents (pooled)              PG19 test                FinePDFs (long)              GovReport test           FineWeb-Edu (val)
+                        SWA window
+                        (128 tokens)
+               0.010
+
+BPB − dense    0.000
+
+  no loop
+              −0.010
+
+
+
+
+               0.010
+
+BPB − dense    0.000
+
+ loop L2–5
+              −0.010
+
+
+                       128     512         2048   128       512       2048   128         512        2048    128      512        2048   128       512         2048
+                        context (tokens)           context (tokens)              context (tokens)            context (tokens)             context (tokens)
+
+                                                             Dense (reference)           CED           YOCO-U style
+
+Figure 9. Gap to dense on each corpus. BPB minus the dense model with the same loop setting, by tokens of context, for each corpus
+(150M models, 6.0B tokens). Markers are measurements; lines are least-squares fits in log2 of the context beyond the SWA window (red
+dashed line). Top: no loop. Bottom: loop over layers 2–5. FineWeb-Edu counts each token’s context within its own document and is not
+averaged over offsets.
+
+
+
+Table 8. Hyperparameters. Shared by every 12-layer run, read                         Table 9. Test-time rounds. BPB when evaluating with T rounds;
+from the run configurations.                                                         the models were trained with 8 rounds on average. Parallel forward
+  Layers                     12                                                      pass with per-round KV on the first 512 validation samples, as in
+  Model size (non-embedding) 90M / 150M / 340M                                       Table 3.
+  Hidden size d              768 / 1024 / 1536                                       Model                        T =1     2      4          8     12        16
+  Heads (query = KV)         6 / 8 / 12, dimension 128                               CED, encoder loop     0.9695 0.8893 0.8537 0.8465 0.8462 0.8462
+  FFN                        4d, ReLU2                                               CED, enc. loop, 29.6B 0.9552 0.8622 0.8206 0.8124 0.8122 0.8122
+  Value embeddings           layers 1, 3, 5, 7, 9, 11                                CED, decoder loop     0.9156 0.8795 0.8668 0.8648 0.8648 0.8648
+  SWA window                 128                                                     Dense, loop L2–5      0.9647 0.8877 0.8527 0.8457 0.8455 0.8455
+  RoPE θ                     50,000                                                  Dense, loop L4–7      0.9508 0.8874 0.8574 0.8511 0.8507 0.8507
+  Vocabulary                 151,936 (Qwen3)
+  Sequence length            2048
+  Batch                      256 sequences
+  Optimizer                  Muon (matrices), AdamW                                  Table 10. Fewer rounds for prompt tokens. CED encoder loop
+                             (others)                                                after 29.6B tokens: BPB on the second half of each sequence, with
+  Learning rate              0.0025, warmup 5%, linear                               the first half (the prompt) run at Tp rounds and the second half at
+                             decay over the last 20%                                 Td rounds.
+  Weight decay               0.1 (AdamW), 0.3 (Muon)                                             Tp      Td =2       4         8        16
+  Steps                      6,480 / 11,444 / 25,916
+  Tokens                     3.4B / 6.0B / 13.6B; 29.6B for                                     1          0.8633    0.8251      0.8179      0.8178
+                             150M                                                               2          0.8546    0.8150      0.8077      0.8075
+  Rounds                     max(1, Poisson(8)) per                                             4          0.8517    0.8121      0.8047      0.8046
+                             sequence; 8 at evaluation                                          8          0.8517    0.8118      0.8044      0.8042
+  Backpropagated rounds      last 4                                                             16         0.8517    0.8118      0.8044      0.8042
+  Loop-state initialization  like (truncated
+                                   √          normal); decay
+                             gate 0.2
+                                                                                     H       L ONG - CONTEXT EVALUATION
+                                                                                     Long documents. PG19 test and FinePDFs contribute
+of T = 4 and T = 2 models is 2.72× and 1.54× that of                                 512 samples and GovReport 396, each 2048 contiguous
+unlooped CED, against 5.12× at T = 8 (Table 13).                                     tokens of one document starting at least 1,024 tokens in;
+                                                                  Looping Deeper Without Growing the KV Cache
+
+                            90M, 3.4B tokens                      150M, 6.0B tokens                     340M, 13.6B tokens                     150M, 29.6B tokens
+                                                           0.55                                  0.40
+                     0.60                                                                                                               0.40
+
+
+
+
+BPB, repeated half
+                                                           0.50                                  0.38
+                     0.55
+                                                                                                                                        0.38
+                     0.50                                  0.45
+                                                                                                 0.36
+                                                                                                                                        0.36
+                     0.45                                  0.40
+                                                                                                 0.34
+                     0.40                                                                                                               0.34
+                                                           0.35
+                        1088        1536            2048      1088        1536            2048       1088        1536            2048      1088        1536            2048
+                               position in sample                    position in sample                     position in sample                    position in sample
+
+                                    Dense           CED, encoder loop            CED, decoder loop            YOCO-U style, loop               loop       no loop
+
+Figure 10. In-context recall. BPB on the second half of samples whose tokens 1,024–2,047 repeat tokens 0–1,023 verbatim (PG19 test
+and arXiv, 1024 samples), per 64-token bin; the first copied bin is left out. Each panel compares the models of one size and token budget.
+Solid: looped (L2–5; decoder loop L7–10; dense L4–7 in the last panel); dashed: unlooped.
+
+
+                                                                                                 BPB by context length. Table 12 gives the BPB be-
+Table 11. How fast BPB gaps grow with context. The least-
+                                                                                                 hind Figure 3 for every model, pooled over the three long-
+squares slope of BPB(a)−BPB(b) over the four context buckets be-
+yond the SWA window (128–255, . . . , 1024–2047 tokens) against                                  document corpora, by the number of tokens of context. Fig-
+log2 of the context, in 10−3 BPB per doubling. Positive means                                    ure 9 repeats Figure 3b–c for each corpus, and Table 11
+that a falls further behind b as the context grows. Long docs pools                              gives how fast each gap grows with context.
+PG19 test, FinePDFs and GovReport, with a 95% paired bootstrap
+interval; FW is the FineWeb-Edu validation set. Hidden size 1024,                                In-context recall. To test recall directly, we take the first
+6.0B tokens.                                                                                     1,024 tokens of each PG19 test sample and of 512 arXiv
+    a−b                  Long docs      PG19 PDFs Gov. FW                                        documents from the Proof-Pile-2 test split (Azerbayev et al.,
+                     Gap to dense, loop L2–5                                                     2024), and repeat them verbatim at positions 1,024–2,047.
+                     CED enc. loop +0.1 [−0.2, +0.3] −0.1 −0.8 +1.0 +0.5                         Each copied token lies 1,024 tokens after its source, far
+                     YOCO-U loop +3.7 [+3.4, +4.0] +3.4 +4.2 +3.6 +2.2
+                                                                                                 beyond the SWA window, so only global KV can retrieve it.
+                     Gap to dense, no loop
+                     CED             −0.1 [−0.3, +0.2] −0.6 −0.7 +1.1 +0.4                       Figure 10 shows BPB on the repeated half. Unlooped CED
+                     YOCO-U          +2.4 [+2.1, +2.6] +2.6 +2.5 +1.9 +1.2                       recalls worse than unlooped dense (+0.106 and +0.014);
+                     Loop gain: no loop − loop                                                   the encoder loop removes this deficit (−0.160 and −0.084
+                     Dense L2–5      +1.3 [+1.0, +1.6] +1.0 +1.7 +1.2 +1.0                       against unlooped CED), whereas the decoder loop barely
+                     CED encoder +1.2 [+0.9, +1.5] +0.4 +1.7 +1.3 +0.9                           changes recall (−0.014 and +0.005). The YOCO-U style
+                     CED decoder −0.6 [−0.9, −0.3] −0.4 −1.4 +0.0 −0.2                           loop, whose only global KV comes from layer 6, recalls
+                     YOCO-U         −0.1 [−0.4, +0.2] +0.2 +0.0 −0.5 −0.0                        worst of the looped models (+0.105 and +0.108 against the
+                                                                                                 dense loop). The differences shrink with scale: at 340M,
+                                                                                                 all five models lie between 0.357 and 0.388 BPB. The CED
+every model scores the same samples. To keep the difficulty                                      encoder loop recalls better than the dense loop at 90M
+of particular passages out of the position-wise curves, every                                    and 150M (−0.017 and −0.026 BPB), trails it by +0.006
+sample is also scored after moving it 256, 512, 768 and                                          [+0.005, +0.007] at 340M, and recalls better than the L4–7
+1,024 tokens earlier in its document and by one random                                           dense loop of Table 2 after 29.6B tokens (−0.012). Across
+offset of up to 1,024 tokens, and each context bin aver-                                         the three sizes and both token budgets, it thus recalls within
+ages the six copies, so the text at a given position comes                                       0.03 BPB of the dense loop while caching one-sixth of its
+from six places in the document. One forward pass scores                                         global KV.
+each sample, with 8 rounds and per-round KV for looped
+models. “Long docs” pools the three corpora. Differences                                         I      P RODUCTION S ERVING S ETUP AND
+between models carry 95% intervals from a paired boot-                                                  D ETAILED R ESULTS
+strap over samples (1000 resamples, stratified by corpus).
+For FineWeb-Edu we take each token’s position in its own                                         DeepSeek-V4.1-Flash architecture and SGLang plu-
+document as its context.                                                                         gin. DeepSeek-V4.1-Flash (DeepSeek-AI, 2026) is a 40-
+                                                   Looping Deeper Without Growing the KV Cache
+
+
+Table 12. Long-document BPB by context bucket. PG19 test, FinePDFs and GovReport (512, 512 and 396 samples of 2048 tokens,
+each averaged over six offsets in its document); 150M models. One forward pass per sample with per-round KV and 8 rounds for looped
+models. Rows above the line trained on 6.0B tokens.
+                    Model                           1–127 128–255 256–511 512–1023 1024–2047 mean
+                        Dense, no loop                          1.2757      1.1054        1.0695        1.0420           1.0263        1.0562
+                        Dense, loop L2–5                        1.2433      1.0666        1.0287        1.0005           0.9834        1.0148
+                        Dense, loop L4–7                        1.2474      1.0741        1.0367        1.0090           0.9925        1.0232
+                        CED, no loop                            1.2718      1.0995        1.0631        1.0360           1.0200        1.0501
+                        CED, encoder loop                       1.2441      1.0671        1.0293        1.0012           0.9841        1.0155
+                        CED, decoder loop                       1.2639      1.0906        1.0547        1.0282           1.0130        1.0426
+                        CED, enc. loop, fixed rounds            1.2507      1.0711        1.0334        1.0054           0.9885        1.0199
+                        YOCO-U style, no loop                   1.2644      1.0960        1.0627        1.0381           1.0237        1.0518
+                        YOCO-U style, loop L2–5                 1.2391      1.0668        1.0334        1.0089           0.9948        1.0229
+                        29.6B training tokens
+                        CED, no loop                            1.2319      1.0579        1.0219        0.9955           0.9797        1.0096
+                        CED, encoder loop                       1.2140      1.0248        0.9848        0.9563           0.9398        0.9721
+                        CED, decoder loop                       1.2256      1.0476        1.0102        0.9825           0.9662        0.9971
+                        Dense, loop L4–7                        1.2229      1.0364        0.9954        0.9655           0.9480        0.9810
+
+
+Table 13. Unit prefill and decode cost multipliers relative to unlooped CED (T = 1) across 4 × GB200 (TP4) and 8 × H200 (TP8).
+The analytic columns are a roofline model of FLOPs and bytes at GB200 peak rates, with expert parallelism over 4 GPUs and all of L20
+run on every prompt token, as in SGLang. Prefill a is the per-token slope of tpre (L) = b + aL + cL2 , fitted over uncached prompts of
+512–65,536 tokens at batch 1; for CED T = 1 it is 18.8 µs per prompt token per GB200 tray and 60.8 µs per H200 node. Decode is the
+per-step time averaged over 8K and 32K contexts at batches 16–256; for CED T = 1 the step at 8K context and batch 32 takes 8.6 ms.
+GB200 120K uses distinct 120K-token contexts (per-layer KV, T = 8: batches 1 and 8 only). Unit costs do not depend on the round
+policy, so each row holds for last-round and per-round KV alike.
+                                          Analytic Roofline Model                       Measured 4 × GB200 (TP4)                     Measured 8 × H200 (TP8)
+Model Variant                       Prefill a Decode 8–32K KV Pool Prefill a Decode 8–32K Decode 120K                                            Prefill a
+CED, no loop (reference) 1.00×                       1.00×            1.00× 1.00×                 1.00×               1.00×                       1.00×
+Stock SGLang (no plugin) 1.00×                       1.00×            1.00× 1.00×                 1.02×                 —                         0.98×
+Looped CED, T = 2        1.87×                       1.45×            1.00× 1.54×                 1.39×                 —                         1.61×
+Looped CED, T = 4        3.60×                       2.34×            1.00× 2.72×                 2.13×                 —                         2.87×
+Looped CED, T = 8        7.06×                       4.12×            1.00× 5.12×                 3.95×               3.83×                       5.42×
+CED decoder loop, T = 8 1.00×‡                       4.13×            1.00× 2.76×‡                3.99×               3.89×                       1.80×‡
+Per-layer KV, no loop                1.91×           1.12×           0.086×   —                     —                   —                         1.73×
+Per-layer KV, T = 8                  8.21×           4.23×           0.086× 6.97×                 4.24×               4.56×                       6.88×
+‡
+ Analytically, the decoder loop runs its extra rounds only on the 128-token tail (a × 1.00, b × 7.64). Measured, its prefill slope is 2.76× (GB200) and 1.80× (H200),
+and on GB200 its per-request prefill time is 2.6–2.9× that of CED T = 1 at every prompt length from 512 tokens (a single chunk) to 64K. The architecture does not
+require this extra cost; it comes from our implementation of the decoder-loop prefill.
+
+
+
+Table 14. Pure decode throughput saturation (last-round vs. per-round KV) for the CED encoder loop on 4 × GB200 (real weights;
+each request has its own context, whose KV is allocated without being computed, and generates 256 tokens). Each cell is the ratio of the
+two policies’ highest decode throughput; in parentheses, the batch at which each was measured. Last-round KV at 8K is capped at 768
+requests (pool 80% full), so the 8K ratios are lower bounds.
+                           Per-round        Pool (last-round
+        Rounds (T )                                                           ISL = 8K                       ISL = 16K                     ISL = 32K
+                           KV factor          / per-round)
+        T =2                  1.60×          8.11M / 5.07M           ≥ 1.12× (768 vs. 570)             1.17× (487 vs. 288)           1.34× (245 vs. 144)
+        T =4                  2.80×          8.11M / 2.90M           ≥ 1.42× (768 vs. 342)             1.58× (487 vs. 174)           1.80× (245 vs. 87)
+        T =8                  5.20×          8.11M / 1.56M           ≥ 2.05× (768 vs. 184)             2.35× (487 vs. 93)            2.83× (245 vs. 47)
+
+
+layer Causal Encoder–Decoder MoE model (hidden dimen-                                  expert weights) partitioned into a 21-layer encoder (L0–
+sion 5,120, 384 routed experts per MoE layer with top-                                 20) and a 19-layer decoder (L21–39). Every layer main-
+6 routing, FP8 attention/dense projections, and MXFP4                                  tains a 128-token sliding-window attention (SWA) ring
+                                       Looping Deeper Without Growing the KV Cache
+
+buffer (768 reserved slots per active request in SGLang,         the dotted line carries each baseline’s last preemption-free
+totaling 17.94 MB/request). Long-range context is served         throughput to c = 512. (a) 8K/1K requests are random
+by only four global KV-source layers (L2 , L8 , L14 , L20 )      token ids with ignore eos and max(20, 5c) prompts per
+with compression ratios (2, 2, 2, 1): the three sources in-      point (one or two repeats). The baseline (per-layer and
+side the looped range L2–19 store 3 × 1/2 = 1.5 com-             per-round KV) fills its pool at c = 16 (T = 4) and c = 8
+pressed entries per token, and L20 , whose KV the whole          (T = 8), CED with per-round KV at c = 128 and c = 64;
+decoder reads, stores one (2.5 compressed entries/token          last-round KV stays preemption-free up to c = 512. At
+total). In SGLang (da64c5cbb), each compressed en-               c = 512, last-round KV gives 1.27× (T = 4) and 1.30×
+try stores 584 B of MLA latent KV (fp8 e4m3 nope +               (T = 8) the peak throughput of per-round KV, and 3.1×
+BF16 RoPE + scale) plus 68 B of FP4 lightning-indexer            and 3.6× that of the baseline. (b) The 128K groups are
+keys (652 B/entry), giving 2.5 × 652 = 1,630 B/token for         pure decode: each request has its own 131K-token context
+CED vs. 29.0 × 652 = 18,908 B/token for the per-layer-           and generates 256 tokens, at the largest batch the KV pool
+KV baseline, in which all 38 layers L2–39 own distinct           holds (38 requests with last-round KV; 13 and 7 with per-
+global KV caches (11.60× larger; the analytical FP4-latent       round KV at T = 4 and 8; 1 for the baseline at T = 4
+cost model uses 288 + 68 = 356 B/entry, or 890 B vs.             and none at T = 8). There, last-round KV gives 1.9×
+10,324 B/token, with identical ratios). Under per-round          (T = 4) and 2.9× (T = 8) the throughput of per-round
+KV, looping L2–19 for T rounds multiplies global KV by           KV. The ShareGPT group compares Looped CED with the
+    2.5 (T − 1) = 1 + 0.6(T − 1) for CED (5.20× at T = 8,
+1 + 1.5                                                          baseline only. (c) Mooncake toolagent trace (Qin et al.,
+or 8,476 B/tok) and by 1 + 299
+                               (T − 1) with per-layer KV         2024), closed loop with c concurrent sessions, encoder loop
+(3.17× at T = 8, or 59,984 B/tok).                               at T = 8. With per-round KV the prefix cache holds 1.5 M
+                                                                 tokens and is full from c = 128, so evicted session histories
+Our weight-tied plugin (sglang ced loop) wraps
+                                                                 are recomputed through all eight rounds; last-round KV
+SGLang’s layer execution loop into a virtual schedule of
+                                                                 holds 7.9 M tokens and peaks at 77% use at c = 512. Me-
+(l, r) passes while keeping a single copy of physical weights.
+                                                                 dian TTFT drops 13.6× at c = 256 and 29.7× at c = 512,
+For loops whose first layer reuses an earlier source’s sparse
+                                                                 while output throughput is within 13% between the two
+top-k indices (the decoder loop L21–38 reusing L20 ), the
+                                                                 policies.
+plugin snapshots the top-k buffer on round 1 and restores it
+on rounds 2 . . . T ; for L14 ’s Engram table, the embedding
+lookup and key-value projection execute once on round 1
+while the hidden-state gate runs every round. At T = 1,
+the plugin’s unit prefill and decode costs are within 2% of
+stock SGLang on both 8 × H200 (TP8/EP8) and 4 × GB200
+(TP4/EP4) (Table 13), with zero layer-count or NLL discrep-
+ancies. Table 13 reports the complete unit prefill and decode
+cost multipliers, and Table 14 details the HBM-saturated
+pure decode sweep across context lengths and rounds.
+
+
+Setup of Figure 4. All runs use one 4 × GB200 tray
+(TP4/EP4) and one SGLang server. Within each panel,
+all models share the server settings, apart from the pool
+cap that emulates per-round KV. The settings differ be-
+tween experiments, and so does the KV pool of Looped
+CED: 5.11 M tokens in panels (a) and (b) and in Table 4,
+7.9 M in panel (c), and 8.11 M in Table 14. Panels (a) and
+(b) use the DeepSeek-V4.1-Flash architecture with dummy
+weights, which change the ratios between models by 2–4%
+(Appendix B); panel (c) uses the real checkpoint weights.
+Per-round KV is emulated with identical compute: the KV
+pool is capped by the per-round byte factor (5.2× for CED
+at T = 8, 3.17× with per-layer KV; Appendix I). The base-
+line with per-layer KV gives every layer L2–39 its own
+global KV and runs every layer on every prompt token in
+prefill (full replay). A point is preemption-free when no
+request is retracted; panel (a) draws only such points, and
+

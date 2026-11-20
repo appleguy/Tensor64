@@ -1,0 +1,42 @@
+{
+  "rungs": {
+    "a_vsum": {
+      "off_tick_ms": 780.960405,
+      "on_tick_ms": 780.170453,
+      "delta_tick_ms": -0.789952,
+      "physical_anchor_conditional_ms": 782.984568,
+      "additional_rsp_mac": 0,
+      "extra_rsp_bank_data_bytes": 256,
+      "rsp_work_assumption": "same 16 V chunks; one header, zero and result DMA instead of two"
+    },
+    "b_rsp_fixed_softmax": {
+      "status": "NO-GO pending RSP/C parity and path improvement",
+      "prior_lane_tick_nominal_ms": 805.305,
+      "new_rsp_body_single_cycle_lower_ms": 75.0528
+    },
+    "c_fused_head": {
+      "status": "STOP: b not positive or RSP/C validated",
+      "prior_lane_tick_nominal_ms": 804.411
+    }
+  },
+  "v_removed_ms": 5.266346666666666,
+  "off": {
+    "total_ms": 780.960405,
+    "occupancy_model_pct": {
+      "cpu": 4.724251,
+      "rsp": 45.228566,
+      "sp_dma": 0.0,
+      "pi": 90.682846
+    }
+  },
+  "on": {
+    "total_ms": 780.170453,
+    "occupancy_model_pct": {
+      "cpu": 4.054009,
+      "rsp": 45.274362,
+      "sp_dma": 0.0,
+      "pi": 90.774666
+    }
+  },
+  "unpriced": 61824
+}

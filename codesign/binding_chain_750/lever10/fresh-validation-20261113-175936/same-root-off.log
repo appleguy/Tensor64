@@ -1,0 +1,112 @@
+COMMAND: ['python3', '-u', 'codesign/binding_chain_750/lever10/build_optin.py', '--trained-export', '/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1', '--trained-checkpoint', '/Volumes/Vault/Agentic/Tensor64/working/b-vi34-sft-rom/final-e1.pt', '--g3-architecture', '/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/architecture.json', '--ctx', '256', '--g3-sustained', '--g3-physical', '--g3-t75', '--g3-sd-extents', '/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/bank_extents.json', '--prompts', '/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/chat_prompt.json', '--allow-dirty', '--text-pad', '4096', '--moe-gap', '4:1786048', '--output-root', '/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct']
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c
+    [CC] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:456:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_fast_signature[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  456 | static uint32_t [01;35m[Khw_fast_signature[m[K(const uint8_t *bytes, uint32_t length, uint32_t seed)
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:449:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_rate_milli_mb_s[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  449 | static uint32_t [01;35m[Khw_rate_milli_mb_s[m[K(uint32_t bytes, uint64_t ticks)
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:440:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_percentile[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  440 | static uint32_t [01;35m[Khw_percentile[m[K(const uint32_t *sorted, uint32_t count, uint32_t pct)
+      |                 [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:428:13:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_sort_u32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  428 | static void [01;35m[Khw_sort_u32[m[K(uint32_t *values, uint32_t count)
+      |             [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:418:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_xorshift32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  418 | static uint32_t [01;35m[Khw_xorshift32[m[K(uint32_t *state)
+      |                 [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:186:13:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_pi_read[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  186 | static bool [01;35m[Khw_model_pi_read[m[K(void *dst, uint32_t pi_address, uint32_t bytes)
+      |             [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:119:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_get_be32[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  119 | static uint32_t [01;35m[Khw_get_be32[m[K(const uint8_t *p)
+      |                 [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:88:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_checksums[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   88 | static uint32_t [01;35m[Khw_model_rsp_checksums[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:87:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_output[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   87 | static uint32_t [01;35m[Khw_model_rsp_output[m[K[HW_MODEL_RSP_ROWS] __attribute__((aligned(16)));
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:85:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_activation[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   85 | static int16_t [01;35m[Khw_model_rsp_activation[m[K[64] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:84:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_rsp_weights[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   84 | static uint8_t [01;35m[Khw_model_rsp_weights[m[K[HW_MODEL_RSP_WEIGHT_BYTES] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:83:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_buffer_bytes[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   83 | static uint32_t [01;35m[Khw_model_buffer_bytes[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:82:17:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_buffer[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   82 | static uint8_t *[01;35m[Khw_model_buffer[m[K;
+      |                 [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:81:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_directory[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   81 | static uint8_t [01;35m[Khw_model_directory[m[K[HW_MODEL_MAX_TENSORS * 32u] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/hardware_telemetry.c:80:16:[m[K [01;35m[Kwarning: [m[K'[01m[Khw_model_header[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+   80 | static uint8_t [01;35m[Khw_model_header[m[K[256] __attribute__((aligned(16)));
+      |                [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c:129:13:[m[K [01;35m[Kwarning: [m[K'[01m[Krms_norm[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  129 | static void [01;35m[Krms_norm[m[K(const float *x, const float *g, float *y) {
+      |             [01;35m[K^~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1359:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksector_dump[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1359 | static void [01;35m[Ksector_dump[m[K(const char *name) {
+      |             [01;35m[K^~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1349:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_dump[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1349 | static void [01;35m[Ktrace_dump[m[K(const char *name, const x5_tbuf *b, char tag) {
+      |             [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1339:17:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_crc[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1339 | static uint32_t [01;35m[Ktrace_crc[m[K(const x5_tbuf *b) {
+      |                 [01;35m[K^~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1312:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klog_boundaries[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1312 | static void [01;35m[Klog_boundaries[m[K(const char *case_name, unsigned rep, unsigned token) {
+      |             [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1300:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klog_stages[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1300 | static void [01;35m[Klog_stages[m[K(const char *case_name, unsigned rep, unsigned tokens, const uint64_t *ticks, uint64_t total) {
+      |             [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1144:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kw7_window_close_p5[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1144 | static void [01;35m[Kw7_window_close_p5[m[K(void) {
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:1138:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kw7_window_begin[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1138 | static void [01;35m[Kw7_window_begin[m[K(void) {
+      |             [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:730:35:[m[K [01;35m[Kwarning: [m[K'[01m[Kx5_pf_held[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  730 | static uint32_t x5_pf_spin_ticks, [01;35m[Kx5_pf_held[m[K;
+      |                                   [01;35m[K^~~~~~~~~~[m[K
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:112:17:[m[K [01;35m[Kwarning: [m[K'[01m[Ktrace_mem[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  112 | static uint8_t *[01;35m[Ktrace_mem[m[K;
+      |                 [01;35m[K^~~~~~~~~[m[K
+In file included from [01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/main.c:19[m[K:
+[01m[K/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/x5v6_expected.h:7:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kx5v6_expected[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+    7 | static bool [01;35m[Kx5v6_expected[m[K(const char *name, unsigned rep, unsigned tok_idx, unsigned *id, uint32_t *crc) {
+      |             [01;35m[K^~~~~~~~~~~~~[m[K
+    [RSP] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/rsp_scaled_i4.S
+    [RSP] /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/source/benchmarks/n64/e2e_decoder_v1/rsp_attention_kv.S
+      text       data        bss      total filename
+      3840       3984          0       7824 obj/rsp_scaled_i4.elf
+    [DFS] obj/e2e_decoder_v1.dfs
+      text       data        bss      total filename
+      2336       3376          0       5712 obj/rsp_attention_kv.elf
+    [LD] obj/e2e_decoder_v1.elf
+      text       data        bss      total filename
+    289752      49092    1143596    1482440 obj/e2e_decoder_v1.elf
+    [Z64] e2e_decoder_v1.z64
+WARNING: Title will be truncated to 20 characters
+patched /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/direct/g5l2/build/e2e_decoder_v1.z64: header[0x3b:0x3e]=NZL (32 KiB SRAM)
+{
+  "g5l2": {
+    "cases": [
+      "p5_sd8_hold_steady"
+    ],
+    "estimated_session_seconds": 209.4,
+    "groups": 5,
+    "loops_per_group": 2,
+    "rdram_estimated_bytes": 6820256,
+    "rom_build_id": "t64rom1:x5v6g5l2realmoe10f704d2a6f9a58d19256d8e",
+    "rom_bytes": 66715648,
+    "rom_sha256": "84f38894930692c9ad067f592b5eee02e506720175d6accba2f0e5292d7580ec"
+  }
+}
+lever10 build: {"enabled": false, "staging_count": 0, "rom_sha256": "84f38894930692c9ad067f592b5eee02e506720175d6accba2f0e5292d7580ec"}
+
+RESULT: 0

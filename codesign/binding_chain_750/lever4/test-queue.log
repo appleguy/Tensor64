@@ -1,0 +1,18 @@
+test_exact_scalar_and_command_arithmetic (codesign.binding_chain_750.lever4.test_runahead.RunAhead.test_exact_scalar_and_command_arithmetic) ... ok
+test_invalid_depth_and_anchor_drift (codesign.binding_chain_750.lever4.test_runahead.RunAhead.test_invalid_depth_and_anchor_drift) ... ok
+test_native_queue_replay_byte_exact (codesign.binding_chain_750.lever4.test_runahead.RunAhead.test_native_queue_replay_byte_exact) ... ok
+test_builder_flag_is_default_off_and_gated (codesign.binding_chain_750.lever2.test_kbank1024.KBank1024.test_builder_flag_is_default_off_and_gated) ... ok
+test_drift_rejected_and_patched_twice_rejected (codesign.binding_chain_750.lever2.test_kbank1024.KBank1024.test_drift_rejected_and_patched_twice_rejected) ... ok
+test_eight_one_kib_banks_and_sixteen_ordered_subchunks (codesign.binding_chain_750.lever2.test_kbank1024.KBank1024.test_eight_one_kib_banks_and_sixteen_ordered_subchunks) ... ok
+test_no_extra_dmem_or_rdram_and_same_key_abi (codesign.binding_chain_750.lever2.test_kbank1024.KBank1024.test_no_extra_dmem_or_rdram_and_same_key_abi) ... ok
+test_preserves_vector_math_and_value_dot (codesign.binding_chain_750.lever2.test_kbank1024.KBank1024.test_preserves_vector_math_and_value_dot) ... ok
+test_drift_fails_closed (codesign.binding_chain_750.test_attention_fusion.AttentionFusion.test_drift_fails_closed) ... ok
+test_guest_cpu_softmax_and_checked_sum_unchanged (codesign.binding_chain_750.test_attention_fusion.AttentionFusion.test_guest_cpu_softmax_and_checked_sum_unchanged) ... ok
+test_key_unchanged_subpasses_and_output_dma (codesign.binding_chain_750.test_attention_fusion.AttentionFusion.test_key_unchanged_subpasses_and_output_dma) ... ok
+test_value_second_output_and_zero_reset (codesign.binding_chain_750.test_attention_fusion.AttentionFusion.test_value_second_output_and_zero_reset) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.171s
+
+OK
+native RSP-queue outputs all depths: {'baseline': '5018cf7d18665354', '2': '5018cf7d18665354', '3': '5018cf7d18665354', '4': '5018cf7d18665354', '8': '5018cf7d18665354'}

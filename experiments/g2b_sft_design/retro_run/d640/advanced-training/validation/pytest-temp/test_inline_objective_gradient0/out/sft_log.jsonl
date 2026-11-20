@@ -1,0 +1,4 @@
+{"meta": {"records": 2, "train": 2, "val": 0, "seq_len": 4, "packed": false, "epochs": 1, "updates": 1, "batch": 2, "labels_train": 5, "lr": 0.0, "base_sha": "0000000000000000000000000000000000000000000000000000000000000000"}}
+{"epoch": 0, "val_ce": 0.0}
+{"step": 1, "epoch": 1, "lr": 0.0, "train_ce": 2.090703773498535, "kd_ce": null, "kd_pos": 0, "gnorm": 0.41901135444641113, "sec": 0.08, "tok_s": 102.5}
+{"epoch": 1, "val_ce": 0.0}

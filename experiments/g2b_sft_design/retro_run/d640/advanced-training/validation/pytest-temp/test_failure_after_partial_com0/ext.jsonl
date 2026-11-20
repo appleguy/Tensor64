@@ -1,0 +1,7 @@
+{"record_id": "x0", "pair_id": "xp0", "turns": [["user", "toy question 0 about the number 0"], ["assistant", "toy answer 0: word "]]}
+{"record_id": "x1", "pair_id": "xp1", "turns": [["user", "toy question 1 about the number 7"], ["assistant", "toy answer 1: word word "]]}
+{"record_id": "x2", "pair_id": "xp2", "turns": [["user", "toy question 2 about the number 14"], ["assistant", "toy answer 2: word word word "]]}
+{"record_id": "x3", "pair_id": "xp3", "turns": [["user", "toy question 3 about the number 21"], ["assistant", "toy answer 3: word word word word "]]}
+{"record_id": "x4", "pair_id": "xp4", "turns": [["user", "toy question 4 about the number 28"], ["assistant", "toy answer 4: word word word word word "]]}
+{"record_id": "x5", "pair_id": "xp5", "turns": [["user", "toy question 5 about the number 35"], ["assistant", "toy answer 5: word "]]}
+{"record_id": "x6", "pair_id": "xp6", "turns": [["user", "toy question 6 about the number 42"], ["assistant", "toy answer 6: word word "]]}

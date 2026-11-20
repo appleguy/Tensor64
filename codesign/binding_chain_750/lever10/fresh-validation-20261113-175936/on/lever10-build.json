@@ -1,0 +1,19 @@
+{
+  "builder_sha256": "28db82c4acb1f56959d13c0f47a774b5af643eaeeec09eca33917f7f84e73262",
+  "compiled_rom_build_id": "t64rom1:x5v6g5l2realmoe10f704d2a6f9a58d19256d8e:l10-7a69e05c2552",
+  "compiled_source_sha256": {
+    "Makefile": "2fbe8afba90024247f4a8a1c0585856349e93e35587a7dafb891e56c7e76c2ff",
+    "e2e_core.c": "f2ca936bcc6e976d8c1f23d90a927ca8cea6eca3916beb7f9b8446c02bc1b92c",
+    "guest_probe.c": "874a4dc2eb6ce7e21efbc40a0042ccc41f891ffe24408dd92cf3b313098b7af4",
+    "guest_probe.h": "fd5cfb20abd6f1b4e325aa70aea44bbe32acd8f065515568a9ed698f44fa30b2",
+    "main.c": "0ee5bcb5d02e33c020332fe84cb38addb4dfcaab443b4f18334d19f90121366c",
+    "rsp_l10_guest.S": "e803fab6624c446006569cb141f188d0d3d17a342bc5990ba800e307c51363f6"
+  },
+  "elf_sha256": "261f97f2bdac8f7bb3350baeef80bd2ec4ff18e91c77cd03cbe2a80861815ea8",
+  "emulator": "NOT RUN",
+  "enabled": true,
+  "note": "upstream manifest build ID and source hashes are calculated before staging; the enabled ROM ID has an l10 suffix; use this receipt for final values",
+  "physical_console": "NOT RUN",
+  "rom_sha256": "c1ce676263cbc0698a3ac335b40456fb02472b24af1ee11c5f16c50db6cb729e",
+  "staging_count": 1
+}

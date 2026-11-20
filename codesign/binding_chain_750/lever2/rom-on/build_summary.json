@@ -1,0 +1,14 @@
+{
+  "g5l2": {
+    "cases": [
+      "p5_sd8_hold_steady"
+    ],
+    "estimated_session_seconds": 209.4,
+    "groups": 5,
+    "loops_per_group": 2,
+    "rdram_estimated_bytes": 6820256,
+    "rom_build_id": "t64rom1:x5v6g5l2realmoe10f704c886d9a9db8e25243c",
+    "rom_bytes": 66715648,
+    "rom_sha256": "d5bffebfeb6fc87064b987a3691020673fe99890d911544533d3fd11b7098304"
+  }
+}

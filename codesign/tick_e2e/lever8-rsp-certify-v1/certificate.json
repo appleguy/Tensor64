@@ -1,0 +1,31 @@
+{
+  "certification_reason": "uncertified: graph_complete=False, 22062 catalog-unpriced events present; measured-source candidates=19910, unsupported residue=2152, graph omissions=9; held-out status VALIDATED covers the priced domain only",
+  "certified": false,
+  "evidence_status": "VALIDATED",
+  "heldout_benchmark": "sft_a_phys1",
+  "heldout_console_ms": 783.779,
+  "heldout_error_percent": 1.315,
+  "optimality_gap": null,
+  "placement_verified": true,
+  "priced_domain_optimality_gap": 0.0,
+  "schedule_verified": true,
+  "service_coverage": {
+    "candidate_priced": 19910,
+    "catalog_priced": 69775,
+    "certificate_valid": false,
+    "coverage_sum_verified": true,
+    "graph_omissions": [
+      "GEMV and attention internal SP DMA and shared scratch ownership",
+      "expert queued-command internal SP DMA",
+      "cross-token ring ownership and scheduling",
+      "optional UI and tokenizer execution",
+      "SP DMA/DMEM contention and physical service durations",
+      "other DMEM regions and cross-kernel buffer ownership",
+      "guest cache and interrupt interactions",
+      "actual asynchronous DMA and compute overlap",
+      "attention query and KV bank buffer ownership"
+    ],
+    "remaining_unpriced": 2152,
+    "service_events": 91837
+  }
+}

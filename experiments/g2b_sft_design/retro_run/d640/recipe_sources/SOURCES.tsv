@@ -1,0 +1,8 @@
+https://arxiv.org/abs/2505.01618	{{d}}	paper	CompleteP reports depth-wise LR/init transfer in dense unique-layer Transformers, but not tied recurrence/MoE.
+https://arxiv.org/html/2505.01618v4	{{d}}	paper	Full text details depth-residual scaling and per-tensor optimizer changes; it requires topology-matched validation for D640.
+https://arxiv.org/abs/2603.10145	{{d}}	paper	LM-head optimization study reports strong rank-constrained gradient suppression; D640 low-rank head needs direct diagnostics.
+https://arxiv.org/html/2603.10145v2	{{d}}	paper	Full text separates expressivity from gradient bottlenecks and cautions alternate output mappings may not solve the latter.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/c911506647555da03db9c5277cd2221d-Abstract-Conference.html	{{d}}	paper	Controlled vocabulary study attributes large-vocabulary CE gains mainly to frequent-word effects and finds rare-tail tradeoffs.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/c911506647555da03db9c5277cd2221d-Paper-Conference.pdf	{{d}}	paper	Full text includes size-matched 24K/49K and tied-embedding checks; no direct evidence for D640’s 8K tokenizer.
+https://github.com/microsoft/mup	{{d}}	repo	Official µP repo is MIT-licensed but archived read-only since 2026-09-21; mature reference, not an active D640 solution.
+https://training-api.cerebras.ai/en/latest/wsc/Model-zoo/tutorials/mup/mup_docs.html	{{d}}	docs	Official Cerebras guide tunes proxy LR/init/embedding multiplier and transfers by width; recurrence/depth compatibility is not covered.

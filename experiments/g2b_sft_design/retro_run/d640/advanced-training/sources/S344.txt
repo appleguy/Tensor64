@@ -1,0 +1,1356 @@
+                         Conditional Memory via Scalable Lookup:
+                     A New Axis of Sparsity for Large Language Models
+             Xin Cheng 1,2 Wangding Zeng 2 Damai Dai 2 Qinyu Chen 2
+   Bingxuan Wang 2 Zhenda Xie 2 Kezhao Huang 2 Xingkai Yu 2 Zhewen Hao 2
+Yukun Li 2 Han Zhang 2 Huishuai Zhang 1             Dongyan Zhao 1,3         Wenfeng Liang 2
+                            1
+                              Peking University 2 DeepSeek-AI
+      3
+        National Engineering Research Center of New Electronic Publishing Technologies
+                          {zhanghuishuai, zhaody@pku.edu.cn}
+
+                          Abstract
+                                                                                                                                                     Conv
+        Mixture-of-Experts (MoE) scales capacity via                                          MoE                             Scaled Dot Product
+
+        conditional computation, but Transformers lack                                                                                     Linear              Linear
+
+        a native knowledge lookup primitive. We intro-                                      Attention
+                                                                                                                                                     Concat
+        duce conditional memory, instantiated via Deep
+        Sparse Embedding (DSE), which indexes a                                               DSE                                 2-Gram Embedding          3-Gram Embedding
+                                                                                                                                                                               h
+
+
+        massive embedding table using local N -grams                                                                                                                      h
+                                                                                                                                          hash                    hash
+        for O(1) retrieval. We formalize sparsity allo-                              Transformer Block
+
+        cation problem—how to split a fixed param-                                   Vocab Embedding
+                                                                                                                                      the Great          Alexander the Great
+
+
+        eter budget between MoE experts and DSE                                                                            Input Hidden
+
+
+        memory—and find a U-shaped scaling law that                  Only   Alexander the    Great      could   tame   the horse Bucephalus .
+
+
+
+        identifies an optimal balance. Scaling to 27B
+        parameters, DSE outperform an iso-parameter               Figure 1: Overview of the Deep Sparse Embedding ar-
+        and iso-FLOPs MoE baseline across knowl-                  chitecture. Left: DSE modules are selectively applied to
+        edge and reasoning benchmarks, and achieve                specific layers, independent of the standard embedding.
+        markedly stronger long-context performance.               Right: Sparse embeddings are retrieved via hashed suf-
+        Mechanistic analyses show that DSE offloads               fix N -grams and dynamically modulated by their simi-
+        early-layer static recall into memory, freeing ef-        larity to the current hidden state.
+        fective depth and attention for higher-level rea-
+        soning. DSE is also infrastructure-efficient: its
+                                                                  computation. This process essentially amounts
+        deterministic hashing enables offloading mas-
+        sive parameters into host memory during infer-
+                                                                  to an expensive runtime reconstruction of a static
+        ence with negligible throughput overhead.                 lookup table, wasting valuable sequential depth on
+                                                                  trivial operations that could otherwise be allocated
+   1    Introduction                                              to higher-level reasoning.
+   Sparsity has emerged as a fundamental design prin-                To align model architecture with this linguis-
+   ciple for Large Language Models (LLMs). Cur-                   tic duality, we advocate for a complementary axis
+   rently, this principle is primarily realized through           of sparsity: conditional memory. Whereas condi-
+   Mixture-of-Experts (MoE) (Shazeer et al., 2017;                tional computation sparsely activates parameters to
+   Dai et al., 2024), which scales capacity via condi-            process dynamic logic (Shazeer et al., 2017), condi-
+   tional computation. Owing to its ability to drasti-            tional memory relies on sparse lookup operations to
+   cally increase model size without proportional in-             retrieve static embeddings for fixed knowledge. As
+   creases in compute, MoE has become the de facto                a preliminary exploration of this paradigm, we pro-
+   standard for foundation models (Liu et al., 2024;              pose Deep Sparse Embedding (DSE). Inspired by
+   Comanici et al., 2025; Team et al., 2025).                     prior work (Tito Svenstrup et al., 2017; Huang et al.,
+      Despite the success of conditional computation,             2025; Pagnoni et al., 2025), we utilize local N -
+   the intrinsic heterogeneity of linguistic signals sug-         grams—densified via vocabulary compression—to
+   gests significant room for structural optimization.            index a massive embedding table for constant-time
+   Specifically, language modeling entails two qualita-           O(1) retrieval. To ensure these static priors align
+   tively different sub-tasks: compositional reasoning            with the current context, we employ a gating mech-
+   and knowledge recall. Since standard Transformers              anism where the hidden state acts as a query to
+   lack a native knowledge lookup primitive, current              dynamically filter the retrieved embeddings.
+   models are forced to simulate retrieval through                   To quantify the synergy between these two prim-
+                                                             4968
+Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 4968–4990
+                                July 2-7, 2026 ©2026 Association for Computational Linguistics
+itives, we formulate the Sparsity Allocation prob-        2. Context-aware Gating: The retrieved em-
+lem: given a fixed total parameter budget, how               beddings are dynamically modulated by the
+should capacity be distributed between MoE ex-               current hidden state to filter noise, refined via
+perts and DSE memory? Our experiments un-                    a lightweight convolution, and merged into
+cover a distinct U-shaped scaling law, revealing             the residual stream.
+that maximizing efficiency demands a precise bal-
+ance of both mechanisms. Guided by this opti-          2.2    Sparse Retrieval via Hashed N -grams
+mal allocation, we scale DSE to a 27B-parameter        The first phase maps local contexts to static mem-
+model. Compared to a strictly iso-parameter and        ory entries, involving compressing the tokenizer
+iso-FLOPs MoE baseline, DSE-27B achieves supe-         space and retrieving embeddings via deterministic
+rior efficiency across diverse domains. Crucially,     hashing.
+the gains are not limited to knowledge-intensive
+tasks (e.g., MMLU: +3.4; MMLU-Pro: +1.8); we           Context Definition and Compression. Standard
+observe even more significant improvements in gen-     subword tokenizers are constrained by lossless re-
+eral reasoning (e.g., BBH: +5.0; ARC-Challenge:        construction, often assigning disjoint IDs to se-
++3.7, DROP: +3.3) and code/math domains (e.g.,         mantically equivalent terms due to surface varia-
+HumanEval: +3.0; GSM8K: +2.2, MATH: +2.4).             tions (Kudo and Richardson, 2018; Li et al., 2023).
+We also perform further mechanistic analysis and       To maximize representational density, we imple-
+reveal that DSE relieves the backbone from recon-      ment a vocabulary projection layer. Specifically,
+structing static knowledge in early layers, thereby    we pre-compute a surjective mapping P : V → V ′
+increasing effective depth available for complex       that collapses raw token IDs into canonical identi-
+reasoning. Furthermore, DSE frees up attention         fiers based on normalized textual equivalence (us-
+capacity and can focus more on global context, so      ing NFKC, lowercasing, etc.). In practice, this is
+DSE-27B exhibits exceptional robustness in 32K-        implemented as a fast lookup table that reduces the
+context scenarios.                                     effective vocabulary size of a 128k tokenizer by
+   Finally, we consider the infrastructure-aware ef-   23% (see Appendix C). For a token at position t,
+ficiency. Unlike dynamic routing in MoE, DSE           we map its raw ID xt to a canonical ID x′t = P(xt ),
+relies on deterministic hashing, which enables the     and define the local context as the suffix N -gram
+runtime prefetch of embeddings and overlaps the        of these canonical IDs: gt,n = (x′t−n+1 , . . . , x′t ).
+communication cost with computation. We validate       Multi-Head Hashing. Directly parameterizing
+this on a vLLM-based engine: even with a naive         the combinatorial space of all possible N -grams
+implementation, offloading a 100B-parameter table      is intractable. Following (Tito Svenstrup et al.,
+entirely to host memory incurs negligible through-     2017; Huang et al., 2025), we adopt a hashing-
+put overhead (< 3%). This result confirms that         based approach. To mitigate collisions, we employ
+DSE bypasses GPU memory limitations by effi-           K distinct hash heads for each N -gram order n.
+ciently utilizing system DRAM, allowing for a          Each head k maps the compressed context to an
+more aggressive expansion of model parameters.         index within an embedding table En,k (of prime
+                                                       size Mn,k ) via a deterministic function ϕn,k :
+2     Architecture
+                                                          zt,n,k ≜ ϕn,k (gt,n ),       et,n,k = En,k [zt,n,k ]. (1)
+2.1 Overview
+As shown in Figure 1, Deep Sparse Embedding            In practice, ϕn,k is implemented as a lightweight
+(DSE) is a conditional memory module designed to       multiplicative-XOR hash. We construct the final
+augment the Transformer backbone by structurally       memory vector et ∈ Rdmem by concatenating all
+separating static pattern storage from dynamic com-    retrieved embeddings:
+putation. Formally, given an input sequence X and
+                                                                                   N    K
+hidden states H (ℓ) ∈ RT ×d at layer ℓ, the module                      et ≜ ∥          ∥ et,n,k .             (2)
+processes each position t in two functional phases:                            n=2 k=1
+
+
+    1. Sparse Retrieval: We extract and compress       2.3    Context-aware Gating
+       suffix N -grams to deterministically retrieve   Due to inherent polysemy and hash collisions,
+       static embedding vectors via hashing.           the retrieved embeddings may not align with the
+                                                   4969
+specific semantics of the current context. To re-          alongside M distinct Key projection matrices
+                                                               (m)
+solve this ambiguity, we employ a context-aware            {WK }M   m=1 . For the m-th branch with hidden
+gating mechanism inspired by attention dynam-                     (m)
+                                                           state ht , the gating signal is computed as:
+ics (Vaswani et al., 2017; Bahdanau et al., 2014).
+Specifically, we utilize the current hidden state                                       (m) ⊤           (m)
+                                                                                                                  
+                                                                 (m)            RMSNorm(ht   ) ·RMSNorm(WK et )
+ht —which has aggregated global context via pre-               αt      =σ                      √
+                                                                                                 d
+                                                                                                                      (6)
+ceding attention layers—as a dynamic Query, while
+                                                              The shared value vector vt = WV et is then
+the retrieved memory et serves as the source for
+                                                           modulated by these branch-specific gates. This
+both Key and Value projections:
+                                                           design allows the linear projections (one WV and
+           kt = WK et ,     vt = WV et ,          (3)      M distinct WK ) to be fused into a single dense
+                                                           matrix multiplication, maximizing the compute
+where WK , WV are learnable projection matrices.           utilization of modern GPUs. Unless otherwise
+To ensure gradient stability, we apply RMSNorm             stated, all experiments utilize this integration with
+to the Query and Key before computing the scalar           mHC (M = 4) (Xie et al., 2025).
+gate αt ∈ (0, 1):
+                                                           2.5      Decoupling Compute and Memory
+                                               
+              RMSNorm(ht )⊤ · RMSNorm(kt )                 A key advantage of DSE is the deterministic na-
+ αt = σ                   √                         .
+                            d                              ture of its retrieval. During training, embedding
+                                                  (4)      tables are sharded across GPUs, utilizing collective
+The final output is ut = αt · vt . This design en-         communication (All-to-All) to only fetch active
+forces semantic alignment: if the retrieved memory         rows. During inference, the memory indices de-
+et contradicts the current context ht , the gate αt        pend solely on the input token IDs. This allows
+tends toward zero, effectively suppressing the noise.      the system to: prefetch embeddings on the CPU
+Finally, to expand the receptive field and enhance         host memory asynchronously and overlap the PCIe
+the model’s non-linear expressivity, we introduce          transfer of these embeddings with the GPU compu-
+a short, depthwise causal convolution (Allen-Zhu,          tation of preceding layers. This design effectively
+2025; Peng et al., 2023a). Using a kernel size W ,         decouples model capacity from limited GPU HBM,
+dilation δ (set to the max N -gram order) and SiLU         enabling massive look-up tables with negligible
+activation (Elfwing et al., 2018), the output yt is:       latency overhead.
+
+ yt = SiLU (Conv1D(RMSNorm(ut ))) + ut . (5)               3     Scaling Laws and Sparsity Allocation
+                                                           DSE introduces conditional memory (a large
+The DSE output is subsequently added to the back-
+                                                           lookup table accessed sparsely), which is comple-
+bone residual stream: H (ℓ) ← H (ℓ) + yt , followed
+                                                           mentary to the conditional computation provided
+by the Attention and MoE layers.
+                                                           by MoE experts. This section investigates how to
+2.4 Integration with Hyper-Connections                     optimally allocate sparse capacity between these
+                                                           two primitives under a strictly compute-controlled
+In this work, instead of standard residual connec-
+                                                           budget. Two key questions drive our research:
+tions (He et al., 2016), we adopt the more advanced
+Hyper-Connections (HC) architecture as our de-             1. Allocation under fixed compute and size.
+fault backbone, chosen for its superior modeling              When total parameters and per-token compu-
+capabilities (Zhu et al., 2025; Xie et al., 2025; Seed        tation are fixed (Iso-FLOPs per token), how
+et al., 2025). A defining characteristic of HC is the         should we split sparse capacity between MoE
+expansion of the residual stream into M parallel              experts and DSE slots?
+branches (typically M = 4), where information              2. Infinite Memory Regime. If the DSE memory
+flow is modulated by learnable connection weights.            can be scaled aggressively, what scaling behav-
+   Although the DSE module is inherently                      ior does DSE exhibit by itself?
+topology-agnostic, adapting it to this multi-branch
+residual framework necessitates a structural opti-         3.1      Optimal Allocation Ratio Between MoE
+mization. To this end, we employ a single sparse                    and DSE
+embedding table shared across all M branches,              Compute-matched formulation. We use three
+utilizing a shared Value projection matrix WV              parameter counts throughout this section:
+                                                        4970
+                                                                                                                                                                         1.0
+                                1.745                                                         1.830                            Pure MoE
+                                                                                                                        1.81
+
+                                1.740                                                         1.825                                                                      0.8
+                                                                                                                        1.80
+
+                                1.735                                                         1.820
+
+
+
+
+              Validation Loss                                                                         Validation Loss                                                          Validation Loss
+                                                                                                                        1.79
+                                                                                   Pure MoE
+                                                                                                                                                                         0.6
+                                1.730
+                                                                                              1.815                     1.78
+
+                                1.725                                                                                   1.77
+                                                                                              1.810                                                                      0.4
+
+                                1.720                                                                                   1.76
+                                                                                              1.805
+                                1.715                                                                                   1.75                                             0.2
+                                                                                              1.800
+                                         6e20                                                                                   DSE
+                                1.710                                                                                   1.74
+                                         2e20                                                                                   OverEncoding
+                                                                                              1.795                                                                      0.0
+                                        40%     50%    60%    70%    80%     90%   100%                                                    106                     107
+
+                                                      Allocation Ratio (ρ)                                                     Number of Embedding Slots (Log Scale)
+
+
+Figure 2: Sparsity allocation and DSE scaling. Left: Validation loss across allocation ratios ρ with different
+compute budgets. Both curves exhibit a U-shape, with hybrid allocation surpassing Pure MoE (ρ = 1). Right:
+Scaling behavior in the infinite-memory regime. Validation loss is log-linear with respect to embedding slots.
+
+
+• Ptot : total trainable parameters, excluding vocab-                                                                   • C = 6 × 1020 FLOPs: Ptot ≈ 9.9B and Pact =
+  ulary embedding and LM head.                                                                                            993M. The baseline (ρ = 1) has a total of 99
+                                                                                                                          experts.
+• Pact : activated parameters per token, i.e., param-
+  eters participating in the forward pass for a token.                                                                  For each ρ, we construct the corresponding hybrid
+  This quantity determines per-token FLOPs.                                                                             model by adjusting the number of routed experts
+                                                                                                                        and the number of DSE slots so that Ptot and Pact
+• Pfree ≜ Ptot − Pact : the remaining parameters                                                                        remain unchanged within that regime. All runs use
+  that are not activated per token.                                                                                     the same training pipeline; we calculate optimiza-
+We keep Ptot and Pact fixed within each FLOPs                                                                           tion hyperparameters (e.g., learning rate and batch
+budget, so that models have the same size and the                                                                       size) to ensure stable training in each regime.
+same per-token FLOPs.1
+                                                                                                                        Results. Figure 2 (left) reveals a consistent U-
+Allocation ratio. We define the allocation ratio                                                                        shaped relationship between validation loss and
+ρ ∈ [0, 1] as the fraction of the inactive-parameter                                                                    ρ across both compute regimes. The pure MoE
+budget assigned to MoE expert capacity:                                                                                 baseline (ρ = 1) is not optimal: reallocating
+                                                                                                                        roughly 20%–25% of the inactive parameters to
+     (free)
+   PMoE = ρ Pfree ,                             PDSE = (1 − ρ) Pfree . (7)                                              DSE yields the best performance. Quantitatively,
+                                                                                                                        at C = 6 × 1020 (10B regime), loss improves
+Intuitively:                                                                                                            from 1.7248 at ρ = 1 to 1.7109 near ρ ≈ 0.80
+• ρ = 1 corresponds to a pure MoE model (all                                                                            (∆ = 0.0139). The location of the optimum is
+  inactive parameters are routed experts).                                                                              stable across regimes (ρ ≈ 75%–80%), suggesting
+                                                                                                                        that a fixed hybrid ratio can be a strong default
+• ρ < 1 reduces the number of routed experts and                                                                        when co-scaling MoE and DSE.
+  reallocates the freed parameters to DSE embed-
+  ding slots.                                                                                                           3.2    DSE under Infinite Memory Regime
+
+Experimental protocol. We evaluate this trade-                                                                          In Section 3.1, we studied how to allocate a fixed
+off at two compute regimes. To ensure consistent                                                                        inactive-parameter budget between MoE experts
+sparsity, we maintain a constant ratio Ptot /Pact ≈                                                                     and DSE slots. We now examine the complemen-
+10 across both settings:                                                                                                tary setting where memory capacity can be scaled
+                                                                                                                        aggressively, motivated by two practical proper-
+• C = 2 × 1020 FLOPs: Ptot ≈ 5.7B and Pact =
+                                                                                                                        ties of DSE: (i) DSE retrieval uses static hash IDs,
+  568M. The baseline (ρ = 1) has a total of 106
+                                                                                                                        which enables standard systems techniques such
+  experts.
+                                                                                                                        as caching, off-device offloading, and prefetching;
+    1
+      For MoE, Pact is determined by the top-k selected ex-                                                             and (ii) retrieval cost is constant in table size—for
+perts, while the parameters of non-selected experts contribute                                                          each token, the model gathers a fixed number of
+to Pfree . For DSE, only a constant number of slots are re-
+trieved per token, so scaling the number of slots increases Ptot                                                        embedding vectors, so scaling the table increases
+without increasing per-token FLOPs.                                                                                     stored parameters but does not increase the com-
+                                                                                               4971
+putational cost (FLOPs) or the volume of data re-         et al., 2024; Team et al., 2025); detailed hyperpa-
+trieved per token.                                        rameters are listed in the Appendix A.
+Experimental protocol. We start from a fixed              Evaluation Protocol We evaluate models on a di-
+MoE backbone with total parameters Ptot ≈ 3B              verse suite of benchmarks spanning language mod-
+and activated parameters Pact = 568M. We train            eling, knowledge and reasoning, reading compre-
+the model for 100B tokens to ensure convergence.          hension, and code/math. For each benchmark, we
+On top of this backbone, we add a DSE table with          follow standard few-shot prompting protocols. De-
+M embedding slots and sweep M from 2.58 × 105             tails can be found in Appendix B.
+to 1.0 × 107 (adding up to ≈ 13 billion parame-
+ters). For comparison, we include the OverEncod-          4.2    Experimental Results
+ing (Huang et al., 2025) as a reference.                  Consistent with prior literature, Table 1 demon-
+                                                          strates that sparse architectures significantly outper-
+Results. Figure 2 (right) shows that scaling the
+                                                          form iso-FLOPs dense baselines across all bench-
+number of DSE slots yields a clear and consistent
+                                                          marks, reaffirming the vital role of decoupling pa-
+improvement in validation loss. Across the ex-
+                                                          rameter count from computational cost for efficient
+plored range, the curve is well-approximated by a
+                                                          scaling.
+line in log M , i.e., validation loss decreases roughly
+                                                             More importantly, DSE-27B consistently im-
+log-linearly as memory grows. This behavior indi-
+                                                          proves over the iso-parameter and iso-FLOPs MoE-
+cates that DSE provides a smooth and predictable
+                                                          27B baseline. Interestingly, these gains are not
+scaling knob: larger memory continues to pay off
+                                                          limited to knowledge-intensive tasks (e.g., MMLU:
+without requiring additional computation. We also
+                                                          +3.0, CMMLU: +4.0). We observe even more
+observe that while OverEncoding (Huang et al.,
+                                                          significant improvements in general-reasoning do-
+2025) benefits from larger M , DSE shows greater
+                                                          mains (e.g., BBH: +5.0, ARC-Challenge: +3.7), as
+scaling potential.
+                                                          well as code and mathematical reasoning (e.g., Hu-
+4   Large Scale Pre-training                              manEval: +3.0, MATH: +2.4). To visualize train-
+                                                          ing dynamics, we provide benchmark trajectories
+We scale DSE to the multi-billion parameter to val-       during pre-training in Appendix B. These results
+idate its efficacy in large language model training.      support our hypothesis that introducing a dedicated
+Specifically, we pre-train four models: (1) Dense-        knowledge lookup primitive improves representa-
+4B (4.1B total parameters), (2) MoE-27B (26.7B            tion efficiency beyond what can be achieved by
+total parameters), (3) DSE-27B (26.7B total param-        allocating the entire sparse budget to conditional
+eters), and (4) DSE-40B (39.5B total parameters).         computation.
+All models are trained on identical data curricu-            Finally, scaling to DSE-40B further reduces pre-
+lum (same token budget and order) and are strictly        training loss and improves performance across
+matched in the number of activated parameters.            most benchmarks. Although it does not yet strictly
+                                                          dominate DSE-27B on every task, this is likely an
+4.1 Experimental Setup
+                                                          artifact of under-training as the loss gap between
+Training Data and Tokenization All models are             DSE-40B and the baselines continues to widen to-
+pre-trained on a corpus of 262 billion tokens sam-        wards the end of training.
+pled from our internal high-quality dataset. We
+utilize the tokenizer from DeepSeek-v3 (Liu et al.,       5     Long Context Training
+2024) with a vocabulary size of 128k.
+                                                          To extend the context window to 32k tokens, we
+Model Configurations To ensure a controlled               adopt the YaRN strategy (Peng et al., 2023b) fol-
+comparison, we adhere to a consistent default set-        lowing Liu et al. (2024), training for 5,000 steps on
+ting across all models unless explicitly stated oth-      30B high-quality tokens. We evaluate four config-
+erwise. We utilize a 30-block Transformer with a          urations: the final MoE-27B and DSE-27B check-
+hidden size of 2560. Each block integrates a Multi-       points, and two intermediate DSE-27B checkpoints.
+head Latent Attention (MLA) module (DeepSeek-             Notably, the DSE-27B (46k steps) and MoE-27B
+AI et al., 2024) with 32 heads, connected to FFNs         (50k steps) checkpoints share the same pre-training
+via mHC (Xie et al., 2025) with an expansion rate         loss, establishing an "Iso-Loss" setting to isolate ar-
+of 4. All models are optimized using Muon (Jordan         chitectural impacts. Performance is assessed using
+                                                      4972
+   Category          Benchmark (Metric)                  # Shots       Dense-4B    MoE-27B    DSE-27B    DSE-40B
+                     # Total Params                                     3.8B         26.7B      26.7B       39.5B
+                     # Activated Params                                 3.8B          3.8B       3.8B        3.8B
+                     # Trained Tokens                                   262B         262B       262B        262B
+                     # Expert (shared + routed, top-k)                    -        2 + 72c6   2 + 55c6    2 + 55c6
+                     # DSE Parameters                                     -             -       5.7B        18.5B
+   Language          Pile (loss)                            -           2.091       1.960      1.950       1.942
+   Modeling          Validation Set (loss)                  -           1.768       1.634      1.622       1.610
+                     MMLU (Acc.)                          5-shot         48.6        57.4       60.4        60.6
+                     MMLU-Redux (Acc.)                    5-shot         50.7        60.6       64.0        64.5
+                     MMLU-Pro (Acc.)                      5-shot         21.1        28.3       30.1        31.3
+                     CMMLU (Acc.)                         5-shot         47.9        57.9       61.9        63.4
+                     C-Eval (Acc.)                       5-shot          46.9        58.0       62.7        63.3
+                     AGIEval (Acc.)                       0-shot         29.1        38.6       41.8        45.9
+   Knowledge         ARC-Easy (Acc.)                     25-shot         76.8        86.5       89.0        90.1
+                     ARC-Challenge (Acc.)                25-shot         59.3        70.1       73.8        76.4
+      &
+                     TriviaQA (EM)                        5-shot         33.0        48.8       50.7        51.8
+   Reasoning
+                     TriviaQA-ZH (EM)                     5-shot         62.8        74.8       76.3        77.9
+                     PopQA (EM)                          15-shot         15.1        19.2       19.4        21.2
+                     CCPM (Acc.)                          0-shot         72.2        79.6       87.1        87.7
+                     BBH (EM)                             3-shot         42.8        50.9       55.9        57.5
+                     HellaSwag (Acc.)                     0-shot         64.3        71.8       72.7        73.1
+                     PIQA (Acc.)                          0-shot         63.8        71.9       73.5        76.5
+                     WinoGrande (Acc.)                    5-shot         64.0        67.6       67.8        68.1
+                     DROP (F1)                           1-shot          41.6        55.7       59.0        60.7
+     Reading         RACE-Middle (Acc.)                  5-shot          72.4        80.9       82.8        83.3
+   Comprehension     RACE-High (Acc.)                    5-shot          66.0        75.4       78.2        79.2
+                     C3 (Acc.)                           0-shot          57.7        60.1       63.6        61.8
+                     HumanEval (Pass@1)                  0-shot          26.8        37.8       40.8        38.4
+                     MBPP (Pass@1)                       3-shot          35.4        46.6       48.2        46.2
+                     CruxEval-i (EM)                     0-shot          27.6        30.7       32.2        36.2
+   Code & Math       CruxEval-o (EM)                     0-shot          28.7        34.1       35.0        35.3
+                     GSM8K (EM)                          8-shot          35.5        58.4       60.6        62.6
+                     MGSM (EM)                           8-shot          27.0        46.8       49.4        52.4
+                     MATH (EM)                           4-shot          15.2        28.3       30.7        30.6
+
+Table 1: Performance of Dense, MoE, and DSE architectures. All models maintain identical activated parameters
+and training tokens. DSE-27B significantly outperforms the iso-FLOPs MoE-27B across all benchmarks.
+
+
+LongPPL (Fang et al.) across four data categories                  above. Remarkably, the under-trained DSE-
+and the RULER benchmark (Hsieh et al.) covering                    27B (41k)—utilizing only 82% of the com-
+14 retrieval and reasoning tasks. Please refer to                  pute—already rivals the fully converged MoE-27B
+Appendix J for details.                                            baseline. When controlled for base capability
+                                                                   (the "Iso-Loss" setting), DSE significantly outper-
+5.1 Experimental Results                                           forms MoE on complex reasoning tasks, such as
+Table 2 highlights the interplay between base mod-                 Multi-Query NIAH (97.0 vs. 84.2) and Variable
+eling capability and architectural efficiency.                     Tracking (87.2 vs. 77.0). This specific gain in
+                                                                   retrieval-heavy tasks supports our hypothesis: by
+Dependence on Base Capability. First, we ob-                       offloading local patterns to DSE lookups, the
+serve that long-context performance is not solely                  model effectively preserves attention capacity for
+determined by model architecture but scales strictly               processing global dependencies.
+with pre-training compute. The monotonic im-
+provement across DSE variants (41k → 50k steps)                    6    Analysis
+confirms that a stronger foundation model is a pre-
+requisite for effective long-context reasoning.                    In this section, we delve into the internal mecha-
+                                                                   nisms of DSE, examining its effective depth and ab-
+Architectural Efficiency. Crucially, DSE                           lating core design choices. And we mainly want to
+demonstrates superior efficiency even when                         answer one question: Is DSE functionally equiv-
+accounting for the dependency mentioned                            alent to increasing the model’s depth? We also
+                                                            4973
+                                        LongPPL (32k)                                    RULER (32k)
+           Model
+                                         Perplexity (↓)                NIAH Accuracy (↑)                 Other Tasks (↑)
+                                 Book   Paper   Code      L-CoT    S       MK     MV      MQ      VT       CWE    FWE          QA
+           MoE-27B (50k, 1.63)   4.38    2.91    2.49     14.16   100.0    88.0   92.7    84.2    77.0      4.5    73.0    34.5
+           DSE-27B (41k, 1.66)   4.37    2.92    2.50     14.26   99.6     88.3   93.0    89.5    83.2      3.8    99.6    44.0
+           DSE-27B (46k, 1.63)   4.19    2.84    2.45     13.59   97.6     89.0   95.5    97.0    87.2      4.3    98.6    37.5
+           DSE-27B (50k, 1.62)   4.14    2.82    2.44     13.41   99.3     89.3   96.5    97.0    89.0      5.9    99.3    40.5
+
+Table 2: Long-context performance comparison. Parenthetical values denote the pre-training steps and the cor-
+responding loss prior to the long-context extension. Two key findings: (1) With only 82% of the pre-training
+FLOPs (41k vs. 50k), DSE-27B matches the baseline’s LongPPL performance while achieving significantly higher
+accuracy on RULER; (2) Under both iso-pretraining-loss (46k) and iso-pretraining-FLOPs (50k) settings, DSE-27B
+substantially outperforms the baseline across all metrics. Bold indicates the best and underline the second.
+
+
+conduct a sensitivity analysis in Appendix G, a re-                 blocks. The steeper descent in the DSE curves in-
+port inference throughput in Appendix H and case                    dicates that the model resolves ambiguity much
+study in Appendix I. Current LLMs lack a dedi-                      faster. This observation aligns with our hypothesis:
+cated knowledge lookup primitive analogous to the                   by accessing external knowledge explicitly, DSE
+SELECT operations in relational databases; conse-                   reduces the computational steps required for fac-
+quently, they rely on computation to simulate mem-                  tual recall, thereby reaching high-confidence, valid
+ory recall. As illustrated in Table 5 (reproduced                   predictions earlier in the network hierarchy.
+from Ghandeharioun et al. (2024)), to recognize
+the entity "Diana, Princess of Wales", Vicuna-                     Representational Alignment To further investi-
+13B (Chiang et al., 2023) must compute through                     gate whether DSE layers semantically correspond
+multiple layers of attention and FFNs to progres-                  to deeper layers of the baseline, we employ Cen-
+sively aggregate information from context tokens.                  tered Kernel Alignment (CKA), a widely estab-
+This process resolves an entity that could theoreti-               lished metric for comparing representational struc-
+cally be identified via a simple knowledge lookup                  tures. Given two sets of representations X and Y
+operation.                                                         (e.g., activations from different models or layers),
+   Given this, we posit that by equipping the model                CKA is defined as:
+with an explicit knowledge lookup capability, DSE                                                         HSIC(K, L)
+                                                                             CKA(K, L) = p                                            (8)
+effectively mimics an increase in model depth by                                                      HSIC(K, K)HSIC(L, L)
+relieving the model of the early stages of fea-
+ture composition. To validate this hypothesis,                     where K = XX ⊤ and L = Y Y ⊤ denote the
+we employ two mechanistic interpretability tools:                  Gram matrices (using a linear kernel) and HSIC is
+LogitLens (nostalgebraist, 2020; Belrose et al.,                   Hilbert-Schmidt Independence Criterion (Gretton
+2023) and Centered Kernel Alignment analysis                       et al., 2005). We employ a minibatch implementa-
+(CKA) (Kornblith et al., 2019; Davari et al., 2022).               tion with an unbiased estimator of HSIC (Davari
+                                                                   et al., 2022) and evaluate on the Few-NERD
+Accelerated Prediction Convergence We first                        dataset (Ding et al., 2021), extracting hidden states
+analyze the evolution of predictions across layers                 corresponding to the final token of named entities.
+using LogitLens. By projecting each intermediate                      To rigorously quantify the layer-wise correspon-
+layer’s hidden state into the final LM Head, we                    dence, we first compute the pairwise CKA similar-
+compute the Kullback–Leibler divergence between                    ity matrix S ∈ [0, 1]LMoE ×LDSE . We then introduce
+the intermediate output distribution and the model’s               a soft alignment index aj , defined as the weighted
+final output distribution. This metric quantifies how              centroid of the top-k most similar MoE layers for
+close a latent representation is to being “prediction-             each DSE layer j:
+ready” (Csordás et al., 2025; Belrose et al., 2023).
+                                                                                  P
+We evaluate this on the validation set.                                           i∈Ij Si,j · i
+                                                                          aj = P                  ,      where Ij = argtopk(Si,j ).   (9)
+   Figure 3(a) reports the layer-wise KL divergence.                                  i∈Ij Si,j                            i
+Compared to the MoE baseline, both DSE variants
+exhibit systematically smaller KL divergence, with                  Here, Si,j denotes the similarity score between
+the most pronounced gap appearing in the early                      MoE layer i and DSE layer j. The index aj serves
+                                                              4974
+                    (a) Layer-wise KL Divergence by LogitLens (b) CKA map: DSE-27B vs MoE-27B                              (c) CKA map: DSE-40B vs MoE-27B
+                                                                                                                                                             1.0
+                                                           MoE-27B
+                           10                              DSE-27B
+                                                           DSE-40B         25                                         25
+                            8                                                                                                                                0.8
+                                                                           20                                         20
+
+
+
+           KL Divergence                                             MoE Layer
+                            6
+
+
+                                                                                                                                                               CKA Similarity
+                                                                           15                                         15                                     0.6
+
+                            4                                              10                                         10
+                                                                                                                                                             0.4
+                            2                                              5                                          5
+                                                                                                                                                             0.2
+                            0                                              0                                          0
+                                0   5   10   15       20    25                   0   5   10   15      20       25          0    5    10   15      20   25
+                                        Layer Index                                       DSE Layer                                   DSE Layer
+                                                                                                                                                             0.0
+
+
+Figure 3: Layer-wise representational analysis of MoE and DSE models. (a) Layer-wise KL Divergence computed
+by LogitLens (nostalgebraist, 2020). The DSE models consistently exhibit lower KL divergence compared to the
+MoE baseline, especially in the early layers. (b-c) Similarity heatmap computed by CKA (Kornblith et al., 2019).
+Notably, the high-similarity regions deviate from the diagonal, showing a distinct upward shift.
+
+
+as a robust proxy for the “effective MoE depth” cor-                                                       Embedding Scaling. Recent studies explore scal-
+responding to DSE layer j, utilizing top-k filtering                                                       ing the embedding layer as a compute-efficient al-
+(with k = 5) to mitigate low-similarity noise.                                                             ternative to deepening the network architecture,
+   Figures 3 (b)–(c) visualize the similarity                                                              capitalizing on the low computational cost of
+heatmaps overlayed with the soft alignment curve                                                           lookup operations. Notable examples include
+(dashed white line). We observe a distinct upward                                                          Per-Layer Embeddings (Team, 2025) and Deep-
+shift from the diagonal, meaning that aj > j for                                                           Embed (RWKV Team, 2025). Furthermore, ap-
+a wide range of layers. For instance, the represen-                                                        proaches like OTT (Huang et al., 2025) and
+tations formed at layer 5 of DSE-27B align most                                                            BLT (Pagnoni et al., 2025) demonstrate substantial
+closely with those at approximately layer 12 of the                                                        improvements in language modeling by scaling the
+MoE baseline.                                                                                              input vocabulary with hash embeddings (Tito Sven-
+                                                                                                           strup et al., 2017). Similarly, SCONE (Yu et al.,
+   This consistent off-diagonal structure indicates
+                                                                                                           2025) extends model capacity by employing an
+that DSE effectively compresses the representa-
+                                                                                                           auxiliary model to pre-compute billions of frequent
+tional progression of the baseline. Combined with
+                                                                                                           n-gram embeddings which are offloaded to off-chip
+the LogitLens findings, these results substantiate
+                                                                                                           storage during inference, enabling massive param-
+our central claim: DSE is functionally equivalent
+                                                                                                           eter scaling with negligible overhead.
+to increasing effective depth. The explicit lookup
+mechanism shifts the model into later-stage repre-                                                         8        Conclusion
+sentations earlier, relieving the early transformer
+blocks from the burden of “rediscovering” knowl-                                                           We propose Deep Sparse Embedding (DSE), a con-
+edge from scratch.                                                                                         ditional memory module that retrieves hashed N-
+                                                                                                           gram embeddings with constant-time lookup. Spar-
+                                                                                                           sity allocation reveals a U-shaped trade-off: shift-
+7   Related Work                                                                                           ing parameters from experts to DSE improves ef-
+                                                                                                           ficiency. A 27B DSE model outperforms matched
+Mixture-of-Experts. MoE architectures decou-                                                               MoE baselines across knowledge, reasoning, code,
+ple model capacity from computational cost by                                                              math, and long-context tasks. Also, its determin-
+conditionally activating a sparse subset of experts                                                        istic hashing enables deployment-friendly host of-
+per token (Shazeer et al., 2017). Subsequent inno-                                                         floading.
+vations (Lepikhin et al., 2020; Lewis et al., 2021;
+                                                                                                           Limitations
+Fedus et al., 2022; Du et al., 2022) enabled super-
+linear parameter scaling while maintaining con-                                                            While Deep Sparse Embedding (DSE) improves
+stant inference costs. More recently, DeepSeek-                                                            parameter efficiency by introducing a hashed N-
+MoE (Dai et al., 2024) demonstrated superior ef-                                                           gram lookup primitive, it also comes with several
+ficiency. Adopting this architecture, recent mod-                                                          limitations.
+els (Liu et al., 2024; Team et al., 2025) have further                                                        (1) Our experiments are conducted with a spe-
+pushed total parameters to an extremely large scale.                                                       cific backbone design and optimization recipe. The
+                                                                                               4975
+optimal sparsity allocation ratio and the magnitude      Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng,
+of gains may vary with different expert-routing           Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan
+                                                          Zhuang, Yonghao Zhuang, Joseph E. Gonzalez, Ion
+strategies, attention variants, depth/width scaling,
+                                                          Stoica, and Eric P. Xing. 2023. Vicuna: An open-
+training data mixtures, or token budgets;                 source chatbot impressing gpt-4 with 90%* chatgpt
+   (2) We also primarily study pre-training and           quality.
+long-context extension; results in post-training sce-
+                                                         Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot,
+nario (SFT and RL) remain underexplored.                   Ashish Sabharwal, Carissa Schoenick, and Oyvind
+                                                           Tafjord. 2018. Think you have solved question an-
+Acknowlegement                                             swering? try arc, the ai2 reasoning challenge. arXiv
+                                                           preprint arXiv:1803.05457.
+This work is supported in part by the National Nat-
+                                                         Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian,
+ural Science Foundation of China (62576016).               Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias
+                                                           Plappert, Jerry Tworek, Jacob Hilton, Reiichiro
+                                                           Nakano, and 1 others. 2021. Training verifiers
+References                                                 to solve math word problems. arXiv preprint
+                                                           arXiv:2110.14168.
+Zeyuan Allen-Zhu. 2025. Physics of language models:
+  Part 4.1, architecture design and the magic of canon   Gheorghe Comanici, Eric Bieber, Mike Schaekermann,
+  layers. arXiv preprint arXiv:2512.17351.                 Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Mar-
+                                                           cel Blistein, Ori Ram, Dan Zhang, Evan Rosen, and
+Jacob Austin, Augustus Odena, Maxwell Nye, Maarten         1 others. 2025. Gemini 2.5: Pushing the frontier with
+   Bosma, Henryk Michalewski, David Dohan, Ellen           advanced reasoning, multimodality, long context, and
+   Jiang, Carrie Cai, Michael Terry, Quoc Le, and 1        next generation agentic capabilities. arXiv preprint
+   others. 2021. Program synthesis with large language     arXiv:2507.06261.
+   models. arXiv preprint arXiv:2108.07732.
+                                                         Róbert Csordás, Christopher D Manning, and Christo-
+                                                           pher Potts. 2025. Do language models use their depth
+Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Ben-
+                                                           efficiently? arXiv preprint arXiv:2505.13898.
+  gio. 2014. Neural machine translation by jointly
+  learning to align and translate. arXiv preprint        Damai Dai, Chengqi Deng, Chenggang Zhao, RX Xu,
+  arXiv:1409.0473.                                         Huazuo Gao, Deli Chen, Jiashi Li, Wangding Zeng,
+                                                           Xingkai Yu, Yu Wu, and 1 others. 2024. Deepseek-
+Nora Belrose, Zach Furman, Logan Smith, Danny Ha-          moe: Towards ultimate expert specialization in
+  lawi, Igor Ostrovsky, Lev McKinney, Stella Bider-        mixture-of-experts language models. arXiv preprint
+  man, and Jacob Steinhardt. 2023. Eliciting latent        arXiv:2401.06066.
+  predictions from transformers with the tuned lens.
+  arXiv preprint arXiv:2303.08112.                       MohammadReza Davari, Stefan Horoi, Amine Natik,
+                                                          Guillaume Lajoie, Guy Wolf, and Eugene Belilovsky.
+Xiao Bi, Deli Chen, Guanting Chen, Shanhuang Chen,        2022. Reliability of cka as a similarity measure in
+  Damai Dai, Chengqi Deng, Honghui Ding, Kai Dong,        deep learning. arXiv preprint arXiv:2210.16156.
+  Qiushi Du, Zhe Fu, and 1 others. 2024. Deepseek llm:
+  Scaling open-source language models with longter-      DeepSeek-AI, Aixin Liu, Bei Feng, Bin Wang, Bingx-
+  mism. arXiv preprint arXiv:2401.02954.                   uan Wang, Bo Liu, Chenggang Zhao, Chengqi Dengr,
+                                                           Chong Ruan, Damai Dai, Daya Guo, Dejian Yang,
+Yonatan Bisk, Rowan Zellers, Jianfeng Gao, Yejin Choi,     Deli Chen, Dongjie Ji, Erhang Li, Fangyun Lin, Fuli
+  and 1 others. 2020. Piqa: Reasoning about physical       Luo, Guangbo Hao, Guanting Chen, and 138 others.
+  commonsense in natural language. In Proceedings of       2024. Deepseek-v2: A strong, economical, and ef-
+  the AAAI conference on artificial intelligence, vol-     ficient mixture-of-experts language model. Preprint,
+  ume 34, pages 7432–7439.                                 arXiv:2405.04434.
+                                                         Ning Ding, Guangwei Xu, Yulin Chen, Xiaobin
+Yuen Ren Chao and George Kingsley Zipf. 1950. Hu-          Wang, Xu Han, Pengjun Xie, Haitao Zheng,
+  man behavior and the principle of least effort: An       and Zhiyuan Liu. 2021.       Few-nerd: A few-
+  introduction to human ecology. Language, 26:394.         shot named entity recognition dataset.         In
+                                                           Proceedings of the 59th Annual Meeting of the
+Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan,          Association for Computational Linguistics and the
+ Henrique Ponde de Oliveira Pinto, Jared Kaplan,           11th International Joint Conference on Natural
+ Harri Edwards, Yuri Burda, Nicholas Joseph, Greg          Language Processing (Volume 1: Long Papers),
+ Brockman, Alex Ray, Raul Puri, Gretchen Krueger,          pages 3198–3213.
+ Michael Petrov, Heidy Khlaaf, Girish Sastry, Pamela
+ Mishkin, Brooke Chan, Scott Gray, and 39 others.        Nan Du, Yanping Huang, Andrew M Dai, Simon Tong,
+ 2021. Evaluating large language models trained on         Dmitry Lepikhin, Yuanzhong Xu, Maxim Krikun,
+ code. Preprint, arXiv:2107.03374.                         Yanqi Zhou, Adams Wei Yu, Orhan Firat, and 1
+                                                     4976
+  others. 2022. Glam: Efficient scaling of language       Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian
+  models with mixture-of-experts. In International          Sun. 2016. Deep residual learning for image recog-
+  conference on machine learning, pages 5547–5569.          nition. In Proceedings of the IEEE conference on
+  PMLR.                                                     computer vision and pattern recognition, pages 770–
+                                                            778.
+Dheeru Dua, Yizhong Wang, Pradeep Dasigi, Gabriel
+  Stanovsky, Sameer Singh, and Matt Gardner. 2019.        Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou,
+  Drop: A reading comprehension benchmark re-               Mantas Mazeika, Dawn Song, and Jacob Steinhardt.
+  quiring discrete reasoning over paragraphs. arXiv         2020. Measuring massive multitask language under-
+  preprint arXiv:1903.00161.                                standing. arXiv preprint arXiv:2009.03300.
+                                                          Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul
+Stefan Elfwing, Eiji Uchibe, and Kenji Doya. 2018.          Arora, Steven Basart, Eric Tang, Dawn Song, and Ja-
+   Sigmoid-weighted linear units for neural network         cob Steinhardt. 2021. Measuring mathematical prob-
+   function approximation in reinforcement learning.        lem solving with the math dataset. arXiv preprint
+   Neural networks, 107:3–11.                               arXiv:2103.03874.
+
+Lizhe Fang, Yifei Wang, Zhaoyang Liu, Chenheng            Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shan-
+  Zhang, Stefanie Jegelka, Jinyang Gao, Bolin Ding,         tanu Acharya, Dima Rekesh, Fei Jia, and Boris Gins-
+  and Yisen Wang. What is wrong with perplex-               burg. Ruler: What’s the real context size of your
+  ity for long-context language modeling? In The            long-context language models? In First Conference
+  Thirteenth International Conference on Learning           on Language Modeling.
+  Representations.
+                                                          Hongzhi Huang, Defa Zhu, Banggu Wu, Yutao Zeng,
+                                                            Ya Wang, Qiyang Min, and Xun Zhou. 2025. Over-
+William Fedus, Barret Zoph, and Noam Shazeer. 2022.
+                                                            tokenized transformer: Vocabulary is generally worth
+  Switch transformers: Scaling to trillion parameter
+                                                            scaling. arXiv preprint arXiv:2501.16975.
+  models with simple and efficient sparsity. Journal of
+  Machine Learning Research, 23(120):1–39.                Yuzhen Huang, Yuzhuo Bai, Zhihao Zhu, Junlei
+                                                            Zhang, Jinghan Zhang, Tangjun Su, Junteng Liu,
+Leo Gao, Stella Biderman, Sid Black, Laurence Gold-         Chuancheng Lv, Yikai Zhang, Yao Fu, and 1 others.
+  ing, Travis Hoppe, Charles Foster, Jason Phang,           2023. C-eval: A multi-level multi-discipline chinese
+  Horace He, Anish Thite, Noa Nabeshima, and 1              evaluation suite for foundation models. Advances in
+  others. 2020. The pile: An 800gb dataset of di-           Neural Information Processing Systems, 36:62991–
+  verse text for language modeling. arXiv preprint          63010.
+  arXiv:2101.00027.
+                                                          Keller Jordan, Yuchen Jin, Vlado Boza, Jiacheng You,
+Aryo Pradipta Gema, Joshua Ong Jun Leang, Giwon             Franz Cesista, Laker Newhouse, and Jeremy Bern-
+  Hong, Alessio Devoto, Alberto Carlo Maria Mancino,        stein. 2024. Muon: An optimizer for hidden layers
+  Rohit Saxena, Xuanli He, Yu Zhao, Xiaotang Du, Mo-        in neural networks.
+  hammad Reza Ghasemi Madani, and 1 others. 2025.         Mandar Joshi, Eunsol Choi, Daniel S Weld, and Luke
+  Are we done with mmlu? In Proceedings of the 2025        Zettlemoyer. 2017. Triviaqa: A large scale distantly
+  Conference of the Nations of the Americas Chapter        supervised challenge dataset for reading comprehen-
+  of the Association for Computational Linguistics:        sion. arXiv preprint arXiv:1705.03551.
+  Human Language Technologies (Volume 1: Long
+  Papers), pages 5069–5096.                               Diederik P Kingma. 2014. Adam: A method for stochas-
+                                                            tic optimization. arXiv preprint arXiv:1412.6980.
+Asma Ghandeharioun, Avi Caciularu, Adam Pearce,
+  Lucas Dixon, and Mor Geva. 2024. Patchscopes:           Simon Kornblith, Mohammad Norouzi, Honglak Lee,
+  A unifying framework for inspecting hidden rep-           and Geoffrey Hinton. 2019. Similarity of neural
+  resentations of language models. In International         network representations revisited. In International
+  Conference on Machine Learning, pages 15466–              conference on machine learning, pages 3519–3529.
+  15490. PMLR.                                              PMlR.
+                                                          Taku Kudo and John Richardson. 2018. Sentencepiece:
+Arthur Gretton, Olivier Bousquet, Alex Smola, and           A simple and language independent subword tok-
+  Bernhard Schölkopf. 2005. Measuring statisti-             enizer and detokenizer for neural text processing.
+  cal dependence with hilbert-schmidt norms. In             Preprint, arXiv:1808.06226.
+  International conference on algorithmic learning
+  theory, pages 63–77. Springer.                          Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying
+                                                           Sheng, Lianmin Zheng, Cody Hao Yu, Joseph Gon-
+Alex Gu, Baptiste Rozière, Hugh Leather, Armando           zalez, Hao Zhang, and Ion Stoica. 2023. Efficient
+  Solar-Lezama, Gabriel Synnaeve, and Sida I Wang.         memory management for large language model serv-
+  2024. Cruxeval: A benchmark for code reason-             ing with pagedattention. In Proceedings of the 29th
+  ing, understanding and execution. arXiv preprint         symposium on operating systems principles, pages
+  arXiv:2401.03065.                                        611–626.
+                                                      4977
+Guokun Lai, Qizhe Xie, Hanxiao Liu, Yiming Yang,          Bo Peng, Eric Alcaide, Quentin Anthony, Alon Albalak,
+  and Eduard Hovy. 2017. Race: Large-scale reading          Samuel Arcadinho, Stella Biderman, Huanqi Cao,
+  comprehension dataset from examinations. arXiv            Xin Cheng, Michael Chung, Matteo Grella, and 1
+  preprint arXiv:1704.04683.                                others. 2023a. Rwkv: Reinventing rnns for the trans-
+                                                            former era. arXiv preprint arXiv:2305.13048.
+Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu,
+ Dehao Chen, Orhan Firat, Yanping Huang, Maxim            Bowen Peng, Jeffrey Quesnelle, Honglu Fan, and Enrico
+ Krikun, Noam Shazeer, and Zhifeng Chen. 2020.              Shippole. 2023b. Yarn: Efficient context window
+ Gshard: Scaling giant models with conditional com-         extension of large language models. arXiv preprint
+ putation and automatic sharding. arXiv preprint            arXiv:2309.00071.
+ arXiv:2006.16668.
+                                                          Steven T Piantadosi. 2014. Zipf’s word frequency
+Mike Lewis, Shruti Bhosale, Tim Dettmers, Naman              law in natural language: A critical review and fu-
+  Goyal, and Luke Zettlemoyer. 2021. Base layers:            ture directions. Psychonomic bulletin & review,
+  Simplifying training of large, sparse models. In           21(5):1112–1130.
+  Proceedings of the 38th International Conference
+  on Machine Learning, volume 139 of Proceedings          RWKV Team. 2025. Rwkv architecture history. https:
+  of Machine Learning Research, pages 6265–6274.           //wiki.rwkv.com/basic/architecture.html.
+  PMLR.                                                     Section “RWKV-V8’s DeepEmbed”, accessed
+                                                            2025-12-09.
+Haonan Li, Yixuan Zhang, Fajri Koto, Yifei Yang, Hai
+  Zhao, Yeyun Gong, Nan Duan, and Timothy Bald-           Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhaga-
+  win. 2024. Cmmlu: Measuring massive multitask             vatula, and Yejin Choi. 2021. Winogrande: An
+  language understanding in chinese. In Findings of         adversarial winograd schema challenge at scale.
+  the Association for Computational Linguistics: ACL        Communications of the ACM, 64(9):99–106.
+  2024, pages 11260–11285.
+                                                          Seed, Baisheng Li, Banggu Wu, Bole Ma, Bowen Xiao,
+Raymond Li, Loubna Ben Allal, Yangtian Zi, Niklas           Chaoyi Zhang, Cheng Li, Chengyi Wang, Chengyin
+  Muennighoff, Denis Kocetkov, Chenghao Mou, Marc           Xu, Chi Zhang, Chong Hu, Daoguang Zan, Defa Zhu,
+  Marone, Christopher Akiki, Jia Li, Jenny Chim,            Dongyu Xu, Du Li, Faming Wu, Fan Xia, Ge Zhang,
+  Qian Liu, Evgenii Zheltonozhskii, Terry Yue Zhuo,         Guang Shi, and 100 others. 2025. Virtual width
+  Thomas Wang, Olivier Dehaene, Mishig Davaadorj,           networks. Preprint, arXiv:2511.11238.
+  Joel Lamy-Poirier, João Monteiro, Oleh Shliazhko,
+  and 48 others. 2023. Starcoder: may the source be       Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz,
+  with you! Preprint, arXiv:2305.06161.                     Andy Davis, Quoc Le, Geoffrey Hinton, and Jeff
+                                                            Dean. 2017. Outrageously large neural networks:
+Wenhao Li, Fanchao Qi, Maosong Sun, Xiaoyuan                The sparsely-gated mixture-of-experts layer. arXiv
+ Yi, and Jiarui Zhang. 2021. Ccpm: A chinese                preprint arXiv:1701.06538.
+ classical poetry matching dataset. arXiv preprint
+ arXiv:2106.01979.                                        Freda Shi, Mirac Suzgun, Markus Freitag, Xuezhi
+                                                            Wang, Suraj Srivats, Soroush Vosoughi, Hyung Won
+Aixin Liu, Bei Feng, Bin Wang, Bingxuan Wang,               Chung, Yi Tay, Sebastian Ruder, Denny Zhou, and
+  Bo Liu, Chenggang Zhao, Chengqi Dengr, Chong              1 others. 2022. Language models are multilin-
+  Ruan, Damai Dai, Daya Guo, and 1 others. 2024.            gual chain-of-thought reasoners. arXiv preprint
+  Deepseek-v2: A strong, economical, and efficient          arXiv:2210.03057.
+  mixture-of-experts language model. arXiv preprint
+  arXiv:2405.04434.                                       Kai Sun, Dian Yu, Dong Yu, and Claire Cardie. 2020. In-
+                                                            vestigating prior knowledge for challenging chinese
+Alex Mallen, Akari Asai, Victor Zhong, Rajarshi Das,        machine reading comprehension. Transactions of the
+  Daniel Khashabi, and Hannaneh Hajishirzi. 2023.           Association for Computational Linguistics, 8:141–
+  When not to trust language models: Investigating          155.
+  effectiveness of parametric and non-parametric mem-
+  ories. In Proceedings of the 61st Annual Meeting        Mirac Suzgun, Nathan Scales, Nathanael Schärli, Se-
+  of the Association for Computational Linguistics          bastian Gehrmann, Yi Tay, Hyung Won Chung,
+  (Volume 1: Long Papers), pages 9802–9822.                 Aakanksha Chowdhery, Quoc Le, Ed Chi, Denny
+                                                            Zhou, and 1 others. 2023. Challenging big-bench
+nostalgebraist. 2020. interpreting gpt: the logit lens.     tasks and whether chain-of-thought can solve them.
+  LessWrong.                                                In Findings of the Association for Computational
+                                                            Linguistics: ACL 2023, pages 13003–13051.
+Artidoro Pagnoni, Ramakanth Pasunuru, Pedro Ro-
+  driguez, John Nguyen, Benjamin Muller, Margaret Li,     Gemma Team. 2025. Gemma 3n.
+  Chunting Zhou, Lili Yu, Jason E Weston, Luke Zettle-
+  moyer, and 1 others. 2025. Byte latent transformer:     Kimi Team, Yifan Bai, Yiping Bao, Guanduo Chen,
+  Patches scale better than tokens. In Proceedings          Jiahao Chen, Ningxin Chen, Ruijue Chen, Yanru
+  of the 63rd Annual Meeting of the Association             Chen, Yuankun Chen, Yutian Chen, and 1 others.
+  for Computational Linguistics (Volume 1: Long             2025. Kimi k2: Open agentic intelligence. arXiv
+  Papers), pages 9238–9258.                                 preprint arXiv:2507.20534.
+                                                      4978
+Dan Tito Svenstrup, Jonas Hansen, and Ole Winther.           routed experts per token), this model scales to
+  2017. Hash embeddings for efficient word represen-         26.7B total parameters while maintaining the
+  tations. Advances in neural information processing
+                                                             same activated parameters as Dense-4B.
+  systems, 30.
+
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob           • DSE-27B adopts the overall design of MoE-
+  Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz              27B but reduces the number of routed experts
+  Kaiser, and Illia Polosukhin. 2017. Attention is           from 72 to 55 and assigns the freed param-
+  all you need. Advances in neural information               eter budget to a 5.7B-parameter DSE mod-
+  processing systems, 30.
+                                                             ule, keeping the total model size constant at
+Yubo Wang, Xueguang Ma, Ge Zhang, Yuansheng Ni,              26.7B. For the DSE module configuration, we
+  Abhranil Chandra, Shiguang Guo, Weiming Ren,               set the maximum N-gram size to 3, the num-
+  Aaran Arulraj, Xuan He, Ziyan Jiang, and 1 oth-            ber of heads to 8, and the dimension to 1280.
+  ers. 2024. Mmlu-pro: A more robust and chal-
+  lenging multi-task language understanding bench-           Regarding optimization, the DSE embedding
+  mark. Advances in Neural Information Processing            parameters utilize a learning rate scaled by
+  Systems, 37:95266–95290.                                   5× relative to the global learning rate and are
+Zhenda Xie, Yixuan Wei, Huanqi Cao, Chenggang Zhao,
+                                                             optimized using Adam (Kingma, 2014) with
+  Chengqi Deng, Jiashi Li, Damai Dai, Huazuo Gao,            zero weight decay. Additionally, the DSE con-
+  Jiang Chang, Liang Zhao, Shangyan Zhou, Zhean              volution parameters are initialized to zero to
+  Xu, Zhengyan Zhang, Wangding Zeng, Shengding               ensure an initial identity mapping.
+  Hu, Yuqing Wang, Jingyang Yuan, Lean Wang, and
+  Wenfeng Liang. 2025. mhc: Manifold-constrained           • DSE-40B retains the same setting as DSE-
+  hyper-connections. Preprint, arXiv:2512.24880.
+                                                             27B, but scales sparse embedding module to
+Da Yu, Edith Cohen, Badih Ghazi, Yangsibo Huang, Pri-        18.5B parameters (totaling 39.5B parameters)
+  tish Kamath, Ravi Kumar, Daogao Liu, and Chiyuan           to investigate scaling behavior.
+  Zhang. 2025. Scaling embedding layers in language
+  models. arXiv preprint arXiv:2502.01637.
+
+Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali
+  Farhadi, and Yejin Choi. 2019. Hellaswag: Can a
+  machine really finish your sentence? arXiv preprint
+  arXiv:1905.07830.
+
+Wanjun Zhong, Ruixiang Cui, Yiduo Guo, Yaobo
+ Liang, Shuai Lu, Yanlin Wang, Amin Saied, Weizhu
+ Chen, and Nan Duan. 2024. Agieval: A human-
+ centric benchmark for evaluating foundation models.
+ In Findings of the Association for Computational
+ Linguistics: NAACL 2024, pages 2299–2314.
+
+Defa Zhu, Hongzhi Huang, Zihao Huang, Yutao
+  Zeng, Yunyao Mao, Banggu Wu, Qiyang Min, and
+  Xun Zhou. 2025. Hyper-connections. Preprint,
+  arXiv:2409.19606.
+
+Appendices
+A    Detailed Model Architecture and
+     Hyper Parameters
+    • Dense-4B serves as the dense baseline. It
+      utilizes the backbone architecture described
+      above, incorporating a standard dense FFN
+      into every block.
+
+    • MoE-27B replaces the standard dense FFN
+      with a DeepSeekMoE module (Dai et al.,
+      2024). Configured with 72 routed experts and
+      2 shared experts (activating the top-k = 6
+                                                    4979
+                                   Dense-4B         MoE-27B      DSE-27B        DSE-40B
+Total Params                          4.1B           26.7B          26.7B         39.5B
+Active Params                                                3.8B
+Total Tokens                                                 262B
+Layers                                                        30
+Dimension                                                    2560
+Leading Dense Layers                     -             1              1              1
+Routed Experts                           -            72             55             55
+Active Experts                           -             6              6              6
+Shared Experts                           -             2              2              2
+Attention module                              MLA (DeepSeek-AI et al., 2024)
+RoPE θ                                                   10000
+mHC Expansion Rate                                          4
+Sequence Length                                           4096
+Vocab Size                                              129280
+Batch Size                                                1280
+Training Steps                                           50000
+Optimizer                                       Muon (Jordan et al., 2024)
+Base Learning Rate                                        4e-4
+Lr Scheduler                                   Step Decay (Bi et al., 2024)
+Weight Decay                                               0.1
+DSE Dim                                  -             -           1280       1280
+DSE Vocab Size                           -             -         2262400    7239680
+DSE Num Head                             -             -             8          8
+DSE Layer                                -             -          [2,15]     [2,15]
+DSE N-gram                               -             -           [2,3]      [2,3]
+DSE combine mHC                          -             -           True       True
+DSE tokenizer compression                -             -           True       True
+DSE Conv Zero Init                       -             -           True       True
+DSE Lr Multipler                         -             -            x5         x5
+DSE Weight Decay                         -             -            0.0        0.0
+DSE Optimizer (Embed. only)              -             -         Adam (Kingma, 2014)
+
+      Table 3: Detailed model architecture information and training hyper parameters.
+
+
+
+
+                                             4980
+B    Full Benchmark Curves                                • Knowledge&Reasoning:
+                                                            MMLU (Hendrycks et al., 2020), MMLU-
+                                                            Redux (Gema et al., 2025), MMLU-
+                                                            Pro (Wang et al., 2024), CMMLU (Li
+                                                            et al., 2024), C-Eval (Huang et al., 2023),
+                                                            AGIEval (Zhong et al., 2024), ARC-
+                                                            Easy/Challenge (Clark et al., 2018),
+                                                            TriviaQA (Joshi et al., 2017), TriviaQA-ZH
+                                                            (internal), PopQA (Mallen et al., 2023),
+                                                            CCPM (Li et al., 2021), BBH (Suzgun
+                                                            et al., 2023), HellaSwag (Zellers et al.,
+                                                            2019), PIQA (Bisk et al., 2020), and
+                                                            WinoGrande (Sakaguchi et al., 2021).
+
+                                                          • Reading Comprehension: DROP (Dua et al.,
+                                                            2019), RACE (Middle/High) (Lai et al., 2017),
+                                                            and C3 (Sun et al., 2020).
+
+                                                          • Code & Math: HumanEval (Chen et al.,
+                                                            2021), MBPP (Austin et al., 2021), Crux-
+                                                            Eval (Gu et al., 2024), GSM8K (Cobbe
+                                                            et al., 2021), MGSM (Shi et al., 2022), and
+                                                            MATH (Hendrycks et al., 2021).
+
+
+
+
+    • Language Modeling: We report loss on the
+      test set of The Pile (Gao et al., 2020) and an
+      internal validation set drawn from the same
+      distribution as the training data.
+                                                   4981
+                                                               MoE-27B           DSE-27B
+                     Pile-test                         MMLU                            MMLU-Redux                        MMLU-PRO
+                                        0.60                              0.64
+       2.00                                                                                                0.300
+                                                                          0.62
+       1.98                             0.58                                                               0.285
+                                                                          0.60                             0.270
+       1.96                             0.56
+                                                                          0.58                             0.255
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                      CMMLU                            CEval                             AGIEval                          ARC-Easy
+                                       0.625                              0.44                             0.885
+      0.600
+                                       0.600                              0.42                             0.870
+      0.575                                                               0.40                             0.855
+                                       0.575
+      0.550                            0.550                              0.38                             0.840
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                ARC-Challenge                         TriviaQA           0.765
+                                                                                       TriviaQA-ZH                         PopQA
+                                        0.50                                                               0.195
+      0.725                                                              0.750
+                                        0.48                                                               0.190
+      0.700                                                              0.735
+                                        0.46                                                               0.185
+      0.675                                                              0.720
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                      CCPM                             BBH                             HellaSwag                            PIQA
+       0.87
+                                                                                                           0.735
+                                        0.54                              0.72
+       0.84
+                                        0.51                                                               0.720
+                                                                          0.71
+       0.81
+                                        0.48                                                               0.705
+                                                                          0.70
+       0.78
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                    WinoGrande                         DROP                            RACE-High                         RACE-Middle
+      0.690                                                              0.780                             0.825
+                                        0.58
+                                                                         0.765                             0.810
+      0.675                             0.56
+                                                                         0.750                             0.795
+      0.660                             0.54
+                                                                         0.735
+                                                                                                           0.780
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                        C3                           HumanEval                             MBPP                          Cruxeval-o
+                                        0.42
+       0.81                                                               0.48                             0.344
+                                        0.39
+       0.78                                                               0.46                             0.336
+                                        0.36
+       0.75                                                               0.44
+                                        0.33                                                               0.328
+                                                                          0.42
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+                    Cruxeval-i                        GSM8K                              MGSM                               MATH
+       0.34                            0.600                              0.48                              0.30
+
+       0.32                            0.575                                                                0.28
+                                                                          0.44
+       0.30                            0.550
+                                                                          0.40                              0.26
+                                       0.525
+              42k        46k     50k           42k       46k       50k           42k        46k      50k           42k        46k      50k
+
+
+Figure 4: Benchmark curves comparing MoE-27B and DSE-27B over the last 10k training steps.
+
+
+
+
+                                                                   4982
+C   Case Study of Tokenizer Compression
+
+
+
+
+                                          4983
+               Merge          Normalized
+   Rank                                                                  Original Tokens
+               Count            Token
+     1           163              ’␣’                 ’\t’, ’\n’, ’\r’, ’␣’, ’␣␣’, ’\n\n’, ’␣␣␣’, ’␣\n’, . . .
+     2           54               ’a’                      ’A’, ’a’, ’␣a’, ’␣A’, ’á’, ’ä’, ’ã’, ’ą’, . . .
+     3           40               ’o’                       ’O’, ’o’, ’␣o’, ’ó’, ’ö’, ’ô’, ’õ’, ’ő’, . . .
+     4           35               ’e’                       ’E’, ’e’, ’␣e’, ’é’, ’è’, ’ę’, ’ě’, ’ê’, . . .
+     5           30               ’i’                       ’I’, ’i’, ’␣I’, ’í’, ’ì’, ’î’, ’ı̄’, ’ï’, . . .
+
+Table 4: Top-5 merged tokens by Tokenizer Compression. Overall compression ratio: 76.57% for our 128k tokenizer.
+
+
+
+
+                                                     4984
+D   Case Study of Gating Mechanism
+
+
+
+
+               Figure 5: Visualization of DSE gate activations of a Chinese news report.
+
+
+
+
+            Figure 6: Visualization of DSE gate activations on a representative code snippet.
+
+
+
+
+                                                  4985
+                         Figure 7: Visualization of DSE gate activations of a scientific paper.
+
+
+E       Entity Resolution Example
+
+Table 5: Entity resolution example reproduced from
+Ghandeharioun et al. (2024). This table illustrates
+the progressive integration of context tokens for:
+"Diana, Princess of Wales".
+
+ Layer     Generation                       Explanation
+
+    1-2    : Country in the United King-    Wales
+           dom
+    3      : Country in Europe              Wales
+    4      :   Title held by female         Princess of
+           sovereigns in their own right    Wales     (un-
+           or by queens consort             spec.)
+    5      : Title given to the wife of     Princess of
+           the Prince of Wales (and later   Wales     (un-
+           King)                            spec.)
+    6      : Diana, Princess of Wales       Diana,
+           (1961-1997), the first wife of   Princess of
+           Prince Charles, who was fa-      Wales
+           mous for her beauty
+
+
+
+
+                                                             4986
+F   System Design
+
+
+
+
+                                                            Transformer Block
+           MoE                         MoE                      with DSE
+
+
+
+                                                            Transformer Block
+
+         Attention                   Attention
+                                                            Transformer Block
+                                                                with DSE                                  Offloaded DSE
+                                                                                                           (SSD, DRAM)
+
+
+           DSE         All2All         DSE                  Transformer Block
+
+
+                                                            Vocab Embedding
+
+                                 Transformer Block
+                                                                       On Device                On Host
+                                 Vocab Embedding                      Computation           Communication
+
+
+                                     Input IDs                                      Input IDs
+
+               (a) DSE at training                                              (b) DSE at inference
+
+
+
+
+Figure 8: System implementation of DSE. (a) Training Phase: The massive embedding tables are sharded across
+available GPUs. An All-to-All communication primitive is employed to retrieve active embedding rows across
+devices. (b) Inference Phase: DSE tables are offloaded to host memory. By exploiting the deterministic retrieval
+logic, the host asynchronously prefetches and transfers embeddings, overlapping communication with the on-device
+computation of preceding Transformer blocks.
+
+
+
+
+                                                     4987
+  G                          Sensitivity Analysis: Impact of DSE                                                                                           with in-context signal.
+                             Module Ablation                                                                                                                  This trade-off highlights the structural necessity
+                                                                                                                                                           of the gating mechanism. Because the DSE module
+                                          Reading Comprehension
+                                          Commonsense Reasoning
+                                                                              Knowledge-Intensive Reasoning
+                                                                              Code
+                                                                                                                     Algorithmic Reasoning
+                                                                                                                     Factual Knowledge                     operates via static routing on hash IDs, it is inher-
+                                                                                                                                                           ently context-agnostic and prone to hash collisions.
+                       100    93%
+                                    89%
+                                          84%         85%
+                                                81%         81%   81%   78%
+                       80                                                      75%         76%
+
+                                                                                                                                                           The DSE-F ORCED experiment demonstrates that
+Retained Performance
+                                                                                     72%
+                                                                                                 68%         67%
+                                                                                                                   62%
+                       60                                                                              58%
+
+
+
+   (% of Baseline)
+                       40
+                                                                                                                         44%
+                                                                                                                               36%
+                                                                                                                                     44%   44%
+
+                                                                                                                                                 29%
+                                                                                                                                                           unfiltered injection of such static signals introduces
+                       20                                                                                                                                  noise that disrupts precise reasoning. Consequently,
+                        0
+                                 CE C3
+                                    -M
+                                RA ddle
+                                   CE
+                                 He OP
+                             AR llaSw
+                               C-C ag
+                                   ha
+                                        i
+                                       -H
+                                       DR
+                                      lle  igh
+                                          ng
+                                        PIQ  Ae
+                                                                                                                                                           contextualized gating is a critical design element
+                                                                                                                                                           that significantly enhances the module’s expressiv-
+                                    CM
+                                MM MLU
+                                    LUM
+                                   Cr O  ML
+                                        -PR  U
+                                Hu BPP
+                                   ma ux
+                                      MnE Ev al
+                                            val
+                             RA     GS
+                                     MG
+                                      MA BB
+                                        M8 SMH
+                                             K
+                               Tri TH
+                                  via QA
+                                      Po
+                                   Tri A
+                                       via-ZH
+                                          pQ
+                                           QA
+
+                                                                                                                                                           ity. By leveraging the backbone’s context-aware
+  Figure 9: Retained performance under the DSE-
+                                                                                                                                                           state to dynamically filter collision-induced noise,
+  D ISABLED setting, where the sparse embedding output
+  is completely suppressed.                                                                                                                                it effectively transforms a rigid, static lookup into
+                                                                                                                                                           a precise, context-dependent retrieval mechanism.
+                                                                                                                                                                                                        Reading Comprehension               Knowledge-Intensive Reasoning          Algorithmic Reasoning
+  Methodology and Caveat. To characterize the                                                                                                                                    100
+                                                                                                                                                                                                        Commonsense Reasoning               Code                                   Factual Knowledge
+
+
+  functional contribution of DSE, we evaluate the                                                                                                                                80         76%
+                                                                                                                                                                                                                    82%
+                                                                                                                                                                                                                          76%   73%   73%                                                          73%
+
+
+                                                                                                                                                          Retained Performance
+                                                                                                                                                                                                  68%                                        68%
+
+  model (DSE-27B) under two intervention settings
+                                                                                                                                                                                                                                                                                                         64%
+                                                                                                                                                                                                                                                         58%               59%                                 60%
+                                                                                                                                                                                 60                     56%                                        57%
+
+
+
+                                                                                                                                                             (% of Baseline)
+  that override the learned gating mechanism while                                                                                                                               40
+                                                                                                                                                                                                              31%                                              29%
+                                                                                                                                                                                                                                                                     25%
+                                                                                                                                                                                                                                                                                 31%
+                                                                                                                                                                                                                                                                                       21%
+
+  keeping the backbone unchanged. We report re-
+                                                                                                                                                                                 20                                                                                                          12%
+
+                                                                                                                                                                                  0
+
+  tained performance relative to the full model (Fig-                                                                                                                                   CE              C3    OP  He IQA
+                                                                                                                                                                                                                     lla
+                                                                                                                                                                                                                C-C Swag
+                                                                                                                                                                                                                    ha   P
+                                                                                                                                                                                           -M i          DR          CMlle
+                                                                                                                                                                                                                       MM  ng
+                                                                                                                                                                                                                            LU e
+                                                                                                                                                                                       RA ddle
+                                                                                                                                                                                                                 MM MLU
+                                                                                                                                                                                                                     LU
+                                                                                                                                                                                                                 Hu PRO
+                                                                                                                                                                                                                    ma   -
+                                                                                                                                                                                                                        nE
+                                                                                                                                                                                                                       MB   val
+                                                                                                                                                                                         CE  -H
+                                                                                                                                                                                                                    Cr P
+                                                                                                                                                                                                                       ux
+                                                                                                                                                                                                                       MA   P
+                                                                                                                                                                                                                           Ev
+                                                                                                                                                                                                                          BB  al
+                                                                                                                                                                                                                              H
+                                                                                                                                                                                                igh                  GS
+                                                                                                                                                                                                                      MG M8 THK
+
+  ures 9–10). Crucially, overriding a trained compo-
+                                                                                                                                                                                                                Tri pQA
+                                                                                                                                                                                                                   via Po   SM
+                                                                                                                                                                                  RA                                   QA
+                                                                                                                                                                                                                    Tri H
+                                                                                                                                                                                                                     AR via-Z
+                                                                                                                                                                                                                            QA
+
+
+
+  nent induces a training–inference inconsistency, po-                                                                                                      Figure 10: Retained performance under the DSE-
+  tentially introducing noise in complex tasks. Con-                                                                                                        F ORCED setting, where the sparse embedding output is
+  sequently, we prioritize the analysis of the two ex-                                                                                                      fully injected.
+  tremes of the sensitivity spectrum—Factual Knowl-
+  edge and Reading Comprehension—which exhibit
+  the highest signal-to-noise ratio under these stress                                                                                                      H                             System Efficiency and Inference
+  tests.                                                                                                                                                                                  Latency
+
+ DSE-D ISABLED In this setting, we force the                                                                                                               A pivotal system advantage of DSE over routing-
+ gate values to zero, effectively discarding the DSE                                                                                                       based MoE is that its sparse activations are ad-
+ signal (Figure 9). We observe a sharp functional                                                                                                          dressed by explicit, static hash IDs. This yields a
+ dichotomy. Factual knowledge benchmarks suffer                                                                                                            strictly deterministic memory access pattern: in-
+ a catastrophic collapse, retaining only ∼29–44% of                                                                                                        dices for the next DSE lookup are fixed once
+ the original performance (e.g., TriviaQA at 29%).                                                                                                         the token sequence is known and can be com-
+ This confirms that DSE acts as the primary reposi-                                                                                                        puted before the corresponding layer executes.
+ tory for parametric knowledge. In contrast, reading                                                                                                       This property naturally facilitates communication–
+ comprehension tasks are comparatively resilient,                                                                                                          computation overlap. Concretely, the runtime can
+ retaining ∼81–93% (e.g., C3 at 93%), suggesting                                                                                                           asynchronously stage required embedding vectors
+ that context-grounded tasks rely primarily on the                                                                                                         from host memory into GPU HBM while the GPU
+ backbone’s attention mechanism.                                                                                                                           is occupied with dense attention and MLP kernels
+                                                                                                                                                           in preceding layers, effectively masking the host–
+ DSE-F ORCED We next consider the opposite                                                                                                                 device transfer latency.
+ extreme: bypassing the gating mechanism to force
+ DSE injection at full strength (Figure 10). This                                                                                                           Experimental Setup. We implemented an infer-
+ yields an asymmetric trade-off relative to DSE-                                                                                                            ence harness based on nano-vLLM2 —a stream-
+ D ISABLED. Factual knowledge substantially recov-                                                                                                          lined prototype of the industry-standard vLLM en-
+ ers (e.g., TriviaQA improves from 29% to 60%),                                                                                                             gine (Kwon et al., 2023). To obtain a clean latency
+ suggesting that “always-on” retrieval facilitates fact                                                                                                     baseline without the confounding communication
+ recall. However, reading comprehension degrades                                                                                                            patterns of expert dispatch, we benchmark on two
+ sharply (e.g., C3 drops from 93% to 56%), imply-                                                                                                           dense backbones (Dense-4B and Dense-8B). We
+ ing that unconditional injection actively interferes                                                                                                                             2
+                                                                                                                                                                                       https://github.com/GeeeekExplorer/nano-vllm
+
+                                                                                                                                                       4988
+insert a massive 100B-parameter DSE layer into          this section examines the subtle nuances of its be-
+the second Transformer block, with the entire em-       havior within specific contexts. To this end, we
+bedding table resident in host DRAM. During in-         run model inference on randomly selected Internet
+ference, the system prefetches embeddings for the       data as granular case studies to visualize and ana-
+DSE layer asynchronously, overlapping the PCIe          lyze the gating values assigned to individual tokens.
+transfer with the computation of the first block.       To ensure the robustness and generalizability of
+                                                        our analysis, we curate hundreds of samples span-
+Table 6: End-to-end Inference Throughput. We measure
+                                                        ning diverse knowledge domains, linguistic styles,
+inference throughput with a 100B-parameter DSE layer
+offloaded to host memory.
+                                                        and languages—including news articles, broadcast
+                                                        transcripts, scientific papers, and open-source code.
+                                                        More examples can be found in Appendix D.
+                 Experimental Setup
+                                                            DSE-27B utilizes mHC (Xie et al., 2025), where
+    Hardware                       NVIDIA H800
+    Workload                       512 Sequences        each of the four propagation paths is equipped with
+    Sequence Length           Uniform(100, 1024)        a standalone DSE module. For simplicity, we ag-
+                 Throughput Results                     gregate the values across all paths and utilize the
+    Base Model   Config.              Thr. (tok/s)
+                                                        maximum activation value as the indicator of DSE
+                                                        module strength. As demonstrated in Figure 11,
+                 Baseline                9,031.62
+    4B-Dense
+                 + 100B DSE              8,858.28       the DSE module distinctively selects tokens for
+                 Baseline                6,315.52
+                                                        contextualized modeling. The gate activation val-
+    8B-Dense                                            ues exhibit high sparsity and semantic sensitivity.
+                 + 100B DSE              6,140.02
+                                                        Specifically, we employ both bigram and trigram
+                                                        hash mapping functions, whereby information is
+Results. As detailed in Table 6, offloading a           aggregated at the terminal token of each n-gram.
+100B-parameter embedding table incurs a negligi-        This aggregation is empirically reflected by sig-
+ble throughput penalty: only 1.9% on the 4B back-       nificantly higher gate values at these positions, as
+bone and 2.8% on the 8B backbone. This confirms         illustrated in the figure.
+that the compute intensity of early dense blocks            Our empirical analysis reveals that the DSE gat-
+provides a sufficient temporal window to mask the       ing mechanism functions as a contextualized se-
+retrieval latency. Crucially, the effective commu-      mantic saliency filter. It prioritizes four distinct cat-
+nication volume per step scales with the number         egories: (1) high-entropy, informational-dense en-
+of activated slots rather than the total embedding      tities (’piston rings’, ’Corolla’, ’Pontiac Sunbird’),
+table size.                                             (2) precise numerical constraints (’1,000 miles’,
+   Crucially, these results represent a lower bound     ’55 mph’), (3) structural anchors (’and’, ’Because’),
+derived from a naive implementation that ignores        (4) common phrases (’Take your chances’, ’nose-
+request locality. Given the Zipfian nature of N-        hair’s worth of’).
+gram frequencies (Piantadosi, 2014; Chao and Zipf,
+1950), this distribution naturally motivates a Multi-
+Level Cache Hierarchy that stratifies storage across
+GPU HBM, CPU DRAM, and even NVMe SSDs
+based on access frequency. We hypothesize that
+such infrastructure-aware optimization would ef-
+fectively mask retrieval latency, rendering massive
+memory capacities practical with minimal over-
+head.
+
+I     Case Study: Analysis on DSE Gating
+      Mechanism
+What Does DSE Attend To? One of the core
+design elements of DSE is the contextualized gate,
+which regulates the information flow into the Trans-
+former’s attention module. While the previous sec-
+tion detailed the general function of the DSE signal,
+                                                     4989
+Figure 11: Illustration of DSE gate values on a broadcast snippet, deeper colors indicate higher gate values. Entities,
+numerical values, structural anchors and common phrases are the most common activated patterns.
+
+
+J   Long Context Training Details                            Evaluation Benchmarks. We assess long-
+                                                             context performance using LongPPL (Fang et al.)
+J.1 Experimental Setup                                       and RULER (Hsieh et al.). For LongPPL, we
+                                                             construct evaluation sets spanning four categories:
+Training Details. To enable long-context ca-                 long books, research papers, code repositories,
+pabilities, we adopt similar context expansion               and long chain-of-thought (CoT) trajectories. For
+strategy introduced in DeepSeek-V3 (Liu et al.,              RULER, we evaluate on 14 subsets aggregated into
+2024). Following the pre-training stage, we ap-              8 categories: Single (S), Multi-keys (MK), Multi-
+ply YaRN (Peng et al., 2023b) for context window             values (MV) and Multi-queries (MQ) Needle-in-a-
+extension in a 32768-token context training stage            Haystack; Multi-hop Variable Tracking (VT), Com-
+for 5,000 steps. The hyper-parameters are scale              mon Words Extraction (CWE), Frequent Words
+s = 10, α = 1, β = 32 and the scaling factor                 Extraction (FWE), and Question Answering (QA).
+f = 0.707. To align with the token count per
+batch in the pre-training phase, we scale down the
+training batch size by a factor of eight. The train-
+ing corpus comprises approximately 30B tokens of
+high-quality, long-context data.
+
+Model Configurations. We compare context ex-
+tensions across four distinct model configurations.
+We utilize the final pre-training checkpoints (50k
+steps) for both MoE-27B and DSE-27B. Addition-
+ally, to rigorously benchmark architectural effi-
+ciency, we select two intermediate checkpoints
+for DSE-27B at 41k and 46k steps. Crucially,
+DSE-27B (46k) is selected because it exhibits the
+same pre-training loss as the fully trained MoE-
+27B (50k). This creates a controlled "Iso-Loss"
+setting, ensuring that any performance divergence
+during context extension is attributable to the ar-
+chitecture (DSE vs. MoE) rather than the starting
+quality of the language model.
+                                                        4990
+

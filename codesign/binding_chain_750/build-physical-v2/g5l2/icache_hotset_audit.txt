@@ -1,0 +1,881 @@
+{
+ "cache_bytes": 16384,
+ "call_edge_conflicts": [
+  {
+   "a": "e_step",
+   "b": "gemv_with_quant.part.0",
+   "call_edge": true,
+   "shared_lines": 29
+  },
+  {
+   "a": "e_step",
+   "b": "t64_quantize_act",
+   "call_edge": true,
+   "shared_lines": 23
+  },
+  {
+   "a": "e_step",
+   "b": "t64_gemv_i4_q6",
+   "call_edge": true,
+   "shared_lines": 17
+  },
+  {
+   "a": "e_step",
+   "b": "lrintf",
+   "call_edge": true,
+   "shared_lines": 8
+  },
+  {
+   "a": "e_step",
+   "b": "t64_mat_get_code",
+   "call_edge": true,
+   "shared_lines": 4
+  },
+  {
+   "a": "rsp_val",
+   "b": "rspq_flush",
+   "call_edge": true,
+   "shared_lines": 2
+  },
+  {
+   "a": "rsp_val",
+   "b": "rspq_next_buffer",
+   "call_edge": true,
+   "shared_lines": 1
+  },
+  {
+   "a": "strlen",
+   "b": "w7_step_fail",
+   "call_edge": true,
+   "shared_lines": 1
+  }
+ ],
+ "conflicts": [
+  {
+   "a": "e_step",
+   "b": "rsp_val",
+   "call_edge": false,
+   "shared_lines": 66
+  },
+  {
+   "a": "rsp_gemv",
+   "b": "t64_swiglu",
+   "call_edge": false,
+   "shared_lines": 57
+  },
+  {
+   "a": "attention",
+   "b": "t64_swiglu",
+   "call_edge": false,
+   "shared_lines": 41
+  },
+  {
+   "a": "e_step",
+   "b": "sd_run_job",
+   "call_edge": false,
+   "shared_lines": 40
+  },
+  {
+   "a": "g3_trained_route.constprop.0",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 35
+  },
+  {
+   "a": "e_step",
+   "b": "gemv_with_quant.part.0",
+   "call_edge": true,
+   "shared_lines": 29
+  },
+  {
+   "a": "rsp_gemv",
+   "b": "t64_norm_quant",
+   "call_edge": false,
+   "shared_lines": 28
+  },
+  {
+   "a": "chain_hw_start",
+   "b": "e_step",
+   "call_edge": false,
+   "shared_lines": 25
+  },
+  {
+   "a": "e_step",
+   "b": "t64_quantize_act",
+   "call_edge": true,
+   "shared_lines": 23
+  },
+  {
+   "a": "gemv_with_quant.part.0",
+   "b": "sd_run_job",
+   "call_edge": false,
+   "shared_lines": 23
+  },
+  {
+   "a": "e_step",
+   "b": "rspq_next_buffer",
+   "call_edge": false,
+   "shared_lines": 23
+  },
+  {
+   "a": "gemv_with_quant.part.0",
+   "b": "rspq_next_buffer",
+   "call_edge": false,
+   "shared_lines": 23
+  },
+  {
+   "a": "attention",
+   "b": "t64_kv_store",
+   "call_edge": false,
+   "shared_lines": 23
+  },
+  {
+   "a": "rspq_next_buffer",
+   "b": "sd_run_job",
+   "call_edge": false,
+   "shared_lines": 22
+  },
+  {
+   "a": "e_step",
+   "b": "w7_chain_poll.constprop.0",
+   "call_edge": false,
+   "shared_lines": 19
+  },
+  {
+   "a": "e_step",
+   "b": "sd_service.part.0",
+   "call_edge": false,
+   "shared_lines": 19
+  },
+  {
+   "a": "g3_trained_route.constprop.0",
+   "b": "t64_swiglu",
+   "call_edge": false,
+   "shared_lines": 19
+  },
+  {
+   "a": "e_step",
+   "b": "t64_gemv_i4_q6",
+   "call_edge": true,
+   "shared_lines": 17
+  },
+  {
+   "a": "sd_service.part.0",
+   "b": "t64_quantize_act",
+   "call_edge": false,
+   "shared_lines": 16
+  },
+  {
+   "a": "g3_trained_route.constprop.0",
+   "b": "t64_norm_quant",
+   "call_edge": false,
+   "shared_lines": 16
+  },
+  {
+   "a": "e_step",
+   "b": "t64_rmsnorm",
+   "call_edge": false,
+   "shared_lines": 15
+  },
+  {
+   "a": "rsp_val",
+   "b": "t64_rmsnorm",
+   "call_edge": false,
+   "shared_lines": 15
+  },
+  {
+   "a": "__rdpq_block_next_buffer",
+   "b": "e_step",
+   "call_edge": false,
+   "shared_lines": 15
+  },
+  {
+   "a": "__ieee754_sqrtf",
+   "b": "e_step",
+   "call_edge": false,
+   "shared_lines": 14
+  },
+  {
+   "a": "sd_run_job",
+   "b": "t64_gemv_i4_q6",
+   "call_edge": false,
+   "shared_lines": 14
+  },
+  {
+   "a": "attention",
+   "b": "rsp_key",
+   "call_edge": false,
+   "shared_lines": 13
+  },
+  {
+   "a": "chain_hw_done",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 13
+  },
+  {
+   "a": "chain_hw_done",
+   "b": "t64_swiglu",
+   "call_edge": false,
+   "shared_lines": 13
+  },
+  {
+   "a": "attention",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 12
+  },
+  {
+   "a": "chain_hw_start",
+   "b": "rspq_syncpoint_wait",
+   "call_edge": false,
+   "shared_lines": 11
+  },
+  {
+   "a": "e_step",
+   "b": "rspq_syncpoint_wait",
+   "call_edge": false,
+   "shared_lines": 11
+  },
+  {
+   "a": "__rdpq_block_next_buffer",
+   "b": "chain_hw_start",
+   "call_edge": false,
+   "shared_lines": 10
+  },
+  {
+   "a": "e_step",
+   "b": "rdpq_fence",
+   "call_edge": false,
+   "shared_lines": 10
+  },
+  {
+   "a": "rsp_key",
+   "b": "t64_kv_store",
+   "call_edge": false,
+   "shared_lines": 10
+  },
+  {
+   "a": "__ieee754_sqrtf",
+   "b": "rdpq_fence",
+   "call_edge": false,
+   "shared_lines": 9
+  },
+  {
+   "a": "cpu_val",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 9
+  },
+  {
+   "a": "cpu_val",
+   "b": "t64_norm_quant",
+   "call_edge": false,
+   "shared_lines": 9
+  },
+  {
+   "a": "__rdpq_block_next_buffer",
+   "b": "lrintf",
+   "call_edge": false,
+   "shared_lines": 8
+  },
+  {
+   "a": "e_step",
+   "b": "lrintf",
+   "call_edge": true,
+   "shared_lines": 8
+  },
+  {
+   "a": "e_step",
+   "b": "rsp_key",
+   "call_edge": false,
+   "shared_lines": 8
+  },
+  {
+   "a": "cpu_key",
+   "b": "t64_norm_quant",
+   "call_edge": false,
+   "shared_lines": 8
+  },
+  {
+   "a": "e_step",
+   "b": "rspq_syncpoint_new",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "rsp_val",
+   "b": "rspq_syncpoint_new",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "chain_hw_start",
+   "b": "lrintf",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "attention",
+   "b": "t64_vec_add",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "attention",
+   "b": "chain_hw_done",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "g3_prof_rspq_wait",
+   "b": "strncpy",
+   "call_edge": false,
+   "shared_lines": 7
+  },
+  {
+   "a": "gemv_with_quant.part.0",
+   "b": "rsp_val",
+   "call_edge": false,
+   "shared_lines": 6
+  },
+  {
+   "a": "chain_hw_second",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 6
+  },
+  {
+   "a": "__ieee754_sqrtf",
+   "b": "__rdpq_block_next_buffer",
+   "call_edge": false,
+   "shared_lines": 5
+  },
+  {
+   "a": "chain_hw_busy",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 5
+  },
+  {
+   "a": "chain_hw_start",
+   "b": "rspq_wait",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "e_step",
+   "b": "rspq_wait",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "__rdpq_block_next_buffer",
+   "b": "sqrtf",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "chain_hw_start",
+   "b": "sqrtf",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "e_step",
+   "b": "sqrtf",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "data_cache_hit_invalidate",
+   "b": "e_step",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "data_cache_hit_invalidate",
+   "b": "sd_service.part.0",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "data_cache_hit_invalidate",
+   "b": "t64_quantize_act",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "e_step",
+   "b": "t64_mat_get_code",
+   "call_edge": true,
+   "shared_lines": 4
+  },
+  {
+   "a": "rsp_key",
+   "b": "t64_mat_get_code",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "enable_interrupts",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "e_code",
+   "b": "rsp_key",
+   "call_edge": false,
+   "shared_lines": 4
+  },
+  {
+   "a": "data_cache_hit_writeback",
+   "b": "e_step",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "data_cache_hit_writeback",
+   "b": "sd_service.part.0",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "data_cache_hit_writeback",
+   "b": "t64_quantize_act",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "rsp_key",
+   "b": "t64_gemv_i4_q6",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "chain_hw_busy",
+   "b": "enable_interrupts",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "cpu_key",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 3
+  },
+  {
+   "a": "e_step",
+   "b": "rspq_flush",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "gemv_with_quant.part.0",
+   "b": "rspq_flush",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "rsp_val",
+   "b": "rspq_flush",
+   "call_edge": true,
+   "shared_lines": 2
+  },
+  {
+   "a": "attention",
+   "b": "rspq_flush_internal",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "rspq_flush_internal",
+   "b": "t64_swiglu",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "attention",
+   "b": "rspq_switch_buffer.part.0",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "rspq_switch_buffer.part.0",
+   "b": "t64_kv_store",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "chain_hw_second",
+   "b": "disable_interrupts",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "disable_interrupts",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "cpu_key",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "e_scale_q15",
+   "b": "rsp_key",
+   "call_edge": false,
+   "shared_lines": 2
+  },
+  {
+   "a": "lrintf",
+   "b": "sqrtf",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "__ieee754_sqrtf",
+   "b": "lrintf",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "rsp_val",
+   "b": "rspq_next_buffer",
+   "call_edge": true,
+   "shared_lines": 1
+  },
+  {
+   "a": "chain_hw_second",
+   "b": "enable_interrupts",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "chain_hw_busy",
+   "b": "get_interrupts_state",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "get_interrupts_state",
+   "b": "linear",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "__errno",
+   "b": "cpu_val",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "__errno",
+   "b": "rsp_gemv",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "__errno",
+   "b": "t64_norm_quant",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "g3_prof_rspq_wait",
+   "b": "memset",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "memset",
+   "b": "strncpy",
+   "call_edge": false,
+   "shared_lines": 1
+  },
+  {
+   "a": "strlen",
+   "b": "w7_step_fail",
+   "call_edge": true,
+   "shared_lines": 1
+  }
+ ],
+ "distinct_lines": 470,
+ "elf": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/build-physical-v2/g5l2/x5v6_g5l2.elf",
+ "footprint_bytes": 15040,
+ "footprint_fraction": 0.918,
+ "functions": {
+  "__errno": {
+   "addr": "0x8000a3b0",
+   "size": 8,
+   "why": "callee of sqrtf"
+  },
+  "__ieee754_sqrtf": {
+   "addr": "0x80000958",
+   "size": 396,
+   "why": "callee of sqrtf"
+  },
+  "__rdpq_block_next_buffer": {
+   "addr": "0x80044800",
+   "size": 480,
+   "why": "callee of rdpq_fence"
+  },
+  "attention": {
+   "addr": "0x80022c00",
+   "size": 2340,
+   "why": "root"
+  },
+  "chain_hw_busy": {
+   "addr": "0x800160c0",
+   "size": 140,
+   "why": "callee of w7_chain_poll.constprop.0"
+  },
+  "chain_hw_done": {
+   "addr": "0x80016b40",
+   "size": 416,
+   "why": "callee of w7_chain_poll.constprop.0"
+  },
+  "chain_hw_second": {
+   "addr": "0x80015f00",
+   "size": 436,
+   "why": "callee of w7_chain_poll.constprop.0"
+  },
+  "chain_hw_start": {
+   "addr": "0x80018620",
+   "size": 784,
+   "why": "callee of w7_chain_poll.constprop.0"
+  },
+  "cpu_key": {
+   "addr": "0x80022200",
+   "size": 296,
+   "why": "root"
+  },
+  "cpu_val": {
+   "addr": "0x80022340",
+   "size": 276,
+   "why": "root"
+  },
+  "data_cache_hit_invalidate": {
+   "addr": "0x8002d140",
+   "size": 124,
+   "why": "callee of rsp_val"
+  },
+  "data_cache_hit_writeback": {
+   "addr": "0x8002d0e0",
+   "size": 72,
+   "why": "callee of rsp_gemv"
+  },
+  "disable_interrupts": {
+   "addr": "0x8002e060",
+   "size": 60,
+   "why": "callee of g3_prof_rspq_wait"
+  },
+  "e_code": {
+   "addr": "0x800275c0",
+   "size": 108,
+   "why": "callee of rsp_gemv"
+  },
+  "e_scale_q15": {
+   "addr": "0x80027640",
+   "size": 56,
+   "why": "callee of rsp_gemv"
+  },
+  "e_step": {
+   "addr": "0x800277e0",
+   "size": 7392,
+   "why": "root"
+  },
+  "enable_interrupts": {
+   "addr": "0x8002e0a0",
+   "size": 108,
+   "why": "callee of g3_prof_rspq_wait"
+  },
+  "g3_busy_update": {
+   "addr": "0x80015640",
+   "size": 92,
+   "why": "callee of g3_prof_rspq_wait"
+  },
+  "g3_prof_rspq_wait": {
+   "addr": "0x80015c60",
+   "size": 216,
+   "why": "callee of rsp_val"
+  },
+  "g3_trained_route.constprop.0": {
+   "addr": "0x80022460",
+   "size": 1096,
+   "why": "callee of e_step"
+  },
+  "gemv_with_quant.part.0": {
+   "addr": "0x80023b00",
+   "size": 920,
+   "why": "callee of e_step"
+  },
+  "get_interrupts_state": {
+   "addr": "0x8002e120",
+   "size": 32,
+   "why": "callee of rspq_syncpoint_wait"
+  },
+  "linear": {
+   "addr": "0x80026000",
+   "size": 552,
+   "why": "root"
+  },
+  "lrintf": {
+   "addr": "0x80000870",
+   "size": 228,
+   "why": "callee of t64_kv_store"
+  },
+  "memset": {
+   "addr": "0x80009d28",
+   "size": 284,
+   "why": "callee of rsp_val"
+  },
+  "rdpq_fence": {
+   "addr": "0x800449e0",
+   "size": 304,
+   "why": "callee of rspq_wait"
+  },
+  "rsp_gemv": {
+   "addr": "0x8001a2e0",
+   "size": 2712,
+   "why": "root"
+  },
+  "rsp_key": {
+   "addr": "0x800173a0",
+   "size": 1316,
+   "why": "root"
+  },
+  "rsp_val": {
+   "addr": "0x80017de0",
+   "size": 2088,
+   "why": "root"
+  },
+  "rspq_flush": {
+   "addr": "0x80043e00",
+   "size": 60,
+   "why": "callee of rsp_val"
+  },
+  "rspq_flush_internal": {
+   "addr": "0x800430e0",
+   "size": 64,
+   "why": "callee of rspq_next_buffer"
+  },
+  "rspq_next_buffer": {
+   "addr": "0x80043b20",
+   "size": 712,
+   "why": "callee of rsp_val"
+  },
+  "rspq_switch_buffer.part.0": {
+   "addr": "0x800432c0",
+   "size": 40,
+   "why": "callee of rspq_next_buffer"
+  },
+  "rspq_syncpoint_new": {
+   "addr": "0x80044520",
+   "size": 208,
+   "why": "callee of rspq_wait"
+  },
+  "rspq_syncpoint_wait": {
+   "addr": "0x80044620",
+   "size": 336,
+   "why": "callee of rspq_wait"
+  },
+  "rspq_wait": {
+   "addr": "0x80044780",
+   "size": 128,
+   "why": "callee of g3_prof_rspq_wait"
+  },
+  "sd_run_job": {
+   "addr": "0x800178e0",
+   "size": 1280,
+   "why": "callee of sd_service.part.0"
+  },
+  "sd_service.part.0": {
+   "addr": "0x800190e0",
+   "size": 604,
+   "why": "callee of rsp_gemv"
+  },
+  "sqrtf": {
+   "addr": "0x80000800",
+   "size": 112,
+   "why": "callee of t64_rmsnorm"
+  },
+  "strlen": {
+   "addr": "0x80009860",
+   "size": 24,
+   "why": "callee of w7_step_fail"
+  },
+  "strncpy": {
+   "addr": "0x80009b08",
+   "size": 540,
+   "why": "callee of w7_step_fail"
+  },
+  "t64_gemv_i4_q6": {
+   "addr": "0x80023880",
+   "size": 536,
+   "why": "root"
+  },
+  "t64_kv_store": {
+   "addr": "0x80027200",
+   "size": 724,
+   "why": "root"
+  },
+  "t64_mat_get_code": {
+   "addr": "0x80023800",
+   "size": 108,
+   "why": "root"
+  },
+  "t64_norm_quant": {
+   "addr": "0x80026240",
+   "size": 1052,
+   "why": "root"
+  },
+  "t64_quantize_act": {
+   "addr": "0x80025000",
+   "size": 716,
+   "why": "root"
+  },
+  "t64_rmsnorm": {
+   "addr": "0x80023ea0",
+   "size": 464,
+   "why": "root"
+  },
+  "t64_swiglu": {
+   "addr": "0x80026660",
+   "size": 2744,
+   "why": "root"
+  },
+  "t64_vec_add": {
+   "addr": "0x80027120",
+   "size": 200,
+   "why": "root"
+  },
+  "w7_chain_poll.constprop.0": {
+   "addr": "0x80018d00",
+   "size": 580,
+   "why": "callee of sd_service.part.0"
+  },
+  "w7_step_fail": {
+   "addr": "0x80015860",
+   "size": 308,
+   "why": "callee of sd_service.part.0"
+  }
+ },
+ "hot_bytes": 34872,
+ "hot_functions": 51,
+ "lines_with_conflict": 378,
+ "missing_roots": [
+  "gemv_with_quant",
+  "t64_moe_ffn_override",
+  "route_pick",
+  "issue_expert",
+  "do_linear.isra.0",
+  "moe_issue",
+  "t64_moe_after_layer"
+ ],
+ "schema": "tensor64-icache-hotset-audit-v1"
+}

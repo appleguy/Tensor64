@@ -1,0 +1,6 @@
+{"meta": {"records": 23, "train": 27, "val": 3, "seq_len": 256, "packed": false, "epochs": 2, "updates": 12, "batch": 4, "labels_train": 275, "lr": 0.0001, "base_sha": "0000000000000000000000000000000000000000000000000000000000000000"}}
+{"epoch": 0, "val_ce": 5.561644554138184}
+{"step": 1, "epoch": 1, "lr": 1.25e-05, "train_ce": 5.487422769719904, "kd_ce": null, "kd_pos": 0, "gnorm": 4.684128761291504, "sec": 0.01, "tok_s": 9581.6}
+{"epoch": 1, "val_ce": 5.558352947235107}
+{"step": 2, "epoch": 2, "lr": 2.5e-05, "train_ce": 5.594458555563902, "kd_ce": null, "kd_pos": 0, "gnorm": 4.552261829376221, "sec": 0.01, "tok_s": 9478.3}
+{"epoch": 2, "val_ce": 5.552577018737793}

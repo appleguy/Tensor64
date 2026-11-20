@@ -1,0 +1,1 @@
+L10_ARES_RECEIPT mode=3 expert=5120 quant=5248 expert_cycles=26286080 quant_cycles=24917504 expert_instructions=19128320 quant_instructions=16756864 expert_dmas=20480 quant_dmas=10496 expert_dma_bytes=26214400 quant_dma_bytes=5541888 expert_128=1 quant_128=1 errors=0

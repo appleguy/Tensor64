@@ -1,0 +1,7 @@
+{"ev": "start", "run_id": "725ae12a96b74471bffa8335e4c76e9f", "start_sha256": "e02bd719ff0ab165dd685f10eb8cbdc92f6606f24bc901cf1624b5de5040b8a5"}
+{"batch_digest": "51eae717d3e682817f4226e8b07f2d9c3b431edb0ed0b5cf2d2ba116917fe8f6", "epoch": 1, "ev": "attempt", "rows": 4, "step": 1}
+{"chain": "9cc5ec09014fc969e50545e113a1dddce67383210e87c4e78d8ce19717bde396", "epoch": 1, "ev": "complete", "extra": {"labels": 9, "rows": 1, "tokens": 22}, "main": {"labels": 35, "rows": 3, "tokens": 76}, "step": 1}
+{"batch_digest": "c91e20da3c37aba96e874831e273dc5d341d5991ab31753ea22ee2c5da5652a8", "epoch": 1, "ev": "attempt", "rows": 4, "step": 2}
+{"chain": "0ae6f420741a50f4c8e7081948c0696c9a6c81121377d211ff356645d78ad258", "epoch": 1, "ev": "complete", "extra": {"labels": 8, "rows": 1, "tokens": 20}, "main": {"labels": 34, "rows": 3, "tokens": 77}, "step": 2}
+{"batch_digest": "a700028b1257182409aece5e4ca8ab973ee307ae9b18ad0b7bba0cecf9d9239d", "epoch": 1, "ev": "attempt", "rows": 4, "step": 3}
+{"completed": 2, "ev": "failed", "exception": "RuntimeError"}

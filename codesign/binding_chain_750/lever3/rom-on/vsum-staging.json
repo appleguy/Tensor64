@@ -1,0 +1,13 @@
+{
+  "flag": "--g3-rsp-vector-vsum",
+  "modified_templates": {
+    "rsp": "beef2ecbef7db7f5ab9983faa12c261119e5ac01b05ff5563d0f695a512e3a60",
+    "pipeline": "9bcde77f0a15d6cf4dd8349bbccd358f5760b902bae587e4c02477194b5e6d2a"
+  },
+  "staging_reads": {
+    "rsp": 1,
+    "pipeline": 1
+  },
+  "stager_sha256": "3480cf77126b68916071ddecd0d184574b36061c3f94b1d608c23e7cabaeced2",
+  "builder": "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_g3_stream_decoder_v1.py"
+}

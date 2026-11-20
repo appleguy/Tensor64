@@ -1,0 +1,13 @@
+diagnostic Tick baseline 801.257621 ms, unpriced 61984
+expert Ares 5134.0 cycles/call, rsp ms/call 0.082144
+  credit 0 Tick saving -1.048832 lever3-error stress -3.720152
+  credit 0.05 Tick saving -0.7488 lever3-error stress -3.42012
+  credit 0.1 Tick saving -0.448768 lever3-error stress -3.120087
+  credit 0.15 Tick saving -0.148736 lever3-error stress -2.820055
+  credit 0.252237 Tick saving 0.46464 lever3-error stress -2.20668
+quant Ares 4748.0 cycles/call, rsp ms/call 0.075968
+  credit 0 Tick saving -0.745323 lever3-error stress -3.416642
+  credit 0.01 Tick saving -0.675285 lever3-error stress -3.346605
+  credit 0.03 Tick saving -0.53536 lever3-error stress -3.20668
+  credit 0.06 Tick saving -0.325397 lever3-error stress -2.996717
+  credit 0.1 Tick saving -0.045397 lever3-error stress -2.716717

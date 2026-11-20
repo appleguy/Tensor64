@@ -1,0 +1,760 @@
+{
+  "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf --pair t64_quantize_act:lrintf --pair t64_norm_quant:lrintf --pair t64_kv_store:lrintf (icache_alias_check.txt)",
+  "asset_layout": {
+    "engram_kv_fused.bin": {
+      "bytes": 264192,
+      "rom_offset": 457152
+    },
+    "engram_norms.bin": {
+      "bytes": 4096,
+      "rom_offset": 721600
+    },
+    "g3_router.bin": {
+      "bytes": 208896,
+      "rom_offset": 725952
+    },
+    "g3_rows.bin": {
+      "bytes": 4456448,
+      "rom_offset": 935104
+    },
+    "prompts.bin": {
+      "bytes": 276,
+      "rom_offset": 5391808
+    },
+    "x5_resident.bin": {
+      "bytes": 67648,
+      "rom_offset": 5392576
+    },
+    "x5v6_core_0.bin": {
+      "bytes": 11673920,
+      "rom_offset": 5460672
+    },
+    "x5v6_core_1.bin": {
+      "bytes": 11673920,
+      "rom_offset": 17135040
+    },
+    "x5v6_core_2.bin": {
+      "bytes": 11673920,
+      "rom_offset": 28809408
+    },
+    "x5v6_core_3.bin": {
+      "bytes": 11673920,
+      "rom_offset": 40483776
+    },
+    "x5v6_core_4.bin": {
+      "bytes": 13459968,
+      "rom_offset": 52158144
+    },
+    "z3_head.bin": {
+      "bytes": 1089792,
+      "rom_offset": 65618368
+    }
+  },
+  "build": "g5l2",
+  "build_command": [
+    "make",
+    "-f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever3/rom-off/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+    "-j4",
+    "PROJECT_ROOT=/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever3/rom-off/g5l2/source",
+    "BUILD_DIR=obj",
+    "ROM_BUILD_ID=t64rom1:x5v6g5l2realmoe10f70484fe08d633ef687797",
+    "T64_SOURCE_SHA=86d4f996",
+    "X5V6_F=704",
+    "X5V6_G=5",
+    "X5V6_R=2",
+    "X5V6_ENGRAM_REAL=1",
+    "X5V6_MOE_E=10",
+    "X5V6_MOE_EXPERT=640",
+    "X5V6_MOE_ROUTER_GEMV=0",
+    "X5V6_SD_BRAM=0",
+    "X5V6_RDRAM_LIMIT=8357228",
+    "X5V6_OPT=",
+    "X5V6_A2=1",
+    "X5V6_TEXT_PAD=4096",
+    "X5V6_PI_FAST=1",
+    "X5V6_CTX=256",
+    "X5V6_VOCAB=16384",
+    "all"
+  ],
+  "build_flags": [
+    "-O2",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "N64_ROM_ELFCOMPRESS=0",
+    "-DE_F_CFG=704",
+    "-DE_LOOPS_CFG=4",
+    "-DX5V6_G=5",
+    "-DX5V6_R=2",
+    "-DX5V6_MOE_E=10",
+    "-DX5V6_RDRAM_LIMIT=8357228",
+    "-DX5V6_SD_BRAM=0",
+    "-DX5V6_CTX=256",
+    "-DX5V6_VOCAB=16384",
+    "-DX5V6_PI_FAST=1"
+  ],
+  "build_inputs_sha256": "f30ea14d1601775281c4489d9d24edd8234830971ba644f20236f7efc3680e2d",
+  "cart_windows": {
+    "check": "pass",
+    "moe_gaps": {
+      "4": 1786048
+    },
+    "read_ranges": {
+      "x5v6_core_0.bin": [
+        [
+          0,
+          64
+        ],
+        [
+          64,
+          5836992
+        ],
+        [
+          5836992,
+          11673920
+        ]
+      ],
+      "x5v6_core_1.bin": [
+        [
+          0,
+          64
+        ],
+        [
+          64,
+          5836992
+        ],
+        [
+          5836992,
+          11673920
+        ]
+      ],
+      "x5v6_core_2.bin": [
+        [
+          0,
+          64
+        ],
+        [
+          64,
+          5836992
+        ],
+        [
+          5836992,
+          11673920
+        ]
+      ],
+      "x5v6_core_3.bin": [
+        [
+          0,
+          64
+        ],
+        [
+          64,
+          5836992
+        ],
+        [
+          5836992,
+          11673920
+        ]
+      ],
+      "x5v6_core_4.bin": [
+        [
+          0,
+          64
+        ],
+        [
+          64,
+          5836992
+        ],
+        [
+          7623040,
+          13459968
+        ]
+      ]
+    },
+    "save_rom_off": 66977792,
+    "usb_debug_reserve": 1048576,
+    "usb_debug_rom_off": 58720256
+  },
+  "case_ids": [
+    "p5_sd8_hold_steady"
+  ],
+  "compat_rom_id_base": "3e1ce996",
+  "compat_rom_id_only": true,
+  "context_tokens": 256,
+  "elf_file": "x5v6_g5l2.elf",
+  "elf_sha256": "18db9c3b777f1ade96c376330dc2ddc1b8f8444c7328d30b36205a68aeb93a36",
+  "engram": "real",
+  "engram_layout": {
+    "architecture_max_seq_len": 512,
+    "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "entry_bytes": 34,
+    "gemv": "1024x512 fused K/V INT4 (K = Q6[0..511], V = Q6[512..1023])",
+    "heads": 4,
+    "host_kv_layout": "legacy-group-major",
+    "kv_asset": "engram_kv_fused.bin",
+    "kv_sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f",
+    "last_lba": 2932443,
+    "lookups": 8,
+    "missing_context_token": 16384,
+    "norms_asset": "engram_norms.bin",
+    "norms_sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+    "orders": [
+      2,
+      3
+    ],
+    "per_sector": 15,
+    "row": "32B INT4 + exact BE IEEE-754 FP16 scale",
+    "rows_o2": 1179649,
+    "rows_o3": 1966123,
+    "rows_per_table": [
+      1179649,
+      1179649,
+      1179649,
+      1179649,
+      1966123,
+      1966123,
+      1966123,
+      1966123
+    ],
+    "sd_index_contract": "g3-trained-full-packed15-v1",
+    "sector_bytes": 512,
+    "sector_extents": [
+      [
+        2093568,
+        838876
+      ]
+    ],
+    "sectors_needed": 838876,
+    "sectors_o2": 78644,
+    "sectors_o3": 131075,
+    "start_lba": 8192,
+    "stride": 34
+  },
+  "estimated_session_seconds": 209.4,
+  "estimated_session_seconds_kind": "ANALYTIC: 60 s boot/init + per case 15 s + 128 tokens x max(2G x 93.47 ms PI bound, 2GR x 50 ms) x 1.05",
+  "expected": {
+    "p5_sd8_hold_steady": []
+  },
+  "expected_sha256": "66aad8af70fcc2327d854d87ed5436e308ec50d1edaeea9368828e717d0e6f08",
+  "ffn": 704,
+  "ffn_data_layout": {
+    "arrays": {
+      "wd": {
+        "codes_bytes": 180224,
+        "codes_offset": 693504,
+        "scales_bytes": 1408,
+        "scales_offset": 873728
+      },
+      "wg": {
+        "codes_bytes": 180224,
+        "codes_offset": 330240,
+        "scales_bytes": 1408,
+        "scales_offset": 510464
+      },
+      "wk": {
+        "codes_bytes": 32768,
+        "codes_offset": 132096,
+        "scales_bytes": 256,
+        "scales_offset": 164864
+      },
+      "wo": {
+        "codes_bytes": 131072,
+        "codes_offset": 198144,
+        "scales_bytes": 1024,
+        "scales_offset": 329216
+      },
+      "wq": {
+        "codes_bytes": 131072,
+        "codes_offset": 0,
+        "scales_bytes": 1024,
+        "scales_offset": 131072
+      },
+      "wu": {
+        "codes_bytes": 180224,
+        "codes_offset": 511872,
+        "scales_bytes": 1408,
+        "scales_offset": 692096
+      },
+      "wv": {
+        "codes_bytes": 32768,
+        "codes_offset": 165120,
+        "scales_bytes": 256,
+        "scales_offset": 197888
+      }
+    },
+    "cpu_data_offset": 875136,
+    "pad_bytes_before": {
+      "wd": 0,
+      "wu": 0
+    }
+  },
+  "ffn_data_pad_bytes_per_boundary": 0,
+  "ffn_state_gap_after_gate_bytes": 0,
+  "ffn_state_gap_scope": "none; legacy contiguous FFN state layout",
+  "g3_runtime": {
+    "architecture_compatibility": "trained export validated structurally; numerical equivalence not established",
+    "attention_alignment_bytes": 1024,
+    "attention_fused_halves": false,
+    "attention_pipeline": true,
+    "attention_tail_clear": true,
+    "dom1_baseline": [
+      5,
+      4,
+      15,
+      0
+    ],
+    "dom1_drift_override": false,
+    "dom1_timing": [
+      5,
+      4,
+      15,
+      0
+    ],
+    "edge_group_count_tile_sync_expert_second": false,
+    "edge_ring_probe": false,
+    "edge_token_events": false,
+    "edge_token_summary": false,
+    "ffn_expert_overlap": true,
+    "ffn_tile": true,
+    "gemv_layout": "paired-centered-v1",
+    "guard_profile": false,
+    "head": "z3_head.bin",
+    "host_replay_sampler": "t75-q6-rep13-full-history-v1",
+    "input": "g3_rows.bin",
+    "input_cache_ways": 1,
+    "input_row_cache": true,
+    "physical_fit": "not established",
+    "physical_sd_case_only": true,
+    "resident_dense_input_bytes": 0,
+    "resident_prefix": null,
+    "resource_sample": false,
+    "ring_regions": true,
+    "ring_slots": 3,
+    "router_asset_bytes": 208896,
+    "rsp_gemv_paired": true,
+    "rsp_gemv_schedule": true,
+    "rsp_group_trace_experimental": false,
+    "runtime_guard": true,
+    "sampler": "t75-q6-rep13-full-history-v1",
+    "sd_verify_reuse": false,
+    "stack_paint": false,
+    "stall_emu_check": false,
+    "stall_probe": false,
+    "synthetic": false,
+    "trace_buffer_omitted": true,
+    "trained_export": {
+      "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "bank_path": "/Volumes/Vault/Agentic/Tensor64/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin",
+      "checkpoint_sha256": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+      "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+      "sections": [
+        {
+          "bytes": 4456448,
+          "section": "g3_rows.bin",
+          "sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+          "source_tensors": [
+            "embedding.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 1089792,
+          "section": "z3_head.bin",
+          "sha256": "81d88e04448a94f1260413c502d234447fac40f5501bf3138d116872ede0ee01",
+          "source_tensors": [
+            "head_a",
+            "head_b"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 264192,
+          "section": "engram_kv_fused.bin",
+          "sha256": "f05ba436feb668cb02241ced85348694b602fa6cc7eb154e61c29562e6547134",
+          "source_tensors": [
+            "engram.k_proj.weight",
+            "engram.v_proj.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 4096,
+          "section": "engram_norms.bin",
+          "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+          "source_tensors": [
+            "engram.h_norm.weight",
+            "engram.k_norm.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 208896,
+          "section": "g3_router.bin",
+          "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0",
+          "source_tensors": [
+            "lookahead.default_h",
+            "lookahead.early_norm.weight",
+            "routers.*.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 67648,
+          "section": "x5_resident.bin",
+          "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b",
+          "source_tensors": [
+            "final_norm.weight",
+            "architecture.rope_base"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 429504512,
+          "section": "sol11_bank.bin",
+          "sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+          "source_tensors": [
+            "engram.tables.0",
+            "engram.tables.1",
+            "engram.tables.2",
+            "engram.tables.3",
+            "engram.tables.4",
+            "engram.tables.5",
+            "engram.tables.6",
+            "engram.tables.7"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 3541,
+          "section": "sol11_bank.bin.json",
+          "sha256": "33f744a5cac0d4efcf39483efddcbee476dc14a4641c694bac638c76203f7c50",
+          "source_tensors": [
+            "engram.tables.*",
+            "checkpoint",
+            "architecture"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 11673920,
+          "section": "x5v6_core_0.bin",
+          "sha256": "c78d3850652c0063c9ff1c1f9d49acabe6e6ec9510706309955bcaa4d1c97fde",
+          "source_tensors": [
+            "blocks.0.attn.*",
+            "blocks.0.shared_ffn.*",
+            "blocks.0.experts.*",
+            "blocks.0.attn_norm.weight",
+            "blocks.0.ffn_norm.weight",
+            "blocks.1.attn.*",
+            "blocks.1.shared_ffn.*",
+            "blocks.1.experts.*",
+            "blocks.1.attn_norm.weight",
+            "blocks.1.ffn_norm.weight",
+            "step_embed.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 11673920,
+          "section": "x5v6_core_1.bin",
+          "sha256": "016c01a044879731fcd2e61a9c19ee71a15ad933c78d883cbca74e1a46cd95c1",
+          "source_tensors": [
+            "blocks.2.attn.*",
+            "blocks.2.shared_ffn.*",
+            "blocks.2.experts.*",
+            "blocks.2.attn_norm.weight",
+            "blocks.2.ffn_norm.weight",
+            "blocks.3.attn.*",
+            "blocks.3.shared_ffn.*",
+            "blocks.3.experts.*",
+            "blocks.3.attn_norm.weight",
+            "blocks.3.ffn_norm.weight",
+            "step_embed.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 11673920,
+          "section": "x5v6_core_2.bin",
+          "sha256": "8a034a142e7f1160a5579460fd6092e5b5f7ecf4fef057bcd2b12a6ffb68629d",
+          "source_tensors": [
+            "blocks.4.attn.*",
+            "blocks.4.shared_ffn.*",
+            "blocks.4.experts.*",
+            "blocks.4.attn_norm.weight",
+            "blocks.4.ffn_norm.weight",
+            "blocks.5.attn.*",
+            "blocks.5.shared_ffn.*",
+            "blocks.5.experts.*",
+            "blocks.5.attn_norm.weight",
+            "blocks.5.ffn_norm.weight",
+            "step_embed.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 11673920,
+          "section": "x5v6_core_3.bin",
+          "sha256": "cd47f47169f0ddda80bfc49b3c3c15d0ed0529e32a4eb7eff3acaac2dff79a35",
+          "source_tensors": [
+            "blocks.6.attn.*",
+            "blocks.6.shared_ffn.*",
+            "blocks.6.experts.*",
+            "blocks.6.attn_norm.weight",
+            "blocks.6.ffn_norm.weight",
+            "blocks.7.attn.*",
+            "blocks.7.shared_ffn.*",
+            "blocks.7.experts.*",
+            "blocks.7.attn_norm.weight",
+            "blocks.7.ffn_norm.weight",
+            "step_embed.weight"
+          ],
+          "status": "trained"
+        },
+        {
+          "bytes": 11673920,
+          "section": "x5v6_core_4.bin",
+          "sha256": "57de26c65e4cfe07872a7c3a44f371398af5ac99c5c72c0f6f2c1c643337e7d9",
+          "source_tensors": [
+            "blocks.8.attn.*",
+            "blocks.8.shared_ffn.*",
+            "blocks.8.experts.*",
+            "blocks.8.attn_norm.weight",
+            "blocks.8.ffn_norm.weight",
+            "blocks.9.attn.*",
+            "blocks.9.shared_ffn.*",
+            "blocks.9.experts.*",
+            "blocks.9.attn_norm.weight",
+            "blocks.9.ffn_norm.weight",
+            "step_embed.weight"
+          ],
+          "status": "trained"
+        }
+      ]
+    },
+    "trained_format_router": true,
+    "trained_router_only": true
+  },
+  "geometry": {
+    "cart_core_bytes": 60155648,
+    "cpu_read_offset": 875136,
+    "layer_bytes": [
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688,
+      1378688
+    ],
+    "layer_bytes_sum_per_token": 13786880,
+    "moe_e": 10,
+    "ring_bytes": 4136064,
+    "slot_bytes": 1378688,
+    "slot_rule": "load k = step*10 + group*2 + layer -> slot k%3; slot reusable after load k-3's last pass (loop 1) ends",
+    "slots": 3
+  },
+  "groups": 5,
+  "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
+  "layers_per_group": 2,
+  "loads_per_step": 10,
+  "loops_per_group": 2,
+  "moe_cart_bytes": 60155648,
+  "moe_e": 10,
+  "moe_expert": 640,
+  "moe_route_mode": "per_layer",
+  "moe_route_source": "prev_token_early",
+  "moe_router_gemv": false,
+  "moe_router_schedule": "synchronous_prev_token_early_full_fp32_v1",
+  "moe_sdram_bytes_available": 67108864,
+  "moe_sdram_bytes_used": 66715648,
+  "moe_shared": 704,
+  "moe_top_k": 1,
+  "notrace_case": null,
+  "passes_per_step": 20,
+  "physical_measurement_taken": false,
+  "physical_upload_performed": false,
+  "pi_fast": {
+    "dom1": [
+      5,
+      4,
+      15,
+      0
+    ],
+    "enabled": true,
+    "evidence": "docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md",
+    "scope": "timed decode tokens only (prefill, logs, SD bring-up at 5,5,15,1)"
+  },
+  "plan": {
+    "p5_sd8_hold_steady": {
+      "max_dma_in_flight": 1,
+      "pi_bytes": 1764720640,
+      "transfers": 2560
+    }
+  },
+  "prompt_tokens": 128,
+  "rdram_estimate_kind": "UNVERIFIED legacy heuristic plus actual G3 factors and router asset; not linked or measured high-water",
+  "rdram_estimated_bytes": 6820256,
+  "rdram_limit_bytes": 8357228,
+  "rdram_strict_bytes": 7597480,
+  "repetitions_per_case": 1,
+  "replay": {
+    "exe": "build/host_engram_replay_f704_g5r2",
+    "fused": "engram_kv_fused.bin",
+    "moe_experts": "oracle/moe_experts.bin",
+    "norms": "engram_norms.bin",
+    "prompts": "oracle/prompts.bin",
+    "weights": "oracle/weights_full.bin"
+  },
+  "rom_build_id": "t64rom1:x5v6g5l2realmoe10f70484fe08d633ef687797",
+  "rom_bytes": 66715648,
+  "rom_file": "x5v6_g5l2.z64",
+  "rom_name": "x5v6_g5l2",
+  "rom_sha256": "9e17ef60fc56fe6ed68ca59971ca4611522d61c835d5faf1828f3fb6a09081d5",
+  "schema": "tensor64-x5v6-build-v1",
+  "sd_bram_schedule": null,
+  "sd_cases": [
+    "p5_sd8_hold_steady"
+  ],
+  "sd_policy": "sd8_hold",
+  "seed": 20261019,
+  "source_hashes": {
+    "asset:engram_kv_fused.bin": "f05ba436feb668cb02241ced85348694b602fa6cc7eb154e61c29562e6547134",
+    "asset:engram_norms.bin": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+    "asset:prompts.bin": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+    "asset:x5_resident.bin": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b",
+    "asset:x5v6_core_0.bin": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607",
+    "asset:x5v6_core_1.bin": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0",
+    "asset:x5v6_core_2.bin": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b",
+    "asset:x5v6_core_3.bin": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0",
+    "asset:x5v6_core_4.bin": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72",
+    "benchmarks/n64/common/t64_status.c": "f768544f3e3821eb365c43beff339008da33beb7b6be4538dbb7ba83393d97e5",
+    "benchmarks/n64/common/t64_status.h": "175f7a7277165cb5308ac4df1b16c90dacd900068301fcaff4d249ddb93c64df",
+    "benchmarks/n64/crash_recovery.c": "1e741d7ab98316d8eeb42d3dea7e83980be32c1878d7d4a4155f4112c8ccaa31",
+    "benchmarks/n64/crash_recovery.h": "9ff6b199b4c4b5471145365c3ebfe4598bea0b41fb13e4616a87752aa35d6a82",
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.c": "9899b6703c607aff292403de4cad2075a30348ba6a8a80d776b61d5f836cde55",
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.h": "04845652e938965712347741f8a7f0637a7d9ea684fb2ebeefbcd474de4682d7",
+    "benchmarks/n64/e2e_decoder_v1/sol5_video.h": "faea271e634d23ef2b53cb6ee23de89a010197a2b0f2ffb33a311ff36be01e02",
+    "benchmarks/n64/hardware_telemetry.c": "09a28052823185b6205b1c31ee8aec0ec6d2e41060330eef95b983242c072189",
+    "benchmarks/n64/hardware_telemetry.h": "289b8da03911335a3fea6e6f561ac4720b9e4465d319284170985b285aa548b1",
+    "benchmarks/n64/heldout_x5_pingpong_v3/Makefile": "b514e0072f331f6af57e6ad34df92d5355e7c3996d73c9a976b874f32326d7c2",
+    "benchmarks/n64/heldout_x5_pingpong_v3/host_oracle.c": "9e0314b4c89faea54410c72113420c55e89777dad063d992eacfbd257429e4ee",
+    "benchmarks/n64/heldout_x5_pingpong_v3/main.c": "8f38c6d879e9ca11b86de397a7c7e4c73be1c53fca0339c9100924f3d26a1357",
+    "benchmarks/n64/heldout_x5_pingpong_v3/x5_ring_sched.h": "bc280c25e268c31e9fefc263e7ac38ee1b34ace12645f866c6fc2ed452c570d9",
+    "benchmarks/n64/heldout_x5_v6/Makefile": "9620728ada8b925832013db40f5f2c9a5876118eae8dcfc60b368e9e14f0b7c6",
+    "benchmarks/n64/heldout_x5_v6/host_engram_oracle.c": "c65a1e08da8e9993758bbaa2ce19dad4d240377545705087f35d2901bcc3d86a",
+    "benchmarks/n64/heldout_x5_v6/host_engram_replay.c": "fc9e1b940389b8add199bdcf3e5f37891e66c6f2e2ca2f1989295b4c298b5142",
+    "benchmarks/n64/heldout_x5_v6/host_oracle.c": "d5805e10ce7526766714d62881f0278d462394b5ed7b23e43ac4acb43c064d49",
+    "benchmarks/n64/heldout_x5_v6/test_x5v6_engram.c": "1512f17bfae534bb402f0e349ddfa2999644ceb38103c992d14453ad0f097cc0",
+    "benchmarks/n64/heldout_x5_v6/test_x5v6_sched.c": "0103a6f1d1353129da675399cea7adbffd6de42481b55f061f2088363182209f",
+    "benchmarks/n64/heldout_x5_v6/test_x5v6_sd_bram_sched.c": "7d080350f26faa11a117858f64a199fb658e01cc019de19fdd68bd03f19efe9e",
+    "benchmarks/n64/heldout_x5_v6/x5v6_chain.h": "0228303d8a6a0460a422c46a980802c790ac21bca1ebae2a139432a735841fb9",
+    "benchmarks/n64/heldout_x5_v6/x5v6_common.h": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc",
+    "benchmarks/n64/heldout_x5_v6/x5v6_engram.h": "248b5ba0222a15f76a5e19f8d993470264ae5ad6bd949895fdc9103fcef0888c",
+    "benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h": "16248d3e40cfef683fb2f175a4b8a44970204110d3a619819753aa9b7499bb91",
+    "benchmarks/n64/heldout_x5_v6/x5v6_main.c": "ca3c413e373ff150bc4383df7b754dc271622e837ee91b6c8dbaa03db9e4c6ab",
+    "benchmarks/n64/heldout_x5_v6/x5v6_moe.h": "c6eda277f64d74c2da8d595539c655ffb48e8fe5449645490bebd41e7a61ac2c",
+    "benchmarks/n64/heldout_x5_v6/x5v6_ring_sched.h": "6c34bb459c58a8adaeddfc817bc99c501ada3b4f0f0b8135473d797553b64427",
+    "benchmarks/n64/heldout_x5_v6/x5v6_sd_bram_sched.h": "5ea7b45dd3a655194309e9efb9d6c0758387f727b95fc3cc6ea30accf97635ee",
+    "benchmarks/n64/heldout_x5_v6/x5v6_sd_stage_gate.h": "42051c9465033a401e93e03d7f474ad803be39487237f2d6f34bbe5324b64d8a",
+    "benchmarks/n64/heldout_x5_v6/x5v6_text_pad.c": "076d58727bd8994a92c771d61af93dfda70ae2d9896aa0d6e7996321a442a314",
+    "benchmarks/n64/heldout_x5_v6/x5v6_trace.h": "c2bc27e3c10f8d9fc81ab0696bbc38f4cb4d2d47c5c2192816dceb6bdb6e0733",
+    "benchmarks/n64/kernels/attn_gqa.c": "fc4a01783a907913708c940b63f243ae0cfc7d56bb2138a8da1d9bcd721334aa",
+    "benchmarks/n64/kernels/gemv_i4.c": "61514c6efb8dfcb40ca0837f77eb5969cd4e18435129523bb6976647af801333",
+    "benchmarks/n64/kernels/head_argmax.c": "2cbfda55490003628de418b00a48a2272dcb757affddd02ab9cc2d72f201ac77",
+    "benchmarks/n64/kernels/kv_store.c": "d4e3dca0a0640aeac5aa67e260ec5416846aadd2cb37923668abc24927ed3199",
+    "benchmarks/n64/kernels/norm_quant.c": "25af41748cdf81325580c0dfd963c3db961e9a5aae4fcb7c5b82c533df6593a9",
+    "benchmarks/n64/kernels/rope.c": "c5a85267533e09a4190fe529259d2fdf76ce05883a60714e87150b8b1b0bd382",
+    "benchmarks/n64/kernels/rsp_attention_kv.S": "a4c7f3c0d6456b5582393906d964e4b63ba892e832d2d3a4ab87f6cf985969f0",
+    "benchmarks/n64/kernels/swiglu.c": "ecf2609f493efa91ed9af99ab9739093dd0b0d60b2877f9a00c70f0f166d137b",
+    "benchmarks/n64/kernels/t64_kernels.h": "8a129a9dab0590f7b2bb7edf863b1e0aef75556dec441e78eb19d5f3d7dde565",
+    "benchmarks/n64/kernels/utils.c": "2797e75c35ab875e0618e4505b7740d0a097228a5d829690a838f39ba6ed1fb7",
+    "benchmarks/n64/rsp/gemv_i4.h": "d7284f6190f49b99798c1171f0d2bf5837f3d34294e043af2aa213d77d1377de",
+    "benchmarks/n64/sc64aux.c": "27c66dad09e35739544c4a9aeb55d6b429c3fccf619d3b021d97fc9cc7a93430",
+    "benchmarks/n64/sc64aux.h": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016",
+    "benchmarks/n64/sd_probe_geometry.h": "cb1d037ba0fd4c73455ba8865c8d96277c3d28ac0d6e52a6674e76ffc92f20d5",
+    "benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S": "81edb30a260fa62bae6fa8ed41828e0ff0afd20c389b6a180032a0905365cdb7",
+    "builder_script": "2669dc595049b65887999b288ad2925ee20475562f758f40ff25c7522c9b85c4",
+    "experiments/t64_quality/test_heldout_x5_v6.py": "64974bdfa0c8db3eed1d29989e95dfecab4e02fecceb66fcdbc6412b614d7c38",
+    "experiments/t64_quality/test_heldout_x5_v6_engram_real.py": "577dc79ef47fdaa0a3ff8ce5172ce7ff0cd49ff31f06e4d802a31866c608d7f3",
+    "experiments/t64_quality/test_x5v6_moe_layout.py": "129e4672b13dee12dd734e5a6affce78453c476fb0d4622add30c439f6db38b9",
+    "experiments/t64_quality/verify_heldout_x5_v6.py": "1e811ca36d43ad5df2b0e31685d400c65197c745adcbeeb27706b2e3b3ac95ba",
+    "g3_asset:engram_kv_fused.bin": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f",
+    "g3_asset:g3_router.bin": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0",
+    "g3_asset:g3_rows.bin": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+    "g3_asset:z3_head.bin": "6ab1830e5109a9e677cda3cf82475f80c675e069bccd65c7d01d9aa237c2cba5",
+    "g3_host_asset:z3_head_host.bin": "81d88e04448a94f1260413c502d234447fac40f5501bf3138d116872ede0ee01",
+    "g3_overlay": "9d182c9b2bbaff638ab85a6d36493d70bf0ce7689bce237627aab30e91ebc692",
+    "g3_source:attention_pipeline": "42a0002c60dd7616822c62fdee042b39354a532a63a596e49796fc94381fc8a2",
+    "g3_source:attention_tail_clear": "c1f92964093ad4fe27dc483b6026a3f38b171ca75d00187e52c3efa177b647e1",
+    "g3_source:configure_sol11": "025ec0d44679d86af3a9881210b55fb5ce16dbf6f421d9c9f493699d9cbff983",
+    "g3_source:configured_sol11": "ae62934f2eb0289eeb4d46e761e24419878f2dda943f9a01ccf8f528eb1e438f",
+    "g3_source:edge_attention_alignment": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+    "g3_source:ffn_overlap": "27c0d7ce317da68f9104b681df8a51048e1da105759eef69b1a9c847130ffb54",
+    "g3_source:guard_quant_alignment": "b7ee2ebee25e49a21471858720ad662bba165cde174ca932214fc4dcc2fb8c9b",
+    "g3_source:guest_binding.h": "926fa4af448f947405c1b5759b929a7f9c1c66ec91ed356bb026758b4011c109",
+    "g3_source:host_binding.h": "e6ddb733b8f1776f2405c78429aaff97f8d1bab2fa9caa40ffeaab6967162382",
+    "g3_source:input_row.h": "e3d199cb5bed10207642f71dda9cfb2351ed5f02363463ee398f60038bac0557",
+    "g3_source:pack_paired_gemv.py": "7cfd151b7e07ecd2df1aa012b248d2f82184e097bd5a92c49af35c2b5ffac221",
+    "g3_source:rank_head.h": "31d31776d1b851c3667efd59141c1a9420599ac7a3292b1fd291aad07565f5f5",
+    "g3_source:ring_regions_chain": "03188fd62ba2daed0b6de284859a69e2b29a178ac6c44ba455981d9d1e9bc008",
+    "g3_source:ring_regions_core": "64e20ab910403769c1fdb7eb968b1d7b8b053fe3a2442092ee93b8486ce70b98",
+    "g3_source:rsp_attention_kv_sched.S": "bf0ff214c921bd19b19ddd8b9cf710807354cd6a6f0a31e7ec251a473295a06d",
+    "g3_source:rsp_scaled_i4_paired.S": "e0df57c9b67aa274966066074bf6adaccddc05bbdf3d5c183aef29d1668dbe81",
+    "g3_source:rsp_scaled_i4_sched.S": "9c796587b68c8ce7bf73aa1c659206bca681fda91318d3392f393c06a076d0b0",
+    "g3_source:runtime_guard": "4b64f6f5b12678743cb079a617efacd88af59abe3e67ceefdd01b3bbf8e7307a",
+    "g3_source:stage_t75": "3819af588f2ba4d914a5b855a3c57deb62f3d9c4a9dc49472294fecfa429daa8",
+    "g3_source:sustained_host": "41ca596599bc1f729b701e3ff5639c9b544630b1a62a93ff2a04f8d26112cbe4",
+    "g3_source:sustained_kv": "2d9244152581504607f5edd5ba8a2269fae0d7866afaff5bf516c98a6cb49b7f",
+    "g3_source:sustained_profile": "4806f7cd779fd20fa78a2db7f6f9e0fcd3952100a6e0900314543f09b7baab4d",
+    "g3_source:t75_sampler.c": "82141bdeefa9f88c9f1786b9804eddca0fd2a3ee83a4685608e5e1a3432fd35f",
+    "g3_source:t75_sampler.h": "e74ab8d79972838602749f0a810aea5c3130b7c76c2dc643f54bf4a74b24b7fe",
+    "g3_source:tile_epilogue": "1a0569881c2bb2e479c16f7a5a1f46b9c46373ee96b6c33cd543cfb105d05949",
+    "g3_source:tile_fence": "88b357499209057e8727d429573a7776acbd165feceef9a718f01825707a9178",
+    "g3_source:trained_router": "e5a510dbe3d13a77921a0f43e66e5e007c6c18bb4f9a1982bb70c0b1c835982f",
+    "generated_expected_header": "1b7301dabb169b22ba25e862c9d113fb8d64857b3563be51fafe182359b8ce0f",
+    "sc64aux_source_revision": "28555f581e73e950e42aefbe3dc70b6c32e37665",
+    "scripts/run_heldout_x5_v6_physical.py": "422a100834a32d4d94974cf411fe98cdc323c11da8c8e0c2c5eb20060dd14857",
+    "scripts/x5v6_moe.py": "1a4d813dccb8df3385d3ec84461625fb00813ffd81bfcc32564df8b566678cd4",
+    "scripts/x5v6_moe_core_patch.py": "c815bc5b6a624b580a44da022435b1d4bc5bcd4bda70b85de19b552e58994ec1",
+    "selected_main": "021293049fa7a8d117f6ab28041999c9df817fc4329f56e57a10aa7a1e6f0cfc",
+    "source_prompts.json": "7927c27e8ca9e085be9f83cbfb3c5bcfe6cd20b175b0ee90d42ee57039aed9b1",
+    "staged_equal_live:crash_recovery.c": "1e741d7ab98316d8eeb42d3dea7e83980be32c1878d7d4a4155f4112c8ccaa31",
+    "staged_equal_live:crash_recovery.h": "9ff6b199b4c4b5471145365c3ebfe4598bea0b41fb13e4616a87752aa35d6a82",
+    "staged_equal_live:hardware_telemetry.c": "09a28052823185b6205b1c31ee8aec0ec6d2e41060330eef95b983242c072189",
+    "staged_equal_live:hardware_telemetry.h": "289b8da03911335a3fea6e6f561ac4720b9e4465d319284170985b285aa548b1",
+    "staged_equal_live:sc64aux.c": "27c66dad09e35739544c4a9aeb55d6b429c3fccf619d3b021d97fc9cc7a93430",
+    "staged_equal_live:sc64aux.h": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016",
+    "x5v6_patched_e2e_core.c": "3fdc1440cba3373f8318d7665ef1bf6912a81036fea948a6ae5b0f1621b6c77c",
+    "x5v6_patched_e2e_core.h": "251c0390bd059b11e0d76e287b3870dd3cc3b48b93f4b49123e41c61c6d93551",
+    "x5v6_pi_fast": "dom1_5_4_15_0_timed_decode_v3_set_before_trace",
+    "x5v6_text_pad": "4096"
+  },
+  "source_ref": "8e73370",
+  "sram_payload_budget_bytes": 31900,
+  "steady_cases": [
+    "p5_sd8_hold_steady"
+  ],
+  "stub_cases": [],
+  "text_pad_bytes": 4096,
+  "toolchain": {
+    "libdragon_archive_sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+    "mips64_elf_gcc_sha256": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c",
+    "n64_mk_sha256": "7a3aa19e4d2f4aa145b503bf757d59eadb908c6b984c99a4d729f909cf8b7a43",
+    "n64tool_sha256": "1c8c53f31a38f18a7d41f8762b865965770bd8c23298a2f27d344733fa0c71e0",
+    "prefix": "/Users/tech/.local/share/n64-toolchain"
+  },
+  "trace": {
+    "event_bytes": 8,
+    "isr_cap": 2048,
+    "main_cap": 16384,
+    "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"
+  },
+  "trace_cases": [
+    "p5_sd8_hold_steady"
+  ],
+  "vocab_size": 16384
+}
