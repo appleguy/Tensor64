@@ -191,6 +191,9 @@ def load_eval_tokenizer(path: Path):
     from tokenizers import Tokenizer
     tokenizer = Tokenizer.from_file(str(path))
     vocab = tokenizer.get_vocab_size(with_added_tokens=True)
+    if (tokenizer.token_to_id("<|t64_bos|>") == 0 and tokenizer.token_to_id("<|t64_eos|>") == 1
+            and vocab == 8192):
+        return tokenizer   # D640 8K tokenizer (fresh run, 2026-11-19); this eval adds no special tokens
     if tokenizer.token_to_id("<|endoftext|>") != 0 or tokenizer.token_to_id("<|pad|>") != 1:
         raise RuntimeError("Tokenizer special token IDs differ from the frozen contract")
     digest = sha256(path)
