@@ -13,7 +13,9 @@ SPEC = comma list of key=value:
   head  format of the tied lm_head/embedding matrix
   plan  JSON file {"layer.type": fmt}
   conv  fp32 | q8      depthwise Mamba conv1d (4 taps), Q15 acts x int8 codes, fp16 scale/channel
-  ssm   fp32 | s16 | s8  recurrent SSM state and conv_state stored precision (per head vector scale)
+  ssm   fp32 | s16 | s8  recurrent SSM state, conv_state and dt stored precision (per vector scale). Not fp32 =>
+        token-by-token decode with a cache (scoring and generation): chunked prefill never stores state per token
+  step  0 | 1  force the token-by-token cache path with ssm=fp32 (path sanity check)
   mdt   fp32 | fp16    A_log / D / dt_bias storage
   name  label
 
@@ -108,7 +110,7 @@ def load_model():
 
 def parse(spec: str) -> dict:
     d = dict(fmt='fp32', q='gptq', mac='exact', act='q15', pos=None, hr='cal', kv='fp32', head=None,
-             plan=None, name=None, conv='fp32', ssm='fp32', mdt='fp32', ol=0.0, had='0')
+             plan=None, name=None, conv='fp32', ssm='fp32', mdt='fp32', ol=0.0, had='0', step='0')
     for kv in filter(None, spec.split(',')):
         k, v = kv.split('=', 1)
         d[k] = v
@@ -293,6 +295,109 @@ def _quant_state(t: torch.Tensor, fmt: str) -> torch.Tensor:
     return (torch.round(x / s).clamp(-q, q) * s).reshape(t.shape).to(t.dtype)
 
 
+
+def _quant_dt(dt: torch.Tensor, fmt: str) -> torch.Tensor:
+    """Per-token dt vector over heads (last dim) held at s16/s8 after softplus, one scale per vector."""
+    return _quant_state(dt, fmt)
+
+
+def _patch_mamba_fns():
+    """dt (post bias+softplus) and the stored recurrent state are quantized inside the Mamba2 update, so the
+    readout y = C.state sees the stored (quantized) state. Chunk path (first token) quantizes dt only."""
+    import transformers.models.falcon_h1.modeling_falcon_h1 as FH
+    if getattr(FH, '_t64_patched', False):
+        return
+    orig_chunk = FH.mamba2_chunk_scan
+
+    def update(state, hidden_states, dt, A, B, C, D=None, dt_bias=None, dt_softplus=False, z=None, **kw):
+        if SSM['fmt'] == 'fp32':
+            return _orig_update(state, hidden_states, dt, A, B, C, D, dt_bias, dt_softplus, z, **kw)
+        bsz, nh, hd = hidden_states.shape
+        ng, ds = B.shape[1], B.shape[-1]
+        if dt_bias is not None:
+            dt = dt + dt_bias.to(dt.dtype)
+        if dt_softplus:
+            dt = F.softplus(dt)
+        dt = _quant_dt(dt[..., :1].squeeze(-1), SSM['fmt'])[..., None].expand(-1, -1, hd)[..., None]  # [B,H,hd,1]
+        dA = torch.exp(dt.float() * A.float())
+        Bm = B.reshape(bsz, ng, 1, ds).expand(bsz, ng, nh // ng, ds).reshape(bsz, nh, 1, ds)
+        new = state * dA + dt * Bm * hidden_states[..., None]
+        state.copy_(_quant_state(new, SSM['fmt']).to(state.dtype))
+        SSM['upd'] = SSM.get('upd', 0) + 1
+        Cm = C.reshape(bsz, ng, 1, ds).expand(bsz, ng, nh // ng, ds).reshape(bsz * nh, ds, 1)
+        out = torch.bmm(state.to(Cm.dtype).reshape(bsz * nh, hd, ds), Cm).reshape(bsz, nh, hd)
+        if D is not None:
+            out = out + hidden_states * D
+        if z is not None:
+            out = out * F.silu(z)
+        return out.to(hidden_states.dtype)
+
+    def chunk(hidden_states, dt, A, B, C, chunk_size, D=None, dt_bias=None, initial_states=None, dt_softplus=False,
+              dt_limit=(0.0, float('inf')), return_final_states=False, **kw):
+        if SSM['fmt'] != 'fp32':
+            if dt_bias is not None:
+                dt = dt + dt_bias.to(dt.dtype)
+            if dt_softplus:
+                dt = F.softplus(dt)
+            dt, dt_bias, dt_softplus = _quant_dt(dt, SSM['fmt']), None, False
+            SSM['chunk'] = SSM.get('chunk', 0) + 1
+        return orig_chunk(hidden_states, dt, A, B, C, chunk_size, D=D, dt_bias=dt_bias, initial_states=initial_states,
+                          dt_softplus=dt_softplus, dt_limit=dt_limit, return_final_states=return_final_states, **kw)
+
+    _orig_update = FH.mamba2_selective_state_update
+    FH.mamba2_selective_state_update = update
+    FH.mamba2_chunk_scan = chunk
+    FH._t64_patched = True
+
+
+@torch.no_grad()
+def _step_logits(model, ids):
+    """Logits after each token of ids, one token per forward with the hybrid cache (console decode path)."""
+    cache, out = None, []
+    for t in ids:
+        o = model(torch.tensor([[t]]), past_key_values=cache, use_cache=True)
+        cache = o.past_key_values
+        out.append(o.logits[0, -1].float())
+    return torch.stack(out)
+
+
+def score_logits_step(model, p, a, ctx=64):
+    """Same windows as score_logits (each position sees ids[max(0,pos-62):pos+1]) but decoded token by token.
+    All positions whose window starts at 0 share one pass; later windows each get their own."""
+    ids = p + a
+    pos_all = list(range(len(p) - 1, len(p) - 1 + len(a)))
+    lo = ctx - 2
+    first = [q for q in pos_all if q <= lo]
+    res = {}
+    if first:
+        lg = _step_logits(model, ids[:max(first) + 1])
+        for q in first:
+            res[q] = lg[q]
+    for q in pos_all:
+        if q > lo:
+            res[q] = _step_logits(model, ids[q - lo:q + 1])[-1]
+    return torch.stack([res[q] for q in pos_all])
+
+
+@torch.no_grad()
+def generate_step(model, ids, stops, ctx):
+    ids = ids[-(ctx - 1):]
+    n_new = min(36, ctx - len(ids))
+    cache, lg = None, None
+    for t in ids:
+        o = model(torch.tensor([[t]]), past_key_values=cache, use_cache=True)
+        cache, lg = o.past_key_values, o.logits[0, -1]
+    out = []
+    for _ in range(n_new):
+        nxt = int(lg.argmax())
+        out.append(nxt)
+        if nxt in stops:
+            break
+        o = model(torch.tensor([[nxt]]), past_key_values=cache, use_cache=True)
+        cache, lg = o.past_key_values, o.logits[0, -1]
+    return out
+
+
 def _wrap_mamba_states(model):
     """Quantize the stored Mamba2 recurrent + conv state right after each mixer update (the console keeps
     them in RDRAM between tokens; per-token decode is the only path where this matters)."""
@@ -349,7 +454,11 @@ def build(base, d: dict, hs: dict, cache: Path, calib_ids=None):
     info = {'formats': {}}
     plan = json.loads(Path(d['plan']).read_text()) if d['plan'] else None
     CONV['fmt'] = d['conv']
+    SSM.clear()
     SSM['fmt'] = d['ssm']
+    SSM['step'] = d['ssm'] != 'fp32' or d['step'] == '1'
+    if SSM['step']:
+        _patch_mamba_fns()
     _quant_mamba_aux(model, d)
     if d['fmt'] == 'fp32' and plan is None and d['head'] == 'fp32':
         return model, info
@@ -444,6 +553,8 @@ def stops_of(tok):
 @torch.no_grad()
 def score_logits(model, p, a, ctx=64, full_context=False):
     ids = p + a
+    if SSM.get('step') and not full_context:
+        return score_logits_step(model, p, a, ctx)
     if full_context:
         return model(torch.tensor([ids])).logits[0, len(p)-1:len(p)-1+len(a)].float()
     # Recompute each sliding window from scratch: truncating attention alone would
@@ -456,6 +567,8 @@ def score_logits(model, p, a, ctx=64, full_context=False):
 
 
 def generate_one(model, tok, ids, stops, ctx):
+    if SSM.get('step'):
+        return generate_step(model, ids, stops, ctx)
     ids = ids[-(ctx - 1):]
     return model.generate(torch.tensor([ids]), max_new_tokens=min(36, ctx - len(ids)),
                           do_sample=False, eos_token_id=stops, pad_token_id=stops[0])[0, len(ids):].tolist()
