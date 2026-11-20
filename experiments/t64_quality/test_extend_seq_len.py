@@ -46,6 +46,16 @@ class TestExtendSeqLen(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_arch_resume(self.s512, v, extend_seq_len=True)
 
+    def test_extension_accepts_old_checkpoint_without_injected(self):
+        old = {k: self.s512[k] for k in ("design_sha256", "runtime_override_sha256")}
+        check_arch_resume(old, self.s1024, extend_seq_len=True)
+
+    def test_extension_old_checkpoint_still_refuses_other_change(self):
+        old = {k: self.s512[k] for k in ("design_sha256", "runtime_override_sha256")}
+        other = prov(json.dumps({**BASE, "n_groups": 6, "max_seq_len": 1024}), max_len=1024)
+        with self.assertRaises(ValueError):
+            check_arch_resume(old, other, extend_seq_len=True)
+
 
 if __name__ == "__main__":
     unittest.main()
