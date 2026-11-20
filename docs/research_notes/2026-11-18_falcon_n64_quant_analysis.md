@@ -134,17 +134,17 @@ llama.cpp KL is `llama-perplexity --kl-divergence-base` against the BF16 GGUF on
 | candidate | linear bytes | bpw | fits 5.223 | llama KL | study KL | top-1 | PC exact /30 | gen exact /100 |
 |---|---:|---:|:--:|---:|---:|---:|---:|---:|
 | FP32 reference | — | 1.267 (bpb) | — | — | 0 | 1.000 | 30 | 100 |
-| BF16 control (dequant-path check) | 59,132,672 | 5.199 | yes | — | 0.0000 | 0.995 | 30 | 93 |
-| own-r1 (Q5_K ssm_in/attn_q/o, Q6_K ssm_out/k/v, Q4_K rest) | 59,132,672 | 5.199 | yes | 0.769 | 0.1517 | 0.788 | 3 | 0 |
-| own-r3 (Q6_K ssm_out, Q5_K ffn_down, Q6_K k/v) | 56,146,688 | 4.936 | yes | 0.910 | 0.1797 | 0.770 | 2 | 1 |
-| own-Q5KS_im_emb4_ffn4 | 57,461,504 | 5.052 | yes | 0.901 | 0.1764 | 0.776 | 3 | 1 |
-| own-r4 (r1 + Q3_K embd) | 55,700,224 | 4.897 | yes | 1.707 | 0.3356 | 0.704 | 3 | 0 |
-| Q4_K_M (tiiuae) | 57,467,648 | 5.052 | yes | 1.458 | 0.3229 | 0.714 | 1 | 1 |
-| own-Q4KM_im | 57,467,648 | 5.052 | yes | 1.113 | 0.2327 | 0.761 | 2 | 1 |
-| IQ4_XS / IQ4_NL / Q4_K_S / Q4_0 | 54.2–56.4 MB | 4.76–4.96 | yes | 1.47 / 1.62 / 1.50 / 2.21 | 0.329 / 0.334 / 0.346 / 0.555 | 0.73 / 0.73 / 0.71 / 0.63 | 3 / 3 / 1 / 0 | 0 |
-| Q5_K_M (tiiuae) | 66,056,960 | 5.807 | **no** (+6.6 MB) | 0.548 | 0.0883 | 0.843 | 2 | 5 |
-| Q6_K (tiiuae) | 75,183,104 | 6.610 | **no** | 0.193 | 0.0291 | 0.903 | 8 | 6 |
-| Q8_0 (tiiuae) | 97,221,376 | 8.547 | **no** | 0.029 | 0.0025 | 0.971 | 21 | 47 |
+| BF16 control (dequant-path check) | 181,993,472 | 16.000 | n/a (control) | — | 0.0000 | 0.995 | 30 | 93 |
+| own-r1 (Q5_K ssm_in/attn_q/o, Q6_K ssm_out/k/v, Q4_K rest) | 58,595,328 | 5.151 | yes | 0.769 | 0.1517 | 0.788 | 3 | 0 |
+| own-r3 (Q6_K ssm_out, Q5_K ffn_down, Q6_K k/v) | 55,609,344 | 4.889 | yes | 0.910 | 0.1797 | 0.770 | 2 | 1 |
+| own-Q5KS_im_emb4_ffn4 | 56,924,160 | 5.005 | yes | 0.901 | 0.1764 | 0.776 | 3 | 1 |
+| own-r4 (r1 + Q3_K embd) | 55,162,880 | 4.850 | yes | 1.707 | 0.3356 | 0.704 | 3 | 0 |
+| Q4_K_M (tiiuae) | 56,930,304 | 5.005 | yes | 1.458 | 0.3229 | 0.714 | 1 | 1 |
+| own-Q4KM_im | 56,930,304 | 5.005 | yes | 1.113 | 0.2327 | 0.761 | 2 | 1 |
+| IQ4_XS / IQ4_NL / Q4_K_S / Q4_0 | 53,621,760 / 55,511,040 B | 4.71–4.88 | yes | 1.47 / 1.62 / 1.50 / 2.21 | 0.329 / 0.334 / 0.346 / 0.555 | 0.73 / 0.73 / 0.71 / 0.63 | 3 / 3 / 1 / 0 | 0 |
+| Q5_K_M (tiiuae) | 65,519,616 | 5.760 | **no** | 0.548 | 0.0883 | 0.843 | 2 | 5 |
+| Q6_K (tiiuae) | 74,645,760 | 6.562 | **no** | 0.193 | 0.0291 | 0.903 | 8 | 6 |
+| Q8_0 (tiiuae) | 96,684,032 | 8.500 | **no** | 0.029 | 0.0025 | 0.971 | 21 | 47 |
 | W8 g32 + W8 row head (anchor) | 95,966,336 | 8.437 | **no** | — | 0.0020 | 0.976 | 19 | 65 |
 
 Bytes are GGUF tensor bytes minus the 537,344 B F32 aux; files are 1.1–1.4 MB larger. The BF16 control reproduces the HF weights (KL 0.0000, 30/30 PC exact), so the dequant path (`llama-quantize --allow-requantize` -> F32 GGUF -> study loader, `token_embd` divided by the embedding multiplier 0.11083984375) is exact for BF16/F16/Q8_0/K-quants; i-quant types use llama.cpp's own dequant, not reimplemented.
@@ -161,4 +161,4 @@ Bytes are GGUF tensor bytes minus the 537,344 B F32 aux; files are 1.1–1.4 MB 
 
 The N2 mix is byte-neutral against uniform W5s (gate savings equal the o/k/v additions), so it buys nothing and costs KL. W5s beats the best fitting expert quant (own-r1, KL 0.1517) at the same bytes: the fp16 row-base x 6-bit sub-scale tracks this model's per-row dynamic range better than Q4_K's nested fp16 scales.
 
-**Verdict.** Nothing at or below 5.22 bpw keeps W8 quality: the best fitting expert quant is own-r1 at study KL 0.1517 (llama KL 0.769), 75x the W8 KL, and the only better expert quant, Q5_K_M, needs 6.6 MB more than the cart has. The model is uniformly sensitive, so per-tensor mixing cannot recover the body's loss. Keep **W8 g32 + SD streaming** as the console format. If full residency is required, the next console slice to try is **W5s_g32 uniform incl. the tied head: 59,336,576 B, 5.217 bpw, KL 0.119, SIM-TICK 3.81 s/token** - a fully resident but clearly lower-quality configuration; the W8 anchor stays for quality and the residency win does not pay while SD reads hide under the ~9.9 s compute window.
+**Verdict.** Nothing at or below 5.22 bpw keeps W8 quality: the best fitting expert quant is own-r1 at study KL 0.1517 (llama KL 0.769), 75x the W8 KL, and the only better expert quant, Q5_K_M, needs 6.1 MB more than the cart has. The model is uniformly sensitive, so per-tensor mixing cannot recover the body's loss. Keep **W8 g32 + SD streaming** as the console format. If full residency is required, the next console slice to try is **W5s_g32 uniform incl. the tied head: 59,336,576 B, 5.217 bpw, KL 0.119, SIM-TICK 3.81 s/token** - a fully resident but clearly lower-quality configuration; the W8 anchor stays for quality and the residency win does not pay while SD reads hide under the ~9.9 s compute window.
