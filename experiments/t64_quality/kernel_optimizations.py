@@ -711,6 +711,7 @@ def apply_optimizations(
             qat: bool,
             kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
             gate: Optional[nn.Linear] = None,
+            mask: Optional[torch.Tensor] = None,
         ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
             b, s, _ = x.shape
             cache: Optional[Dict[str, torch.Tensor]] = getattr(attn, "_step_cache", None)
@@ -758,11 +759,13 @@ def apply_optimizations(
                 q = apply_rope_single(q, cos, sin)
 
             rep = attn.num_kv_groups
+            # mask (document / sliding window, t64cs_hybrid.attn_mask_for) replaces is_causal when given.
+            causal = {"is_causal": True} if mask is None else {"attn_mask": mask}
             if use_sdpa_gqa and HAS_SDPA_GQA and rep > 1 and x.device.type == "cuda":
-                out = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
+                out = F.scaled_dot_product_attention(q, k, v, enable_gqa=True, **causal)
             else:
                 out = F.scaled_dot_product_attention(
-                    q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True
+                    q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), **causal
                 )
             if gate is not None:
                 out = out * torch.sigmoid(gate(x)).transpose(1, 2).unsqueeze(-1)
