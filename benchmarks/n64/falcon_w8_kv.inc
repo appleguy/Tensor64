@@ -14,6 +14,7 @@ static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
     for (uint32_t p = 0; p < P; ++p) {
         uint32_t n = pos0 + p + 1u;
         for (uint32_t head = 0; head < SD_QH; ++head) {
+            sd_stage_pump(); /* keep the SD stream chaining through the CPU-only attention (b-5fbif.26) */
             uint32_t kvh = head / (SD_QH / SD_KVH);
             float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
             float maximum = -INFINITY;

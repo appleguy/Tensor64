@@ -3000,6 +3000,7 @@ typedef uint16_t sd_state_t;
 static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 {
     uint32_t t0 = TICKS_READ();
+    sd_stage_pump(); /* fill PI-idle during the recurrence (b-5fbif.26) */
     const float *lp = sd_lp(s, L);
     const float *conv_w = lp + SD_LP_CONV_W, *conv_b = lp + SD_LP_CONV_B;
     const float *dt_bias = lp + SD_LP_DT_BIAS, *A = lp + SD_LP_A, *D = lp + SD_LP_D;
@@ -3091,9 +3092,13 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
     s->prof.mamba_prep += t_scan0 - t0;
 #endif
 
-    /* Submit layer Mamba scan to RSP */
+    /* Submit layer Mamba scan to RSP; pump the SD stream while the RSP scans (b-5fbif.26). */
     mamba_scan_submit(st, s->mamba_bc, s->mamba_rc, s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD);
-    rspq_wait();
+    {
+        rspq_syncpoint_t sp = rspq_syncpoint_new();
+        rspq_flush();
+        while (!rspq_syncpoint_check(sp)) sd_stage_pump();
+    }
 
 #if T64_FALCON_MAMBA_OPT
     data_cache_hit_invalidate(s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
@@ -3436,9 +3441,11 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
      * Executed immediately while s->proj is hot in VR4300 D-cache.
      * Output y is written into the upper half of s->proj (offset SD_SSM_DIM),
      * safe because xbc was already consumed into local conv history/buffer. */
-    for (uint32_t p = 0; p < P; ++p)
+    for (uint32_t p = 0; p < P; ++p) {
+        sd_stage_pump(); /* fill PI-idle between recurrence steps */
         sd_mamba_step(s, L, s->proj + (size_t)p * SD_PROJ,
             s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM);
+    }
 
     if (!sd_project(s, sd_tensor(s, L, SD_Q), P, s->q) ||
         !sd_project(s, sd_tensor(s, L, SD_K), P, s->kb) ||
