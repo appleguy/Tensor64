@@ -3,7 +3,10 @@ static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which,
                         uint32_t pos, const float *x)
 {
     uint16_t *dst = (uint16_t *)s->kv + sd_kv_idx(layer, which, pos) * SD_KVW;
-    for (uint32_t i = 0; i < SD_KVW; ++i) dst[i] = falcon_w8_f32_to_f16(x[i]);
+    for (uint32_t i = 0; i < SD_KVW; ++i) {
+        if ((i & 63u) == 0u) sd_stage_pump(); /* CPU fp16 KV conversion */
+        dst[i] = falcon_w8_f32_to_f16(x[i]);
+    }
 }
 
 static void sd_attention_fn(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)

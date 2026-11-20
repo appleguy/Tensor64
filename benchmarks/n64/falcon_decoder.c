@@ -995,12 +995,13 @@ static void sd_pa_cancel(void);
  * 3 slab staged, waiting to be consumed, 4 no request queued. Sampled when the pump/phase changes. */
 enum { PH_OTHER, PH_ATTN, PH_MAMBA, PH_RSP, PH_EPI, PH_SDW, PH_N };
 static uint8_t sd_acct_ph, sd_acct_head;
-static uint32_t sd_acct_last;
+static uint32_t sd_acct_last, sd_acct_pi_busy;
 static uint64_t sd_acct_b[2][PH_N][5];
 static void sd_acct_tick(void)
 {
     uint32_t now = TICKS_READ();
-    uint32_t st = sd_pa.dma ? ((SD_PA_PI_STATUS & 3u) ? 0u : 1u)
+    sd_acct_pi_busy = sd_pa.dma ? (SD_PA_PI_STATUS & 3u) : 0u;
+    uint32_t st = sd_pa.dma ? (sd_acct_pi_busy ? 0u : 1u)
                 : !sd_pa.active ? 4u : sd_pa.ready ? 3u : 2u;
     sd_acct_b[sd_acct_head][sd_acct_ph][st] += (uint32_t)(now - sd_acct_last);
     sd_acct_last = now;
@@ -1145,7 +1146,11 @@ static void sd_stage_pump(void)
     sd_acct_tick();
 #if SD_ASYNC_ACTIVE
     if (sd_pa.dma) {
+#if T64_PI_ACCT
+        if (sd_acct_pi_busy) return; /* reused status sample: one PI MMIO read per idle pump */
+#else
         if (SD_PA_PI_STATUS & 3u) return;
+#endif
         sd_pa_finish_piece();
     }
     if (sd_pa.active && !sd_pa.ready && !sd_pa.failed && sd_pa_try_piece(&need)) return;
@@ -2741,9 +2746,15 @@ static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
 static void sd_rms_norm(const float *x, float *y, const float *w, float eps)
 {
     double sum = 0.0;
-    for (uint32_t i = 0; i < SD_HID; ++i) sum += (double)x[i] * x[i];
+    for (uint32_t i = 0; i < SD_HID; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU norm reduction */
+        sum += (double)x[i] * x[i];
+    }
     float inv = sd_div_rne(1.0f, sqrtf((float)(sum / SD_HID) + eps));
-    for (uint32_t i = 0; i < SD_HID; ++i) y[i] = (x[i] * inv) * w[i];
+    for (uint32_t i = 0; i < SD_HID; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU norm scaling */
+        y[i] = (x[i] * inv) * w[i];
+    }
 }
 
 #if T64_FALCON_ATTN_OPT
@@ -2753,6 +2764,7 @@ static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
     const float *c = s->rope_cos + (size_t)pos * half;
     const float *sn = s->rope_sin + (size_t)pos * half;
     for (uint32_t h = 0; h < heads; ++h) {
+        sd_stage_pump(); /* poll PI during CPU RoPE head transform */
         float *x = v + h * SD_HD;
         for (uint32_t i = 0; i < half; i += 4) {
             float a0 = x[i + 0], b0 = x[i + half + 0];
@@ -2786,6 +2798,7 @@ static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
     const float *c = s->rope_cos + (size_t)pos * half;
     const float *sn = s->rope_sin + (size_t)pos * half;
     for (uint32_t h = 0; h < heads; ++h) {
+        sd_stage_pump(); /* poll PI during CPU RoPE head transform */
         float *x = v + h * SD_HD;
         for (uint32_t i = 0; i < half; ++i) {
             float a = x[i], b = x[i + half];
@@ -3485,12 +3498,18 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->q + (size_t)p * SD_HID, SD_HID, p);
     if (!sd_project(s, sd_tensor(s, L, SD_O), P, s->q)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU residual accumulation */
+        s->h[i] += s->q[i];
+    }
     SD_TRACE(L, "attention_residual", s->h + (size_t)(P - 1u) * SD_HID);
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM, SD_SSM_DIM, p);
     if (!sd_project(s, sd_tensor(s, L, SD_OUT), P, s->q)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU residual accumulation */
+        s->h[i] += s->q[i];
+    }
     SD_TRACE(L, "mamba_residual", s->h + (size_t)(P - 1u) * SD_HID);
 
     sd_norm_quant(s, lp + SD_LP_LN_FF, P);
@@ -3498,8 +3517,10 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         !sd_project(s, sd_tensor(s, L, SD_UP), P, s->up))
         return false;
     t0 = TICKS_READ();
-    for (size_t i = 0; i < (size_t)P * SD_FFN; ++i)
+    for (size_t i = 0; i < (size_t)P * SD_FFN; ++i) {
+        if ((i & 63u) == 0u) sd_stage_pump(); /* CPU FFN elementwise window */
         s->gate[i] = sd_silu(s->gate[i]) * s->up[i];
+    }
     s->prof.norm += TICKS_READ() - t0;
 #if T64_EVAL_HOOKS
     if (s_eval_ctx && s_eval_ctx->ffn_zero_groups > 0 && P == 1) {
@@ -3509,7 +3530,10 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
     if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU residual accumulation */
+        s->h[i] += s->q[i];
+    }
     SD_TRACE(L, "ffn_residual", s->h + (size_t)(P - 1u) * SD_HID);
     return !s->io_failed;
 }
@@ -3539,7 +3563,10 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
     const uint8_t *data = sd_slab_acquire(s, 0, slab);
     if (s->io_failed || !falcon_w8_embedding(data, T->slab_rows, T->cols, row, out)) return false;
 #endif
-    for (uint32_t i = 0; i < T->cols; ++i) out[i] *= 0.11083984375f;
+    for (uint32_t i = 0; i < T->cols; ++i) {
+        if ((i & 127u) == 0u) sd_stage_pump(); /* CPU embedding rescale */
+        out[i] *= 0.11083984375f;
+    }
     return true;
 #else
 #if T64_FALCON_VOCAB_SHORTLIST
