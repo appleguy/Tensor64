@@ -6,6 +6,7 @@ until EOS or --max-new tokens. Decoding uses the console's deterministic t75 rul
 so the text matches what the N64 would print for the same weights. Writes OUT.md (readable) and OUT.jsonl.
 
 usage: sample_checkpoint_panel.py CKPT TOKENIZER OUT_PREFIX [--max-new 300] [--device cpu] [--sampler t75|greedy]
+       [--prompts-jsonl heldout_ontopic_v1.jsonl]
 """
 import argparse
 import json
@@ -58,6 +59,24 @@ PROSE = [
 ]
 
 
+def load_heldout(path):
+    """Load a locked JSONL panel without falling back to the exposed 40 prompts."""
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    kinds = {"story", "explainer", "howto", "description"}
+    if not rows or any(
+        not isinstance(r, dict) or r.get("kind") not in kinds
+        or not isinstance(r.get("prompt"), str) or not r["prompt"].isascii()
+        or not r["prompt"].strip() or r.get("source_split") != "locked_test"
+        or r.get("training_admission") is not False
+        for r in rows
+    ):
+        raise ValueError("held-out panel must contain English/ASCII locked-test records")
+    keys = [(r["kind"], r["prompt"]) for r in rows]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate held-out panel prompts")
+    return keys
+
+
 def pick(row, seen, sampler):
     """Console decoding (copy of experiments/g2b_sft_design/sft_panel.pick, t75_sampler.c)."""
     import torch
@@ -80,6 +99,7 @@ def main():
     ap.add_argument("--max-new", type=int, default=300)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--sampler", choices=("t75", "greedy"), default="t75")
+    ap.add_argument("--prompts-jsonl", type=Path, help="locked held-out prompts instead of exposed 40")
     ap.add_argument("--threads", type=int, default=0)
     args = ap.parse_args()
 
@@ -102,7 +122,9 @@ def main():
     cfg = model.cfg
     left_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if getattr(cfg, "engram_v2", None) else 2
 
-    panel = [("story", t) for t in STORIES] + [("prose", t) for t in PROSE]
+    panel = load_heldout(args.prompts_jsonl) if args.prompts_jsonl else (
+        [("story", t) for t in STORIES] + [("prose", t) for t in PROSE]
+    )
     seqs = [[bos] + tok.encode(t, add_special_tokens=False).ids for _, t in panel]
     starts = [len(s) for s in seqs]
     stop = [None] * len(seqs)
@@ -135,9 +157,10 @@ def main():
         for r in rows:
             f.write(json.dumps(r) + "\n")
     ended = sum(r["stop"] == "eos" for r in rows if r["kind"] == "story")
+    story_count = sum(kind == "story" for kind, _ in panel)
     with open(f"{args.out_prefix}.md", "w") as f:
         f.write(f"# Checkpoint step {step}: {len(rows)} samples, {args.sampler} decoding, up to {args.max_new} new tokens\n\n")
-        f.write(f"Stories that ended on their own (EOS): {ended}/{len(STORIES)}. Generation took {secs:.0f} s on {args.device}.\n\n")
+        f.write(f"Stories that ended on their own (EOS): {ended}/{story_count}. Generation took {secs:.0f} s on {args.device}.\n\n")
         for k, r in enumerate(rows, 1):
             f.write(f"## {k}. ({r['kind']}, {r['new_tokens']} tokens, {r['stop']})\n**{r['prompt']}** {r['text']}\n\n")
     print(json.dumps({"step": step, "stories_ended": ended, "secs": round(secs, 1), "out": f"{args.out_prefix}.md"}))

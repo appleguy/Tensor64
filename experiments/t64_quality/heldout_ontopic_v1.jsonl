@@ -1,0 +1,72 @@
+{"id":"S01","kind":"story","prompt":"At the town market, Nia bought a blue coat and found a folded letter in its pocket.","source_split":"locked_test","training_admission":false}
+{"id":"S02","kind":"story","prompt":"The clockmaker had spent years repairing watches, but one morning every clock in the shop stopped at once.","source_split":"locked_test","training_admission":false}
+{"id":"S03","kind":"story","prompt":"When Arun returned to the empty theater, he discovered that someone had left a violin on the stage.","source_split":"locked_test","training_admission":false}
+{"id":"S04","kind":"story","prompt":"Mara carried a basket of berries to her aunt, but the narrow footbridge was missing after the rain.","source_split":"locked_test","training_admission":false}
+{"id":"S05","kind":"story","prompt":"A tired messenger reached the hillside inn just as the keeper was about to lock the door.","source_split":"locked_test","training_admission":false}
+{"id":"S06","kind":"story","prompt":"Two cousins opened a small stall selling painted stones, then noticed that one stone had vanished overnight.","source_split":"locked_test","training_admission":false}
+{"id":"S07","kind":"story","prompt":"The new lighthouse keeper saw a green light moving slowly across the shore where no boats could travel.","source_split":"locked_test","training_admission":false}
+{"id":"S08","kind":"story","prompt":"On the day of the village parade, Jonah found that the music sheets had been soaked by rain.","source_split":"locked_test","training_admission":false}
+{"id":"S09","kind":"story","prompt":"The potter placed her finest bowl in the window, but by evening a strange crack had appeared.","source_split":"locked_test","training_admission":false}
+{"id":"S10","kind":"story","prompt":"A little fox began visiting the railway platform every morning, always stopping beside the same bench.","source_split":"locked_test","training_admission":false}
+{"id":"S11","kind":"story","prompt":"After months away, Elise returned to her family workshop and found the door painted a color she did not recognize.","source_split":"locked_test","training_admission":false}
+{"id":"S12","kind":"story","prompt":"A traveling puppeteer reached a town where nobody wanted to watch his show.","source_split":"locked_test","training_admission":false}
+{"id":"S13","kind":"story","prompt":"When the community hall flooded, the neighbors had only one afternoon to save the costumes stored downstairs.","source_split":"locked_test","training_admission":false}
+{"id":"S14","kind":"story","prompt":"Tariq's first job was to deliver fresh flowers, but the address on his last order was missing.","source_split":"locked_test","training_admission":false}
+{"id":"S15","kind":"story","prompt":"The old ferryman found a wooden box floating near the reeds and carried it ashore before opening it.","source_split":"locked_test","training_admission":false}
+{"id":"S16","kind":"story","prompt":"The choir had practiced all winter, yet their singer lost her voice on the morning of the concert.","source_split":"locked_test","training_admission":false}
+{"id":"S17","kind":"story","prompt":"In the last room of the boarding house, a guest heard soft tapping from behind the wall.","source_split":"locked_test","training_admission":false}
+{"id":"S18","kind":"story","prompt":"Leah promised to return a borrowed camera, then discovered that its photographs showed a place she had never visited.","source_split":"locked_test","training_admission":false}
+{"id":"E01","kind":"explainer","prompt":"A room with bare walls can sound louder than a carpeted room because sound behaves differently on hard surfaces.","source_split":"locked_test","training_admission":false}
+{"id":"E02","kind":"explainer","prompt":"Wet clothes dry faster on a breezy day because moving air changes what happens to water near the fabric.","source_split":"locked_test","training_admission":false}
+{"id":"E03","kind":"explainer","prompt":"A tree's roots do more than hold it upright. They also change how rainwater moves through the soil.","source_split":"locked_test","training_admission":false}
+{"id":"E04","kind":"explainer","prompt":"Some birds travel long distances when the seasons change. The journey depends on food, weather, and familiar routes.","source_split":"locked_test","training_admission":false}
+{"id":"E05","kind":"explainer","prompt":"When sunlight passes through a glass of water, the light can bend and make an object appear shifted.","source_split":"locked_test","training_admission":false}
+{"id":"E06","kind":"explainer","prompt":"A town water tower helps deliver water to nearby homes by storing it high above the streets.","source_split":"locked_test","training_admission":false}
+{"id":"E07","kind":"explainer","prompt":"A wool blanket can feel warm even when the air is chilly because of the way its fibers trap air.","source_split":"locked_test","training_admission":false}
+{"id":"E08","kind":"explainer","prompt":"Compost changes scraps and dry leaves into dark soil as tiny organisms break down the material.","source_split":"locked_test","training_admission":false}
+{"id":"E09","kind":"explainer","prompt":"Some stones on a beach become smooth after years of being moved by waves and rubbing against other stones.","source_split":"locked_test","training_admission":false}
+{"id":"E10","kind":"explainer","prompt":"Fog can gather near the coast when damp air cools and tiny drops of water remain suspended.","source_split":"locked_test","training_admission":false}
+{"id":"E11","kind":"explainer","prompt":"Wooden doors sometimes stick during humid weather because the material responds to moisture in the air.","source_split":"locked_test","training_admission":false}
+{"id":"E12","kind":"explainer","prompt":"A candle flame needs fuel and air to keep burning, and the rising warm air shapes its movement.","source_split":"locked_test","training_admission":false}
+{"id":"E13","kind":"explainer","prompt":"A public garden can provide shelter and food for insects and birds even in a crowded neighborhood.","source_split":"locked_test","training_admission":false}
+{"id":"E14","kind":"explainer","prompt":"The colors of autumn leaves change when the green pigment in many leaves breaks down as days shorten.","source_split":"locked_test","training_admission":false}
+{"id":"E15","kind":"explainer","prompt":"Some materials absorb water quickly, while others let drops roll away. Their surfaces explain much of the difference.","source_split":"locked_test","training_admission":false}
+{"id":"E16","kind":"explainer","prompt":"Old paper can turn yellow over time because light and air slowly change the fibers in it.","source_split":"locked_test","training_admission":false}
+{"id":"E17","kind":"explainer","prompt":"Along a riverbank, grasses and shrubs help slow erosion by holding loose soil near the water.","source_split":"locked_test","training_admission":false}
+{"id":"E18","kind":"explainer","prompt":"Stars seem to flicker from the ground because their light passes through layers of moving air.","source_split":"locked_test","training_admission":false}
+{"id":"H01","kind":"howto","prompt":"To clean a paintbrush after using water-based paint, begin by removing the extra paint and rinsing the bristles gently.","source_split":"locked_test","training_admission":false}
+{"id":"H02","kind":"howto","prompt":"A small reading journal can be kept with a notebook, a pen, and a few minutes after each chapter.","source_split":"locked_test","training_admission":false}
+{"id":"H03","kind":"howto","prompt":"When a cupboard feels crowded, the easiest way to organize it is to take everything out and sort similar items.","source_split":"locked_test","training_admission":false}
+{"id":"H04","kind":"howto","prompt":"To prepare a picnic on a windy afternoon, choose a sheltered place and pack food in containers with secure lids.","source_split":"locked_test","training_admission":false}
+{"id":"H05","kind":"howto","prompt":"A handwritten thank-you note should mention the specific kindness and explain why it mattered to the writer.","source_split":"locked_test","training_admission":false}
+{"id":"H06","kind":"howto","prompt":"When a shoelace becomes badly tangled, loosen the loops rather than pulling hard at the ends.","source_split":"locked_test","training_admission":false}
+{"id":"H07","kind":"howto","prompt":"To keep a wooden cutting board in good condition, wash it promptly and allow both sides to dry.","source_split":"locked_test","training_admission":false}
+{"id":"H08","kind":"howto","prompt":"A box of family photographs is easier to sort when the pictures are grouped by place or occasion first.","source_split":"locked_test","training_admission":false}
+{"id":"H09","kind":"howto","prompt":"Before welcoming overnight guests, prepare a clear space for their bags and check that clean towels are available.","source_split":"locked_test","training_admission":false}
+{"id":"H10","kind":"howto","prompt":"A reusable lunch container stays fresher when it is washed, dried fully, and stored with the lid slightly open.","source_split":"locked_test","training_admission":false}
+{"id":"H11","kind":"howto","prompt":"If a coat loses a button, find a matching replacement and gather a needle, thread, and scissors before starting.","source_split":"locked_test","training_admission":false}
+{"id":"H12","kind":"howto","prompt":"To make a simple paper bookmark, fold a strip of sturdy paper and decorate it with a small drawing.","source_split":"locked_test","training_admission":false}
+{"id":"H13","kind":"howto","prompt":"A narrow hallway can be made safer by moving shoes and loose bags out of the walking path.","source_split":"locked_test","training_admission":false}
+{"id":"H14","kind":"howto","prompt":"To care for herbs drying indoors, choose a clean airy place away from strong direct sunlight.","source_split":"locked_test","training_admission":false}
+{"id":"H15","kind":"howto","prompt":"When an old suitcase smells musty, empty it, air it out, and gently wipe the inside before using it again.","source_split":"locked_test","training_admission":false}
+{"id":"H16","kind":"howto","prompt":"To write directions for a visitor, name the starting place and describe each turn using landmarks that are easy to see.","source_split":"locked_test","training_admission":false}
+{"id":"H17","kind":"howto","prompt":"A houseplant with dusty leaves can be cleaned by supporting each leaf and wiping it gently with a damp cloth.","source_split":"locked_test","training_admission":false}
+{"id":"H18","kind":"howto","prompt":"To prepare a quiet reading corner, choose a comfortable seat, steady light, and a place to keep books nearby.","source_split":"locked_test","training_admission":false}
+{"id":"D01","kind":"description","prompt":"The empty concert hall smelled of polished wood. A strip of afternoon light crossed the silent rows of seats.","source_split":"locked_test","training_admission":false}
+{"id":"D02","kind":"description","prompt":"At dawn the ferry landing was wet with mist, and the ropes along the dock creaked against their posts.","source_split":"locked_test","training_admission":false}
+{"id":"D03","kind":"description","prompt":"The repair shop had a high ceiling, dusty shelves, and a narrow workbench covered with tiny metal parts.","source_split":"locked_test","training_admission":false}
+{"id":"D04","kind":"description","prompt":"Beyond the cottages lay a field of tall grass, bending in waves whenever the wind crossed the hillside.","source_split":"locked_test","training_admission":false}
+{"id":"D05","kind":"description","prompt":"The market square after closing was almost empty, except for scattered leaves and the smell of fresh rain.","source_split":"locked_test","training_admission":false}
+{"id":"D06","kind":"description","prompt":"Inside the greenhouse, warm air fogged the windows, and droplets hung from broad green leaves.","source_split":"locked_test","training_admission":false}
+{"id":"D07","kind":"description","prompt":"A small tea stall stood beside the road, its wooden counter worn smooth by years of passing hands.","source_split":"locked_test","training_admission":false}
+{"id":"D08","kind":"description","prompt":"The stone courtyard was quiet, with laundry moving above a round fountain and sunlight warming the walls.","source_split":"locked_test","training_admission":false}
+{"id":"D09","kind":"description","prompt":"At the edge of the orchard, fallen fruit rested in the grass beneath rows of dark branches.","source_split":"locked_test","training_admission":false}
+{"id":"D10","kind":"description","prompt":"The weaving room was bright and orderly. Bundles of colored thread lined the shelves beside the looms.","source_split":"locked_test","training_admission":false}
+{"id":"D11","kind":"description","prompt":"The seaside path curved between low dunes, and bits of shell caught the evening light.","source_split":"locked_test","training_admission":false}
+{"id":"D12","kind":"description","prompt":"A narrow attic held old trunks, rolled carpets, and a single window looking out over the rooftops.","source_split":"locked_test","training_admission":false}
+{"id":"D13","kind":"description","prompt":"Rain tapped against the windows of the cafe while customers warmed their hands around cups of tea.","source_split":"locked_test","training_admission":false}
+{"id":"D14","kind":"description","prompt":"The closed cinema still had faded posters in its lobby and a velvet curtain hiding the dark screen.","source_split":"locked_test","training_admission":false}
+{"id":"D15","kind":"description","prompt":"On the far side of the valley, a stone farmhouse stood among tall weeds and silver birch trees.","source_split":"locked_test","training_admission":false}
+{"id":"D16","kind":"description","prompt":"The busy tailor's room was crowded with folded cloth, hanging jackets, and bright scraps beneath the table.","source_split":"locked_test","training_admission":false}
+{"id":"D17","kind":"description","prompt":"An abandoned swimming pool lay under the summer sun, its blue tiles cracked and weeds growing along the edges.","source_split":"locked_test","training_admission":false}
+{"id":"D18","kind":"description","prompt":"The hilltop observatory was quiet at sunset, with a cool metal railing and distant roofs turning orange.","source_split":"locked_test","training_admission":false}
