@@ -65,16 +65,21 @@ def hash_multipliers(order: int, head: int, seed: int = 0) -> Tuple[int, ...]:
 
 def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int, rows: Sequence[int],
                       sentinel: int, left_ctx: Optional[torch.Tensor] = None, seed: int = 0,
-                      with_fp: bool = False):
+                      with_fp: bool = False, doc_bos: Optional[int] = None):
     """idx[o][k]: (b, s) int64 row ids for order orders[o], head k. Pure function of token ids.
 
     with_fp=True additionally returns fp[o][k]: (b, s) int64 15-bit fingerprint of the pre-modulo hash
     (bits 17..31). Two distinct n-grams that collide on a row almost always differ in fp, so fp separates
-    a repeated key from a real collision. Cost: one extra shift per lookup, no extra hashing."""
+    a repeated key from a real collision. Cost: one extra shift per lookup, no extra hashing.
+
+    doc_bos: for packed documents (training with a document mask). History tokens that belong to an earlier
+    document than the current position (a doc_bos token lies after them, up to and including the current
+    position) are replaced by the sentinel, so a document's n-grams equal those of the same document run
+    alone with sentinel left context. None keeps the original behaviour bit for bit."""
     if input_ids.device.type == "mps":
         with torch.no_grad():
             r = engram_v2_indices(input_ids.detach().cpu(), orders, heads, rows, sentinel,
-                                  None if left_ctx is None else left_ctx.detach().cpu(), seed, with_fp)
+                                  None if left_ctx is None else left_ctx.detach().cpu(), seed, with_fp, doc_bos)
         if with_fp:
             idx, fp = r
             return ([[t.to(input_ids.device) for t in per] for per in idx],
@@ -91,6 +96,9 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
              left_ctx], dim=1)
     full = torch.cat([left_ctx.to(input_ids.dtype), input_ids], dim=1).long()
     s = input_ids.shape[1]
+    doc = None
+    if doc_bos is not None:
+        doc = (full == doc_bos).long().cumsum(dim=1)   # document index per position (BOS opens a new one)
     out, out_fp = [], []
     for oi, n in enumerate(orders):
         per, per_fp = [], []
@@ -99,6 +107,9 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
             h = torch.zeros(b, s, dtype=torch.long, device=input_ids.device)
             for j in range(n):  # j = 0 oldest token of the n-gram
                 tok = full[:, pad - (n - 1) + j: pad - (n - 1) + j + s]
+                if doc is not None and j < n - 1:
+                    same = doc[:, pad - (n - 1) + j: pad - (n - 1) + j + s] == doc[:, pad:]
+                    tok = torch.where(same, tok, torch.full_like(tok, sentinel))
                 h = h ^ ((tok * mult[j]) & _U32)
             h = (h ^ (h >> 15)) & _U32
             h = (h * mult[n]) & _U32
@@ -183,10 +194,12 @@ class EngramV2(nn.Module):
         stats_fp = bool(self.training and getattr(self, "collect_stats", True))
         if stats_fp:
             idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
-                                        left_ctx, self.seed, with_fp=True)
+                                        left_ctx, self.seed, with_fp=True,
+                                        doc_bos=getattr(self, "doc_bos", None))
         else:
             idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
-                                        left_ctx, self.seed), None
+                                        left_ctx, self.seed,
+                                        doc_bos=getattr(self, "doc_bos", None)), None
         rows = []
         flat = []
         for o in range(len(self.orders)):
