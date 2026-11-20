@@ -8,13 +8,13 @@ Lead's note. I spot-checked three key numbers from the draft below and all three
 My document counts differ from the draft's by about 0.1%, because of how BOS is counted. Estimates for sources not yet downloaded are still unmeasured. The companion training-recipes note is `2026-11-20_convergence_recipes.md`.
 
 ## Lead's recommendation
-1. **The run now on the flux 3090 is close to Option C.** Its weights are not the C weights: stories 30%, edu web plus Cosmopedia 60%, P2 10%. Let it finish; it is the control arm.
+1. **The run now on the flux 3090 is close to Option C.** Its weights are not the C weights: stories 30%, edu web plus Cosmopedia 45%, P2 25% (live argv `--mix fineweb=0.45,tinystories=0.30,instruct=0.25`, checked 2026-11-19). Let it finish; it is the control arm.
 2. **Next run: Option B**, a story and dialogue core plus short facts and short explanatory pages. Add a short final stage on units that fit whole in 128 tokens (the console window). Before training, measure each new source on a 10k-row sample with the frozen tokenizer.
 3. **What the owner should know:**
    - **P2 is DCLM-Edu.** The "dirtiest source" we dropped is still in the run through the P2 slot, though it now passes the same no-code/no-math/English filter.
    - **Human stories are only 0.017% of the story slot.** Option B or D would fix that.
 4. **Decisions for the owner:**
-   - Keep P2 at 10%, cut it to 5% or drop it?
+   - Keep P2 at 25%, cut it to 5–10% or drop it?
    - Accept share-alike licences (Simple English Wikipedia, TinyStories, Dolly)?
    - Option B (mostly synthetic stories) or Option D (about 75% human, pre-1919 language)? Or run both as equal-token comparisons?
 
