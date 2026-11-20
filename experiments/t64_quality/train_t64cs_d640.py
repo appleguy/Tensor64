@@ -104,6 +104,29 @@ DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
 _COMPILE_BACKEND_SECONDS = 0.0
 
 
+def check_arch_resume(saved: Dict[str, Any], current: Dict[str, Any], extend_seq_len: bool = False) -> None:
+    """Fail closed unless the checkpoint's architecture matches the requested one.
+
+    With extend_seq_len (--extend-seq-len-on-resume), the design file may differ only in its asserted max_seq_len: the
+    normalized overrides (everything but the trainer-injected values) must hash the same, vocab_size must match, and
+    max_seq_len may only grow. RoPE has no learned positions and its tables are non-persistent buffers, so the weights
+    load unchanged; this is a length-ladder step, not a new design.
+    """
+    if not extend_seq_len:
+        for key in ("design_sha256", "runtime_override_sha256"):
+            if saved.get(key) != current.get(key):
+                raise ValueError(f"checkpoint architecture {key} differs from requested design")
+        return
+    if saved.get("runtime_override_sha256") != current.get("runtime_override_sha256"):
+        raise ValueError("--extend-seq-len-on-resume: architecture overrides differ (only max_seq_len may change)")
+    s_inj, c_inj = saved.get("trainer_injected") or {}, current.get("trainer_injected") or {}
+    if s_inj.get("vocab_size") != c_inj.get("vocab_size"):
+        raise ValueError("--extend-seq-len-on-resume: vocab_size differs")
+    if s_inj.get("max_seq_len") is None or c_inj.get("max_seq_len", 0) < s_inj["max_seq_len"]:
+        raise ValueError("--extend-seq-len-on-resume: max_seq_len may only grow")
+    print(f"[*] length extension on resume: max_seq_len {s_inj['max_seq_len']} -> {c_inj['max_seq_len']}", flush=True)
+
+
 def resolve_arch_overrides(arch_json: Optional[str], arch_file: Optional[Path],
                            vocab_size: int, max_seq_len: int) -> tuple[Dict[str, Any], Dict[str, Any]]:
     """Load architecture JSON and remove only the two values injected by the trainer.
@@ -1047,6 +1070,9 @@ def main() -> None:
     ap.add_argument("--doc-mask", action="store_true",
                     help="document-masked attention: a token attends only within its own document (documents start at "
                          "--doc-start-id); runtime option, not saved in arch_config")
+    ap.add_argument("--extend-seq-len-on-resume", action="store_true",
+                    help="length ladder: allow resuming a checkpoint whose architecture differs only by a smaller "
+                         "max_seq_len (e.g. 512 -> 1024 with architecture_1024.json); everything else must match")
     ap.add_argument("--attn-window", type=int, default=0,
                     help="sliding attention window in tokens (0 = full causal); e.g. 128 to match the console KV")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
@@ -1962,9 +1988,7 @@ def main() -> None:
         assert ck.get("accum_ramp") == args.accum_ramp, "checkpoint --accum-ramp differs from requested run"
         saved_arch_provenance = ck.get("arch_provenance")
         if saved_arch_provenance is not None:
-            for key in ("design_sha256", "runtime_override_sha256"):
-                if saved_arch_provenance.get(key) != arch_provenance.get(key):
-                    raise ValueError(f"checkpoint architecture {key} differs from requested design")
+            check_arch_resume(saved_arch_provenance, arch_provenance, args.extend_seq_len_on_resume)
         elif args.arch_file is not None:
             raise ValueError("architecture-file resume requires a checkpoint pinned to its design and normalized override hashes")
         model.load_state_dict(ck["model_state_dict"], strict=True)
