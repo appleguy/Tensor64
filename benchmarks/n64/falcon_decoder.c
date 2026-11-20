@@ -680,6 +680,22 @@ static void sd_stage_arm(void);
 #define SD_STAGE_ACTIVE 0
 #define SD_ASYNC_ACTIVE 0
 #endif
+
+/* The fixed W8 state-load console run never computes its prefill locally.
+ * Its bank's largest non-in_proj W8 slab is 512 rows x 24 groups x 36 B.
+ * Three such physical slots fit once prefill-only heap reservations shrink.
+ * Any oversized in_proj slab MUST take the existing group-split RSP path. */
+#if SD_ASYNC_ACTIVE && T64_FALCON_STATE_LOAD && T64_FALCON_W8_RSP
+#define SD_PA_TRIPLE 1
+#define SD_PA_SMALL_CAP (512u * 24u * 36u)
+#define SD_PA_SLOT_COUNT 3u
+#define SD_PA_PRIMARY_BYTES (2u * SD_PA_SMALL_CAP)
+#else
+#define SD_PA_TRIPLE 0
+#define SD_PA_SLOT_COUNT 2u
+#define SD_PA_PRIMARY_BYTES SD_SLAB_BYTES
+#endif
+
 #ifndef T64_PI_ACCT
 #define T64_PI_ACCT 1
 #endif
@@ -982,10 +998,21 @@ static struct {
     uint8_t *out;
     uint32_t off, bytes, done, piece, t_start, buf;
 } sd_pa;
-static uint32_t sd_pa_cur;          /* buffer index of the slab last handed out */
-static uint32_t sd_pa_cap;          /* bytes in buffer 1 (0: no spare heap, async off); buffer 0 is the full slab */
+static uint32_t sd_pa_cur;          /* slot most recently handed out to CPU/RSP */
+static uint32_t sd_pa_cap;          /* per-slot ceiling: split oversized in_proj by whole groups */
 static uint32_t sd_pa_look;         /* sector just past the newest request */
-static uint8_t *sd_pa_buf[2];
+static uint8_t *sd_pa_buf[3];       /* third slot populated only in fixed state-load W8 build */
+#if SD_PA_TRIPLE
+static struct {
+    bool valid;
+    uint32_t off, bytes, buf;       /* fully copied ahead; never overwritten until acquired */
+} sd_pa_hold;
+static bool sd_pa_future_valid;
+static sd_cursor_t sd_pa_future;    /* cursor represented by the sole active PI request */
+static uint32_t sd_pa_depth2_starts, sd_pa_depth2_hits;
+static bool sd_pa_waiting;          /* never promote the request being synchronously awaited */
+static void sd_pa_maybe_lookahead_ready(void);
+#endif
 static void sd_pa_cancel(void);
 #endif
 
@@ -1137,6 +1164,10 @@ static void sd_pa_cancel(void)
         sd_pa_finish_piece();
     }
     sd_pa.active = sd_pa.dma = sd_pa.ready = sd_pa.failed = false;
+#if SD_PA_TRIPLE
+    sd_pa_hold.valid = false; /* explicit sync fallback discards stale lookahead */
+    sd_pa_future_valid = false;
+#endif
 }
 #endif
 
@@ -1153,6 +1184,11 @@ static void sd_stage_pump(void)
 #endif
         sd_pa_finish_piece();
     }
+#if SD_PA_TRIPLE
+    /* A ready next slab can be held while PI fills the following slot.
+     * Re-entrancy is bounded: the nested sd_pa_begin sees no ready request. */
+    if (sd_pa.ready && !sd_pa_waiting) sd_pa_maybe_lookahead_ready();
+#endif
     if (sd_pa.active && !sd_pa.ready && !sd_pa.failed && sd_pa_try_piece(&need)) return;
 #endif
     if (!sd_pf.armed) return;
@@ -1702,6 +1738,9 @@ static bool sd_pa_wait(sd_t *s)
     uint32_t t0 = TICKS_READ();
     uint32_t last = t0;
     uint8_t ph_old = sd_acct_set(PH_SDW);
+#if SD_PA_TRIPLE
+    sd_pa_waiting = true; /* do not reassign the active descriptor mid-wait */
+#endif
     while (!sd_pa.ready && !sd_pa.failed) {
         bool pi = sd_pa.dma;
         sd_stage_pump();
@@ -1710,6 +1749,9 @@ static bool sd_pa_wait(sd_t *s)
         last = now;
         if ((uint32_t)(now - t0) > 4u * (uint32_t)TICKS_PER_SECOND) sd_pa.failed = true;
     }
+#if SD_PA_TRIPLE
+    sd_pa_waiting = false;
+#endif
     sd_acct_set(ph_old);
     return sd_pa.ready;
 }
@@ -1726,9 +1768,35 @@ static uint32_t sd_w8_split_groups(const sd_tensor_t *T)
     return first;
 }
 
+/* Pick a slot that neither the current consumer nor an already-held future
+ * slab owns. A current active prefetch also reserves its target buffer. */
+static uint32_t sd_pa_other_buf(uint32_t current)
+{
+#if SD_PA_TRIPLE
+    for (uint32_t i = 0; i < SD_PA_SLOT_COUNT; ++i)
+        if (i != current && (!sd_pa_hold.valid || i != sd_pa_hold.buf) &&
+            (!sd_pa.active || i != sd_pa.buf)) return i;
+    return SD_PA_SLOT_COUNT;
+#else
+    return current ^ 1u;
+#endif
+}
+
 static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
 {
     sd_acct_tick();
+#if SD_PA_TRIPLE
+    sd_pa_future_valid = false;
+#endif
+    if (bi >= SD_PA_SLOT_COUNT || !sd_pa_buf[bi] || bytes > sd_pa_cap
+#if SD_PA_TRIPLE
+        || bi == sd_pa_cur || (sd_pa_hold.valid && bi == sd_pa_hold.buf)
+#endif
+    ) {
+        sd_log_err("w8_stage_slot_unavailable", bi);
+        sd_pa.active = sd_pa.ready = sd_pa.dma = false;
+        return; /* never issue a PI write into a still-owned RDRAM slot */
+    }
     sd_pa.off = off;
     sd_pa.bytes = bytes;
     sd_pa.out = sd_pa_buf[bi];
@@ -1744,16 +1812,32 @@ static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
 static uint32_t sd_pa_take(sd_t *s, uint32_t off, uint32_t bytes, uint32_t fallback)
 {
     sd_acct_tick();
+#if SD_PA_TRIPLE
+    if (sd_pa_hold.valid && sd_pa_hold.off == off && sd_pa_hold.bytes == bytes) {
+        uint32_t bi = sd_pa_hold.buf;
+        sd_pa_hold.valid = false;
+        sd_pa_cur = bi;
+        ++sd_pa_depth2_hits;
+        return bi; /* leave the next PI request active */
+    }
+#endif
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == bytes && sd_pa_wait(s)) {
         uint32_t bi = sd_pa.buf;
         sd_pa.active = sd_pa.ready = false;
+        sd_pa_cur = bi;
+#if SD_PA_TRIPLE
+        sd_pa_future_valid = false;
+#endif
         return bi;
     }
     sd_pa_cancel();
-    if (!sd_rom_read(s, off, sd_pa_buf[fallback], bytes)) {
-        memset(sd_pa_buf[fallback], 0, bytes);
+    if (fallback >= SD_PA_SLOT_COUNT || bytes > sd_pa_cap ||
+        !sd_rom_read(s, off, sd_pa_buf[fallback], bytes)) {
+        sd_log_err("w8_slab2_split_read", off);
         s->io_failed = true;
+        return 0u;
     }
+    sd_pa_cur = fallback;
     return fallback;
 }
 
@@ -1766,9 +1850,41 @@ static void sd_w8_prefetch_next(sd_t *s, uint32_t tensor, uint32_t slab, uint32_
     /* Only the full, unpinned head below consumes split head slabs. */
     if (c.t == 0 && split && (T64_FALCON_VOCAB_SHORTLIST || T64_LOOKAHEAD_HEAD || s->pin_slabs)) return;
     uint32_t bytes = split ? split * N->slab_rows * 32u : N->slab_bytes;
-    if (!(c.t == 0 && c.slab < s->pin_slabs) && bytes <= sd_pa_cap)
+    if (!(c.t == 0 && c.slab < s->pin_slabs) && bytes <= sd_pa_cap) {
         sd_pa_begin(N->offset + c.slab * N->slab_bytes, bytes, bi);
+#if SD_PA_TRIPLE
+        if (sd_pa.active && !split) { sd_pa_future = c; sd_pa_future_valid = true; }
+#endif
+    }
 }
+
+#if SD_PA_TRIPLE
+/* One extra lookahead only: current CPU/RSP slot, one completed held slab,
+ * and one active PI destination. Never speculate past a split in_proj slab. */
+static void sd_pa_maybe_lookahead_ready(void)
+{
+    if (!sd_pa.ready || !sd_pa_future_valid || sd_pa_hold.valid) return;
+    sd_t *s = sd_pf.s;
+    if (!s) return;
+    sd_cursor_t c = sd_pa_future;
+    sd_cursor_advance(s, &c);
+    const sd_tensor_t *N = &s->tensors[c.t];
+    if (N->slab_bytes > sd_pa_cap || (c.t == 0 && c.slab < s->pin_slabs)) return;
+    uint32_t next = sd_pa_other_buf(sd_pa_cur);
+    if (next >= SD_PA_SLOT_COUNT) return;
+    sd_pa_hold.valid = true;
+    sd_pa_hold.off = sd_pa.off;
+    sd_pa_hold.bytes = sd_pa.bytes;
+    sd_pa_hold.buf = sd_pa.buf;
+    sd_pa.active = sd_pa.ready = false;
+    sd_pa_begin(N->offset + c.slab * N->slab_bytes, N->slab_bytes, next);
+    if (sd_pa.active) {
+        sd_pa_future = c;
+        sd_pa_future_valid = true;
+        ++sd_pa_depth2_starts;
+    }
+}
+#endif
 
 /* W8 slabs in cyclic bank order; the slab after this one is already copying into the other buffer
  * while the caller computes on this one. A wrong guess just drops the request. */
@@ -1777,23 +1893,40 @@ static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t sla
     const sd_tensor_t *T = &s->tensors[tensor];
     uint32_t off = T->offset + slab * T->slab_bytes, bi;
     sd_acct_tick();
+#if SD_PA_TRIPLE
+    if (sd_pa_hold.valid && sd_pa_hold.off == off &&
+        sd_pa_hold.bytes == T->slab_bytes) {
+        bi = sd_pa_hold.buf;
+        sd_pa_hold.valid = false;
+        sd_pa_cur = bi;
+        ++sd_pa_depth2_hits;
+        return sd_pa_buf[bi]; /* PI continues into the next future slot. */
+    }
+    /* An unexpected skip invalidates the earlier held request. */
+    sd_pa_hold.valid = false;
+#endif
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == T->slab_bytes && sd_pa_wait(s)) {
         bi = sd_pa.buf;
         sd_pa.active = sd_pa.ready = false;
+#if SD_PA_TRIPLE
+        sd_pa_future_valid = false;
+#endif
     } else {
         bool was = sd_pa.active, f = sd_pa.failed;
         uint32_t po = sd_pa.off;
         sd_pa_cancel();
         bi = 0u;
         if (was) debugf("T64BENCH,PA_MISS,t=%" PRIu32 ",slab=%" PRIu32 ",off=%" PRIu32 ",pa_off=%" PRIu32 ",failed=%d\n", tensor, slab, off, po, (int)f);
-        if (!sd_rom_read(s, off, sd_pa_buf[bi], T->slab_bytes)) {
+        if (T->slab_bytes > sd_pa_cap ||
+            !sd_rom_read(s, off, sd_pa_buf[bi], T->slab_bytes)) {
             debugf("T64BENCH,PA_SYNC_FAIL,t=%" PRIu32 ",slab=%" PRIu32 ",off=%" PRIu32 ",bytes=%" PRIu32 "\n", tensor, slab, off, T->slab_bytes);
-            memset(sd_pa_buf[bi], 0, T->slab_bytes);
             s->io_failed = true;
+            return NULL;
         }
     }
     sd_pa_cur = bi;
-    if (T->slab_bytes <= sd_pa_cap) sd_w8_prefetch_next(s, tensor, slab, bi ^ 1u);
+    if (T->slab_bytes <= sd_pa_cap)
+        sd_w8_prefetch_next(s, tensor, slab, sd_pa_other_buf(bi));
     return sd_pa_buf[bi];
 }
 #endif
@@ -2630,7 +2763,7 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     const int16_t *act = s->act;
     uint32_t bi = sd_pa_take(s, off, first_bytes, 0);
     if (s->io_failed) return false;
-    sd_pa_begin(off + first_bytes, rest_bytes, bi ^ 1u);
+    sd_pa_begin(off + first_bytes, rest_bytes, sd_pa_other_buf(bi));
     uint32_t t0 = TICKS_READ();
     data_cache_hit_writeback(sd_pa_buf[bi], first_bytes);
     for (uint32_t g = 0; g < first; ++g) {
@@ -2645,9 +2778,9 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     sd_acct_set(PH_OTHER);
     s->prof.rsp += TICKS_READ() - t0;
 
-    bi = sd_pa_take(s, off + first_bytes, rest_bytes, bi ^ 1u);
+    bi = sd_pa_take(s, off + first_bytes, rest_bytes, sd_pa_other_buf(bi));
     if (s->io_failed) return false;
-    sd_pa_begin(off + T->code_bytes, meta_bytes, bi ^ 1u);
+    sd_pa_begin(off + T->code_bytes, meta_bytes, sd_pa_other_buf(bi));
     t0 = TICKS_READ();
     data_cache_hit_writeback(sd_pa_buf[bi], rest_bytes);
     for (uint32_t g = first; g < groups; ++g) {
@@ -2663,9 +2796,10 @@ static bool sd_w8_project_split(sd_t *s, const sd_tensor_t *T, uint32_t tensor,
     data_cache_hit_invalidate(dots, (size_t)groups * rows * sizeof(*dots));
     s->prof.rsp += TICKS_READ() - t0;
 
-    uint32_t mi = sd_pa_take(s, off + T->code_bytes, meta_bytes, bi ^ 1u);
+    uint32_t mi = sd_pa_take(s, off + T->code_bytes, meta_bytes, sd_pa_other_buf(bi));
     if (s->io_failed) return false;
-    sd_w8_prefetch_next(s, tensor, slab, mi ^ 1u);
+    sd_pa_cur = mi; /* metadata must stay intact throughout the CPU epilogue */
+    sd_w8_prefetch_next(s, tensor, slab, sd_pa_other_buf(mi));
     t0 = TICKS_READ();
     bool head = tensor == 0;
     sd_acct_set(PH_EPI);
@@ -2809,9 +2943,12 @@ static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
 }
 #endif
 
+/* Data layout stride may be smaller than the public context guard only for
+ * state-load-only W8 runs, where prefill P and max-new bound every KV write. */
+static uint32_t sd_kv_stride = T64_SMOL_MAX_CTX;
 static size_t sd_kv_idx(uint32_t layer, uint32_t which, uint32_t pos)
 {
-    return ((size_t)layer * 2u + which) * T64_SMOL_MAX_CTX + pos;
+    return ((size_t)layer * 2u + which) * sd_kv_stride + pos;
 }
 
 #if T64_FALCON_W8
@@ -3546,7 +3683,37 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
     if (token >= SD_VOCAB) return false;
 #if T64_FALCON_W8
     uint32_t slab = token / T->slab_rows, row = token % T->slab_rows;
-#if defined(T64_FALCON_W8_EMBED_GATHER) && T64_FALCON_W8_EMBED_GATHER
+#if SD_PA_TRIPLE
+    /* The tied vocabulary slab is 589,824 B, too large for a 442,368 B
+     * triple-stage slot. Retain exact group decoding but read two 262,144 B
+     * code regions and one 65,536 B metadata region through the same bounded
+     * staging slot. sd_rom_read quiesces PI before reusing slot 0. */
+    const uint32_t groups = T->cols / SD_GROUP, half = groups / 2u;
+    const uint32_t code_half = half * T->slab_rows * SD_GROUP;
+    const uint32_t meta_bytes = groups * T->slab_rows * sizeof(uint32_t);
+    if (slab >= T->slab_count || T->cols != SD_HID || groups != 16u ||
+        T->code_bytes != 2u * code_half ||
+        T->slab_bytes != T->code_bytes + meta_bytes ||
+        !half || code_half > sd_pa_cap || meta_bytes > sd_pa_cap)
+        return false;
+    uint32_t base = T->offset + slab * T->slab_bytes;
+    uint8_t code_row[SD_HID] __attribute__((aligned(16)));
+    for (uint32_t pass = 0; pass < 2u; ++pass) {
+        if (!sd_rom_read(s, base + pass * code_half, sd_pa_buf[0], code_half))
+            return false;
+        for (uint32_t g = 0; g < half; ++g)
+            memcpy(code_row + (pass * half + g) * SD_GROUP,
+                   sd_pa_buf[0] + (g * T->slab_rows + row) * SD_GROUP,
+                   SD_GROUP);
+    }
+    if (!sd_rom_read(s, base + T->code_bytes, sd_pa_buf[0], meta_bytes))
+        return false;
+    for (uint32_t g = 0; g < groups; ++g)
+        if (!falcon_w8_embedding_group(
+                code_row + g * SD_GROUP,
+                sd_pa_buf[0] + (g * T->slab_rows + row) * sizeof(uint32_t),
+                out + g * SD_GROUP)) return false;
+#elif defined(T64_FALCON_W8_EMBED_GATHER) && T64_FALCON_W8_EMBED_GATHER
     // Prediction and tied head still use their full original slabs. Only
     // the single input row is fetched here, with identical group arithmetic.
     if (slab >= T->slab_count || T->cols != SD_HID) return false;
@@ -4279,13 +4446,15 @@ static bool sd_load(sd_t *s)
 static uint32_t sd_heap_used(void);
 static bool sd_allocate(sd_t *s)
 {
-    const size_t P = s->max_prompt;
+    /* In STATE_LOAD builds the full prefill is imported; forward runs P=1.
+     * Retain the batch allocation in all modes that actually execute prefill. */
+    const size_t P = SD_PA_TRIPLE ? 1u : s->max_prompt;
 #if T64_FALCON_W8
-    /* Single blocking staging slab. Heap ownership prevents both the
-     * inherited top-of-RDRAM stack and later allocations from aliasing it. */
-    s->slab[0] = sd_alloc(SD_SLAB_BYTES);
+    /* Heap-owned staging slots; triple mode holds two compact common slabs
+     * here and a third in a separate allocation. Oversized in_proj stays split. */
+    s->slab[0] = sd_alloc(SD_PA_PRIMARY_BYTES);
     if (!s->slab[0]) {
-        sd_log_err("w8_slab_allocation_failed", SD_SLAB_BYTES);
+        sd_log_err("w8_slab_allocation_failed", SD_PA_PRIMARY_BYTES);
         return false;
     }
 #if SD_ASYNC_ACTIVE
@@ -4346,8 +4515,19 @@ static bool sd_allocate(sd_t *s)
     s->xn = sd_alloc(SD_HID * sizeof(float));
     s->conv = sd_alloc((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
     s->ssm = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
-    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW * (T64_FALCON_W8 ? 2u : 1u));
-    s->kvs = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVH * sizeof(float));
+    sd_kv_stride = T64_SMOL_MAX_CTX;
+#if SD_PA_TRIPLE
+    /* Worst prompt length (19) plus 32 generated tokens fits in 51 slots.
+     * The checkpoint header and public context ceiling remain 64. */
+    uint32_t needed = s->max_prompt + T64_SMOL_MAX_NEW;
+    if (needed < sd_kv_stride) sd_kv_stride = needed;
+#endif
+    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * sd_kv_stride * SD_KVW * (T64_FALCON_W8 ? 2u : 1u));
+#if T64_FALCON_W8
+    s->kvs = NULL; /* W8 attention stores fp16 K/V, never int8 scale factors. */
+#else
+    s->kvs = sd_alloc((size_t)SD_LAYERS * 2u * sd_kv_stride * SD_KVH * sizeof(float));
+#endif
     s->rope_cos = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
     s->rope_sin = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
 #if T64_FALCON_INT16_MAMBA
@@ -4397,7 +4577,11 @@ static bool sd_allocate(sd_t *s)
 #endif
         !s->ascale || !s->h ||
         !s->q || !s->kb || !s->vb || !s->proj ||
-        !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->kvs || !s->rope_cos || !s->rope_sin) {
+        !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv ||
+#if !T64_FALCON_W8
+        !s->kvs ||
+#endif
+        !s->rope_cos || !s->rope_sin) {
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
     }
@@ -4427,10 +4611,29 @@ static bool sd_allocate(sd_t *s)
         }
     }
 #if SD_ASYNC_ACTIVE
-    /* No heap is left for a second slab: the slab buffer holds two half-size slabs instead
-     * (almost every slab is <= 442368 B); the 977 KB in_proj slabs use the whole buffer, synchronously. */
-    sd_pa_cap = (SD_SLAB_BYTES / 2u) & ~15u;
+    /* In the standard mode two 488,448 B half-slots share a 976,896 B slab.
+     * The state-load-only mode uses three 442,368 B slots and retains group
+     * splitting for 976,896 B in_proj tensors (never a full-buffer fallback). */
+    sd_pa_cap = SD_PA_TRIPLE ? SD_PA_SMALL_CAP : (SD_SLAB_BYTES / 2u) & ~15u;
     sd_pa_buf[1] = s->slab[0] + sd_pa_cap;
+#if SD_PA_TRIPLE
+    sd_pa_buf[2] = sd_alloc(sd_pa_cap);
+    if (!sd_pa_buf[2]) {
+        sd_log_err("w8_third_slab_allocation_failed", sd_pa_cap);
+        return false;
+    }
+    /* Fail rather than ever use an undersized slot for an unexpected bank.
+     * The 976,896 B in_proj must be decomposed into its group split pieces. */
+    for (uint32_t t = 0; t < SD_TENSORS; ++t) {
+        const sd_tensor_t *T = &s->tensors[t];
+        if (T->slab_bytes > sd_pa_cap && !sd_w8_split_groups(T)) {
+            sd_log_err("w8_slab2_unsplittable", t);
+            return false;
+        }
+    }
+    debugf("T64BENCH,FALCON_SD_SLAB2,slots=3,cap=%" PRIu32 ",kv_ctx=%" PRIu32
+           ",heap_used=%" PRIu32 "\n", sd_pa_cap, sd_kv_stride, sd_heap_used());
+#endif
     debugf("T64BENCH,FALCON_SD_ASYNC_BUF,cap=%" PRIu32 ",heap_used=%" PRIu32 "\n", sd_pa_cap, sd_heap_used());
     if (sd_pa_cap) falcon_w8_row_hook = sd_stage_pump;
 #endif
@@ -5639,6 +5842,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             i, SD_U64(cadence_sample[i]));
 #endif
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
+#if SD_PA_TRIPLE
+    debugf("T64BENCH,FALCON_SLAB2_STATS,lookahead_starts=%" PRIu32
+           ",lookahead_hits=%" PRIu32 ",heap_used=%" PRIu32 "\n",
+           sd_pa_depth2_starts, sd_pa_depth2_hits, sd_heap_used());
+#endif
 #if T64_FALCON_HARDWARE_VERIFY
     static const char expected_hardware_verify_text[] =
         "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17";
@@ -5765,12 +5973,20 @@ bool benchmark_falcon_decoder(void)
     const uintptr_t stack_floor = 0x80000000u + get_memory_size() - 0x10000u;
     if (slab < 0x80000000u || slab > heap_top ||
         (slab & 15u) || heap_top > stack_floor ||
-        SD_SLAB_BYTES > heap_top - slab) {
+        SD_PA_PRIMARY_BYTES > heap_top - slab) {
         sd_log_err("w8_slab_out_of_heap_bounds", (uint32_t)slab);
         return false;
     }
+#if SD_PA_TRIPLE
+    const uintptr_t third = (uintptr_t)sd_pa_buf[2];
+    if (third < 0x80000000u || third > heap_top ||
+        (third & 15u) || sd_pa_cap > heap_top - third) {
+        sd_log_err("w8_third_slab_out_of_heap_bounds", (uint32_t)third);
+        return false;
+    }
+#endif
     debugf("T64BENCH,W8_HEAP_SLAB,start=%p,end=%p,heap_top=%p,stack_floor=%p\n",
-        (void *)slab, (void *)(slab + SD_SLAB_BYTES), (void *)heap_top, (void *)stack_floor);
+        (void *)slab, (void *)(slab + SD_PA_PRIMARY_BYTES), (void *)heap_top, (void *)stack_floor);
 #else
     uint8_t *heap_top = (uint8_t *)sbrk(0);
     debugf("T64BENCH,HEAP_SAFETY,heap_top=%p,slab0=%p,headroom=%ld\n",
