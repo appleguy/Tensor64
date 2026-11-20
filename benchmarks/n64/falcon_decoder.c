@@ -683,6 +683,10 @@ static void sd_stage_arm(void);
 #ifndef T64_PI_ACCT
 #define T64_PI_ACCT 1
 #endif
+#ifndef T64_FALCON_SCHED_TRACE
+#define T64_FALCON_SCHED_TRACE 0
+#endif
+#define SD_SCHED_TRACE_ACTIVE (SD_ASYNC_ACTIVE && T64_PI_ACCT && T64_FALCON_SCHED_TRACE)
 #if !(SD_ASYNC_ACTIVE && T64_PI_ACCT)
 #define sd_acct_tick() ((void)0)
 #define sd_acct_set(ph) ((uint8_t)0)
@@ -1031,6 +1035,129 @@ static void sd_acct_dump(uint32_t n)
 #define SD_PH_CALL(ph, call) do { uint8_t ph_old_ = sd_acct_set(ph); call; sd_acct_set(ph_old_); } while (0)
 #endif
 
+/* sched1 is diagnostic only. It records a bounded 24-layer Mamba/next-slab
+ * timeline in memory, then emits it after the timed forward+head step.
+ * Each record: signed 4-ms ready-before/after-Mamba-start (12 bits),
+ * Mamba phase held time (12 bits), consumer-start-after-Mamba-end (12 bits),
+ * ready phase and consumer phase (4 bits each). 0xfff means no event.
+ * Phase IDs come from the PI accounting enum above; no console I/O on path. */
+#if SD_SCHED_TRACE_ACTIVE
+typedef struct {
+    uint32_t off, start, end, ready, consume;
+    uint32_t held_ticks;
+    uint64_t held_before;
+    uint8_t phase_ready, phase_consume;
+    bool valid;
+} sd_sched_mamba_rec_t;
+static sd_sched_mamba_rec_t sd_sched_m[SD_LAYERS];
+static uint32_t sd_sched_ready_off, sd_sched_ready_time;
+static uint8_t sd_sched_ready_phase;
+static uint32_t sd_sched_pending = SD_LAYERS;
+static bool sd_sched_live;
+
+static void sd_sched_token_begin(uint32_t n)
+{
+    (void)n;
+    memset(sd_sched_m, 0, sizeof(sd_sched_m));
+    sd_sched_pending = SD_LAYERS;
+    sd_sched_live = true;
+}
+static void sd_sched_ready(void)
+{
+    if (!sd_sched_live) return;
+    sd_sched_ready_off = sd_pa.off;
+    sd_sched_ready_time = TICKS_READ();
+    sd_sched_ready_phase = sd_acct_ph;
+    if (sd_sched_pending < SD_LAYERS) {
+        sd_sched_mamba_rec_t *m = &sd_sched_m[sd_sched_pending];
+        if (m->valid && m->off == sd_pa.off) {
+            m->ready = sd_sched_ready_time;
+            m->phase_ready = sd_sched_ready_phase;
+        }
+    }
+}
+static void sd_sched_mamba_begin(uint32_t layer)
+{
+    if (!sd_sched_live || layer >= SD_LAYERS) return;
+    sd_sched_mamba_rec_t *m = &sd_sched_m[layer];
+    m->valid = sd_pa.active;
+    m->off = sd_pa.off;
+    m->start = TICKS_READ();
+    m->held_before = sd_acct_b[0][PH_MAMBA][3];
+    m->phase_ready = m->phase_consume = 15u;
+    if (m->valid && sd_pa.ready && sd_sched_ready_off == m->off) {
+        m->ready = sd_sched_ready_time;
+        m->phase_ready = sd_sched_ready_phase;
+    }
+}
+static void sd_sched_mamba_end(uint32_t layer)
+{
+    if (!sd_sched_live || layer >= SD_LAYERS) return;
+    sd_acct_tick(); /* capture the held PI period of this CPU Mamba window */
+    sd_sched_mamba_rec_t *m = &sd_sched_m[layer];
+    m->end = TICKS_READ();
+    m->held_ticks = (uint32_t)(sd_acct_b[0][PH_MAMBA][3] - m->held_before);
+    if (m->valid && sd_pa.active && sd_pa.ready && sd_pa.off == m->off &&
+        sd_sched_ready_off == m->off) {
+        m->ready = sd_sched_ready_time;
+        m->phase_ready = sd_sched_ready_phase;
+    }
+    sd_sched_pending = layer;
+}
+static void sd_sched_consume(uint32_t off)
+{
+    if (!sd_sched_live || sd_sched_pending >= SD_LAYERS) return;
+    sd_sched_mamba_rec_t *m = &sd_sched_m[sd_sched_pending];
+    if (m->valid && m->off == off) {
+        m->consume = TICKS_READ(); /* before waiting, not when DMA completes */
+        m->phase_consume = sd_acct_ph;
+        if (sd_pa.ready && sd_sched_ready_off == off) {
+            m->ready = sd_sched_ready_time;
+            m->phase_ready = sd_sched_ready_phase;
+        }
+    }
+    sd_sched_pending = SD_LAYERS;
+}
+static uint32_t sd_sched_clamp12(int32_t v)
+{
+    if (v < -2048) v = -2048;
+    if (v > 2046) v = 2046; /* 0xfff is the missing-event sentinel */
+    return (uint32_t)v & 0xfffu;
+}
+static void sd_sched_token_emit(uint32_t n)
+{
+    if (!sd_sched_live) return;
+    sd_sched_live = false;
+    debugf("T64BENCH,SCHED1,n=%" PRIu32 ",unit_ms=4,record=readyRel3-held3-consRel3-readyPh1-consPh1,hex=", n);
+    for (uint32_t i = 0; i < SD_LAYERS; ++i) {
+        const sd_sched_mamba_rec_t *m = &sd_sched_m[i];
+        uint32_t ready = m->valid && m->ready ?
+            sd_sched_clamp12((int32_t)(m->ready - m->start) / 187500) : 0xfffu;
+        uint32_t consume = m->valid && m->consume ?
+            sd_sched_clamp12((int32_t)(m->consume - m->end) / 187500) : 0xfffu;
+        uint32_t held = m->held_ticks / 187500u;
+        if (held > 0xffeu) held = 0xffeu;
+        debugf("%03x%03x%03x%x%x", (unsigned)ready, (unsigned)held,
+            (unsigned)consume, (unsigned)(m->ready ? m->phase_ready : 15u),
+            (unsigned)(m->consume ? m->phase_consume : 15u));
+    }
+    debugf("\n");
+}
+#define SD_SCHED_TOKEN_BEGIN(n) sd_sched_token_begin(n)
+#define SD_SCHED_READY() sd_sched_ready()
+#define SD_SCHED_MAMBA_BEGIN(l) sd_sched_mamba_begin(l)
+#define SD_SCHED_MAMBA_END(l) sd_sched_mamba_end(l)
+#define SD_SCHED_CONSUME(off) sd_sched_consume(off)
+#define SD_SCHED_TOKEN_EMIT(n) sd_sched_token_emit(n)
+#else
+#define SD_SCHED_TOKEN_BEGIN(n) ((void)0)
+#define SD_SCHED_READY() ((void)0)
+#define SD_SCHED_MAMBA_BEGIN(l) ((void)0)
+#define SD_SCHED_MAMBA_END(l) ((void)0)
+#define SD_SCHED_CONSUME(off) ((void)0)
+#define SD_SCHED_TOKEN_EMIT(n) ((void)0)
+#endif
+
 /* Wait for the command in flight (if any) and account its sectors; ticks go to prof.sd_raw_ticks. */
 static bool sd_stage_quiesce(void)
 {
@@ -1077,7 +1204,10 @@ static void sd_pa_finish_piece(void)
     sd_pf.s->prof.sdram_bytes += n;
     sd_pa.done += n;
     sd_pa.dma = false;
-    if (sd_pa.done == sd_pa.bytes) sd_pa.ready = true;
+    if (sd_pa.done == sd_pa.bytes) {
+        sd_pa.ready = true;
+        SD_SCHED_READY();
+    }
 }
 
 /* PI is idle. Start the next piece if its bytes have landed: 1 started, 0 not yet. Sets *need to the
@@ -1743,6 +1873,7 @@ static void sd_pa_begin(uint32_t off, uint32_t bytes, uint32_t bi)
 
 static uint32_t sd_pa_take(sd_t *s, uint32_t off, uint32_t bytes, uint32_t fallback)
 {
+    SD_SCHED_CONSUME(off);
     sd_acct_tick();
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == bytes && sd_pa_wait(s)) {
         uint32_t bi = sd_pa.buf;
@@ -1776,6 +1907,7 @@ static const uint8_t *sd_w8_acquire_async(sd_t *s, uint32_t tensor, uint32_t sla
 {
     const sd_tensor_t *T = &s->tensors[tensor];
     uint32_t off = T->offset + slab * T->slab_bytes, bi;
+    SD_SCHED_CONSUME(off);
     sd_acct_tick();
     if (sd_pa.active && sd_pa.off == off && sd_pa.bytes == T->slab_bytes && sd_pa_wait(s)) {
         bi = sd_pa.buf;
@@ -3019,6 +3151,7 @@ typedef uint16_t sd_state_t;
  * with bf16 state, y = (C.h + D*x) * silu(z). proj = in_proj output [z | x B C | dt]. */
 static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
 {
+    SD_SCHED_MAMBA_BEGIN(L);
     uint32_t t0 = TICKS_READ();
     sd_stage_pump(); /* fill PI-idle during the recurrence (b-5fbif.26) */
     const float *lp = sd_lp(s, L);
@@ -3213,6 +3346,7 @@ static void sd_mamba_step_fn(sd_t *s, uint32_t L, const float *proj, float *y)
     }
 #endif
     s->prof.attn += TICKS_READ() - t0;
+    SD_SCHED_MAMBA_END(L);
 }
 
 static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
@@ -5568,6 +5702,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         sd_prof_t a = s->prof;
         uint64_t diagnostic_ticks = 0;
         uint64_t ts = sd_now64();
+        SD_SCHED_TOKEN_BEGIN(generated);
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
 #if T64_FALCON_LAYER_CRC
         sd_trace_token = generated;
@@ -5610,6 +5745,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         last_ticks = (uint32_t)(te - ts);
         tok_dt = te - ts; tok_cum += tok_dt; tok_fwd = tf - ts; tok_head = te - tf;
         tok_a = a; tok_b = s->prof;
+        SD_SCHED_TOKEN_EMIT(generated); /* outside the timed step */
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
         sd_persist_checkpoint(T64_HW_STAGE_DECODE_DONE, generated,
             T64_SMOL_MAX_NEW, pos);
