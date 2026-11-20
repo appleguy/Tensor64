@@ -56,6 +56,9 @@ SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
     "tinystories": ("train_tinystories.bin", "val_tinystories.bin"),
     "instruct": ("train_instruct.bin", "val_instruct.bin"),
+    # option B corpus (flux:/mnt/d/t64/corpus_b): Simple English Wikipedia + Wikinews, and multiple-choice facts (own slot)
+    "facts": ("train_facts.bin", "val_facts.bin"),
+    "factmc": ("train_factmc.bin", "val_factmc.bin"),
 }
 
 
@@ -449,10 +452,14 @@ class MixtureSampler:
                     self.train[name] = train_tokens
                 self.val[name] = val_tokens
         else:
+            unknown = sorted(n for n, w in mix.items() if w > 0 and n not in SOURCES and n != "persona")
+            if unknown:
+                raise ValueError(f"--mix names not in SOURCES (would be silently dropped): {unknown}")
             for name, (tr, va) in SOURCES.items():
                 if mix.get(name, 0) > 0:
                     self.train[name] = _open(data_dir / tr)
-                self.val[name] = _open(data_dir / va)
+                if mix.get(name, 0) > 0 or (data_dir / va).exists():
+                    self.val[name] = _open(data_dir / va)
         self.persona_starts = None
         if mix.get("persona", 0) > 0:
             p = _open(persona_bin)
