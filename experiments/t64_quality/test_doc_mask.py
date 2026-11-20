@@ -2,6 +2,7 @@
 import unittest
 import torch
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, attn_mask_for
+from experiments.t64_quality.engram_v2 import engram_v2_indices
 
 BOS = 0
 BASE = dict(vocab_size=128, d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=32, n_physical_layers=2,
@@ -64,6 +65,44 @@ class TestDocMask(unittest.TestCase):
         logits, aux = m(x)
         (logits.square().mean() + aux).backward()
         self.assertGreater(m.blocks[0].attn.k_proj.weight.grad.abs().sum().item(), 0)
+
+
+    def test_engram_v2_indices_reset_at_bos(self):
+        """With doc_bos, n-gram rows of a packed document equal the same document hashed alone."""
+        kw = dict(orders=[2, 3], heads=4, rows=[1179648, 1966080], sentinel=128, seed=0)
+        d1 = torch.tensor([[7, 9, 12, 1, 5, 8]])
+        d2 = torch.tensor([[BOS, 21, 22, 23, 24]])
+        packed = torch.cat([d1, d2], 1)
+        solo = engram_v2_indices(d2, **kw)
+        old = engram_v2_indices(packed, **kw)
+        new = engram_v2_indices(packed, **kw, doc_bos=BOS)
+        leak = False
+        for o in range(2):
+            for k in range(4):
+                self.assertTrue(torch.equal(new[o][k][:, d1.shape[1]:], solo[o][k]))
+                self.assertTrue(torch.equal(new[o][k][:, :d1.shape[1]], old[o][k][:, :d1.shape[1]]))
+                leak |= not torch.equal(old[o][k][:, d1.shape[1]:], solo[o][k])
+        self.assertTrue(leak)                                  # without doc_bos the previous doc leaks in
+        none = engram_v2_indices(packed, **kw, doc_bos=None)
+        self.assertTrue(all(torch.equal(a, b) for x, y in zip(none, old) for a, b in zip(x, y)))
+
+    def test_packed_doc_matches_solo_with_engram_v2(self):
+        """Doc mask + Engram V2 BOS reset: the second document's logits equal running it alone."""
+        torch.manual_seed(6)
+        spec = dict(orders=[2, 3], heads=2, d_head=32, rows=[101, 211], table_bits=8)
+        m = T64CSHybrid(T64CSConfig(**BASE, kv_share_loops=True, engram_v2=spec)).eval()
+        with torch.no_grad():
+            for t in m.engram.tables:
+                t.normal_(0, 1.0)                              # make Engram rows matter
+        d1 = torch.randint(2, 128, (1, 6))
+        d2 = torch.cat([torch.tensor([[BOS]]), torch.randint(2, 128, (1, 8))], 1)
+        packed = torch.cat([d1, d2], 1)
+        with torch.no_grad():
+            m.attn_doc_bos = BOS
+            lp = m(packed)[0][:, d1.shape[1]:]
+            m.attn_doc_bos = None
+            ls = m(d2)[0]
+        torch.testing.assert_close(lp, ls, rtol=1e-4, atol=1e-4)
 
 
 if __name__ == "__main__":

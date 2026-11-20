@@ -677,6 +677,11 @@ class T64CSHybrid(nn.Module):
         cos, sin = self.rope(s, input_ids.device)
         # Runtime-only training options (not in arch_config): document mask and sliding attention window.
         amask = attn_mask_for(input_ids, getattr(self, "attn_doc_bos", None), getattr(self, "attn_window", 0))
+        if self.engram is not None:
+            # The document mask must also cut Engram n-gram history at BOS, or packed documents leak in.
+            if getattr(self, "attn_doc_bos", None) is not None and isinstance(self.engram, HashedEngram):
+                raise NotImplementedError("attn_doc_bos with legacy HashedEngram: use Engram V2")
+            self.engram.doc_bos = getattr(self, "attn_doc_bos", None)
 
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
