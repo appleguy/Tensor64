@@ -46,3 +46,25 @@ Only for this fixed `STATE_LOAD` W8 console configuration, while preserving head
 | **Net allocator payload savings relative to pump3** | **77,832** |
 
 A *third* 442,368 B slot alone is insufficient: the SD stage also needs correct state ownership and a scheduler able to hold one ready future slab while PI fills the following one. This requires explicit guards for split slabs, bounded **head embedding** reads, safe buffer selection while RSP uses the current slab, and no overwrite of held data. If that cannot be implemented and validated with strict 32/32 CRC parity and lower **both** mean/median than pump3 9.020/9.021 s/token, **do not keep** the candidate. In particular, simply raising `SD_STAGE_LOOK_SECTORS` will not solve the RDRAM or PI ready/held constraint.
+
+## Measured slab2 experiment and keep/revert decision
+
+One physical N64 console run of the proposed triple-slot design (`FALCON_W8_TAG=_slab2`, experimental commit `3fbf04695`) completed through the designated runner, `t64-console-runner/DONE/20261120T1500Z-falcon-slab2.receipt.md`, with **32/32 identical token IDs and logits CRCs** against the explicit pf52b reference. It did **not** improve timing:
+
+| Metric | Pump3 baseline | Slab2 experiment |
+| --- | ---: | ---: |
+| Mean seconds/token, 31 timed tokens | 9.020320 | 10.287906 |
+| Median seconds/token | 9.020524 | 10.051833 |
+| Maximum seconds/token | 9.079615 | 14.605488 |
+| Exposed SD wait mean, seconds/token | 0.414392 | 1.013700 |
+| PI idle, ms/token, accounting window n=20 | 3,032.144 | 4,749.786 |
+| PI DMA busy, ms/token, window n=20 | 6,006.730 | 5,348.571 |
+| h0 Mamba staged-but-held, ms/token | 1,082.155 | 1,089.084 |
+| h0 RSP late polling, ms/token | 0.122 | 508.086 |
+| h0 SD-wait stage, ms/token | 424.693 | 812.694 |
+
+The ROM logged `FALCON_SLAB2_STATS,lookahead_starts=3480,lookahead_hits=3480`: deeper requests were staged and consumed, but the Mamba-held time did **not** decrease and additional late polling and SD waits more than offset the overlap. Slab2 was **1.267586 seconds/token (14.053%) slower on mean** and **1.031309 seconds/token (11.433%) slower on median**, so **the change was rejected and its source reverted in a new commit `8180aeefd`**. The resulting decoder source matches main's merged pump3 source `a8b2f7627`.
+
+The experiment's heap counter reported 7,761,192 B after `sd_allocate`, versus pump3's 7,839,016 B: **77,824 B less**, close to the 77,832 B modeled net savings. Of the **520,200 B gross payload reclaimed**, **159,744 B came solely from shrinking the KV stride 64→51**; the other 360,456 B came from eliminating prefill-only scratch (243,720 B), W8-unused KV scaling (24,576 B), and smaller stage slots (92,160 B). The third 442,368 B slot consumes the remaining gross reclamation. Crucially, this **51-position KV bound is benchmark-only**, relying on the specific P≤19 and 32-token generation cap. It is not generally safe as the default. **No KV shrink or three-slot scheduler was retained**: the default remains the original 64-position stride and pump3 staging. The runtime allocator after RSP initialization reported 7,897,480 B used, versus pump3's 7,844,216 B, underscoring that allocation payload savings do not guarantee better actual post-init heap behavior.
+
+Reproducibility: candidate ROM `benchmarks/n64/falcon_w8_full_sd_rsp_slab2.z64` was 58,671,104 B; raw console log `t64-console-runner/runs/20261120T1500Z-falcon-slab2-1/guest.log`; PI table `/Volumes/NVM/AI_Agent_Runtime/workspaces/lead/lanes/t64-falcon-console/analysis/pi_table.py` on the log at window n=20; reference `/Volumes/NVM/Tensor64-Private/results/falcon-w8/physical-20261119T042619Z-pf52b/falcon_w8_full_sd_rsp_state_pf52-guest.log`. The original W8 tied-head embedding codes and metadata were independently compared byte-for-byte for all 32 reference token IDs under its bounded three-read reconstruction. Ares TestFS excludes the async SD/PI transport path, so it was not used as physical pacing evidence. **SHA deferred; no hashing/re-hashing.**
