@@ -1,6 +1,6 @@
 ---
 name: runpod-community-pods
-description: Use before renting, debugging or budgeting a RunPod Community (or Secure) GPU pod for Tensor64 work: connectivity (no 22/tcp), 400 capacity errors, CUDA init failures, disk floors, host identity, and the spend rules. Complements the official runpod:* plugin skills with what we measured.
+description: "Use before renting, debugging or budgeting a RunPod Community (or Secure) GPU pod for Tensor64 work: connectivity (no 22/tcp), 400 capacity errors, CUDA init failures, disk floors, host identity, and the spend rules. Complements the official runpod:* plugin skills with what we measured."
 ---
 # RunPod pods for Tensor64 (lessons, v1 2026-10-23)
 
