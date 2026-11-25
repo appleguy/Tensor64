@@ -1,0 +1,451 @@
+/* Pebble-25M on the physical N64: greedy generation demo.
+ *
+ * Streams a T64PBL01 cartridge pack straight out of the ROM image through PI DMA
+ * and runs the portable core (pebble_core.c / pebble_ops.c) unchanged. The pack
+ * lives in the ROM filesystem, so the per-token stream is a pure PI cart read:
+ * no SD card, no host involvement while a token is being produced.
+ *
+ * On screen: generated text tail, tokens, ms/token (t64_status band). Over USB:
+ * one T64BENCH,PEBBLE_TOKEN line per generated token with id, ticks, PI ticks,
+ * PI bytes and DMA count, so the physical numbers are auditable afterwards.
+ *
+ * Evidence class: everything printed by this ROM is PHYSICAL. */
+
+#include <libdragon.h>
+#include <inttypes.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+#include "../common/t64_status.h"
+#include "pebble_core.h"
+
+#ifndef PEBBLE_GEN_TOKENS
+#define PEBBLE_GEN_TOKENS 20
+#endif
+#ifndef PEBBLE_MAX_CTX
+#define PEBBLE_MAX_CTX 128
+#endif
+#ifndef T64_BUILD_SHA
+#define T64_BUILD_SHA "unset"
+#endif
+
+#define TPS 46875000.0
+#ifdef PB_HOST_PLATFORM
+/* Host harness (host_demo.c) substitutes plain variables for the PI registers. */
+extern uint32_t g_pir[4];
+#define PIR_LAT g_pir[0]
+#define PIR_PWD g_pir[1]
+#define PIR_PGS g_pir[2]
+#define PIR_RLS g_pir[3]
+#else
+#define PIR_LAT (*(volatile uint32_t *)0xA4600014u)
+#define PIR_PWD (*(volatile uint32_t *)0xA4600018u)
+#define PIR_PGS (*(volatile uint32_t *)0xA460001Cu)
+#define PIR_RLS (*(volatile uint32_t *)0xA4600020u)
+#endif
+
+/* Reserve the top 256 KiB of the 8 MiB RDRAM for libdragon's stack. */
+#define PEBBLE_HEAP_TOP 0x807C0000u
+
+#define PROMPTS_MAGIC 0x50425031u /* 'PBP1' */
+#define VOCAB_MAGIC   0x50425631u /* 'PBV1' */
+#define TEXT_CAP      3072u
+
+typedef struct {
+    uint32_t addr;   /* PI address of pack byte 0 */
+    uint32_t bytes;
+} cart_pack;
+
+static cart_pack g_pack;
+static uint32_t g_pi_ticks;   /* ticks spent inside the pack reader */
+static uint32_t g_dma_count;  /* PI transfers issued */
+
+/* ---------------------------------------------------------------- pack reader */
+
+/* One PI transfer. dma_read_async accepts any length as long as RAM and PI
+ * addresses share the same 1-bit alignment; anything else bounces through an
+ * aligned staging buffer (only the odd-sized metadata reads need this). */
+static uint8_t g_bounce[512] __attribute__((aligned(16)));
+
+static void cart_dma(void *dst, uint32_t off, uint32_t n)
+{
+    uint32_t src = g_pack.addr + off;
+    if ((((uintptr_t)dst) ^ (uintptr_t)src) & 1u) {
+        /* Parity mismatch: stage through the aligned bounce buffer. The
+         * invalidate has to happen here, before the memcpy, or the memcpy
+         * writes a dirty line that a later invalidate would discard. */
+        while (n) {
+            uint32_t take = n > sizeof g_bounce ? (uint32_t)sizeof g_bounce : n;
+            dma_read_async(g_bounce, src, take);
+            dma_wait();
+            data_cache_hit_invalidate(g_bounce, take);
+            memcpy(dst, g_bounce, take);
+            dst = (uint8_t *)dst + take;
+            src += take;
+            n -= take;
+            g_dma_count++;
+        }
+        return;
+    }
+    dma_read_async(dst, src, n);
+    dma_wait();
+    data_cache_hit_invalidate(dst, n);
+    g_dma_count++;
+}
+
+static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
+{
+    uint8_t *d = (uint8_t *)dst;
+    uint32_t start = TICKS_READ();
+    (void)ctx;
+
+    if (off > g_pack.bytes || bytes > g_pack.bytes - off)
+        return false;
+    while (bytes) {
+        uint32_t here = g_pack.addr + off;
+        uint32_t chunk = 0x10000u - (here & 0xFFFFu); /* align to 64 KiB */
+        if (chunk > bytes)
+            chunk = bytes;
+        cart_dma(d, off, chunk);
+        d += chunk;
+        off += chunk;
+        bytes -= chunk;
+    }
+    g_pi_ticks += TICKS_READ() - start;
+    return true;
+}
+
+/* ------------------------------------------------------------ demo assets */
+
+typedef struct {
+    uint16_t *ids;
+    uint32_t n_ids;
+    const char *label;
+    char label_buf[96];
+} demo_prompt;
+
+static uint8_t *rom_copy(const char *name, uint32_t *out_bytes)
+{
+    uint32_t addr = dfs_rom_addr(name);
+    int size = dfs_rom_size(name);
+    uint8_t *p;
+    if (!addr || size <= 0)
+        return NULL;
+    p = memalign(16, ((size_t)size + 15u) & ~(size_t)15u);
+    if (!p)
+        return NULL;
+    for (uint32_t done = 0; done < (uint32_t)size;) {
+        uint32_t here = addr + done;
+        uint32_t chunk = 0x10000u - (here & 0xFFFFu);
+        if (chunk > (uint32_t)size - done)
+            chunk = (uint32_t)size - done;
+        dma_read_async(p + done, here, chunk);
+        dma_wait();
+        data_cache_hit_invalidate(p + done, chunk);
+        done += chunk;
+    }
+    *out_bytes = (uint32_t)size;
+    return p;
+}
+
+static inline uint32_t rd32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+static inline uint16_t rd16(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
+}
+
+static uint32_t align4(uint32_t v) { return (v + 3u) & ~3u; }
+
+/* --------------------------------------------------------------- generation */
+
+static char g_text[TEXT_CAP];
+static uint32_t g_text_len;
+
+static void text_reset(const char *label)
+{
+    g_text_len = 0;
+    g_text[0] = '\0';
+    if (!label)
+        return;
+    while (*label && g_text_len + 1u < TEXT_CAP) {
+        char c = *label++;
+        if (c == '\n' || c == '\r' || (unsigned char)c < 0x20)
+            c = ' ';
+        g_text[g_text_len++] = c;
+    }
+    g_text[g_text_len] = '\0';
+}
+
+static void text_append(const char *s)
+{
+    while (*s && g_text_len + 1u < TEXT_CAP)
+        g_text[g_text_len++] = *s++;
+    g_text[g_text_len] = '\0';
+}
+
+static const char *token_text(const uint8_t *vocab, uint32_t vocab_count,
+                              uint32_t id, char *scratch, uint32_t cap)
+{
+    uint32_t i, off = 8u;
+    if (id >= vocab_count)
+        return "";
+    for (i = 0; i < id; i++) {
+        uint32_t len = rd32(vocab + off);
+        off += 4u + align4(len);
+    }
+    {
+        uint32_t len = rd32(vocab + off);
+        const char *src = (const char *)vocab + off + 4u;
+        uint32_t n = 0;
+        while (n < len && n + 1u < cap)
+            scratch[n] = src[n], n++;
+        scratch[n] = '\0';
+    }
+    return scratch;
+}
+
+static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
+                    const uint8_t *vocab, uint32_t vocab_count, uint32_t gen_tokens,
+                    t64_status_data *status)
+{
+    uint64_t total_ticks = 0, total_pi = 0, total_bytes = 0;
+    uint32_t total_tokens = 0, p;
+
+    status->prompts = n_prompts;
+    for (p = 0; p < n_prompts; p++) {
+        const demo_prompt *pr = &prompts[p];
+        uint32_t i, made = 0;
+        uint16_t next;
+        char scratch[64];
+        char phase[24];
+
+        pb_reset(m);
+        text_reset(pr->label);
+        snprintf(phase, sizeof phase, "PREFILL %u/%u", (unsigned)(p + 1u),
+                 (unsigned)n_prompts);
+        status->phase = phase;
+        status->prompt = p + 1u;
+        status->token = 0;
+        status->tokens = gen_tokens;
+        status->text = g_text;
+        status->verification = "RUN";
+        t64_status_update(status);
+
+        for (i = 0; i < pr->n_ids; i++)
+            if (!pb_step(m, pr->ids[i])) {
+                debugf("T64BENCH,PEBBLE_FAIL,stage=prefill,prompt=%u\n",
+                       (unsigned)(p + 1u));
+                return 1;
+            }
+
+        next = pb_argmax(m->w.logits, m->h.vocab);
+        snprintf(phase, sizeof phase, "GEN %u/%u", (unsigned)(p + 1u),
+                 (unsigned)n_prompts);
+        status->phase = phase;
+
+        for (i = 0; i < gen_tokens; i++) {
+            uint16_t in = next;
+            uint32_t t0 = TICKS_READ();
+            uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
+            uint64_t bytes0 = m->bytes_read;
+            bool ok = pb_step(m, next);
+            uint32_t t1 = TICKS_READ();
+            uint32_t ticks = t1 - t0;
+            uint32_t pi_ticks = g_pi_ticks - pi0;
+            uint32_t dmas = g_dma_count - dma0;
+            uint64_t bytes = m->bytes_read - bytes0;
+
+            if (!ok) {
+                debugf("T64BENCH,PEBBLE_FAIL,stage=step,prompt=%u,step=%u\n",
+                       (unsigned)(p + 1u), (unsigned)i);
+                return 1;
+            }
+            total_ticks += ticks;
+            total_pi += pi_ticks;
+            total_bytes += bytes;
+            total_tokens++;
+            made++;
+            {
+                next = pb_argmax(m->w.logits, m->h.vocab);
+                text_append(token_text(vocab, vocab_count, in, scratch,
+                                       sizeof scratch));
+                status->token = made;
+                status->measured_tokens = total_tokens;
+                status->total_ticks = total_ticks;
+                status->last_ticks = ticks;
+                status->pi_bytes += bytes;
+                status->text = g_text;
+                status->verification = "RUN";
+                t64_status_update(status);
+                debugf("T64BENCH,PEBBLE_TOKEN,prompt=%u,step=%u,in=%u,out=%u,"
+                       "ticks=%" PRIu32 ",ms=%.3f,pi_ticks=%" PRIu32
+                       ",pi_ms=%.3f,pi_bytes=%" PRIu64 ",pi_dma=%" PRIu32
+                       ",stream_mb_s=%.4f,ok=1\n",
+                       (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
+                       (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
+                       pi_ticks, (double)pi_ticks * 1000.0 / TPS,
+                       bytes, dmas,
+                       pi_ticks ? (double)bytes * TPS / (1048576.0 * (double)pi_ticks)
+                                : 0.0);
+            }
+            if (next == 0) /* <|eos|> */
+                break;
+        }
+
+        debugf("T64BENCH,PEBBLE_PROMPT,prompt=%u,tokens=%u,text=%s\n",
+               (unsigned)(p + 1u), (unsigned)made, g_text);
+    }
+
+    status->phase = "DONE";
+    status->measured_tokens = total_tokens;
+    status->total_ticks = total_ticks;
+    status->text = g_text;
+    status->verification = "PASS";
+    t64_status_update(status);
+
+    debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"
+           "d_model=%u,layers=%u,prompts=%u,tokens=%u,gen_target=%u,"
+           "ticks=%" PRIu64 ",ms_per_token=%.3f,pi_ms_per_token=%.3f,"
+           "pi_bytes=%" PRIu64 ",text=%s\n",
+           T64_BUILD_SHA, g_pack.bytes, (unsigned)m->h.vocab,
+           (unsigned)m->h.d_model, (unsigned)m->h.n_layers, (unsigned)n_prompts,
+           (unsigned)total_tokens, (unsigned)gen_tokens, total_ticks,
+           total_tokens ? (double)total_ticks * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)total_pi * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_bytes, g_text);
+    return 0;
+}
+
+/* --------------------------------------------------------------------- main */
+
+static int fail(const char *stage, t64_status_data *status)
+{
+    debugf("T64BENCH,PEBBLE_FAIL,stage=%s\n", stage);
+    if (status) {
+        status->phase = "FAILED";
+        status->reason = stage;
+        status->verification = "FAIL";
+        t64_status_update(status);
+    }
+    return 1;
+}
+
+int main(void)
+{
+    extern char *__heap_top;
+    t64_status_data status = { .phase = "BOOT" };
+    pb_model model;
+    uint8_t *prompts_raw = NULL, *vocab_raw = NULL;
+    uint32_t prompts_bytes = 0, vocab_bytes = 0;
+    demo_prompt prompts[16];
+    uint32_t n_prompts = 0, vocab_count = 0, off, p;
+    uint32_t boot_state[4];
+
+    t64_crash_recovery_install();
+    t64_status_init("pebble25 demo", T64_BUILD_SHA);
+    t64_status_update(&status);
+
+    if (get_memory_size() < 8 * 1024 * 1024)
+        return fail("no_expansion_pak", &status);
+
+    __heap_top = (char *)PEBBLE_HEAP_TOP;
+    debug_init_usblog();
+    sc64aux_init(NULL);
+
+    boot_state[0] = PIR_LAT;
+    boot_state[1] = PIR_PWD;
+    boot_state[2] = PIR_PGS;
+    boot_state[3] = PIR_RLS;
+
+    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS)
+        return fail("dfs_init", &status);
+
+    {
+        int pack_size = dfs_rom_size("pack.t64p");
+        g_pack.addr = dfs_rom_addr("pack.t64p") & 0x1FFFFFFFu;
+        g_pack.bytes = pack_size > 0 ? (uint32_t)pack_size : 0u;
+    }
+    if (!g_pack.addr || g_pack.bytes == 0)
+        return fail("no_pack", &status);
+    status.phase = "LOAD";
+    t64_status_update(&status);
+
+    prompts_raw = rom_copy("prompts.bin", &prompts_bytes);
+    vocab_raw = rom_copy("vocab.bin", &vocab_bytes);
+    if (!prompts_raw || !vocab_raw)
+        return fail("assets", &status);
+    if (prompts_bytes < 8u || rd32(prompts_raw) != PROMPTS_MAGIC)
+        return fail("prompts_magic", &status);
+    if (vocab_bytes < 8u || rd32(vocab_raw) != VOCAB_MAGIC)
+        return fail("vocab_magic", &status);
+
+    n_prompts = rd32(prompts_raw + 4);
+    vocab_count = rd32(vocab_raw + 4);
+    if (n_prompts == 0 || n_prompts > 16u)
+        return fail("prompt_count", &status);
+    off = 8u;
+    for (p = 0; p < n_prompts; p++) {
+        demo_prompt *pr = &prompts[p];
+        uint32_t n_ids, label_len, k;
+        if (off + 8u > prompts_bytes)
+            return fail("prompts_parse", &status);
+        n_ids = rd32(prompts_raw + off);
+        label_len = rd32(prompts_raw + off + 4u);
+        off += 8u;
+        if (n_ids == 0 || n_ids > PEBBLE_MAX_CTX || off + align4(n_ids * 2u) + label_len > prompts_bytes)
+            return fail("prompts_size", &status);
+        pr->n_ids = n_ids;
+        pr->ids = memalign(16, align4(n_ids * 2u));
+        if (!pr->ids)
+            return fail("prompts_alloc", &status);
+        for (k = 0; k < n_ids; k++)
+            pr->ids[k] = rd16(prompts_raw + off + 2u * k);
+        off += align4(n_ids * 2u);
+        if (label_len >= sizeof pr->label_buf)
+            label_len = sizeof pr->label_buf - 1u;
+        memcpy(pr->label_buf, prompts_raw + off, label_len);
+        pr->label_buf[label_len] = '\0';
+        pr->label = pr->label_buf;
+        off += align4(label_len);
+    }
+
+    /* Fast cartridge timing used by every measured SC64 run in this repo. */
+    PIR_LAT = 5u; PIR_PWD = 4u; PIR_PGS = 15u; PIR_RLS = 0u;
+
+    status.phase = "INIT";
+    t64_status_update(&status);
+    if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
+        return fail("model_init", &status);
+
+    debugf("T64BENCH,PEBBLE_START,build=%s,pack=%" PRIu32 ",payload=%" PRIu32
+           ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,"
+           "resident_f32=%" PRIu32 ",prompts=%u,gen=%u,pi=%u:%u:%u:%u\n",
+           T64_BUILD_SHA, g_pack.bytes, pb_pack_bytes(&model),
+           (unsigned)model.h.vocab, (unsigned)model.h.d_model,
+           (unsigned)model.h.n_layers, (int)model.n_mamba, (int)model.n_attn,
+           (unsigned)model.h.group, model.r_const_words * 4u, (unsigned)n_prompts,
+           (unsigned)PEBBLE_GEN_TOKENS, (unsigned)boot_state[0],
+           (unsigned)boot_state[1], (unsigned)boot_state[2], (unsigned)boot_state[3]);
+
+    if (run_demo(&model, prompts, n_prompts, vocab_raw, vocab_count,
+                 PEBBLE_GEN_TOKENS, &status) != 0)
+        return 1;
+
+    /* Stay alive showing the result so the owner can read the TV. 10 Hz redraw
+     * is plenty and keeps AUX (halt/reboot) responsive. */
+    for (;;) {
+        sc64aux_poll();
+        wait_ms(100);
+        t64_status_update(&status);
+    }
+    return 0; /* not reached */
+}

@@ -1,0 +1,452 @@
+/* Container reading, residency, streaming matvec. See pebble_core.h for the
+ * evidence contract: parity here is HOST; physical numbers only from console. */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pebble_internal.h"
+
+#define PB_ENTRY_BYTES (PB_NAME_MAX + 44u)
+
+/* DMA destinations must be 16-byte aligned on the console: every buffer below is
+ * written by the pack reader, so allocate them aligned and zero them by hand. */
+#if defined(T64_GUEST)
+#include <malloc.h>
+static void *pb_zalloc(size_t n)
+{
+    void *p = memalign(16, n ? ((n + 15u) & ~(size_t)15u) : 16u);
+    if (p)
+        memset(p, 0, n);
+    return p;
+}
+#else
+static void *pb_zalloc(size_t n)
+{
+    void *p = NULL;
+    if (posix_memalign(&p, 16u, n ? n : 1u) != 0)
+        return NULL;
+    memset(p, 0, n);
+    return p;
+}
+#endif
+
+uint32_t pb_conv_dim(const pb_header *h) { return h->d_inner + 2u * h->d_state; }
+
+uint32_t pb_mamba_heads(const pb_header *h) { return h->d_inner / h->mamba_headdim; }
+
+uint32_t pb_head_dim(const pb_header *h) { return h->d_model / h->attn_heads; }
+
+uint32_t pb_in_proj_rows(const pb_header *h)
+{
+    return 2u * h->d_inner + 2u * h->d_state + pb_mamba_heads(h);
+}
+
+bool pb_layer_is_attn(const pb_header *h, uint32_t layer)
+{
+    return ((h->attn_mask >> layer) & 1u) != 0u;
+}
+
+static bool read_header(pb_model *m)
+{
+    uint8_t raw[80];
+    pb_header *h = &m->h;
+    if (!m->read(m->io, 0, raw, sizeof raw))
+        return false;
+    if (memcmp(raw, PB_MAGIC, 8) != 0 || pb_be32(raw + 8) != 1u)
+        return false;
+    h->d_model = pb_be32(raw + 12);
+    h->d_inner = pb_be32(raw + 16);
+    h->d_state = pb_be32(raw + 20);
+    h->d_conv = pb_be32(raw + 24);
+    h->mamba_headdim = pb_be32(raw + 28);
+    h->attn_heads = pb_be32(raw + 32);
+    h->mlp_hidden = pb_be32(raw + 36);
+    h->vocab = pb_be32(raw + 40);
+    h->n_layers = pb_be32(raw + 44);
+    h->attn_mask = pb_be32(raw + 48);
+    h->tensor_count = pb_be32(raw + 52);
+    h->table_off = pb_be32(raw + 56);
+    h->data_off = pb_be32(raw + 60);
+    h->group = pb_be32(raw + 64);
+    h->flags = pb_be32(raw + 68);
+
+    return h->n_layers > 0u && h->n_layers <= PB_MAX_LAYERS &&
+           h->tensor_count > 0u && h->tensor_count <= 96u &&
+           h->group > 0u && h->d_model > 0u && h->attn_heads > 0u &&
+           h->mamba_headdim > 0u && h->d_inner % h->mamba_headdim == 0u &&
+           h->d_model % h->attn_heads == 0u;
+}
+
+static bool read_table(pb_model *m)
+{
+    uint8_t buf[PB_ENTRY_BYTES];
+    const pb_header *h = &m->h;
+    m->tensors = pb_zalloc(h->tensor_count * sizeof *m->tensors);
+    if (!m->tensors)
+        return false;
+    for (uint32_t i = 0; i < h->tensor_count; i++) {
+        pb_entry *e = &m->tensors[i];
+        const uint8_t *p;
+        if (!m->read(m->io, h->table_off + i * PB_ENTRY_BYTES, buf, sizeof buf))
+            return false;
+        memcpy(e->name, buf, PB_NAME_MAX);
+        e->name[PB_NAME_MAX] = '\0';
+        p = buf + PB_NAME_MAX;
+        e->rows = pb_be32(p + 0);
+        e->cols = pb_be32(p + 4);
+        e->cols_padded = pb_be32(p + 8);
+        e->kind = pb_be32(p + 12);
+        e->code_off = pb_be32(p + 16);
+        e->code_bytes = pb_be32(p + 20);
+        e->scale_off = pb_be32(p + 24);
+        e->scale_bytes = pb_be32(p + 28);
+        e->f32_off = pb_be32(p + 32);
+        e->f32_bytes = pb_be32(p + 36);
+        e->bits = pb_be32(p + 40);
+        if (e->kind == 0u && (e->rows == 0u || e->cols == 0u ||
+                              e->cols_padded < e->cols ||
+                              e->cols_padded > PB_MAX_COLS || e->bits == 0u))
+            return false;
+    }
+    return true;
+}
+
+int32_t pb_find(const pb_model *m, const char *name)
+{
+    for (uint32_t i = 0; i < m->h.tensor_count; i++)
+        if (strncmp(m->tensors[i].name, name, PB_NAME_MAX) == 0)
+            return (int32_t)i;
+    return -1;
+}
+
+static int32_t slot(pb_model *m, const char *fmt, uint32_t layer)
+{
+    char name[64];
+    snprintf(name, sizeof name, fmt, (unsigned)layer);
+    return pb_find(m, name);
+}
+
+static bool resolve(pb_model *m)
+{
+    for (int i = 0; i < PB_MAX_LAYERS; i++)
+        for (int s = 0; s < 9; s++)
+            m->idx[i][s] = -1;
+    for (uint32_t i = 0; i < m->h.n_layers; i++) {
+        bool attn = pb_layer_is_attn(&m->h, i);
+        if (attn) {
+            m->idx[i][PB_SLOT_FC1]  = slot(m, "blocks.%u.fc1.weight", i);
+            m->idx[i][PB_SLOT_FC2]  = slot(m, "blocks.%u.fc2.weight", i);
+            m->idx[i][PB_SLOT_LN1]  = slot(m, "blocks.%u.ln1.weight", i);
+            m->idx[i][PB_SLOT_LN2]  = slot(m, "blocks.%u.ln2.weight", i);
+            m->idx[i][PB_SLOT_WO]   = slot(m, "blocks.%u.wo.weight", i);
+            m->idx[i][PB_SLOT_WQKV] = slot(m, "blocks.%u.wqkv.weight", i);
+            for (int s = PB_SLOT_FC1; s <= PB_SLOT_WQKV; s++)
+                if (m->idx[i][s] < 0)
+                    return false;
+        } else {
+            m->idx[i][PB_SLOT_LN]     = slot(m, "blocks.%u.ln.weight", i);
+            m->idx[i][PB_SLOT_A_LOG]  = slot(m, "blocks.%u.mixer.A_log", i);
+            m->idx[i][PB_SLOT_D]      = slot(m, "blocks.%u.mixer.D", i);
+            m->idx[i][PB_SLOT_CONV_B] = slot(m, "blocks.%u.mixer.conv1d.bias", i);
+            m->idx[i][PB_SLOT_CONV_W] = slot(m, "blocks.%u.mixer.conv1d.weight", i);
+            m->idx[i][PB_SLOT_DT]     = slot(m, "blocks.%u.mixer.dt_bias", i);
+            m->idx[i][PB_SLOT_IN]     = slot(m, "blocks.%u.mixer.in_proj.weight", i);
+            m->idx[i][PB_SLOT_NORM]   = slot(m, "blocks.%u.mixer.norm.weight", i);
+            m->idx[i][PB_SLOT_OUT]    = slot(m, "blocks.%u.mixer.out_proj.weight", i);
+            for (int s = PB_SLOT_LN; s <= PB_SLOT_OUT; s++)
+                if (m->idx[i][s] < 0)
+                    return false;
+        }
+    }
+    m->idx_wte = pb_find(m, "wte.weight");
+    m->idx_lnf = pb_find(m, "lnf.weight");
+    if (m->idx_wte < 0 || m->idx_lnf < 0)
+        return false;
+    return m->tensors[m->idx_wte].rows == m->h.vocab &&
+           m->tensors[m->idx_wte].cols == m->h.d_model &&
+           m->tensors[m->idx_lnf].cols == m->h.d_model;
+}
+
+/* Non-quantized payloads are small (234 KB at 25M) and constant across tokens:
+ * hold them in RDRAM so the per-token stream is quantized weights only. */
+static bool preload_resident(pb_model *m)
+{
+    uint32_t words = 0;
+    for (uint32_t i = 0; i < m->h.tensor_count; i++) {
+        const pb_entry *e = &m->tensors[i];
+        m->r_off[i] = -1;
+        if (e->kind == 1u) {
+            if (e->f32_bytes % 4u || e->f32_bytes / 4u > 1u << 22)
+                return false;
+            m->r_off[i] = (int32_t)words;
+            words += e->f32_bytes / 4u;
+        }
+    }
+    m->r_const_words = words;
+    if (words == 0u)
+        return true;
+    m->r_const = pb_zalloc(words * sizeof(float));
+    if (!m->r_const)
+        return false;
+    for (uint32_t i = 0; i < m->h.tensor_count; i++) {
+        const pb_entry *e = &m->tensors[i];
+        uint32_t n = e->f32_bytes / 4u, k;
+        uint8_t *raw;
+        if (e->kind != 1u)
+            continue;
+        /* 16-byte aligned: this buffer is a PI DMA destination on the guest. */
+        raw = pb_zalloc(e->f32_bytes ? e->f32_bytes : 1u);
+        if (!raw)
+            return false;
+        if (!m->read(m->io, m->h.data_off + e->f32_off, raw, e->f32_bytes)) {
+            free(raw);
+            return false;
+        }
+        for (k = 0; k < n; k++)
+            m->r_const[m->r_off[i] + k] = pb_f32_from_be(pb_be32(raw + 4u * k));
+        free(raw);
+    }
+    return true;
+}
+
+const float *pb_resident(const pb_model *m, int32_t id)
+{
+    if (id < 0 || id >= (int32_t)m->h.tensor_count || m->r_off[id] < 0)
+        return NULL;
+    return m->r_const + m->r_off[id];
+}
+
+uint32_t pb_pack_bytes(const pb_model *m)
+{
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < m->h.tensor_count; i++)
+        sum += m->tensors[i].code_bytes + m->tensors[i].scale_bytes +
+               m->tensors[i].f32_bytes;
+    return sum;
+}
+
+bool pb_model_init(pb_model *m, void *io, pb_read_fn read, uint32_t ctx)
+{
+    const pb_header *h;
+    uint32_t conv_dim, mix_rows, max_pad = 0, n_floats;
+    float *p;
+
+    memset(m, 0, sizeof *m);
+    m->io = io;
+    m->read = read;
+    if (!read_header(m) || !read_table(m) || !resolve(m) || !preload_resident(m))
+        return false;
+    h = &m->h;
+    m->ctx = ctx ? ctx : 128u;
+
+    for (uint32_t i = 0; i < h->n_layers; i++) {
+        if (pb_layer_is_attn(h, i)) m->n_attn++;
+        else m->n_mamba++;
+    }
+    m->heads = (int32_t)pb_mamba_heads(h);
+    conv_dim = pb_conv_dim(h);
+
+    mix_rows = pb_in_proj_rows(h);
+    if (3u * h->d_model > mix_rows) mix_rows = 3u * h->d_model;
+    if (h->d_model > mix_rows) mix_rows = h->d_model;
+
+    n_floats = h->d_model * 3u + mix_rows + conv_dim * 2u + h->d_inner * 3u +
+               h->mlp_hidden + h->vocab + 3u * h->d_model;
+
+    m->w.arena = pb_zalloc((n_floats + 8u) * sizeof(float));
+    if (!m->w.arena)
+        return false;
+    p = m->w.arena;
+    m->w.x = p;        p += h->d_model;
+    m->w.norm = p;     p += h->d_model;
+    m->w.attn_out = p; p += h->d_model;
+    m->w.mix = p;      p += mix_rows;
+    m->w.conv = p;     p += conv_dim;
+    m->w.feat = p;     p += conv_dim;
+    m->w.y = p;        p += h->d_inner;
+    m->w.z = p;        p += h->d_inner;
+    m->w.gate = p;     p += h->d_inner;
+    m->w.mlp = p;      p += h->mlp_hidden;
+    m->w.logits = p;   p += h->vocab;
+    m->w.qkv = p;      p += 3u * h->d_model;
+
+    for (uint32_t i = 0; i < h->tensor_count; i++)
+        if (m->tensors[i].kind == 0u && m->tensors[i].cols_padded > max_pad)
+            max_pad = m->tensors[i].cols_padded;
+    if (max_pad == 0u || max_pad > PB_MAX_COLS)
+        return false;
+    m->w.slab = pb_zalloc((size_t)PB_SLAB_ROWS * max_pad + 64u);
+    m->w.scales = pb_zalloc((size_t)PB_SLAB_ROWS * (max_pad / 8u + 32u));
+    m->slab = m->w.slab;
+    if (!m->w.slab || !m->w.scales)
+        return false;
+
+    {
+        size_t cs = (size_t)m->n_mamba * conv_dim * h->d_conv;
+        size_t ss = (size_t)m->n_mamba * m->heads * h->mamba_headdim * h->d_state;
+        size_t kv = (size_t)m->n_attn * 2u * h->attn_heads * m->ctx * pb_head_dim(h);
+        m->conv_state = pb_zalloc((cs ? cs : 1u) * sizeof(float));
+        m->ssm_state = pb_zalloc((ss ? ss : 1u) * sizeof(float));
+        m->kv = pb_zalloc((kv ? kv : 1u) * sizeof(float));
+        m->kv_len = pb_zalloc((size_t)(m->n_attn ? m->n_attn : 1) * sizeof(uint32_t));
+        if (!m->conv_state || !m->ssm_state || !m->kv || !m->kv_len)
+            return false;
+    }
+    m->position = 0;
+    m->bytes_read = 0;
+    return true;
+}
+
+void pb_model_free(pb_model *m)
+{
+    free(m->tensors);
+    free(m->r_const);
+    free(m->w.arena);
+    free(m->w.slab);
+    free(m->w.scales);
+    free(m->conv_state);
+    free(m->ssm_state);
+    free(m->kv);
+    free(m->kv_len);
+    memset(m, 0, sizeof *m);
+}
+
+void pb_reset(pb_model *m)
+{
+    const pb_header *h = &m->h;
+    uint32_t conv_dim = pb_conv_dim(h);
+    size_t cs = (size_t)m->n_mamba * conv_dim * h->d_conv;
+    size_t ss = (size_t)m->n_mamba * m->heads * h->mamba_headdim * h->d_state;
+    size_t kv = (size_t)m->n_attn * 2u * h->attn_heads * m->ctx * pb_head_dim(h);
+    memset(m->conv_state, 0, cs * sizeof(float));
+    memset(m->ssm_state, 0, ss * sizeof(float));
+    memset(m->kv, 0, kv * sizeof(float));
+    memset(m->kv_len, 0, (size_t)(m->n_attn ? m->n_attn : 1) * sizeof(uint32_t));
+    m->position = 0;
+}
+
+bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
+{
+    const uint32_t cols = e->cols, pad = e->cols_padded;
+    const uint32_t group = m->h.group;
+    const uint32_t groups = pad / group;
+    const uint32_t row_codes = (pad * e->bits + 7u) / 8u;
+    const uint8_t *cb = m->w.slab;
+    const uint8_t *sc = m->w.scales;
+    uint32_t g;
+
+    if (e->kind != 0u || row >= e->rows || pad > PB_MAX_COLS)
+        return false;
+    if (!m->read(m->io, m->h.data_off + e->code_off + row * row_codes,
+                 m->w.slab, row_codes))
+        return false;
+    if (!m->read(m->io, m->h.data_off + e->scale_off + row * (groups * 2u),
+                 m->w.scales, groups * 2u))
+        return false;
+    m->bytes_read += row_codes + groups * 2u;
+    for (g = 0; g < groups; g++) {
+        float scale = pb_half_from_be(pb_be16(sc + 2u * g)) * (1.0f / 1024.0f);
+        uint32_t base = g * group, i, take = cols - base;
+        if (take > group) take = group;
+        for (i = 0; i < take; i++)
+            out[base + i] = (float)pb_code_at(cb, e->bits, base + i) * scale;
+    }
+    return true;
+}
+
+bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
+{
+    const uint32_t rows = e->rows, cols = e->cols, pad = e->cols_padded;
+    const uint32_t group = m->h.group;
+    const uint32_t groups = pad / group;
+    const uint32_t row_codes = (pad * e->bits + 7u) / 8u;
+    const uint32_t row_scales = groups * 2u;
+    uint8_t *codes = m->w.slab;
+    uint8_t *scales = m->w.scales;
+    uint32_t done = 0;
+
+    if (e->kind != 0u || e->bits == 0u || pad > PB_MAX_COLS)
+        return false;
+    while (done < rows) {
+        uint32_t r, n = rows - done;
+        if (n > PB_SLAB_ROWS) n = PB_SLAB_ROWS;
+        if (!m->read(m->io, m->h.data_off + e->code_off + done * row_codes,
+                     codes, n * row_codes))
+            return false;
+        if (!m->read(m->io, m->h.data_off + e->scale_off + done * row_scales,
+                     scales, n * row_scales))
+            return false;
+        m->bytes_read += (uint64_t)n * (row_codes + row_scales);
+        for (r = 0; r < n; r++) {
+            const uint8_t *cb = codes + (size_t)r * row_codes;
+            const uint8_t *sc = scales + (size_t)r * row_scales;
+            float acc = 0.0f;
+            uint32_t g;
+            for (g = 0; g < groups; g++) {
+                uint32_t base = g * group, i, take = cols - base;
+                const float *xb = x + base;
+                float sum = 0.0f;
+                if (take > group) take = group;
+                /* Bit-width-specialised inner loops: the generic pb_code_at()
+                 * costs ~10 ops per element (byte loads, variable shifts, sign
+                 * extend) and dominates a token. These decode the same codes in
+                 * bulk (4 at a time for W6, 2 for W4) with identical values; only
+                 * the fp32 addition grouping differs, which host parity bounds.
+                 * 5-bit packs are not built yet and fall through to the generic
+                 * path. */
+                if (e->bits == 8u) {
+                    const uint8_t *cbr = cb + base;
+                    for (i = 0; i + 3u < take; i += 4u) {
+                        sum += (float)(int8_t)cbr[i] * xb[i]
+                             + (float)(int8_t)cbr[i + 1u] * xb[i + 1u]
+                             + (float)(int8_t)cbr[i + 2u] * xb[i + 2u]
+                             + (float)(int8_t)cbr[i + 3u] * xb[i + 3u];
+                    }
+                    for (; i < take; i++)
+                        sum += (float)(int8_t)cbr[i] * xb[i];
+                } else if (e->bits == 6u) {
+                    /* group is a multiple of 64, so base is always a multiple of
+                     * 4 and the 4-codes-per-3-bytes packing stays aligned. */
+                    const uint8_t *cbr = cb + (size_t)(base >> 2) * 3u;
+                    for (i = 0; i + 3u < take; i += 4u) {
+                        const uint8_t *q = cbr + (i >> 2) * 3u;
+                        uint32_t v = (uint32_t)q[0] | ((uint32_t)q[1] << 8)
+                                   | ((uint32_t)q[2] << 16);
+                        sum += (float)((int32_t)(v << 26) >> 26) * xb[i]
+                             + (float)((int32_t)(v << 20) >> 26) * xb[i + 1u]
+                             + (float)((int32_t)(v << 14) >> 26) * xb[i + 2u]
+                             + (float)((int32_t)(v << 8) >> 26) * xb[i + 3u];
+                    }
+                    for (; i < take; i++)
+                        sum += (float)pb_code_at(cb, 6u, base + i) * xb[i];
+                } else if (e->bits == 4u) {
+                    const uint8_t *cbr = cb + (base >> 1);
+                    for (i = 0; i + 1u < take; i += 2u) {
+                        uint32_t byte = cbr[i >> 1];
+                        sum += (float)((int32_t)(byte << 28) >> 28) * xb[i]
+                             + (float)((int32_t)(byte << 24) >> 28) * xb[i + 1u];
+                    }
+                    for (; i < take; i++)
+                        sum += (float)pb_code_at(cb, 4u, base + i) * xb[i];
+                } else {
+                    for (i = 0; i < take; i++)
+                        sum += (float)pb_code_at(cb, e->bits, base + i) * xb[i];
+                }
+                acc += sum * (pb_half_from_be(pb_be16(sc + 2u * g)) * (1.0f / 1024.0f));
+            }
+            y[done + r] = acc;
+        }
+        done += n;
+    }
+    return true;
+}
+
+uint16_t pb_argmax(const float *logits, uint32_t n)
+{
+    uint32_t best = 0, i;
+    for (i = 1; i < n; i++)
+        if (logits[i] > logits[best])
+            best = i;
+    return (uint16_t)best;
+}

@@ -1,0 +1,4 @@
+# Regenerable build products for the Pebble-25M demo ROM.
+# The pack, prompts and vocab live in Private/ and obj/; nothing here is evidence.
+/obj/
+/pebble25_demo.z64

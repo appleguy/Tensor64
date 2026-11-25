@@ -1,0 +1,20 @@
+# Host build of the Pebble-25M demo guest: runs the real main.c and the real
+# portable core with the cart/DFS/PI layer stubbed (host_demo.c). Control-flow
+# and decode-path validation only; never a timing measurement.
+.PHONY: all clean
+.DEFAULT_GOAL := all
+
+BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
+BIN := $(BUILD_DIR)/pebble_host_demo
+SRC := main.c pebble_core.c pebble_ops.c host_demo.c
+CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
+          -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -Ihost_libdragon -I.
+
+all: $(BIN)
+
+$(BIN): $(SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(SRC) -lm -o $@
+
+clean:
+	rm -f $(BIN)
