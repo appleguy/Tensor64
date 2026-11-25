@@ -26,6 +26,15 @@
 #ifndef PEBBLE_GEN_TOKENS
 #define PEBBLE_GEN_TOKENS 20
 #endif
+/* Wall-clock budget for the whole demo, in guest CP0 ticks (46.875 MHz). A
+ * console window is scarce: if tokens come out slower than predicted the guest
+ * stops starting new work and still ends on a complete, readable result screen
+ * instead of being killed mid-run with no summary. 15 min. */
+#ifndef PEBBLE_BUDGET_SECONDS
+#define PEBBLE_BUDGET_SECONDS 900
+#endif
+#define PEBBLE_BUDGET_TICKS ((uint64_t)PEBBLE_BUDGET_SECONDS * 46875000ull)
+
 #ifndef PEBBLE_MAX_CTX
 #define PEBBLE_MAX_CTX 128
 #endif
@@ -218,7 +227,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                     t64_status_data *status)
 {
     uint64_t total_ticks = 0, total_pi = 0, total_bytes = 0;
-    uint32_t total_tokens = 0, p;
+    uint32_t total_tokens = 0, p, budget_hit = 0;
 
     status->prompts = n_prompts;
     for (p = 0; p < n_prompts; p++) {
@@ -254,6 +263,10 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 
         for (i = 0; i < gen_tokens; i++) {
             uint16_t in = next;
+            if (total_ticks >= PEBBLE_BUDGET_TICKS) {
+                budget_hit = 1;
+                break;
+            }
             uint32_t t0 = TICKS_READ();
             uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
             uint64_t bytes0 = m->bytes_read;
@@ -301,8 +314,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                 break;
         }
 
-        debugf("T64BENCH,PEBBLE_PROMPT,prompt=%u,tokens=%u,text=%s\n",
-               (unsigned)(p + 1u), (unsigned)made, g_text);
+        debugf("T64BENCH,PEBBLE_PROMPT,prompt=%u,tokens=%u,budget=%s,text=%s\n",
+               (unsigned)(p + 1u), (unsigned)made,
+               budget_hit ? "exhausted" : "ok", g_text);
+        if (budget_hit)
+            break;
     }
 
     status->phase = "DONE";
@@ -315,13 +331,13 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
     debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"
            "d_model=%u,layers=%u,prompts=%u,tokens=%u,gen_target=%u,"
            "ticks=%" PRIu64 ",ms_per_token=%.3f,pi_ms_per_token=%.3f,"
-           "pi_bytes=%" PRIu64 ",text=%s\n",
+           "pi_bytes=%" PRIu64 ",budget=%s,text=%s\n",
            T64_BUILD_SHA, g_pack.bytes, (unsigned)m->h.vocab,
            (unsigned)m->h.d_model, (unsigned)m->h.n_layers, (unsigned)n_prompts,
            (unsigned)total_tokens, (unsigned)gen_tokens, total_ticks,
            total_tokens ? (double)total_ticks * 1000.0 / (TPS * total_tokens) : 0.0,
            total_tokens ? (double)total_pi * 1000.0 / (TPS * total_tokens) : 0.0,
-           total_bytes, g_text);
+           total_bytes, budget_hit ? "exhausted" : "ok", g_text);
     return 0;
 }
 
@@ -426,10 +442,12 @@ int main(void)
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
 
-    debugf("T64BENCH,PEBBLE_START,build=%s,pack=%" PRIu32 ",payload=%" PRIu32
+    debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
+           "pack=%" PRIu32 ",payload=%" PRIu32
            ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,"
            "resident_f32=%" PRIu32 ",prompts=%u,gen=%u,pi=%u:%u:%u:%u\n",
-           T64_BUILD_SHA, g_pack.bytes, pb_pack_bytes(&model),
+           T64_BUILD_SHA, g_pack.addr, (unsigned)PIR_LAT, (unsigned)PIR_PWD,
+           (unsigned)PIR_PGS, (unsigned)PIR_RLS, g_pack.bytes, pb_pack_bytes(&model),
            (unsigned)model.h.vocab, (unsigned)model.h.d_model,
            (unsigned)model.h.n_layers, (int)model.n_mamba, (int)model.n_attn,
            (unsigned)model.h.group, model.r_const_words * 4u, (unsigned)n_prompts,
