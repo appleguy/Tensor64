@@ -59,3 +59,12 @@ experiments/t64_quality/go/decontam/decontam
 
 # sc64deployer debug screenshots saved into the cwd during console runs
 /screenshot-*.png
+
+# Gas City agent runtime staged into this repo by gc (generated, never committed)
+/.gc/
+/.opencode/plugins/gascity.js
+/.opencode/skills/
+
+# APM-generated local Claude context and its pre-change backups (CLAUDE.md is
+# already ignored above)
+/CLAUDE.md.before-*
