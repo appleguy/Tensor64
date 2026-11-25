@@ -63,6 +63,26 @@ These are the failure modes we observed:
 
   Never use Terra or higher for research.
 
+## Creating a steered lane (native, no manual worktree leasing)
+
+```sh
+python3 scripts/t64_lane_init.py --name t64-<topic> --title "..." --bead <beads-id> \
+  --kind decision|survey --option "..." --option "..." \
+  --belief "..." --flip "..." --cheapest "..."
+```
+
+It writes the lane under `/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/<name>/`: a `TASK.md`
+question card, `PASS_BUDGET` (12 decision / 40 survey unless given), a `LEDGER.tsv` with the
+required header, and `STEERED` last, so a half-written lane is never steered. It refuses a
+non-empty lane without `--force` and never rewrites existing ledger rows. Route the carrying
+Beads item to a pool (`gc sling <pool> "<bead>: <title>"`); the seat appends ledger rows in
+the lane dir. Creating a new `STEERED` marker resets that lane's pass counters.
+
+The checker sends its flags with `gc mail send --city /Volumes/NVM/GasCity tensor64-lead`
+(the retired `peer-mail` binary is not used). `--no-mail` writes the digest without sending,
+and only a delivered flag starts the 12 h dedupe window. Tests:
+`tests/test_t64_research_check.py`, `tests/test_t64_lane_init.py`.
+
 ## Lead check-in (each wake)
 
 - Read the digest rows, not the lane transcripts.
