@@ -24,6 +24,7 @@ from sc64_capture_status import (classify_extractor, classify_raw_sram,
                                  rom_build_ids_from_bytes,
                                  rom_build_ids_from_telemetry,
                                  rom_telemetry_association)
+from sc64_hold import require_console_hold
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +79,7 @@ def sc64_port_holder(port: str) -> str:
 
 
 def require_sc64_port_free() -> str:
+    require_console_hold("sc64_physical_harness")
     port = sc64_serial_port()
     held = sc64_port_holder(port)
     if held:

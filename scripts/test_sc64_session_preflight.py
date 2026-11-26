@@ -1,37 +1,48 @@
 """Host-only regression checks; no real lock or device is accessed."""
 
 import os
+import hashlib
 import tempfile
 from pathlib import Path
 import unittest
 from unittest import mock
 
 from scripts import sc64_lock
+from t64_test_support import released_hold_env
+
+# Hardware-free tests simulate an already-released console; keep the host's hold untouched.
+RELEASED_HOLD = released_hold_env()
 
 
 class SessionPreflightTest(unittest.TestCase):
     def test_fail_closed_park_failure_never_calls_fallback(self):
-        for outcome in (1, TimeoutError("upload"), KeyboardInterrupt()):
-            with self.subTest(outcome=outcome), \
-                 mock.patch.dict(os.environ, {}, clear=True), \
-                 mock.patch.object(sc64_lock, "_park_digest", return_value="a" * 64), \
+        with tempfile.TemporaryDirectory() as temp_dir:
+            park = Path(temp_dir) / "park.z64"
+            park.write_bytes(b"T64STATUS1")
+            for outcome in (1, TimeoutError("upload"), KeyboardInterrupt()):
+                with self.subTest(outcome=outcome), \
+                 mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
+                 mock.patch.object(sc64_lock, "PARK_ROM", park), \
+                 mock.patch.object(sc64_lock, "_park_digest",
+                                   return_value=hashlib.sha256(park.read_bytes()).hexdigest()), \
+                 mock.patch.object(sc64_lock, "patch_park_header", return_value=park.read_bytes()), \
                  mock.patch.object(sc64_lock, "_aux_reboot") as reboot, \
                  mock.patch.object(sc64_lock.subprocess, "run") as run:
-                if isinstance(outcome, BaseException):
-                    run.side_effect = outcome
-                else:
-                    run.return_value = mock.Mock(returncode=outcome, stderr="error", stdout="")
-                if isinstance(outcome, KeyboardInterrupt):
-                    with self.assertRaises(KeyboardInterrupt):
-                        sc64_lock.park_console("mock", allow_fallback=False)
-                else:
-                    self.assertFalse(sc64_lock.park_console("mock", allow_fallback=False))
-                reboot.assert_not_called()
+                    if isinstance(outcome, BaseException):
+                        run.side_effect = outcome
+                    else:
+                        run.return_value = mock.Mock(returncode=outcome, stderr="error", stdout="")
+                    if isinstance(outcome, KeyboardInterrupt):
+                        with self.assertRaises(KeyboardInterrupt):
+                            sc64_lock.park_console("mock", allow_fallback=False)
+                    else:
+                        self.assertFalse(sc64_lock.park_console("mock", allow_fallback=False))
+                    reboot.assert_not_called()
 
     def test_fail_closed_session_failure_releases_on_body_error_and_interrupt(self):
         for body_error in (None, RuntimeError("body"), KeyboardInterrupt()):
             with self.subTest(body_error=body_error), \
-                 mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
                  mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
                  mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
                  mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock"), \
@@ -64,7 +75,7 @@ class SessionPreflightTest(unittest.TestCase):
                 self.assertFalse(sc64_lock.park_console("mock", readback_path=dump,
                                                        allow_fallback=False))
                 reboot.assert_not_called()
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
              mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
              mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
              mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock"), \
@@ -92,7 +103,7 @@ class SessionPreflightTest(unittest.TestCase):
     def test_preflight_failure_releases_ownership(self):
         for failure in (sc64_lock.SC64DeviceError("preflight"), KeyboardInterrupt()):
             with self.subTest(failure=type(failure).__name__), \
-                 mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
                  mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
                  mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
                  mock.patch.object(sc64_lock, "teardown_console") as teardown, \
@@ -108,7 +119,7 @@ class SessionPreflightTest(unittest.TestCase):
                 self.assertIsNone(sc64_lock._active_session_obj)
 
     def test_session_construction_failure_releases_ownership(self):
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
              mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
              mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
              mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock-port"), \
@@ -133,7 +144,7 @@ class SessionPreflightTest(unittest.TestCase):
                     raise RuntimeError("signal install")
 
             with self.subTest(failure_point=failure_point), \
-                 mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.dict(os.environ, RELEASED_HOLD, clear=True), \
                  mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
                  mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
                  mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock-port"), \

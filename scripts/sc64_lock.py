@@ -20,6 +20,7 @@ import time
 import tempfile
 from typing import Generator, TextIO
 from t64_park_header import patch_park_header, patch_workload_header
+from sc64_hold import SC64HoldError, console_hold_active, require_console_hold
 
 LOCK_PATH = Path(os.environ.get(
     "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
@@ -96,6 +97,7 @@ def is_pid_alive(pid: int) -> bool:
 
 def sc64_serial_port() -> str:
     """Find the single connected SummerCart64 USB serial port."""
+    require_console_hold("sc64_serial_port")
     ports = sorted(glob.glob("/dev/cu.usbserial-SC64*"))
     if not ports:
         raise SC64DeviceError("No SC64 serial port found matching /dev/cu.usbserial-SC64*")
@@ -106,6 +108,7 @@ def sc64_serial_port() -> str:
 
 def check_sc64_device(skip_ping: bool = False, timeout: float = 2.0) -> str:
     """Pre-flight check: verify serial port is accessible and ping console."""
+    require_console_hold("check_sc64_device")
     port = sc64_serial_port()
 
     # Check if port is held by an external process
@@ -676,6 +679,10 @@ def sc64_session(
 ) -> Generator[SC64Session, None, None]:
     """Robust, reentrant-safe context manager for SummerCart64 hardware sessions."""
     global _active_session_depth, _active_session_obj
+
+    # One gate for every hardware path: scripts open the console through this session (or the
+    # serial-port helpers below), so the owner hold cannot be skipped by a new entry point.
+    require_console_hold(f"sc64_session:{action}")
 
     if fail_closed_teardown and (not teardown_reboot or park_readback_path is None):
         raise ValueError("fail-closed teardown requires parking and a readback path")

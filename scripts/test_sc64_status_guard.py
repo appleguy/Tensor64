@@ -14,11 +14,15 @@ from unittest import mock
 
 import sc64_lock
 import sc64_live
+from t64_test_support import released_hold_env
+
+# Hardware-free tests simulate an already-released console; keep the host's hold untouched.
+RELEASED_HOLD = released_hold_env()
 
 
 class StatusGuardTest(unittest.TestCase):
     def test_graphics_w7_and_synthetic_direct_uploads_reject_early(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             root = Path(d).resolve()
             rom = root / 'unmarked.z64'
             rom.write_bytes(b'unmarked')
@@ -56,7 +60,7 @@ class StatusGuardTest(unittest.TestCase):
                 session.assert_not_called()
 
     def test_other_direct_uploads_reject_before_console_access(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             root = Path(d)
             bench = root / 'benchmarks/n64'
             (bench / 'build').mkdir(parents=True)
@@ -92,7 +96,7 @@ class StatusGuardTest(unittest.TestCase):
     def test_probe_direct_uploads_reject_before_session(self):
         pi_runners = ('run_pi_timing_sweep_physical', 'run_pi_timing_v2_physical',
                       'run_pi_timing_v2_warm_physical', 'run_pi_timing_v2_write_physical')
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             rom = Path(d) / 'probe.z64'
             rom.write_bytes(b'unmarked')
             for name in pi_runners:
@@ -118,7 +122,7 @@ class StatusGuardTest(unittest.TestCase):
 
     def test_staged_streaming_validates_all_roms_before_session(self):
         runner = importlib.import_module('run_sd_streaming_probe_physical')
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             root = Path(d)
             for mode in ('pa', 'pb', 'pc'):
                 (root / f'sd_streaming_probe_{mode}.z64').write_bytes(
@@ -141,7 +145,7 @@ class StatusGuardTest(unittest.TestCase):
             'run_heldout_c_moe_v1_physical': 'heldout_c_moe_v1.z64',
             'run_heldout_moe_v3_physical': 'heldout_moe_v3.z64',
         }
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             build = Path(d) / 'build'
             build.mkdir()
             out = Path(d) / 'output'
@@ -160,7 +164,7 @@ class StatusGuardTest(unittest.TestCase):
                         self.assertFalse(out.exists())
 
     def test_marker_boundary_and_missing(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'absent'), mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'absent'), mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             rom = Path(d) / 'rom.z64'
             rom.write_bytes(b'x' * (1024 * 1024 - 4) + b'T64STATUS1')
             sc64_lock.require_rom_status(rom)
@@ -169,7 +173,7 @@ class StatusGuardTest(unittest.TestCase):
                 sc64_lock.require_rom_status(rom)
 
     def test_park_digest_and_logged_override(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             rom, pin = Path(d) / 'rom.z64', Path(d) / 'park.sha256'
             rom.write_bytes(b'park')
             pin.write_text(hashlib.sha256(b'park').hexdigest())
@@ -183,7 +187,7 @@ class StatusGuardTest(unittest.TestCase):
                 self.assertIn(hashlib.sha256(b'other').hexdigest(), log.getvalue())
 
     def test_shared_upload_guard_runs_before_deployer(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'missing'), mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'missing'), mock.patch.dict(os.environ, RELEASED_HOLD, clear=True):
             rom = Path(d) / 'rom.z64'
             rom.write_bytes(b'unmarked')
             with mock.patch.object(sc64_live, 'repo_run') as run:

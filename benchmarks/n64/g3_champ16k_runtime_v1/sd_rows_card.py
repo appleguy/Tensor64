@@ -327,7 +327,15 @@ def main():
             sys.exit('usb mode writes sectors; use --dry-run or --yes')
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'scripts'))
         import sc64_live as live
+        from sc64_hold import SC64HoldError, require_console_hold
         from sc64_lock import sc64_session
+        # Explained before the generic session gate: --dry-run is read-only *hardware* access,
+        # not offline validation, so the owner hold stops it too and points at the file modes.
+        try:
+            require_console_hold(f'sd_rows_card:{a.mode}')
+        except SC64HoldError as exc:
+            sys.exit(f'{exc}\nOffline alternatives (no console): "image", "usb-image" (file-backed '
+                     f'SD image, honors --dry-run), "verify".')
         with sc64_session('sd-rows-usb', wait_timeout=3600.0, hold_timeout=3000.0) as sess:
             if a.park:
                 import time

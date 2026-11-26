@@ -29,6 +29,7 @@ import sys
 import termios
 import time
 
+from sc64_hold import require_console_hold
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status, record_uploaded_rom, patch_workload_rom
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +130,7 @@ class RawSC64Serial:
     """Minimal serial framing for SC64 AUX recovery/control probes."""
 
     def __init__(self, path: str, timeout: float):
+        require_console_hold("RawSC64Serial")
         self.timeout = timeout
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         attrs = termios.tcgetattr(self.fd)
