@@ -8,6 +8,9 @@
  * On screen: generated text tail, tokens, ms/token (t64_status band). Over USB:
  * one T64BENCH,PEBBLE_TOKEN line per generated token with id, ticks, PI ticks,
  * PI bytes and DMA count, so the physical numbers are auditable afterwards.
+ * Two PEBBLE_MEM rows report newlib mallinfo (arena/uordblks/fordblks) after
+ * model init and after generation, so the demo's own RDRAM high-water is
+ * measured rather than inferred.
  *
  * Evidence class: everything printed by this ROM is PHYSICAL. */
 
@@ -343,6 +346,18 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 
 /* --------------------------------------------------------------------- main */
 
+/* Physical RDRAM use of the demo as newlib sees it. arena is how far the heap
+ * break has grown from _end, uordblks is live allocation; both come from the
+ * console's own allocator, not a host model. */
+static void report_mem(const pb_model *m, const char *phase)
+{
+    struct mallinfo mi = mallinfo();
+    debugf("T64BENCH,PEBBLE_MEM,phase=%s,arena=%d,uordblks=%d,fordblks=%d,"
+           "keepcost=%d,resident_f32=%" PRIu32 "\n",
+           phase, mi.arena, mi.uordblks, mi.fordblks, mi.keepcost,
+           m->r_const_words * 4u);
+}
+
 static int fail(const char *stage, t64_status_data *status)
 {
     debugf("T64BENCH,PEBBLE_FAIL,stage=%s\n", stage);
@@ -368,6 +383,12 @@ int main(void)
 
     t64_crash_recovery_install();
     t64_status_init("pebble25 demo", T64_BUILD_SHA);
+    /* Diagnostic boot row: proves the console is executing this ROM and reports
+     * the installed RDRAM before any asset or model work. The short wait lets
+     * the host's debug listener attach after upload. */
+    wait_ms(2000);
+    debugf("T64BENCH,PEBBLE_BOOT,build=%s,mem=%u\n",
+           T64_BUILD_SHA, (unsigned)get_memory_size());
     t64_status_update(&status);
 
     if (get_memory_size() < 8 * 1024 * 1024)
@@ -441,6 +462,7 @@ int main(void)
     t64_status_update(&status);
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
+    report_mem(&model, "init");
 
     debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
            "pack=%" PRIu32 ",payload=%" PRIu32
@@ -457,6 +479,7 @@ int main(void)
     if (run_demo(&model, prompts, n_prompts, vocab_raw, vocab_count,
                  PEBBLE_GEN_TOKENS, &status) != 0)
         return 1;
+    report_mem(&model, "done");
 
     /* Stay alive showing the result so the owner can read the TV. 10 Hz redraw
      * is plenty and keeps AUX (halt/reboot) responsive. */
