@@ -164,9 +164,10 @@ Available and admitted (`corpus_admission_p2_v1`, private):
 tokenizer `21e89114`; within-TRAIN exact/canonical duplicates removed, DEV 240 / EVAL 240 held out
 (byte-identical to P1), benchmark/panel screens rerun, independent streaming checker **PASS**.
 Composition: **DCLM-EDU 100 % of tokens**, 314,959 upstream site families. Topic shares versus
-curriculum targets: retro_games_hardware 0.798 % of 35 %, science_nature 40.86 % of 25 %,
-english_narratives 12.18 % of 20 %, grounded_conversation 46.17 % of 15 %, ultra_persona 0.001 % of
-5 % — **four of five mix targets are unmet**. The admission's own residuals also say: within-TRAIN
+curriculum targets: retro_games_hardware 0.798 % vs 35 %, science_nature 40.86 % vs 25 %,
+english_narratives 12.18 % vs 20 %, grounded_conversation 46.17 % vs 15 %, ultra_persona 0.001 % vs
+5 % — **all five mix targets are unmet** (`ADMISSION.md`: "Targets 35/25/20/15/5% remain unmet";
+science overshoots as the others undershoot). The admission's own residuals also say: within-TRAIN
 near-duplicate/semantic independence is **not** claimed, the semantic screen is thresholded and
 bounded (not a clean-data claim), and the unrelated Q16/Lightning-16K disjointness receipt still
 holds a leakage hold open for teacher comparison (`lightning16k_disjointness_receipt_v1`).
