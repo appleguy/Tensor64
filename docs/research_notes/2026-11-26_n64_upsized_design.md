@@ -89,7 +89,7 @@ on the cart.
 | TN-1M | 267 | 3.75 | 667 | 1.50 | 60 | 16.8 | 31 | 32.5 |
 | TN-3M | 697 | 1.44 | 1742 | 0.57 | 156 | 6.41 | 81 | 12.3 |
 | TN-4M | 899 | 1.11 | 2248 | 0.44 | 201 | 4.98 | 105 | 9.55 |
-| Pebble-25M (measured ledger) | — | — | — | — | 761 (λ=0.01 pack) | **1.31** | 509 (uniform W4) | 1.96 |
+| Pebble-25M (ledger price, λ=0.01) | — | — | — | — | 761 (λ=0.01 pack) | **1.31** | 509 (uniform W4) | 1.96 |
 
 Two regimes are available and they are different products:
 
