@@ -32,7 +32,9 @@ Two physical attempts on 2026-11-27 (ROM shas `518d1a1a…` with heap rows, `daf
 a single row across 19.6 min and 3.7 min captures. The deployer reported `no response for [Halt]` /
 `[Reboot] AUX message` and teardown reported "console did not reboot; power cycle needed". That is
 the signature of a console that is not executing, not of a slow ROM; a power-on/power cycle is the
-next step. Receipts: `Tensor64-Private/results/20261127T091512Z-pebble25-physical/` and
+next step. A third probe at 12:2xZ (no upload: `sc64_console_reset.py --no-park`, AUX reboot only)
+also went unacknowledged while the cart still answered identify (`SCv2`). Receipts:
+`Tensor64-Private/results/20261127T091512Z-pebble25-physical/` and
 `…/20261127T100302Z-pebble25-bootdiag/`. The demo now prints `PEBBLE_MEM` (newlib
 arena/uordblks/fordblks after init and after generation) and `PEBBLE_BOOT` (build, installed RDRAM)
 so the first successful run reports the owner-asked RDRAM high-water directly.
