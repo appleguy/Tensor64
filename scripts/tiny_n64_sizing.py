@@ -23,6 +23,11 @@ CPU_COLD_STREAM = 34.8e6   # B/s
 # Fixed resident terms carried from the Pebble-25M ledger (same engine class):
 RUNTIME_FIXED = 1_980_480 + 262_144 + 66_560 + 131_072  # scratch/stage/stack/safety
 
+# Loaded engine code (text+data+bss) of the built pebble25_demo.elf. A TN ROM
+# reuses the same libdragon/status/crash core, so the 4/8 MB fit tests must
+# include it: the heap starts after .bss and code cannot overlap model state.
+ENGINE_CODE = 285_656  # mips64-elf-size obj/pebble25_demo.elf, 2026-11-27
+
 
 class GEO:
     def __init__(self, name, vocab, ctx, d, layers, hid, heads=4, tie=True, notes=""):
@@ -78,8 +83,9 @@ class GEO:
             name=self.name, vocab=self.vocab, ctx=self.ctx, d=self.d, layers=self.layers,
             hid=self.hid, params=p, mac_per_token=m,
             int8_bytes=i8, int4_bytes=i4, kv_bytes=kv, resident_bytes=res, streamed_floor_bytes=floor,
-            fits_4mb=res <= 4 * 1024 * 1024, fits_8mb=res <= 8 * 1024 * 1024,
-            stream_fits_4mb=floor <= 4 * 1024 * 1024, stream_fits_8mb=floor <= 8 * 1024 * 1024,
+            fits_4mb=(res + ENGINE_CODE) <= 4 * 1024 * 1024, fits_8mb=(res + ENGINE_CODE) <= 8 * 1024 * 1024,
+            stream_fits_4mb=(floor + ENGINE_CODE) <= 4 * 1024 * 1024, stream_fits_8mb=(floor + ENGINE_CODE) <= 8 * 1024 * 1024,
+            resident_with_code=res + ENGINE_CODE, streamed_with_code=floor + ENGINE_CODE,
             cpu_int8_ms=cpu_ms, cpu_tok_s=1000 / cpu_ms,
             cpu_small_int8_ms=cpu_small_ms, cpu_small_tok_s=1000 / cpu_small_ms,
             rsp_int8_ms=stream8, rsp_int8_tok_s=1000 / stream8,
@@ -110,7 +116,7 @@ def md(rows):
     for r in rows:
         out.append("| {name} | {cpu_int8_ms:.0f} | {cpu_tok_s:.2f} | {cpu_small_int8_ms:.0f} | {cpu_small_tok_s:.2f} | {rsp_int8_ms:.0f} | {rsp_int8_tok_s:.2f} | {rsp_int4_ms:.0f} | {rsp_int4_tok_s:.2f} |".format(**r))
     out.append("")
-    out.append("Rates: CPU int8 GEMV 4.3 MMAC/s (router-sized, ROM 2) and 1.72 MMAC/s (per-element, measured in the MoE stream); RSP int4 GEMV 121 MMAC/s; PI 19.468 MB/s (2.4078 ticks/B), fp16 scales. Scalar-CPU rows are MEASURED-PHYS-rate x ANALYTIC MAC count; streamed rows are max(PI bytes, RSP compute) and exclude per-layer launch/overlap costs, so they are lower bounds.")
+    out.append("Rates: CPU int8 GEMV 4.3 MMAC/s (router-sized, ROM 2) and 1.72 MMAC/s (per-element, measured in the MoE stream); RSP int4 GEMV 121 MMAC/s; PI 19.468 MB/s (2.4078 ticks/B), fp16 scales. Scalar-CPU rows are MEASURED-PHYS-rate x ANALYTIC MAC count; streamed rows are max(PI bytes, RSP compute) and exclude per-layer launch/overlap costs, so they are lower bounds. The 4/8 MB columns add the 285,656 B engine code (pebble25_demo.elf text+data+bss) to the resident or streamed floor, because the heap starts after .bss.")
     return "\n".join(out)
 
 

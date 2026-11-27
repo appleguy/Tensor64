@@ -61,7 +61,7 @@ staged ROM.
 |---|---:|---|
 | VR4300 scalar C GEMV, int8 | **4.3 MMAC/s** | MEASURED-PHYS, ROM 2 v4 (2026-10-19), router-sized row |
 | VR4300 scalar C GEMV, int4 | 3.6 MMAC/s | MEASURED-PHYS, same |
-| VR4300 per-element GEMV, small rows | **1.72 MMAC/s** | MEASURED-PHYS, MoE expert stream (2026-10-21): 672-wide down GEMV 12.25 ms, 16,384 MAC |
+| VR4300 per-element GEMV, small rows | **1.72 MMAC/s** | MEASURED-PHYS, MoE expert stream (2026-10-21): 32-column CPU tail of the 672-wide down GEMV took 9.54 ms for 16,384 MAC; the whole GEMV is 12.25 ms |
 | VR4300 INT4 GEMV under RSP traffic | 2.2 MMAC/s | MEASURED-PHYS, W7 P3 (2026-10-20) |
 | RSP scaled int4 GEMV (resident) | **120.7–129.4 MMAC/s** | MEASURED-PHYS, ROM 1a (2026-10-19) |
 | CPU cold-cache RDRAM stream | 34.8 MB/s | MEASURED-PHYS |
@@ -69,9 +69,9 @@ staged ROM.
 | PI + CPU overlap | CPU ×1.003, stream ×1.037 under full PI load | MEASURED-PHYS |
 
 Caveat carried into every row below: 4.3 MMAC/s is the **best** scalar-CPU GEMV number measured, on a
-router-sized row. Two independent physical results put small-row CPU GEMV at **1.72 MMAC/s**
-(per-element, 672-wide) and **2.2 MMAC/s** (INT4 under RSP traffic), so both CPU columns are shown:
-4.3 is the optimistic bound, 1.72 the pessimistic one. The streamed rows are
+router-sized row. Two independent physical results put the per-element CPU tail at **1.72 MMAC/s**
+(32-column tail of a 672-wide down GEMV) and CPU INT4 under RSP traffic at **2.2 MMAC/s**, so both CPU
+columns are shown: 4.3 is the optimistic bound, 1.72 the pessimistic floor. The streamed rows are
 `max(bytes/PI, MACs/RSP)` and exclude per-layer launch and overlap costs, so they are
 **lower bounds**.
 
@@ -84,16 +84,18 @@ reproducible: `python3 scripts/tiny_n64_sizing.py`.
 | model | V | D | L | HID | params | MAC/token @128 | int8 B | int4 B | KV B | resident B | 4 MB res | 8 MB res | 4 MB stream | 8 MB stream |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:--:|:--:|:--:|:--:|
 | Tiny 2.1 (reference) | 97 | 96 | 4 | 256 | 366,528 | 377,952 | 384,880 | 194,730 | 196,608 | 3,021,744 | yes | yes | yes | yes |
-| **TN-1M** | 1024 | 160 | 4 | 416 | 1,127,840 | 1,146,880 | 1,161,356 | 599,178 | 327,680 | 3,929,292 | yes¹ | yes | yes | yes |
+| **TN-1M** | 1024 | 160 | 4 | 416 | 1,127,840 | 1,146,880 | 1,161,356 | 599,178 | 327,680 | 3,929,292 | **no**¹ | yes | yes | yes |
 | **TN-3M** | 1024 | 224 | 6 | 560 | 2,970,464 | 2,996,224 | 3,034,892 | 1,578,072 | 688,128 | 6,163,276 | no | yes | yes | yes |
 | TN-4M (variant) | 1024 | 256 | 6 | 640 | 3,837,184 | 3,866,624 | 3,910,156 | 2,038,516 | 786,432 | 7,136,844 | no | yes | yes | yes |
 
-¹ 3.93 MB leaves only ~260 KiB of the 4 MiB for code/data beyond the prior; treat TN-1M as
-"8 MB comfortable, 4 MB tight".
+¹ TN-1M's 3,929,292 B resident + the built engine's 285,656 B code (text+data+bss) = 4,214,948 B,
+20,644 B **over** 4 MiB — the earlier "~260 KiB left" counted 265,012 B for code but the current
+`pebble25_demo.elf` needs 285,656 B. TN-1M CPU-resident therefore needs 8 MB, or a measured ~21 KB
+code cut. The 4 MB streamed rows do include the same code term and still fit.
 
 `resident` = int8 model + fp16 KV at 128 + the same 2,440,256 B fixed engine term the Pebble ledger
 carries (scratch/stage/stack/safety). `stream` = KV + fixed + 512 KiB pin/scratch, i.e. weights stay
-on the cart.
+on the cart. The 4/8 MB fit columns add the 285,656 B engine code on top of either floor.
 
 ### 2.1 Priced decode (ANALYTIC)
 
@@ -248,7 +250,7 @@ last hold released 2026-11-26T08:46Z).
 
 | risk | effect | mitigation |
 |---|---|---|
-| scalar CPU GEMV on 160–256-wide rows is slower than 4.3 MMAC/s (measured small-row rates: 1.72–2.2) | TN CPU rows 2–2.5× worse than the optimistic column | measure one same-shape GEMV before committing; prefer RSP path for TN-3M |
+| scalar CPU GEMV on 160–256-wide rows is slower than 4.3 MMAC/s (measured tail/overlap rates: 1.72–2.2) | TN CPU rows 2–2.5× worse than the optimistic column | measure one same-shape GEMV before committing; prefer RSP path for TN-3M |
 | attention-only at 128 ctx vs Pebble's Mamba2 hybrid | quality per param worse; KV/attention cost grows with t | accept for TN-1M; consider a Mamba2 block swap only if quality gate fails |
 | tokenizer trained on TRAIN-only bytes drifts from any later corpus extension | re-encode cost | freeze tokenizer sha with the pack; version it |
 | 3.5× repetition for TN-3M | quality loss, overfit | extend admission or add held-out narrative set; report epochs |
