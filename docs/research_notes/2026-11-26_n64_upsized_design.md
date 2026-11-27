@@ -13,7 +13,7 @@ for any geometry proposed here.
 | item | status |
 |---|---|
 | Pebble-25M demo ROM (`benchmarks/n64/pebble25_demo/`, ROM sha `adabc417…`, 20,414,464 B) built and staged | yes — embeds the **W6** pack `w6g64.t64p` (sha `65a59682…`, 20,024,832 B); needs 8 MiB (fails `no_expansion_pak` on stock), heap top `0x807C0000`, top 256 KiB stack |
-| Pebble-25M physical tok/s, RAM high-water | **not measured** — private receipt says `physical_measurement_taken: false`, `status: starting`; no physical `PEBBLE_*` USB log exists |
+| Pebble-25M physical tok/s, RAM high-water | **not measured** — PEBBLE_* never observed; `physical_measurement_taken: false` in both 2026-11-27 attempt receipts (see below) |
 | Pebble-25M host harness, same W6 pack (`benchmarks/n64/pebble25_demo/host_demo.c`) | **MEASURED-HOST 28.797 ms/token mean, 27.6 median** (100 tokens, 5 prompts × 20, min 25.361 / max 45.233; PI simulated in RAM, so PI share 3 % is not an N64 number) — log `AI_Agent_Runtime/tmp/opencode/pebble_host_demo.log`, pack sha `65a59682…` |
 | Pebble-25M N64 cost of the **staged ROM** (W6 pack, FP32 SSM/conv state) | **0.969924 s/token = 1.031 tok/s** ANALYTIC (ledger W6 base row, `PLAN-25M-OPTIMIZATION.md` §5); this is the number mode C below tests |
 | Pebble-25M N64 cost of the adopted λ=0.01 mixed pack (18,361,720 B) | 0.761267 s/token = 1.314 tok/s ANALYTIC; **not in the staged ROM** — measuring it needs a ROM rebuild with that pack |
@@ -26,6 +26,16 @@ Sample text from the measured-host W6 run (greedy, 20 tokens per prompt, same pa
 `The old lighthouse keeper` → `, who was a fellow of the Royal Society, was awarded`. That is the
 same coherent-but-repetitive behaviour the fp32 host reference recorded
 (`web-runs/t64-pebble-realckpt-20261124/RESULT.md` §4), not a quantization artefact.
+
+Two physical attempts on 2026-11-27 (ROM shas `518d1a1a…` with heap rows, `dafbd45f…` adding a
+2 s-delayed `PEBBLE_BOOT` row) uploaded and started the debug channel, but the guest never printed
+a single row across 19.6 min and 3.7 min captures. The deployer reported `no response for [Halt]` /
+`[Reboot] AUX message` and teardown reported "console did not reboot; power cycle needed". That is
+the signature of a console that is not executing, not of a slow ROM; a power-on/power cycle is the
+next step. Receipts: `Tensor64-Private/results/20261127T091512Z-pebble25-physical/` and
+`…/20261127T100302Z-pebble25-bootdiag/`. The demo now prints `PEBBLE_MEM` (newlib
+arena/uordblks/fordblks after init and after generation) and `PEBBLE_BOOT` (build, installed RDRAM)
+so the first successful run reports the owner-asked RDRAM high-water directly.
 
 ## 1. Hardware budgets of record
 
