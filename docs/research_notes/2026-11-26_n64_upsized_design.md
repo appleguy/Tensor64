@@ -12,10 +12,12 @@ for any geometry proposed here.
 
 | item | status |
 |---|---|
-| Pebble-25M demo ROM (`benchmarks/n64/pebble25_demo/`, ROM sha `adabc417…`) built and staged | yes |
+| Pebble-25M demo ROM (`benchmarks/n64/pebble25_demo/`, ROM sha `adabc417…`, 20,414,464 B) built and staged | yes — embeds the **W6** pack `w6g64.t64p` (sha `65a59682…`, 20,024,832 B); needs 8 MiB (fails `no_expansion_pak` on stock), heap top `0x807C0000`, top 256 KiB stack |
 | Pebble-25M physical tok/s, RAM high-water | **not measured** — private receipt says `physical_measurement_taken: false`, `status: starting`; no physical `PEBBLE_*` USB log exists |
 | Pebble-25M host harness, same W6 pack (`benchmarks/n64/pebble25_demo/host_demo.c`) | **MEASURED-HOST 28.797 ms/token mean, 27.6 median** (100 tokens, 5 prompts × 20, min 25.361 / max 45.233; PI simulated in RAM, so PI share 3 % is not an N64 number) — log `AI_Agent_Runtime/tmp/opencode/pebble_host_demo.log`, pack sha `65a59682…` |
-| Pebble-25M N64 cost (0.761 s/token adopted λ=0.01 pack) | ANALYTIC over a MEASURED-PHYS PI rate + exact byte count |
+| Pebble-25M N64 cost of the **staged ROM** (W6 pack, FP32 SSM/conv state) | **0.969924 s/token = 1.031 tok/s** ANALYTIC (ledger W6 base row, `PLAN-25M-OPTIMIZATION.md` §5); this is the number mode C below tests |
+| Pebble-25M N64 cost of the adopted λ=0.01 mixed pack (18,361,720 B) | 0.761267 s/token = 1.314 tok/s ANALYTIC; **not in the staged ROM** — measuring it needs a ROM rebuild with that pack |
+| PEBBLE-25M reduced-resident variants (W6 SSM F16/KV INT8/conv F16) | 0.834565 s/token ANALYTIC; also not built |
 | Tiny-2.1 on any N64 | not ported |
 | Proposed TN sizes below | not built, not trained, not measured |
 
@@ -36,10 +38,12 @@ same coherent-but-repetitive behaviour the fp32 host reference recorded
 | PI DMA rate | 19.468 MB/s reference (2.4078 ticks/B) MEASURED-PHYS; 14.76 MB/s with 64 KiB chunks at pwd=5 | same |
 | SD random 512 B read | p50 0.889 ms, p99.9 1.19 ms MEASURED-PHYS (200 k reads) | same |
 
-Pebble-25M at 128 context consumes **7,505,280 B fixed resident** (SMM state 3,735,552; runtime
+Pebble-25M at 128 context consumes **7,505,280 B fixed resident** (SMM state FP32 3,735,552; runtime
 scratch/stage/stack/safety 1,980,480; KV fp16 622,592; conv ring 141,312; controls 233,944; W6
-scales 791,400), leaving 883,328 B to pin weights. That is why the 25M pack needs the Expansion
-Pak and still streams ~14.8 MB/token.
+scales 791,400), leaving 883,328 B to pin weights — the staged ROM pins 866,240 B of the W6 pack and
+streams the remaining ~19.16 MB/token. That is why the 25M pack needs the Expansion Pak. The adopted
+λ=0.01 mixed pack is smaller (18,361,720 B, ~14.8 MB/token streamed) but is not the pack in the
+staged ROM.
 
 ### 1.2 Compute rates (what a port is priced at)
 
@@ -89,7 +93,8 @@ on the cart.
 | TN-1M | 267 | 3.75 | 667 | 1.50 | 60 | 16.8 | 31 | 32.5 |
 | TN-3M | 697 | 1.44 | 1742 | 0.57 | 156 | 6.41 | 81 | 12.3 |
 | TN-4M | 899 | 1.11 | 2248 | 0.44 | 201 | 4.98 | 105 | 9.55 |
-| Pebble-25M (ledger price, λ=0.01) | — | — | — | — | 761 (λ=0.01 pack) | **1.31** | 509 (uniform W4) | 1.96 |
+| Pebble-25M **staged ROM** (W6 pack) | — | — | — | — | **970 (W6 base)** | **1.03** | 509 (uniform W4, not built) | 1.96 |
+| Pebble-25M adopted λ=0.01 mixed pack | — | — | — | — | 761 (not built) | 1.31 | — | — |
 
 Two regimes are available and they are different products:
 
@@ -220,9 +225,11 @@ last hold released 2026-11-26T08:46Z).
    upload.
 5. **Mode B (RSP+PI).** Same gate plus PI-wait accounting; compare to the streamed lower bound in
    §2.1 and record the gap (launch/overlap costs) rather than tuning it away.
-6. **Mode C (Pebble-25M).** Run the already-built demo ROM under the same telemetry to turn its
-   0.761 s/token ANALYTIC into a physical number. This is the cheapest new physical fact in the
-   whole programme and should precede any TN training spend.
+6. **Mode C (Pebble-25M).** Run the already-built demo ROM under the same telemetry. It embeds the
+   **W6** pack, so the frozen prediction is **0.969924 s/token (1.03 tok/s)**, not the λ=0.01
+   0.761; state both and report which pack was measured. This is the cheapest new physical fact in
+   the programme and should precede any TN training spend. Measuring the λ=0.01 pack is a second,
+   later session after a ROM rebuild with `pack.t64p` swapped (18,361,720 B).
 7. **Lease.** One SC64 session per mode, ≤ 45 min each; console reset/park after each
    (`sc64_console_reset.py`); results under `/Volumes/NVM/Tensor64-Private`.
 
@@ -240,13 +247,15 @@ last hold released 2026-11-26T08:46Z).
 ## 8. Recommendation
 
 1. **Run Pebble-25M physically first** (mode C): cheapest path from ANALYTIC to MEASURED-PHYS, and
-   it calibrates every TN estimate.
+   it calibrates every TN estimate. The staged ROM is W6, so predict **0.970 s/token (1.03 tok/s)**;
+   λ=0.01 (1.31 tok/s) is a later rebuild.
 2. **Build TN-1M int8, CPU-resident** as the low-risk N64-native demo (1.16 MB pack, 4/8 MB fit,
    1.5–3.8 tok/s ANALYTIC across the two measured CPU GEMV rates).
 3. **Only then decide TN-3M**: it needs the RSP/PI pack path and 8 MB, but it is the first size
    where the model could plausibly be more than a demo (6.4 tok/s int8 streamed, ~3B tokens to
    train, <1 GPU-hour).
-4. Keep **Pebble-25M λ=0.01** as the quality ceiling on the same console (1.31 tok/s ANALYTIC).
+4. Keep **Pebble-25M** as the quality ceiling on the same console: W6 as built (1.03 tok/s ANALYTIC),
+   λ=0.01 as the quality-optimal pack (1.31 tok/s ANALYTIC, 175/192 argmax).
 
 ## 9. Reproduce
 
@@ -256,6 +265,10 @@ python3 scripts/tiny_n64_sizing.py --json   # same numbers
 ```
 
 Rates are quoted from: `docs/research_notes/ULTRA_DECISION_LEDGER.md` 2026-10-19 entries (CPU/RSP
-GEMV, PI), `2026-11-17_cpu_data_path_probe.md` (PI/SP), `2026-11-17_n64_numerics_design_study.md`
-(2.4078 ticks/B), and the Pebble ledger `PLAN-25M-OPTIMIZATION.md` §4–5 (resident terms, pack
-bytes, s/token, KL/argmax ladder). Corpus: `/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1/ADMISSION.md`.
+GEMV, PI), 2026-10-21 (MoE expert stream, per-element CPU GEMV 1.72 MMAC/s) and 2026-10-20 (W7 P3,
+CPU INT4 GEMV 2.2 MMAC/s under RSP traffic), `2026-11-17_cpu_data_path_probe.md` (PI/SP),
+`2026-11-17_n64_numerics_design_study.md` (2.4078 ticks/B), and the Pebble ledger
+`PLAN-25M-OPTIMIZATION.md` §4–5 (resident terms, pack bytes, s/token, KL/argmax ladder). Pack and ROM
+identity: `Tensor64-Private/working/pebble25-pack/w6g64.t64p` (sha `65a59682…`) and
+`Tensor64-Private/results/20261126T084707Z-pebble25-demo/run_receipt.json`. Corpus:
+`/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1/ADMISSION.md`.
