@@ -96,7 +96,7 @@ Binary: `dist/summercart64_payload/host-tools/sc64deployer` (no in-repo source).
 - `scripts/sc64_live.py:676 deployer_cmd()` — wraps the deployer. `upload` patches+uploads a workload
   ROM (ROM load, **MUT**); `info`/`dump`/`download` (**RO**); `reset` (**MUT**). Only repo `guard()`
   :567 (a git-pin/provenance check, **not** the console hold) + the lock in `main()`.
-- `scripts/sc64_live.py:1634 main()` — takes `acquire_sc64_lock` :1635 only; **no `require_console_hold`**.
+- `scripts/sc64_live.py:1634 main()` — takes `acquire_sc64_lock` :1638 only; **no `require_console_hold`**.
 
 **GAP G2 (the main finding):** the deployer-based CLI subcommands enter hardware **without the
 console-hold gate** — only the lock protects them:
@@ -114,7 +114,7 @@ So `sc64_live.py upload` / `cart-reset` / `status` can load a ROM, reset the car
 device while the owner hold is active (lock free). This contradicts the "a new script cannot forget
 the gate" intent in `sc64_hold.py:2-6`.
 - **Proposed guard (single point):** add `require_console_hold(args.command)` in `main()` :1634
-  before `acquire_sc64_lock` :1635 — gates every `sc64_live.py` subcommand uniformly (deployer and
+  before `acquire_sc64_lock` :1638 — gates every `sc64_live.py` subcommand uniformly (deployer and
   raw-serial alike). Fallback: add it inside `deployer_cmd` :676 and `deployer_list` :636.
 
 Other gated deployer callers (safe — inside `sc64_session`):
@@ -164,7 +164,7 @@ Only `sd_rows_card.py` usb `--dry-run` touches the console (read-only). Its offl
 1. **G1 — `sc64_aux_control.py` standalone bypass.** Add `require_console_hold(f"aux:{args.command}")`
    in `main()` before `os.open` :158 (independent of `--no-lock` / `T64_SC64_LOCK_HELD`).
 2. **G2 — `sc64_live.py` deployer CLI ungated.** Add `require_console_hold(args.command)` in `main()`
-   :1634 before `acquire_sc64_lock` :1635 (covers `status/upload/capture/debug/cart-reset` + port discovery).
+   :1634 before `acquire_sc64_lock` :1638 (covers `status/upload/capture/debug/cart-reset` + port discovery).
 3. Structural test already pins the six existing gates
    (`scripts/test_sc64_hold.py:149 test_every_entry_point_routes_through_the_guard`); extend it to assert
    the two new insertion points (G1, G2) so a future refactor cannot drop them.
