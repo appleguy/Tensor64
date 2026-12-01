@@ -160,5 +160,6 @@ python3 scripts/predict_pebble_rsp_gemv.py \
    with the FP32-checkpoint pack.
 4. When the console is available, measure the kernel on hardware; until then
    the result stays SIM-PIPE-UNVALIDATED.
-5. Model the RSPQ dispatch and the activation permutation prologue against the
-   remaining 0.122 s/token slack.
+5. ~~Model the RSPQ dispatch and the activation permutation prologue against the
+   remaining 0.122 s/token slack~~ — done: ≈ 2.2 ms/token with one RSPQ command per matrix
+   (`2026-12-01_pebble25_rspq_prologue_slack.md`).
