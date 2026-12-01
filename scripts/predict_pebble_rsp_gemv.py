@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = ROOT / "benchmarks/n64/rsp/pebble_tile_gemv.S"
+KERNEL_V2 = ROOT / "benchmarks/n64/rsp/pebble_tile_gemv_v2.S"
 PIPE = ROOT / "codesign/event_sim/rsp_pipe.py"
 
 ROWS_PER_TILE = 8
@@ -39,6 +40,8 @@ POLICY_CODES = 25_324_800
 
 # Fallback histogram if no pack is supplied (parsed from the policy pack).
 FALLBACK_CODES = {4: 389_120, 5: 10_608_000, 6: 14_327_680}
+# Same pack: 8-row blocks per width (60 short last blocks counted once each).
+FALLBACK_BLOCKS = {4: 760, 5: 20_750, 6: 27_990}
 
 spec = importlib.util.spec_from_file_location("rsp_pipe", PIPE)
 pipe = importlib.util.module_from_spec(spec)
@@ -53,8 +56,29 @@ def sha(path: Path) -> str:
 def loop_listing(text: str, label: str) -> str:
     lines = text.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(label + ":"))
-    end = next(i for i in range(start, len(lines)) if f"bne   t9, 8, {label}" in lines[i])
+    end = next(i for i in range(start, len(lines))
+               if f"bne   t9, 8, {label}" in lines[i] or f"bne   a0, t9, {label}" in lines[i])
     return "\n".join(lines[start + 1:end + 2])
+
+
+def width_blocks(pack: Path | None) -> dict[int, int]:
+    """8-row blocks per width (a short last block counts as one, T64TIL03 pads it)."""
+    if pack is None:
+        return dict(FALLBACK_BLOCKS)
+    import struct
+
+    raw = Path(pack).read_bytes()
+    n_entries, table_off = struct.unpack(">2I", raw[52:60])
+    out: dict[int, int] = {}
+    for i in range(n_entries):
+        off = table_off + i * 84
+        entry = struct.unpack(">10I", raw[off + 40:off + 80])
+        rows, cols_padded, kind = entry[0], entry[2], entry[3]
+        bits = struct.unpack(">I", raw[off + 80:off + 84])[0]
+        if kind != 0:
+            continue
+        out[bits] = out.get(bits, 0) + (cols_padded // 64) * ((rows + 7) // 8)
+    return out
 
 
 def width_codes(pack: Path | None) -> dict[int, int]:
@@ -130,14 +154,74 @@ def predict(pack: Path | None) -> dict:
     }
 
 
+def predict_v2(pack: Path | None) -> dict:
+    """v2 kernel: one loop iteration = one 8-row block (lane = row, T64TIL03)."""
+    text = KERNEL_V2.read_text()
+    codes = width_codes(pack)
+    blocks = width_blocks(pack)
+    total_codes = sum(codes.values())
+    loops = {}
+    total_cycles = 0.0
+    total_instr = 0
+    for bits in (4, 5, 6):
+        label = f".Lblk{bits}v2"
+        insts = pipe.parse_listing(loop_listing(text, label))
+        result = pipe.simulate(insts, repeat=ROWS_PER_TILE)
+        per_block = result.cycles / ROWS_PER_TILE
+        cycles = per_block * blocks[bits]
+        instr = len(insts) * blocks[bits]
+        total_cycles += cycles
+        total_instr += instr
+        vu = sum(1 for x in insts if x.unit == "VU")
+        loops[f"{bits}b"] = {
+            "instructions_per_block": len(insts),
+            "vu_per_block": vu, "su_per_block": len(insts) - vu,
+            "cycles_per_block": round(per_block, 4),
+            "cycles_per_row": round(per_block / 8, 4),
+            "cycles_per_code": round(per_block / 8 / CODES_PER_ROW, 4),
+            "dual_issue_pct": round(result.dual_pct, 2),
+            "stall_cycles_per_block": {k: round(v / ROWS_PER_TILE, 3)
+                                       for k, v in result.stalls.items()},
+            "codes": codes[bits],
+            "blocks": blocks[bits],
+            "row_groups_processed": blocks[bits] * 8,
+            "scaled_cycles": round(cycles, 0),
+        }
+    return {
+        "label": "SIM-PIPE-UNVALIDATED instruction path only; RSP clocks; DMA/RSPQ/coefficient prologue/contention not modelled",
+        "kernel": str(KERNEL_V2.relative_to(ROOT)),
+        "kernel_sha256": sha(KERNEL_V2),
+        "pipe_sha256": sha(PIPE),
+        "layout": "T64TIL03 byte-planar (short last blocks padded to 8 rows)",
+        "inputs": {"pack": str(pack) if pack else None,
+                   "codes_by_width": {str(k): v for k, v in sorted(codes.items())},
+                   "blocks_by_width": {str(k): v for k, v in sorted(blocks.items())},
+                   "total_codes": total_codes},
+        "loops": loops,
+        "scaled": {
+            "total_instructions": round(total_instr, 0),
+            "total_cycles": round(total_cycles, 0),
+            "instructions_per_code": round(total_instr / total_codes, 4),
+            "cycles_per_code": round(total_cycles / total_codes, 4),
+            "seconds_per_token_at_62_5MHz": round(total_cycles / 62.5e6, 4),
+            "budget_total_cycles": BUDGET_TOTAL_CYCLES,
+            "headroom_vs_total_pct": round(100 * (1 - total_cycles / BUDGET_TOTAL_CYCLES), 2),
+            "within_budget": total_cycles <= BUDGET_TOTAL_CYCLES,
+        },
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pack", type=Path, default=None,
                     help="policy T64PBL01 pack for the exact width histogram")
+    ap.add_argument("--kernel", choices=("v1", "v2"), default="v1",
+                    help="v1: pebble_tile_gemv.S row loops (T64TIL02); "
+                         "v2: pebble_tile_gemv_v2.S block loops (T64TIL03)")
     ap.add_argument("out", nargs="?", type=Path, default=None)
     args = ap.parse_args()
-    doc = predict(args.pack)
+    doc = predict(args.pack) if args.kernel == "v1" else predict_v2(args.pack)
     text = json.dumps(doc, indent=2)
     if args.out:
         args.out.write_text(text + "\n")
