@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-01
 **Evidence class:** SIM-PIPE-UNVALIDATED (in-order RSP issue model; no console,
-no RSP hardware, no DMA or RSPQ dispatch in the count)
+no RSP hardware, no RSPQ dispatch in the count; the SP DMA schedule in §5 is
+ANALYTIC)
 **Kernel:** `benchmarks/n64/rsp/pebble_tile_gemv.S`
 **Model:** `scripts/predict_pebble_rsp_gemv.py` over `codesign/event_sim/rsp_pipe.py`
 **Pack:** policy-shaped λ=0.01 pack, SHA `1ddf4211…`, 18,361,720 B quantized
@@ -83,17 +84,55 @@ produces (8-column stride at 5-bit, 4-column stride at 6-bit).
 - **Lane bound on real data:** worst per-lane partial with `|x| = 16` was
   **1,024**, well under the 32,768 limit.
 
-## 5. What the number does not include
+## 5. SP DMA schedule for the tile rows
 
-- SP DMA of the tile rows and output (the PI/RDRAM stream is the wall in the
-  full model; this count is the RSP issue path only).
+The count above is the RSP issue path only. The rows must first reach DMEM, and
+the layout fixes the transfer granularity: one 8-row block of one 64-column
+group is 272 B (4-bit), 336 B (5-bit) or 400 B (6-bit). Every one of those is a
+multiple of 8 B, so a block is exactly one aligned SP DMA and no row straddles
+a transfer boundary.
+
+| width | blocks | bytes | compute cyc/block | DMA cyc/block @ 4 B/clk | DMA duty |
+|---|---:|---:|---:|---:|---:|
+| 4-bit | 760 | 206,720 | 615.0 | 68 | 11.1 % |
+| 5-bit | 20,750 | 6,961,500 | 815.0 | 84 | 10.3 % |
+| 6-bit | 27,990 | 11,193,500 | 807.0 | 100 | 12.4 % |
+| **total** | **49,500** | **18,361,720** | | | |
+
+- **Double buffer:** two blocks is at most 800 B of DMEM, leaving 3,296 B for
+  the 16 activation registers (256 B), the 64-word output row (256 B), the Q15
+  scale and stack. Two blocks per transfer (≤ 800 B) halves the issue count to
+  24,750 with the same duty.
+- **Hidden:** the DMA engine is busy 10–12 % of the compute time, so with two
+  buffers the transfer adds **0 cycles** to the critical path; the first-block
+  fill is ≤ 100 cycles.
+- **Even with no overlap:** 18,361,720 B at 4 B/clk is 4,590,430 cycles
+  (9.65 % of the budget) and still fits the 7,643,139-cycle slack, leaving
+  3,052,709. At 2 B/clk it would not fit (−1,537,721), so the schedule needs
+  ≥ 2.4 B/clk or the double buffer.
+- **The wall is PI, not SP DMA:** the pack comes from cart ROM, so PI fills
+  RDRAM at the 19.467979 MB/s prior (18,361,720 B = 0.943 s; the
+  budget-matched π_B 14,820,336 B = 0.761 s). SP DMA at 4 B/clk is 250 MB/s,
+  12.8× the PI rate, so the RSP drain never gates the fill.
+- **CPU cost to carry:** the CPU issues each DMA (a few uncached SP register
+  writes). 24,750 issues/token is ~0.1–0.2 M CPU cycles at 93.75 MHz, small
+  against the CPU's 71.3 M cycles in 0.761 s, but it is CPU work that must be
+  scheduled against the PI handler.
+- **Assumption:** 4 B/RSP clock is half the 8-byte DMA port, taken as a
+  conservative sustained rate. `codesign/event_sim/RESULT.md` lists SP DMA vs
+  RSP busy and shared RDRAM arbitration as unidentified, so this schedule is
+  **ANALYTIC**, not measured.
+
+## 6. What the number does not include
+
+- SP DMA of the output write-back (the input rows are scheduled in §5).
 - RSPQ command dispatch and overlay entry.
 - The activation permutation prologue (once per group, not per row).
 - DMEM bank conflicts, vector load latency beyond the modelled RAW stalls,
   and reciprocal-unit contention.
 - Any console execution: the physical Pebble run is still parked.
 
-## 6. Reproduction
+## 7. Reproduction
 
 ```
 python3 scripts/pebble_policy_pack.py \
@@ -109,13 +148,16 @@ python3 scripts/predict_pebble_rsp_gemv.py \
 `host_tilecheck` is built with
 `make -f Makefile.host tilecheck BUILD_DIR=/tmp/t64pebble-build`.
 
-## 7. Next actions
+## 8. Next actions
 
-1. Add the SP DMA schedule for the tile rows and re-count with the DMA stalls
-   included; the 0.122 s/token slack is the budget for it.
+1. ~~Add the SP DMA schedule for the tile rows and re-count with the DMA stalls
+   included~~ — done in §5: hidden with two buffers, and it fits the slack even
+   fully serialized at 4 B/clk.
 2. Build the real λ=0.01 pack from the pinned FP32 checkpoint (needs the Mac
    Pro checkpoint mounted) and re-run the histogram and this count.
 3. Re-run the KV-INT8 fidelity measurement on the 192-position quality set
    with the FP32-checkpoint pack.
 4. When the console is available, measure the kernel on hardware; until then
    the result stays SIM-PIPE-UNVALIDATED.
+5. Model the RSPQ dispatch and the activation permutation prologue against the
+   remaining 0.122 s/token slack.
