@@ -1,0 +1,17 @@
+{"m": 1, "context": 128, "mode": "fixed", "events": 1827, "fixture_arena_peak_bytes": 3539600, "replay": "PASS"}
+{"m": 1, "context": 128, "mode": "causal", "events": 1827, "fixture_arena_peak_bytes": 3539600, "replay": "PASS"}
+{"m": 2, "context": 128, "mode": "fixed", "events": 2994, "fixture_arena_peak_bytes": 3544848, "replay": "PASS"}
+{"m": 2, "context": 128, "mode": "causal", "events": 2994, "fixture_arena_peak_bytes": 3545808, "replay": "PASS"}
+{"m": 4, "context": 128, "mode": "fixed", "events": 5328, "fixture_arena_peak_bytes": 3554144, "replay": "PASS"}
+{"m": 4, "context": 128, "mode": "causal", "events": 5328, "fixture_arena_peak_bytes": 3557216, "replay": "PASS"}
+{"m": 8, "context": 128, "mode": "fixed", "events": 9996, "fixture_arena_peak_bytes": 3576544, "replay": "PASS"}
+{"m": 8, "context": 128, "mode": "causal", "events": 9676, "fixture_arena_peak_bytes": 3580784, "replay": "PASS"}
+{"m": 1, "context": 256, "mode": "fixed", "events": 1827, "fixture_arena_peak_bytes": 3887760, "replay": "PASS"}
+{"m": 1, "context": 256, "mode": "causal", "events": 1827, "fixture_arena_peak_bytes": 3887760, "replay": "PASS"}
+{"m": 2, "context": 256, "mode": "fixed", "events": 2994, "fixture_arena_peak_bytes": 3893008, "replay": "PASS"}
+{"m": 2, "context": 256, "mode": "causal", "events": 2994, "fixture_arena_peak_bytes": 3892880, "replay": "PASS"}
+{"m": 4, "context": 256, "mode": "fixed", "events": 5328, "fixture_arena_peak_bytes": 3902304, "replay": "PASS"}
+{"m": 4, "context": 256, "mode": "causal", "events": 5008, "fixture_arena_peak_bytes": 3905376, "replay": "PASS"}
+{"m": 8, "context": 256, "mode": "fixed", "events": 9996, "fixture_arena_peak_bytes": 3924704, "replay": "PASS"}
+{"m": 8, "context": 256, "mode": "causal", "events": 8716, "fixture_arena_peak_bytes": 3929968, "replay": "PASS"}
+{"cases_passed": 48, "adversarial_tests_passed": 10, "timing": "INDETERMINATE", "physical_operations": 0}

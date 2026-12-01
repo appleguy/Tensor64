@@ -1,0 +1,5 @@
+    [LD] build/n3_naive34_short_bram.elf
+      text       data        bss      total filename
+    122328      45292     106328     273948 build/n3_naive34_short_bram.elf
+Adding 'fs/weights.bin' to filesystem image.
+    [Z64] n3_naive34_short_bram.z64

@@ -1,0 +1,301 @@
+{
+  "domain": "2026-10-21 CDB3 full ~8.27 MB layer loads; never a 512B SD service curve",
+  "idle_summary": {
+    "max": 4388926,
+    "min": 4364962,
+    "n_recorded": 15,
+    "quantile_rule": "nearest rank, >=10 upper-tail observations; one session only",
+    "unit": "CP0_Count_ticks"
+  },
+  "intervals": [
+    {
+      "begin_ticks": 4276,
+      "end_ticks": 4386665,
+      "id": 1241,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4382389
+    },
+    {
+      "begin_ticks": 4420424,
+      "end_ticks": 12443317,
+      "id": 1242,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8022893
+    },
+    {
+      "begin_ticks": 12451871,
+      "end_ticks": 20474960,
+      "id": 1243,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023089
+    },
+    {
+      "begin_ticks": 22359638,
+      "end_ticks": 30387688,
+      "id": 1244,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8028050
+    },
+    {
+      "begin_ticks": 32283645,
+      "end_ticks": 40306715,
+      "id": 1245,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023070
+    },
+    {
+      "begin_ticks": 40315559,
+      "end_ticks": 48338729,
+      "id": 1246,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023170
+    },
+    {
+      "begin_ticks": 48350216,
+      "end_ticks": 56378236,
+      "id": 1247,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8028020
+    },
+    {
+      "begin_ticks": 56386376,
+      "end_ticks": 64409134,
+      "id": 1248,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8022758
+    },
+    {
+      "begin_ticks": 64421829,
+      "end_ticks": 72444628,
+      "id": 1249,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8022799
+    },
+    {
+      "begin_ticks": 74329774,
+      "end_ticks": 78705661,
+      "id": 1250,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4375887
+    },
+    {
+      "begin_ticks": 78706449,
+      "end_ticks": 83073908,
+      "id": 1251,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4367459
+    },
+    {
+      "begin_ticks": 83108514,
+      "end_ticks": 91131892,
+      "id": 1252,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023378
+    },
+    {
+      "begin_ticks": 91143456,
+      "end_ticks": 99171563,
+      "id": 1253,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8028107
+    },
+    {
+      "begin_ticks": 99180803,
+      "end_ticks": 107203925,
+      "id": 1254,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023122
+    },
+    {
+      "begin_ticks": 107215386,
+      "end_ticks": 115238737,
+      "id": 1255,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023351
+    },
+    {
+      "begin_ticks": 115250005,
+      "end_ticks": 123276020,
+      "id": 1256,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8026015
+    },
+    {
+      "begin_ticks": 123284385,
+      "end_ticks": 131307583,
+      "id": 1257,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023198
+    },
+    {
+      "begin_ticks": 133196855,
+      "end_ticks": 141220300,
+      "id": 1258,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023445
+    },
+    {
+      "begin_ticks": 141230375,
+      "end_ticks": 149258383,
+      "id": 1259,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8028008
+    },
+    {
+      "begin_ticks": 151141639,
+      "end_ticks": 155518091,
+      "id": 1260,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4376452
+    },
+    {
+      "begin_ticks": 155518934,
+      "end_ticks": 159883896,
+      "id": 1261,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4364962
+    },
+    {
+      "begin_ticks": 159915676,
+      "end_ticks": 167938868,
+      "id": 1262,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023192
+    },
+    {
+      "begin_ticks": 169835721,
+      "end_ticks": 177859145,
+      "id": 1263,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023424
+    },
+    {
+      "begin_ticks": 177867905,
+      "end_ticks": 185891159,
+      "id": 1264,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023254
+    },
+    {
+      "begin_ticks": 185903159,
+      "end_ticks": 193930711,
+      "id": 1265,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8027552
+    },
+    {
+      "begin_ticks": 195817887,
+      "end_ticks": 203840789,
+      "id": 1266,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8022902
+    },
+    {
+      "begin_ticks": 203849649,
+      "end_ticks": 211872735,
+      "id": 1267,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8023086
+    },
+    {
+      "begin_ticks": 211882623,
+      "end_ticks": 219909475,
+      "id": 1268,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8026852
+    },
+    {
+      "begin_ticks": 219918141,
+      "end_ticks": 227940764,
+      "id": 1269,
+      "sd_outstanding_at_issue": true,
+      "ticks": 8022623
+    },
+    {
+      "begin_ticks": 229820549,
+      "end_ticks": 234196098,
+      "id": 1270,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4375549
+    },
+    {
+      "begin_ticks": 234196965,
+      "end_ticks": 238585891,
+      "id": 1271,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4388926
+    },
+    {
+      "begin_ticks": 238611938,
+      "end_ticks": 242988099,
+      "id": 1272,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4376161
+    },
+    {
+      "begin_ticks": 244523369,
+      "end_ticks": 248895007,
+      "id": 1273,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4371638
+    },
+    {
+      "begin_ticks": 248895774,
+      "end_ticks": 253273216,
+      "id": 1274,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4377442
+    },
+    {
+      "begin_ticks": 253274218,
+      "end_ticks": 257642639,
+      "id": 1275,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4368421
+    },
+    {
+      "begin_ticks": 257643429,
+      "end_ticks": 262018570,
+      "id": 1276,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4375141
+    },
+    {
+      "begin_ticks": 262019503,
+      "end_ticks": 266405167,
+      "id": 1277,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4385664
+    },
+    {
+      "begin_ticks": 266406001,
+      "end_ticks": 270781191,
+      "id": 1278,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4375190
+    },
+    {
+      "begin_ticks": 270782089,
+      "end_ticks": 275150729,
+      "id": 1279,
+      "sd_outstanding_at_issue": false,
+      "ticks": 4368640
+    }
+  ],
+  "label": "PHYS-source interval reconstruction; original strict verifier failed trace count",
+  "original_trace_edge_defect": "one leading SD end/copy belongs to request before trace window",
+  "outstanding_summary": {
+    "max": 8028107,
+    "min": 8022623,
+    "n_recorded": 24,
+    "p50": 8023198,
+    "quantile_rule": "nearest rank, >=10 upper-tail observations; one session only",
+    "unit": "CP0_Count_ticks"
+  },
+  "reusable_for_short_read_timing": false,
+  "sd_begins": 24,
+  "sd_ends": 25,
+  "source_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/captures/bram_20261021-170316/trace/p5_sd8_bram_steady.csv",
+  "source_sha256": "528835557b4f5799a0639c8598030a6019381f9511ee274f7e9b335194f7fe34",
+  "unmatched_sd_ends": 1
+}

@@ -1,0 +1,706 @@
+diff --git a/go/internal/runnerweb/managed_seat.go b/go/internal/runnerweb/managed_seat.go
+index 122dd39..6746d98 100644
+--- a/go/internal/runnerweb/managed_seat.go
++++ b/go/internal/runnerweb/managed_seat.go
+@@ -3,6 +3,9 @@ package runnerweb
+ import (
+ 	"bytes"
+ 	"context"
++	"crypto/sha256"
++	_ "embed"
++	"encoding/hex"
+ 	"encoding/json"
+ 	"errors"
+ 	"fmt"
+@@ -23,6 +26,24 @@ const (
+ 	maxManagedPrompt    = 64 * 1024
+ )
+ 
++// composerVerifyScript is run by the seat in its `js` tool. It enters the task text into an empty ChatGPT
++// composer with setValue, compares the composer with the task text character for character, and clicks
++// Send once only when they are identical. Tested in testdata/composer with recorded accessibility trees
++// and a fake app; the live composer behaviour is not yet verified on this seat.
++//
++//go:embed seat_composer_verify.cjs
++var composerVerifyScript string
++
++const composerEntryRules = "Entering and submitting the task text: use only the script below, in this order. " +
++	"(1) Confirm that the chatgpt.com page is the intended conversation (the new-conversation composer for a new task, or the exact saved conversation or project given above for a follow-up), that the requested model and power are verified, and that nothing has been submitted yet. " +
++	"(2) Run the script once in the `js` tool exactly as given; it defines `enterAndSubmitOnce`. " +
++	"(3) Call `await enterAndSubmitOnce(app, TEXT, SHA256, BYTES, \"paste\")` once, where `app` is the Computer Use app object for the browser you are driving, and print the object it returns. " +
++	"The script refuses text whose SHA-256 or byte length differs from the values given. It requires an empty composer and never clears or overwrites an existing draft. It clicks the composer, checks that the composer has focus, enters the text with exactly one native `app.paste(text, {format: \"text\"})` call, re-reads the full accessibility tree, and requires the composer to hold exactly the task text, every character including blank lines, indentation and code fences. If the full composer text cannot be read, it stops. Only then does it click the one Send button, once. " +
++	"Do not enter the task text with `typeText`, `setValue`, key presses or any other route; do not press Return or Enter to send it; do not click Send yourself; do not call the script a second time. " +
++	"Result handling: `submitted:false` means nothing was submitted (`cleanup` says whether the script removed its own text, which it does only while the same composer still holds exactly that text): print the single exact no-send line followed by the returned object and stop; do not retry and do not enter the text another way. " +
++	"`submitted:true` with `confirmed:true` means the message was sent: wait for the reply. Any other result, including `submitted:'uncertain'` or `confirmed:false`, means the task may have been submitted: print SEND_UNCERTAIN with the returned object, keep the conversation and the page as they are and stop. " +
++	"If the script throws before returning, it made no Send click: print the no-send line with the error text, say what the composer holds, and stop.\n"
++
+ type m2SeatView struct {
+ 	SessionName    string `json:"canonicalSessionName"`
+ 	Runtime        string `json:"runtime"`
+@@ -397,7 +418,16 @@ func buildManagedSeatPrompt(summary, body, model, power, project, qitemID string
+ 	}
+ 	prompt.WriteString(fmt.Sprintf("Use ChatGPT model %s at power %s. Submit only the assigned task text below. Wait until ChatGPT completes. Then return ChatGPT's complete reply verbatim between the exact marker lines %s and %s. After the ending marker, print one line with %s followed by the current chatgpt.com conversation URL. Do not put other text inside the reply markers.\n", model, power, begin, end, urlMarker))
+ 	prompt.WriteString(fmt.Sprintf("If you stop before any ChatGPT submission gesture (no send click or Enter) and can verify that you did not submit, print the single exact line %s, followed by a concise explanation of the failed browser action. This is a reported no-send, not authorization to retry. If you clicked Send/pressed Enter, or are unsure whether you submitted, NEVER print that no-send marker; instead state SEND_UNCERTAIN and preserve the conversation if known. If browser access host is unavailable during preflight, stop without a send, without touching any other tab.\n", noSendMarker))
+-	prompt.WriteString("Decode this JSON string and submit its value as the assigned task text:\n")
++	var decoded string
++	if err := json.Unmarshal(encodedBody, &decoded); err != nil {
++		return "", "", fmt.Errorf("decode Web task text: %w", err)
++	}
++	sum := sha256.Sum256([]byte(decoded))
++	prompt.WriteString(composerEntryRules)
++	prompt.WriteString("```js\n")
++	prompt.WriteString(strings.TrimRight(composerVerifyScript, "\n"))
++	prompt.WriteString("\n```\n")
++	prompt.WriteString(fmt.Sprintf("Call it as `await enterAndSubmitOnce(app, TEXT, \"%s\", %d, \"paste\")`. The second value is the SHA-256 and the third the UTF-8 byte length of the assigned task text; the last is the entry method. TEXT is the following JSON string literal, which is also a valid JavaScript string literal: paste it unchanged, character for character, because the script refuses any text whose hash differs:\n", hex.EncodeToString(sum[:]), len(decoded)))
+ 	prompt.Write(encodedBody)
+ 	if prompt.Len() > maxManagedPrompt {
+ 		return "", "", fmt.Errorf("managed M2 seat prompt is %d bytes; limit is %d", prompt.Len(), maxManagedPrompt)
+diff --git a/go/internal/runnerweb/seat_composer_test.go b/go/internal/runnerweb/seat_composer_test.go
+new file mode 100644
+index 0000000..79ff69b
+--- /dev/null
++++ b/go/internal/runnerweb/seat_composer_test.go
+@@ -0,0 +1,95 @@
++package runnerweb
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"os/exec"
++	"strings"
++	"testing"
++)
++
++func TestManagedSeatPromptEntersTheTaskTextOnlyThroughTheVerifiedScript(t *testing.T) {
++	body := "line one\n\n\tindented <b>&</b> line two\nünïcode, Value: x"
++	prompt, _, err := buildManagedSeatPrompt("Pro task", body, "GPT-6", "Pro", "", "qitem-test", 1, 1, "", "")
++	if err != nil {
++		t.Fatal(err)
++	}
++	// The submitted text is whatever the prompt's own JSON literal decodes to (the builder adds the title).
++	lastLine := prompt[strings.LastIndex(prompt, "\n")+1:]
++	var submitted string
++	if err := json.Unmarshal([]byte(lastLine), &submitted); err != nil {
++		t.Fatalf("last line of the prompt is not the JSON string literal: %v", err)
++	}
++	if !strings.Contains(submitted, body) {
++		t.Fatalf("submitted text does not contain the task body: %q", submitted)
++	}
++	sum := sha256.Sum256([]byte(submitted))
++	call := fmt.Sprintf("`await enterAndSubmitOnce(app, TEXT, \"%s\", %d, \"paste\")`", hex.EncodeToString(sum[:]), len(submitted))
++	encoded, _ := json.Marshal(submitted)
++	for _, want := range []string{
++		composerEntryRules,
++		composerVerifyScript[:200],
++		call,
++		"do not press Return or Enter to send it",
++		"do not click Send yourself",
++		"never clears or overwrites an existing draft",
++		"exactly one native `app.paste(text, {format: \"text\"})` call",
++		"every character including blank lines, indentation and code fences",
++		"If the full composer text cannot be read, it stops",
++		"or project given above for a follow-up",
++		"do not call the script a second time",
++		"refuses text whose SHA-256 or byte length differs",
++		"character for character",
++		"print SEND_UNCERTAIN",
++		"`submitted:false` means nothing was submitted",
++		"it made no Send click",
++	} {
++		if !strings.Contains(prompt, want) {
++			t.Fatalf("managed seat prompt is missing %q", want)
++		}
++	}
++	if strings.Contains(prompt, "Decode this JSON string and submit") {
++		t.Fatal("the seat must not be told to submit the decoded text by itself")
++	}
++	if !strings.HasSuffix(prompt, string(encoded)) {
++		t.Fatal("the task text literal must be the last thing in the prompt")
++	}
++	rules := strings.Index(prompt, "Entering and submitting the task text:")
++	script := strings.Index(prompt, "```js\n")
++	callAt := strings.Index(prompt, call)
++	literal := strings.LastIndex(prompt, string(encoded))
++	if !(rules >= 0 && rules < script && script < callAt && callAt < literal) {
++		t.Fatalf("order must be rules, script, call, text: %d %d %d %d", rules, script, callAt, literal)
++	}
++}
++
++func TestComposerScriptCanBeEmbeddedInThePrompt(t *testing.T) {
++	if strings.Contains(composerVerifyScript, "```") {
++		t.Fatal("the script must not contain a code fence")
++	}
++	if len(composerVerifyScript) > 16*1024 {
++		t.Fatalf("script is %d bytes; keep it small enough to copy into a tool call", len(composerVerifyScript))
++	}
++	if n := strings.Count(composerVerifyScript, ".paste("); n != 1 {
++		t.Fatalf("script must call app.paste exactly once, found %d", n)
++	}
++	for _, banned := range []string{"require(", "import ", ".typeText(", ".pressKey("} {
++		if strings.Contains(strings.ReplaceAll(composerVerifyScript, "if (typeof module", ""), banned) {
++			t.Fatalf("script must not contain %q", banned)
++		}
++	}
++}
++
++// The recorded-tree and fake-app tests for the script run under Node. They are skipped when Node is absent.
++func TestComposerScriptNodeTests(t *testing.T) {
++	node, err := exec.LookPath("node")
++	if err != nil {
++		t.Skip("node is not installed")
++	}
++	out, err := exec.Command(node, "--test", "testdata/composer/test_composer_verify.cjs").CombinedOutput()
++	if err != nil {
++		t.Fatalf("node tests failed: %v\n%s", err, out)
++	}
++}
+diff --git a/go/internal/runnerweb/seat_composer_verify.cjs b/go/internal/runnerweb/seat_composer_verify.cjs
+new file mode 100644
+index 0000000..a3a4cb3
+--- /dev/null
++++ b/go/internal/runnerweb/seat_composer_verify.cjs
+@@ -0,0 +1,175 @@
++// ChatGPT composer: enter a task text, verify it character for character from the macOS Chrome
++// accessibility tree, then click Send at most once. Plain script (no imports) so the same text can be
++// run in the seat's `js` tool; under Node it also exports its functions for tests.
++// The tree comes from `app.getAXState({disableDiffing: true})`. In it a settable composer reads
++//   "<tabs><index> text entry area (settable) <label>, Value: <value>"
++// where <value> is raw (newlines are real newlines) and the next element line follows it. An empty
++// composer reports its own label as the value, so "empty" means value === label.
++
++function axComposers(ax) {
++  const out = [];
++  const re = /(?:^|\n)\t*(\d+) text entry area \(settable\)(?: |(?=, Value: ))/g;
++  let m;
++  while ((m = re.exec(ax)) !== null) {
++    const start = m.index + m[0].length;
++    const nl = ax.indexOf('\n', start);
++    const k = ax.indexOf(', Value: ', start);
++    if (k < 0 || (nl >= 0 && k > nl)) {
++      out.push({ index: Number(m[1]), label: nl < 0 ? ax.slice(start) : ax.slice(start, nl), valueStart: -1 });
++    } else {
++      out.push({ index: Number(m[1]), label: ax.slice(start, k), valueStart: k + 9 });
++    }
++  }
++  return out;
++}
++
++// True when `rest` has a clean end of the composer value at position n: end of text, the focused-element
++// footer, or the next element line whose index is above the composer's. `blankOk` tolerates blank lines
++// in between; only the empty-composer test uses it (an empty composer prints its label and a blank line).
++function valueEndsAt(rest, n, index, blankOk) {
++  const tail = rest.slice(n);
++  if (tail === '') return true;
++  const gap = blankOk ? '\\n+' : '\\n';
++  if (new RegExp('^' + gap + 'The focused UI element').test(tail)) return true;
++  const e = new RegExp('^' + gap + '\\t*(\\d+) [A-Za-z]').exec(tail);
++  return !!e && Number(e[1]) > index;
++}
++
++function findComposer(ax) {
++  const hits = axComposers(ax).filter((c) => /^(New chat in .+|Ask ChatGPT|Ask anything)$/.test(c.label));
++  return hits.length === 1 ? hits[0].index : null;
++}
++
++function checkComposer(ax, index, body) {
++  const cs = axComposers(ax).filter((c) => c.index === index);
++  if (cs.length !== 1) return { ok: false, state: 'missing', reason: 'composer-element-missing-or-duplicated', found: cs.length };
++  const c = cs[0];
++  if (c.valueStart < 0) return { ok: false, state: 'missing', reason: 'composer-has-no-value-field', label: c.label };
++  const rest = ax.slice(c.valueStart);
++  if (rest.startsWith(c.label) && valueEndsAt(rest, c.label.length, index, true) && body !== c.label) {
++    return { ok: false, state: 'empty', reason: 'composer-empty', label: c.label };
++  }
++  if (rest.startsWith(body) && valueEndsAt(rest, body.length, index)) {
++    return { ok: true, state: 'exact', reason: 'exact', chars: body.length, lines: body.split('\n').length };
++  }
++  // Mismatch: describe it. The value is cut at the first element line that follows it.
++  let candidate = rest;
++  const re = /\n\t*(\d+) [A-Za-z]/g;
++  let m;
++  while ((m = re.exec(rest)) !== null) {
++    if (Number(m[1]) > index) { candidate = rest.slice(0, m.index); break; }
++  }
++  let p = 0;
++  while (p < candidate.length && p < body.length && candidate[p] === body[p]) p++;
++  let reason = 'different';
++  if (candidate.length < body.length && p === candidate.length) reason = 'truncated';
++  else if (candidate.length > body.length && p === body.length) reason = 'extra-text-after-body';
++  return {
++    ok: false, state: 'other', reason,
++    bodyChars: body.length, valueChars: candidate.length, firstDifference: p,
++    bodyLines: body.split('\n').length, valueLines: candidate.split('\n').length,
++  };
++}
++
++// The footer of a full tree names the focused element: "The focused UI element is <index> <role> ...".
++function focusedIndex(ax) {
++  const m = /(?:^|\n)The focused UI element is (\d+) /.exec(ax);
++  return m ? Number(m[1]) : null;
++}
++
++// The composer's current text as the tree shows it (cut at the next element line), or null.
++function composerValueText(ax, index) {
++  const cs = axComposers(ax).filter((c) => c.index === index);
++  if (cs.length !== 1 || cs[0].valueStart < 0) return null;
++  const rest = ax.slice(cs[0].valueStart);
++  const re = /\n(?:\t*(\d+) [A-Za-z]|The focused UI element)/g;
++  let m;
++  while ((m = re.exec(rest)) !== null) {
++    if (m[1] === undefined || Number(m[1]) > index) return rest.slice(0, m.index);
++  }
++  return rest;
++}
++
++function sendButtons(ax) {
++  const out = [];
++  const re = /(?:^|\n)\t*(\d+) button Send(?=$|\n|,)/g;
++  let m;
++  while ((m = re.exec(ax)) !== null) out.push(Number(m[1]));
++  return out;
++}
++
++function userTurns(ax) {
++  return (ax.match(/(?:^|\n)\t*\d+ heading You said:/g) || []).length;
++}
++
++async function sha256Hex(text) {
++  const bytes = new TextEncoder().encode(text);
++  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
++  return { hex: Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(''), bytes: bytes.length };
++}
++
++// Enter `body` into an empty composer and submit it once, only if the composer then holds exactly the body.
++// `body` is the task text as the seat typed it into this call; `expectedSha256` and `expectedBytes` are the
++// values given with the task (computed from the original text), so a mistyped `body` is refused before any
++// page access. `method` is 'paste' (one native app.paste of the text, after clicking the composer and
++// checking focus) or 'setValue' (one accessibility value set). An existing draft is never touched: a
++// non-empty composer stops the run. Every stop before the click returns submitted:false. A failure at or
++// after the click returns submitted:'uncertain': never call this again after that.
++async function enterAndSubmitOnce(app, body, expectedSha256, expectedBytes, method) {
++  if (typeof body !== 'string' || body.length === 0) return { submitted: false, stage: 'decode', reason: 'empty-or-non-string-body' };
++  if (method !== 'paste' && method !== 'setValue') return { submitted: false, stage: 'decode', reason: 'method-must-be-paste-or-setValue' };
++  let h;
++  try { h = await sha256Hex(body); } catch (e) { return { submitted: false, stage: 'decode', reason: 'sha256-unavailable', error: String(e) }; }
++  if (h.hex !== expectedSha256 || h.bytes !== expectedBytes) {
++    return { submitted: false, stage: 'decode', reason: 'body-differs-from-the-task-text', gotSha256: h.hex, gotBytes: h.bytes, expectedSha256, expectedBytes };
++  }
++  const ax0 = await app.getAXState({ disableDiffing: true });
++  const index = findComposer(ax0);
++  if (index === null) return { submitted: false, stage: 'locate', reason: 'not-exactly-one-composer' };
++  const before = checkComposer(ax0, index, body);
++  if (before.state !== 'empty') return { submitted: false, stage: 'before', reason: 'composer-not-empty', detail: before };
++  const turnsBefore = userTurns(ax0);
++  if (method === 'paste') {
++    await app.click(index);
++    const axF = await app.getAXState({ disableDiffing: true });
++    if (findComposer(axF) !== index || focusedIndex(axF) !== index || checkComposer(axF, index, body).state !== 'empty') {
++      return { submitted: false, stage: 'focus', reason: 'composer-not-focused-or-changed', focused: focusedIndex(axF) };
++    }
++    await app.paste(body, { format: 'text' });
++  } else {
++    await app.setValue(index, body);
++  }
++  const ax1 = await app.getAXState({ disableDiffing: true });
++  const after = checkComposer(ax1, index, body);
++  if (!after.ok) {
++    // Clean up only our own text, and only if the same composer still holds exactly what we just read.
++    let cleanup = 'not-needed';
++    if (after.state === 'other') {
++      cleanup = 'skipped-composer-changed';
++      try {
++        const axC = await app.getAXState({ disableDiffing: true });
++        const same = findComposer(axC) === index && composerValueText(axC, index) === composerValueText(ax1, index) &&
++          (method !== 'paste' || focusedIndex(axC) === index);
++        if (same) {
++          await app.setValue(index, '');
++          cleanup = checkComposer(await app.getAXState({ disableDiffing: true }), index, body).state === 'empty' ? 'cleared' : 'clear-failed';
++        }
++      } catch (e) { cleanup = 'clear-failed'; }
++    }
++    return { submitted: false, stage: 'verify', reason: after.reason, detail: after, cleanup };
++  }
++  const sends = sendButtons(ax1);
++  if (sends.length !== 1) return { submitted: false, stage: 'send-button', reason: 'send-buttons-' + sends.length, composerIndex: index };
++  try {
++    await app.click(sends[0]);
++    const ax2 = await app.getAXState({ disableDiffing: true });
++    const turnsAfter = userTurns(ax2);
++    return { submitted: true, composerIndex: index, sendIndex: sends[0], userTurnsBefore: turnsBefore, userTurnsAfter: turnsAfter, confirmed: turnsAfter === turnsBefore + 1 };
++  } catch (e) {
++    return { submitted: 'uncertain', stage: 'click', error: String(e) };
++  }
++}
++
++if (typeof module !== 'undefined' && module.exports) {
++  module.exports = { axComposers, valueEndsAt, findComposer, focusedIndex, composerValueText, checkComposer, sendButtons, userTurns, sha256Hex, enterAndSubmitOnce };
++}
+diff --git a/go/internal/runnerweb/testdata/composer/fixtures/real-20261028T0439Z.json b/go/internal/runnerweb/testdata/composer/fixtures/real-20261028T0439Z.json
+new file mode 100644
+index 0000000..7d07fb9
+--- /dev/null
++++ b/go/internal/runnerweb/testdata/composer/fixtures/real-20261028T0439Z.json
+@@ -0,0 +1,7 @@
++{
++ "source": "seat rollout 2026-10-28T04:38-04:39Z (native setValue on the composer, then click Send); composer subtree only, rest of the page omitted",
++ "body": "# Pro retry: production-shaped N64 multi-position RSP probe\n\nClass: writeup\nDecision: t64-lead will choose and preregister the first production-shaped multi-position INT4 RSP physical probe before a console run.\nModel: GPT-6\nPower: Pro\n\nYou are an independent hardware/software co-design reviewer. Produce a detailed, source-linked experimental design and prediction critique for a physical Nintendo 64 + Expansion Pak + SummerCart64. The target is a useful small language model at >=1 token/s. Keep PHYS, SIM, emulator, and analytic evidence separate. Do not treat cited aggregates as raw samples.\n\nKnown evidence: a physical diagnostic ROM measured one 32x64 INT4 RSP tile, 2,048 MACs per position, M=1/2/4/8 positions sharing one weight load, repeat 1024, two ABBA samples in each of four fixtures. CP0 Count ticks per repeated tile body (launch rsp_run_async through rsp_wait, excluding microcode load, input DMA, output): 1157.57, 1820.57, 3146.59, 5798.64. It fits cost(M)=494.56+663.01*M ticks, marginal 144.8 MMAC/s. Equality against CPU oracle/serial outputs was Y. Evidence is PHYS diagnostic summary with mailbox readback, not analyzer-grade and not preregistered. A separate prior physical 512x512 single-position GEMV anchor is 94,929 ticks, with marginal tile slopes 144\u2013173 MMAC/s. An existing analytic prereg forecasts a 512x512 batch at M=1/2/4/8 as 94,929/171,730/325,332/632,536 ticks (using 160 MMAC/s marginal); its M>1 transfer is unvalidated. Current ROM has 4 KiB DMEM and only one 32x64 tile, so a 512x512 physical test requires tiled loads/scheduling.\n\nGive (1) the smallest buildable production-shaped 512x512 M=1/2/4/8 experiment, including tiling, fixture selection, null-command/control, timing boundary, serial bit-exact oracle, output/checksum and private raw capture; (2) an alternative smaller probe if that build cannot be made robust overnight, and what decision it could change; (3) a preregistered Tick/event-model prediction contract with frozen inputs and point/band/uncertainty, explicit failure modes, and scoring that will not reuse observed data as held-out validation; (4) a resource accounting sketch for DMEM, IMEM, RDRAM and DMA/PI contention; (5) concrete stop rules. Cite primary N64/SC64 documentation or implementation where possible and label any unverified hardware assumption. Do not ask to run the console or touch private files. No code or repo edits. The answer should be directly usable to decide whether t64-lead should build this probe now or pick another.",
++ "ax_empty": "\t\t\t\t\t\t\t\t\t\t\t\t349 container\n\t\t\t\t\t\t\t\t\t\t\t\t\t350 button Add files and more\n\t\t\t\t\t\t\t\t\t\t\t\t\t351 text entry area (settable) New chat in Tensor64, Value: New chat in Tensor64\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t352 text New chat in Tensor64\n\t\t\t\t\t\t\t\t\t\t\t\t\t353 pop up button Select ChatGPT model\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t354 text Pro\n\t\t\t\t\t\t\t\t\t\t\t\t\t355 button Dictate\n\t\t\t\t\t\t\t\t\t\t\t\t\t356 button Start Voice\n\t\t\t\t\t\t\t\t\t\t\t357 tab group Project views\n\t\t\t\t\t\t\t\t\t\t\t\t358 tab (selected) Chats, Value: 1\n\t\t\t\t\t\t\t\t\t\t\t\t359 tab (settable, integer) Sources, Value: 0\n\t\t\t\t\t\t\t\t\t\t\t360 container Chats\n\t\t\t\t\t\t\t\t\t\t\t\t361 content list\n\t\t\t\t\t\t\t\t\t\t\t\t\t362 container\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t363 link Summarize Cache Codec Results, Value: chatgpt.com/g/g-p-699aa35e7b108191b3f04302a6d14b89/c/6ae085ed-f9e8-83e8-a2b9-c34106a0dc12\nThe focused UI element is 351 text entry area (settable) New chat in Tensor64, Value: New chat in Tensor64",
++ "ax_filled": "\t\t\t\t\t\t\t\t\t\t\t348 container\n\t\t\t\t\t\t\t\t\t\t\t\t349 container\n\t\t\t\t\t\t\t\t\t\t\t\t\t350 text entry area (settable) New chat in Tensor64, Value: # Pro retry: production-shaped N64 multi-position RSP probe\n\nClass: writeup\nDecision: t64-lead will choose and preregister the first production-shaped multi-position INT4 RSP physical probe before a console run.\nModel: GPT-6\nPower: Pro\n\nYou are an independent hardware/software co-design reviewer. Produce a detailed, source-linked experimental design and prediction critique for a physical Nintendo 64 + Expansion Pak + SummerCart64. The target is a useful small language model at >=1 token/s. Keep PHYS, SIM, emulator, and analytic evidence separate. Do not treat cited aggregates as raw samples.\n\nKnown evidence: a physical diagnostic ROM measured one 32x64 INT4 RSP tile, 2,048 MACs per position, M=1/2/4/8 positions sharing one weight load, repeat 1024, two ABBA samples in each of four fixtures. CP0 Count ticks per repeated tile body (launch rsp_run_async through rsp_wait, excluding microcode load, input DMA, output): 1157.57, 1820.57, 3146.59, 5798.64. It fits cost(M)=494.56+663.01*M ticks, marginal 144.8 MMAC/s. Equality against CPU oracle/serial outputs was Y. Evidence is PHYS diagnostic summary with mailbox readback, not analyzer-grade and not preregistered. A separate prior physical 512x512 single-position GEMV anchor is 94,929 ticks, with marginal tile slopes 144\u2013173 MMAC/s. An existing analytic prereg forecasts a 512x512 batch at M=1/2/4/8 as 94,929/171,730/325,332/632,536 ticks (using 160 MMAC/s marginal); its M>1 transfer is unvalidated. Current ROM has 4 KiB DMEM and only one 32x64 tile, so a 512x512 physical test requires tiled loads/scheduling.\n\nGive (1) the smallest buildable production-shaped 512x512 M=1/2/4/8 experiment, including tiling, fixture selection, null-command/control, timing boundary, serial bit-exact oracle, output/checksum and private raw capture; (2) an alternative smaller probe if that build cannot be made robust overnight, and what decision it could change; (3) a preregistered Tick/event-model prediction contract with frozen inputs and point/band/uncertainty, explicit failure modes, and scoring that will not reuse observed data as held-out validation; (4) a resource accounting sketch for DMEM, IMEM, RDRAM and DMA/PI contention; (5) concrete stop rules. Cite primary N64/SC64 documentation or implementation where possible and label any unverified hardware assumption. Do not ask to run the console or touch private files. No code or repo edits. The answer should be directly usable to decide whether t64-lead should build this probe now or pick another.\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t351 container\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t352 text # Pro retry: production-shaped N64 multi-position RSP probe Class: writeup Decision: t64-lead will choose and preregister the first production-shaped multi-position INT4 RSP physical probe before a console run. Model: GPT-6 Power: Pro You are an independent hardware/software co-design reviewer. Produce a detailed, source-linked experimental design and prediction critique for a physical Nintendo 64 + Expansion Pak + SummerCart64. The target is a useful small language model at >=1 token/s. Keep PHYS, SIM, emulator, and analytic evidence separate. Do not treat cited aggregates as raw samples. Known evidence: a physical diagnostic ROM measured one 32x64 INT4 RSP tile, 2,048 MACs per position, M=1/2/4/8 positions sharing one weight load, repeat 1024, two ABBA samples in each of four fixtures. CP0 Count ticks per repeated tile body (launch rsp_run_async through rsp_wait, excluding microcode load, input DMA, output): 1157.57, 1820.57, 3146.59, 5798.64. It fits cost(M)=494.56+663.01*M ticks, marginal 144.8 MMAC/s. Equality against CPU oracle/serial outputs was Y. Evidence is PHYS diagnostic summary w Give (1) the smallest buildable production-shaped 512x512 M=1/2/4/8 experiment, including tiling, fixture selection, null-command/control, timing boundary, serial bit-exact oracle, output/checksum and private raw capture; (2) an alternative smaller probe if that build cannot be made robust overnight, and what decision it could change; (3) a preregistered Tick/event-model prediction contract with frozen inputs and point/band/uncertainty, explicit failure modes, and scoring that will not reuse observed data a\n\t\t\t\t\t\t\t\t\t\t\t\t\t353 button Add files and more\n\t\t\t\t\t\t\t\t\t\t\t\t\t354 toggle button Expand, Value: 0\n\t\t\t\t\t\t\t\t\t\t\t\t\t355 pop up button Select ChatGPT model\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t356 text Thinking effort\n\t\t\t\t\t\t\t\t\t\t\t\t\t357 button Dictate\n\t\t\t\t\t\t\t\t\t\t\t\t\t358 button Send\n\t\t\t\t\t\t\t\t\t\t\t359 tab group Project views",
++ "ax_sent": "\t\t\t\t\t\t\t\t\t\t\t349 container\n\t\t\t\t\t\t\t\t\t\t\t\t350 heading You said:, Value: 4\n\t\t\t\t\t\t\t\t\t\t\t\t\t351 text You said:\n\t\t\t\t\t\t\t\t\t\t\t\t352 text # Pro retry: production-shaped N64 multi-position RSP probe\n...\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t364 button Add files and more\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t365 text entry area (settable) Ask ChatGPT, Value: Ask ChatGPT\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t366 text Ask ChatGPT\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t367 pop up button Select ChatGPT model\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t368 text Pro\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t369 button (disabled) Dictate\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t370 button Stop\n\t\t\t371 pop up button Tab search\nThe focused UI element is 365 text entry area (settable) Ask ChatGPT, Value: Ask ChatGPT"
++}
+\ No newline at end of file
+diff --git a/go/internal/runnerweb/testdata/composer/test_composer_verify.cjs b/go/internal/runnerweb/testdata/composer/test_composer_verify.cjs
+new file mode 100644
+index 0000000..bee2355
+--- /dev/null
++++ b/go/internal/runnerweb/testdata/composer/test_composer_verify.cjs
+@@ -0,0 +1,347 @@
++'use strict';
++// Inert tests for composer_verify.cjs: recorded accessibility-tree fixtures and a fake `app`.
++// Nothing here touches ChatGPT, Chrome, the clipboard or any network.
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const v = require('../../seat_composer_verify.cjs');
++
++const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'real-20261028T0439Z.json'), 'utf8'));
++const body = real.body;
++const T = (n) => '\t'.repeat(n);
++
++// A small multiline fixture with blank lines, indentation, trailing spaces, a tab and code fences.
++const FIX = [
++  'Title line', '', 'Paragraph with two trailing spaces  ', '```js', 'function f(x) {', '\treturn x * 2;', '}', '```', '',
++  '    four-space indented line', '\ttab-indented line', '', '', 'last line, no newline',
++].join('\n');
++
++// Renders the composer area in the shape the recorded trees have. `value === ''` renders an empty composer.
++function tree({ idx = 351, label = 'New chat in Tensor64', value = '', turns = 0, sends = 1, focus = idx, noLabel = false } = {}) {
++  const L = [T(3) + '349 container'];
++  for (let n = 0; n < turns; n++) L.push(T(4) + (300 + n) + ' heading You said:, Value: ' + (n + 1));
++  L.push(T(5) + (idx - 1) + ' button Add files and more');
++  const lab = noLabel ? '' : ' ' + label;
++  const shown = value === '' ? (noLabel ? '' : label) + '\n' : value;
++  L.push(T(5) + idx + ' text entry area (settable)' + lab + ', Value: ' + shown);
++  L.push(T(6) + (idx + 1) + ' container');
++  L.push(T(5) + (idx + 2) + ' pop up button Select ChatGPT model');
++  if (value !== '') for (let n = 0; n < sends; n++) L.push(T(5) + (idx + 3 + n) + ' button Send');
++  L.push(T(3) + '500 combo box (settable) Search, Placeholder: Search…');
++  L.push('The focused UI element is ' + focus + (focus === idx ? ' text entry area (settable) ' + label : ' combo box (settable) Search'));
++  return L.join('\n');
++}
++
++// ---- recorded fixtures (seat rollout 2026-10-28T04:38-04:39Z: native setValue on the composer, then Send) ----
++test('recorded empty composer: found, empty (value is the label), no Send button', () => {
++  const idx = v.findComposer(real.ax_empty);
++  assert.equal(idx, 351);
++  const c = v.checkComposer(real.ax_empty, idx, body);
++  assert.equal(c.state, 'empty');
++  assert.equal(c.ok, false);
++  assert.deepEqual(v.sendButtons(real.ax_empty), []);
++  assert.equal(v.focusedIndex(real.ax_empty), 351);
++});
++
++test('recorded filled composer holds the exact 2,517-character, 12-line body that was set', () => {
++  assert.equal(body.length, 2517);
++  assert.equal(body.split('\n').length, 12);
++  const idx = v.findComposer(real.ax_filled);
++  assert.equal(idx, 350);
++  const c = v.checkComposer(real.ax_filled, idx, body);
++  assert.equal(c.ok, true, JSON.stringify(c));
++  assert.deepEqual(v.sendButtons(real.ax_filled), [358]);
++});
++
++test('recorded filled composer is rejected for every one-edit variation of the body', () => {
++  const idx = 350;
++  const variants = {
++    truncatedAtFirstBlankLine: body.split('\n\n')[0],
++    lastCharMissing: body.slice(0, -1),
++    crlf: body.replace(/\n/g, '\r\n'),
++    doubled: body + body,
++    extraTrailingNewline: body + '\n',
++    leadingSpace: ' ' + body,
++    lookalikeLetter: body.replace('RSP', 'RЅP'),
++    nbspInsteadOfSpace: body.replace(' ', ' '),
++    otherText: 'something else entirely',
++  };
++  for (const [name, wrong] of Object.entries(variants)) {
++    assert.equal(v.checkComposer(real.ax_filled, idx, wrong).ok, false, name + ' was accepted');
++  }
++  assert.equal(v.checkComposer(real.ax_filled, idx, body + '\nmore').reason, 'truncated');
++  assert.equal(v.checkComposer(real.ax_filled, idx, body.slice(0, -1)).reason, 'extra-text-after-body');
++});
++
++test('recorded after-send tree: one user turn, composer back to its placeholder, no Send button', () => {
++  assert.equal(v.userTurns(real.ax_sent), 1);
++  assert.equal(v.findComposer(real.ax_sent), 365);
++  assert.equal(v.checkComposer(real.ax_sent, 365, body).state, 'empty');
++  assert.deepEqual(v.sendButtons(real.ax_sent), []);
++});
++
++// ---- interior sensitivity (the first draft of the seat prompt only compared line count and first/last line) ----
++test('the composer is compared character for character, including interior text, blank lines, indentation and fences', () => {
++  assert.equal(v.checkComposer(tree({ value: FIX }), 351, FIX).ok, true);
++  const lines = FIX.split('\n');
++  const swap = lines.slice(); [swap[4], swap[5]] = [swap[5], swap[4]];
++  const variants = {
++    interiorCharChanged: FIX.replace('function f(x)', 'function g(x)'),
++    interiorWordSameLength: FIX.replace('return', 'retorn'),
++    blankLineRemoved: lines.filter((_, i) => i !== 1).join('\n'),
++    extraBlankLine: lines.slice(0, 1).concat(['']).concat(lines.slice(1)).join('\n'),
++    twoLinesSwapped: swap.join('\n'),
++    tabBecomesSpaces: FIX.replace('\treturn', '    return'),
++    fourSpacesBecomeTwo: FIX.replace('    four-space', '  four-space'),
++    trailingSpacesStripped: FIX.replace('trailing spaces  ', 'trailing spaces'),
++    fenceChanged: FIX.replace('```js', '~~~js'),
++    closingFenceRemoved: lines.filter((_, i) => i !== 7).join('\n'),
++    fenceLanguageDropped: FIX.replace('```js', '```'),
++    crlf: FIX.replace(/\n/g, '\r\n'),
++    zeroWidthSpace: FIX.replace('Title', 'Ti​tle'),
++    nbsp: FIX.replace('last line', 'last line'),
++    curlyQuoteLike: FIX.replace('last line, no newline', 'last line, no newline’'),
++  };
++  for (const [name, wrong] of Object.entries(variants)) {
++    assert.equal(wrong === FIX, false, name + ' is not a variant');
++    assert.equal(v.checkComposer(tree({ value: wrong }), 351, FIX).ok, false, name + ' was accepted');
++  }
++});
++
++test('a label-less textarea (a data: page) is read the same way', () => {
++  assert.equal(v.checkComposer(tree({ value: FIX, noLabel: true }), 351, FIX).ok, true);
++  assert.equal(v.checkComposer(tree({ value: '', noLabel: true }), 351, FIX).state, 'empty');
++  assert.equal(v.checkComposer(tree({ value: FIX.replace('f(x)', 'g(x)'), noLabel: true }), 351, FIX).ok, false);
++});
++
++// ---- fake app ----
++class FakeApp {
++  constructor(o = {}) {
++    this.label = o.label || 'New chat in Tensor64';
++    this.mode = o.mode || 'faithful';
++    this.idx = o.idx || 351;
++    this.value = o.draft || '';
++    this.turns = o.turns || 0;
++    this.sendCount = o.sendCount === undefined ? 1 : o.sendCount;
++    this.throwOnClick = !!o.throwOnClick;
++    this.throwAfterClick = !!o.throwAfterClick;
++    this.twoComposers = !!o.twoComposers;
++    this.ignoreComposerClick = !!o.ignoreComposerClick;
++    this.pasteAlsoCopiesToSearch = !!o.pasteAlsoCopiesToSearch;
++    this.editOnRead = o.editOnRead || 0;
++    this.focus = 'search';
++    this.searchBox = '';
++    this.calls = [];
++    this.clicks = [];
++    this.reads = 0;
++    this.clicked = false;
++  }
++  render() {
++    const i = this.idx;
++    const L = [T(3) + '349 container'];
++    for (let n = 0; n < this.turns; n++) L.push(T(4) + (300 + n) + ' heading You said:, Value: ' + (n + 1));
++    L.push(T(5) + (i - 1) + ' button Add files and more');
++    const shown = this.value === '' ? this.label + '\n' : this.value;
++    L.push(T(5) + i + ' text entry area (settable) ' + this.label + ', Value: ' + shown);
++    L.push(T(6) + (i + 1) + ' container');
++    if (this.twoComposers) L.push(T(5) + (i + 40) + ' text entry area (settable) ' + this.label + ', Value: ' + this.label);
++    L.push(T(5) + (i + 2) + ' pop up button Select ChatGPT model');
++    if (this.value !== '') for (let n = 0; n < this.sendCount; n++) L.push(T(5) + (i + 3 + n) + ' button Send');
++    L.push(T(3) + '500 combo box (settable) Search, Placeholder: Search…');
++    L.push('The focused UI element is ' + (this.focus === 'composer' ? i + ' text entry area (settable) ' + this.label : '500 combo box (settable) Search'));
++    return L.join('\n');
++  }
++  fault(val) {
++    const m = this.mode;
++    if (m === 'faithful') return val;
++    if (m === 'truncate-first-paragraph') return val.split('\n\n')[0];
++    if (m === 'drop') return this.value;
++    if (m === 'crlf') return val.replace(/\n/g, '\r\n');
++    if (m === 'double') return val + val;
++    if (m === 'drop-last-char') return val.slice(0, -1);
++    if (m === 'cap-60') return val.slice(0, 60);
++    if (m === 'interior-char') return val.replace('function', 'functoin');
++    if (m === 'interior-blank-line-lost') return val.replace('\n\n', '\n');
++    if (m === 'fence-rewritten') return val.replace(/```/g, '~~~');
++    if (m === 'indent-stripped') return val.replace(/^[ \t]+/gm, '');
++    throw new Error('bad mode');
++  }
++  async getAXState(opts) {
++    this.calls.push('getAXState');
++    assert.deepEqual(opts, { disableDiffing: true });
++    this.reads++;
++    if (this.clicked && this.throwAfterClick) throw new Error('state read failed after click');
++    if (this.editOnRead && this.reads === this.editOnRead) this.value += ' (a person typed this)';
++    return this.render();
++  }
++  async setValue(index, val) {
++    this.calls.push('setValue');
++    assert.equal(index, this.idx);
++    this.value = val === '' ? '' : this.fault(val);
++  }
++  async paste(text, opts) {
++    this.calls.push('paste');
++    assert.deepEqual(opts, { format: 'text' });
++    if (this.focus === 'composer') this.value = this.fault(text);
++    else this.searchBox += text;
++  }
++  async click(index) {
++    this.calls.push('click');
++    this.clicks.push(index);
++    if (index === this.idx) { if (!this.ignoreComposerClick) this.focus = 'composer'; return; }
++    this.clicked = true;
++    if (this.throwOnClick) throw new Error('click failed');
++    this.turns += 1;
++    this.value = '';
++    this.label = 'Ask ChatGPT';
++  }
++  async typeText() { throw new Error('typeText must not be called'); }
++  async pressKey() { throw new Error('pressKey must not be called'); }
++}
++
++let meta;
++test.before(async () => { const h = await v.sha256Hex(body); meta = [h.hex, h.bytes]; });
++const enter = (app, method, text) => v.enterAndSubmitOnce(app, text === undefined ? body : text, ...meta, method);
++let fixMeta;
++test.before(async () => { const h = await v.sha256Hex(FIX); fixMeta = [h.hex, h.bytes]; });
++const enterFix = (app, method) => v.enterAndSubmitOnce(app, FIX, ...fixMeta, method);
++const sendClicks = (app) => app.clicks.filter((c) => c !== app.idx);
++
++for (const method of ['paste', 'setValue']) {
++  test(method + ': faithful entry is verified, then exactly one click on the one Send button, one new user turn', async () => {
++    const app = new FakeApp();
++    const r = await enter(app, method);
++    assert.equal(r.submitted, true);
++    assert.equal(r.confirmed, true);
++    assert.deepEqual(sendClicks(app), [app.idx + 3]);
++    assert.equal(app.calls.filter((c) => c === (method === 'paste' ? 'paste' : 'setValue')).length, 1);
++  });
++
++  test(method + ': follow-up conversation (existing user turns, label "Ask ChatGPT") counts one new turn', async () => {
++    const app = new FakeApp({ label: 'Ask ChatGPT', turns: 2 });
++    const r = await enter(app, method);
++    assert.equal(r.submitted, true);
++    assert.equal(r.userTurnsBefore, 2);
++    assert.equal(r.userTurnsAfter, 3);
++    assert.equal(r.confirmed, true);
++  });
++
++  for (const mode of ['truncate-first-paragraph', 'drop', 'crlf', 'double', 'drop-last-char', 'cap-60', 'interior-char', 'interior-blank-line-lost', 'fence-rewritten', 'indent-stripped']) {
++    test(method + ' fault "' + mode + '": no Send click, stops at verify, own text cleaned up when it was written', async () => {
++      const app = new FakeApp({ mode });
++      const r = await enterFix(app, method);
++      assert.equal(r.submitted, false);
++      assert.equal(r.stage, 'verify');
++      assert.deepEqual(sendClicks(app), []);
++      assert.equal(app.value, '');
++      assert.equal(r.cleanup, mode === 'drop' ? 'not-needed' : 'cleared');
++    });
++  }
++
++  test(method + ': a person edits the composer between the failed check and the cleanup: nothing is cleared', async () => {
++    const app = new FakeApp({ mode: 'interior-char', editOnRead: method === 'paste' ? 4 : 3 });
++    const r = await enterFix(app, method);
++    assert.equal(r.submitted, false);
++    assert.equal(r.cleanup, 'skipped-composer-changed');
++    assert.equal(app.value.endsWith('(a person typed this)'), true);
++    assert.deepEqual(sendClicks(app), []);
++  });
++
++  test(method + ': a user draft already in the composer: nothing written, nothing clicked, draft untouched', async () => {
++    const app = new FakeApp({ draft: 'half a sentence the owner was typing' });
++    const r = await enter(app, method);
++    assert.equal(r.submitted, false);
++    assert.equal(r.stage, 'before');
++    assert.equal(app.calls.includes('setValue') || app.calls.includes('paste'), false);
++    assert.deepEqual(app.clicks, []);
++    assert.equal(app.value, 'half a sentence the owner was typing');
++  });
++
++  test(method + ': two composer-looking elements stop at locate, writing nothing', async () => {
++    const app = new FakeApp({ twoComposers: true });
++    const r = await enter(app, method);
++    assert.equal(r.stage, 'locate');
++    assert.equal(app.calls.includes('setValue') || app.calls.includes('paste'), false);
++  });
++
++  test(method + ': zero or two Send buttons after a verified entry: no click', async () => {
++    for (const n of [0, 2]) {
++      const app = new FakeApp({ sendCount: n });
++      const r = await enter(app, method);
++      assert.equal(r.submitted, false);
++      assert.equal(r.stage, 'send-button');
++      assert.deepEqual(sendClicks(app), []);
++    }
++  });
++
++  test(method + ': a click that throws, or a read that throws after the click, is uncertain with one Send click only', async () => {
++    for (const o of [{ throwOnClick: true }, { throwAfterClick: true }]) {
++      const app = new FakeApp(o);
++      const r = await enter(app, method);
++      assert.equal(r.submitted, 'uncertain');
++      assert.equal(sendClicks(app).length, 1);
++    }
++  });
++}
++
++test('paste: if the click does not focus the composer, nothing is pasted (the text would land in the search box)', async () => {
++  const app = new FakeApp({ ignoreComposerClick: true });
++  const r = await enter(app, 'paste');
++  assert.equal(r.submitted, false);
++  assert.equal(r.stage, 'focus');
++  assert.equal(app.calls.includes('paste'), false);
++  assert.equal(app.searchBox, '');
++  assert.deepEqual(sendClicks(app), []);
++});
++
++test('unknown entry method, empty or non-string body: refused before any read', async () => {
++  for (const [text, method] of [[body, 'typeText'], [body, undefined], ['', 'paste'], [5, 'paste'], [null, 'setValue']]) {
++    const app = new FakeApp();
++    const r = await v.enterAndSubmitOnce(app, text, ...meta, method);
++    assert.equal(r.submitted, false);
++    assert.equal(r.stage, 'decode');
++    assert.equal(app.calls.length, 0);
++  }
++});
++
++test('a body that differs from the task text by one character is refused before any page access', async () => {
++  const variants = [body.slice(0, -1), body + ' ', body.replace('RSP', 'RSP​'), body.replace('INT4', 'INT8')];
++  for (const wrong of variants) {
++    for (const method of ['paste', 'setValue']) {
++      const app = new FakeApp();
++      const r = await enter(app, method, wrong);
++      assert.equal(r.submitted, false);
++      assert.equal(r.reason, 'body-differs-from-the-task-text');
++      assert.equal(app.calls.length, 0);
++    }
++  }
++  const app = new FakeApp();
++  const r = await v.enterAndSubmitOnce(app, body, meta[0], meta[1] + 1, 'paste');
++  assert.equal(r.submitted, false);
++  assert.equal(app.calls.length, 0);
++});
++
++test('a body with ", Value: " and element-looking lines is compared exactly', async () => {
++  const tricky = 'first, Value: second\n\t99 container\n\t9999 text lookalike\nlast line';
++  const th = await v.sha256Hex(tricky);
++  const app = new FakeApp();
++  const r = await v.enterAndSubmitOnce(app, tricky, th.hex, th.bytes, 'setValue');
++  assert.equal(r.submitted, true);
++});
++
++test('a body that contains a line shaped like a Send button fails closed (two Send buttons), never clicks', async () => {
++  const sendLike = 'x\n\t99 button Send\ny';
++  const sh = await v.sha256Hex(sendLike);
++  const app = new FakeApp();
++  const r = await v.enterAndSubmitOnce(app, sendLike, sh.hex, sh.bytes, 'setValue');
++  assert.equal(r.submitted, false);
++  assert.equal(r.stage, 'send-button');
++  assert.deepEqual(sendClicks(app), []);
++});
++
++test('the script text is self-contained: no imports, no require outside the export guard', () => {
++  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'seat_composer_verify.cjs'), 'utf8');
++  assert.equal(/\bimport\s|\brequire\(/.test(src), false);
++  assert.equal(/\.typeText\(|\.pressKey\(/.test(src), false);
++});

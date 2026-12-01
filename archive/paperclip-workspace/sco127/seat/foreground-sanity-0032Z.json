@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "samples": 14,
+    "seconds": 8.3,
+    "transitions": [
+      {
+        "t": 0.05,
+        "front": {
+          "name": "loginwindow",
+          "bundle_id": "com.apple.loginwindow"
+        }
+      }
+    ],
+    "front_bundle_ids_seen": [
+      "com.apple.loginwindow"
+    ],
+    "smallest_human_idle_seconds": 1080
+  },
+  "verdict": {
+    "samples": 14,
+    "dedicated_bundle_id_never_frontmost": true,
+    "front_application_did_not_change": true,
+    "front_changes": 0
+  }
+}

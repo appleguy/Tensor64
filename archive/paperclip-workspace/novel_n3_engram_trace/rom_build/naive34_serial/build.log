@@ -1,0 +1,18 @@
+    [LD] build/n3_naive34_serial.elf
+      text       data        bss      total filename
+    121144      45292      40776     207212 build/n3_naive34_serial.elf
+Adding 'fs/weights.bin' to filesystem image.
+    [Z64] n3_naive34_serial.z64
+[01m[K../../playback_main.c:75:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kweight_ok[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+   75 | static bool [01;35m[Kweight_ok[m[K(void) {
+      |             [01;35m[K^~~~~~~~~[m[K
+In file included from [01m[K../../playback_main.c:47[m[K:
+[01m[K./sc64_read_adapter.h:108:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksc_copy[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  108 | static bool [01;35m[Ksc_copy[m[K(uint8_t *dst, uint32_t slot0, uint32_t nslots, bool slow)
+      |             [01;35m[K^~~~~~~[m[K
+[01m[K./sc64_read_adapter.h:94:12:[m[K [01;35m[Kwarning: [m[K'[01m[Ksc_wait[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+   94 | static int [01;35m[Ksc_wait[m[K(uint32_t *polls)
+      |            [01;35m[K^~~~~~~[m[K
+[01m[K./sc64_read_adapter.h:73:12:[m[K [01;35m[Kwarning: [m[K'[01m[Ksc_issue[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+   73 | static int [01;35m[Ksc_issue[m[K(uint32_t lba, uint32_t slot, issue_t *it)
+      |            [01;35m[K^~~~~~~~[m[K

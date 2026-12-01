@@ -1,0 +1,25 @@
+test_bonus_requires_real_row (test_joint_trace.AcceptanceTests) ... ok
+test_eos_and_no_draft (test_joint_trace.AcceptanceTests) ... ok
+test_reject_each_position_full_accept_bonus_and_budget (test_joint_trace.AcceptanceTests) ... ok
+test_all_widths_fixtures_policies_match_scalar (test_joint_trace.ScheduleTests) ... ok
+test_dropped_causal_resident_dependency_rejected (test_joint_trace.ScheduleTests) ... ok
+test_finite_one_row_equals_serial_when_no_tail (test_joint_trace.ScheduleTests) ... ok
+test_finite_reload_exceeds_union (test_joint_trace.ScheduleTests) ... ok
+test_forged_early_route_rejected (test_joint_trace.ScheduleTests) ... ok
+test_high_accept_low_reuse_has_no_expert_savings (test_joint_trace.ScheduleTests) ... ok
+test_live_capacity_exhaustion_rejected (test_joint_trace.ScheduleTests) ... ok
+test_low_accept_high_reuse_is_not_amortization (test_joint_trace.ScheduleTests) ... ok
+test_ratio_uses_joint_totals_and_exposes_sparse_tails (test_joint_trace.ScheduleTests) ... ok
+test_route_modes_and_no_oracle_prefetch (test_joint_trace.ScheduleTests) ... ok
+test_source_geometry_serial_identity (test_joint_trace.ScheduleTests) ... ok
+test_trace_roundtrip_and_deterministic_order (test_joint_trace.ScheduleTests) ... ok
+test_train_lockbox_unknown_role_fail_closed (test_joint_trace.ScheduleTests) ... ok
+test_transaction_chain_and_bonus_row_binding (test_joint_trace.ScheduleTests) ... ok
+test_wrong_serial_commit_is_a_kill (test_joint_trace.ScheduleTests) ... ok
+test_wrong_serial_state_is_a_kill (test_joint_trace.ScheduleTests) ... ok
+test_zero_denominator_duplicate_and_missing_dependency_rejected (test_joint_trace.ScheduleTests) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 1.001s
+
+OK

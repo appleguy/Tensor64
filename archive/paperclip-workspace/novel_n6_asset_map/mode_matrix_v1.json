@@ -1,0 +1,808 @@
+{
+  "all_modes_safe": false,
+  "candidate_complete": false,
+  "mode_count": 16,
+  "modes": [
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_READ_COLLISION",
+          "message": "active writer and mapping usb_debug_write_window / dd_ipl_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "dd_ipl_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_READ_COLLISION",
+          "message": "active writer and mapping usb_debug_write_window / dd_ipl_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "dd_ipl_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_WRITE_COLLISION",
+          "message": "active writers usb_debug_write_window and save_emulation_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "save_emulation_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_WRITE_COLLISION",
+          "message": "active writers usb_debug_write_window and save_emulation_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "save_emulation_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_WRITE_COLLISION",
+          "message": "active writers usb_debug_write_window and save_emulation_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "save_emulation_window"
+          ]
+        },
+        {
+          "code": "LIVE_WRITE_READ_COLLISION",
+          "message": "active writer and mapping usb_debug_write_window / dd_ipl_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "dd_ipl_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    },
+    {
+      "errors": [
+        {
+          "asset": "runtime_code",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "tokenizer_and_lookup_tables",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "input_embedding",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "transformer_trunk_and_experts",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "output_head",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "engram_tables_and_projections",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "asset": "asset_metadata_and_checksums",
+          "code": "UNRESOLVED_RUNTIME_READ",
+          "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+        },
+        {
+          "code": "LIVE_WRITE_WRITE_COLLISION",
+          "message": "active writers usb_debug_write_window and save_emulation_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "save_emulation_window"
+          ]
+        },
+        {
+          "code": "LIVE_WRITE_READ_COLLISION",
+          "message": "active writer and mapping usb_debug_write_window / dd_ipl_window overlap",
+          "regions": [
+            "usb_debug_write_window",
+            "dd_ipl_window"
+          ]
+        }
+      ],
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "status": "REJECT_OR_INDETERMINATE"
+    }
+  ],
+  "schema": "tensor64.n6_mode_matrix.v1"
+}

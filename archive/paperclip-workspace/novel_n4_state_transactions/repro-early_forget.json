@@ -1,0 +1,40 @@
+{
+  "bad_state_sha256": "e525560993006366d93693314c868ab8c312b437c263664391b45b6166160a38",
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "correct_state_sha256": "f0de4e3c28323d04325faa23342a258803373b7136324d41b46ead058b4bf4eb",
+  "differing_components": [
+    "final",
+    "logits",
+    "routes",
+    "gates",
+    "g0/r0/l1/K",
+    "g0/r0/l1/V",
+    "g1/r0/l0/K",
+    "g1/r0/l0/V",
+    "g1/r0/l1/K",
+    "g1/r0/l1/V",
+    "g2/r0/l0/K",
+    "g2/r0/l0/V",
+    "g2/r0/l1/K",
+    "g2/r0/l1/V",
+    "g3/r0/l0/K",
+    "g3/r0/l0/V",
+    "g3/r0/l1/K",
+    "g3/r0/l1/V",
+    "g4/r0/l0/K",
+    "g4/r0/l0/V",
+    "g4/r0/l1/K",
+    "g4/r0/l1/V",
+    "metadata"
+  ],
+  "fault": "early_forget",
+  "ids": [
+    50
+  ],
+  "next_logits_match": false,
+  "next_max_logit_abs_error": 1.5815021470189095e-07,
+  "outcome": "REJECT_MUTANT",
+  "prefix_formula": "(17*i*i + 29*i + 11) % (vocab_size-1)",
+  "prefix_length": 7,
+  "profile": "arch_a_graph"
+}

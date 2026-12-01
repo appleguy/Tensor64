@@ -1,0 +1,118 @@
+{
+  "device_actions_authorized_by_this_task": false,
+  "fixture_order": [
+    "changing",
+    "period8",
+    "repeat",
+    "sector_edges"
+  ],
+  "fixture_sha256": "32ba257225c0c16c0e34d82de7254a80052fcd12866cfb5f987bd4fabf55b417",
+  "full_trace_sha256": {
+    "naive34": "a6d7545c384b082f891f2da4558198f0973e6d9a83f14c546bbf60027715d6a4",
+    "packed15": "1e2bc382c05d4c52184ae8150fff471f1d104edd359ab86bf713a0577fbea031"
+  },
+  "implemented": [
+    {
+      "actual_sd_provisioned": false,
+      "assumed_consumer_deadline_ms": 8,
+      "bram_used_sectors": 1,
+      "elf": "rom_build/naive34_serial/build/n3_naive34_serial.elf",
+      "elf_sha256": "2360fc11c90932e8f0f861fbb393d8a4400a9ac07fc3952128883af8f1f33734",
+      "fixture_sha256": "0649eed816e6463a97c30ff100dc30178c33dee4ffd134cc0536848d9d545544",
+      "layout": "naive34",
+      "mode": "serial",
+      "rom": "rom_build/naive34_serial/n3_naive34_serial.z64",
+      "rom_bytes": 360448,
+      "rom_sha256": "a94de03e7b7c656ded8d87bc5f489836ba3f3992aa3dbcd198461aa47ba2de13",
+      "row_staging_slots": 1,
+      "source_sha256": "7ff45edc36f97660a75144ab84571933ecb1e79574cb13666610771af79f8708",
+      "tokens": 64,
+      "zero_sector_cache": true
+    },
+    {
+      "actual_sd_provisioned": false,
+      "assumed_consumer_deadline_ms": 40,
+      "bram_used_sectors": 1,
+      "elf": "rom_build/naive34_short_bram/build/n3_naive34_short_bram.elf",
+      "elf_sha256": "8ce6c12cba9aa62b1f600389eb3886d9123d209d1048e239700c45242c4ef987",
+      "fixture_sha256": "8aec6b524b7ed0dd82838ea4a194d761c49ef00f9aeb1fd7289d391984154930",
+      "layout": "naive34",
+      "mode": "short_bram",
+      "rom": "rom_build/naive34_short_bram/n3_naive34_short_bram.z64",
+      "rom_bytes": 360448,
+      "rom_sha256": "7aed42eac55844103cf4a54e4474edca2dd08e2677b9f5345d37d2e6794124b0",
+      "row_staging_slots": 1,
+      "source_sha256": "7ff45edc36f97660a75144ab84571933ecb1e79574cb13666610771af79f8708",
+      "tokens": 64,
+      "zero_sector_cache": true
+    },
+    {
+      "actual_sd_provisioned": false,
+      "assumed_consumer_deadline_ms": 8,
+      "bram_used_sectors": 1,
+      "elf": "rom_build/packed15_serial/build/n3_packed15_serial.elf",
+      "elf_sha256": "9b73a0a4e0f547848944789d575203fab00de5d8dc87297f4e1ae00a64620334",
+      "fixture_sha256": "a4f11385decfbd7e58a4653f370a2fadb01118a5108c0e1716220308fe01766c",
+      "layout": "packed15",
+      "mode": "serial",
+      "rom": "rom_build/packed15_serial/n3_packed15_serial.z64",
+      "rom_bytes": 360448,
+      "rom_sha256": "103584aacb8de89194604e26102f32ea81795c6d0824d7c23f705cfb51a4a1cb",
+      "row_staging_slots": 1,
+      "source_sha256": "7ff45edc36f97660a75144ab84571933ecb1e79574cb13666610771af79f8708",
+      "tokens": 64,
+      "zero_sector_cache": true
+    },
+    {
+      "actual_sd_provisioned": false,
+      "assumed_consumer_deadline_ms": 40,
+      "bram_used_sectors": 1,
+      "elf": "rom_build/packed15_short_bram/build/n3_packed15_short_bram.elf",
+      "elf_sha256": "cee5ea5dcbb1854ae49778996c30bfd63083f52c7f6b7f178ad2ad98172cae01",
+      "fixture_sha256": "fb902c4ce7bd9e3bd05b2cd8270fe5c76acf9f6ee8bf61926748a24566f1b63c",
+      "layout": "packed15",
+      "mode": "short_bram",
+      "rom": "rom_build/packed15_short_bram/n3_packed15_short_bram.z64",
+      "rom_bytes": 360448,
+      "rom_sha256": "cdceea1dd9604e1528f8a2ad85123836777836ac815f93bb1b5766b9093d38f8",
+      "row_staging_slots": 1,
+      "source_sha256": "7ff45edc36f97660a75144ab84571933ecb1e79574cb13666610771af79f8708",
+      "tokens": 64,
+      "zero_sector_cache": true
+    }
+  ],
+  "kill_criteria": [
+    "any wrong row rejects layout",
+    "any consumer miss rejects fully hidden I/O",
+    "exposed service exceeds declared slack rejects policy"
+  ],
+  "label": "HOST packet / ANALYTIC proposed schedule / UNCLEAN",
+  "positions_per_fixture": 16,
+  "proposal": {
+    "bram_sectors_used": 1,
+    "consumer": "after effective step zero; measured deadline missing",
+    "dependencies": [
+      "token_known -> hash -> bounded descriptor admission",
+      "SECTOR_SET complete -> SD_READ(BRAM slot0,1 sector)",
+      "SD_READ issued -> first aligned64KiB weight DMA",
+      "weight DMA complete AND SD complete -> BRAM copy",
+      "BRAM copy complete -> row scatter AND allow remaining long-layer DMA",
+      "all eight rows ready -> Engram consumer",
+      "consumer miss -> reject hidden-I/O policy and use correct serial drain"
+    ],
+    "domain": "ANALYTIC, unpriced, no ROM",
+    "name": "split_first_64K_then_remainder",
+    "new_device_run": false,
+    "no_transfer_rule": "Do not price the long-layer remainder with a free-overlap multiplier",
+    "row_bytes_per_token": 272,
+    "sd_inflight_max": 1,
+    "timed_service": null
+  },
+  "residuals": [
+    "UNCLEAN candidate configuration; no clean-data claim",
+    "synthetic public token IDs and synthetic row values; no trained checkpoint",
+    "candidate consumer time and allocation lifetime are unmeasured",
+    "no new PHYS or EMU execution; no model-quality or full-RDRAM-fit result",
+    "historic service domains do not calibrate candidate LBAs or a new card"
+  ]
+}

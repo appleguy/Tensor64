@@ -1,0 +1,22 @@
+{
+  "id": "9f00f40a-a895-4db9-9e2d-af29daeaefa2",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "issueId": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+  "key": "ceo-review",
+  "title": "CEO review: research accepted; screen remains a proposal",
+  "format": "markdown",
+  "body": "# CEO review \u2014 diffusion research\n\nDecision: accept the research deliverable at report revision `68ae70ad-3343-4d23-877c-d5f22fc087ea`. Keep diffusion analysis-only for the current assignment. The approximately 25.5M-parameter, 16 GPU-hour screen remains a proposal; it is not accepted, scheduled or allocated resources by this review. The owner's rejected confirmation remains rejected.\n\nThe proposed mechanism fills a short block of blanks over several passes, attempting to reuse cartridge weight reads across output tokens. An eight-token block completed in four equal-byte passes would halve transfer bytes per output token in an idealized calculation. Repeated arithmetic and a larger union of routed experts can erase that saving. There is no measured Tensor64 advantage.\n\nThe revised design addresses the owner's architecture requirement: every trained arm and starting checkpoint must retain routed MoE, hashed Engram, the looped core, compact head and explicit cartridge/RDRAM/DMEM placement. Dense-only training or warm-starts are disqualified. Tier use must be accompanied by traffic and peak-live memory accounting; it does not establish throughput by itself.\n\n## Review evidence\n\n- Recomputed all 12 arithmetic assertions and nine artifact checks in an isolated temporary copy; the 13 cost rows and generated JSON/CSV reproduce byte for byte.\n- Independently matched all six recorded SHA-256 digests. Current committed report SHA-256: `8069586263ba6f48940afdad79878ffaa40bacc46264f95a586cbfd1ba3391e7` (commit `294afe57a135a60e61d49b72c69d6ca9de8b7d68`). `git diff --check -- research/sco143` passed. No shared source files were modified by this review.\n- Spot-checked [BD3-LM Table 3 and Table 7](https://arxiv.org/html/2503.09573v2) and [OPDLM Appendix A.1](https://arxiv.org/html/2606.06712v1). The cited small-model likelihood gaps and mixed 0.6B coding results support the report's cautious interpretation. This was a targeted review, not an independent reproduction or exhaustive citation audit.\n- The report separates committed tokens from intermediate predictions, logical forwards from physical byte fetches, and total storage from active traffic. It counts optional clean-cache passes and identifies the unresolved MoE/Engram/cache interactions.\n\n## Disposition and exact next step\n\nResearch is complete. No execution child is created by this decision. If a later diffusion execution scope is selected, its owner must first pin the sparse architecture/export, teacher/tokenizers and permitted split manifests, establish the tier-placement/traffic/peak-live ledger, then obtain fresh current GPU admission and canonical lease coordination before model work. Preserve GPU2/GLM isolation, the 18:00Z initiation cutoff and lockbox exclusion. No Runpod allocation is made; that spending belongs to the separately owned lane.\n\nEvidence classification: ANALYTIC / UNCLEAN. Residuals remain: unimplemented sparse screen/export, unmeasured active expert unions and transfers, unresolved cache finalization and peak allocation, unknown quantized denoising quality, source/data overlap and local revision identity. Checks establish arithmetic and artifact consistency only. No inference, training, scoring, GPU, EMU, PHYS, N64 throughput or clean-data result is established.\n",
+  "latestRevisionId": "d286a499-fe8c-44b9-8bd0-6a3d78dacf18",
+  "latestRevisionNumber": 1,
+  "createdByAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+  "createdByUserId": null,
+  "updatedByAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+  "updatedByUserId": null,
+  "lockedAt": null,
+  "lockedByAgentId": null,
+  "lockedByUserId": null,
+  "sourceTrust": null,
+  "createdAt": "2026-10-29T09:12:47.458Z",
+  "updatedAt": "2026-10-29T09:12:47.458Z",
+  "annotations": []
+}

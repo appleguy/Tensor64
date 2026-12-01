@@ -1,0 +1,13 @@
+{
+  "startedAtUtc": "2026-10-29T09:20:20.095612+00:00",
+  "macSshOwnerPid": 76870,
+  "sessionLog": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/sco139-native-ssh-session-v2-20261029T0920.log",
+  "route": "detached Mac foreground SSH owner",
+  "admissionSha256": "4eef32169dbb864e84b9025e5d69f277beff1a0b494717c4a2e1ccae7dae8bfc",
+  "remoteSupervisor": "E:\\Tensor64\\sco139\\ceo_teacher_supervisor_v2.py",
+  "status": "RUNNING_VERIFIED_PARITY_COMPLETE_SCORING",
+  "attempt": 2,
+  "remoteSupervisorPid": 9120,
+  "remoteChildLauncherPid": 924,
+  "launchReceiptSha256": "0eab5d1ff37bec11c9754fcb0bce7c4008a4ad38d28607b5323cea81be488ef0"
+}

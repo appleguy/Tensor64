@@ -1,0 +1,30 @@
+{
+  "label": "HOST stdlib arithmetic/artifact checks / UNCLEAN",
+  "checks_passed": 22,
+  "checks": [
+    "scenario coverage",
+    "AR control sensitivities",
+    "GQA loop-shared matrix work",
+    "QK/AV explicit omission",
+    "INT4 expert packing independent identity",
+    "retained exporter membership sum",
+    "parameter inclusion",
+    "table split",
+    "row ABI cartridge payload",
+    "sector-safe table bytes",
+    "surrogate parameter estimate",
+    "Q6 raw median input binding",
+    "Q6 diagnostic no timing promotion",
+    "CSV denominator coverage",
+    "all pass and acceptance denominators",
+    "exact fixed reservation",
+    "DMEM reserved maximum",
+    "no invented complete peak",
+    "source bytes unchanged since packaging",
+    "all tables rendered",
+    "required caveats",
+    "full manual loading receipt"
+  ],
+  "model_imports": false,
+  "independent_review": false
+}

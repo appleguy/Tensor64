@@ -1,0 +1,18 @@
+SCO-144 verification: ANALYTIC research / UNCLEAN
+Residuals: local artifact lineage unverified; upstream residual inventory not supplied;
+corpus unaudited; no alignment, model, or hardware results.
+
+Commands:
+/opt/homebrew/bin/python3 sco144/calculate.py
+/opt/homebrew/bin/python3 [inline report/calculation consistency audit]
+
+PASS: byte-width arithmetic and GB/GiB conversions for k=16/32/64.
+PASS: 125017 teacher IDs require >16 bits; UINT24/UINT32 designs accommodate them.
+PASS: density ratio, equal-byte token reduction and context-byte arithmetic.
+PASS: optional boundary statistic produces 41.2 GB/100M teacher rows at k64.
+PASS: report has all evidence labels, exactly three numbered experiments,
+      primary links, UNCLEAN residuals, lockbox exclusion and 18:00Z cutoff.
+PASS: no trailing whitespace in report.
+
+No model/cache implementation tests, corpus audits, scoring or hardware checks ran.
+No tests were failed; those checks are outside this research assignment.

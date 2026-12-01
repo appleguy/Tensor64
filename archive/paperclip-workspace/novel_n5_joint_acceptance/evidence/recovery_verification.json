@@ -1,0 +1,52 @@
+{
+  "evidence": "HOST",
+  "accounting_evidence": "SIM",
+  "data_status": "UNCLEAN",
+  "timestamp_utc": "2026-10-29T10:09:19.222310+00:00",
+  "command": [
+    "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+    "verify_delivery.py"
+  ],
+  "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance",
+  "verified_artifact_files": 305,
+  "manifest_sha256": "64c168475178841544cebae55261abeb0678e5a6332115576bf0cca52859e35b",
+  "canonical_source_pins": 11,
+  "n4_source_pins": 4,
+  "cases": 76,
+  "candidate_prefix_comparisons_in_saved_run": 400,
+  "checked_expert_route_events": 9200,
+  "cases_by_width": {
+    "1": 8,
+    "2": 12,
+    "4": 20,
+    "8": 36
+  },
+  "negative_controls": {
+    "wrong_bank_rejected": true,
+    "wrong_bank_next_logit_max_abs": 1.5113851986825466e-05,
+    "premature_expert_rejected": true
+  },
+  "result": "PASS",
+  "model_execution_repeated": false,
+  "target_acceptance_measured": false,
+  "schema_check": "JSON parse only; no full JSON Schema validator available",
+  "residuals": [
+    "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+    "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+    "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+    "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+    "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+    "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+    "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+    "Source student receipt: rights and independent acceptance not established by its checker.",
+    "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+    "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+    "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains.",
+    "Real canonical operators with deterministic synthetic weights; reduced trunk and table sizes.",
+    "N4 no-bonus full-snapshot policy, rejected for strict-tier deployment by N4.",
+    "Source-geometry payload sizes are counterfactual; host weights remain resident FP32.",
+    "Full snapshot memory is measured logical HOST payload; schedule staging is SIM.",
+    "Drafter forward traffic, prefill and internal/SP traffic omitted; no speed claim."
+  ],
+  "does_not_show": "No new model run, target acceptance, physical traffic, timing or N64 fit."
+}

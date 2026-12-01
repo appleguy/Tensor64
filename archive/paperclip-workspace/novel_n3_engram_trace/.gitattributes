@@ -1,0 +1,4 @@
+# Preserve byte-pinned source snapshots and compiler output exactly.
+inputs/** -whitespace
+rom_build/**/sc64_read_adapter.h -whitespace
+rom_build/**/build/*.map -whitespace

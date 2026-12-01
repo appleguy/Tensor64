@@ -1,0 +1,22 @@
+test_all_256_naive_residues (test_replay.ReplayTests.test_all_256_naive_residues) ... ok
+test_any_miss_rejects_hidden_io (test_replay.ReplayTests.test_any_miss_rejects_hidden_io) ... ok
+test_cache_lru_is_finite (test_replay.ReplayTests.test_cache_lru_is_finite) ... ok
+test_canonical_scalar_functions (test_replay.ReplayTests.test_canonical_scalar_functions) ... ok
+test_cold_and_warm_are_bounded (test_replay.ReplayTests.test_cold_and_warm_are_bounded) ... ok
+test_consumer_late_serial_retained (test_replay.ReplayTests.test_consumer_late_serial_retained) ... ok
+test_contiguous_coalescing_bound (test_replay.ReplayTests.test_contiguous_coalescing_bound) ... ok
+test_finite_row_slot_backpressure (test_replay.ReplayTests.test_finite_row_slot_backpressure) ... ok
+test_naive_edge_two_plus_32_and_exact_boundary (test_replay.ReplayTests.test_naive_edge_two_plus_32_and_exact_boundary) ... ok
+test_no_issue_before_token_known_and_no_slot_reuse (test_replay.ReplayTests.test_no_issue_before_token_known_and_no_slot_reuse) ... ok
+test_no_reuse_after_cache_eviction (test_replay.ReplayTests.test_no_reuse_after_cache_eviction) ... ok
+test_packed15_padding_and_table_tail (test_replay.ReplayTests.test_packed15_padding_and_table_tail) ... ok
+test_packet_rejects_data_and_identity_corruption (test_replay.ReplayTests.test_packet_rejects_data_and_identity_corruption) ... ok
+test_prime_rounding (test_replay.ReplayTests.test_prime_rounding) ... ok
+test_service_exhaustion_does_not_fabricate_samples (test_replay.ReplayTests.test_service_exhaustion_does_not_fabricate_samples) ... ok
+test_wrong_sector_kills_layout (test_replay.ReplayTests.test_wrong_sector_kills_layout) ... ok
+test_all_variants_and_rejection (test_playback.PlaybackTests.test_all_variants_and_rejection) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 1.163s
+
+OK

@@ -1,0 +1,36 @@
+{
+  "schema": "tensor64.n6_crc_read_recipe.v1",
+  "status": "PREPARED_NOT_EXECUTED",
+  "evidence_label": "HOST_RECIPE_ONLY",
+  "touches_cartridge": false,
+  "purpose": "Deterministically select CRC32 read windows after a candidate export section map is pinned.",
+  "requires_before_execution": [
+    "Candidate-pinned export manifest with resolved medium, byte offsets, byte lengths, alignment, byte order, and section SHA-256 values.",
+    "Pass from validate_asset_map.py for the exact runtime mode and selected read ranges.",
+    "Lead's normal fresh device admission and shared SC64 lock process; this file performs no admission or device operation."
+  ],
+  "crc": {
+    "name": "CRC-32/ISO-HDLC",
+    "implementation_reference": "Python zlib.crc32(data) & 0xffffffff",
+    "expected_value_source": "Compute on the exact immutable host export bytes before device readback."
+  },
+  "selection": {
+    "unit_bytes": 512,
+    "per_asset_reads": [
+      "first aligned 512-byte sector containing the asset start (clip length for assets shorter than 512 bytes)",
+      "last aligned 512-byte sector containing the final asset byte (clip length for assets shorter than 512 bytes)",
+      "8 deterministic sectors derived from the pinned manifest digest and asset id"
+    ],
+    "sample_offset_algorithm": "For sample i in 0..7, h=SHA256(UTF8('N6CRC1\\0'+manifest_sha256+'\\0'+asset_id+'\\0'+decimal(i))); page_index=uint64_be(h[0:8]) mod ceil(asset_length/512); relative_offset=page_index*512; read_length=min(512, asset_length-relative_offset).",
+    "duplicate_samples": "Deduplicate identical (asset_id, relative_offset, read_length) tuples; retain first selection label.",
+    "ordering": "Sort remaining reads by (medium, absolute_offset, asset_id) for deterministic replay.",
+    "guard_windows": "Include adjacent 512-byte sectors only when they remain inside the same resolved asset and pass the interval validator."
+  },
+  "verification": {
+    "host_receipt_fields": ["manifest_sha256", "asset_id", "absolute_offset", "read_length", "expected_crc32", "source_sha256"],
+    "device_receipt_fields": ["asset_id", "absolute_offset", "read_length", "observed_crc32", "read_status"],
+    "acceptance": "Every read status is complete and observed_crc32 equals expected_crc32; any mismatch rejects the image and preserves the raw receipt.",
+    "timing_claim": "None; CRC correctness replay does not establish SD service, PI throughput, or model quality."
+  },
+  "current_blocker": "No candidate-pinned export manifest or section offsets exist, so no concrete read list, expected CRCs, or device replay can be emitted yet."
+}

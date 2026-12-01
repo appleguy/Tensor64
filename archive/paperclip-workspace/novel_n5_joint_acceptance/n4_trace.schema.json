@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "N5 N4-bound public synthetic HOST trace",
+  "type": "object",
+  "required": [
+    "evidence",
+    "accounting_evidence",
+    "data_status",
+    "target_acceptance_measured",
+    "residuals",
+    "n4_decoder_sha256",
+    "model_config",
+    "source_pins",
+    "cases"
+  ],
+  "properties": {
+    "evidence": {
+      "const": "HOST"
+    },
+    "accounting_evidence": {
+      "const": "SIM"
+    },
+    "data_status": {
+      "const": "UNCLEAN"
+    },
+    "target_acceptance_measured": {
+      "const": false
+    },
+    "residuals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "n4_decoder_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "model_config": {
+      "type": "object"
+    },
+    "source_pins": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "width",
+          "policy",
+          "proposals",
+          "accepted_prefix",
+          "correction_tokens",
+          "bonus_tokens",
+          "committed_outputs",
+          "routes",
+          "engram_ids",
+          "candidate_and_repair",
+          "serial_total_bytes",
+          "finite_state_exact",
+          "meter"
+        ],
+        "properties": {
+          "width": {
+            "enum": [
+              1,
+              2,
+              4,
+              8
+            ]
+          },
+          "bonus_tokens": {
+            "const": 0
+          },
+          "finite_state_exact": {
+            "const": true
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "candidate_and_repair": {
+            "type": "object",
+            "required": [
+              "traffic",
+              "total_bytes",
+              "expert_loads",
+              "expert_reloads",
+              "expert_union",
+              "input_rows",
+              "engram_requests",
+              "peak_staging_bytes",
+              "peak_host_expert_staging_bytes",
+              "events"
+            ]
+          },
+          "meter": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

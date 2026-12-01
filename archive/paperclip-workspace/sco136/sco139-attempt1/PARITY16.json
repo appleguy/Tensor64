@@ -1,0 +1,143 @@
+{
+  "evidence": "HOST",
+  "label": "UNCLEAN",
+  "residuals": [
+    "178 legacy train and 4 validation hits unresolved",
+    "297 train and 2 selection lexical candidates excluded but not independently dispositioned",
+    "No semantic/near-duplicate, source-family or SFT all-turn scan",
+    "No clean-data claim; lockbox never scored"
+  ],
+  "documents": [
+    {
+      "train_item_index": 0,
+      "rows": 16,
+      "max_abs_logit_diff": 2.86102294921875e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "372fd38cd63f59e1ec25a1857392cc350dd174a99ecb34ba8acdd25bc636a8e3",
+      "truncated": false
+    },
+    {
+      "train_item_index": 1,
+      "rows": 16,
+      "max_abs_logit_diff": 9.059906005859375e-06,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "7eef4eeac1a53e089835cba8d5158b6216bad8a639c93df86c8ece4ddb604056",
+      "truncated": false
+    },
+    {
+      "train_item_index": 2,
+      "rows": 16,
+      "max_abs_logit_diff": 2.765655517578125e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "e92fe0c8f0de975c6a56104ebfbfee5eaf52f113dd28f478d356e8768d1fe736",
+      "truncated": true
+    },
+    {
+      "train_item_index": 3,
+      "rows": 16,
+      "max_abs_logit_diff": 7.748603820800781e-06,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "de7202a262a34160b86f3fb5e19497aaf7008e87ebf05768f46bae3054e1a883",
+      "truncated": false
+    },
+    {
+      "train_item_index": 4,
+      "rows": 16,
+      "max_abs_logit_diff": 1.0251998901367188e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "2b51e9a7ad7da17c61ee75c6af89132bfad9574d12a32b21a8eed1a72a2645d3",
+      "truncated": false
+    },
+    {
+      "train_item_index": 5,
+      "rows": 16,
+      "max_abs_logit_diff": 4.00543212890625e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "9d5d496c853c1338a1b08a5d00670ace866ef074d11a6f29c26088a7277bea37",
+      "truncated": true
+    },
+    {
+      "train_item_index": 6,
+      "rows": 16,
+      "max_abs_logit_diff": 2.6702880859375e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "ec6f75f3ba2cfe7f34affca6a39bce0800e6efcd72eeee9c99143e6392c8edd4",
+      "truncated": true
+    },
+    {
+      "train_item_index": 7,
+      "rows": 16,
+      "max_abs_logit_diff": 3.24249267578125e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "3cd40f007d0f826540fbad80bd48cff335ae3908cc3293d85bc39a6737a110d2",
+      "truncated": false
+    },
+    {
+      "train_item_index": 8,
+      "rows": 16,
+      "max_abs_logit_diff": 2.384185791015625e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "60981a3d7127edbaeeee2693e11403123bd58fc7e7a25073e982bbac72977994",
+      "truncated": true
+    },
+    {
+      "train_item_index": 9,
+      "rows": 16,
+      "max_abs_logit_diff": 2.6702880859375e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "32b9d0ed2a760e0c76b0ed4ff6dc557948c958e7e798e8989d6d90a5dfdd0b7c",
+      "truncated": false
+    },
+    {
+      "train_item_index": 10,
+      "rows": 16,
+      "max_abs_logit_diff": 3.4332275390625e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "8e6a78e1381a264b5419542bc1b70590987f7b0f96019077b90196645c9bde01",
+      "truncated": true
+    },
+    {
+      "train_item_index": 11,
+      "rows": 16,
+      "max_abs_logit_diff": 9.059906005859375e-06,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "c403ed0142bf09f78981e3fe0bade5539d5f34fa25497666950997c7549eb62f",
+      "truncated": false
+    },
+    {
+      "train_item_index": 12,
+      "rows": 16,
+      "max_abs_logit_diff": 9.5367431640625e-06,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "e794d4ae38884b2a26df1cd36bafa1d8d46257a19ed141f58cfa64daa25d2c9c",
+      "truncated": false
+    },
+    {
+      "train_item_index": 13,
+      "rows": 16,
+      "max_abs_logit_diff": 8.821487426757812e-06,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "cbda3a2a4e69a8c79f5ec3c79d1de0db7325aaabb6669fb3021a8d44d492d1ca",
+      "truncated": false
+    },
+    {
+      "train_item_index": 14,
+      "rows": 16,
+      "max_abs_logit_diff": 2.86102294921875e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "68e6b9277b427c7a8df415f4166b99b27140c37d34fb256ebb63768a47de9cd0",
+      "truncated": true
+    },
+    {
+      "train_item_index": 15,
+      "rows": 16,
+      "max_abs_logit_diff": 2.288818359375e-05,
+      "top1_agreement": 1.0,
+      "artifact_sha256": "e36ef2de5a6c3f7bf2c33255c416c5fcde2e0f8230c55399301e8e2fe9db5670",
+      "truncated": true
+    }
+  ],
+  "request_sha256": "b051966c4c4d426bdc68a47b9db31a6cec3c9038db51f70e4723de488e8b6051",
+  "method": "BF16 full-sequence native HF forward + FP32 head versus logits_to_keep forward + same FP32 head",
+  "not_shown": "Row-selection parity within one backend, not an independent engine or quantization-quality comparison."
+}

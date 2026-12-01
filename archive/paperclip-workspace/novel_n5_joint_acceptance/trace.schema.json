@@ -1,0 +1,461 @@
+{
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "n5-joint-trace-v1"
+    },
+    "evidence": {
+      "const": "HOST"
+    },
+    "accounting_evidence": {
+      "const": "SIM"
+    },
+    "data_status": {
+      "const": "UNCLEAN"
+    },
+    "role": {
+      "const": "public_synthetic"
+    },
+    "fixture": {
+      "type": "string"
+    },
+    "route_mode": {
+      "enum": [
+        "current",
+        "early_layer",
+        "prev_token",
+        "prev_token_early"
+      ]
+    },
+    "width": {
+      "enum": [
+        1,
+        2,
+        4,
+        8
+      ]
+    },
+    "residuals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "properties": {
+        "layers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "experts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expert_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shared_bytes_per_layer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "head_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_row_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "engram_requests_per_row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "engram_request_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activation_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_metadata_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state_bytes_per_row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resident_base_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "layers",
+        "experts",
+        "expert_bytes",
+        "shared_bytes_per_layer",
+        "head_bytes",
+        "input_row_bytes",
+        "engram_requests_per_row",
+        "engram_request_bytes",
+        "activation_bytes",
+        "row_metadata_bytes",
+        "state_bytes_per_row",
+        "resident_base_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "initial_prompt": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "expected_output_digest": {
+      "type": "string"
+    },
+    "pins": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "evidence",
+    "accounting_evidence",
+    "data_status",
+    "role",
+    "fixture",
+    "route_mode",
+    "width",
+    "residuals",
+    "geometry",
+    "steps",
+    "initial_prompt",
+    "expected_output_digest",
+    "pins"
+  ],
+  "description": "HOST public synthetic trace; byte geometry and memory are assumptions; no target model acceptance.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "input",
+            "resident",
+            "route",
+            "expert",
+            "head"
+          ]
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layer": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "deps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_token": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "engram_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "value_input": {
+          "type": "string"
+        },
+        "prefix_input": {
+          "type": "string"
+        },
+        "route_source": {
+          "enum": [
+            "current",
+            "early_layer",
+            "prev_token",
+            "prev_token_early"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expert_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "route_event": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "row",
+        "layer",
+        "deps"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "input"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value",
+              "input_token",
+              "engram_ids"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "resident"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value_input",
+              "prefix_input"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "route"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "route_source",
+              "source",
+              "expert_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "expert"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "route_event"
+            ]
+          }
+        }
+      ]
+    },
+    "commit": {
+      "type": "object",
+      "properties": {
+        "accepted_prefix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "emitted_tokens": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "emission_kinds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "accepted",
+              "correction",
+              "bonus",
+              "target_only"
+            ]
+          }
+        },
+        "reached": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          }
+        },
+        "accepted_slots": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          }
+        },
+        "committed_outputs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "correction_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bonus_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target_only_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retained_input_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending_token": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "accepted_prefix",
+        "emitted_tokens",
+        "emission_kinds",
+        "reached",
+        "accepted_slots",
+        "committed_outputs",
+        "correction_tokens",
+        "bonus_tokens",
+        "target_only_tokens",
+        "retained_input_rows",
+        "pending_token"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "history_digest": {
+          "type": "string"
+        },
+        "proposals": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "output_limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eos_token": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "serial_graphs": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/event"
+            }
+          }
+        },
+        "serial_emitted_tokens": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "serial_state_signatures": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "serial_after_history_digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "history_digest",
+        "proposals",
+        "inputs",
+        "output_limit",
+        "eos_token",
+        "commit",
+        "events",
+        "serial_graphs",
+        "serial_emitted_tokens",
+        "serial_state_signatures",
+        "serial_after_history_digest"
+      ]
+    }
+  }
+}

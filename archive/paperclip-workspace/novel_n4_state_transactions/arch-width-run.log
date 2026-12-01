@@ -1,0 +1,3 @@
+{"event": "start", "profile": "arch_width"}
+{"event": "pass", "profile": "arch_width", "cases": 77, "candidate_comparisons": 800, "peak": {"snapshot_bytes": 5383648, "delta_bytes": 1284928, "transaction_bytes": 17596520, "logical_tensor_copies": 1000, "logical_bytes_copied": 18871680}}
+{"status": "PASS", "output": "novel_n4_state_transactions/arch-width-results.json", "cases": 77, "sha256": "24f0b226de66d42213f60830a90e77adefd2885081f004d81e446fac22eb7440"}

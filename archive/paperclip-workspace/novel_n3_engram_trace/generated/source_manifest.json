@@ -1,0 +1,102 @@
+{
+  "canonical_git_head": "e35906d7019c9006471b4a20e1eadc91625d4c06",
+  "controller_advice": {
+    "sha256": "99084e4cb61dba3795659f8c6492ba9df86c07f2e6b9aeb36056030d0b9e85a1",
+    "snapshot": "inputs/SCO-155-advice.md",
+    "source": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco155/report.md"
+  },
+  "files": [
+    {
+      "bytes": 1117,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "snapshot": "inputs/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json"
+    },
+    {
+      "bytes": 11584,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/engram_v2.py",
+      "sha256": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced",
+      "snapshot": "inputs/experiments/t64_quality/engram_v2.py"
+    },
+    {
+      "bytes": 16659,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_engram_v2.py",
+      "sha256": "0b379a8dbb8312beb6821929d9e7ccda614405bf8e82ec813faadba3062b1f43",
+      "snapshot": "inputs/experiments/t64_quality/export_engram_v2.py"
+    },
+    {
+      "bytes": 44430,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+      "snapshot": "inputs/experiments/t64_quality/t64cs_hybrid.py"
+    },
+    {
+      "bytes": 1129,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_runtime_override_v1.json",
+      "sha256": "8a43c844d650e01d52db1fae9021c23bbf59eb8661379c1dab88aafa0629b038",
+      "snapshot": "inputs/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_runtime_override_v1.json"
+    },
+    {
+      "bytes": 26516,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/sd_pi_overlap_probe/main.c",
+      "sha256": "2ae494a792bbfeef192f3c02f8b3788810d8ed9294d80c43b04ec444dc048ce0",
+      "snapshot": "inputs/benchmarks/n64/sd_pi_overlap_probe/main.c"
+    },
+    {
+      "bytes": 3042,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/sd_probe_geometry.h",
+      "sha256": "cb1d037ba0fd4c73455ba8865c8d96277c3d28ac0d6e52a6674e76ffc92f20d5",
+      "snapshot": "inputs/benchmarks/n64/sd_probe_geometry.h"
+    },
+    {
+      "bytes": 6911,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/INDEX.md",
+      "sha256": "52d8495c1ba1c41f6fc205d2ced056555b0efcd98600d47ba0b62eb837c538d5",
+      "snapshot": "inputs/n64-reference/INDEX.md"
+    },
+    {
+      "bytes": 4358,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/TENSOR64_RELEVANT_FINDINGS.md",
+      "sha256": "be4220dd25914092fceab5df0e6d8a766818da8971de630d61107e56430dd852",
+      "snapshot": "inputs/n64-reference/TENSOR64_RELEVANT_FINDINGS.md"
+    },
+    {
+      "bytes": 2883,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/UNANSWERED_QUESTIONS.md",
+      "sha256": "695321e2881ecfa3f75153fbb1fbd8c1493d9861b2c05999ba9b2a2db2bc0613",
+      "snapshot": "inputs/n64-reference/UNANSWERED_QUESTIONS.md"
+    },
+    {
+      "bytes": 26549,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "snapshot": "inputs/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md"
+    },
+    {
+      "bytes": 10126,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md",
+      "sha256": "036c359367797464c7b1dc458c6629e89cdfc67708a54aeff12ba25c88576e45",
+      "snapshot": "inputs/docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md"
+    },
+    {
+      "bytes": 5492,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md",
+      "sha256": "b5f6c9e9aca383ba0dd28087bb397262581407e5638280eb45fc3211b4ed431f",
+      "snapshot": "inputs/docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md"
+    },
+    {
+      "bytes": 3557,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-21_cdb3_sd_bram_physical_results_v1.md",
+      "sha256": "4565ce952e8d15bb4a21fb7881ab662967688675bd31a3a87f7e48eb47632da5",
+      "snapshot": "inputs/docs/research_notes/2026-10-21_cdb3_sd_bram_physical_results_v1.md"
+    },
+    {
+      "bytes": 5247,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-19_sd_tail_probe_physical_results_v1.md",
+      "sha256": "0f4f31a9b7c5cfaff390d163a5c0228e0aecf739a8c712bb0d8fa98b9704e1d0",
+      "snapshot": "inputs/docs/research_notes/2026-10-19_sd_tail_probe_physical_results_v1.md"
+    }
+  ],
+  "label": "HOST source byte pins / UNCLEAN",
+  "source_status_for_referenced_paths": ""
+}

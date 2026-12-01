@@ -1,0 +1,96 @@
+{
+  "label": "ANALYTIC / UNCLEAN: arithmetic on supplied assumptions, not Tensor64 results",
+  "residuals": [
+    "local teacher/tokenizer lineage unverified",
+    "no corpus audit",
+    "no model or hardware evaluation"
+  ],
+  "positions": 100000000,
+  "cache": [
+    {
+      "format": "teacher_u32_id_f16_logp_header24",
+      "k": 16,
+      "bytes_per_position": 120,
+      "GB": 12.0,
+      "GiB": 11.175870895385742
+    },
+    {
+      "format": "teacher_u24_id_f16_logp_header24",
+      "k": 16,
+      "bytes_per_position": 104,
+      "GB": 10.4,
+      "GiB": 9.685754776000977
+    },
+    {
+      "format": "projected_u16_id_f16_logp_tail2_flag1",
+      "k": 16,
+      "bytes_per_position": 67,
+      "GB": 6.7,
+      "GiB": 6.239861249923706
+    },
+    {
+      "format": "teacher_u32_id_f16_logp_header24",
+      "k": 32,
+      "bytes_per_position": 216,
+      "GB": 21.6,
+      "GiB": 20.116567611694336
+    },
+    {
+      "format": "teacher_u24_id_f16_logp_header24",
+      "k": 32,
+      "bytes_per_position": 184,
+      "GB": 18.4,
+      "GiB": 17.136335372924805
+    },
+    {
+      "format": "projected_u16_id_f16_logp_tail2_flag1",
+      "k": 32,
+      "bytes_per_position": 131,
+      "GB": 13.1,
+      "GiB": 12.200325727462769
+    },
+    {
+      "format": "teacher_u32_id_f16_logp_header24",
+      "k": 64,
+      "bytes_per_position": 408,
+      "GB": 40.8,
+      "GiB": 37.99796104431152
+    },
+    {
+      "format": "teacher_u24_id_f16_logp_header24",
+      "k": 64,
+      "bytes_per_position": 344,
+      "GB": 34.4,
+      "GiB": 32.03749656677246
+    },
+    {
+      "format": "projected_u16_id_f16_logp_tail2_flag1",
+      "k": 64,
+      "bytes_per_position": 259,
+      "GB": 25.9,
+      "GiB": 24.121254682540894
+    }
+  ],
+  "bytes_per_token_relative_gain": 0.06734366648850898,
+  "tokens_per_equal_byte_reduction": 0.06309464196294445,
+  "bytes_at_256_tokens": {
+    "existing": 957.952,
+    "global_mass": 1022.464
+  },
+  "bytes_at_100M_student_tokens": {
+    "existing": 374200000.0,
+    "global_mass": 399400000.0
+  },
+  "teacher_entries_brief": 125017,
+  "teacher_head_rows_public_example": 128000,
+  "full_f16_teacher_125017_GB": 25003.4,
+  "full_f16_teacher_128000_GB": 25600.0,
+  "hidden_f16_2048_GB": 409.6,
+  "dense_byte_plus_stop_f16_GB_per_100M_rows": 51.4,
+  "sparse_byte_k16_tail_f32_stop_f16_GB_per_100M_rows": 5.4,
+  "ALM_math_padded_position_capacity": 327680000,
+  "student_tokens_per_total_parameter": [
+    1.1111111111111112,
+    2.2222222222222223
+  ]
+}

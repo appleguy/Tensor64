@@ -1,0 +1,743 @@
+{
+  "id": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+  "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+  "parentId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+  "visibility": "open",
+  "privacyRootIssueId": null,
+  "privacyParentIssueId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+  "title": "Research: text-diffusion / block-diffusion students in the Tensor64 concept: properties, N64 cost, KD fit, take-forward decision",
+  "titleNeedsGeneration": false,
+  "description": "**Owner direction (08:30Z):** continue the Diffusion Text model research lane, figure out its properties in the Tensor64 concept, and consider taking it forward (this research lane is now open). You run in a sandbox without repository access; use web research and the context below.\n\nStudent context: Tensor64 must generate >=1 token/s on a stock N64 (93.75 MHz VR4300, RSP vector unit with 4 KiB DMEM, 8 MiB RDRAM, up to 512 MB cartridge storage over PI). Candidate student (draft `experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json`): 16K vocabulary, d~512, 5 shared layer groups looped 2x (recurrent/looped core), MoE feed-forward with routed experts streamed from cartridge, hashed multi-head Engram n-gram tables (`engram_v2`, INT8/INT4 row QAT), rank-128 output head, INT4/Q6 weights; ~90M parameters; 256-token context. Fully resident dense models are excluded. Sparse conditional, Mamba2 and diffusion candidates are compared on measured or calibrated end-to-end throughput, quality, capacity and overlap.\n\nRepo facts you cannot read (summarized): mission `diffusion-text-lm` (slices landscape, cost-model, small-scale-screen, n64-fit). Earlier revive trigger: autoregressive quality near K~1 at M>=2 positions per weight pass, or a strict-RDRAM fit. The N64 constraint that matters: weights stream from cartridge at about 5 MB/s (one rung; not universal), so any method that amortizes one weight pass over M positions (speculative decoding, multi-token prediction, block diffusion) can raise tokens/s if acceptance holds. Measured: RSP INT4 tile cost grows sub-linearly with M (M=1/2/4/8: 1,158 / 1,821 / 3,147 / 5,799 Count ticks on one 32x64 tile, diagnostic only).\n\n## Questions\n1. Landscape as of late 2026: masked/discrete diffusion LMs (LLaDA, Dream, Mercury-class), block diffusion (BD3-LM), SEDD/MDLM, Gemini Diffusion-style, diffusion-to-AR distillation; reported quality vs AR at 100M-1B scale, steps needed, tokens committed per step, KV/caching tricks (block-wise KV, semi-AR).\n2. For M positions per weight pass: expected committed tokens per pass (acceptance) at 16K vocab and 256-token context, versus AR + speculative decoding + multi-token-prediction heads (Medusa / EAGLE / MTP). Which of these actually increases tokens/s on a bandwidth-bound streamed machine?\n3. KD: can a diffusion/block-diffusion student be distilled from an AR teacher (LFM2.5)? Cross-tokenizer issues, mask-schedule, loss, reported small-scale results.\n4. N64 cost model: bytes streamed and MACs per committed token for a block-diffusion student with block size 4-16 and 4-8 denoising steps, versus AR; memory for bidirectional attention within the block.\n5. Recommendation: take forward a bounded small-scale screen, or keep as analysis only? If a screen, specify it (size, tokens, GPU-hours, metric, decision rule).\n\n## Deliverable\nIssue document `report` with citations (arXiv ids), labels (REPORTED / ANALYTIC / HYPOTHESIS), cost table, recommendation and screen design. No Tensor64 result claims.\n\n\n## Common rules\nOwner direction 2026-10-29 (SCO-127): use Codex aggressively; training, teacher scoring and distillation are authorized; the only gate before a GPU job is fresh resource admission (read-only WRX snapshot with timestamp and hash; the CEO provides it on SCO-136/SCO-124). Label every result HOST / EMU / SIM / PHYS / ANALYTIC and state what it does not show. Artifacts carry UNCLEAN + residual list; never train on or score the lockbox role. No console, firmware, voltage, power-cycle or spend. Initiate nothing at or after 2026-10-29 18:00Z. One writer per path; commit only your own paths (`git commit <paths>`); never clean, reset or stash the shared tree. Finish with an issue document `report` (commits, hashes, commands, test output, what it does NOT show, exact next step) and set the issue to in_review.",
+  "status": "done",
+  "statusVersion": 7,
+  "lastStatusDecisionId": "9a6b8ec5-2013-4fa2-8995-f658e39cb401",
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "high",
+  "reviewPolicy": null,
+  "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+  "createdByUserId": null,
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 143,
+  "identifier": "SCO-143",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": "97f13c70-b8b7-4fd4-bac1-c7802c3b81f0",
+  "originIdentityContextId": "71d61602-12d0-4678-be44-4187cc1541d4",
+  "continuationIdentityContextId": "43648e90-ccc6-4bc5-a5ce-9bfd54ad2f08",
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": {
+    "adapterConfig": {
+      "model": "gpt-6.1-sol",
+      "modelReasoningEffort": "high"
+    }
+  },
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [
+      {
+        "id": "75f51e90-f50c-4fbe-b706-8026c2d890c3",
+        "type": "review",
+        "participants": [
+          {
+            "id": "f42e8435-d167-43c8-9d34-ac69d1ea1360",
+            "type": "agent",
+            "userId": null,
+            "agentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6"
+          }
+        ],
+        "approvalsNeeded": 1
+      }
+    ],
+    "commentRequired": true
+  },
+  "executionState": {
+    "status": "completed",
+    "monitor": null,
+    "reviewRequest": null,
+    "currentStageId": null,
+    "lastDecisionId": "d2e8ecc3-86f0-4035-a2ad-1020235ae957",
+    "returnAssignee": {
+      "type": "agent",
+      "userId": null,
+      "agentId": "e370d991-4991-482e-84d0-3cc106ccb8e6"
+    },
+    "currentStageType": null,
+    "completedStageIds": [
+      "75f51e90-f50c-4fbe-b706-8026c2d890c3"
+    ],
+    "currentStageIndex": null,
+    "currentParticipant": null,
+    "lastDecisionOutcome": "approved",
+    "changesRequestedCount": 0
+  },
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": "992e433c-9fff-40f4-b7fe-399bd33f8a03",
+  "workspaceBindingRevision": 0,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": "reuse_existing",
+  "executionWorkspaceSettings": {
+    "mode": "shared_workspace"
+  },
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": null,
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": "2026-10-29T09:11:47.997Z",
+  "completedAt": "2026-10-29T09:12:56.658Z",
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-10-29T08:51:29.305Z",
+  "updatedAt": "2026-10-29T09:12:56.686Z",
+  "externalConversationState": null,
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "ancestors": [
+    {
+      "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+      "identifier": "SCO-127",
+      "title": "Tensor64 overnight roadmap: review all work, drive ChatGPT Pro/Sol/Luna followups",
+      "description": "Ensure you check on all of your other work as Tensor64 lead and drive an ambitious project roadmap tonight, making regular use of ChatGPT Web Pro runner followups, as well as Codex Sol agents and Luna agents, as broadly as you think you can advance. Do not launch any additional Claude agents tonight.",
+      "status": "in_progress",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "project": {
+        "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "Tensor64",
+        "description": "Tiny-model and physical Nintendo 64 co-design. Fresh Paperclip purpose-based ownership; historical artifacts remain source evidence. Training/data and console gates remain intact.",
+        "status": "in_progress",
+        "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "workspaces": [
+          {
+            "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "Tensor64 Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": true,
+            "createdAt": "2026-10-29T00:42:38.802Z",
+            "updatedAt": "2026-10-29T00:42:38.802Z"
+          },
+          {
+            "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "tensor64-training Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.850Z",
+            "updatedAt": "2026-10-29T00:42:38.850Z"
+          },
+          {
+            "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "tensor64-runtime Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.865Z",
+            "updatedAt": "2026-10-29T00:42:38.865Z"
+          },
+          {
+            "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "evidence-review Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.877Z",
+            "updatedAt": "2026-10-29T00:42:38.877Z"
+          }
+        ],
+        "primaryWorkspace": {
+          "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+          "name": "Tensor64 Paperclip workspace",
+          "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+          "repoUrl": null,
+          "repoRef": null,
+          "metadata": null,
+          "isPrimary": true,
+          "createdAt": "2026-10-29T00:42:38.802Z",
+          "updatedAt": "2026-10-29T00:42:38.802Z"
+        }
+      },
+      "goal": {
+        "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "title": "Run a useful coherent tiny language model on physical N64",
+        "description": "Outcome: Generate coherent useful text on physical Nintendo 64 at >=1 token/s (target 1.0\u20131.5), preserving 256-token hot KV and coordinated CPU/RSP/PI/RDRAM scheduling. Systematically maximize RDRAM performance across useful workloads and investigate explanations for unresolved gains.\n\nPriority: critical. Owner: Tensor64 Lead.\n\nNext concrete deliverables: reconcile the failed Q6 physical replay and stock-park restoration path from SCO-56; implement and run broadened RDRAM transfer-size/alignment, row/bank, CPU/cache/PI/SP/VI comparisons under SCO-80; integrate queued public research. Keep console and shared-path execution serialized. RDRAM work does not depend on unrelated Q6 math acceptance; integrated model scheduling does need correct production Q6.\n\nAcceptance: bind exact ROM/input/raw-capture identity; preserve exclusive console lock, verified stock restoration and memory/DMA integrity; keep exploratory and preregistered experiments distinct, save paired raw windows and uncertainty, distinguish HOST/EMU/SIM/PHYS, and make no physical throughput claim from failed or analytical evidence. Final LM acceptance requires coherent text, >=1 token/s and 256-token operation measured together on PHYS. Do not repeat known failed values or bypass an actual engineering stop.\n\nAuthority/provenance: authenticated owner SCO-56 comment eaffa822-05d8-4c7c-b46e-fc4ab2ced20a (2026-10-29T02:22:39.856Z) supersedes Pro stop-search/time-scarcity advice. Console time is plentiful: no arbitrary experiment-count, evidence-closeout-only or routine reapproval gate. Tensor64 SPEC.md, docs/USER_REQUIREMENTS.md and existing hardware-loop evidence remain sources. Existing Lightning scoring/adaptation remains UNCLEAN / owner-accepted residual risk; no held-out/locked training. No firmware/voltage changes, unrelated restart, paid spend or destructive action inferred.",
+        "level": "team",
+        "status": "active"
+      }
+    }
+  ],
+  "blockerAttention": {
+    "state": "none",
+    "reason": null,
+    "unresolvedBlockerCount": 0,
+    "coveredBlockerCount": 0,
+    "stalledBlockerCount": 0,
+    "attentionBlockerCount": 0,
+    "pendingFinalizeBlockerIssueIds": [],
+    "sampleBlockerIdentifier": null,
+    "sampleStalledBlockerIdentifier": null,
+    "blockingTreeLive": false,
+    "directBlockerIssueId": null,
+    "terminalBlockerIssueId": null,
+    "terminalBlocker": null
+  },
+  "reviewAttention": {
+    "state": "none",
+    "paths": [],
+    "reason": null
+  },
+  "successfulRunHandoff": null,
+  "executionBlocker": null,
+  "interruption": {
+    "intentId": null,
+    "responsibility": "system",
+    "state": "resolved",
+    "nextRetryAt": null,
+    "canRetry": false,
+    "userAction": null,
+    "sourceRunIds": [
+      "ab5af60a-03e3-4b95-a3c1-65a82bbefbe9"
+    ],
+    "observedRunId": "ab5af60a-03e3-4b95-a3c1-65a82bbefbe9"
+  },
+  "scheduledRetry": null,
+  "activeRecoveryAction": null,
+  "blockedBy": [],
+  "blocks": [],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "f5ef7c46-7720-4e20-bd05-3ca1f1ae1362",
+          "identifier": "SCO-136",
+          "title": "Codex allowance to 0% by 18:00Z: hourly measurement, lift the throttle, high-gear at 13:00Z, WRX admission snapshots",
+          "status": "in_progress",
+          "priority": "critical",
+          "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "assigneeUserId": null
+        },
+        "mentionCount": 3,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-136"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "aba6f3da-57a1-4caf-be09-8133389349ed",
+            "label": "artifact-review-1249ba1a-f7a4-45f8-8b99-d3d4400de9b0",
+            "matchedText": "SCO-136"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "939552fe-104e-47a3-9352-63564869eb34",
+            "label": "report",
+            "matchedText": "SCO-136"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+          "identifier": "SCO-127",
+          "title": "Tensor64 overnight roadmap: review all work, drive ChatGPT Pro/Sol/Luna followups",
+          "status": "in_progress",
+          "priority": "medium",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-127"
+          }
+        ]
+      }
+    ],
+    "inbound": [
+      {
+        "issue": {
+          "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+          "identifier": "SCO-127",
+          "title": "Tensor64 overnight roadmap: review all work, drive ChatGPT Pro/Sol/Luna followups",
+          "status": "in_progress",
+          "priority": "medium",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "7fbb940d-3847-46a9-926f-c10ef514a766",
+            "label": "execution-log",
+            "matchedText": "SCO-143"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "c485e4fd-7a56-46fc-bdd4-97ae89535b22",
+            "label": "comment",
+            "matchedText": "SCO-143"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "6b9be596-3550-4715-8cdd-7c081a05e841",
+          "identifier": "SCO-147",
+          "title": "Repository organization and cleanup: inventory and proposal (read-only; no moves or deletions)",
+          "status": "in_review",
+          "priority": "medium",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "8e6033e6-2536-4e20-910a-5dfdca5b8044",
+            "label": "artifact-review-dd453d95-3965-497c-962a-49aa6dac6e4b",
+            "matchedText": "SCO-143"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "183468bc-4660-4d72-8e5d-7873960a1cee",
+            "label": "report",
+            "matchedText": "SCO-143"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "bfec0cee-2855-4a4d-a68d-022b064ad12d",
+          "identifier": "SCO-157",
+          "title": "Whole-project critical-path audit to the 1 token/s on stock N64 goal: gaps, risks, new experiments (Sol xhigh)",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-143"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "364d1cc3-5758-4350-9637-4eec0741c7fe",
+            "label": "report",
+            "matchedText": "SCO-143"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "1ee9e6d6-38a8-4f60-914b-c287fe76f877",
+          "identifier": "SCO-194",
+          "title": "Text diffusion: cartridge/RDRAM/DMEM accounting audit and break-even tokens per pass for the Arch A student (CPU-only)",
+          "status": "in_progress",
+          "priority": "high",
+          "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-143"
+          }
+        ]
+      }
+    ]
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-136",
+    "SCO-127"
+  ],
+  "planDocument": null,
+  "documentSummaries": [
+    {
+      "id": "aba6f3da-57a1-4caf-be09-8133389349ed",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+      "key": "artifact-review-1249ba1a-f7a4-45f8-8b99-d3d4400de9b0",
+      "title": "SCO-143 revised sparse-only diffusion research report",
+      "format": "markdown",
+      "latestRevisionId": "5a5e1819-2d08-4d50-ad76-74f738ebaef2",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "createdByUserId": null,
+      "updatedByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T09:10:44.218Z",
+      "updatedAt": "2026-10-29T09:10:44.218Z"
+    },
+    {
+      "id": "9f00f40a-a895-4db9-9e2d-af29daeaefa2",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+      "key": "ceo-review",
+      "title": "CEO review: research accepted; screen remains a proposal",
+      "format": "markdown",
+      "latestRevisionId": "d286a499-fe8c-44b9-8bd0-6a3d78dacf18",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "createdByUserId": null,
+      "updatedByAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T09:12:47.458Z",
+      "updatedAt": "2026-10-29T09:12:47.458Z"
+    },
+    {
+      "id": "939552fe-104e-47a3-9352-63564869eb34",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+      "key": "report",
+      "title": "SCO-143: Diffusion students \u2014 evidence, N64 costs and bounded screen",
+      "format": "markdown",
+      "latestRevisionId": "68ae70ad-3343-4d23-877c-d5f22fc087ea",
+      "latestRevisionNumber": 2,
+      "createdByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "createdByUserId": null,
+      "updatedByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T09:05:03.042Z",
+      "updatedAt": "2026-10-29T09:10:59.174Z"
+    }
+  ],
+  "legacyPlanDocument": null,
+  "project": {
+    "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "urlKey": "tensor64",
+    "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+    "goalIds": [
+      "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "3d204f9e-540a-4525-8837-5fb8d82285a4"
+    ],
+    "goals": [
+      {
+        "id": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+        "title": "Advance authorized Lightning teacher and student adaptation evidence"
+      },
+      {
+        "id": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+        "title": "Make Tensor64 evidence reproducible without overclaiming results"
+      },
+      {
+        "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "title": "Run a useful coherent tiny language model on physical N64"
+      }
+    ],
+    "name": "Tensor64",
+    "description": "Tiny-model and physical Nintendo 64 co-design. Fresh Paperclip purpose-based ownership; historical artifacts remain source evidence. Training/data and console gates remain intact.",
+    "visibility": "open",
+    "personalOwnerUserId": null,
+    "status": "in_progress",
+    "leadAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "targetDate": null,
+    "color": null,
+    "icon": "cpu",
+    "env": null,
+    "pauseReason": null,
+    "pausedAt": null,
+    "executionWorkspacePolicy": {
+      "enabled": true,
+      "sharedWorkspaceConcurrency": "serialize",
+      "defaultMode": "shared_workspace",
+      "allowIssueOverride": false,
+      "workspaceStrategy": {
+        "type": "project_primary"
+      }
+    },
+    "codebase": {
+      "workspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "repoName": null,
+      "localFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "managedFolder": "/Volumes/NVM/Paperclip/instances/main/projects/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/3fc929dc-4663-41c9-b3b4-a5022901d135/_default",
+      "effectiveLocalFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "origin": "local_folder"
+    },
+    "workspaces": [
+      {
+        "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "Tensor64 Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": true,
+        "createdAt": "2026-10-29T00:42:38.802Z",
+        "updatedAt": "2026-10-29T00:42:38.802Z"
+      },
+      {
+        "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-training Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.850Z",
+        "updatedAt": "2026-10-29T00:42:38.850Z"
+      },
+      {
+        "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-runtime Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.865Z",
+        "updatedAt": "2026-10-29T00:42:38.865Z"
+      },
+      {
+        "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "evidence-review Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.877Z",
+        "updatedAt": "2026-10-29T00:42:38.877Z"
+      }
+    ],
+    "primaryWorkspace": {
+      "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "Tensor64 Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "runtimeConfig": null,
+      "isPrimary": true,
+      "createdAt": "2026-10-29T00:42:38.802Z",
+      "updatedAt": "2026-10-29T00:42:38.802Z"
+    },
+    "managedByPlugin": null,
+    "archivedAt": null,
+    "createdAt": "2026-10-29T00:42:38.802Z",
+    "updatedAt": "2026-10-29T01:01:28.915Z"
+  },
+  "goal": {
+    "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "title": "Run a useful coherent tiny language model on physical N64",
+    "description": "Outcome: Generate coherent useful text on physical Nintendo 64 at >=1 token/s (target 1.0\u20131.5), preserving 256-token hot KV and coordinated CPU/RSP/PI/RDRAM scheduling. Systematically maximize RDRAM performance across useful workloads and investigate explanations for unresolved gains.\n\nPriority: critical. Owner: Tensor64 Lead.\n\nNext concrete deliverables: reconcile the failed Q6 physical replay and stock-park restoration path from SCO-56; implement and run broadened RDRAM transfer-size/alignment, row/bank, CPU/cache/PI/SP/VI comparisons under SCO-80; integrate queued public research. Keep console and shared-path execution serialized. RDRAM work does not depend on unrelated Q6 math acceptance; integrated model scheduling does need correct production Q6.\n\nAcceptance: bind exact ROM/input/raw-capture identity; preserve exclusive console lock, verified stock restoration and memory/DMA integrity; keep exploratory and preregistered experiments distinct, save paired raw windows and uncertainty, distinguish HOST/EMU/SIM/PHYS, and make no physical throughput claim from failed or analytical evidence. Final LM acceptance requires coherent text, >=1 token/s and 256-token operation measured together on PHYS. Do not repeat known failed values or bypass an actual engineering stop.\n\nAuthority/provenance: authenticated owner SCO-56 comment eaffa822-05d8-4c7c-b46e-fc4ab2ced20a (2026-10-29T02:22:39.856Z) supersedes Pro stop-search/time-scarcity advice. Console time is plentiful: no arbitrary experiment-count, evidence-closeout-only or routine reapproval gate. Tensor64 SPEC.md, docs/USER_REQUIREMENTS.md and existing hardware-loop evidence remain sources. Existing Lightning scoring/adaptation remains UNCLEAN / owner-accepted residual risk; no held-out/locked training. No firmware/voltage changes, unrelated restart, paid spend or destructive action inferred.",
+    "level": "team",
+    "status": "active",
+    "parentId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+    "ownerAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "createdAt": "2026-10-29T01:01:28.803Z",
+    "updatedAt": "2026-10-29T02:34:31.805Z"
+  },
+  "mentionedProjects": [],
+  "currentExecutionWorkspace": {
+    "id": "992e433c-9fff-40f4-b7fe-399bd33f8a03",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+    "sourceIssueId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+    "mode": "shared_workspace",
+    "strategyType": "project_primary",
+    "name": "SCO-127",
+    "status": "active",
+    "deliveryState": "unknown",
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "repoUrl": null,
+    "baseRef": null,
+    "branchName": null,
+    "providerType": "local_fs",
+    "providerRef": null,
+    "derivedFromExecutionWorkspaceId": null,
+    "lastUsedAt": "2026-10-29T09:45:01.008Z",
+    "openedAt": "2026-10-29T08:05:38.050Z",
+    "closedAt": null,
+    "cleanupEligibleAt": null,
+    "cleanupReason": null,
+    "config": {
+      "environmentId": "377bfc74-efda-4547-a003-eee9e5360982",
+      "provisionCommand": null,
+      "runtimeProvisionCommand": null,
+      "teardownCommand": null,
+      "cleanupCommand": null,
+      "workspaceRuntime": null,
+      "desiredState": null,
+      "serviceStates": null
+    },
+    "metadata": null,
+    "runtimeServices": [],
+    "createdAt": "2026-10-29T08:05:38.050Z",
+    "updatedAt": "2026-10-29T09:45:01.039Z"
+  },
+  "workProducts": [
+    {
+      "id": "1249ba1a-f7a4-45f8-8b99-d3d4400de9b0",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "issueId": "a145ec9b-2f6c-4d8a-a87e-d7c8af3ce6b8",
+      "executionWorkspaceId": null,
+      "runtimeServiceId": null,
+      "type": "artifact",
+      "provider": "paperclip",
+      "externalId": "bb0a5a3b-ede2-45b6-a660-98032bd74383",
+      "title": "SCO-143 revised sparse-only diffusion research report",
+      "url": null,
+      "status": "ready_for_review",
+      "reviewState": "none",
+      "isPrimary": true,
+      "healthStatus": "unknown",
+      "summary": "Plain-language explanation; dense-only training excluded from all arms; proposed sparse tiered-storage screen only, no model execution.",
+      "metadata": {
+        "byteSize": 38201,
+        "openPath": "/api/attachments/bb0a5a3b-ede2-45b6-a660-98032bd74383/content",
+        "contentPath": "/api/attachments/bb0a5a3b-ede2-45b6-a660-98032bd74383/content",
+        "contentType": "text/markdown",
+        "attachmentId": "bb0a5a3b-ede2-45b6-a660-98032bd74383",
+        "downloadPath": "/api/attachments/bb0a5a3b-ede2-45b6-a660-98032bd74383/content?download=1",
+        "originalFilename": "report.md"
+      },
+      "sourceTrust": null,
+      "createdByRunId": "ad88d202-0b28-4775-aa26-d45aa5edd12d",
+      "createdAt": "2026-10-29T09:10:44.098Z",
+      "updatedAt": "2026-10-29T09:10:44.207Z"
+    }
+  ],
+  "externalChannelBinding": null,
+  "createdFrom": {
+    "issue": {
+      "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+      "identifier": "SCO-127",
+      "title": "Tensor64 overnight roadmap: review all work, drive ChatGPT Pro/Sol/Luna followups",
+      "status": "in_progress"
+    },
+    "run": {
+      "id": "97f13c70-b8b7-4fd4-bac1-c7802c3b81f0",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+    },
+    "agent": {
+      "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "name": "Tensor64 Lead"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "task": "SCO-141",
+  "resultClass": "ANALYTIC",
+  "dataLabel": "UNCLEAN",
+  "files": {
+    "report.md": {
+      "sha256": "566da30a3c186da9c983220eb468d8a9fb3a4a865b7d48ba88095d08d037dfc5",
+      "byteSize": 51182
+    },
+    "verify_research_math.py": {
+      "sha256": "bf00bb7b782cb5d6fd83bf9981c5557b0059659f12d89a57a5bb953ebcb5b346",
+      "byteSize": 3300
+    },
+    "verification.txt": {
+      "sha256": "2aaa79b03c4086344098f70070520f75315f4021f063d84ef5e10eead9084349",
+      "byteSize": 783
+    }
+  },
+  "verification": "7 analytical checks passed; no Tensor64 model execution",
+  "commits": []
+}

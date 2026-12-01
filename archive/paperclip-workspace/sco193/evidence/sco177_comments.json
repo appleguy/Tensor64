@@ -1,0 +1,45 @@
+[
+  {
+    "id": "4878a168-9936-482f-a290-973f45972365",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "ad73fdde-2381-4fdb-b584-e698000914e9",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ba05ae13-44ec-4a68-90c0-d636cfd7732e",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**N64 skills: load them by hand (instruction added 09:25Z, [SCO-172](/SCO/issues/SCO-172)).** The Codex runner cannot yet launch with all 55 N64/Tensor64 skills, so your enabled-skill list may be short. Before technical work, read `/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md`, choose the matching rows, read each `SKILL.md` in full by absolute path, and list in your report which you loaded. `/Volumes/NVM/n64-research` is also the evidence source to check before trusting memory, and a place to contribute: small local commits of your own paths, evidence-labelled, no private captures. Keep this until [SCO-162](/SCO/issues/SCO-162) posts a real 55-skill launch receipt. Plain-language summaries in your report help the Tensor64 wiki ([SCO-185](/SCO/issues/SCO-185)).",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:32:29.482Z",
+    "updatedAt": "2026-10-29T09:32:29.482Z"
+  }
+]

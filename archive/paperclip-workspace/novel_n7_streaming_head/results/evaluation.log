@@ -1,0 +1,222 @@
+{
+  "label": "HOST + ANALYTIC traffic accounting; UNCLEAN",
+  "residuals": [
+    "UNCLEAN: no clean-data or model-quality claim",
+    "Exactness is limited to n7-q6-v1 integer argmax, not QAT/float argmax",
+    "No compatible trained 16K head has been evaluated",
+    "Synthetic hidden vectors are not a language-model workload",
+    "No console, emulator, simulator, DMA or VR4300 timing execution",
+    "Byte/live-memory figures are analytical scenarios, not a whole-model fit"
+  ],
+  "status": "PASS",
+  "host": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "seed": 20261029,
+  "queries_per_fixture": 16,
+  "trained": {
+    "label": "HOST trained 8K weights + synthetic hidden vectors; UNCLEAN",
+    "manifest_sha256": "b1c1b4d98803178cc35071ac3ed712c5fae70a89877dd90eb494026221e70d6f",
+    "blob_sha256": "744e364505d758273ff86fa8220367c36cf3d3aa88f48e93391d7f2e6459dede",
+    "checkpoint_sha256": "ab2281af34e710c2f19b8a4e36c46f414a1fb3db5389c0a9b7eaf093da371c0d",
+    "checkpoint_step": 7630,
+    "vocab": 8192,
+    "head_tied_input": false,
+    "no_private_corpus_read": true,
+    "no_trained_16k_observation": true
+  },
+  "timings": [
+    {
+      "family": "trained_8K_synthetic_hidden",
+      "scheme": 0,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 1542792,
+      "skip_median_ns": 1510916,
+      "full_samples_ns": [
+        1532416,
+        1543000,
+        1542792,
+        1539583,
+        1533041,
+        1607000,
+        1655583
+      ],
+      "skip_samples_ns": [
+        1504834,
+        1510916,
+        1507791,
+        1504166,
+        1513459,
+        1591417,
+        1553833
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    },
+    {
+      "family": "trained_8K_synthetic_hidden",
+      "scheme": 1,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 1549292,
+      "skip_median_ns": 1538167,
+      "full_samples_ns": [
+        1540375,
+        1600916,
+        1554750,
+        1549292,
+        1554833,
+        1534375,
+        1541458
+      ],
+      "skip_samples_ns": [
+        1522750,
+        1560959,
+        1542250,
+        1538167,
+        1506333,
+        1508333,
+        1542042
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    },
+    {
+      "family": "random",
+      "scheme": 0,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 2993500,
+      "skip_median_ns": 2963709,
+      "full_samples_ns": [
+        3032500,
+        2939125,
+        2771959,
+        2760084,
+        3004083,
+        2993500,
+        3393291
+      ],
+      "skip_samples_ns": [
+        2963709,
+        2845209,
+        2714375,
+        2710000,
+        2974000,
+        3020875,
+        3693375
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    },
+    {
+      "family": "random",
+      "scheme": 1,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 2828666,
+      "skip_median_ns": 2715625,
+      "full_samples_ns": [
+        2756917,
+        2754875,
+        2750042,
+        2828666,
+        3120667,
+        3140042,
+        3074958
+      ],
+      "skip_samples_ns": [
+        2715625,
+        2698959,
+        2704625,
+        2699083,
+        3023417,
+        3046500,
+        3368167
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    },
+    {
+      "family": "aligned_winner_cluster",
+      "scheme": 0,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 3052333,
+      "skip_median_ns": 129208,
+      "full_samples_ns": [
+        2994334,
+        3790042,
+        3843916,
+        3648625,
+        3052333,
+        3002750,
+        2987709
+      ],
+      "skip_samples_ns": [
+        128958,
+        129208,
+        179375,
+        170000,
+        130167,
+        127167,
+        128416
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    },
+    {
+      "family": "aligned_winner_cluster",
+      "scheme": 1,
+      "block": 128,
+      "label": "HOST whole two-factor head; memory resident, no DMA emulation",
+      "full_median_ns": 3112875,
+      "skip_median_ns": 137709,
+      "full_samples_ns": [
+        3213375,
+        3019333,
+        3065666,
+        3077208,
+        3112875,
+        3298417,
+        3295375
+      ],
+      "skip_samples_ns": [
+        158833,
+        130458,
+        137709,
+        126459,
+        139833,
+        127459,
+        153542
+      ],
+      "contains_bound_work": true,
+      "contains_host_ffi_overhead": true,
+      "VR4300_prediction": false
+    }
+  ],
+  "no_EMU_SIM_PHYS_execution": true,
+  "elapsed_s": 15.001319885253906
+}
+{"family": "aligned_winner_cluster_timing_input", "block_rows": 128, "scheme": "centroid_l1", "queries": 1, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 980832.0, "min_cold_saved_bytes": 980832, "max_cold_saved_bytes": 980832, "positive_saving_queries": 1}
+{"family": "aligned_winner_cluster_timing_input", "block_rows": 128, "scheme": "interval", "queries": 1, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 917344.0, "min_cold_saved_bytes": 917344, "max_cold_saved_bytes": 917344, "positive_saving_queries": 1}
+{"family": "clustered", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 980832.0, "min_cold_saved_bytes": 980832, "max_cold_saved_bytes": 980832, "positive_saving_queries": 16}
+{"family": "clustered", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 917344.0, "min_cold_saved_bytes": 917344, "max_cold_saved_bytes": 917344, "positive_saving_queries": 16}
+{"family": "equal", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 980832.0, "min_cold_saved_bytes": 980832, "max_cold_saved_bytes": 980832, "positive_saving_queries": 16}
+{"family": "equal", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.9921875, "mean_cold_saved_bytes": 917344.0, "min_cold_saved_bytes": 917344, "max_cold_saved_bytes": 917344, "positive_saving_queries": 16}
+{"family": "extreme", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.98974609375, "mean_cold_saved_bytes": 978252.0, "min_cold_saved_bytes": 972576, "max_cold_saved_bytes": 980832, "positive_saving_queries": 16}
+{"family": "extreme", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.98974609375, "mean_cold_saved_bytes": 914764.0, "min_cold_saved_bytes": 909088, "max_cold_saved_bytes": 917344, "positive_saving_queries": 16}
+{"family": "high_bound_low_value", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.0068359375, "mean_cold_saved_bytes": -60456.0, "min_cold_saved_bytes": -67680, "max_cold_saved_bytes": -59424, "positive_saving_queries": 0}
+{"family": "high_bound_low_value", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.0068359375, "mean_cold_saved_bytes": -123944.0, "min_cold_saved_bytes": -131168, "max_cold_saved_bytes": -122912, "positive_saving_queries": 0}
+{"family": "random", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -67680.0, "min_cold_saved_bytes": -67680, "max_cold_saved_bytes": -67680, "positive_saving_queries": 0}
+{"family": "random", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -131168.0, "min_cold_saved_bytes": -131168, "max_cold_saved_bytes": -131168, "positive_saving_queries": 0}
+{"family": "random_timing_input", "block_rows": 128, "scheme": "centroid_l1", "queries": 1, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -67680.0, "min_cold_saved_bytes": -67680, "max_cold_saved_bytes": -67680, "positive_saving_queries": 0}
+{"family": "random_timing_input", "block_rows": 128, "scheme": "interval", "queries": 1, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -131168.0, "min_cold_saved_bytes": -131168, "max_cold_saved_bytes": -131168, "positive_saving_queries": 0}
+{"family": "trained_8K_synthetic_hidden", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -33888.0, "min_cold_saved_bytes": -33888, "max_cold_saved_bytes": -33888, "positive_saving_queries": 0}
+{"family": "trained_8K_synthetic_hidden", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.0, "mean_cold_saved_bytes": -65632.0, "min_cold_saved_bytes": -65632, "max_cold_saved_bytes": -65632, "positive_saving_queries": 0}
+{"family": "winner_cluster", "block_rows": 128, "scheme": "centroid_l1", "queries": 16, "mean_skip_fraction": 0.068359375, "mean_cold_saved_bytes": 4560.0, "min_cold_saved_bytes": -67680, "max_cold_saved_bytes": 980832, "positive_saving_queries": 1}
+{"family": "winner_cluster", "block_rows": 128, "scheme": "interval", "queries": 16, "mean_skip_fraction": 0.068359375, "mean_cold_saved_bytes": -58928.0, "min_cold_saved_bytes": -131168, "max_cold_saved_bytes": 917344, "positive_saving_queries": 1}

@@ -1,0 +1,339 @@
+package runnerweb
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/appleguy/zagent/go/internal/runnerkit"
+)
+
+func TestAssessM2SeatRequiresTheRegisteredIdleLunaSeat(t *testing.T) {
+	view := m2SeatView{
+		SessionName:    m2SeatSession,
+		Runtime:        "codex",
+		Model:          m2SeatModel,
+		LifecycleState: "running",
+	}
+	view.Activity.State = "idle"
+	if got := assessM2Seat(view); !got.ready {
+		t.Fatalf("expected ready M2 seat, got %+v", got)
+	}
+
+	view.Activity.State = "running"
+	if got := assessM2Seat(view); got.ready || got.code != "seat-not-idle" {
+		t.Fatalf("running M2 seat should fail readiness, got %+v", got)
+	}
+
+	view.Activity.State = "idle"
+	view.Model = "gpt-6-sol"
+	if got := assessM2Seat(view); got.ready || got.code != "seat-runtime-mismatch" {
+		t.Fatalf("wrong model should fail readiness, got %+v", got)
+	}
+
+	view.Model = m2SeatModel
+	view.NeedsAttention = true
+	if got := assessM2Seat(view); got.ready || got.code != "seat-needs-attention" {
+		t.Fatalf("seat needing attention should fail readiness, got %+v", got)
+	}
+}
+
+func TestM2ReadinessStopsAfterTwoIdenticalFailures(t *testing.T) {
+	calls := 0
+	ready, logs, reason := checkM2SeatReadinessWith(func() m2SeatProbe {
+		calls++
+		return m2SeatProbe{code: "seat-not-idle", detail: "activity=running"}
+	})
+	if ready || calls != 2 || len(logs) != 2 {
+		t.Fatalf("expected two failed probes, ready=%t calls=%d logs=%v", ready, calls, logs)
+	}
+	if !strings.Contains(reason, "same reason") || !strings.Contains(reason, "activity=running") {
+		t.Fatalf("failure reason is not recorded: %q", reason)
+	}
+}
+
+func TestM2ReadinessAcceptsASecondProbeThatRecovers(t *testing.T) {
+	probes := []m2SeatProbe{
+		{code: "seat-not-idle", detail: "activity=running"},
+		{ready: true, code: "ready", detail: "idle"},
+	}
+	calls := 0
+	ready, logs, reason := checkM2SeatReadinessWith(func() m2SeatProbe {
+		result := probes[calls]
+		calls++
+		return result
+	})
+	if !ready || calls != 2 || len(logs) != 2 || reason != "" {
+		t.Fatalf("second ready probe should permit dispatch, ready=%t calls=%d reason=%q", ready, calls, reason)
+	}
+}
+
+func TestM2ReadinessFailsClosedWhenTheTwoFailuresDiffer(t *testing.T) {
+	probes := []m2SeatProbe{
+		{code: "seat-not-idle", detail: "activity=running"},
+		{code: "seat-needs-attention", detail: "OpenRig reports attention required"},
+	}
+	calls := 0
+	ready, logs, reason := checkM2SeatReadinessWith(func() m2SeatProbe {
+		result := probes[calls]
+		calls++
+		return result
+	})
+	if ready || calls != 2 || len(logs) != 2 {
+		t.Fatalf("different failures must fail closed after two probes, ready=%t calls=%d", ready, calls)
+	}
+	if !strings.Contains(reason, "different results") {
+		t.Fatalf("expected both failure reasons in result: %q", reason)
+	}
+}
+
+func TestParseManagedSeatResultUsesTheExactAttemptMarker(t *testing.T) {
+	marker := "qitem-test:000001:001"
+	begin := "<<<OPENRIG_WEB_RESULT_BEGIN:" + marker + ">>>"
+	end := "<<<OPENRIG_WEB_RESULT_END:" + marker + ">>>"
+	urlMarker := "<<<OPENRIG_WEB_URL:" + marker + ">>>"
+	conversation := "https://chatgpt.com/c/123e4567-e89b-12d3-a456-426614174000"
+	content := "prior turn " + begin + "old reply" + end + "\n" +
+		"current turn\n" + begin + "\ncomplete ChatGPT answer\n" + end + "\n" + urlMarker + " " + conversation
+	reply, gotURL, err := parseManagedSeatResult(content, marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply != "complete ChatGPT answer" || gotURL != conversation {
+		t.Fatalf("unexpected parsed result: reply=%q url=%q", reply, gotURL)
+	}
+	if _, _, err := parseManagedSeatResult("no matching marker", marker); err == nil {
+		t.Fatal("expected missing marker to fail")
+	}
+	if _, _, err := parseManagedSeatResult(begin+"reply"+end, marker); err == nil {
+		t.Fatal("expected missing conversation URL to fail")
+	}
+}
+
+func TestParseManagedSeatResultRejoinsAWrappedConversationURL(t *testing.T) {
+	marker := "paperclip-0461862572b97c0e1f4670ae:000001:001"
+	begin := "<<<OPENRIG_WEB_RESULT_BEGIN:" + marker + ">>>"
+	end := "<<<OPENRIG_WEB_RESULT_END:" + marker + ">>>"
+	urlMarker := "<<<OPENRIG_WEB_URL:" + marker + ">>>"
+	conversation := "https://chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510"
+	for name, wrapped := range map[string]string{
+		"after scheme": urlMarker + " https://\n  chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510\n\n  Worked for 2m 11s",
+		"mid path":     urlMarker + " https://chatgpt.com/c/6ae3975b-217c-\n  83e8-b7d9-3b4d03a2e510\n",
+		"three lines":  urlMarker + " https://\r\n  chatgpt.com/c/6ae3975b-\r\n  217c-83e8-b7d9-3b4d03a2e510\r\n",
+		"unwrapped":    urlMarker + " " + conversation,
+	} {
+		content := "• " + begin + "\n  SCO-201-WEB-ROUNDTRIP-20261029-OK\n  " + end + "\n  " + wrapped
+		reply, gotURL, err := parseManagedSeatResult(content, marker)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if reply != "SCO-201-WEB-ROUNDTRIP-20261029-OK" || gotURL != conversation {
+			t.Fatalf("%s: unexpected parsed result: reply=%q url=%q", name, reply, gotURL)
+		}
+	}
+	// A line with prose after the marker must never be glued onto the URL.
+	content := begin + "\nreply\n" + end + "\n" + urlMarker + " https://\nWorked chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510\n"
+	if _, _, err := parseManagedSeatResult(content, marker); err == nil {
+		t.Fatal("a wrapped URL with a non-continuation line must still fail")
+	}
+	content = begin + "\nreply\n" + end + "\n" + urlMarker + " https://\n\nchatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510\n"
+	if _, _, err := parseManagedSeatResult(content, marker); err == nil {
+		t.Fatal("a blank line must end URL continuation")
+	}
+}
+
+// Captured from the M2 seat's terminal on 2026-10-29 (SCO-224): the reply was
+// complete but the 80-column wrap split the URL marker line after "https://".
+func TestParseManagedSeatResultAcceptsTheCapturedWrappedSeatTranscript(t *testing.T) {
+	marker := "paperclip-0461862572b97c0e1f4670ae:000001:001"
+	content := "• Used computer · 16 actions · 1 failed\n\n• <<<OPENRIG_WEB_RESULT_BEGIN:paperclip-0461862572b97c0e1f4670ae:000001:001>>>\n  SCO-201-WEB-ROUNDTRIP-20261029-OK\n  <<<OPENRIG_WEB_RESULT_END:paperclip-0461862572b97c0e1f4670ae:000001:001>>>\n  <<<OPENRIG_WEB_URL:paperclip-0461862572b97c0e1f4670ae:000001:001>>> https://\n  chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510\n\n  Worked for 2m 11s\n\n\n› Ask Codex to do anything\n"
+	reply, gotURL, err := parseManagedSeatResult(content, marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply != "SCO-201-WEB-ROUNDTRIP-20261029-OK" || gotURL != "https://chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510" {
+		t.Fatalf("unexpected parsed result: reply=%q url=%q", reply, gotURL)
+	}
+}
+
+func TestManagedSeatStartGraceOnlyAppliesImmediatelyAfterSend(t *testing.T) {
+	activityAt := time.Date(2026, 10, 28, 3, 0, 0, 0, time.UTC)
+	record := runnerkit.AttemptRecord{State: "sent", ActivityAt: activityAt.Format(time.RFC3339Nano)}
+	if !managedSeatStartPending(record, activityAt.Add(5*time.Second)) {
+		t.Fatal("expected short post-delivery idle interval to remain pending")
+	}
+	if managedSeatStartPending(record, activityAt.Add(managedSeatStartGrace)) {
+		t.Fatal("grace should expire at its deadline")
+	}
+	record.State = "input-required"
+	if managedSeatStartPending(record, activityAt.Add(time.Second)) {
+		t.Fatal("input-required attempt must not receive another grace period")
+	}
+}
+
+func TestUnwrapCrossHostOutput(t *testing.T) {
+	raw := []byte(`{"cross_host":{"host":"m2-mbp"},"result":{"ok":true,"stdout":"{\"entries\":[]}","stderr":"","remoteExitCode":0}}`)
+	got, err := unwrapCrossHost(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"entries":[]}` {
+		t.Fatalf("unexpected unwrapped payload %q", got)
+	}
+}
+
+func TestManagedSeatPromptRejectsOversizedBodyBeforeSend(t *testing.T) {
+	tooLarge := strings.Repeat("x", maxManagedPrompt/2+1)
+	if _, _, err := buildManagedSeatPrompt("", tooLarge, "GPT-6", "High", "", "qitem-test", 1, 1, "", ""); err == nil {
+		t.Fatal("expected oversized task to be rejected")
+	}
+}
+
+func TestManagedSeatPromptKeepsRepoProjectContext(t *testing.T) {
+	const project = "g-p-6abf0fa67c108191a5e3a145290f4263"
+	prompt, _, err := buildManagedSeatPrompt("Repo task", "inspect the repository", "GPT-6", "High", project, "qitem-test", 1, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "https://chatgpt.com/g/"+project+"/project") {
+		t.Fatalf("repo project context is missing from managed prompt: %q", prompt)
+	}
+}
+
+func TestManagedSeatPromptCarriesTheKeyNameAndInterruptionRecovery(t *testing.T) {
+	prompt, _, err := buildManagedSeatPrompt("Pro task", "rank the options", "GPT-6", "Pro", "", "qitem-test", 1, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"`Right` and `Left`",
+		"`ArrowRight` fails with keyNotFound",
+		"click the element labelled `Power`",
+		"The user changed '/Applications/Google Chrome.app'",
+		"bring the chatgpt.com tab or window back to the front",
+		"Make at most two such recoveries in total",
+		"treat it as a person using this browser: stop at once, send nothing, press no further keys",
+		"press `cmd+t` to open a new tab",
+		"do not count that error as a recovery",
+		"Never navigate, reload or type into the Gmail, Paperclip or any other existing tab",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("managed seat prompt is missing %q", want)
+		}
+	}
+}
+
+func TestManagedSeatPromptCarriesTheCtrlShiftMEffortRoute(t *testing.T) {
+	prompt, _, err := buildManagedSeatPrompt("Pro task", "rank the options", "GPT-6", "Pro", "", "qitem-test", 1, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"press `ctrl+shift+m`",
+		"Effort level view",
+		"confirm that view is open and focused before any other key",
+		"Before every key press re-check that the front window is still the chatgpt.com tab",
+		"after every press re-read the level",
+		"re-open the picker and verify the committed value",
+		"do not repeat it: use the click-on-`Power` route above",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("managed seat prompt is missing %q", want)
+		}
+	}
+}
+
+func TestManagedSeatPromptRecoveryReturnsToTheSavedConversationOrProjectNotTheGenericHome(t *testing.T) {
+	conversation := "https://chatgpt.com/c/6ae3975b-217c-83e8-b7d9-3b4d03a2e510"
+	prompt, _, err := buildManagedSeatPrompt("Follow-up", "next question", "GPT-6", "Pro", "", "qitem-test", 1, 2, conversation, "6ae3975b-217c-83e8-b7d9-3b4d03a2e510")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "type "+conversation+", press `Return`") || strings.Contains(prompt, "type https://chatgpt.com/, press") {
+		t.Fatalf("follow-up recovery must reopen the saved conversation, not the home page: %q", prompt)
+	}
+	project := "g-p-0123456789abcdef0123456789abcdef-example"
+	prompt, _, err = buildManagedSeatPrompt("Repo task", "inspect", "GPT-6", "High", project, "qitem-test", 1, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "type https://chatgpt.com/g/"+project+"/project, press `Return`") {
+		t.Fatalf("project recovery must reopen the project: %q", prompt)
+	}
+	prompt, _, err = buildManagedSeatPrompt("Task", "ask", "GPT-6", "Pro", "", "qitem-test", 1, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "type https://chatgpt.com/, press `Return`") {
+		t.Fatalf("a new task without a project recovers to the home composer: %q", prompt)
+	}
+	if strings.Contains(prompt, "four recover") {
+		t.Fatalf("the unconditional four-recovery wording must be gone: %q", prompt)
+	}
+}
+
+func TestM2ReadOnlyStatusSelfHealsStoppedLocalDaemon(t *testing.T) {
+	var calls []string
+	call := func(args ...string) ([]byte, error) {
+		calls = append(calls, args[0])
+		switch len(calls) {
+		case 1:
+			return nil, errors.New("run rig ps: Error: Daemon not running.")
+		case 2:
+			if args[0] != "daemon" || len(args) != 2 || args[1] != "start" {
+				t.Fatalf("unexpected second call: %v", args)
+			}
+			return []byte("Daemon started"), nil
+		case 3:
+			return []byte(`{"entries":[{"canonicalSessionName":"web-runner@m2-web","runtime":"codex","model":"gpt-6-luna","lifecycleState":"running","agentActivity":{"state":"idle"}}]}`), nil
+		}
+		t.Fatalf("unexpected fourth call %v", args)
+		return nil, nil
+	}
+	view, err := readM2SeatViewWith(call)
+	if err != nil || view.SessionName != m2SeatSession || strings.Join(calls, ",") != "ps,daemon,ps" {
+		t.Fatalf("read-only status recovery = %+v, err=%v, calls=%v", view, err, calls)
+	}
+}
+
+func TestM2StatusDoesNotRestartDaemonOnUnrelatedError(t *testing.T) {
+	n := 0
+	_, err := readM2SeatViewWith(func(args ...string) ([]byte, error) {
+		n++
+		return nil, errors.New("remote host access denied")
+	})
+	if err == nil || n != 1 {
+		t.Fatalf("non-daemon status error should fail closed, err=%v calls=%d", err, n)
+	}
+}
+
+func TestM2PromptContainsScopedNoSendClaimAndUncertainSendFallback(t *testing.T) {
+	prompt, marker, err := buildManagedSeatPrompt("Task", "short text", "GPT-6", "Pro", "", "paperclip-a1", 2, 1, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(prompt, "<<<OPENRIG_WEB_NOT_SENT:"+marker+">>>") || !strings.Contains(prompt, "SEND_UNCERTAIN") {
+		t.Fatal("failed browser run must report scoped no-send claim or uncertain send")
+	}
+}
+
+func TestFailedManagedCapturePreservedOnce(t *testing.T) {
+	t.Setenv("ZAGENT_RUNNER_ARTIFACT_ROOT", t.TempDir())
+	record := runnerkit.AttemptRecord{QitemID: "paperclip-test", Attempt: 1, UserTurns: 1}
+	if err := preserveUnparsedSeatCapture(record.QitemID, &record, "browser access host unavailable; no send claim"); err != nil {
+		t.Fatal(err)
+	}
+	path := artifactDir(record.QitemID, 1) + "/turn-001.capture.txt"
+	if len(record.ArtifactPaths) != 1 || record.ArtifactPaths[0] != path {
+		t.Fatalf("capture not indexed: %v", record.ArtifactPaths)
+	}
+	if err := preserveUnparsedSeatCapture(record.QitemID, &record, "later unrelated seat turn"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "browser access host unavailable; no send claim" || len(record.ArtifactPaths) != 1 {
+		t.Fatalf("first failed capture was not immutable: %q, %v", got, err)
+	}
+}

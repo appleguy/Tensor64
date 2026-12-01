@@ -1,0 +1,72 @@
+{
+  "evidence": "HOST",
+  "timestamp_utc": "2026-10-29T09:42:47.073848+00:00",
+  "source_checks": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/multi_position_v1.py",
+      "sha256": "286cb526c6a2a33a7ba9fe7a48b80d9723388683a75c09a6b600b4304340f914",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/specdec_acceptance_v1.py",
+      "sha256": "8e71f4d16b47081a43750d0545292f74d60aacd76c87a19b7a530e491368c03d",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/moe_lookahead.py",
+      "sha256": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_spec_decode_acceptance_replay_host_v1.md",
+      "sha256": "c76d0adda36f069dff33675f33aa8805b09b116d71065caa63c7af0154229d95",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_run_manifest_v1.json",
+      "sha256": "55baf3f75051f130d84a152a23254fa219fbe759117e9aed25300a85734228e3",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_trainer_config_v1.json",
+      "sha256": "5fb9d9b0b5db3b98c8a53f6047216fccb18fa305b27601e96b54fd8d3e4f029d",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_runtime_override_v1.json",
+      "sha256": "8a43c844d650e01d52db1fae9021c23bbf59eb8661379c1dab88aafa0629b038",
+      "unchanged_from_source_snapshot": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/eval_instrument_v1/public_sets_manifest_v1.json",
+      "sha256": "0b1cd38a591ea2ff942de39c410f103396ef71b9d378bb3aaf1a134503d2c535",
+      "unchanged_from_source_snapshot": true
+    }
+  ],
+  "payload_constants": {
+    "CHAMPION_SHARED_WEIGHT_BYTES": 8751360,
+    "CHAMPION_RANK128_HEAD_BYTES": 1089792,
+    "CHAMPION_INPUT_ROW_BYTES_PER_POSITION": 272,
+    "CHAMPION_ROUTED_LAYERS": 10,
+    "CHAMPION_EXPERTS": 10,
+    "CHAMPION_EXPERT_BANK_BYTES": 495360,
+    "CHAMPION_ENGRAM_SECTORS_PER_POSITION": 8
+  },
+  "all_source_bytes_unchanged": true,
+  "canonical_head_now": "36535959556f294ff1246cb8a17dab60f9d9fb89"
+}

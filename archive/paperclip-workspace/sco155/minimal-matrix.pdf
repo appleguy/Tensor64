@@ -1,0 +1,211 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 10380 >>
+stream
+BT /F2 16.00 Tf 1 0 0 1 28.00 565.00 Tm (SCO-155: Minimal overlap experiment matrix) Tj ET
+BT /F1 8.50 Tf 1 0 0 1 28.00 548.00 Tm (JUDGMENT / PHYS PROPOSAL - conditional on kernel correctness and separate Lead console admission.) Tj ET
+BT /F1 8.50 Tf 1 0 0 1 28.00 535.00 Tm (No hardware run authorized here. Read report.md for ownership, address, timing and statistical contracts.) Tj ET
+BT /F1 8.00 Tf 1 0 0 1 28.00 522.00 Tm (P = PI DMA; D = SP DMA train; C = resident compute; R_A/R_S = production shared/matched-serial commands.) Tj ET
+0.90 0.94 0.97 rg 28 480.46 786 28.54 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 480.46 84 28.54 re S
+BT /F2 7.60 Tf 1 0 0 1 33.00 497.40 Tm (Panel and) Tj ET
+BT /F2 7.60 Tf 1 0 0 1 33.00 488.13 Tm (purpose) Tj ET
+112.00 480.46 166 28.54 re S
+BT /F2 7.60 Tf 1 0 0 1 117.00 497.40 Tm (Conditions) Tj ET
+278.00 480.46 180 28.54 re S
+BT /F2 7.60 Tf 1 0 0 1 283.00 497.40 Tm (Sizes / workload) Tj ET
+458.00 480.46 230 28.54 re S
+BT /F2 7.60 Tf 1 0 0 1 463.00 497.40 Tm (Orderings and state) Tj ET
+688.00 480.46 126 28.54 re S
+BT /F2 7.60 Tf 1 0 0 1 693.00 497.40 Tm (Repetitions) Tj ET
+1 1 1 rg 28 433.37 786 47.09 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 433.37 84 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 468.86 Tm (T: PI vs SP) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 459.58 Tm (contention) Tj ET
+112.00 433.37 166 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 468.86 Tm (P; D; P->D; D->P; P||D; matched) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 459.58 Tm (N) Tj ET
+278.00 433.37 180 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 468.86 Tm (L=1,024 and 8,192 B. k\(L\) fixed) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 459.58 Tm (from pilot so isolated D lasts) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 450.31 Tm (about 1-1.25xP\(L\).) Tj ET
+458.00 433.37 230 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 468.86 Tm (Drain first; overlap launches P-first /) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 459.58 Tm (D-first in alternating blocks. Serial arrows) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 450.31 Tm (mean finish the first job before starting) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 441.04 Tm (the second.) Tj ET
+688.00 433.37 126 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 468.86 Tm (r per condition per L;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 459.58 Tm (each launch order) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 450.31 Tm (represented r/2 times) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 441.04 Tm (in overlap.) Tj ET
+1 1 1 rg 28 386.28 786 47.09 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 386.28 84 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 421.77 Tm (B: SP DMA vs) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 412.50 Tm (compute) Tj ET
+112.00 386.28 166 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 421.77 Tm (D_B; C; D_B->C; C->D_B; D_B||C;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 412.50 Tm (matched N) Tj ET
+278.00 386.28 180 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 421.77 Tm (1 KiB DMA scratch; M=1 group;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 412.50 Tm (choose fixed k,j for approximately) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 403.22 Tm (equal isolated service. CPU feeds) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 393.95 Tm (D_B while RSP runs C.) Tj ET
+458.00 386.28 230 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 421.77 Tm (Safe, disjoint live DMEM regions. Alternate) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 412.50 Tm (DMA-first / compute-first launch; same DMA) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 403.22 Tm (driver and compute bodies in controls.) Tj ET
+688.00 386.28 126 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 421.77 Tm (r per condition; split) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 412.50 Tm (overlap orders evenly.) Tj ET
+1 1 1 rg 28 339.19 786 47.09 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 339.19 84 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 374.68 Tm (U: CPU) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 365.41 Tm (interference) Tj ET
+112.00 339.19 166 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 374.68 Tm (P; D; C; P||D, each with F/U/W) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 365.41 Tm (CPU activity; CPU-only F/U/W) Tj ET
+278.00 339.19 180 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 374.68 Tm (Use T's 8 KiB P/D and B's C.) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 365.41 Tm (F=cached streaming loads,) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 356.14 Tm (U=uncached 64-bit loads,) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 346.86 Tm (W=uncached 32-bit stores.) Tj ET
+458.00 339.19 230 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 374.68 Tm (Compare with quiet Q baselines already in) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 365.41 Tm (T/B; distinct RDRAM traffic buffers. P||D) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 356.14 Tm (launch order balanced.) Tj ET
+688.00 339.19 126 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 374.68 Tm (r per activityxtarget,) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 365.41 Tm (plus r per CPU-only) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 356.14 Tm (job.) Tj ET
+1 1 1 rg 28 301.38 786 37.82 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 301.38 84 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 327.59 Tm (I0: production) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 318.32 Tm (controls,) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 309.05 Tm (cold/steady) Tj ET
+112.00 301.38 166 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 327.59 Tm (R_A; R_S; N) Tj ET
+278.00 301.38 180 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 327.59 Tm (M=1,2,4,8; q=1 and q=16 row) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 318.32 Tm (blocks.) Tj ET
+458.00 301.38 230 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 327.59 Tm (Same RDRAM addresses, input values and cache) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 318.32 Tm (ownership as integrated panel; no PI in) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 309.05 Tm (R_A/R_S.) Tj ET
+688.00 301.38 126 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 327.59 Tm (r per commandxMxq.) Tj ET
+1 1 1 rg 28 263.56 786 37.82 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 263.56 84 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 289.78 Tm (I1: integrated) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 280.50 Tm (cold start) Tj ET
+112.00 263.56 166 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 289.78 Tm (P-current->R_A) Tj ET
+278.00 263.56 180 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 289.78 Tm (8 KiB weights; M=1,2,4,8; q=1) Tj ET
+458.00 263.56 230 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 289.78 Tm (Empty pipeline. There is no next block to) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 280.50 Tm (overlap; count first PI fill and final) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 271.23 Tm (output completion.) Tj ET
+688.00 263.56 126 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 289.78 Tm (r per M.) Tj ET
+1 1 1 rg 28 216.47 786 47.09 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 216.47 84 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 251.96 Tm (I2: integrated) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 242.69 Tm (steady) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 233.42 Tm (candidate) Tj ET
+112.00 216.47 166 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 251.96 Tm (Per-block serial PI->R_A; next-) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 242.69 Tm (block PI||current R_A) Tj ET
+278.00 216.47 180 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 251.96 Tm (M=1,2,4,8; q=16, two alternating 8) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 242.69 Tm (KiB RDRAM weight buffers) Tj ET
+458.00 216.47 230 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 251.96 Tm (Include initial fill and final drain.) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 242.69 Tm (Alternate whether scheduler submits ready) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 233.42 Tm (consumer or next PI first; never consume an) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 224.14 Tm (incomplete PI target.) Tj ET
+688.00 216.47 126 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 251.96 Tm (r per schedulexM;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 242.69 Tm (balanced launch order) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 233.42 Tm (for overlap.) Tj ET
+1 1 1 rg 28 169.38 786 47.09 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 169.38 84 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 204.87 Tm (I3: PI stream) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 195.60 Tm (control) Tj ET
+112.00 169.38 166 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 204.87 Tm (16 back-to-back P\(8 KiB\), no) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 195.60 Tm (SP/RSP compute) Tj ET
+278.00 169.38 180 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 204.87 Tm (Same cartridge sequence and two) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 195.60 Tm (RDRAM destinations as I2) Tj ET
+458.00 169.38 230 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 204.87 Tm (Same host scheduler and ownership) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 195.60 Tm (preparation) Tj ET
+688.00 169.38 126 47.09 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 204.87 Tm (r; reuse across M only) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 195.60 Tm (if byte sequence and) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 186.33 Tm (host work are) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 177.06 Tm (identical.) Tj ET
+1 1 1 rg 28 131.57 786 37.82 re f
+0.2 0.25 0.3 RG 0.35 w 0 0 0 rg
+28.00 131.57 84 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 33.00 157.78 Tm (Reference /) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 33.00 148.51 Tm (observer check) Tj ET
+112.00 131.57 166 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 117.00 157.78 Tm (P\(64 KiB\); timer/descriptor N;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 148.51 Tm (sparse vs denser endpoint) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 117.00 139.24 Tm (observation) Tj ET
+278.00 131.57 180 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 283.00 157.78 Tm (Same accepted-reference layout if) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 148.51 Tm (available; no timing-register) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 283.00 139.24 Tm (changes) Tj ET
+458.00 131.57 230 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 463.00 157.78 Tm (Opening/closing reference per outer block;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 148.51 Tm (observer-density check at 8 KiB and) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 463.00 139.24 Tm (integrated M=8) Tj ET
+688.00 131.57 126 37.82 re S
+BT /F1 7.60 Tf 1 0 0 1 693.00 157.78 Tm (Eight pilot blocks;) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 148.51 Tm (repeat checks in) Tj ET
+BT /F1 7.60 Tf 1 0 0 1 693.00 139.24 Tm (confirmation.) Tj ET
+BT /F1 8.00 Tf 1 0 0 1 28.00 66.00 Tm (r = 8 pilot outer blocks, then fixed confirmation normally >=20, sized from paired variance and multiplicity.) Tj ET
+BT /F1 8.00 Tf 1 0 0 1 28.00 53.00 Tm (Balance launch order and buffer-role layout over four blocks. Inner DMA iterations are not independent samples.) Tj ET
+BT /F1 8.00 Tf 1 0 0 1 28.00 40.00 Tm (N matches descriptors/submit/wait without PI/SP data DMA or MACs. No independent review. Research/advice only.) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+10828
+%%EOF
