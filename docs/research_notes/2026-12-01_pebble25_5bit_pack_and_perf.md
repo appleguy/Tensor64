@@ -1,0 +1,207 @@
+# Pebble-25M: 5-bit pack path and current performance (2026-12-01)
+
+Seat `tensor64-lead`, Mac Studio only. Evidence classes are kept apart:
+**ANALYTIC** = ledger arithmetic over the measured 19.467979 MB/s PI prior and exact
+shapes; **MEASURED-HOST** = this Studio's CPU, PI simulated in RAM; **MEASURED-PHYS**
+= physical N64 + SummerCart64. No console, SC64, GPU or N64 toolchain was used.
+The pinned checkpoint is on the Mac Pro (`/Volumes/NVM/...`), so the real
+FP32-checkpoint policy pack is still not built; everything below is either the
+existing W6 pack or a policy-shaped pack rebuilt from it.
+
+## 1. Current performance, one table
+
+| policy | payload B | π_B/token | s/token | tok/s | KL (192 pos) | argmax | gate at τ*=0.54917 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **adopted λ=0.01** | **18,361,720** | **14,820,336** | **0.761267** | **1.313599** | 0.017615 (−67.09 %) | 175/192 | **PASS** |
+| λ=0.03 fallback | 16,880,520 | 13,338,624 | 0.685157 | 1.459519 | 0.040574 (−24.20 %) | 170/192 | fail (1.2241) |
+| uniform W5 | 16,619,400 | 13,080,752 | 0.671911 | 1.488292 | 0.053529 | 171/192 | PASS (defines τ*) |
+| uniform W6, all-slimmed | 19,785,000 | 16,247,296 | 0.834565 | 1.198229 | 0.010867 | 181/192 | — |
+| uniform W6, staged ROM (FP32 state) | 19,785,000 | 18,882,464 | 0.969924 | 1.031008 | 0.010867 | 181/192 | — |
+| uniform W4, all-slimmed | 13,453,800 | 9,917,504 | 0.509426 | 1.962992 | 0.22102 | 149/192 | — |
+| uniform W8, all-slimmed | 26,116,200 | 22,594,432 | 1.160595 | 0.861627 | 6.87e-4 | 190/192 | — |
+
+All s/token and tok/s above are **ANALYTIC** at the ledger's 19,467,979.068 B/s
+PI prior. The held-out (report-half) KL for the adopted policy is **0.015859
+(−62.99 % vs W5)**; the 192-position figure is the comparability number, not an
+unbiased estimate. The staged ROM is W6 with FP32 SSM/conv state, which is why
+its s/token is 0.969924 and not 0.834565.
+
+### Where the adopted policy's 0.761267 s/token comes from
+
+| term | W6 base (staged ROM) | λ=0.01 | delta |
+|---|---:|---:|---:|
+| code payload | 18,993,600 | 17,570,320 | −1,423,280 |
+| scales (FP16) | 791,400 | 791,400 | 0 |
+| pinned code (resident) | 875,520 | 3,132,416 | −2,256,896 |
+| KV at 128 | 622,592 | 311,296 | −311,296 |
+| conv ring | 141,312 | 70,656 | −70,656 |
+| embed row | 480 | 480 | 0 |
+| **π_B/token** | **18,882,464** | **14,820,336** | **−4,062,128** |
+| **s/token** | **0.969924** | **0.761267** | **−0.208657** |
+| **tok/s** | **1.031008** | **1.313599** | **+0.282591** |
+
+The policy's 5 matrices pinned are `blocks.3.fc1`, `blocks.3.wo`,
+`blocks.4.mixer.out_proj`, `blocks.7.fc1`, `blocks.7.wo` (3,132,416 B, 640 B
+under the 3,133,056 B cap). The stream is 17,570,320 − 3,132,416 = 14,437,904 B;
+plus KV 311,296 + conv 70,656 + embed 480 = 14,820,336 B exactly.
+
+### Measured-host control (this Studio, not N64)
+
+| pack | file B | quantized payload B | median ms/token (7 runs) | min / max |
+|---|---:|---:|---:|---:|
+| staged W6 `w6g64.t64p` | 20,024,832 | 19,785,000 | 11.430 | 10.014 / 22.028 |
+| policy-shaped from W6 | 18,601,552 | 18,361,720 | 12.337 | 11.669 / 13.778 |
+
+MEASURED-HOST only: the PI stream is simulated in RAM, so these are not N64
+numbers. The earlier 28.797 ms/token figure in
+`2026-11-26_n64_upsized_design.md` was a different host; the same binary on this
+Studio is 11.43 ms/token for W6. The policy-shaped pack is ~8 % slower on host
+despite 7.2 % fewer bytes: 5-bit unpacking costs more CPU per code than 6-bit.
+On N64 the PI stream is the wall, so the trade is different; the RSP tile
+decoder is the intended path, not this CPU loop.
+
+### Physical
+
+**No Pebble-25M physical measurement exists.** Both 2026-11-27 attempts
+(`518d1a1a…`, `dafbd45f…`) uploaded and opened the debug channel, but the guest
+never printed a row; the console needed a power cycle. `physical_measurement_taken:
+false` in both receipts. The frozen prediction for the staged W6 ROM remains
+0.969924 s/token (1.031 tok/s); the λ=0.01 pack predicts 0.761267 s/token
+(1.314 tok/s) once a ROM carries it.
+
+## 2. What changed today: the 5-bit path
+
+The adopted λ=0.01 pack is **37.7 % 5-bit code bytes** (6,630,000 B of
+17,570,320 B; seven matrices, including all six 2707×608 `in_proj`). Before
+today the packer had no 5-bit mode (`bits must be 4, 6 or 8`) and the guest's
+generic `pb_code_at()` treated any non-6/8 width as 4-bit, so a 5-bit pack would
+have decoded silently wrong. The missing pieces are now in:
+
+- `scripts/build_pebble_pack.py`: 5-bit quantize (`qmax=15`), 5-bit pack/unpack
+  (8 codes → 5 bytes, LSB-first, 64-code groups byte-aligned), a packer
+  roundtrip check for every quantized tensor, `--bits 5`, and `--policy` to read
+  `bits_by_matrix` from a receipt such as `PEBBLE25_POLICY_DECISION.json`.
+  The 5-bit bit order is **byte-identical to the W5 quality probe's
+  `pack_signed_group64`**, so this is the measured W5 representation.
+- `benchmarks/n64/pebble25_demo/pebble_internal.h`: `pb_code_at()` 5-bit branch
+  (sign-extended).
+- `benchmarks/n64/pebble25_demo/pebble_core.c`: 5-bit bulk matvec path, 8 codes
+  per 5-byte group with 32-bit-only shifts (no 64-bit variable shift on VR4300).
+- `scripts/pebble_pack_ref.py`: 5-bit dequantization; the `tensor_adapter`
+  import is now lazy so the pack reader works on the Studio.
+- `benchmarks/n64/pebble25_demo/main.c`: `mallinfo()` is guarded for host
+  builds (macOS has no newlib `mallinfo`), restoring the host control.
+- `scripts/pebble_policy_pack.py`: builds a policy-shaped pack from an existing
+  pack when the FP32 checkpoint is not mounted.
+- `scripts/pebble_tile_repack.py`: canonical pack → `T64TIL01` RSP tile+plane
+  layout, exact byte total, round-trip checked per tensor.
+
+### Verification
+
+- Policy-shaped pack from the local W6 pack:
+  **18,361,720 B quantized = 17,570,320 code + 791,400 scales**, exactly the
+  ledger; widths **4-bit 194,560 / 5-bit 6,630,000 / 6-bit 10,745,760**.
+  File size 18,601,552 B (the extra 239,832 B is the 233,944 B F32 resident
+  tensors plus header/table/alignment). SHA256
+  `1ddf4211040846fea9d446f9c7140b346efc0290d471ec139fb34dd6d835d015`.
+- The CLI (`--policy`) and the script produce the same pack byte-for-byte
+  (same SHA), so the policy path is deterministic.
+- C vs Python parity on the policy pack: `pb_row_decode` and `pb_matvec` match
+  the NumPy reference exactly (9 significant digits) for 5-bit
+  `blocks.0.mixer.in_proj.weight`, and for 4-bit `blocks.3.wo.weight` and
+  6-bit `blocks.0.mixer.out_proj.weight` as controls.
+- Host demo runs the policy-shaped pack end-to-end: 5 prompts × 20 tokens,
+  `PEBBLE_DONE ... pack_bytes=18601552 ... budget=ok`, median 12.337 ms/token.
+  The text is coherent-but-repetitive, as expected from a W6-derived pack.
+
+The policy-shaped pack is **not** the adopted quality pack: it re-quantizes the
+already-quantized W6 values. The real pack must be built from the pinned FP32
+checkpoint (SHA `6bf534a8…88188038`):
+
+```sh
+python3 scripts/build_pebble_pack.py --model 25M \
+  --source <pinned-checkpoint.safetensors> --out pack.t64p \
+  --policy archive/paperclip-workspace/lead/pebble25-opt/PEBBLE25_POLICY_DECISION.json
+```
+
+That command needs the Mac Pro checkpoint; the Studio has only the W6 pack.
+
+### 2.1 RSP tile+plane re-packer (turn-08 deliverable #5)
+
+`scripts/pebble_tile_repack.py` converts a canonical `T64PBL01` archive into the
+layout the RSP GEMV wants: per 8×64 tile, a 256 B low-nibble tile in
+`[j][lane]` word order (`word(j,lane) = OR_k lo(lane, j*4+k) << 4k`, the same
+convention as `experiments/t64_quality/e2e_decoder_v1/blobfmt.py`), then a
+K-bit high plane in the same order (5-bit: 16 nibbles, 4 high bits per nibble;
+6-bit: 16 bytes, 4 two-bit fields; 4-bit: absent), then one big-endian FP16
+scale per row. Per row per 64-column group that is **34 / 42 / 50 B** for
+4 / 5 / 6-bit, so the byte total is invariant:
+
+- policy pack → tile pack: **18,361,720 B quantized**, exactly the canonical
+  payload (file 18,601,552 B, SHA `e22aac6d…`).
+- Codes and scales round-trip exactly for all 21 quantized tensors, including
+  the partial 8-row block of the 2707-row `in_proj` (last block 3 rows).
+- Container `T64TIL01`: same 80 B header and 84 B entries, `flags` bit 0 = 1;
+  quantized entries carry the scales inside the tile (`scale_off =
+  scale_bytes = 0`). An independent header parse recovers 68 tensors, table at
+  80, data at 5,792, group 64.
+
+This is the offline re-packer only. The RSP kernel that consumes the layout is
+not written, and nothing here is timed.
+
+## 3. What this does and does not change
+
+- **Does:** the adopted λ=0.01 pack can now be expressed, packed, decoded and
+  host-run at its exact 18,361,720 B payload, and re-packed into the RSP
+  tile+plane layout at the same byte total. The 5-bit gap that made a
+  6-bit-only decoder insufficient is closed on the CPU/demo path.
+- **Does not:** no N64 timing changed. The 0.761267 s/token is still ANALYTIC.
+  The RSP tile+plane decoder (turn 08) has a pack format but no kernel; this
+  pack is the canonical row-major archive, and the tile re-packer is the bridge.
+- **Risk to carry:** the policy's 5-bit CPU path is ~8 % slower than W6 on this
+  host. At 1 tok/s the PI saving is 73.1 ms/token (1,423,280 B at 19.468 MB/s),
+  but the CPU decode cost is not measured on N64. The turn-08 RSP budget is
+  **44,413,607 cycles = 1.754 instr/code** for this pack; the CPU demo is a
+  bring-up path, not the budget holder.
+
+## 4. Next actions (in order)
+
+1. **Build the real policy pack** from the pinned FP32 checkpoint on the Mac Pro
+   with the command above; verify 18,361,720 B and the width histogram.
+2. **Rebuild the demo ROM** with that pack (needs the N64 toolchain; absent on
+   the Studio) and run mode C physically after the console power cycle. Frozen
+   prediction: 0.761267 s/token (1.314 tok/s) for λ=0.01; 0.969924 s/token
+   (1.031 tok/s) for the currently staged W6 ROM.
+3. **RSP kernel for the tile+plane layout**: the re-packer exists
+   (`scripts/pebble_tile_repack.py`, exact 18,361,720 B, round-trip clean);
+   next is the GEMV that consumes it, then a host C decode check against the
+   canonical pack before any RSP assembly. This is the turn-08 deliverable #5
+   follow-on and the next Studio-local step.
+4. **KV-INT8 fidelity** is still unmeasured (the 0.761267 s/token state point
+   uses KV INT8; 47/48 points in the b-zy1be grid are `fidelity: unmeasured`).
+   Do not quote the policy as fidelity-complete until that point is measured.
+
+## 5. Reproduce
+
+```sh
+# host control (W6)
+make -C benchmarks/n64/pebble25_demo -f Makefile.host \
+  BUILD_DIR=/private/var/folders/.../t64pebble all
+.../pebble_host_demo benchmarks/n64/pebble25_demo/obj/fsroot/pack.t64p \
+  benchmarks/n64/pebble25_demo/obj/assets/prompts.bin \
+  benchmarks/n64/pebble25_demo/obj/assets/vocab.bin
+
+# policy-shaped pack from the local W6 pack
+python3 scripts/pebble_policy_pack.py \
+  --source-pack benchmarks/n64/pebble25_demo/obj/fsroot/pack.t64p \
+  --policy archive/paperclip-workspace/lead/pebble25-opt/PEBBLE25_POLICY_DECISION.json \
+  --out /tmp/pebble25_policy.t64p
+
+# RSP tile+plane re-pack (exact 18,361,720 B quantized)
+python3 scripts/pebble_tile_repack.py \
+  --pack /tmp/pebble25_policy.t64p --out /tmp/pebble25_policy.tiles.t64
+```
+
+The NumPy steps need a Python with NumPy; this Studio used
+`/Users/tech/NVM/Runtime/Hindsight/venv/bin/python` (NumPy 2.5.5). The system
+`/usr/bin/python3` has no NumPy.

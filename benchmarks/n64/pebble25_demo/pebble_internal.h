@@ -64,7 +64,7 @@ const float *pb_resident(const pb_model *m, int32_t id);
 /* Find a tensor by name; -1 if absent. */
 int32_t pb_find(const pb_model *m, const char *name);
 
-/* Extract one 8/6/4-bit code (sign-extended) from a packed row. */
+/* Extract one 8/6/5/4-bit code (sign-extended) from a packed row. */
 static inline int32_t pb_code_at(const uint8_t *row, uint32_t bits, uint32_t i)
 {
     if (bits == 8u)
@@ -74,6 +74,14 @@ static inline int32_t pb_code_at(const uint8_t *row, uint32_t bits, uint32_t i)
         uint32_t v = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16);
         uint32_t q = (v >> (6u * (i & 3u))) & 0x3Fu;
         return (int32_t)(q << 26) >> 26;
+    }
+    if (bits == 5u) {
+        /* 8 codes per 5 bytes, LSB-first; 64-code groups are byte-aligned. */
+        uint32_t bit = i * 5u;
+        const uint8_t *p = row + (bit >> 3);
+        uint32_t v = (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+        uint32_t q = (v >> (bit & 7u)) & 0x1Fu;
+        return (int32_t)(q << 27) >> 27;
     }
     {
         uint32_t byte = row[i >> 1];

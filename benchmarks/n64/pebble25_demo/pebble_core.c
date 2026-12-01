@@ -391,10 +391,9 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
                 /* Bit-width-specialised inner loops: the generic pb_code_at()
                  * costs ~10 ops per element (byte loads, variable shifts, sign
                  * extend) and dominates a token. These decode the same codes in
-                 * bulk (4 at a time for W6, 2 for W4) with identical values; only
-                 * the fp32 addition grouping differs, which host parity bounds.
-                 * 5-bit packs are not built yet and fall through to the generic
-                 * path. */
+                 * bulk (4 at a time for W6, 8 for W5, 2 for W4) with identical
+                 * values; only the fp32 addition grouping differs, which host
+                 * parity bounds. */
                 if (e->bits == 8u) {
                     const uint8_t *cbr = cb + base;
                     for (i = 0; i + 3u < take; i += 4u) {
@@ -420,6 +419,30 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
                     }
                     for (; i < take; i++)
                         sum += (float)pb_code_at(cb, 6u, base + i) * xb[i];
+                } else if (e->bits == 5u) {
+                    /* 64 codes = 40 B, so base is byte-aligned. Decode 8 codes
+                     * per 5-byte group with 32-bit ops only (the VR4300 has no
+                     * cheap 64-bit variable shift): codes 0..5 live in w0,
+                     * code 6 straddles w0/w1, code 7 is w1 bits 3..7. Each
+                     * field is placed at bits 27..31, then the arithmetic
+                     * shift sign-extends it. */
+                    const uint8_t *cbr = cb + (size_t)(base >> 3) * 5u;
+                    for (i = 0; i + 7u < take; i += 8u) {
+                        const uint8_t *q = cbr + (i >> 3) * 5u;
+                        uint32_t w0 = (uint32_t)q[0] | ((uint32_t)q[1] << 8)
+                                    | ((uint32_t)q[2] << 16) | ((uint32_t)q[3] << 24);
+                        uint32_t w1 = (uint32_t)q[4];
+                        sum += (float)((int32_t)(w0 << 27) >> 27) * xb[i]
+                             + (float)((int32_t)(w0 << 22) >> 27) * xb[i + 1u]
+                             + (float)((int32_t)(w0 << 17) >> 27) * xb[i + 2u]
+                             + (float)((int32_t)(w0 << 12) >> 27) * xb[i + 3u]
+                             + (float)((int32_t)(w0 << 7) >> 27) * xb[i + 4u]
+                             + (float)((int32_t)(w0 << 2) >> 27) * xb[i + 5u]
+                             + (float)((int32_t)(((w0 >> 30) | (w1 << 2)) << 27) >> 27) * xb[i + 6u]
+                             + (float)((int32_t)(w1 << 24) >> 27) * xb[i + 7u];
+                    }
+                    for (; i < take; i++)
+                        sum += (float)pb_code_at(cb, 5u, base + i) * xb[i];
                 } else if (e->bits == 4u) {
                     const uint8_t *cbr = cb + (base >> 1);
                     for (i = 0; i + 1u < take; i += 2u) {

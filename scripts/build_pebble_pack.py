@@ -18,6 +18,9 @@ A 2-D weight matrix is stored as
     scales  ceil(cols_padded / group) * rows  (fp16, one per group)
 Vectors and small tensors stay fp32. `lm_head.weight` is not stored: the source
 ties it to `wte.weight` byte for byte, and the guest reads the head from wte.
+
+Header `flags` low 3 bits hold the uniform width of a single-width pack; 0 means
+the widths are per-entry (`bits` in each table entry), as with `--policy`.
 """
 
 from __future__ import annotations
@@ -134,11 +137,14 @@ def quantize(matrix: np.ndarray, bits: int, group: int) -> tuple[bytes, bytes, d
     elif bits == 6:
         qmax = 31
         levels = 64
+    elif bits == 5:
+        qmax = 15
+        levels = 32
     elif bits == 4:
         qmax = 7
         levels = 16
     else:
-        raise ValueError("bits must be 4, 6 or 8")
+        raise ValueError("bits must be 4, 5, 6 or 8")
     scale = np.where(amax > 0, amax / qmax, 1.0)
     codes = np.rint(view / scale[:, :, None]).astype(np.int64)
     codes = np.clip(codes, -(levels // 2 - 1), qmax)
@@ -155,6 +161,8 @@ def quantize(matrix: np.ndarray, bits: int, group: int) -> tuple[bytes, bytes, d
         payload = flat.astype(np.int8).tobytes()
     else:
         payload = pack_nbits(flat, bits)
+    if not np.array_equal(unpack_nbits(payload, rows, cols_p, bits), flat):
+        raise ValueError(f"{bits}-bit pack/unpack roundtrip is not exact")
     deq = (codes.astype(np.float64) * scale[:, :, None]).reshape(rows, cols_p)
     err = np.abs(deq[:, :cols] - matrix[:, :cols])
     info = dict(bits=bits, group=group, cols_padded=cols_p,
@@ -166,14 +174,63 @@ def quantize(matrix: np.ndarray, bits: int, group: int) -> tuple[bytes, bytes, d
 
 def pack_nbits(codes: np.ndarray, bits: int) -> bytes:
     """Row-major little-endian bit packing; group*cols must land on whole bytes."""
+    if bits == 8:
+        return codes.astype(np.int8).tobytes()
     if bits == 4:
         if codes.shape[1] % 2:
             raise ValueError("4-bit packing needs even columns")
         lo = codes[:, 0::2].astype(np.uint8) & 0x0F
         hi = codes[:, 1::2].astype(np.uint8) & 0x0F
         return ((hi << 4) | lo).astype(np.uint8).tobytes()
+    if bits == 5:
+        return pack5(codes)
     if bits == 6:
         return pack6(codes)
+    raise ValueError(bits)
+
+
+def pack5(codes: np.ndarray) -> bytes:
+    """8 codes into 5 bytes, LSB-first; 64-code groups are byte-aligned (40 B).
+
+    This is the same bit order as the W5 quality probe's
+    ``pack_signed_group64`` (vendored ``wbit_packing.py``), so a 5-bit pack is
+    the measured W5 representation, not a new one.
+    """
+    if codes.shape[1] % 64:
+        raise ValueError("5-bit packing needs columns divisible by 64")
+    q = codes.reshape(codes.shape[0], -1, 64).astype(np.uint32) & 0x1F
+    bits = (q[..., None] >> np.arange(5, dtype=np.uint32)) & 1
+    return np.packbits(bits.reshape(codes.shape[0], -1, 320),
+                       axis=2, bitorder="little").tobytes()
+
+
+def unpack_nbits(payload: bytes, rows: int, cols_p: int, bits: int) -> np.ndarray:
+    """Inverse of pack_nbits, used as the packer's own roundtrip check."""
+    raw = np.frombuffer(payload, dtype=np.uint8)
+    if bits == 8:
+        return raw.view(np.int8).reshape(rows, cols_p).astype(np.int64)
+    if bits == 4:
+        b = raw.reshape(rows, -1)
+        lo = (b & 0x0F).astype(np.int64)
+        hi = ((b >> 4) & 0x0F).astype(np.int64)
+        out = np.empty((rows, b.shape[1] * 2), dtype=np.int64)
+        out[:, 0::2] = np.where(lo >= 8, lo - 16, lo)
+        out[:, 1::2] = np.where(hi >= 8, hi - 16, hi)
+        return out
+    if bits == 6:
+        b = raw.reshape(rows, -1, 3).astype(np.uint32)
+        word = b[:, :, 0] | (b[:, :, 1] << 8) | (b[:, :, 2] << 16)
+        out = np.empty((rows, word.shape[1] * 4), dtype=np.int64)
+        for lane in range(4):
+            v = ((word >> (6 * lane)) & 0x3F).astype(np.int64)
+            out[:, lane::4] = np.where(v >= 32, v - 64, v)
+        return out
+    if bits == 5:
+        b = raw.reshape(rows, -1, 40)
+        bits_arr = np.unpackbits(b, axis=2, bitorder="little").reshape(rows, -1, 64, 5)
+        u = (bits_arr.astype(np.int64) << np.arange(5, dtype=np.int64)).sum(axis=-1)
+        q = np.where(u >= 16, u - 32, u)
+        return q.reshape(rows, cols_p)
     raise ValueError(bits)
 
 
@@ -268,6 +325,20 @@ def build(model: str, source: Path, out: Path, bits: int, group: int,
                                          "sha256": hashlib.sha256(flat).hexdigest()}
         entries.append(entry)
 
+    quant = [v for v in manifest["tensors"].values() if "bits" in v]
+    hist: dict[int, int] = {}
+    for v in quant:
+        hist[v["bits"]] = hist.get(v["bits"], 0) + v["code_bytes"]
+    manifest["quantized"] = {
+        "tensors": len(quant),
+        "code_bytes": sum(v["code_bytes"] for v in quant),
+        "scale_bytes": sum(v["scale_bytes"] for v in quant),
+        "payload_bytes": sum(v["code_bytes"] + v["scale_bytes"] for v in quant),
+        "code_bytes_by_width": {str(k): hist[k] for k in sorted(hist)},
+    }
+    if quant_bits:
+        manifest["bits_by_matrix"] = dict(sorted(quant_bits.items()))
+
     table = bytearray()
     for e in entries:
         nm = e["name"].encode("ascii")
@@ -297,7 +368,7 @@ def build(model: str, source: Path, out: Path, bits: int, group: int,
                           geom["d_conv"], geom["mamba_headdim"], geom["attn_heads"],
                           geom["mlp_hidden"], geom["vocab"], geom["n_layers"], mask)
     header += struct.pack(">IIIII", len(entries), table_off, data_off, group,
-                          (bits & 7) | (0 << 3))
+                          0 if quant_bits else (bits & 7))
     header += struct.pack(">I", 0)  # reserved
     if len(header) > header_len:
         raise SystemExit(f"header is {len(header)} bytes, exceeds {header_len}")
@@ -322,17 +393,35 @@ def main() -> int:
     ap.add_argument("--model", choices=sorted(GEOMETRY), required=True)
     ap.add_argument("--source", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--bits", type=int, choices=(4, 6, 8), default=8)
+    ap.add_argument("--bits", type=int, choices=(4, 5, 6, 8), default=8)
     ap.add_argument("--group", type=int, default=64)
+    ap.add_argument("--policy", type=Path, default=None,
+                    help="JSON receipt with bits_by_matrix (e.g. PEBBLE25_POLICY_DECISION.json)")
     ap.add_argument("--manifest", type=Path, default=None)
     ap.add_argument("--no-sha-check", action="store_true")
     args = ap.parse_args()
 
     if args.group % 64 or args.group < 64:
-        raise SystemExit("group must be a multiple of 64 for 6-bit packing density")
+        raise SystemExit("group must be a multiple of 64 for 5/6-bit packing density")
+
+    quant_bits = None
+    if args.policy:
+        doc = json.loads(args.policy.read_text())
+        quant_bits = doc.get("bits_by_matrix")
+        if quant_bits is None:
+            quant_bits = doc.get("adopted_policy_numbers", {}).get("bits_by_matrix")
+        if not isinstance(quant_bits, dict) or not quant_bits:
+            raise SystemExit(f"{args.policy}: no bits_by_matrix mapping found")
+        bad = {n: b for n, b in quant_bits.items() if b not in (4, 5, 6, 8)}
+        if bad:
+            raise SystemExit(f"{args.policy}: unsupported widths {bad}")
+        quantized = quantized_kinds(GEOMETRY[args.model])
+        unknown = sorted(set(quant_bits) - quantized)
+        if unknown:
+            raise SystemExit(f"{args.policy}: names not quantized by this packer: {unknown}")
 
     manifest = build(args.model, args.source, args.out, args.bits, args.group,
-                     not args.no_sha_check)
+                     not args.no_sha_check, quant_bits=quant_bits)
     mp = args.manifest or args.out.with_suffix(".manifest.json")
     mp.write_text(json.dumps(manifest, indent=1) + "\n")
 
@@ -342,6 +431,9 @@ def main() -> int:
     print(f"bytes     {manifest['pack']['bytes']:,}")
     print(f"sha256    {manifest['pack']['sha256']}")
     print(f"tensors   {manifest['pack']['tensor_count']} ({len(q)} quantized)")
+    qs = manifest["quantized"]
+    print(f"quantized {qs['payload_bytes']:,} B = {qs['code_bytes']:,} code + {qs['scale_bytes']:,} scales")
+    print("widths    " + ", ".join(f"{k}b:{v:,}" for k, v in qs["code_bytes_by_width"].items()))
     if worst:
         print(f"worst q   {worst['rel_err']:.3e} rel ({worst['bits']}-bit g{worst['group']})")
     print(f"manifest  {mp}")

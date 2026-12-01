@@ -351,11 +351,19 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
  * console's own allocator, not a host model. */
 static void report_mem(const pb_model *m, const char *phase)
 {
+#ifdef PB_HOST_PLATFORM
+    /* macOS/glibc host builds have no newlib mallinfo(); the host harness is
+     * control-flow evidence only, so the allocator row is zero there. */
+    debugf("T64BENCH,PEBBLE_MEM,phase=%s,arena=0,uordblks=0,fordblks=0,"
+           "keepcost=0,resident_f32=%" PRIu32 "\n",
+           phase, m->r_const_words * 4u);
+#else
     struct mallinfo mi = mallinfo();
     debugf("T64BENCH,PEBBLE_MEM,phase=%s,arena=%d,uordblks=%d,fordblks=%d,"
            "keepcost=%d,resident_f32=%" PRIu32 "\n",
            phase, mi.arena, mi.uordblks, mi.fordblks, mi.keepcost,
            m->r_const_words * 4u);
+#endif
 }
 
 static int fail(const char *stage, t64_status_data *status)

@@ -20,7 +20,6 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-pebble-realckpt-20261124")
-from tensor_adapter import import_tensors  # noqa: E402
 
 MAGIC = b"T64PBL01"
 NAME_MAX = 40
@@ -82,6 +81,11 @@ def dequantize(raw: bytes, h: dict, e: dict) -> np.ndarray:
         for lane in range(4):
             v = ((word >> (6 * lane)) & 0x3F).astype(np.int64)
             q[:, lane::4] = np.where(v >= 32, v - 64, v)
+    elif e["bits"] == 5:
+        b = codes.reshape(rows, groups, 40)
+        bits = np.unpackbits(b, axis=2, bitorder="little").reshape(rows, groups, 64, 5)
+        u = (bits.astype(np.int64) << np.arange(5, dtype=np.int64)).sum(axis=-1)
+        q = np.where(u >= 16, u - 32, u).astype(np.float64).reshape(rows, pad)
     elif e["bits"] == 4:
         lo = (codes & 0x0F).astype(np.int64)
         hi = ((codes >> 4) & 0x0F).astype(np.int64)
@@ -121,6 +125,7 @@ def main() -> int:
     args = ap.parse_args()
 
     h, tensors = load_tensors(args.pack, args.manifest)
+    from tensor_adapter import import_tensors  # lazy: only the parity oracle needs it
     model = import_tensors(tensors, args.model)
     ids = [int(t) for t in args.tokens.split(",") if t != ""]
     fwd = model.forward_incremental(np.asarray(ids, dtype=np.int64))
