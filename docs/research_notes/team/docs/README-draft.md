@@ -54,7 +54,7 @@ Run from `repo/` root:
 2. **Advisory preflight** (status check, not a gate — `docs/REPOSITORY_WORKFLOW.md`):
    `./scripts/check_upstream_main_only.sh`
    Contacts `origin` and reports any branch other than `main`. **Verified: EXIT=0** with an advisory line about a pre-existing origin branch `lane/t-torch-parity-20261109-0306` lacking a worktree lease (not created by this lane; left alone).
-3. **Unit tests**: `tests/` (13 `test_*.py` files + `verify_b1_q14_pack.py`, repo-root `conftest.py` sets the SC64 hold path for hardware-free tests). The repo docs assume a venv with pytest; on this Studio the system `python3` (3.9.6) has **no pytest module** and `repo/.venv` is a **broken symlink** (`python3.14 → /opt/homebrew/opt/python@3.14/...`, target absent — built for a different Mac), so `python3 -m pytest tests/` is **not runnable here as-is** (verified outputs in appendix).
+3. **Unit tests**: `tests/` (13 `test_*.py` files + `verify_b1_q14_pack.py`, repo-root `conftest.py` sets the SC64 hold path for hardware-free tests). The repo docs assume a venv with pytest; on this Studio the system `python3` (`/usr/bin/python3`, 3.9.6) has **no pytest module** and `repo/.venv/bin/python3.14` is a **broken symlink** (target `/opt/homebrew/opt/python@3.14/bin/python3.14` absent — the venv was built for a different Mac; `[ -e ]` fails — an expected-absent path, not cited as available), so `python3 -m pytest tests/` is **not runnable here as-is** (verified outputs in appendix).
 4. **N64 ROM builds** (per `benchmarks/n64/README.md` and `docs/ENVIRONMENT_MAP_MAC_2026-10-03.md`):
    `cd benchmarks/n64 && export N64_INST="$HOME/.local/share/n64-toolchain" && make -j4 ...`
    `benchmarks/n64/Makefile` is present and requires `N64_INST`; the toolchain path is absent on this Studio (verified) → **not runnable here** (Studio-only rule).
@@ -93,9 +93,9 @@ All checks ran on this Mac Studio; `repo/`-relative paths were checked with `cd 
 | Preflight | `./scripts/check_upstream_main_only.sh` | `EXIT=0`; advisory: `lane/t-torch-parity-20261109-0306 has no worktree lease` (pre-existing, not ours) |
 | N64 toolchain | `ls -d ~/.local/share/n64-toolchain` | `No such file or directory` (absent on Studio) |
 | Ares | `ls -d /Applications/ares.app` | `No such file or directory` (absent on Studio) |
-| System Python | `python3 --version` | `Python 3.9.6` |
-| pytest on system python | `python3 -m pytest --version` | `No module named pytest` |
-| Repo venv | `ls -l .venv/bin/python3.14`; `.venv/bin/python3.14 --version` | symlink `→ /opt/homebrew/opt/python@3.14/bin/python3.14`; `no such file or directory` (broken on this host) |
+| System Python (the real interpreter on this Studio) | `which python3`; `python3 --version` | `/usr/bin/python3`; `Python 3.9.6` |
+| pytest on system python | `python3 -m pytest --version` | `No module named pytest` (resolves to `/Applications/Xcode.app/Contents/Developer/usr/bin/python3`) |
+| Repo venv interpreter — **expected-absent** (broken symlink) | `ls -l .venv/bin/python3.14`; `[ -e .venv/bin/python3.14 ]`; `.venv/bin/python3.14 --version` | link exists `→ /opt/homebrew/opt/python@3.14/bin/python3.14` but target absent (venv built for a different Mac) → `[ -e ]` fails, `no such file or directory`. Recorded as evidence of absence only — **not cited as an available path** |
 | `~/NVM` symlink | `ls -ld /Users/tech/NVM/workspaces/Tensor64 /Volumes/sNVM/workspaces/Tensor64` | both resolve to the same directory (Nov 30 17:19) |
 
 Re-verification 2026-12-01T03:54Z (after lead commit `da39ace7f`):
