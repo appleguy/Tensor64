@@ -52,7 +52,9 @@ GEOMETRY = {
 
 PINNED_SHA = {
     "25M": "6bf534a800165b6b79e1951a1cf743080f13268c81d0e58957b01d3a28188038",
-    "10M": "0d51db7d3a0a3d5a8d2b0d31aa0f6ee6a2b6ea5d0e1a2fb0b6b23ac6e035ee89",
+    # 10M: basically-ai/Pebble-10M @ eebf5dadcf997917c35feb50b3052b3b9f44c0eb, verified against the HF
+    # LFS sha256 2026-12-01 (the pin from 34698b819 was garbled in the middle and never matched).
+    "10M": "0d51db7dc009f60c0779be502166679d478a58a28aee414e8df2f2e1e035ee89",
 }
 
 NAME_MAX = 40
