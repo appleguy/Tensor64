@@ -172,6 +172,46 @@ def quantize(matrix: np.ndarray, bits: int, group: int) -> tuple[bytes, bytes, d
     return payload, scales_be.tobytes(), info
 
 
+def quantize_from_codes(matrix: np.ndarray, bits: int, group: int, codes_in: np.ndarray,
+                        scales_in: np.ndarray) -> tuple[bytes, bytes, dict]:
+    """Pack externally chosen signed codes + fp16 scales (e.g. GPTQ) in the same layout as
+    quantize(). codes_in: int [rows, cols_padded]; scales_in: float16 [rows, groups] holding
+    the real scale. Stored scale = scale * 1024, which is exact in fp16 (power-of-two)."""
+    rows, cols = matrix.shape
+    cols_p = -(-cols // group) * group
+    groups = cols_p // group
+    qmax = {8: 127, 6: 31, 5: 15, 4: 7}[bits]
+    codes = np.asarray(codes_in).astype(np.int64)
+    if codes.shape != (rows, cols_p):
+        raise ValueError(f"codes shape {codes.shape} != {(rows, cols_p)}")
+    if codes.min() < -qmax or codes.max() > qmax:
+        raise ValueError(f"codes outside +-{qmax}")
+    sc16 = np.asarray(scales_in, dtype=np.float16)
+    if sc16.shape != (rows, groups):
+        raise ValueError(f"scales shape {sc16.shape} != {(rows, groups)}")
+    stored = (sc16.astype(np.float32) * 1024.0).astype(np.float16)
+    if not np.array_equal(stored.astype(np.float32), sc16.astype(np.float32) * 1024.0):
+        raise ValueError("scale*1024 is not exact in fp16")
+    if not np.all(np.isfinite(stored.astype(np.float32))):
+        raise ValueError("scale out of fp16 range")
+    scales_be = stored.astype(">f2")
+    if bits == 8:
+        payload = codes.astype(np.int8).tobytes()
+    else:
+        payload = pack_nbits(codes, bits)
+    if not np.array_equal(unpack_nbits(payload, rows, cols_p, bits), codes):
+        raise ValueError(f"{bits}-bit pack/unpack roundtrip is not exact")
+    scale = sc16.astype(np.float64)
+    deq = (codes.reshape(rows, groups, group) * scale[:, :, None]).reshape(rows, cols_p)
+    err = np.abs(deq[:, :cols] - matrix[:, :cols])
+    info = dict(bits=bits, group=group, cols_padded=cols_p,
+                code_bytes=len(payload), scale_bytes=scales_be.nbytes,
+                max_abs_err=float(err.max()), mean_abs_err=float(err.mean()),
+                rel_err=float(err.max() / (np.abs(matrix[:, :cols]).max() + 1e-30)),
+                source="external codes")
+    return payload, scales_be.tobytes(), info
+
+
 def pack_nbits(codes: np.ndarray, bits: int) -> bytes:
     """Row-major little-endian bit packing; group*cols must land on whole bytes."""
     if bits == 8:
@@ -263,7 +303,8 @@ def quantized_kinds(geom: dict) -> dict[str, int]:
 # -------------------------------------------------------------------- build
 
 def build(model: str, source: Path, out: Path, bits: int, group: int,
-          verify_sha: bool, quant_bits: dict[str, int] | None = None) -> dict:
+          verify_sha: bool, quant_bits: dict[str, int] | None = None,
+          codes_npz: Path | None = None) -> dict:
     geom = GEOMETRY[model]
     actual_sha = file_sha256(source)
     expected = PINNED_SHA.get(model)
@@ -280,6 +321,8 @@ def build(model: str, source: Path, out: Path, bits: int, group: int,
         raise SystemExit("lm_head is not byte-identical to wte; the tied-head assumption is wrong")
 
     to_quant = quantized_kinds(geom)
+    ext = np.load(codes_npz) if codes_npz else None
+    n_ext = 0
     entries = []
     data = bytearray()
     manifest = {"schema": "t64.pebble.pack.v1", "model": model,
@@ -299,7 +342,14 @@ def build(model: str, source: Path, out: Path, bits: int, group: int,
             if arr.ndim != 2:
                 raise SystemExit(f"{name}: expected 2-D")
             b = (quant_bits or {}).get(name, bits)
-            codes, scales, info = quantize(arr, b, group)
+            if ext is not None and f"{name}::codes" in ext:
+                if int(ext[f"{name}::bits"]) != b:
+                    raise SystemExit(f"{name}: --codes bits {int(ext[f'{name}::bits'])} != {b}")
+                codes, scales, info = quantize_from_codes(arr, b, group, ext[f"{name}::codes"],
+                                                          ext[f"{name}::scales"])
+                n_ext += 1
+            else:
+                codes, scales, info = quantize(arr, b, group)
             while len(data) % ALIGN:
                 data.append(0)
             entry.update(kind=KIND_QUANT, rows=arr.shape[0], cols=arr.shape[1],
@@ -381,6 +431,8 @@ def build(model: str, source: Path, out: Path, bits: int, group: int,
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(bytes(blob))
 
+    manifest["external_codes"] = {"npz": str(codes_npz) if codes_npz else None,
+                                  "matrices": n_ext}
     manifest["pack"] = {"path": str(out), "bytes": len(blob),
                         "sha256": hashlib.sha256(bytes(blob)).hexdigest(),
                         "data_bytes": len(data), "tensor_count": len(entries)}
@@ -398,6 +450,9 @@ def main() -> int:
     ap.add_argument("--policy", type=Path, default=None,
                     help="JSON receipt with bits_by_matrix (e.g. PEBBLE25_POLICY_DECISION.json)")
     ap.add_argument("--manifest", type=Path, default=None)
+    ap.add_argument("--codes", type=Path, default=None,
+                    help="npz with <name>::codes/::scales/::bits per matrix (e.g. GPTQ from "
+                         "scripts/pebble_gptq_codes.py); those matrices skip round-to-nearest")
     ap.add_argument("--no-sha-check", action="store_true")
     args = ap.parse_args()
 
@@ -421,7 +476,7 @@ def main() -> int:
             raise SystemExit(f"{args.policy}: names not quantized by this packer: {unknown}")
 
     manifest = build(args.model, args.source, args.out, args.bits, args.group,
-                     not args.no_sha_check, quant_bits=quant_bits)
+                     not args.no_sha_check, quant_bits=quant_bits, codes_npz=args.codes)
     mp = args.manifest or args.out.with_suffix(".manifest.json")
     mp.write_text(json.dumps(manifest, indent=1) + "\n")
 

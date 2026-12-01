@@ -1,5 +1,10 @@
 # Pebble-25M: real λ=0.01 pack from the pinned FP32 checkpoint (t64-lead, 2026-12-01)
 
+> **Correction (same day):** this pack was quantized by round-to-nearest. Its quality is
+> **2.6× worse KL** than the adopted GPTQ policy (0.0458 vs 0.0176 bits, 172 vs 175/192). Use
+> the GPTQ pack `9589ebb2…` from `2026-12-01_pebble25_gptq_pack.md`. Byte counts, histogram, RSP
+> count and exponent-floor results below hold for both packs.
+
 **Evidence class:** HOST build + SIM-PIPE-UNVALIDATED count. No console run (console
 parked, see `2026-12-01_console_boot_diagnosis.md`).
 
