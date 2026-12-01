@@ -184,3 +184,12 @@ hashes above already encode that).
 - `benchmarks/n64/rsp_multipos_i4_probe/main_q6_probe.c` (new)
 - `benchmarks/n64/rsp_multipos_i4_probe/Makefile.q6` (adds `probe`,
   `probe-fixtures`)
+
+## Reproduction (t64-lead takeover, 2026-12-01T23:30Z)
+
+REPRODUCED: gate source commit `fae78c79b` exported from the Studio repo via
+`git archive` (piped over ssh) into a fresh `~/T64-build/q6-regate-20261201` on mac.local
+(the original build tree `~/T64-build/20261201` was lost in the 2026-12-01T20:29Z
+scratch-wipe incident), then `make -f Makefile.q6 all` re-run under `nice -n 10` with the
+same toolchain. `rsp_multipos_q6_candidate.z64` is byte-identical: SHA-256
+`94cf9cc38164b7aae30eea14bc1d2fe2aec1ac43ae6cd26356f9d0677292232a` — matches row 13 exactly.
