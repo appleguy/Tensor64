@@ -186,7 +186,10 @@ typedef struct {
 
 static uint8_t *rom_copy(const char *name, uint32_t *out_bytes)
 {
-    uint32_t addr = dfs_rom_addr(name);
+    /* dfs_rom_addr() returns the KSEG1 view (0xB0000000 + PI offset); the PI
+     * wants the physical bus address, as the pack reader already masks. Without
+     * the mask ares returned open-bus data and the demo failed prompts_magic. */
+    uint32_t addr = dfs_rom_addr(name) & 0x1FFFFFFFu;
     int size = dfs_rom_size(name);
     uint8_t *p;
     if (!addr || size <= 0)
