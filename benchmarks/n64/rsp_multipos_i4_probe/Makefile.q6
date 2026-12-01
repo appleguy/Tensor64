@@ -17,9 +17,29 @@ OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i
        $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o \
        $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_scaled_i4_prod.o
 
-.PHONY: all host-check candidate-check startup-check address-check
+PROBE_OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6_probe.o \
+       $(BUILD_DIR)/gemv_i4.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+       $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/rsp_multipos_q6.o
+
+.PHONY: all host-check candidate-check startup-check address-check probe probe-fixtures
 all: rsp_multipos_q6_candidate.z64
 	printf 'NZL' | dd of=rsp_multipos_q6_candidate.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
+
+probe: rsp_multipos_q6_probe.z64
+	printf 'NZL' | dd of=rsp_multipos_q6_probe.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
+
+rsp_multipos_q6_probe.z64: $(BUILD_DIR)/rsp_multipos_q6_probe.elf
+$(BUILD_DIR)/rsp_multipos_q6_probe.elf: $(PROBE_OBJS)
+
+$(BUILD_DIR)/main_q6_probe.o: main_q6_probe.c q6_contract.h q6_probe_fixtures.h q6_mailbox_wire.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+probe-fixtures:
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I. -I../kernels \
+	  gen_q6_probe_fixtures.c -o $(BUILD_DIR)/gen_q6_probe_fixtures
+	$(BUILD_DIR)/gen_q6_probe_fixtures
 
 rsp_multipos_q6_candidate.z64: $(BUILD_DIR)/rsp_multipos_q6_candidate.elf
 $(BUILD_DIR)/rsp_multipos_q6_candidate.elf: $(OBJS)
