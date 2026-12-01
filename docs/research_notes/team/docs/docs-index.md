@@ -1,7 +1,7 @@
 # Tensor64 docs index (de-duplicated, by topic) — DRAFT
 
 **DRAFT** — docs lane. **VERIFIED-AT:** 2026-12-01T02:58Z (UTC); inventory commands recorded below were run 2026-12-01 01:25–01:45 UTC against repo HEAD `e7edfc8c95`. HEAD later advanced to `da39ace7f` (lead, "docs(AGENTS): Studio workspace…"), which touched only `AGENTS.md` (1 file, +10/−6, per `git show --stat da39ace7f`) — the inventory below therefore remains valid (re-checked 2026-12-01T03:54Z). Paths are relative to `/Users/tech/NVM/workspaces/Tensor64/repo/`.
-**Map-lane consistency:** `notes/team/map/deliver/` is **empty** (verified 2026-12-01: `ls` prints nothing) — no map deliverable to reconcile against; noted, no conflict.
+**Map-lane consistency:** `notes/team/map/deliver/` was empty at first verification (2026-12-01T02:58Z), then the map lane published `repo-map.md` + `stale-docs.md` (commit `402f183ca`; both VERIFIED-AT 2026-12-01T03:57:00Z at HEAD `da39ace7f`). Reconciled 2026-12-01T05:30Z — see §8.
 
 ## Recorded inventory commands (and outputs)
 
@@ -23,7 +23,7 @@ Status labels: **current** (live entry point) · **historical** (dated evidence,
 
 | File | Status | Note / evidence |
 |---|---|---|
-| `README.md` | current | Project front door; links `docs/CURRENT_PROGRAM_STATUS.md` as "authoritative priority order" — but that file now self-declares historical (see §3), so treat README's status section (Oct 1 benchmark narratives) as historical |
+| `README.md` | current (front door) | Project front door; line 15 still names the obsolete `/Volumes/NVM/AI Coding Projects/Tensor64` checkout (space variant — noted by map lane `repo-map.md`; outside stale-docs' literal pattern table); links `docs/CURRENT_PROGRAM_STATUS.md` as "authoritative priority order" — but that file now self-declares historical (see §3), so treat README's status section (Oct 1 benchmark narratives) as historical |
 | `AGENTS.md` | current | Authoritative agent rules (with `docs/REPOSITORY_WORKFLOW.md`); 2026-11-14 coherence/accuracy focus; updated `da39ace7f` (2026-11-30T19:34-08:00): now encodes the Studio workspace path, one-trunk and Studio-only rules, and repoints the n64-research corpus to `~/NVM/workspaces/Tensor64/research/n64-research` (pointer paths verified present) |
 | `CLAUDE.md` | current | 3-line pointer: `@AGENTS.md` only |
 | `SPEC.md` | current | Product contract: 2026-11-30 target, gates G1/G2/G3, 16K tokenizer of record |
@@ -114,6 +114,15 @@ Status labels: **current** (live entry point) · **historical** (dated evidence,
 - `missions/n64-runtime/` — `SPEC.md` + slices (active) — **current**.
 - `missions/diffusion-text-lm/` — `SPEC.md` + slices — **parked** (INDEX.md: status conflict noted; PLANNING_ITERATIONS says parked).
 - `missions/headrank-english-tokenizer-20261103/HANDOFF.md` — execution handoff for the 2026-11-03 head-rank/tokenizer decision space — **historical**.
+
+## 8. Consistency with map-lane deliverables (reconciled 2026-12-01T05:30Z)
+
+The map lane published `notes/team/map/deliver/repo-map.md` and `stale-docs.md` (commit `402f183ca`; both VERIFIED-AT 2026-12-01T03:57:00Z at HEAD `da39ace7f`). This index was checked against both:
+
+- **Counts reconcile.** This index: 2609 working-tree files under `docs/` (`find docs -type f | wc -l`, at `e7edfc8c9`, includes untracked `docs/.DS_Store`). `repo-map.md`: 2608 **tracked** files (`git ls-files -- docs | wc -l`, at `da39ace7f` — after this lane's 3-file publish `0573a203c` and the tok lane's publish). Current: `git ls-files -- docs | wc -l` = **2615** at HEAD `14a5c2fb5` (verified 2026-12-01T05:2xZ; later lane publishes added `docs/research_notes/team/*` files). Different snapshot points and metrics (working-tree vs tracked) — no contradiction; the topic grouping above is unaffected.
+- **Stale-location findings agree.** `stale-docs.md` (671 files matching six obsolete patterns A–F) corroborates this index's superseded/stale marks: `docs/REPOSITORY_WORKFLOW.md` (pattern A, line 9 — flagged in my §2/§5), `docs/research_notes/2026-10-13_principal_architect_cursor.md` (A — stale, my §3), `2026-10-19_codesign_lead_cursor.md` (A+E — historical, my §3), archive CURSOR-* files (A/E — historical by construction, my §4.9). `repo-map.md` separately notes root `README.md` still names the obsolete space-variant checkout path (line 15 — now noted in my §1).
+- **This lane's own file.** `stale-docs.md` lists `docs/research_notes/team/docs/README-draft.md` under pattern A: the match is the substring in the Mac Pro data path `/Volumes/NVM/AI_Coding_Projects/Tensor64-work/` (hardware-evidence workspaces per `data-pointers/README.md` — an accurate data location, not the obsolete checkout). Clarified inline in `README-draft.md`.
+- **No conflicts found.** No map-lane statement contradicts this index; both use the same HEAD basis (`da39ace7f`) for their respective verifications.
 
 ## How to use this index
 

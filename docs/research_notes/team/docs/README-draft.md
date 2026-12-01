@@ -68,7 +68,7 @@ CI definition (verified present): `.github/workflows/ci.yml` (portable gates on 
 Owner rule (2026-11-30): repository copies consolidated onto the Studio; **large training data and checkpoints do not move**.
 
 - **Mac Pro, Vault (ZFS):** `/Volumes/Vault/Agentic/Tensor64/working/t64-corpus` (1.31 TiB acquisition/curated corpora) and `.../working/t64q1` (Q1 checkpoints); plus `d640-*`/KD/refresh runs under `/Volumes/Vault/Tensor64/`.
-- **Mac Pro, NVM:** `/Volumes/NVM/Tensor64-Data/{g2,g3_work,g4a_work}` (~1.5 TiB working corpora); hardware-evidence workspaces under `/Volumes/NVM/AI_Coding_Projects/Tensor64-work/`.
+- **Mac Pro, NVM:** `/Volumes/NVM/Tensor64-Data/{g2,g3_work,g4a_work}` (~1.5 TiB working corpora); hardware-evidence workspaces under `/Volumes/NVM/AI_Coding_Projects/Tensor64-work/` (evidence workspaces — a different directory from the consolidated checkout, cited from `data-pointers/README.md`; the substring `AI_Coding_Projects/Tensor64` is the old-checkout path only as a prefix).
 - **Flux (10.0.1.68):** `/home/tech/t64/fresh/run2/` — the **completed** student training (step 23000 / 3.01 B tokens; `final.pt` 3.7 GB, `latest.pt` 11.17 GB); fresh load/content verification still not done.
 - **WRX80 (10.0.2.100):** `/srv/wNVM` d640 run/perf checkpoints and mix8k corpora (~80 GB).
 
