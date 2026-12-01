@@ -1,4 +1,4 @@
-/* Host decode-cost comparison: canonical row decoder vs T64TIL01 tile decoder.
+/* Host decode-cost comparison: canonical row decoder vs T64TIL02 tile decoder.
  *
  * Decodes every quantized value of a pack through both paths and reports
  * ns/code. This is a HOST CPU measurement of the two C decoders; it is not an

@@ -45,13 +45,18 @@ VLOAD = {x for x in LOAD if x.startswith("l") and x not in {"lb","lbu","lh","lhu
 VSTORE = {x for x in STORE if x.startswith("s") and x not in {"sb","sh","sw"}}
 ALU = {"addiu", "addi", "addu", "add", "subu", "sub", "and", "andi", "or", "ori",
        "xor", "xori", "nor", "slt", "slti", "sltu", "sltiu", "sll", "srl", "sra",
-       "sllv", "srlv", "srav", "lui", "li", "move", "nop", "break"}
+       "sllv", "srlv", "srav", "lui", "li", "move", "nop", "break",
+       # Scalar integer multiply and HI/LO moves (R4000-style SU).  The model
+       # does not resolve the multiply latency; listings that care insert nops.
+       "mult", "multu", "mfhi", "mflo", "mthi", "mtlo"}
 # Fail closed rather than costing unknown opcodes at one issue cycle.
 VECTOR_OPS = {"vsar", "vand", "vnand", "vor", "vnor", "vxor", "vnxor",
               "vadd", "vsub", "vaddc", "vsubc", "veq", "vne", "vlt", "vge",
               "vcl", "vch", "vcr", "vmrg", "vabs", "vmudh", "vmadh",
               "vmudl", "vmudm", "vmudn", "vmadm", "vmadn", "vmadl",
-              "vmulf", "vmulu", "vmacf", "vmacu"}
+              "vmulf", "vmulu", "vmacf", "vmacu",
+              # Vector shifts (scalar shift amount in $vX[n] or an immediate).
+              "vsll", "vsrl", "vsra"}
 # VRCP/RSQ-family operations require a separate (measured) reciprocal model.
 
 FLAGS_IN = {"vmrg": ("VCC",), "vcl": ("VCC", "VCO", "VCE"),

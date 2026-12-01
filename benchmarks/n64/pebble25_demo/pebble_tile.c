@@ -1,4 +1,4 @@
-/* Reference decoder for the T64TIL01 tile+plane layout. See pebble_tile.h. */
+/* Reference decoder for the T64TIL02 tile+plane layout. See pebble_tile.h. */
 
 #include "pebble_tile.h"
 
@@ -23,8 +23,8 @@ void pb_tile_block(const uint8_t *base, uint32_t rows, uint32_t bits,
 {
     const uint32_t rb = pb_tile_row_bytes(bits);
     const uint32_t r0 = r8 * 8u;
+    const uint32_t hi_bytes = bits == 5u ? 8u : bits == 6u ? 16u : 0u;
     uint32_t nrows, lane, j, k;
-    const uint8_t *low, *hi, *sc;
     uint32_t bias;
 
     if (rb == 0u || r0 >= rows)
@@ -36,21 +36,18 @@ void pb_tile_block(const uint8_t *base, uint32_t rows, uint32_t bits,
 
     /* Group stride is rows*rb because every block is nrows*rb and the group's
      * blocks sum to exactly `rows` rows, including a short last block. */
-    low = base + ((size_t)g * rows + r0) * rb;
-    hi = low + 32u * nrows;
-    sc = hi + (bits == 5u ? 8u : bits == 6u ? 16u : 0u) * nrows;
-
     for (lane = 0; lane < nrows; lane++) {
-        const float s = pb_half_from_be(pb_be16(sc + 2u * lane)) * (1.0f / 1024.0f);
+        const uint8_t *row = base + ((size_t)g * rows + r0 + lane) * rb;
+        const float s = pb_half_from_be(pb_be16(row + 32u + hi_bytes)) *
+                        (1.0f / 1024.0f);
         for (j = 0; j < 16u; j++) {
-            const uint32_t i = j * nrows + lane;
-            const uint16_t w = pb_be16(low + 2u * i);
+            const uint16_t w = pb_be16(row + 2u * j);
             uint32_t h;
             if (bits == 5u) {
-                const uint8_t b = hi[i >> 1];
-                h = (i & 1u) ? (uint32_t)(b >> 4) : (uint32_t)(b & 0x0Fu);
+                const uint8_t b = row[32u + (j >> 1)];
+                h = (j & 1u) ? (uint32_t)(b >> 4) : (uint32_t)(b & 0x0Fu);
             } else if (bits == 6u) {
-                h = hi[i];
+                h = row[32u + j];
             } else {
                 h = 0u;
             }

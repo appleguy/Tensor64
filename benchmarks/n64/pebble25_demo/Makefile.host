@@ -2,7 +2,7 @@
 # portable core with the cart/DFS/PI layer stubbed (host_demo.c). Control-flow
 # and decode-path validation only; never a timing measurement.
 #
-# `tilecheck` is the T64TIL01 tile-layout parity oracle: it decodes the same
+# `tilecheck` is the T64TIL02 tile-layout parity oracle: it decodes the same
 # tensors through the canonical row decoder and the tile decoder and requires
 # bit-identical output.
 .PHONY: all clean tilecheck decodebench kv8

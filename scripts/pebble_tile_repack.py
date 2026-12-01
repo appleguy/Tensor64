@@ -8,23 +8,27 @@ script is the offline CPU re-packer. It makes no timing or hardware claim.
 Layout (all integers big-endian, as the RSP kernel expects):
 
   For each quantized tensor, for each 64-column group g, for each 8-row block
-  r8 (the last block may have nrows < 8):
+  r8 (the last block may have nrows < 8), rows are stored one after another
+  (row-major inside the block, T64TIL02):
 
-    low tile   16 * nrows 16-bit words, order [j][lane]
-               word(j,lane) = OR over k=0..3 of lo(j*4+k, lane) << (4*k)
+    row        16 low 16-bit words, then the high plane, then the scale
+               word j = OR over k=0..3 of lo(4j+k) << (4*k)
                lo = (code + bias) & 15, bias = 8 / 16 / 32 for 4 / 5 / 6 bits
-    high plane 5-bit: 16 * nrows nibbles, same [j][lane] order, packed two per
-               byte (low nibble first); high bit = ((code+bias) >> 4) & 1
-               6-bit: 16 * nrows bytes, same order; high 2 bits =
-               ((code+bias) >> 4) & 3, packed as 4 codes per byte (2 bits each)
+    high plane 5-bit: 8 bytes, byte b = nibble(2b) | nibble(2b+1) << 4,
+               nibble n = high bits of cols 4n..4n+3
+               6-bit: 16 bytes, byte j = 4 two-bit fields of cols 4j..4j+3
                4-bit: absent
-    scales     nrows * 2 bytes, one big-endian FP16 per row (per-row-per-group)
+    scale      2 bytes, one big-endian FP16 per row (per-row-per-group)
 
   Bytes per row per group: 4-bit 34, 5-bit 42, 6-bit 50. Summed over the pack
   this equals the canonical code+scale bytes exactly (18,361,720 B for the
   adopted lambda=0.01 policy); a different total is a bug, not rounding.
 
-The output is a T64TIL01 container with the same 80-byte header and 84-byte
+  T64TIL01 was the same tile with [j][lane] word order (one lqv = one j across
+  eight rows).  T64TIL02 is row-major so one row's 16 halfwords are contiguous
+  and a row loop needs two lqv, one or two llv and one lh.
+
+The output is a T64TIL02 container with the same 80-byte header and 84-byte
 table entries as T64PBL01. Quantized entries point at tile data and have
 scale_off = scale_bytes = 0 (the scales are inside the tile). F32 entries are
 copied unchanged. `flags` bit 0 = 1 marks the tile layout.
@@ -49,7 +53,7 @@ sys.path.insert(0, str(HERE))
 import build_pebble_pack as bp  # noqa: E402
 import pebble_pack_ref as ref  # noqa: E402
 
-MAGIC = b"T64TIL01"
+MAGIC = b"T64TIL02"
 VERSION = 1
 ALIGN = 16
 ENTRY_BYTES = 84
@@ -76,31 +80,26 @@ def tile_tensor(codes: np.ndarray, scales: np.ndarray, bits: int, group: int) ->
             nrows = min(8, rows - r8 * 8)
             block = codes[r8 * 8:r8 * 8 + nrows, g * group:(g + 1) * group]
             u = block + (1 << (bits - 1))
-            # low tile: [j][lane], 4 codes per 16-bit word
-            words = np.zeros((16, nrows), dtype=np.uint16)
-            for k in range(4):
-                lo = (u[:, k::4] & 15).astype(np.uint16)  # [lane][j]
-                words |= (lo.T << (4 * k))
-            out += words.astype(">u2").tobytes()
-            # high plane
-            if bits == 5:
-                nib = np.zeros((16, nrows), dtype=np.uint8)
+            for lane in range(nrows):
+                row = u[lane]
+                words = np.zeros(16, dtype=np.uint16)
                 for k in range(4):
-                    hi = ((u[:, k::4] >> 4) & 1).astype(np.uint8)
-                    nib |= (hi.T << k)
-                flat = nib.reshape(-1)
-                packed = (flat[0::2] & 0xF) | ((flat[1::2] & 0xF) << 4)
-                out += packed.astype(np.uint8).tobytes()
-            elif bits == 6:
-                hi = np.zeros((16, nrows), dtype=np.uint8)
-                for k in range(4):
-                    h2 = ((u[:, k::4] >> 4) & 3).astype(np.uint8)
-                    hi |= (h2.T << (2 * k))
-                out += hi.reshape(-1).astype(np.uint8).tobytes()
-            elif bits != 4:
-                raise ValueError(f"tile layout does not define {bits}-bit")
-            # per-row scales
-            out += scales[r8 * 8:r8 * 8 + nrows, g].astype(">f2").tobytes()
+                    words |= ((row[k::4] & 15).astype(np.uint16) << (4 * k))
+                out += words.astype(">u2").tobytes()
+                if bits == 5:
+                    nib = np.zeros(16, dtype=np.uint8)
+                    for k in range(4):
+                        nib |= (((row[k::4] >> 4) & 1).astype(np.uint8) << k)
+                    packed = (nib[0::2] & 0xF) | ((nib[1::2] & 0xF) << 4)
+                    out += packed.astype(np.uint8).tobytes()
+                elif bits == 6:
+                    hi = np.zeros(16, dtype=np.uint8)
+                    for k in range(4):
+                        hi |= (((row[k::4] >> 4) & 3).astype(np.uint8) << (2 * k))
+                    out += hi.astype(np.uint8).tobytes()
+                elif bits != 4:
+                    raise ValueError(f"tile layout does not define {bits}-bit")
+                out += struct.pack(">e", float(scales[r8 * 8 + lane, g]))
     return bytes(out)
 
 
@@ -112,31 +111,31 @@ def untile_tensor(data: bytes, rows: int, pad: int, bits: int, group: int):
     for g in range(groups):
         for r8 in range((rows + 7) // 8):
             nrows = min(8, rows - r8 * 8)
-            words = np.frombuffer(data[off:off + 32 * nrows], dtype=">u2").reshape(16, nrows)
-            off += 32 * nrows
-            u = np.zeros((nrows, 64), dtype=np.int64)
-            for k in range(4):
-                u[:, k::4] = (words.T >> (4 * k)) & 15
-            if bits == 5:
-                packed = np.frombuffer(data[off:off + 8 * nrows], dtype=np.uint8)
-                off += 8 * nrows
-                nib = np.zeros(16 * nrows, dtype=np.uint8)
-                nib[0::2] = packed & 0xF
-                nib[1::2] = packed >> 4
-                hi = nib.reshape(16, nrows)
+            for lane in range(nrows):
+                words = np.frombuffer(data[off:off + 32], dtype=">u2")
+                off += 32
+                u = np.zeros(64, dtype=np.int64)
                 for k in range(4):
-                    u[:, k::4] |= ((hi.T >> k) & 1) << 4
-            elif bits == 6:
-                hi = np.frombuffer(data[off:off + 16 * nrows], dtype=np.uint8).reshape(16, nrows)
-                off += 16 * nrows
-                for k in range(4):
-                    u[:, k::4] |= ((hi.T >> (2 * k)) & 3) << 4
-            elif bits != 4:
-                raise ValueError(f"tile layout does not define {bits}-bit")
-            scales[r8 * 8:r8 * 8 + nrows, g] = np.frombuffer(
-                data[off:off + 2 * nrows], dtype=">f2")
-            off += 2 * nrows
-            codes[r8 * 8:r8 * 8 + nrows, g * group:(g + 1) * group] = u - (1 << (bits - 1))
+                    u[k::4] = (words >> (4 * k)) & 15
+                if bits == 5:
+                    packed = np.frombuffer(data[off:off + 8], dtype=np.uint8)
+                    off += 8
+                    nib = np.zeros(16, dtype=np.uint8)
+                    nib[0::2] = packed & 0xF
+                    nib[1::2] = packed >> 4
+                    for k in range(4):
+                        u[k::4] |= ((nib >> k) & 1) << 4
+                elif bits == 6:
+                    hi = np.frombuffer(data[off:off + 16], dtype=np.uint8)
+                    off += 16
+                    for k in range(4):
+                        u[k::4] |= ((hi >> (2 * k)) & 3) << 4
+                elif bits != 4:
+                    raise ValueError(f"tile layout does not define {bits}-bit")
+                scales[r8 * 8 + lane, g] = np.frombuffer(
+                    data[off:off + 2], dtype=">f2")[0]
+                off += 2
+                codes[r8 * 8 + lane, g * group:(g + 1) * group] = u - (1 << (bits - 1))
     if off != len(data):
         raise ValueError(f"tile length {len(data)} != consumed {off}")
     return codes, scales
@@ -148,7 +147,7 @@ def repack(pack: Path, out: Path) -> dict:
     data = bytearray()
     manifest = {"schema": "t64.pebble.tilepack.v1", "source": str(pack),
                 "source_sha256": hashlib.sha256(raw).hexdigest(),
-                "layout": "low4 tile + K-bit plane, [j][lane], per-row scales",
+                "layout": "low4 tile + K-bit plane, row-major per 8-row block, per-row scales",
                 "tensors": {}}
     for e in entries:
         entry = dict(e)

@@ -1,19 +1,19 @@
 #ifndef TENSOR64_PEBBLE_TILE_H
 #define TENSOR64_PEBBLE_TILE_H
 
-/* Reference decoder for the T64TIL01 RSP tile+plane layout.
+/* Reference decoder for the T64TIL02 RSP tile+plane layout.
  *
  * The layout is produced offline by scripts/pebble_tile_repack.py: per 8x64
- * tile, a 256 B low-nibble tile in [j][lane] word order, a K-bit high plane in
- * the same order, then one big-endian fp16 scale per row (stored x1024, as in
- * the canonical pack). This C decoder is the parity oracle for the RSP kernel
+ * tile, rows are stored one after another, each row a 32 B low-nibble tile,
+ * a K-bit high plane and one big-endian fp16 scale (stored x1024, as in the
+ * canonical pack). This C decoder is the parity oracle for the RSP kernel
  * and a portable fallback; it is not the fast path.
  *
  * Evidence class: host reference only. Nothing here is a measurement. */
 
 #include <stdint.h>
 
-#define PB_TILE_MAGIC "T64TIL01"
+#define PB_TILE_MAGIC "T64TIL02"
 
 /* Bytes per row per 64-column group: 34 / 42 / 50 for 4 / 5 / 6 bits. */
 uint32_t pb_tile_row_bytes(uint32_t bits);

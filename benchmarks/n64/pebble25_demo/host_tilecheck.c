@@ -1,4 +1,4 @@
-/* Host parity check: T64TIL01 tile decoder vs canonical T64PBL01 row decoder.
+/* Host parity check: T64TIL02 tile decoder vs canonical T64PBL01 row decoder.
  *
  * Both decoders read the same integer codes and the same fp16 scales, so the
  * outputs must be bit-identical. This is a HOST check of the layout, not a

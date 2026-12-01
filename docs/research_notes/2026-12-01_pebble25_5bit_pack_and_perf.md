@@ -134,7 +134,7 @@ have decoded silently wrong. The missing pieces are now in:
   builds (macOS has no newlib `mallinfo`), restoring the host control.
 - `scripts/pebble_policy_pack.py`: builds a policy-shaped pack from an existing
   pack when the FP32 checkpoint is not mounted.
-- `scripts/pebble_tile_repack.py`: canonical pack → `T64TIL01` RSP tile+plane
+- `scripts/pebble_tile_repack.py`: canonical pack → `T64TIL02` RSP tile+plane
   layout, exact byte total, round-trip checked per tensor.
 - `benchmarks/n64/pebble25_demo/pebble_tile.{c,h}` and `host_tilecheck.c`: C
   reference decoder for the tile layout, bit-exact against the canonical row
@@ -190,13 +190,23 @@ scale per row. Per row per 64-column group that is **34 / 42 / 50 B** for
   payload (file 18,601,552 B, SHA `e22aac6d…`).
 - Codes and scales round-trip exactly for all 21 quantized tensors, including
   the partial 8-row block of the 2707-row `in_proj` (last block 3 rows).
-- Container `T64TIL01`: same 80 B header and 84 B entries, `flags` bit 0 = 1;
+- Container `T64TIL02`: same 80 B header and 84 B entries, `flags` bit 0 = 1;
   quantized entries carry the scales inside the tile (`scale_off =
   scale_bytes = 0`). An independent header parse recovers 68 tensors, table at
   80, data at 5,792, group 64.
 
-This is the offline re-packer only. The RSP kernel that consumes the layout is
-not written, and nothing here is timed.
+**Revision (same day):** the first cut stored the tile in `[j][lane]` word order
+(one `lqv` = one `j` across eight rows), which suits the C oracle but forces a
+row loop to load its 16 halfwords with 16 strided loads. `T64TIL02` stores the
+rows of each 8-row block one after another, so one row's 16 halfwords are
+contiguous and the RSP loop needs two `lqv`, one or two `llv` and one `lh`.
+Byte counts per row (34/42/50) and the 18,361,720 B total are unchanged; the
+tile pack SHA is now `1806bb46…` and `host_tilecheck` is still bit-exact
+(`values=24428224,mismatches=0`). The RSP kernel and its instruction count are
+in `2026-12-01_pebble25_rsp_tile_gemv.md`.
+
+This is the offline re-packer only; the RSP count is a separate pipe-model
+result, not a timing measurement.
 
 `benchmarks/n64/pebble25_demo/pebble_tile.c` is the C reference decoder for the
 layout (`pb_tile_block`, 4/5/6-bit, scale ×1/1024 as in the canonical pack), and
