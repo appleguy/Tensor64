@@ -162,15 +162,19 @@ def main() -> int:
         except SC64LockError as exc:
             print(f"sc64_aux_control: {exc}", file=sys.stderr)
             return 2
-        try:
-            # Reuse the parent's admission flock, so a waiting transition does
-            # not prevent teardown of this already-admitted session.
-            hold_fd = int(os.environ['T64_SC64_HOLD_FD'])
-            admission = sc64_hold.delegated_admission(hold_fd)
-            admission.__enter__()
-        except (KeyError, ValueError, sc64_hold.HoldError) as exc:
-            print(f"sc64_aux_control: {exc}", file=sys.stderr)
-            return 2
+        # Reuse the parent's admission flock when it passes one, so a waiting
+        # transition does not prevent teardown of this already-admitted session.
+        # A parent that predates the admission guard passes only the lock
+        # descriptor; the hold was already checked in that parent.
+        hold_fd_env = os.environ.get('T64_SC64_HOLD_FD')
+        if hold_fd_env is not None:
+            try:
+                hold_fd = int(hold_fd_env)
+                admission = sc64_hold.delegated_admission(hold_fd)
+                admission.__enter__()
+            except (KeyError, ValueError, AttributeError, sc64_hold.SC64HoldError) as exc:
+                print(f"sc64_aux_control: {exc}", file=sys.stderr)
+                return 2
 
     try:
         port = find_port(args.port)

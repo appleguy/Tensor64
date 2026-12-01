@@ -20,18 +20,26 @@ this module and therefore keeps running while the hold is in force.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import datetime as dt
+import fcntl
 import json
 import os
 from pathlib import Path
 import sys
+import time
 
 DEFAULT_HOLD_PATH = Path("/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json")
 STANDING_REASON = "owner hold 2026-11-25: no SC64 retry, reboot, flash or reset"
+ADMISSION_SUFFIX = ".admission"
 
 
 class SC64HoldError(RuntimeError):
     """Raised when a hardware path is attempted while the console hold is active."""
+
+
+class HoldError(SC64HoldError):
+    """Admission-guard name kept for callers written against the newer API."""
 
 
 def hold_path() -> Path:
@@ -59,6 +67,51 @@ def hold_state(path: Path | None = None) -> dict:
 
 def console_hold_active() -> bool:
     return bool(hold_state().get("active"))
+
+
+def admission_path(path: Path | None = None) -> Path:
+    """Sidecar flock that a hold transition takes exclusively."""
+    p = path or hold_path()
+    return p.with_name(p.name + ADMISSION_SUFFIX)
+
+
+@contextmanager
+def admission(timeout: float = 0.0, *, exclusive: bool = False,
+              path: Path | None = None):
+    """Shared guard for admitted hardware work; exclusive for a hold transition.
+
+    Fail closed: the hold record must already be released. A transition that
+    holds the exclusive guard makes a shared acquirer wait up to ``timeout``.
+    """
+    require_console_hold("admission", path)
+    p = admission_path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fp = p.open("a+")
+    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+    deadline = time.monotonic() + max(0.0, timeout)
+    while True:
+        try:
+            fcntl.flock(fp.fileno(), mode | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if timeout <= 0.0 or time.monotonic() >= deadline:
+                fp.close()
+                raise HoldError(f"SC64 hold admission busy: {p}") from None
+            time.sleep(0.05)
+    try:
+        yield fp
+    finally:
+        try:
+            fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+        finally:
+            fp.close()
+
+
+@contextmanager
+def delegated_admission(fd: int):
+    """Reuse an inherited admission descriptor; the parent keeps ownership."""
+    os.fstat(fd)
+    yield fd
 
 
 def require_console_hold(action: str, path: Path | None = None) -> None:
