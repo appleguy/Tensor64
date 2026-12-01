@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T05:51:47Z (HEAD 41ccec45a3e27e62bf84bbf4def3fec842e52a87)
+VERIFIED-AT: 2026-12-01T06:19:47Z (HEAD b40c909740be7e81d26eefba9216a8502be576ef)
 
 # Stale docs — files still naming obsolete locations/rules
 
@@ -21,7 +21,21 @@ A literal `grep -rIl` over the repo root is forbidden by the PROTOCOL performanc
 3. **Ignored files** — `git ls-files --others --ignored --exclude-standard` → 64,577 files; null-delimited explicit list scanned with `xargs -0 grep -lI` (BRE) → **1101 matches**. (Correction: an earlier scan of this set reported 0 matches via `xargs rg` — that scan never executed: `rg` is not installed on this host, the `127` failure was hidden by `2>/dev/null`, and the exit code was misread. The set was rescaned with `grep` as recorded here.)
 4. **`.git` internals** — scoped `grep -rIl` inside `.git/` only (BRE) → 9 stray files, 1 hit each (A); re-verified under BRE at this HEAD.
 
-**Total: 663 tracked + 1 untracked + 9 .git + 1101 ignored = 1774 files** — the set a literal `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` run in the repo lists (owner-verified count 1774 at 2026-12-01 05:4xZ; this reconstruction reproduces it).
+**Total: 663 tracked + 1 untracked + 9 .git + 1101 ignored = 1774 files** (scope: **including** `.git`; excluding `.git` the same set is 1765 files) — the set a literal `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` run in the repo lists.
+
+### Literal command verification (recorded)
+
+The goal's exact command — `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` in the repo root — lists **1774 files including `.git`** and **1765 excluding `.git`** (an independent checker obtained 1765 excluding `.git`; both scopes are the same set, the 9 `.git` strays being the difference).
+
+Run 2026-12-01 06:0x–06:1xZ at HEAD f7493c01b as scoped invocations of the identical `grep -rIl` form (one per top-level directory + `.git`, plus the explicit root files; a single root-level scan is forbidden by the PROTOCOL performance rules):
+
+```bash
+cd /Users/tech/NVM/workspaces/Tensor64/repo
+for d in .agents .claude .codex .gc .github .opencode .openrig .paperclip .pytest_cache .venv Agent Markdown-Renderer Runtime __pycache__ archive audits benchmarks build codesign data dist docs eval_outputs experiments lanes missions n64-reference ops persona results scripts tests toolchain-cache tools training_material unvetted .git; do timeout 60 grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' "$d"; done
+git ls-files | awk -F/ 'NF==1' | xargs grep -lI -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only'
+```
+
+Output: **1774 files including `.git` / 1765 excluding `.git`**; the file list is byte-identical to the piecewise reconstruction above (`diff` clean). Notes: the first `experiments/` pass hit the 60s timeout and was re-run per subdirectory; `missions/` was re-run once after list cleanup. `rg` is not installed on this host (an earlier `xargs rg` attempt never executed — see correction above).
 
 Every file that matches is listed below — all 663 tracked files (of which 261 are Markdown docs across all classes), plus 1101 ignored, 1 untracked and 9 .git files, annotated by status — so the listed count equals the literal `grep -rIl` output. Hit counts are lines matching at least one pattern; per-pattern columns overlap (one line can match several patterns), so columns do not need to sum to the total.
 
@@ -1701,7 +1715,7 @@ Every file that matches is listed below — all 663 tracked files (of which 261 
 | 1658 | `docs/research_notes/t64_engram_training_recipe/sources/S119.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1659 | `docs/research_notes/team/docs/README-draft.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1660 | `docs/research_notes/team/docs/docs-index.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 1661 | `docs/research_notes/team/map/stale-docs.md` | tracked | 7 | 7 | 7 | 7 | 7 | 7 | 22 |
+| 1661 | `docs/research_notes/team/map/stale-docs.md` | tracked | 10 | 10 | 10 | 10 | 10 | 10 | 25 |
 | 1662 | `docs/review/sco-73-production-p1-map/REVIEW.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
 | 1663 | `docs/review/sco-73-production-p1-map/review_fullmap.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1664 | `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
@@ -1838,4 +1852,4 @@ grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1
 git -C /Users/tech/NVM/workspaces/Tensor64/repo ls-files -s | awk '$1==120000'
 ```
 
-Generated 2026-12-01T05:51:47Z by the map lane; all inputs collected at HEAD 41ccec45a3e27e62bf84bbf4def3fec842e52a87.
+Generated 2026-12-01T06:19:47Z by the map lane; all inputs collected at HEAD b40c909740be7e81d26eefba9216a8502be576ef.
