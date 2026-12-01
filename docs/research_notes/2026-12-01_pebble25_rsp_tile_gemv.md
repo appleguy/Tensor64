@@ -40,7 +40,7 @@ One iteration consumes one 64-code row segment of one output row in one
 64-column group:
 
 1. two `lqv` load the 16 low halfwords (32 B), one or two `llv` load the high
-   plane (8 B at 5-bit, 16 B at 6-bit), one `lh` loads the row's FP16 scale;
+   plane (8 B at 5-bit, 16 B at 6-bit), one `lhu` loads the row's FP16 scale;
 2. the low nibbles are extracted with 8 shifts and 8 masks;
 3. the high field is extracted and MAC'd against activations pre-scaled by 16
    (5-bit: 8 bit extracts; 6-bit: 8 two-bit extracts);
@@ -63,8 +63,9 @@ produces (8-column stride at 5-bit, 4-column stride at 6-bit).
   (6-bit), so one VU lane accumulates at most
   `8*15*16 + 8*15*256 = 32,640 < 32,768`. `vsar COP2_ACC_MD` alone therefore
   returns the exact signed lane partial; no ACC_HI read is needed.
-- The FP16 scale becomes Q15 as `(1024+m) << (e-10)` (the policy pack's scales
-  have exponents 16..25; a branch covers `e < 10`). The output is
+- The FP16 scale becomes Q15 as `(1024+m) << (e-10)`, valid for `e >= 10`; the
+  re-packer rejects any scale below that floor, and the policy pack's scales
+  have exponents 16..25. The output is
   `(dot * scale_q15) >> 20`, computed from the 64-bit `mult` result so the
   product cannot overflow.
 
