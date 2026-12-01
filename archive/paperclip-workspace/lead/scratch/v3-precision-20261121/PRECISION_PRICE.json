@@ -1,0 +1,134 @@
+{
+  "schema": "t64.precision.price.v1",
+  "evidence_class": "HOST-STATIC arithmetic on measured-link receipts + source geometry",
+  "not": "no N64 console, no linked-ELF re-run here; PI seconds are the v2 model, not a capture",
+  "v2_one_slot": {
+    "PI_bytes_per_token": 6940032,
+    "ms_per_token": 645.835,
+    "linked_margin_B": 165184
+  },
+  "budget_reserved": {
+    "conv_history_B": 36864,
+    "attention_kv_B": 196608,
+    "recurrent_FP32_B": 2359296
+  },
+  "tiers": [
+    {
+      "tier": "T0-v2-budget",
+      "conv_history_B": 36864,
+      "attention_kv_B": 196608,
+      "delta_vs_v2_budget_B": 0,
+      "one_slot_linked_margin_B": 165184,
+      "fits_8MiB": true,
+      "PI_bytes_per_token": 6976896,
+      "PI_MB_per_token": 6.9769,
+      "PI_delta_vs_v2_pct": 0.531,
+      "note": "FP16 3-tap conv ring and FP16 KV; conv ring also uncharged in v2 PI",
+      "modelled_PI_seconds_per_byte": 5.13664e-08,
+      "added_PI_ms_per_token": 1.894
+    },
+    {
+      "tier": "T1-source-reference",
+      "conv_history_B": 73728,
+      "attention_kv_B": 393216,
+      "delta_vs_v2_budget_B": 233472,
+      "one_slot_linked_margin_B": -68288,
+      "fits_8MiB": false,
+      "PI_bytes_per_token": 7210368,
+      "PI_MB_per_token": 7.2104,
+      "PI_delta_vs_v2_pct": 3.895,
+      "note": "corrected CPU reference: FP32 3-tap ring + FP32 KV cache",
+      "modelled_PI_seconds_per_byte": 5.13664e-08,
+      "added_PI_ms_per_token": 13.886
+    },
+    {
+      "tier": "T2-upstream-official",
+      "conv_history_B": 98304,
+      "attention_kv_B": 393216,
+      "delta_vs_v2_budget_B": 258048,
+      "one_slot_linked_margin_B": -92864,
+      "fits_8MiB": false,
+      "PI_bytes_per_token": 7234944,
+      "PI_MB_per_token": 7.2349,
+      "PI_delta_vs_v2_pct": 4.249,
+      "note": "published upstream Mamba2 cache: FP32 4-tap ring + FP32 KV",
+      "modelled_PI_seconds_per_byte": 5.13664e-08,
+      "added_PI_ms_per_token": 15.149
+    },
+    {
+      "tier": "T3-mixed-fp16-kv",
+      "conv_history_B": 98304,
+      "attention_kv_B": 196608,
+      "delta_vs_v2_budget_B": 61440,
+      "one_slot_linked_margin_B": 103744,
+      "fits_8MiB": true,
+      "PI_bytes_per_token": 7038336,
+      "PI_MB_per_token": 7.0383,
+      "PI_delta_vs_v2_pct": 1.416,
+      "note": "upstream FP32 ring, compressed FP16 KV (precision not yet measured)",
+      "modelled_PI_seconds_per_byte": 5.13664e-08,
+      "added_PI_ms_per_token": 5.05
+    },
+    {
+      "tier": "T4-packed12-kv",
+      "conv_history_B": 73728,
+      "attention_kv_B": 147456,
+      "delta_vs_v2_budget_B": -12288,
+      "one_slot_linked_margin_B": 177472,
+      "fits_8MiB": true,
+      "PI_bytes_per_token": 6964608,
+      "PI_MB_per_token": 6.9646,
+      "PI_delta_vs_v2_pct": 0.354,
+      "note": "reference FP32 ring, 12-bit packed KV (analytic packing, unmeasured)",
+      "modelled_PI_seconds_per_byte": 5.13664e-08,
+      "added_PI_ms_per_token": 1.262
+    }
+  ],
+  "pi_rate_band": [
+    {
+      "pi_rate_factor": 0.9,
+      "T2_extra_PI_ms_per_token": 16.832
+    },
+    {
+      "pi_rate_factor": 1.0,
+      "T2_extra_PI_ms_per_token": 15.149
+    },
+    {
+      "pi_rate_factor": 1.1,
+      "T2_extra_PI_ms_per_token": 13.771
+    }
+  ],
+  "remediation": [
+    {
+      "option": "drop to one staging slot already assumed in the one-slot link",
+      "frees_B": 0,
+      "note": "v2 one-slot receipt already charges a single 256 KiB slot"
+    },
+    {
+      "option": "drop the float32 conv ring back to 3-tap FP16",
+      "frees_B": 61440,
+      "note": "only legal if the ring is shown to hold 7-bit-exact history"
+    },
+    {
+      "option": "keep KV at FP16 under a measured drift bound",
+      "frees_B": 196608,
+      "note": "T3: needs the INC-3 drift receipt before this is a claim"
+    },
+    {
+      "option": "pack KV to 12 bits with block scales",
+      "frees_B": 245760,
+      "note": "analytic packing only; no measured drift"
+    },
+    {
+      "option": "compress the FP32 Mamba2 recurrent state to FP16",
+      "frees_B": 1179648,
+      "note": "largest lever, highest measured-drift risk (INC-3)"
+    }
+  ],
+  "verdict": {
+    "free_165184B_is_precision_conditional": true,
+    "T1_margin_B": -68288,
+    "T2_margin_B": -92864,
+    "cheapest_legal_fit": "T3 (upstream FP32 ring + FP16 KV) until INC-3 measures FP32 KV drift"
+  }
+}

@@ -1,0 +1,161 @@
+
+Discarded input sections
+
+ .reginfo       0x00000000       0x18 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+ .MIPS.abiflags
+                0x00000000       0x18 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+ .pdr           0x00000000        0x0 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+ .gnu.attributes
+                0x00000000       0x10 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+                0x80000000                        . = 0x80000000
+
+.boot           0x80000000        0x4
+ *(.text)
+ .text          0x80000000        0x4 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+                0x80000000                _start
+
+.data           0x80000004        0x0
+ .data          0x80000004        0x0 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_code       0x80000010    0x32800
+ *(.mem_code)
+ .mem_code      0x80000010    0x32800 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_data       0x80032810    0x28000
+ *(.mem_data)
+ .mem_data      0x80032810    0x28000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_bss        0x8005a810    0x10000
+ *(.mem_bss)
+ .mem_bss       0x8005a810    0x10000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_stack      0x8006a810    0x20000
+ *(.mem_stack)
+ .mem_stack     0x8006a810    0x20000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_heap       0x8008a810    0x20000
+ *(.mem_heap)
+ .mem_heap      0x8008a810    0x20000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_framebuffer
+                0x800aa810    0x25800
+ *(.mem_framebuffer)
+ .mem_framebuffer
+                0x800aa810    0x25800 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_tokenizer  0x800d0010     0x4000
+ *(.mem_tokenizer)
+ .mem_tokenizer
+                0x800d0010     0x4000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_activations
+                0x800d4010    0x1ec00
+ *(.mem_activations)
+ .mem_activations
+                0x800d4010    0x1ec00 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_core_stream
+                0x800f2c10   0x280f80
+ *(.mem_core_stream)
+ .mem_core_stream
+                0x800f2c10   0x280f80 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_expert_bank
+                0x80373b90    0x78f00
+ *(.mem_expert_bank)
+ .mem_expert_bank
+                0x80373b90    0x78f00 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_kv_committed
+                0x803eca90    0x55000
+ *(.mem_kv_committed)
+ .mem_kv_committed
+                0x803eca90    0x55000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_engram_work
+                0x80441a90    0x2e400
+ *(.mem_engram_work)
+ .mem_engram_work
+                0x80441a90    0x2e400 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_pi_input   0x8046fe90      0x200
+ *(.mem_pi_input)
+ .mem_pi_input  0x8046fe90      0x200 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_head_stream
+                0x80470090    0x10000
+ *(.mem_head_stream)
+ .mem_head_stream
+                0x80470090    0x10000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_sd_stage   0x80480090    0x10000
+ *(.mem_sd_stage)
+ .mem_sd_stage  0x80480090    0x10000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_journal_stage
+                0x80490090     0x5500
+ *(.mem_journal_stage)
+ .mem_journal_stage
+                0x80490090     0x5500 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_journal_undo
+                0x80495590     0x5500
+ *(.mem_journal_undo)
+ .mem_journal_undo
+                0x80495590     0x5500 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_journal_metadata
+                0x8049aa90     0x2000
+ *(.mem_journal_metadata)
+ .mem_journal_metadata
+                0x8049aa90     0x2000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.mem_other_state
+                0x8049ca90    0x10000
+ *(.mem_other_state)
+ .mem_other_state
+                0x8049ca90    0x10000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.bss            0x804aca90        0x0
+ .bss           0x804aca90        0x0 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+                0x10000000                        . = 0x10000000
+
+.cart_embedding
+                0x10000000   0x440000
+ *(.cart_embedding)
+ .cart_embedding
+                0x10000000   0x440000 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.cart_head      0x10440000   0x10a100
+ *(.cart_head)
+ .cart_head     0x10440000   0x10a100 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+.cart_weights_pre_usb
+                0x1054a100  0x32b5f00
+ *(.cart_weights_pre_usb)
+ .cart_weights_pre_usb
+                0x1054a100  0x32b5f00 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+                0x13900000                        . = 0x13900000
+
+.cart_weights_post_usb
+                0x13900000   0x545200
+ *(.cart_weights_post_usb)
+ .cart_weights_post_usb
+                0x13900000   0x545200 /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+
+/DISCARD/
+ *(.reginfo)
+ *(.MIPS.abiflags)
+ *(.pdr)
+ *(.gnu.attributes)
+ *(.comment)
+LOAD /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.o
+OUTPUT(/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/layout.elf elf32-bigmips)

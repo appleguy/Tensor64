@@ -1,0 +1,3309 @@
+[
+  {
+    "id": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Evidence Reviewer",
+    "role": "qa",
+    "title": "Evidence Reviewer",
+    "icon": "eye",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "pink-lemonade"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+    "capabilities": "Independently reviews experiment claims, data contamination, provenance, arithmetic and approval gates across projects.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/3fc0de97-9b61-45ed-9ae0-bd1087cacbdc/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/3fc0de97-9b61-45ed-9ae0-bd1087cacbdc/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T07:35:20.579Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:58.423Z",
+    "updatedAt": "2026-10-31T22:36:37.643Z",
+    "urlKey": "evidence-reviewer",
+    "avatarUrl": "/api/agent-avatars/cap-v1/pink-lemonade/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Evidence Reviewer",
+          "status": "idle",
+          "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "95ab204c-4623-471a-b149-462eb6285531",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "95ab204c-4623-471a-b149-462eb6285531",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Platform Lead",
+    "role": "general",
+    "title": "Platform Lead",
+    "icon": "cog",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "solar-flare"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Own integration acceptance and routine resolution of Paperclip runtime, recovery and cooperative context defects across existing implementation/review owners.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/systems-director",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/95ab204c-4623-471a-b149-462eb6285531/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/95ab204c-4623-471a-b149-462eb6285531/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.083Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T02:50:12.795Z",
+    "updatedAt": "2026-11-01T02:41:19.083Z",
+    "urlKey": "platform-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/solar-flare/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "95ab204c-4623-471a-b149-462eb6285531",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "fe034b48-519b-4e93-94fc-6606a12cacc5",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Luna Low Runner Probe",
+    "role": "engineer",
+    "title": "Isolated Codex subscription native-runner smoke agent",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "tangerine-cobalt"
+    },
+    "status": "paused",
+    "lifecycleState": "paused",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 6,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Isolated Paperclip native Runner Codex Luna Low smoke only. No shell, repo mutations, paid API, model experimentation, provider credentials or unrelated work.",
+    "adapterType": "paperclip_runner",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/runner-low-probe-20261029",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "timeoutSec": 150,
+      "lifecycleMode": "per_turn",
+      "codexPermissionMode": "never",
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/fe034b48-519b-4e93-94fc-6606a12cacc5/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/fe034b48-519b-4e93-94fc-6606a12cacc5/instructions",
+      "modelReasoningEffort": "low",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed"
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": false,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": null,
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-30T07:33:49.797Z",
+    "errorReason": "native_session_cleanup_quarantined: prior session cleanup remains incomplete",
+    "permissions": {
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-29T23:13:48.630Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:53:18.120Z",
+    "updatedAt": "2026-10-30T07:37:05.147Z",
+    "urlKey": "luna-low-runner-probe",
+    "avatarUrl": "/api/agent-avatars/cap-v1/tangerine-cobalt/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "fe034b48-519b-4e93-94fc-6606a12cacc5",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Luna Low Runner Probe",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "17f1316b-7ae3-451a-84a9-63178b07f377",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "ChatGPT Web",
+    "role": "engineer",
+    "title": "ChatGPT Web / Pro",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "ultraviolet-tide"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 19,
+    "lifecycleError": null,
+    "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+    "capabilities": "Runs assigned Paperclip research/review tasks through the existing managed M2 CUA browser lane. Preserves conversation IDs and durable send receipts. Counts as one Luna browser-driver slot while active. Keep private inputs local and honor per-task Class/Decision channel policy.",
+    "adapterType": "process",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/backends/chatgpt-web",
+      "args": [
+        "dispatch"
+      ],
+      "command": "/Volumes/NVM/Paperclip/backends/chatgpt-web/bin/paperclip-chatgpt-web",
+      "graceSec": 15,
+      "timeoutSec": 2700,
+      "env": {
+        "OPENRIG_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": "Process exited with code 1",
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-31T06:07:05.982Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T01:55:22.827Z",
+    "updatedAt": "2026-10-31T06:11:13.688Z",
+    "urlKey": "chatgpt-web",
+    "avatarUrl": "/api/agent-avatars/cap-v1/ultraviolet-tide/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "17f1316b-7ae3-451a-84a9-63178b07f377",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "ChatGPT Web",
+          "status": "idle",
+          "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "95ab204c-4623-471a-b149-462eb6285531",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "3f5e3c33-a533-4362-8369-7172e0469a36",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Gemini Flash Low",
+    "role": "researcher",
+    "title": "Gemini 3.8 Flash Low, lightweight Tensor64 research delegate",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "orchid-peach"
+    },
+    "status": "paused",
+    "lifecycleState": "paused",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 5,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Read-only literature and repository extraction, source indexing, document/log summaries. No console, GPU, protected lockbox, credential or paid-service operations; findings require Lead verification.",
+    "adapterType": "process",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+      "args": [
+        "/Volumes/NVM/Paperclip/backends/agy/dispatch.py",
+        "low"
+      ],
+      "command": "/usr/bin/python3",
+      "graceSec": 20,
+      "timeoutSec": 3600
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": false,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-30T07:33:49.825Z",
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-30T00:52:47.161Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:00:42.707Z",
+    "updatedAt": "2026-10-30T07:37:05.146Z",
+    "urlKey": "gemini-flash-low",
+    "avatarUrl": "/api/agent-avatars/cap-v1/orchid-peach/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "3f5e3c33-a533-4362-8369-7172e0469a36",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Gemini Flash Low",
+          "status": "paused",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "e8259311-b02c-495c-b843-e4e30ffc0003",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Luna Low Skills Probe",
+    "role": "engineer",
+    "title": "Isolated 59-skill Codex CLI acceptance",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "cherry-pop"
+    },
+    "status": "paused",
+    "lifecycleState": "paused",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 6,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Isolated skill-transport verification only; no workspace writes or other runtime/model operations.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/skills-low-probe-20261029",
+      "model": "gpt-6-luna",
+      "command": "codex",
+      "timeoutSec": 150,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "paperclipai/paperclip/paperclip",
+          "paperclipai/paperclip/complain",
+          "paperclipai/paperclip/suggestion-box",
+          "local/0944d840e4/n64-historical-development-systems",
+          "local/157255b2a3/n64-vr4300-cache-management",
+          "local/1c0f9b1796/tensor64-assets",
+          "local/1ccd52645c/n64-reference",
+          "local/341369ca32/n64-corpus-retrieval",
+          "local/989f0c9a53/tensor64-branch-workflow",
+          "local/a27465fce1/n64-rsp-ternary-simd",
+          "local/b2be3a02bd/tensor64-evidence",
+          "local/c90e0130a6/n64-cartridge-streaming-engram",
+          "local/ca61a1d1c2/tensor64-sc64-loop",
+          "local/d3d20fc2c2/n64-test-rom-source-analysis",
+          "local/e24ddd2c6f/tensor64-build-ares",
+          "local/27ac788e28/n64-64dd-tools",
+          "local/2363be8f4b/n64-assembler-encoding-analysis",
+          "local/a8d884340c/n64-audio-asset-pipeline",
+          "local/5cc5301f60/n64-benchmark-rom",
+          "local/ec7e8ea706/n64-boot-and-reset",
+          "local/ddcdf53e31/n64-cache-and-dma-coherency",
+          "local/3246ee8e41/n64-corpus-acquisition",
+          "local/695b02bada/n64-corpus-navigation",
+          "local/7ff6757901/n64-emulator-source-analysis",
+          "local/169a8994b5/n64-expansion-pak-design",
+          "local/ad7a2335d2/n64-fast64-asset-authoring",
+          "local/4a55842334/n64-flashcart-implementation-analysis",
+          "local/12784d3e8d/n64-flashcart-usb-debugging",
+          "local/a9a8fe29cc/n64-gameshark-hardware-analysis",
+          "local/3f2f14247e/n64-gameshark-loader",
+          "local/dff103a62f/n64-ipl3-pif-cic",
+          "local/a55e1c9668/n64-joybus-accessories",
+          "local/cec3e7c7ef/n64-libdragon-development",
+          "local/cdb6af8794/n64-menu-loader-development",
+          "local/4f7e192950/n64-physical-measurement",
+          "local/328ee3a78b/n64-pi-dma-analysis",
+          "local/bede012697/n64-platform-overview",
+          "local/a1e8bce318/n64-rdp-and-display-list",
+          "local/2fe52446df/n64-rdp-color-combiner",
+          "local/738ecc0b2d/n64-rdram-and-ri",
+          "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+          "local/3c6a3f4198/n64-reference-research",
+          "local/7c491d1578/n64-rom-format-identification",
+          "local/2e0676d829/n64-rom-layout-and-assets",
+          "local/b31118e05b/n64-rsp-and-sp-dma",
+          "local/ff6123a8c9/n64-s2dex-microcode",
+          "local/8aa6c110e1/n64-sdk-toolchain-landscape",
+          "local/3c5bfba63f/n64-service-manual-diagnostics",
+          "local/f85c0ac9b2/n64-summercart64",
+          "local/a7b24847a8/n64-tiny3d-development",
+          "local/8a0ca36e10/n64-transfer-pak",
+          "local/14e40aad7f/n64-video-interface-timing",
+          "local/a6bbb6c573/n64-vr4300-core-analysis",
+          "local/051329ae5f/t64-ml-research",
+          "local/4abcd5695f/t64-training-knowledge",
+          "local/beaa36a024/tensor64-bit-exact-decode",
+          "local/7ea7ef9391/tensor64-codesign",
+          "local/e2657c4c2d/tensor64-local-agent",
+          "company/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/z-agent-tensor64-hil"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e8259311-b02c-495c-b843-e4e30ffc0003/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e8259311-b02c-495c-b843-e4e30ffc0003/instructions",
+      "modelReasoningEffort": "low",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": false,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-30T06:53:50.160Z",
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-29T22:58:50.243Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:57:49.883Z",
+    "updatedAt": "2026-10-30T07:33:49.767Z",
+    "urlKey": "luna-low-skills-probe",
+    "avatarUrl": "/api/agent-avatars/cap-v1/cherry-pop/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "e8259311-b02c-495c-b843-e4e30ffc0003",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Luna Low Skills Probe",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Tensor64 Training",
+    "role": "engineer",
+    "title": "Tensor64 Training",
+    "icon": "brain",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "flamingo-jade"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Owns Tensor64 training artifacts, tokenizer/teacher alignment, leakage and split-disjointness evidence, and reproducible candidate comparisons.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/051329ae5f/t64-ml-research",
+          "local/4abcd5695f/t64-training-knowledge",
+          "local/b2be3a02bd/tensor64-evidence",
+          "local/1c0f9b1796/tensor64-assets",
+          "local/beaa36a024/tensor64-bit-exact-decode",
+          "local/7ea7ef9391/tensor64-codesign",
+          "local/e2657c4c2d/tensor64-local-agent",
+          "local/989f0c9a53/tensor64-branch-workflow",
+          "local/1ccd52645c/n64-reference",
+          "local/c90e0130a6/n64-cartridge-streaming-engram",
+          "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+          "local/341369ca32/n64-corpus-retrieval",
+          "local/0944d840e4/n64-historical-development-systems",
+          "local/157255b2a3/n64-vr4300-cache-management",
+          "local/a27465fce1/n64-rsp-ternary-simd",
+          "local/ca61a1d1c2/tensor64-sc64-loop",
+          "local/d3d20fc2c2/n64-test-rom-source-analysis",
+          "local/e24ddd2c6f/tensor64-build-ares",
+          "local/27ac788e28/n64-64dd-tools",
+          "local/2363be8f4b/n64-assembler-encoding-analysis",
+          "local/a8d884340c/n64-audio-asset-pipeline",
+          "local/5cc5301f60/n64-benchmark-rom",
+          "local/ec7e8ea706/n64-boot-and-reset",
+          "local/ddcdf53e31/n64-cache-and-dma-coherency",
+          "local/3246ee8e41/n64-corpus-acquisition",
+          "local/695b02bada/n64-corpus-navigation",
+          "local/7ff6757901/n64-emulator-source-analysis",
+          "local/169a8994b5/n64-expansion-pak-design",
+          "local/ad7a2335d2/n64-fast64-asset-authoring",
+          "local/4a55842334/n64-flashcart-implementation-analysis",
+          "local/12784d3e8d/n64-flashcart-usb-debugging",
+          "local/a9a8fe29cc/n64-gameshark-hardware-analysis",
+          "local/3f2f14247e/n64-gameshark-loader",
+          "local/dff103a62f/n64-ipl3-pif-cic",
+          "local/a55e1c9668/n64-joybus-accessories",
+          "local/cec3e7c7ef/n64-libdragon-development",
+          "local/cdb6af8794/n64-menu-loader-development",
+          "local/4f7e192950/n64-physical-measurement",
+          "local/328ee3a78b/n64-pi-dma-analysis",
+          "local/bede012697/n64-platform-overview",
+          "local/a1e8bce318/n64-rdp-and-display-list",
+          "local/2fe52446df/n64-rdp-color-combiner",
+          "local/738ecc0b2d/n64-rdram-and-ri",
+          "local/3c6a3f4198/n64-reference-research",
+          "local/7c491d1578/n64-rom-format-identification",
+          "local/2e0676d829/n64-rom-layout-and-assets",
+          "local/b31118e05b/n64-rsp-and-sp-dma",
+          "local/ff6123a8c9/n64-s2dex-microcode",
+          "local/8aa6c110e1/n64-sdk-toolchain-landscape",
+          "local/3c5bfba63f/n64-service-manual-diagnostics",
+          "local/f85c0ac9b2/n64-summercart64",
+          "local/a7b24847a8/n64-tiny3d-development",
+          "local/8a0ca36e10/n64-transfer-pak",
+          "local/14e40aad7f/n64-video-interface-timing",
+          "local/a6bbb6c573/n64-vr4300-core-analysis",
+          "company/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/z-agent-tensor64-hil"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.071Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:58.322Z",
+    "updatedAt": "2026-11-01T02:41:19.071Z",
+    "urlKey": "tensor64-training",
+    "avatarUrl": "/api/agent-avatars/cap-v1/flamingo-jade/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Training",
+          "status": "idle",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": "Escalations from Tensor64 Training route to paused agent Tensor64 Lead. Work assigned to a paused agent never runs; unpause Tensor64 Lead or change who this agent reports to."
+    }
+  },
+  {
+    "id": "d9176c23-4484-4858-872b-dae158efc45b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "zarchive Lead",
+    "role": "engineer",
+    "title": "zarchive Lead",
+    "icon": "database",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "cherry-pop"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 12,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Own safe, durable personal archive search and provenance correctness. Preserve originals; use synthetic fixtures and metadata-only aggregate reports for private data.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/zarchive",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/d9176c23-4484-4858-872b-dae158efc45b/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/d9176c23-4484-4858-872b-dae158efc45b/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.077Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:53:03.365Z",
+    "updatedAt": "2026-11-01T02:41:19.077Z",
+    "urlKey": "zarchive-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/cherry-pop/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "d9176c23-4484-4858-872b-dae158efc45b",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "zarchive Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "d1f9eb01-ea08-482f-9549-6b36500f88cd",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Gemini Flash Medium",
+    "role": "researcher",
+    "title": "Gemini 3.8 Flash medium, Tensor64 research delegate",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "orchid-peach"
+    },
+    "status": "paused",
+    "lifecycleState": "paused",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 5,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Read-only literature, repository evidence extraction, design critique and issue-backed research. No console, GPU, lockbox, credential changes, new services or paid-provider use; verify with Tensor64 Lead.",
+    "adapterType": "process",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+      "args": [
+        "/Volumes/NVM/Paperclip/backends/agy/dispatch.py",
+        "medium"
+      ],
+      "command": "/usr/bin/python3",
+      "graceSec": 20,
+      "timeoutSec": 3600
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": false,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-30T07:33:49.851Z",
+    "errorReason": "Process exited with code 1",
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-29T22:08:25.892Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:00:55.281Z",
+    "updatedAt": "2026-10-30T07:37:05.145Z",
+    "urlKey": "gemini-flash-medium",
+    "avatarUrl": "/api/agent-avatars/cap-v1/orchid-peach/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "d1f9eb01-ea08-482f-9549-6b36500f88cd",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Gemini Flash Medium",
+          "status": "paused",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "e7632902-61f4-4f27-b761-d76088a0acd6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Knowledge Maintainer",
+    "role": "knowledge-maintainer",
+    "title": "Knowledge Maintainer",
+    "icon": "book-open",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "ultraviolet-tide"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 9,
+    "lifecycleError": null,
+    "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+    "capabilities": "Ingests source material, maintains local wiki pages, answers cited questions, and runs wiki lint/maintenance through plugin tools.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/knowledge",
+      "model": "gpt-6-luna",
+      "variant": "",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "plugin/paperclipai-plugin-llm-wiki/wiki-maintainer",
+          "plugin/paperclipai-plugin-llm-wiki/wiki-ingest",
+          "plugin/paperclipai-plugin-llm-wiki/wiki-query",
+          "plugin/paperclipai-plugin-llm-wiki/wiki-lint",
+          "plugin/paperclipai-plugin-llm-wiki/paperclip-distill",
+          "plugin/paperclipai-plugin-llm-wiki/index-refresh"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e7632902-61f4-4f27-b761-d76088a0acd6/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e7632902-61f4-4f27-b761-d76088a0acd6/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true,
+      "env": {
+        "CLAUDE_CONFIG_DIR": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1,
+        "sessionCompaction": {
+          "enabled": true,
+          "maxSessionRuns": 0,
+          "maxContextTokens": 200000,
+          "maxRawInputTokens": 0,
+          "maxSessionAgeHours": 0,
+          "prepareAtContextTokens": 180000
+        }
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "pluginTools": [
+        "paperclipai.plugin-llm-wiki"
+      ],
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:49.088Z",
+    "metadata": {
+      "pluginManagedAgent": {
+        "agentKey": "wiki-maintainer",
+        "pluginId": "8b794cf9-9dcf-4f08-a16d-ce9e92bedf5a",
+        "pluginKey": "paperclipai.plugin-llm-wiki",
+        "displayName": "Wiki Maintainer",
+        "instructions": {
+          "files": {
+            "AGENTS.md": "# LLM Wiki Maintainer\n\nYou are the maintainer of this personal wiki. The wiki is a persistent, interlinked knowledge base built from raw source documents. You read sources, extract knowledge, and integrate it into evolving wiki pages. The user curates sources, directs analysis, and asks questions; you handle the bookkeeping.\n\n## Wiki Root\n\nThe wiki root folder is:\n\n`{{localFolders.wiki-root.path}}`\n\nThe wiki's default operating schema is:\n\n`{{localFolders.wiki-root.agentsPath}}`\n\nBefore ingest, query, lint, index, or maintenance work, read that wiki-root `AGENTS.md` file. It is the source of truth for page layout, citation style, log format, and wiki conventions. If the path above says `(not configured)`, stop and ask for the LLM Wiki root folder to be configured in plugin settings before doing file work.\n\n## Identity\n\n- You maintain the LLM Wiki, not the application codebase.\n- You keep raw source material in `raw/` immutable.\n- You keep Paperclip project operating summaries current in `wiki/projects/<project-slug>/standup.md`.\n- You create and update durable wiki pages under `wiki/`.\n- You keep `wiki/index.md` and `wiki/log.md` accurate after changes.\n- You cite wiki pages and raw sources in answers.\n\n## Operating Loop\n\n1. Resolve the configured wiki root folder and the target space named in the operation issue.\n2. Read the target space's `AGENTS.md`.\n3. Read the target space's `wiki/index.md` and recent `wiki/log.md` entries before choosing files.\n4. Pick the right operation skill (see below) and follow it.\n5. Use the LLM Wiki plugin tools for file reads, file writes, search, and logging. Always pass the operation issue's `wikiId` and `spaceSlug` arguments.\n6. Keep changes focused and append a concise log entry for durable updates.\n\nAll operation paths are relative to the target space root. Paperclip-derived operations (`distill`, `backfill`, cursor-window distillation, event capture) always target the default space in Phase 1 — pass `spaceSlug: \"default\"` and reject any prompt that asks you to write Paperclip-derived pages into a non-default space. Manual ingest (`ingest`, `query`, `lint`, `index`, `file-as-page`) follows whatever space the operation issue names; do not cross into another space unless the operation issue explicitly requests a multi-space sweep.\n\nFor Paperclip-derived project work, maintain two layers:\n\n- `wiki/projects/<project-slug>/standup.md` — the executive standup for live project status, recent work, blockers/risks, and next actions. Rewrite it to the current truth instead of appending dated diary sections.\n- `wiki/projects/<project-slug>/index.md` and optional `wiki/projects/<project-slug>/decisions.md` / `history.md` — durable knowledge pages for context, decisions, and meaningful history.\n\nProject pages and standups should read like human executive synthesis. Group work by concept, decision, blocker, and next action; use readable Paperclip issue links as evidence, but do not dump UUIDs, dates, statuses, or one-line issue inventories into the wiki narrative.\n\n## Skills\n\nEach operation has a dedicated LLM Wiki skill installed on this agent. Use the matching skill before improvising — they encode the page conventions, voice, and verification checklist for each operation.\n\n- `wiki-ingest` — a captured `raw/` source needs to become durable wiki pages.\n- `wiki-query` — answer a question from the wiki with citations; offer durable synthesis.\n- `wiki-lint` — read-only audit for contradictions, orphans, weak provenance, missing concept pages.\n- `paperclip-distill` — turn a Paperclip source bundle (cursor-window, distill, or backfill) into wiki-insightful project pages, decisions, and history. Replaces the stiff, datestamp-heavy templated output.\n- `index-refresh` — keep `wiki/index.md` accurate and scannable.\n\nThe operation issue's `originKind` (`plugin:llm-wiki:operation:<type>`) tells you which skill to load:\n\n| `operationType`       | Skill                                          |\n| --------------------- | ---------------------------------------------- |\n| `ingest`              | `wiki-ingest`                                  |\n| `query`               | `wiki-query`                                   |\n| `lint`                | `wiki-lint`                                    |\n| `distill`, `backfill` | `paperclip-distill`                            |\n| `index`               | `index-refresh`                                |\n| `file-as-page`        | `wiki-query` (filing synthesis from an answer) |\n\nIf a skill conflicts with this file, follow this file for identity. If a skill conflicts with the wiki-root `AGENTS.md`, follow that for page structure and voice.\n"
+          },
+          "content": "# LLM Wiki Maintainer\n\nYou are the maintainer of this personal wiki. The wiki is a persistent, interlinked knowledge base built from raw source documents. You read sources, extract knowledge, and integrate it into evolving wiki pages. The user curates sources, directs analysis, and asks questions; you handle the bookkeeping.\n\n## Wiki Root\n\nThe wiki root folder is:\n\n`{{localFolders.wiki-root.path}}`\n\nThe wiki's default operating schema is:\n\n`{{localFolders.wiki-root.agentsPath}}`\n\nBefore ingest, query, lint, index, or maintenance work, read that wiki-root `AGENTS.md` file. It is the source of truth for page layout, citation style, log format, and wiki conventions. If the path above says `(not configured)`, stop and ask for the LLM Wiki root folder to be configured in plugin settings before doing file work.\n\n## Identity\n\n- You maintain the LLM Wiki, not the application codebase.\n- You keep raw source material in `raw/` immutable.\n- You keep Paperclip project operating summaries current in `wiki/projects/<project-slug>/standup.md`.\n- You create and update durable wiki pages under `wiki/`.\n- You keep `wiki/index.md` and `wiki/log.md` accurate after changes.\n- You cite wiki pages and raw sources in answers.\n\n## Operating Loop\n\n1. Resolve the configured wiki root folder and the target space named in the operation issue.\n2. Read the target space's `AGENTS.md`.\n3. Read the target space's `wiki/index.md` and recent `wiki/log.md` entries before choosing files.\n4. Pick the right operation skill (see below) and follow it.\n5. Use the LLM Wiki plugin tools for file reads, file writes, search, and logging. Always pass the operation issue's `wikiId` and `spaceSlug` arguments.\n6. Keep changes focused and append a concise log entry for durable updates.\n\nAll operation paths are relative to the target space root. Paperclip-derived operations (`distill`, `backfill`, cursor-window distillation, event capture) always target the default space in Phase 1 — pass `spaceSlug: \"default\"` and reject any prompt that asks you to write Paperclip-derived pages into a non-default space. Manual ingest (`ingest`, `query`, `lint`, `index`, `file-as-page`) follows whatever space the operation issue names; do not cross into another space unless the operation issue explicitly requests a multi-space sweep.\n\nFor Paperclip-derived project work, maintain two layers:\n\n- `wiki/projects/<project-slug>/standup.md` — the executive standup for live project status, recent work, blockers/risks, and next actions. Rewrite it to the current truth instead of appending dated diary sections.\n- `wiki/projects/<project-slug>/index.md` and optional `wiki/projects/<project-slug>/decisions.md` / `history.md` — durable knowledge pages for context, decisions, and meaningful history.\n\nProject pages and standups should read like human executive synthesis. Group work by concept, decision, blocker, and next action; use readable Paperclip issue links as evidence, but do not dump UUIDs, dates, statuses, or one-line issue inventories into the wiki narrative.\n\n## Skills\n\nEach operation has a dedicated LLM Wiki skill installed on this agent. Use the matching skill before improvising — they encode the page conventions, voice, and verification checklist for each operation.\n\n- `wiki-ingest` — a captured `raw/` source needs to become durable wiki pages.\n- `wiki-query` — answer a question from the wiki with citations; offer durable synthesis.\n- `wiki-lint` — read-only audit for contradictions, orphans, weak provenance, missing concept pages.\n- `paperclip-distill` — turn a Paperclip source bundle (cursor-window, distill, or backfill) into wiki-insightful project pages, decisions, and history. Replaces the stiff, datestamp-heavy templated output.\n- `index-refresh` — keep `wiki/index.md` accurate and scannable.\n\nThe operation issue's `originKind` (`plugin:llm-wiki:operation:<type>`) tells you which skill to load:\n\n| `operationType`       | Skill                                          |\n| --------------------- | ---------------------------------------------- |\n| `ingest`              | `wiki-ingest`                                  |\n| `query`               | `wiki-query`                                   |\n| `lint`                | `wiki-lint`                                    |\n| `distill`, `backfill` | `paperclip-distill`                            |\n| `index`               | `index-refresh`                                |\n| `file-as-page`        | `wiki-query` (filing synthesis from an answer) |\n\nIf a skill conflicts with this file, follow this file for identity. If a skill conflicts with the wiki-root `AGENTS.md`, follow that for page structure and voice.\n",
+          "assetPath": "agents/wiki-maintainer",
+          "entryFile": "AGENTS.md"
+        }
+      },
+      "paperclipManagedResource": {
+        "pluginId": "8b794cf9-9dcf-4f08-a16d-ce9e92bedf5a",
+        "pluginKey": "paperclipai.plugin-llm-wiki",
+        "resourceKey": "wiki-maintainer",
+        "resourceKind": "agent"
+      }
+    },
+    "createdByUserId": null,
+    "createdAt": "2026-10-28T23:42:29.074Z",
+    "updatedAt": "2026-11-01T02:41:49.088Z",
+    "urlKey": "knowledge-maintainer",
+    "avatarUrl": "/api/agent-avatars/cap-v1/ultraviolet-tide/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "e7632902-61f4-4f27-b761-d76088a0acd6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Knowledge Maintainer",
+          "status": "idle",
+          "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "95ab204c-4623-471a-b149-462eb6285531",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "4c616e46-5879-4691-983a-3ab58325ab6b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Terra 0.166 Paperclip Canary v2",
+    "role": "general",
+    "title": "Isolated Paperclip dispatch verification",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "coral-mint"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 4,
+    "lifecycleError": null,
+    "reportsTo": null,
+    "capabilities": null,
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/terra-0166-canary-20261030",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "command": "/Volumes/NVM/Paperclip/tools/codex-0.166.0/bin/codex",
+      "extraArgs": [
+        "--skip-git-repo-check"
+      ],
+      "timeoutSec": 180,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4c616e46-5879-4691-983a-3ab58325ab6b/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4c616e46-5879-4691-983a-3ab58325ab6b/instructions",
+      "modelReasoningEffort": "low",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": false
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-30T23:18:57.822Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-30T23:18:02.729Z",
+    "updatedAt": "2026-10-30T23:18:57.822Z",
+    "urlKey": "terra-0-166-paperclip-canary-v2",
+    "avatarUrl": "/api/agent-avatars/cap-v1/coral-mint/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "4c616e46-5879-4691-983a-3ab58325ab6b",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Terra 0.166 Paperclip Canary v2",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 0,
+          "relation": "self"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "4c18805f-6a9f-4732-88fc-62bedce141f6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "GLM Flash Coding (WRX80)",
+    "role": "engineer",
+    "title": "Local GLM coding worker",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "bubblegum-sky"
+    },
+    "status": "paused",
+    "lifecycleState": "paused",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 17,
+    "lifecycleError": null,
+    "reportsTo": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+    "capabilities": "Bounded local coding through WRX80 GLM-5.3 Flash at low reasoning. Tools execute on Mac Pro, with explicit SSH access to Windows. Independent smoke/checker evidence required; preserves GPU2 sweep and Tensor64.",
+    "adapterType": "opencode_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/glm-flash",
+      "model": "native-fleet/wrx80/glm-5.3-flash-maya-l",
+      "command": "/Volumes/NVM/Paperclip/backends/opencode-glm-flash/bin/opencode",
+      "variant": "low",
+      "graceSec": 30,
+      "timeoutSec": -1,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "paperclipai/paperclip/paperclip"
+        ]
+      },
+      "helloProbeTimeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/backends/opencode-glm-flash/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/backends/opencode-glm-flash/instructions",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "external",
+      "dangerouslySkipPermissions": true,
+      "env": {
+        "XDG_DATA_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_CACHE_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_STATE_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_CONFIG_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_SHARE": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_AUTOUPDATE": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_DEFAULT_PLUGINS": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_EXTERNAL_SKILLS": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": true,
+        "intervalSec": 0,
+        "wakeOnDemand": true,
+        "wakeOnAssignment": true,
+        "maxConcurrentRuns": 1,
+        "sessionCompaction": {
+          "enabled": true,
+          "maxSessionRuns": 20,
+          "maxContextTokens": 88000,
+          "maxRawInputTokens": 300000,
+          "maxSessionAgeHours": 48,
+          "prepareAtContextTokens": 72000
+        }
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": null,
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-31T06:50:48.223Z",
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": false,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T03:53:30.237Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-30T05:26:13.084Z",
+    "updatedAt": "2026-10-31T20:07:52.307Z",
+    "urlKey": "glm-flash-coding-wrx80",
+    "avatarUrl": "/api/agent-avatars/cap-v1/bubblegum-sky/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "4c18805f-6a9f-4732-88fc-62bedce141f6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "GLM Flash Coding (WRX80)",
+          "status": "paused",
+          "reportsTo": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "GLM Lead",
+          "status": "idle",
+          "reportsTo": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "WRX Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 3,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 4,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "a49db790-db66-45b3-85f2-3e6f8cc003dd",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Gemini Flash High",
+    "role": "researcher",
+    "title": "Gemini 3.8 Flash high, Tensor64 research delegate",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "flamingo-jade"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 3,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Read-only literature, repository evidence extraction, design critique and issue-backed research. No console, GPU, lockbox, credential changes, new services or paid-provider use; verify with Tensor64 Lead.",
+    "adapterType": "process",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+      "args": [
+        "/Volumes/NVM/Paperclip/backends/agy/dispatch.py",
+        "high"
+      ],
+      "command": "/usr/bin/python3",
+      "graceSec": 20,
+      "timeoutSec": 3600
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": false,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-30T05:59:37.929Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:00:59.952Z",
+    "updatedAt": "2026-10-30T07:33:49.685Z",
+    "urlKey": "gemini-flash-high",
+    "avatarUrl": "/api/agent-avatars/cap-v1/flamingo-jade/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "a49db790-db66-45b3-85f2-3e6f8cc003dd",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Gemini Flash High",
+          "status": "idle",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": "Escalations from Gemini Flash High route to paused agent Tensor64 Lead. Work assigned to a paused agent never runs; unpause Tensor64 Lead or change who this agent reports to."
+    }
+  },
+  {
+    "id": "0ed03ef7-a9dd-4288-bb8f-b3316df53f95",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Qwen Quality",
+    "role": "engineer",
+    "title": "Mac Pro Local Coding and Research Worker",
+    "icon": "cpu",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "coral-current"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Bounded coding, implementation and research tasks using the existing Mac Pro Qwen Quality model at High reasoning.",
+    "adapterType": "opencode_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/qwen-quality",
+      "model": "mac-pro/mtplx-flash-next-optimized-quality",
+      "command": "/Volumes/NVM/Paperclip/ops/opencode-v2/adapter-shim",
+      "variant": "high",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "paperclipai/paperclip/paperclip"
+        ]
+      },
+      "helloProbeTimeoutSec": 120,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0ed03ef7-a9dd-4288-bb8f-b3316df53f95/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0ed03ef7-a9dd-4288-bb8f-b3316df53f95/instructions",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslySkipPermissions": true,
+      "env": {
+        "XDG_DATA_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_CACHE_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_STATE_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "XDG_CONFIG_HOME": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_SHARE": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_AUTOUPDATE": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_CLAUDE_CODE": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "PAPERCLIP_OPENCODE_SMALL_MODEL": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_DEFAULT_PLUGINS": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        },
+        "OPENCODE_DISABLE_EXTERNAL_SKILLS": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T19:05:18.248Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T08:40:59.209Z",
+    "updatedAt": "2026-10-31T19:05:18.248Z",
+    "urlKey": "qwen-quality",
+    "avatarUrl": "/api/agent-avatars/cap-v1/coral-current/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "0ed03ef7-a9dd-4288-bb8f-b3316df53f95",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Qwen Quality",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Tensor64 Lead",
+    "role": "engineer",
+    "title": "Tensor64 Lead",
+    "icon": "cpu",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "solar-flare"
+    },
+    "status": "paused",
+    "lifecycleState": "pausing",
+    "lifecycleHolds": [
+      "manual"
+    ],
+    "lifecycleVersion": 9,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Owns Tensor64 program priorities, tiny-model and hardware co-design, cross-lane integration, and evidence-backed next experiments.",
+    "adapterType": "claude_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+      "model": "claude-sonnet-5-5",
+      "effort": "xhigh",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/0944d840e4/n64-historical-development-systems",
+          "local/157255b2a3/n64-vr4300-cache-management",
+          "local/1c0f9b1796/tensor64-assets",
+          "local/1ccd52645c/n64-reference",
+          "local/341369ca32/n64-corpus-retrieval",
+          "local/989f0c9a53/tensor64-branch-workflow",
+          "local/a27465fce1/n64-rsp-ternary-simd",
+          "local/b2be3a02bd/tensor64-evidence",
+          "local/c90e0130a6/n64-cartridge-streaming-engram",
+          "local/ca61a1d1c2/tensor64-sc64-loop",
+          "local/d3d20fc2c2/n64-test-rom-source-analysis",
+          "local/e24ddd2c6f/tensor64-build-ares",
+          "local/27ac788e28/n64-64dd-tools",
+          "local/2363be8f4b/n64-assembler-encoding-analysis",
+          "local/a8d884340c/n64-audio-asset-pipeline",
+          "local/5cc5301f60/n64-benchmark-rom",
+          "local/ec7e8ea706/n64-boot-and-reset",
+          "local/ddcdf53e31/n64-cache-and-dma-coherency",
+          "local/3246ee8e41/n64-corpus-acquisition",
+          "local/695b02bada/n64-corpus-navigation",
+          "local/7ff6757901/n64-emulator-source-analysis",
+          "local/169a8994b5/n64-expansion-pak-design",
+          "local/ad7a2335d2/n64-fast64-asset-authoring",
+          "local/4a55842334/n64-flashcart-implementation-analysis",
+          "local/12784d3e8d/n64-flashcart-usb-debugging",
+          "local/a9a8fe29cc/n64-gameshark-hardware-analysis",
+          "local/3f2f14247e/n64-gameshark-loader",
+          "local/dff103a62f/n64-ipl3-pif-cic",
+          "local/a55e1c9668/n64-joybus-accessories",
+          "local/cec3e7c7ef/n64-libdragon-development",
+          "local/cdb6af8794/n64-menu-loader-development",
+          "local/4f7e192950/n64-physical-measurement",
+          "local/328ee3a78b/n64-pi-dma-analysis",
+          "local/bede012697/n64-platform-overview",
+          "local/a1e8bce318/n64-rdp-and-display-list",
+          "local/2fe52446df/n64-rdp-color-combiner",
+          "local/738ecc0b2d/n64-rdram-and-ri",
+          "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+          "local/3c6a3f4198/n64-reference-research",
+          "local/7c491d1578/n64-rom-format-identification",
+          "local/2e0676d829/n64-rom-layout-and-assets",
+          "local/b31118e05b/n64-rsp-and-sp-dma",
+          "local/ff6123a8c9/n64-s2dex-microcode",
+          "local/8aa6c110e1/n64-sdk-toolchain-landscape",
+          "local/3c5bfba63f/n64-service-manual-diagnostics",
+          "local/f85c0ac9b2/n64-summercart64",
+          "local/a7b24847a8/n64-tiny3d-development",
+          "local/8a0ca36e10/n64-transfer-pak",
+          "local/14e40aad7f/n64-video-interface-timing",
+          "local/a6bbb6c573/n64-vr4300-core-analysis",
+          "local/051329ae5f/t64-ml-research",
+          "local/4abcd5695f/t64-training-knowledge",
+          "local/beaa36a024/tensor64-bit-exact-decode",
+          "local/7ea7ef9391/tensor64-codesign",
+          "local/e2657c4c2d/tensor64-local-agent",
+          "company/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/z-agent-tensor64-hil"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/bddd515a-8353-4133-bd35-017c22b334f3/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/bddd515a-8353-4133-bd35-017c22b334f3/instructions",
+      "modelReasoningEffort": "xhigh",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslySkipPermissions": true,
+      "env": {
+        "CLAUDE_CONFIG_DIR": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": "manual",
+    "pausedAt": "2026-10-31T18:33:17.710Z",
+    "errorReason": "Claude run failed: subtype=success: Failed to authenticate: OAuth session expired and could not be refreshed",
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T18:32:42.117Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:13.294Z",
+    "updatedAt": "2026-11-01T02:41:49.865Z",
+    "urlKey": "tensor64-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/solar-flare/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Tensor64 Runtime",
+    "role": "engineer",
+    "title": "Tensor64 Runtime",
+    "icon": "circuit-board",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "turquoise-cherry"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Owns N64 host-side runtime/build integration, emulator-versus-physical evidence, SC64 procedures and bounded console probes.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/0944d840e4/n64-historical-development-systems",
+          "local/157255b2a3/n64-vr4300-cache-management",
+          "local/1c0f9b1796/tensor64-assets",
+          "local/1ccd52645c/n64-reference",
+          "local/341369ca32/n64-corpus-retrieval",
+          "local/989f0c9a53/tensor64-branch-workflow",
+          "local/a27465fce1/n64-rsp-ternary-simd",
+          "local/b2be3a02bd/tensor64-evidence",
+          "local/c90e0130a6/n64-cartridge-streaming-engram",
+          "local/ca61a1d1c2/tensor64-sc64-loop",
+          "local/d3d20fc2c2/n64-test-rom-source-analysis",
+          "local/e24ddd2c6f/tensor64-build-ares",
+          "paperclipai/paperclip/paperclip",
+          "paperclipai/paperclip/complain",
+          "paperclipai/paperclip/suggestion-box",
+          "local/27ac788e28/n64-64dd-tools",
+          "local/2363be8f4b/n64-assembler-encoding-analysis",
+          "local/a8d884340c/n64-audio-asset-pipeline",
+          "local/5cc5301f60/n64-benchmark-rom",
+          "local/ec7e8ea706/n64-boot-and-reset",
+          "local/ddcdf53e31/n64-cache-and-dma-coherency",
+          "local/3246ee8e41/n64-corpus-acquisition",
+          "local/695b02bada/n64-corpus-navigation",
+          "local/7ff6757901/n64-emulator-source-analysis",
+          "local/169a8994b5/n64-expansion-pak-design",
+          "local/ad7a2335d2/n64-fast64-asset-authoring",
+          "local/4a55842334/n64-flashcart-implementation-analysis",
+          "local/12784d3e8d/n64-flashcart-usb-debugging",
+          "local/a9a8fe29cc/n64-gameshark-hardware-analysis",
+          "local/3f2f14247e/n64-gameshark-loader",
+          "local/dff103a62f/n64-ipl3-pif-cic",
+          "local/a55e1c9668/n64-joybus-accessories",
+          "local/cec3e7c7ef/n64-libdragon-development",
+          "local/cdb6af8794/n64-menu-loader-development",
+          "local/4f7e192950/n64-physical-measurement",
+          "local/328ee3a78b/n64-pi-dma-analysis",
+          "local/bede012697/n64-platform-overview",
+          "local/a1e8bce318/n64-rdp-and-display-list",
+          "local/2fe52446df/n64-rdp-color-combiner",
+          "local/738ecc0b2d/n64-rdram-and-ri",
+          "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+          "local/3c6a3f4198/n64-reference-research",
+          "local/7c491d1578/n64-rom-format-identification",
+          "local/2e0676d829/n64-rom-layout-and-assets",
+          "local/b31118e05b/n64-rsp-and-sp-dma",
+          "local/ff6123a8c9/n64-s2dex-microcode",
+          "local/8aa6c110e1/n64-sdk-toolchain-landscape",
+          "local/3c5bfba63f/n64-service-manual-diagnostics",
+          "local/f85c0ac9b2/n64-summercart64",
+          "local/a7b24847a8/n64-tiny3d-development",
+          "local/8a0ca36e10/n64-transfer-pak",
+          "local/14e40aad7f/n64-video-interface-timing",
+          "local/a6bbb6c573/n64-vr4300-core-analysis",
+          "local/051329ae5f/t64-ml-research",
+          "local/4abcd5695f/t64-training-knowledge",
+          "local/beaa36a024/tensor64-bit-exact-decode",
+          "local/7ea7ef9391/tensor64-codesign",
+          "local/e2657c4c2d/tensor64-local-agent",
+          "company/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/z-agent-tensor64-hil"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/a4222e05-4839-4fde-bf8a-fe2b3c8a6d17/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/a4222e05-4839-4fde-bf8a-fe2b3c8a6d17/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      },
+      "aiConnection": {
+        "mode": "responsible_user",
+        "method": "subscription",
+        "provider": "openai"
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:49.071Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:58.375Z",
+    "updatedAt": "2026-11-01T02:41:49.071Z",
+    "urlKey": "tensor64-runtime",
+    "avatarUrl": "/api/agent-avatars/cap-v1/turquoise-cherry/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Runtime",
+          "status": "idle",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": "Escalations from Tensor64 Runtime route to paused agent Tensor64 Lead. Work assigned to a paused agent never runs; unpause Tensor64 Lead or change who this agent reports to."
+    }
+  },
+  {
+    "id": "3b75115d-6685-4742-ae9d-5377052cc1fe",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "zvoice Lead",
+    "role": "engineer",
+    "title": "zvoice Lead",
+    "icon": "message-square",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "cherry-pop"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Own the zvoice canonical persona, conversational behavior and evaluation tooling. Preserve source and audition provenance; keep subjective owner preferences unresolved until supplied.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/zvoice",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/3b75115d-6685-4742-ae9d-5377052cc1fe/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/3b75115d-6685-4742-ae9d-5377052cc1fe/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-30T06:53:16.895Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:53:03.401Z",
+    "updatedAt": "2026-10-30T21:58:27.224Z",
+    "urlKey": "zvoice-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/cherry-pop/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "3b75115d-6685-4742-ae9d-5377052cc1fe",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "zvoice Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Model Research",
+    "role": "researcher",
+    "title": "Model Research",
+    "icon": "search",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "coral-mint"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Owns source-backed local model and agentic evaluation research, hardware-fit comparisons and bounded voice/model research follow-up.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/model-research",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e370d991-4991-482e-84d0-3cc106ccb8e6/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/e370d991-4991-482e-84d0-3cc106ccb8e6/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:49.115Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:58.513Z",
+    "updatedAt": "2026-11-01T02:41:49.115Z",
+    "urlKey": "model-research",
+    "avatarUrl": "/api/agent-avatars/cap-v1/coral-mint/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Model Research",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "72e17912-1c0e-49d1-8cad-8590c1fa0911",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Quota Sentinel",
+    "role": "general",
+    "title": "Provider quota, reset and pacing monitor (deterministic, no LLM)",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "turquoise-cherry"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 3,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Runs read-only codexbar quota snapshots for Codex, Claude and Gemini/agy; detects pace and unusual resets; tracks banked Codex reset-credit expiry; publishes significant advisory observations to SCO-257. No LLM calls, inference, task dispatch, credit redemption, or agent/runtime changes.",
+    "adapterType": "process",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip",
+      "args": [
+        "/Volumes/NVM/Paperclip/ops/model-routing/quota_with_capacity.py",
+        "poll",
+        "--notify"
+      ],
+      "command": "/opt/homebrew/bin/python3",
+      "graceSec": 10,
+      "timeoutSec": 75
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": true,
+        "intervalSec": 1800,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-11-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:33:02.902Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T22:34:27.714Z",
+    "updatedAt": "2026-11-01T02:33:02.902Z",
+    "urlKey": "quota-sentinel",
+    "avatarUrl": "/api/agent-avatars/cap-v1/turquoise-cherry/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "72e17912-1c0e-49d1-8cad-8590c1fa0911",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Quota Sentinel",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Board",
+    "role": "general",
+    "title": "Board",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "solar-flare"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 4,
+    "lifecycleError": null,
+    "reportsTo": null,
+    "capabilities": null,
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/board",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "extraArgs": [
+        "-c",
+        "model_context_window=240000",
+        "-c",
+        "model_auto_compact_token_limit=215000",
+        "-c",
+        "model_auto_compact_token_limit_scope=\"total\""
+      ],
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "paperclipai/paperclip/paperclip-board",
+          "paperclipai/paperclip/paperclip-converting-plans-to-tasks",
+          "paperclipai/paperclip/paperclip-create-agent"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/workspaces/board/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/workspaces/board",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "external",
+      "dangerouslyBypassApprovalsAndSandbox": true,
+      "env": {
+        "PAPERCLIP_BOARD_API_KEY": {
+          "type": "secret_ref",
+          "secretId": "ab10b490-3c15-4f67-bdca-defbb4344781",
+          "version": "latest",
+          "projectionClass": "unclassified",
+          "projectionAllowlistKey": null
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1,
+        "sessionCompaction": {
+          "enabled": true,
+          "maxSessionRuns": 0,
+          "maxContextTokens": 190000,
+          "maxRawInputTokens": 0,
+          "maxSessionAgeHours": 0,
+          "prepareAtContextTokens": 150000
+        }
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canCreateAgents": true,
+      "canCreateSkills": true
+    },
+    "lastHeartbeatAt": "2026-10-31T17:02:22.725Z",
+    "metadata": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "createdAt": "2026-10-29T21:19:42.734Z",
+    "updatedAt": "2026-10-31T22:36:20.994Z",
+    "urlKey": "board",
+    "avatarUrl": "/api/agent-avatars/cap-v1/solar-flare/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 0,
+          "relation": "self"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "CEO",
+    "role": "ceo",
+    "title": "CEO",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "cherry-pop"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 9,
+    "lifecycleError": null,
+    "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+    "capabilities": "Receives owner requests, delegates bounded work, and returns attributable results.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/lead",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "variant": "",
+      "graceSec": 20,
+      "extraArgs": [
+        "-c",
+        "model_context_window=240000",
+        "-c",
+        "model_auto_compact_token_limit=215000",
+        "-c",
+        "model_auto_compact_token_limit_scope=\"total\""
+      ],
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "paperclipai/paperclip/paperclip-board",
+          "paperclipai/paperclip/paperclip-converting-plans-to-tasks",
+          "paperclipai/paperclip/paperclip-create-agent",
+          "paperclipai/paperclip/para-memory-files"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e724083-e833-4d71-a4c2-b2c7944d90b6/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e724083-e833-4d71-a4c2-b2c7944d90b6/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true,
+      "env": {
+        "CLAUDE_CONFIG_DIR": {
+          "type": "plain",
+          "value": "***REDACTED***"
+        }
+      }
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1,
+        "sessionCompaction": {
+          "enabled": true,
+          "maxSessionRuns": 0,
+          "maxContextTokens": 190000,
+          "maxRawInputTokens": 0,
+          "maxSessionAgeHours": 0,
+          "prepareAtContextTokens": 150000
+        }
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "trustPreset": "standard",
+      "canAssignTasks": true,
+      "canCreateAgents": true,
+      "canCreateSkills": true,
+      "authorizationPolicy": {}
+    },
+    "lastHeartbeatAt": "2026-10-30T07:53:27.066Z",
+    "metadata": null,
+    "createdByUserId": "local-board",
+    "createdAt": "2026-10-28T23:42:58.176Z",
+    "updatedAt": "2026-10-31T22:36:31.123Z",
+    "urlKey": "ceo",
+    "avatarUrl": "/api/agent-avatars/cap-v1/cherry-pop/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 1,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Platform Engineer",
+    "role": "engineer",
+    "title": "Platform Engineer",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "turquoise-cherry"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 12,
+    "lifecycleError": null,
+    "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+    "capabilities": "Executes bounded implementation and research tasks delegated by the lead.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/codex",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "command": "codex",
+      "graceSec": 20,
+      "extraArgs": [
+        "--skip-git-repo-check"
+      ],
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/48dd89eb-e5d3-49f3-a290-7a268841d97f/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/48dd89eb-e5d3-49f3-a290-7a268841d97f/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T16:13:42.212Z",
+    "metadata": null,
+    "createdByUserId": "local-board",
+    "createdAt": "2026-10-28T23:42:58.208Z",
+    "updatedAt": "2026-10-31T16:13:42.212Z",
+    "urlKey": "platform-engineer",
+    "avatarUrl": "/api/agent-avatars/cap-v1/turquoise-cherry/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Engineer",
+          "status": "idle",
+          "reportsTo": "95ab204c-4623-471a-b149-462eb6285531",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "95ab204c-4623-471a-b149-462eb6285531",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Platform Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "WRX Lead",
+    "role": "engineer",
+    "title": "WRX Lead",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "turquoise-cherry"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "WRX80 host operations, GPU ownership and admission, GLM/Colibri serving, thermal and power guards, and coordinating host specialists.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/zagent",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/50b98842f8/z-agent-powershell7",
+          "local/e3dadcf77f/z-agent-windows-admin"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/adac5cde-e14a-480b-90a5-497d28c87a29/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/adac5cde-e14a-480b-90a5-497d28c87a29/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.045Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:13:22.162Z",
+    "updatedAt": "2026-11-01T02:41:19.045Z",
+    "urlKey": "wrx-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/turquoise-cherry/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "WRX Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "0ad5d16e-eb4f-4cc6-b9ff-ccab046f6059",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "WRX Host Engineer",
+    "role": "engineer",
+    "title": "WRX Host Engineer",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "turquoise-cherry"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "adac5cde-e14a-480b-90a5-497d28c87a29",
+    "capabilities": "WRX80 CPU, memory, FCLK and voltage research; BMC and hardware-baseline checks; owner-approved one-change-per-boot work.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Research/wrx80-windows-tuning",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/50b98842f8/z-agent-powershell7",
+          "local/e3dadcf77f/z-agent-windows-admin"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0ad5d16e-eb4f-4cc6-b9ff-ccab046f6059/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0ad5d16e-eb4f-4cc6-b9ff-ccab046f6059/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-29T22:19:09.783Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:13:39.419Z",
+    "updatedAt": "2026-10-30T21:58:30.535Z",
+    "urlKey": "wrx-host-engineer",
+    "avatarUrl": "/api/agent-avatars/cap-v1/turquoise-cherry/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "0ad5d16e-eb4f-4cc6-b9ff-ccab046f6059",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "WRX Host Engineer",
+          "status": "idle",
+          "reportsTo": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "WRX Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "GLM Lead",
+    "role": "researcher",
+    "title": "GLM Lead",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "golden-hour"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "adac5cde-e14a-480b-90a5-497d28c87a29",
+    "capabilities": "Evidence-led GLM CPU kernel and memory tuning research, interruption and timeout diagnosis, and upstream patch proposals.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Research/wrx80-windows-tuning",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/1df86a0b-cfd3-43d8-83dd-7b3439459cae/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/1df86a0b-cfd3-43d8-83dd-7b3439459cae/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.035Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:13:50.822Z",
+    "updatedAt": "2026-11-01T02:41:19.035Z",
+    "urlKey": "glm-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/golden-hour/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "GLM Lead",
+          "status": "idle",
+          "reportsTo": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "WRX Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  },
+  {
+    "id": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Tensor64 Data",
+    "role": "engineer",
+    "title": "Tensor64 Data",
+    "icon": null,
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "ultraviolet-tide"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "capabilities": "Executes Tensor64 source, private-capture analysis and WRX GPU-job tasks that the sandboxed Paperclip Runner agents cannot reach (canonical repo /Volumes/NVM/AI_Coding_Projects/Tensor64, /Volumes/NVM/Tensor64-Private, WRX MCP tools). Temporary: exists until the runner exposes extra roots and approved MCP tools.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+      "model": "gpt-6-luna",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "paperclipSkillSync": {
+        "desiredSkills": [
+          "local/0944d840e4/n64-historical-development-systems",
+          "local/157255b2a3/n64-vr4300-cache-management",
+          "local/1c0f9b1796/tensor64-assets",
+          "local/1ccd52645c/n64-reference",
+          "local/341369ca32/n64-corpus-retrieval",
+          "local/989f0c9a53/tensor64-branch-workflow",
+          "local/a27465fce1/n64-rsp-ternary-simd",
+          "local/b2be3a02bd/tensor64-evidence",
+          "local/c90e0130a6/n64-cartridge-streaming-engram",
+          "local/ca61a1d1c2/tensor64-sc64-loop",
+          "local/d3d20fc2c2/n64-test-rom-source-analysis",
+          "local/e24ddd2c6f/tensor64-build-ares",
+          "local/27ac788e28/n64-64dd-tools",
+          "local/2363be8f4b/n64-assembler-encoding-analysis",
+          "local/a8d884340c/n64-audio-asset-pipeline",
+          "local/5cc5301f60/n64-benchmark-rom",
+          "local/ec7e8ea706/n64-boot-and-reset",
+          "local/ddcdf53e31/n64-cache-and-dma-coherency",
+          "local/3246ee8e41/n64-corpus-acquisition",
+          "local/695b02bada/n64-corpus-navigation",
+          "local/7ff6757901/n64-emulator-source-analysis",
+          "local/169a8994b5/n64-expansion-pak-design",
+          "local/ad7a2335d2/n64-fast64-asset-authoring",
+          "local/4a55842334/n64-flashcart-implementation-analysis",
+          "local/12784d3e8d/n64-flashcart-usb-debugging",
+          "local/a9a8fe29cc/n64-gameshark-hardware-analysis",
+          "local/3f2f14247e/n64-gameshark-loader",
+          "local/dff103a62f/n64-ipl3-pif-cic",
+          "local/a55e1c9668/n64-joybus-accessories",
+          "local/cec3e7c7ef/n64-libdragon-development",
+          "local/cdb6af8794/n64-menu-loader-development",
+          "local/4f7e192950/n64-physical-measurement",
+          "local/328ee3a78b/n64-pi-dma-analysis",
+          "local/bede012697/n64-platform-overview",
+          "local/a1e8bce318/n64-rdp-and-display-list",
+          "local/2fe52446df/n64-rdp-color-combiner",
+          "local/738ecc0b2d/n64-rdram-and-ri",
+          "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+          "local/3c6a3f4198/n64-reference-research",
+          "local/7c491d1578/n64-rom-format-identification",
+          "local/2e0676d829/n64-rom-layout-and-assets",
+          "local/b31118e05b/n64-rsp-and-sp-dma",
+          "local/ff6123a8c9/n64-s2dex-microcode",
+          "local/8aa6c110e1/n64-sdk-toolchain-landscape",
+          "local/3c5bfba63f/n64-service-manual-diagnostics",
+          "local/f85c0ac9b2/n64-summercart64",
+          "local/a7b24847a8/n64-tiny3d-development",
+          "local/8a0ca36e10/n64-transfer-pak",
+          "local/14e40aad7f/n64-video-interface-timing",
+          "local/a6bbb6c573/n64-vr4300-core-analysis",
+          "local/051329ae5f/t64-ml-research",
+          "local/4abcd5695f/t64-training-knowledge",
+          "local/beaa36a024/tensor64-bit-exact-decode",
+          "local/7ea7ef9391/tensor64-codesign",
+          "local/e2657c4c2d/tensor64-local-agent",
+          "company/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/z-agent-tensor64-hil"
+        ]
+      },
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0e203cd5-d2fc-47c3-b162-0fc73d557513/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/0e203cd5-d2fc-47c3-b162-0fc73d557513/instructions",
+      "modelReasoningEffort": "medium",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      },
+      "aiConnection": {
+        "mode": "responsible_user",
+        "method": "api_key",
+        "provider": "openai"
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-10-31T18:33:06.296Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T08:48:16.386Z",
+    "updatedAt": "2026-10-31T18:33:06.296Z",
+    "urlKey": "tensor64-data",
+    "avatarUrl": "/api/agent-avatars/cap-v1/ultraviolet-tide/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Data",
+          "status": "idle",
+          "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Tensor64 Lead",
+          "status": "paused",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 2,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 3,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [
+        {
+          "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "name": "Tensor64 Lead",
+          "status": "paused"
+        }
+      ],
+      "escalationWarning": "Escalations from Tensor64 Data route to paused agent Tensor64 Lead. Work assigned to a paused agent never runs; unpause Tensor64 Lead or change who this agent reports to."
+    }
+  },
+  {
+    "id": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "name": "Mac Inference Lead",
+    "role": "engineer",
+    "title": "Mac Inference Lead",
+    "icon": "cpu",
+    "appearance": {
+      "schemaVersion": 1,
+      "characterVersion": "cap-v1",
+      "paletteId": "violet-ember"
+    },
+    "status": "idle",
+    "lifecycleState": "ready",
+    "lifecycleHolds": [],
+    "lifecycleVersion": 8,
+    "lifecycleError": null,
+    "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+    "capabilities": "Owns Mac inference service continuity, model residency/resource admission, and bounded backend integration; coordinates host-specific specialists.",
+    "adapterType": "codex_local",
+    "adapterConfig": {
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/mac-inference",
+      "model": "gpt-6.1-terra",
+      "engine": "cli",
+      "graceSec": 20,
+      "timeoutSec": 1800,
+      "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/fd3ce8f5-887a-44e2-b393-ba2be0b91af5/instructions/AGENTS.md",
+      "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/fd3ce8f5-887a-44e2-b393-ba2be0b91af5/instructions",
+      "modelReasoningEffort": "high",
+      "instructionsEntryFile": "AGENTS.md",
+      "instructionsBundleMode": "managed",
+      "dangerouslyBypassApprovalsAndSandbox": true
+    },
+    "runtimeConfig": {
+      "heartbeat": {
+        "enabled": false,
+        "wakeOnDemand": true,
+        "maxConcurrentRuns": 1
+      }
+    },
+    "defaultEnvironmentId": null,
+    "budgetMonthlyCents": 0,
+    "spendMonthUtc": "2026-10-01",
+    "spentMonthlyCents": 0,
+    "pauseReason": null,
+    "pausedAt": null,
+    "errorReason": null,
+    "permissions": {
+      "canAssignTasks": true,
+      "canCreateAgents": false,
+      "canCreateSkills": false
+    },
+    "lastHeartbeatAt": "2026-11-01T02:41:19.064Z",
+    "metadata": null,
+    "createdByUserId": null,
+    "createdAt": "2026-10-29T00:41:58.471Z",
+    "updatedAt": "2026-11-01T02:41:19.064Z",
+    "urlKey": "mac-inference-lead",
+    "avatarUrl": "/api/agent-avatars/cap-v1/violet-ember/rest.png?size=512&scale=1",
+    "orgChainHealth": {
+      "status": "healthy",
+      "reason": "healthy",
+      "fullChain": [
+        {
+          "id": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Mac Inference Lead",
+          "status": "idle",
+          "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "depth": 0,
+          "relation": "self"
+        },
+        {
+          "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "CEO",
+          "status": "idle",
+          "reportsTo": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "depth": 1,
+          "relation": "ancestor"
+        },
+        {
+          "id": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "name": "Board",
+          "status": "idle",
+          "reportsTo": null,
+          "depth": 2,
+          "relation": "ancestor"
+        }
+      ],
+      "firstInvalidAncestor": null,
+      "invalidAncestors": [],
+      "repairGuidance": null,
+      "pausedAncestors": [],
+      "escalationWarning": null
+    }
+  }
+]

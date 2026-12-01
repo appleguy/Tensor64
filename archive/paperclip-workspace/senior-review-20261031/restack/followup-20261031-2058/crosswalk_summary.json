@@ -1,0 +1,51 @@
+{
+  "generated_at_utc": "2026-11-01T04:14:01.573567+00:00",
+  "project_id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "visibility": "private",
+  "all_ids_preserved": true,
+  "issue_count_before": 128,
+  "issue_count_after": 128,
+  "before_counts": {
+    "blocked": 9,
+    "cancelled": 19,
+    "done": 97,
+    "in_progress": 1,
+    "in_review": 2
+  },
+  "after_counts": {
+    "blocked": 7,
+    "cancelled": 19,
+    "done": 98,
+    "in_progress": 1,
+    "in_review": 3
+  },
+  "changed_issue_count": 2,
+  "changed_ids": [
+    "SCO-303",
+    "SCO-342"
+  ],
+  "original_v1_crosswalk_ids": 127,
+  "goals": [
+    {
+      "id": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "title": "N64 research knowledge"
+    },
+    {
+      "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "title": "N64 convention demo"
+    },
+    {
+      "id": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "title": "Convention education and teacher data"
+    },
+    {
+      "id": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "title": "N64 execution and simulation"
+    },
+    {
+      "id": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "title": "Matched student quality and memory fit"
+    }
+  ],
+  "company_issue_count_before": 342
+}

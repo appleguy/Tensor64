@@ -1,0 +1,303 @@
+{
+  "schema": "t64.pebble25.mixed_allocation.top1/1",
+  "bead": "b-v2qma",
+  "seat": "tensor64-lead",
+  "classification": "HOST-CPU quality measurement on the pinned 25M checkpoint; no N64/RSP/PI/ROM/timing claim",
+  "objective": "misses + lambda * payload_MB, coordinate descent on the search half",
+  "lambda_units": "misses per MB",
+  "protocol": {
+    "search_half": "panel prompts 0,2,4,6 = 96 positions",
+    "report_half": "panel prompts 1,3,5,7 = 96 positions, never used by the search",
+    "start_bits": 5,
+    "max_passes": 3,
+    "evaluations": 377
+  },
+  "uniform": {
+    "W8": {
+      "report": {
+        "mean_KL_bits": 0.0005659169491503173,
+        "argmax_match_rate": 0.9895833333333334,
+        "argmax_matches": 95,
+        "misses": 1,
+        "positions": 96,
+        "payload_bytes": 26116200
+      },
+      "full": {
+        "mean_KL_bits": 0.0006869777311388651,
+        "argmax_match_rate": 0.9895833333333334,
+        "argmax_matches": 190,
+        "misses": 2,
+        "positions": 192,
+        "payload_bytes": 26116200
+      }
+    },
+    "W6": {
+      "report": {
+        "mean_KL_bits": 0.009735179435551026,
+        "argmax_match_rate": 0.9479166666666666,
+        "argmax_matches": 91,
+        "misses": 5,
+        "positions": 96,
+        "payload_bytes": 19785000
+      },
+      "full": {
+        "mean_KL_bits": 0.010867514213774411,
+        "argmax_match_rate": 0.9427083333333334,
+        "argmax_matches": 181,
+        "misses": 11,
+        "positions": 192,
+        "payload_bytes": 19785000
+      }
+    },
+    "W5": {
+      "report": {
+        "mean_KL_bits": 0.042853654009096055,
+        "argmax_match_rate": 0.9270833333333334,
+        "argmax_matches": 89,
+        "misses": 7,
+        "positions": 96,
+        "payload_bytes": 16619400
+      },
+      "full": {
+        "mean_KL_bits": 0.053528854056915424,
+        "argmax_match_rate": 0.890625,
+        "argmax_matches": 171,
+        "misses": 21,
+        "positions": 192,
+        "payload_bytes": 16619400
+      }
+    },
+    "W4": {
+      "report": {
+        "mean_KL_bits": 0.1498104224708284,
+        "argmax_match_rate": 0.8229166666666666,
+        "argmax_matches": 79,
+        "misses": 17,
+        "positions": 96,
+        "payload_bytes": 13453800
+      },
+      "full": {
+        "mean_KL_bits": 0.2210190288210505,
+        "argmax_match_rate": 0.7760416666666666,
+        "argmax_matches": 149,
+        "misses": 43,
+        "positions": 192,
+        "payload_bytes": 13453800
+      }
+    }
+  },
+  "w5_reference": {
+    "payload_bytes": 16619400,
+    "argmax_matches": 89
+  },
+  "policies": [
+    {
+      "lambda_misses_per_MB": 0.05,
+      "passes": 3,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 8,
+        "blocks.1.mixer.in_proj.weight": 6,
+        "blocks.1.mixer.out_proj.weight": 5,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 6,
+        "blocks.4.mixer.out_proj.weight": 5,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 6
+      },
+      "search_half": {
+        "mean_KL_bits": 0.04747232496662585,
+        "argmax_match_rate": 0.9375,
+        "argmax_matches": 90,
+        "misses": 6,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "report_half": {
+        "mean_KL_bits": 0.033229618189549524,
+        "argmax_match_rate": 0.9270833333333334,
+        "argmax_matches": 89,
+        "misses": 7,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "histogram": {
+        "4": 1,
+        "5": 15,
+        "6": 4,
+        "8": 1
+      }
+    },
+    {
+      "lambda_misses_per_MB": 0.2,
+      "passes": 3,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 8,
+        "blocks.1.mixer.in_proj.weight": 6,
+        "blocks.1.mixer.out_proj.weight": 5,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 6,
+        "blocks.4.mixer.out_proj.weight": 5,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 6
+      },
+      "search_half": {
+        "mean_KL_bits": 0.04747232496662585,
+        "argmax_match_rate": 0.9375,
+        "argmax_matches": 90,
+        "misses": 6,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "report_half": {
+        "mean_KL_bits": 0.033229618189549524,
+        "argmax_match_rate": 0.9270833333333334,
+        "argmax_matches": 89,
+        "misses": 7,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "histogram": {
+        "4": 1,
+        "5": 15,
+        "6": 4,
+        "8": 1
+      }
+    },
+    {
+      "lambda_misses_per_MB": 0.5,
+      "passes": 3,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 8,
+        "blocks.1.mixer.in_proj.weight": 6,
+        "blocks.1.mixer.out_proj.weight": 5,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 6,
+        "blocks.4.mixer.out_proj.weight": 5,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 6
+      },
+      "search_half": {
+        "mean_KL_bits": 0.04747232496662585,
+        "argmax_match_rate": 0.9375,
+        "argmax_matches": 90,
+        "misses": 6,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "report_half": {
+        "mean_KL_bits": 0.033229618189549524,
+        "argmax_match_rate": 0.9270833333333334,
+        "argmax_matches": 89,
+        "misses": 7,
+        "positions": 96,
+        "payload_bytes": 17629800
+      },
+      "histogram": {
+        "4": 1,
+        "5": 15,
+        "6": 4,
+        "8": 1
+      }
+    },
+    {
+      "lambda_misses_per_MB": 2.0,
+      "passes": 3,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 4,
+        "blocks.1.mixer.in_proj.weight": 5,
+        "blocks.1.mixer.out_proj.weight": 6,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 5,
+        "blocks.4.mixer.out_proj.weight": 4,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 8,
+        "blocks.7.wo.weight": 4,
+        "blocks.7.fc1.weight": 4,
+        "blocks.7.fc2.weight": 4
+      },
+      "search_half": {
+        "mean_KL_bits": 0.08006431044723368,
+        "argmax_match_rate": 0.9583333333333334,
+        "argmax_matches": 92,
+        "misses": 4,
+        "positions": 96,
+        "payload_bytes": 16651912
+      },
+      "report_half": {
+        "mean_KL_bits": 0.05147741266407124,
+        "argmax_match_rate": 0.9166666666666666,
+        "argmax_matches": 88,
+        "misses": 8,
+        "positions": 96,
+        "payload_bytes": 16651912
+      },
+      "histogram": {
+        "4": 6,
+        "5": 12,
+        "6": 2,
+        "8": 1
+      }
+    }
+  ],
+  "test_no_worse_bytes_and_no_worse_top1": {
+    "question": "any policy at or below 16,619,400 B with at least 89/96 held-out argmax?",
+    "answer": "no",
+    "witnesses": []
+  },
+  "wall_clock_host_cpu_s": 467.65,
+  "not_claimed": [
+    "that these eight prompts generalise beyond themselves",
+    "that top-1 is the accepted criterion (still the open owner question)",
+    "global optimality of any allocation - coordinate descent is local",
+    "any hardware timing"
+  ]
+}

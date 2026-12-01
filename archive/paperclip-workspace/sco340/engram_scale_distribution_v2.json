@@ -1,0 +1,64 @@
+{
+  "label": "HOST / UNCLEAN; exporter row scan, not decoder or target execution",
+  "checkpoint_sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+  "exporter_sha256": "3365160aef72157575aaf73040acfcf44718da6a4293239732adc3e712a1d457",
+  "scanner_sha256": "400d7dc03ec0c8eaef2464b165956d7525bb5c0e77510420216a4018dfe4d8cc",
+  "tables": {
+    "engram.tables.0": {
+      "rows": 1179649,
+      "normal": 1179649,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.1": {
+      "rows": 1179649,
+      "normal": 1179649,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.2": {
+      "rows": 1179649,
+      "normal": 1179649,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.3": {
+      "rows": 1179649,
+      "normal": 1179649,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.4": {
+      "rows": 1966123,
+      "normal": 1966123,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.5": {
+      "rows": 1966123,
+      "normal": 1966123,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.6": {
+      "rows": 1966123,
+      "normal": 1966123,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    },
+    "engram.tables.7": {
+      "rows": 1966123,
+      "normal": 1966123,
+      "subnormal_nonzero": 0,
+      "subnormal_zero": 0,
+      "zero_scale_zero_codes": 0
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "createdUtc": "2026-10-31T19:35:53.830992+00:00",
+  "finishUtc": "2026-10-31T19:35:56.422577+00:00",
+  "model": "claude-opus-5-5-high",
+  "effort": "xhigh",
+  "execution": "agy plan sandbox print",
+  "packetSha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "exitCode": 1,
+  "timedOut": false,
+  "rawSha256": "1f8f9b854f3759843e2d0d3bdf031920c4af1b3cdb81465d4468fe9993812586",
+  "rawBytes": 374,
+  "stderrBytes": 146,
+  "providerSendUncertain": true
+}

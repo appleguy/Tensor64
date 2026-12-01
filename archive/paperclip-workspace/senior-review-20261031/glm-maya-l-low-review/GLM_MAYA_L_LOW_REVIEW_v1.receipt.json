@@ -1,0 +1,32 @@
+{
+  "provider": "native-fleet",
+  "model": "wrx80/glm-5.3-flash-maya-l",
+  "requested_reasoning_setting": "low",
+  "recorded_variant": "default",
+  "session_id": "ses_tensor64_senior_glm_20261031_v1",
+  "session_status": "complete",
+  "finish": "stop",
+  "source_packet_sha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "source_bytes": 38369,
+  "prompt_sha256": "6ed5ea357b43afbb9143f51e6cd98abf677661ae26e2e1aa01c33edc9a1d556a",
+  "response_sha256": "4f4cfaff5631ab12e6de876b6726d865a20b3437e62c9625d03080e9b1be8e61",
+  "response_bytes": 15427,
+  "response_text_parts": 1,
+  "tool_calls": [
+    {
+      "name": "read",
+      "path": "EVIDENCE_PACKET_v1.md",
+      "status": "completed"
+    }
+  ],
+  "input_tokens_first": 14911,
+  "input_tokens_second": 10376,
+  "output_tokens_final": 3894,
+  "prefix_cache_read_tokens_final": 14910,
+  "reasoning_tokens_reported": 0,
+  "extra_provider_calls": 0,
+  "published_source": "frozen read-only evidence packet",
+  "receipt_utc": "2026-10-31T20:25:21.387050+00:00",
+  "execution_mode": "direct native OpenCode v2.2.2 standalone TUI; not Paperclip managed run",
+  "answer_evidence_class": "ADVICE"
+}

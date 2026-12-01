@@ -1,0 +1,9 @@
+{
+  "prompts": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco339/UNCLEAN_prompt_rubric_v1.json",
+  "prompts_sha": "807795bdbbc6542f246095fd231d55bb1cbde98a045b1029e4bbee6879ae9412",
+  "checkpoints": [
+    {"tag":"CE","checkpoint":"/Volumes/NVM/Tensor64-Private/sco340/ce-final-0fffd9c7.pt","checkpoint_sha":"0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983","tokenizer":"/Volumes/NVM/Tensor64-Private/g2a_decoding/tok16k.json","tokenizer_sha":"b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"},
+    {"tag":"KD","checkpoint":"/Volumes/NVM/Tensor64-Private/g2a_decoding/kd-final.pt","checkpoint_sha":"260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89","tokenizer":"/Volumes/NVM/Tensor64-Private/g2a_decoding/tok16k.json","tokenizer_sha":"b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"},
+    {"tag":"A2","checkpoint":"/Volumes/NVM/Tensor64-Private/g2a_decoding/a2moe-final.pt","checkpoint_sha":"5855afc10d727a616fadc18485b389666ac29bb51ff8e1eb8e622c4c587aff83","tokenizer":"/Volumes/NVM/Tensor64-Private/g2a_decoding/tok8k.json","tokenizer_sha":"1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66"}
+  ]
+}

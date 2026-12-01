@@ -1,0 +1,6 @@
+{
+  "actionId": "a7573864-fb62-4178-a06f-f52aed8b190f",
+  "outcome": "restored",
+  "sourceIssueStatus": "in_review",
+  "resolutionNote": "Cause: Previous status run ended without a live disposition.\\nAction: Scheduled one read-only WRX/RunPod status check for 17:45Z, timeout 17:59Z; no GPU or lease changed.\\nHand-back: SCO-163 returns to Tensor64 Training in monitored review for SCO-165/SCO-167 and RunPod access."
+}

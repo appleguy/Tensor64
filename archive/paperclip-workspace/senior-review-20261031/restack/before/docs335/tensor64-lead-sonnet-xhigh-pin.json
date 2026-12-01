@@ -1,0 +1,21 @@
+{
+  "id": "3a7172f1-ae77-4635-8a36-3333f8aae371",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "issueId": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+  "key": "tensor64-lead-sonnet-xhigh-pin",
+  "title": "Owner-pinned Sonnet 5.5 xhigh configuration and login gate",
+  "format": "markdown",
+  "body": "# Tensor64 Lead owner-pinned model selection (2026-10-31)\n\nOwner explicitly selects **Claude Sonnet 5.5** at **xhigh reasoning effort** for the existing **Tensor64 Lead** agent. Saved Paperclip source of truth: agent UUID bddd515a-8353-4133-bd35-017c22b334f3, adapter claude_local, engine cli, model claude-sonnet-5-5, effort xhigh. Owner did NOT authorize a paid Claude API route. The previous paperclip_runner/ACPX session.open failure was a different adapter; do not silently migrate back to native Runner, Terra or Luna to make a status label green.\n\nThe saved configuration was applied through the supported agent update API and verified by fresh readback; configuration revision df4e92a1-c0b4-4dab-9983-e1603c2596ce on 2026-10-31T18:11Z. Keep existing Tensor64 working directory, task instructions, selected 56 skills, max concurrency 1, heartbeat wake-on-demand, timeout 1800 s. A later explicit owner instruction may supersede this.\n\n**Operational gate separate from persistence:** Claude subscription OAuth currently reports not signed in (prior token expired, could not refresh). Mac Pro native CLI login --claudeai browser authorization was launched, but no authenticated Sonnet inference has been accepted or verified. No API key or paid fallback was set. Complete subscription sign-in in the existing Mac Pro browser and perform a one-shot scoped Paperclip Sonnet High/Xhigh admission test only when credentials are ready, without affecting other sessions. Do not reset unrelated agents or trigger periodic test prompts.\n\nThis model pin is an owner request, not a fabricated independent review approval and not a whole-fleet routing change. Under managed tasks the selected agent is still required to preserve resource locks, private source, and GPU/SC64 admission.\n",
+  "latestRevisionId": "50e0ed60-d5b7-45c9-ba49-df005253c61e",
+  "latestRevisionNumber": 1,
+  "createdByAgentId": null,
+  "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "updatedByAgentId": null,
+  "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "lockedAt": null,
+  "lockedByAgentId": null,
+  "lockedByUserId": null,
+  "sourceTrust": null,
+  "createdAt": "2026-10-31T18:32:24.673Z",
+  "updatedAt": "2026-10-31T18:32:24.673Z"
+}

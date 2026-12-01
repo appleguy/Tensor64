@@ -1,0 +1,707 @@
+{
+  "schema": "t64.pebble25.gate_eval.v1",
+  "bead": "b-v2qma",
+  "seat": "tensor64-lead",
+  "criterion": {
+    "gate": "never changes a confident choice (margin-gated top-1)",
+    "owner_round1": "W5 passes, W4 fails",
+    "derivation": "policy passes at tau iff tau > max margin among its top-1 flips",
+    "tau_star": 0.54917049407959,
+    "tau_grid": [
+      0.0,
+      0.5,
+      1.0,
+      2.0,
+      4.0
+    ]
+  },
+  "premise_check": {
+    "w5_worst_margin": 0.5491704940795898,
+    "w4_worst_margin": 0.9867491722106934,
+    "tau_star": 0.54917049407959,
+    "interval_exists": true,
+    "w5_passes_at_tau_star": true,
+    "w4_fails_at_tau_star": true
+  },
+  "uniform": {
+    "W8": {
+      "report": {
+        "positions": 96,
+        "argmax_matches": 95,
+        "mean_KL_bits": 0.0005659169491503173,
+        "payload_bytes": 26116200,
+        "violations": 1,
+        "worst_violation_margin": 0.0014948844909667969,
+        "violation_margins": [
+          0.001495
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": true,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 1.1597275670527998
+      },
+      "full": {
+        "positions": 192,
+        "argmax_matches": 190,
+        "mean_KL_bits": 0.0006869777311388651,
+        "payload_bytes": 26116200,
+        "violations": 2,
+        "worst_violation_margin": 0.007624149322509766,
+        "violation_margins": [
+          0.001495,
+          0.007624
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": true,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 1.1597275670527998
+      }
+    },
+    "W6": {
+      "report": {
+        "positions": 96,
+        "argmax_matches": 91,
+        "mean_KL_bits": 0.009735179435551026,
+        "payload_bytes": 19785000,
+        "violations": 5,
+        "worst_violation_margin": 0.2138195037841797,
+        "violation_margins": [
+          0.033298,
+          0.060155,
+          0.101825,
+          0.163028,
+          0.21382
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": true,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.8345166153727999
+      },
+      "full": {
+        "positions": 192,
+        "argmax_matches": 181,
+        "mean_KL_bits": 0.010867514213774411,
+        "payload_bytes": 19785000,
+        "violations": 11,
+        "worst_violation_margin": 0.5428791046142578,
+        "violation_margins": [
+          0.003267,
+          0.005112,
+          0.007624,
+          0.033298,
+          0.060155,
+          0.101825,
+          0.13267,
+          0.163028,
+          0.21382,
+          0.290336,
+          0.542879
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.8345166153727999
+      }
+    },
+    "W5": {
+      "report": {
+        "positions": 96,
+        "argmax_matches": 89,
+        "mean_KL_bits": 0.042853654009096055,
+        "payload_bytes": 16619400,
+        "violations": 7,
+        "worst_violation_margin": 0.5491704940795898,
+        "violation_margins": [
+          0.033298,
+          0.043445,
+          0.04724,
+          0.060155,
+          0.384843,
+          0.497793,
+          0.54917
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.6719111395327999
+      },
+      "full": {
+        "positions": 192,
+        "argmax_matches": 171,
+        "mean_KL_bits": 0.053528854056915424,
+        "payload_bytes": 16619400,
+        "violations": 21,
+        "worst_violation_margin": 1.586075782775879,
+        "violation_margins": [
+          0.003267,
+          0.005112,
+          0.007624,
+          0.033298,
+          0.043445,
+          0.045668,
+          0.04724,
+          0.060155,
+          0.097522,
+          0.13267,
+          0.149981,
+          0.164635,
+          0.167298,
+          0.173824,
+          0.269691,
+          0.290336,
+          0.384843,
+          0.497793,
+          0.54917,
+          1.22412,
+          1.586076
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": false,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.6719111395327999
+      }
+    },
+    "W4": {
+      "report": {
+        "positions": 96,
+        "argmax_matches": 79,
+        "mean_KL_bits": 0.1498104224708284,
+        "payload_bytes": 13453800,
+        "violations": 17,
+        "worst_violation_margin": 0.9867491722106934,
+        "violation_margins": [
+          0.033298,
+          0.060155,
+          0.163028,
+          0.196375,
+          0.361571,
+          0.372615,
+          0.380322,
+          0.384843,
+          0.395742,
+          0.466423,
+          0.497793,
+          0.54917,
+          0.654877,
+          0.66183,
+          0.661835,
+          0.712887,
+          0.986749
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.5093056636928
+      },
+      "full": {
+        "positions": 192,
+        "argmax_matches": 149,
+        "mean_KL_bits": 0.2210190288210505,
+        "payload_bytes": 13453800,
+        "violations": 43,
+        "worst_violation_margin": 1.586075782775879,
+        "violation_margins": [
+          0.005112,
+          0.007624,
+          0.033298,
+          0.045668,
+          0.060155,
+          0.063797,
+          0.071098,
+          0.097522,
+          0.102027,
+          0.13267,
+          0.149981,
+          0.163028,
+          0.167298,
+          0.196375,
+          0.247023,
+          0.269691,
+          0.290336,
+          0.361571,
+          0.372615,
+          0.380322,
+          0.384843,
+          0.395742,
+          0.400009,
+          0.413983,
+          0.438848,
+          0.466423,
+          0.497793,
+          0.503045,
+          0.529461,
+          0.54917,
+          0.616098,
+          0.654877,
+          0.655642,
+          0.66183,
+          0.661835,
+          0.707288,
+          0.712887,
+          0.950956,
+          0.986749,
+          1.09299,
+          1.205933,
+          1.22412,
+          1.586076
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": false,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.5093056636928
+      }
+    }
+  },
+  "mixed": [
+    {
+      "source": "kl_alloc",
+      "lambda": 0.01,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 6,
+        "blocks.1.mixer.in_proj.weight": 5,
+        "blocks.1.mixer.out_proj.weight": 6,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 6,
+        "blocks.3.wqkv.weight": 6,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 6,
+        "blocks.3.fc2.weight": 6,
+        "blocks.4.mixer.in_proj.weight": 5,
+        "blocks.4.mixer.out_proj.weight": 6,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 6,
+        "blocks.6.mixer.in_proj.weight": 6,
+        "blocks.6.mixer.out_proj.weight": 6,
+        "blocks.7.wqkv.weight": 6,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 6
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 87,
+        "mean_KL_bits": 0.015859346640624095,
+        "payload_bytes": 18361720,
+        "violations": 9,
+        "worst_violation_margin": 0.5491704940795898,
+        "violation_margins": [
+          0.001495,
+          0.033298,
+          0.043445,
+          0.060155,
+          0.101825,
+          0.21382,
+          0.284238,
+          0.384843,
+          0.54917
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.7614078455807999
+      },
+      "gate_at_tau_star": true,
+      "delta_bytes_pct_vs_w5": 10.483651636039815,
+      "delta_KL_pct_vs_w5": -62.99184513587146
+    },
+    {
+      "source": "kl_alloc",
+      "lambda": 0.03,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 4,
+        "blocks.1.mixer.in_proj.weight": 5,
+        "blocks.1.mixer.out_proj.weight": 5,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 6,
+        "blocks.3.wqkv.weight": 6,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 5,
+        "blocks.4.mixer.out_proj.weight": 6,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 4,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 5
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 86,
+        "mean_KL_bits": 0.034543574928057645,
+        "payload_bytes": 16880520,
+        "violations": 10,
+        "worst_violation_margin": 0.5491704940795898,
+        "violation_margins": [
+          0.001495,
+          0.033298,
+          0.043445,
+          0.060155,
+          0.101825,
+          0.163028,
+          0.21382,
+          0.380322,
+          0.395742,
+          0.54917
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.6853239339007999
+      },
+      "gate_at_tau_star": true,
+      "delta_bytes_pct_vs_w5": 1.571175854723994,
+      "delta_KL_pct_vs_w5": -19.391763137105002
+    },
+    {
+      "source": "kl_alloc",
+      "lambda": 0.08,
+      "bits_by_matrix": {
+        "wte.weight": 5,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 5,
+        "blocks.1.mixer.in_proj.weight": 5,
+        "blocks.1.mixer.out_proj.weight": 4,
+        "blocks.2.mixer.in_proj.weight": 4,
+        "blocks.2.mixer.out_proj.weight": 4,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 4,
+        "blocks.3.fc2.weight": 4,
+        "blocks.4.mixer.in_proj.weight": 4,
+        "blocks.4.mixer.out_proj.weight": 4,
+        "blocks.5.mixer.in_proj.weight": 4,
+        "blocks.5.mixer.out_proj.weight": 4,
+        "blocks.6.mixer.in_proj.weight": 4,
+        "blocks.6.mixer.out_proj.weight": 4,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 4,
+        "blocks.7.fc1.weight": 4,
+        "blocks.7.fc2.weight": 4
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 84,
+        "mean_KL_bits": 0.1015619973249439,
+        "payload_bytes": 14435016,
+        "violations": 12,
+        "worst_violation_margin": 0.661834716796875,
+        "violation_margins": [
+          0.036206,
+          0.043445,
+          0.060155,
+          0.163028,
+          0.196375,
+          0.268338,
+          0.372615,
+          0.380322,
+          0.384843,
+          0.497793,
+          0.654877,
+          0.661835
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.5597071972351999
+      },
+      "gate_at_tau_star": false,
+      "delta_bytes_pct_vs_w5": -13.143579190584498,
+      "delta_KL_pct_vs_w5": 136.99728686703475
+    },
+    {
+      "source": "kl_alloc",
+      "lambda": 0.2,
+      "bits_by_matrix": {
+        "wte.weight": 5,
+        "blocks.0.mixer.in_proj.weight": 4,
+        "blocks.0.mixer.out_proj.weight": 4,
+        "blocks.1.mixer.in_proj.weight": 4,
+        "blocks.1.mixer.out_proj.weight": 4,
+        "blocks.2.mixer.in_proj.weight": 4,
+        "blocks.2.mixer.out_proj.weight": 4,
+        "blocks.3.wqkv.weight": 4,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 4,
+        "blocks.3.fc2.weight": 4,
+        "blocks.4.mixer.in_proj.weight": 4,
+        "blocks.4.mixer.out_proj.weight": 4,
+        "blocks.5.mixer.in_proj.weight": 4,
+        "blocks.5.mixer.out_proj.weight": 4,
+        "blocks.6.mixer.in_proj.weight": 4,
+        "blocks.6.mixer.out_proj.weight": 4,
+        "blocks.7.wqkv.weight": 4,
+        "blocks.7.wo.weight": 4,
+        "blocks.7.fc1.weight": 4,
+        "blocks.7.fc2.weight": 4
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 80,
+        "mean_KL_bits": 0.14434813413046158,
+        "payload_bytes": 13617640,
+        "violations": 16,
+        "worst_violation_margin": 1.2533445358276367,
+        "violation_margins": [
+          0.043445,
+          0.060155,
+          0.163028,
+          0.196375,
+          0.361571,
+          0.372615,
+          0.380322,
+          0.384843,
+          0.395742,
+          0.466423,
+          0.497793,
+          0.54917,
+          0.654877,
+          0.66183,
+          0.661835,
+          1.253345
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": false,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.5177215346687999
+      },
+      "gate_at_tau_star": false,
+      "delta_bytes_pct_vs_w5": -18.061783217203985,
+      "delta_KL_pct_vs_w5": 236.83973389952337
+    },
+    {
+      "source": "top1_alloc",
+      "lambda": 0.05,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 8,
+        "blocks.1.mixer.in_proj.weight": 6,
+        "blocks.1.mixer.out_proj.weight": 5,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 6,
+        "blocks.4.mixer.out_proj.weight": 5,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 5,
+        "blocks.7.wo.weight": 5,
+        "blocks.7.fc1.weight": 5,
+        "blocks.7.fc2.weight": 6
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 89,
+        "mean_KL_bits": 0.033229618189549524,
+        "payload_bytes": 17629800,
+        "violations": 7,
+        "worst_violation_margin": 0.5491704940795898,
+        "violation_margins": [
+          0.001495,
+          0.033298,
+          0.043445,
+          0.060155,
+          0.284238,
+          0.384843,
+          0.54917
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.7238117500927999
+      },
+      "gate_at_tau_star": true,
+      "delta_bytes_pct_vs_w5": 6.079641864327234,
+      "delta_KL_pct_vs_w5": -22.457911797915177
+    },
+    {
+      "source": "top1_alloc",
+      "lambda": 2.0,
+      "bits_by_matrix": {
+        "wte.weight": 6,
+        "blocks.0.mixer.in_proj.weight": 5,
+        "blocks.0.mixer.out_proj.weight": 4,
+        "blocks.1.mixer.in_proj.weight": 5,
+        "blocks.1.mixer.out_proj.weight": 6,
+        "blocks.2.mixer.in_proj.weight": 5,
+        "blocks.2.mixer.out_proj.weight": 5,
+        "blocks.3.wqkv.weight": 5,
+        "blocks.3.wo.weight": 4,
+        "blocks.3.fc1.weight": 5,
+        "blocks.3.fc2.weight": 5,
+        "blocks.4.mixer.in_proj.weight": 5,
+        "blocks.4.mixer.out_proj.weight": 4,
+        "blocks.5.mixer.in_proj.weight": 5,
+        "blocks.5.mixer.out_proj.weight": 5,
+        "blocks.6.mixer.in_proj.weight": 5,
+        "blocks.6.mixer.out_proj.weight": 5,
+        "blocks.7.wqkv.weight": 8,
+        "blocks.7.wo.weight": 4,
+        "blocks.7.fc1.weight": 4,
+        "blocks.7.fc2.weight": 4
+      },
+      "report": {
+        "positions": 96,
+        "argmax_matches": 88,
+        "mean_KL_bits": 0.05147741266407124,
+        "payload_bytes": 16651912,
+        "violations": 8,
+        "worst_violation_margin": 0.5491704940795898,
+        "violation_margins": [
+          0.033298,
+          0.036206,
+          0.060155,
+          0.101825,
+          0.21382,
+          0.337782,
+          0.384843,
+          0.54917
+        ],
+        "passes_at": {
+          "0.0": false,
+          "0.5": false,
+          "1.0": true,
+          "2.0": true,
+          "4.0": true
+        },
+        "analytic_s_per_token": 0.6735811639295999
+      },
+      "gate_at_tau_star": true,
+      "delta_bytes_pct_vs_w5": 0.19562679759799195,
+      "delta_KL_pct_vs_w5": 20.123741730739518
+    }
+  ],
+  "qualifiers_at_tau_star": 4,
+  "best_qualifier": {
+    "source": "kl_alloc",
+    "lambda": 0.01,
+    "bits_by_matrix": {
+      "wte.weight": 6,
+      "blocks.0.mixer.in_proj.weight": 5,
+      "blocks.0.mixer.out_proj.weight": 6,
+      "blocks.1.mixer.in_proj.weight": 5,
+      "blocks.1.mixer.out_proj.weight": 6,
+      "blocks.2.mixer.in_proj.weight": 5,
+      "blocks.2.mixer.out_proj.weight": 6,
+      "blocks.3.wqkv.weight": 6,
+      "blocks.3.wo.weight": 4,
+      "blocks.3.fc1.weight": 6,
+      "blocks.3.fc2.weight": 6,
+      "blocks.4.mixer.in_proj.weight": 5,
+      "blocks.4.mixer.out_proj.weight": 6,
+      "blocks.5.mixer.in_proj.weight": 5,
+      "blocks.5.mixer.out_proj.weight": 6,
+      "blocks.6.mixer.in_proj.weight": 6,
+      "blocks.6.mixer.out_proj.weight": 6,
+      "blocks.7.wqkv.weight": 6,
+      "blocks.7.wo.weight": 5,
+      "blocks.7.fc1.weight": 5,
+      "blocks.7.fc2.weight": 6
+    },
+    "report": {
+      "positions": 96,
+      "argmax_matches": 87,
+      "mean_KL_bits": 0.015859346640624095,
+      "payload_bytes": 18361720,
+      "violations": 9,
+      "worst_violation_margin": 0.5491704940795898,
+      "violation_margins": [
+        0.001495,
+        0.033298,
+        0.043445,
+        0.060155,
+        0.101825,
+        0.21382,
+        0.284238,
+        0.384843,
+        0.54917
+      ],
+      "passes_at": {
+        "0.0": false,
+        "0.5": false,
+        "1.0": true,
+        "2.0": true,
+        "4.0": true
+      },
+      "analytic_s_per_token": 0.7614078455807999
+    },
+    "gate_at_tau_star": true,
+    "delta_bytes_pct_vs_w5": 10.483651636039815,
+    "delta_KL_pct_vs_w5": -62.99184513587146
+  },
+  "s_per_token_basis": {
+    "formula": "W5_FRONTIER_S + (payload - W5_PAYLOAD_B)/PI_BYTES_PER_S",
+    "note": "PI-bound delta on the W5 all-slimmed frontier; state terms held fixed; arithmetic, not a measurement"
+  },
+  "wall_clock_host_cpu_s": 73.7,
+  "not_claimed": [
+    "any N64, RSP, PI, ROM or hardware timing",
+    "emulator behaviour",
+    "token-id equality as a gate"
+  ]
+}

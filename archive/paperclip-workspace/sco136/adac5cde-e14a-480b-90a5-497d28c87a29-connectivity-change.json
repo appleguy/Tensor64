@@ -1,0 +1,11 @@
+{
+  "atUtc": "2026-10-29T09:00:22.760182+00:00",
+  "ownerDirectionComment": "0834fc2f-2f94-430c-b41d-e8a6963c0b85",
+  "name": "WRX Lead (Paperclip)",
+  "id": "adac5cde-e14a-480b-90a5-497d28c87a29",
+  "beforeType": "paperclip_runner",
+  "afterType": "codex_local",
+  "model": "gpt-6-luna",
+  "skillCount": 0,
+  "instructionsPreserved": true
+}

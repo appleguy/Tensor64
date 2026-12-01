@@ -1,0 +1,61 @@
+{
+ "receipt": "t64.slm.pebble-ref-parity.v1",
+ "evidence": "synthetic weights only; NOT checkpoint parity",
+ "gate": "T64-SLM-N (CPU leg)",
+ "torch": "2.15.0",
+ "threads": 2,
+ "checks": [
+  {
+   "check": "mamba2_full_vs_incremental",
+   "max_abs_diff": 2.086162567138672e-07,
+   "max_rel_diff": 3.040723101329057e-07,
+   "tol": 2e-05,
+   "pass": true
+  },
+  {
+   "check": "attention_full_vs_kv_cache",
+   "max_abs_diff": 2.384185791015625e-07,
+   "max_rel_diff": 6.817104250907612e-08,
+   "tol": 2e-05,
+   "pass": true
+  },
+  {
+   "check": "model_full_vs_prefill_decode",
+   "max_abs_diff": 1.621246337890625e-05,
+   "max_rel_diff": 7.807221514571582e-07,
+   "tol": 2e-05,
+   "pass": true,
+   "argmax_equal": true
+  },
+  {
+   "check": "right_padding_invariance",
+   "max_abs_diff": 2.384185791015625e-07,
+   "max_rel_diff": 8.31538941592289e-08,
+   "tol": 2e-05,
+   "pass": true
+  },
+  {
+   "check": "right_padding_invariance_row1",
+   "max_abs_diff": 2.384185791015625e-07,
+   "max_rel_diff": 8.450815871342075e-08,
+   "tol": 2e-05,
+   "pass": true
+  },
+  {
+   "check": "rope_restart_control",
+   "max_rel_diff": 0.18678501662206262,
+   "pass": true,
+   "note": "expected to DIFFER: proves the position offset is required"
+  },
+  {
+   "check": "attention_kv_bytes_per_position",
+   "value": 512,
+   "attn_layers": 2,
+   "pass": true
+  }
+ ],
+ "passed": 7,
+ "total": 7,
+ "seconds": 0.138,
+ "ok": true
+}

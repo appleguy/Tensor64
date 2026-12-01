@@ -1,0 +1,233 @@
+== 20:50:08
+DS state=reading active=1 queued=1 elapsed=189 gen=0 pt=64221
+== 20:50:29
+DS state=reading active=1 queued=1 elapsed=210 gen=0 pt=64221
+== 20:50:50
+DS state=reading active=1 queued=1 elapsed=231 gen=0 pt=64221
+== 20:51:10
+DS state=reading active=1 queued=1 elapsed=251 gen=0 pt=64221
+== 20:51:31
+DS state=reading active=1 queued=1 elapsed=272 gen=0 pt=64221
+== 20:51:52
+DS state=reading active=1 queued=1 elapsed=293 gen=0 pt=64221
+== 20:52:12
+DS state=reading active=1 queued=1 elapsed=313 gen=0 pt=64221
+== 20:52:33
+DS state=reading active=1 queued=1 elapsed=334 gen=0 pt=64221
+== 20:52:54
+DS state=reading active=1 queued=1 elapsed=354 gen=0 pt=64221
+== 20:53:14
+DS state=generating active=1 queued=1 elapsed=375 gen=76 pt=64221
+== 20:53:35
+DS state=reading active=1 queued=1 elapsed=10 gen=0 pt=31069
+== 20:53:56
+DS state=reading active=1 queued=0 elapsed=2 gen=0 pt=64598
+== 20:54:17
+DS state=reading active=1 queued=1 elapsed=23 gen=0 pt=64598
+== 20:54:38
+DS state=reading active=1 queued=1 elapsed=44 gen=0 pt=64598
+== 20:54:58
+DS state=generating active=1 queued=1 elapsed=65 gen=353 pt=64598
+== 20:55:19
+DS state=generating active=1 queued=1 elapsed=19 gen=39 pt=32996
+== 20:55:40
+DS state=generating active=1 queued=1 elapsed=40 gen=481 pt=32996
+== 20:56:00
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=65069
+== 20:56:21
+DS state=reading active=1 queued=1 elapsed=30 gen=0 pt=65069
+== 20:56:42
+DS state=generating active=1 queued=1 elapsed=51 gen=53 pt=65069
+== 20:57:02
+DS state=reading active=1 queued=1 elapsed=1 gen=0 pt=34595
+== 20:57:23
+DS state=generating active=1 queued=1 elapsed=22 gen=49 pt=34595
+== 20:57:44
+DS state=generating active=1 queued=1 elapsed=43 gen=542 pt=34595
+== 20:58:05
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=65592
+== 20:58:25
+DS state=reading active=1 queued=1 elapsed=29 gen=0 pt=65592
+== 20:58:46
+DS state=reading active=1 queued=1 elapsed=50 gen=0 pt=65592
+== 20:59:07
+DS state=generating active=1 queued=1 elapsed=71 gen=348 pt=65592
+== 20:59:27
+DS state=generating active=1 queued=1 elapsed=91 gen=715 pt=65592
+== 20:59:48
+DS state=generating active=1 queued=1 elapsed=112 gen=1064 pt=65592
+== 21:00:09
+DS state=reading active=1 queued=1 elapsed=8 gen=0 pt=35766
+== 21:00:30
+DS state=generating active=1 queued=1 elapsed=29 gen=168 pt=35766
+== 21:00:50
+DS state=generating active=1 queued=1 elapsed=49 gen=652 pt=35766
+== 21:01:11
+DS state=reading active=1 queued=0 elapsed=4 gen=0 pt=67247
+== 21:01:32
+DS state=reading active=1 queued=1 elapsed=25 gen=0 pt=67247
+== 21:01:52
+DS state=reading active=1 queued=1 elapsed=46 gen=0 pt=67247
+== 21:02:13
+DS state=reading active=1 queued=1 elapsed=12 gen=0 pt=37928
+== 21:02:34
+DS state=generating active=1 queued=1 elapsed=33 gen=149 pt=37928
+== 21:02:55
+DS state=reading active=1 queued=1 elapsed=12 gen=0 pt=67787
+== 21:03:16
+DS state=reading active=1 queued=1 elapsed=32 gen=0 pt=67787
+== 21:03:36
+DS state=generating active=1 queued=1 elapsed=53 gen=31 pt=67787
+== 21:03:57
+DS state=generating active=1 queued=1 elapsed=74 gen=386 pt=67787
+== 21:04:18
+DS state=reading active=1 queued=1 elapsed=17 gen=0 pt=39024
+== 21:04:38
+DS state=reading active=1 queued=1 elapsed=8 gen=0 pt=69418
+== 21:04:59
+DS state=reading active=1 queued=1 elapsed=28 gen=0 pt=69418
+== 21:05:20
+DS state=reading active=1 queued=1 elapsed=49 gen=0 pt=69418
+== 21:05:41
+DS state=generating active=1 queued=1 elapsed=70 gen=259 pt=69418
+== 21:06:02
+DS state=reading active=1 queued=1 elapsed=7 gen=0 pt=39248
+== 21:06:22
+DS state=generating active=1 queued=1 elapsed=28 gen=162 pt=39248
+== 21:06:43
+DS state=reading active=1 queued=1 elapsed=21 gen=0 pt=70093
+== 21:07:04
+DS state=reading active=1 queued=1 elapsed=41 gen=0 pt=70093
+== 21:07:25
+DS state=generating active=1 queued=1 elapsed=62 gen=135 pt=70093
+== 21:07:45
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=39904
+== 21:08:06
+DS state=generating active=1 queued=1 elapsed=30 gen=155 pt=39904
+== 21:08:27
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=70467
+== 21:08:48
+DS state=reading active=1 queued=1 elapsed=29 gen=0 pt=70467
+== 21:09:08
+DS state=reading active=1 queued=1 elapsed=50 gen=0 pt=70467
+== 21:09:29
+DS state=reading active=1 queued=1 elapsed=8 gen=0 pt=40607
+== 21:09:50
+DS state=generating active=1 queued=1 elapsed=29 gen=93 pt=40607
+== 21:10:11
+DS state=reading active=1 queued=1 elapsed=5 gen=0 pt=71091
+== 21:10:32
+DS state=reading active=1 queued=1 elapsed=26 gen=0 pt=71091
+== 21:10:52
+DS state=reading active=1 queued=1 elapsed=46 gen=0 pt=71091
+== 21:11:13
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=41124
+== 21:11:34
+DS state=generating active=1 queued=1 elapsed=29 gen=56 pt=41124
+== 21:11:55
+DS state=generating active=1 queued=1 elapsed=50 gen=447 pt=41124
+== 21:12:15
+DS state=reading active=1 queued=1 elapsed=6 gen=0 pt=71212
+== 21:12:36
+DS state=reading active=1 queued=1 elapsed=27 gen=0 pt=71212
+== 21:12:57
+DS state=reading active=1 queued=1 elapsed=48 gen=0 pt=71212
+== 21:13:18
+DS state=reading active=1 queued=1 elapsed=12 gen=0 pt=42362
+== 21:13:39
+DS state=generating active=1 queued=1 elapsed=33 gen=145 pt=42362
+== 21:13:59
+DS state=generating active=1 queued=1 elapsed=54 gen=517 pt=42362
+== 21:14:20
+DS state=reading active=1 queued=1 elapsed=6 gen=0 pt=71457
+== 21:14:41
+DS state=reading active=1 queued=1 elapsed=27 gen=0 pt=71457
+== 21:15:02
+DS state=reading active=1 queued=1 elapsed=48 gen=0 pt=71457
+== 21:15:23
+DS state=generating active=1 queued=1 elapsed=69 gen=285 pt=71457
+== 21:15:44
+DS state=reading active=1 queued=0 elapsed=2 gen=0 pt=43892
+== 21:16:04
+DS state=reading active=1 queued=1 elapsed=23 gen=0 pt=43892
+== 21:16:25
+DS state=generating active=1 queued=1 elapsed=44 gen=238 pt=43892
+== 21:16:46
+DS state=generating active=1 queued=1 elapsed=65 gen=654 pt=43892
+== 21:17:07
+DS state=reading active=1 queued=1 elapsed=20 gen=0 pt=74727
+== 21:17:27
+DS state=reading active=1 queued=1 elapsed=41 gen=0 pt=74727
+== 21:17:48
+DS state=generating active=1 queued=1 elapsed=62 gen=16 pt=74727
+== 21:18:09
+DS state=generating active=1 queued=1 elapsed=82 gen=412 pt=74727
+== 21:18:30
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=45390
+== 21:18:50
+DS state=reading active=1 queued=1 elapsed=30 gen=0 pt=45390
+== 21:19:11
+DS state=reading active=1 queued=0 elapsed=2 gen=0 pt=75556
+== 21:19:32
+DS state=reading active=1 queued=0 elapsed=23 gen=0 pt=75556
+== 21:19:53
+DS state=reading active=1 queued=1 elapsed=44 gen=0 pt=75556
+== 21:20:14
+DS state=generating active=1 queued=1 elapsed=64 gen=117 pt=75556
+== 21:20:34
+DS state=generating active=1 queued=1 elapsed=85 gen=481 pt=75556
+== 21:20:55
+DS state=generating active=1 queued=1 elapsed=106 gen=882 pt=75556
+== 21:21:16
+DS state=generating active=1 queued=1 elapsed=126 gen=1322 pt=75556
+== 21:21:36
+DS state=reading active=1 queued=1 elapsed=12 gen=0 pt=46408
+== 21:21:57
+DS state=generating active=1 queued=1 elapsed=32 gen=58 pt=46408
+== 21:22:18
+DS state=reading active=1 queued=1 elapsed=11 gen=0 pt=77289
+== 21:22:39
+DS state=reading active=1 queued=1 elapsed=32 gen=0 pt=77289
+== 21:22:59
+DS state=reading active=1 queued=1 elapsed=53 gen=0 pt=77289
+== 21:23:20
+DS state=reading active=1 queued=1 elapsed=2 gen=0 pt=48879
+== 21:23:41
+DS state=reading active=1 queued=1 elapsed=23 gen=0 pt=48879
+== 21:24:02
+DS state=generating active=1 queued=1 elapsed=44 gen=148 pt=48879
+== 21:24:23
+DS state=generating active=1 queued=1 elapsed=64 gen=575 pt=48879
+== 21:24:43
+DS state=reading active=1 queued=1 elapsed=15 gen=0 pt=77559
+== 21:25:04
+DS state=reading active=1 queued=1 elapsed=36 gen=0 pt=77559
+== 21:25:25
+DS state=reading active=1 queued=1 elapsed=56 gen=0 pt=77559
+== 21:25:46
+DS state=generating active=1 queued=1 elapsed=77 gen=200 pt=77559
+== 21:26:06
+DS state=generating active=1 queued=1 elapsed=98 gen=469 pt=77559
+== 21:26:27
+DS state=generating active=1 queued=1 elapsed=119 gen=717 pt=77559
+== 21:26:48
+DS state=generating active=1 queued=1 elapsed=139 gen=807 pt=77559
+== 21:27:09
+DS state=generating active=1 queued=1 elapsed=160 gen=927 pt=77559
+== 21:27:30
+DS state=reading active=1 queued=1 elapsed=9 gen=0 pt=50297
+== 21:27:50
+DS state=reading active=1 queued=1 elapsed=30 gen=0 pt=50297
+== 21:28:11
+DS state=generating active=1 queued=1 elapsed=51 gen=118 pt=50297
+== 21:28:32
+DS state=reading active=1 queued=1 elapsed=10 gen=0 pt=78604
+== 21:28:53
+DS state=reading active=1 queued=1 elapsed=31 gen=0 pt=78604
+== 21:29:14
+DS state=reading active=1 queued=1 elapsed=52 gen=0 pt=78604
+== 21:29:35
+DS state=reading active=1 queued=1 elapsed=72 gen=0 pt=78604
+== 21:29:55
+DS state=reading active=1 queued=1 elapsed=93 gen=0 pt=78604
+POLLER DONE

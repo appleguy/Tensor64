@@ -1,0 +1,439 @@
+{
+  "actual_payload_entries": [
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wd.codes",
+      "offset": 859648,
+      "sha256": "4d22cbb891d4b236865b25e0e31296d8e9682a01bdb639170ca5bba37c6acb2f"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wd.scales",
+      "offset": 1121792,
+      "sha256": "aff847306a2b3e61f33e9bd192f9626da178e9f5047e597144272efbf074a6ee"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wg.codes",
+      "offset": 331264,
+      "sha256": "613dc13f7b6b1f7af9e43a84d6e0df1253da62c138a7deedfbc31b14fd9c82af"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wg.scales",
+      "offset": 593408,
+      "sha256": "924d8dfe3c677b98c48b159ecdc9fac88e2710cdb24f978cf3a69aa25b6c5f92"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wk.codes",
+      "offset": 133120,
+      "sha256": "ccae7b25ccffe0a70a8e0f2a1a55f8a2dba99740b627cfade4b6d2100483e864"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wk.scales",
+      "offset": 165888,
+      "sha256": "b172684408f3e721d7564ce62ffd5b8c914e2c866aa195f24735bbeb2471190d"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wo.codes",
+      "offset": 199168,
+      "sha256": "113219cf2dff3198e2ca88c6a400a22cee125e5d88d3efb3f4065f77163ce453"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wo.scales",
+      "offset": 330240,
+      "sha256": "0f9dbab5b6db00fb166abc2dbe02b32ef82fd56b880d1f2664423e8fba78ffe4"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wq.codes",
+      "offset": 1024,
+      "sha256": "052af01382e998bc08dafd795e25df674c68bd321273e91f49d6beedeea23987"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wq.scales",
+      "offset": 132096,
+      "sha256": "b005c24499e211198bc2aba0675a47bc33d6ddb3df6b5876dab9e5288c9703cb"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wu.codes",
+      "offset": 595456,
+      "sha256": "432d987726d60bce72b16280b2c95a514b60d582d9d9892f1ea5c6ce854a6995"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wu.scales",
+      "offset": 857600,
+      "sha256": "870da63d0549cf70c4c632a5686f8746f7a96666cdded75fd158c3be600820fe"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wv.codes",
+      "offset": 166144,
+      "sha256": "f7eb83bf132bd521babf150e54105ee45953e144f6a7813e6ed5db8fa266205e"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L0.wv.scales",
+      "offset": 198912,
+      "sha256": "2f689cc6776c00bdb8d13ed5691caad075d80adc3078196ec819221a93eda149"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wd.codes",
+      "offset": 1982464,
+      "sha256": "ffc68d6438d1ee0f2496bc2ebb4dc8a3484fac32e9e18e2cf26c878e7a5e46a3"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wd.scales",
+      "offset": 2244608,
+      "sha256": "3088ad91526f2b387724b702f781454b546f4b21145b3f475d47964072be7b0c"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wg.codes",
+      "offset": 1454080,
+      "sha256": "a367fcbec7f0d820a3e057143a92f537ec51b72ffb6fbc49463ee0556491f036"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wg.scales",
+      "offset": 1716224,
+      "sha256": "dc266c73f8a31e911a22961b2a56cf6002e76c836d16ea79cd16c8af7192a587"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wk.codes",
+      "offset": 1255936,
+      "sha256": "f4e285af0b3043fb0711e8ef9536b203e9cb6c50e3fbc14095d5788abd420739"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wk.scales",
+      "offset": 1288704,
+      "sha256": "89b3b935930c45fbffebc782846a34de742c2aa004bff12ad6675a2ce3698948"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wo.codes",
+      "offset": 1321984,
+      "sha256": "1f5edf43af9dd7f12294e485dde409e0a48420032f95e3ae26e6a3b7d45d1f11"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wo.scales",
+      "offset": 1453056,
+      "sha256": "ecac069d2aab657e11245fe56fdca9758d194f73304e594d17d4525c36418648"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wq.codes",
+      "offset": 1123840,
+      "sha256": "fb741308a4b03784b199cc213d796e7efdff24194097643decbab1b6385a5786"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wq.scales",
+      "offset": 1254912,
+      "sha256": "cf68eef8faf0f45fd90e619ba81eb37c28fbfe078143fd2782db1ce5c44bb2d7"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wu.codes",
+      "offset": 1718272,
+      "sha256": "dafdb4979f0dba88d01b16546dd9e82e7d1e3d9306c295da3a3f07fd8c2003f0"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wu.scales",
+      "offset": 1980416,
+      "sha256": "afded0bc0e8383bb43740de850839492d5ffffc8531b63257e55346238213df6"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wv.codes",
+      "offset": 1288960,
+      "sha256": "452634fab7e2a2fc0cc290dae709f4e46f762946e533adfd28f30edec076cf1a"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L1.wv.scales",
+      "offset": 1321728,
+      "sha256": "68c72b0191c2738284a4304774e33ced573640a7da4dc7030247def41bf69d58"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wd.codes",
+      "offset": 3105280,
+      "sha256": "8c5d671de7837988bede6d3de51e43fdc83da2107c585b493f05a67eadd9eb4e"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wd.scales",
+      "offset": 3367424,
+      "sha256": "90eca630a61c8fb097a2cc01f3ca2c149e208dc150a4c3f769f81b83633215b9"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wg.codes",
+      "offset": 2576896,
+      "sha256": "1e2797bf4fca81461c77e0d1ffcd9b0482738225f5c270534ecebd359c25e684"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wg.scales",
+      "offset": 2839040,
+      "sha256": "65a86b20eb2ad8dab3fb3048c775d23fb2bc0728245d3847197a1b6ff5a83add"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wk.codes",
+      "offset": 2378752,
+      "sha256": "c9fe1c4406011034d4c6f7341eeb5a5acb4c50b48c06aab0175809ab32b74f07"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wk.scales",
+      "offset": 2411520,
+      "sha256": "479a54732a3e372f5bdc85cf5b8ff84ccc550fea86f39d1ff408c46afcd8a8c4"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wo.codes",
+      "offset": 2444800,
+      "sha256": "96a6b742864c1d9ccbf0f6b7187bb66b53bb914727ba23813590c61b25859f8c"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wo.scales",
+      "offset": 2575872,
+      "sha256": "65e5546c5adce61f58c2b7ba3a7f7b1ec3cb7aba14240828ca25fae7892080bc"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wq.codes",
+      "offset": 2246656,
+      "sha256": "b65842b59114c5391a874b50a3b00f235bcf5d079aa86ce39c22ac0f98880228"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wq.scales",
+      "offset": 2377728,
+      "sha256": "9353a4c19c6240ba824139f86cf88e208e2c59bc0855204e178ab2fbe33d7184"
+    },
+    {
+      "bytes": 262144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wu.codes",
+      "offset": 2841088,
+      "sha256": "9f4bdc8deb6778648c4bd580d94aa5a7b844bf71bb4654ebdcb818eb55046a50"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wu.scales",
+      "offset": 3103232,
+      "sha256": "6cdb3a37f03a20ddba57643bc62c52cefa412ee1982929c16b37fd2d5dbbf5ea"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wv.codes",
+      "offset": 2411776,
+      "sha256": "b60c89553d94c91b72f4664cee86e6387a5df6974aedd5ebd0cd5646824afec7"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "L2.wv.scales",
+      "offset": 2444544,
+      "sha256": "e13e626f360111b2f6f8308e94f150091914c624089826588debb356f1dcc7d0"
+    },
+    {
+      "bytes": 6144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "attn_norm",
+      "offset": 6308608,
+      "sha256": "1eefb6524e263bd3678ea718b378ae3024e8e003bf4a5417d18b04fdf3a57902"
+    },
+    {
+      "bytes": 2097152,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "emb.codes",
+      "offset": 3369472,
+      "sha256": "0798b8190103e334900b43cccf3972bda2ccfb4cbe78e0ca2036c572ac83d646"
+    },
+    {
+      "bytes": 16384,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "emb.scales",
+      "offset": 5466624,
+      "sha256": "619a1369e9f04204bcc48d7e686cc79fea76a76961a7b5ca9c1bb40c57d8fe93"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_h_norm",
+      "offset": 6380288,
+      "sha256": "b3fdd5096adf167af799015b62a65f07c5de2e6e709bf25e12a707e62ce4bcea"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_k_norm",
+      "offset": 6382336,
+      "sha256": "9d98e30336c63755b73eb86dd20bc7fb8e015a84894ca769f9e8c5a8be90bd45"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_k_proj.codes",
+      "offset": 6044416,
+      "sha256": "e56f057e62de46d62d42fc019f971f3140666a161bcf9f2ae18476fec8b5d64a"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_k_proj.scales",
+      "offset": 6175488,
+      "sha256": "82047e7de7af45fdda1a7ec63797b6f389f3185457b2529d6d807cacbe645109"
+    },
+    {
+      "bytes": 131072,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_v_proj.codes",
+      "offset": 6176512,
+      "sha256": "d04d255f873b10e3ad1548c82421ab54a368478f8fd116ea5df28b6273048dbb"
+    },
+    {
+      "bytes": 1024,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "engram_v_proj.scales",
+      "offset": 6307584,
+      "sha256": "6d6a956d8bec1e35a26486ae74522d3a0ee4dde9a34fef351e0834cf28a564a8"
+    },
+    {
+      "bytes": 6144,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "ffn_norm",
+      "offset": 6314752,
+      "sha256": "7ee339ba8df49223fe93823bb3bfe0a18d65a29fe04e17babe0ab81024ffbf4c"
+    },
+    {
+      "bytes": 2048,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "final_norm",
+      "offset": 6320896,
+      "sha256": "6b91e0a74ca1718cf1fe192da09962b770399f8f9db160ed91b33f5e8315dbef"
+    },
+    {
+      "bytes": 32768,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "head_a.codes",
+      "offset": 5483008,
+      "sha256": "b0d9d817818e9a8c64ff09116b54f3a5813c645529c79dee302eee500a0c5f95"
+    },
+    {
+      "bytes": 256,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "head_a.scales",
+      "offset": 5515776,
+      "sha256": "e748df5121ea88f2f32ab317216ea7e9a0afb6368f3cf74d62dc27a1ff3def3a"
+    },
+    {
+      "bytes": 524288,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "head_b.codes",
+      "offset": 5516032,
+      "sha256": "f62e9ef685bd7ded07a40526da6f2dc9662cc7ea1fcf0fbef5b037eb01f60878"
+    },
+    {
+      "bytes": 4096,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "head_b.scales",
+      "offset": 6040320,
+      "sha256": "be472df03f49d643e257a3b35fe03568046282bf3f8675025bdfd5b68e5469c0"
+    },
+    {
+      "bytes": 16384,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "rope_cos",
+      "offset": 6347520,
+      "sha256": "03cb812114225ec52d066191858276e307783c461a65d13c1dbd37070651e1ca"
+    },
+    {
+      "bytes": 16384,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "rope_sin",
+      "offset": 6363904,
+      "sha256": "2f396ba6ee9e2bef187edf308f103a36ca0aab824d801994d7b7652354ef3ca5"
+    },
+    {
+      "bytes": 24576,
+      "coordinate": "exported blob; ROM mapping unknown",
+      "name": "step_embed",
+      "offset": 6322944,
+      "sha256": "5184d9edb64382d8fd33942351c184aa2533de81525f0c339876503abcddf0b6"
+    }
+  ],
+  "deployment_fit": false,
+  "errors": [
+    "wrong or unpinned champion architecture",
+    "no champion ROM placement/ABI and linker coverage",
+    "missing runtime state/lifetime evidence"
+  ],
+  "evidence_status": "incomplete",
+  "manifest_schema": "tensor64-e2e-decoder-weights-v2",
+  "manifest_sha256": "b1c1b4d98803178cc35071ac3ed712c5fae70a89877dd90eb494026221e70d6f",
+  "synthetic_reference": {
+    "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "context": 128,
+    "expert_banks": 1,
+    "head": "streamed_rank128"
+  }
+}

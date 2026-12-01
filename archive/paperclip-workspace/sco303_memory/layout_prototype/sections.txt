@@ -1,0 +1,37 @@
+There are 28 section headers, starting at offset 0x1338:
+
+Section Headers:
+  [Nr] Name              Type            Addr     Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            00000000 000000 000000 00      0   0  0
+  [ 1] .boot             PROGBITS        80000000 001000 000004 00  AX  0   0  4
+  [ 2] .mem_code         NOBITS          80000010 001004 032800 00  WA  0   0 16
+  [ 3] .mem_data         NOBITS          80032810 001004 028000 00  WA  0   0 16
+  [ 4] .mem_bss          NOBITS          8005a810 001004 010000 00  WA  0   0 16
+  [ 5] .mem_stack        NOBITS          8006a810 001004 020000 00  WA  0   0 16
+  [ 6] .mem_heap         NOBITS          8008a810 001004 020000 00  WA  0   0 16
+  [ 7] .mem_framebuffer  NOBITS          800aa810 001004 025800 00  WA  0   0 16
+  [ 8] .mem_tokenizer    NOBITS          800d0010 001004 004000 00  WA  0   0 16
+  [ 9] .mem_activations  NOBITS          800d4010 001004 01ec00 00  WA  0   0 16
+  [10] .mem_core_stream  NOBITS          800f2c10 001004 280f80 00  WA  0   0 16
+  [11] .mem_expert_bank  NOBITS          80373b90 001004 078f00 00  WA  0   0 16
+  [12] .mem_kv_committed NOBITS          803eca90 001004 055000 00  WA  0   0 16
+  [13] .mem_engram_work  NOBITS          80441a90 001004 02e400 00  WA  0   0 16
+  [14] .mem_pi_input     NOBITS          8046fe90 001004 000200 00  WA  0   0 16
+  [15] .mem_head_stream  NOBITS          80470090 001004 010000 00  WA  0   0 16
+  [16] .mem_sd_stage     NOBITS          80480090 001004 010000 00  WA  0   0 16
+  [17] .mem_journal_stage NOBITS          80490090 001004 005500 00  WA  0   0 16
+  [18] .mem_journal_undo NOBITS          80495590 001004 005500 00  WA  0   0 16
+  [19] .mem_journal_metadata NOBITS          8049aa90 001004 002000 00  WA  0   0 16
+  [20] .mem_other_state  NOBITS          8049ca90 001004 010000 00  WA  0   0 16
+  [21] .cart_embedding   NOBITS          10000000 001000 440000 00   A  0   0 16
+  [22] .cart_head        NOBITS          10440000 001000 10a100 00   A  0   0 16
+  [23] .cart_weights_pre_usb NOBITS          1054a100 001000 32b5f00 00   A  0   0 16
+  [24] .cart_weights_post_usb NOBITS          13900000 001000 545200 00   A  0   0 16
+  [25] .symtab           SYMTAB          00000000 001004 0001a0 10     26  25  4
+  [26] .strtab           STRTAB          00000000 0011a4 000008 00      0   0  1
+  [27] .shstrtab         STRTAB          00000000 0011ac 00018a 00      0   0  1
+Key to Flags:
+  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+  C (compressed), x (unknown), o (OS specific), E (exclude),
+  D (mbind), p (processor specific)

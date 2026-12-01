@@ -1,0 +1,29 @@
+{
+  "source_sha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "source_bytes": 38369,
+  "prompt_sha256": "cdf9ba5bd0f19033529ca722e19fa9e4e23f1a0709c38618cee0b908f86c5cfb",
+  "model": "native-fleet/wrx80/glm-5.3-flash-maya-l",
+  "requested_reasoning": "xhigh",
+  "actual_variant": "default",
+  "session_id": "ses_tensor64_senior_glm_xhigh_20261031_v1",
+  "status": "completed",
+  "final_finish": "stop",
+  "prior_segment_finish": "length",
+  "prior_segment_reasoning_only": true,
+  "final_tokens_output": 4256,
+  "final_tokens_cache_read": 25482,
+  "final_sha256": "5294dac67ed5d2a300be609af18a35dd7c8ddc6810945ee3e54fda0f45237205",
+  "final_bytes": 13004,
+  "tools": [
+    {
+      "name": "read",
+      "state": "completed"
+    },
+    {
+      "name": "shell",
+      "state": "completed"
+    }
+  ],
+  "source_type": "read-only frozen Tensor64 evidence packet; model output advisory",
+  "created_at": "2026-10-31T21:14:57.735201+00:00"
+}

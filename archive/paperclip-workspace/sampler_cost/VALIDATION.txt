@@ -1,0 +1,16 @@
+Acceptance: cc -O2 -Wall -Werror test_sampler_v0.c sampler_v0.c (output redirected to NVM scratch)
+PASS: 1000 vectors/vocab disabled equivalence; hand cases; 6000 oracle steps; 4000 top-k/seed cases; combined sequence. state=1148 config=20 bytes
+Native sanitizer: cc -O2 -mcpu=apple-m2 -Wall -Wextra -Wconversion -Werror -fsanitize=undefined,address -fno-omit-frame-pointer
+PASS: 1000 vectors/vocab disabled equivalence; hand cases; 6000 oracle steps; 4000 top-k/seed cases; combined sequence. state=1148 config=20 bytes
+Assembly: cc -O2 -mcpu=apple-m2 -S sampler_v0.c
+/Volumes/NVM/AI_Agent_Runtime/tmp/SCO-872/test_sampler_sanitize: Mach-O 64-bit executable arm64
+PASS: no scalar floating arithmetic in sampler host assembly
+727:	udiv	w4, w3, w8
+746:	udiv	w5, w4, w8
+765:	udiv	w6, w5, w8
+784:	udiv	w7, w6, w8
+819:	udiv	w3, w2, w8
+834:	umull	x8, w8, w14
+Host: Apple M2 Ultra, arm64 Darwin, 24 physical/logical CPU cores; CPU-only tests.
+No ROM, SC64, console, GPU, WRX80, target build or external network action.
+No commit: workspace commit prohibited; canonical Tensor64 edits prohibited by task.

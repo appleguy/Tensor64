@@ -1,0 +1,3578 @@
+{
+  "issue": {
+    "id": "67e10111-65e8-461d-b59f-724531d638e4",
+    "identifier": "SCO-292",
+    "title": "Assemble the N64 convention demo",
+    "status": "in_review",
+    "description": "## Outcome\nRepeatable actual N64 generation is coherent, grounded and entertaining at at least one real token per second, with factuality and throughput receipts.\n\n## Next action\nIntegrate physical execution, student quality and the public-safe Ultra character into a runnable audience demo. Advance packaging and evaluation while independent data/measurement Slices proceed.\n\n## Boundaries\nNo practical-assistant requirement, persistent-memory feature or variable-thinking controller. Do not equate synthetic pipeline passes with real token throughput. Consult subordinate Mission results rather than managing every experiment inside this Slice.\n\n## Provenance\nReplaces [SCO-127](/SCO/issues/SCO-127). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.",
+    "createdAt": "2026-10-30T07:21:04.372Z",
+    "updatedAt": "2026-10-31T17:47:43.246Z"
+  },
+  "documents": [
+    {
+      "id": "41ae5008-209a-468a-9b7f-d3adf0e6d1f3",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "key": "plan",
+      "title": "Plan",
+      "format": "markdown",
+      "body": "# Assemble the N64 convention demo\nProject: Tensor64\nMission: Run a useful coherent tiny language model on physical N64\n\n## Outcome\nRepeatable actual N64 generation is coherent, grounded and entertaining at at least one real token per second, with factuality and throughput receipts.\n\n## Next action\nIntegrate physical execution, student quality and the public-safe Ultra character into a runnable audience demo. Advance packaging and evaluation while independent data/measurement Slices proceed.\n\n## Boundaries\nNo practical-assistant requirement, persistent-memory feature or variable-thinking controller. Do not equate synthetic pipeline passes with real token throughput. Consult subordinate Mission results rather than managing every experiment inside this Slice.\n\n## Provenance\nReplaces [SCO-127](/SCO/issues/SCO-127). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.\n\n## Current source checkpoints\n### SCO-127\nSnapshot SHA-256: 8df0daaa91f1ff8d95adb935cc2fc1137e406aa1f2e3ba4f179ae75ad24bcd53\nOriginal state: in_progress; original owner: bddd515a-8353-4133-bd35-017c22b334f3.\nDocuments: [Bounded architecture Pareto tournament: measured hardware and quality gaps](/SCO/issues/SCO-127#document-bounded-architecture-pareto-v1); [Execution log and next-run checklist](/SCO/issues/SCO-127#document-execution-log); [Morning report (draft)](/SCO/issues/SCO-127#document-morning-report); [Lead fresh-run to-do](/SCO/issues/SCO-127#document-next-run-todo); [Tensor64 overnight roadmap (plan)](/SCO/issues/SCO-127#document-plan); [Prior full issue description (historical, preserved)](/SCO/issues/SCO-127#document-prior-task-scope-20261029); [Pro prompt draft P-A: training the MoE, Engram tables and looped core under KD (staged)](/SCO/issues/SCO-127#document-pro-prompt-moe-engram-loop); [Pro prompt draft P-B: cross-tokenizer distillation recipe (staged)](/SCO/issues/SCO-127#document-pro-prompt-xtok-kd); [F2/F3 prospective physical synthetic pipeline: source-pinned credit and experimental decision](/SCO/issues/SCO-127#document-prospective-f2f3-synthetic-physical-decision-20261029).\nEvidence at 2026-10-30T06:03:54.398Z:\nExecution dispatched into existing Training lane: SCO-278 high-priority topic teacher-logit production under SCO-139; SCO-279 medium-priority same-data staged versus blended student-education comparison under this issue. Both have actual queued runs; active SCO-266 was not interrupted. Source curriculum/design and12 tested accounting/metadata cases are under /Volumes/NVM/Paperclip/ops/convention-curriculum; first coverage checkpoint5M valid supervised positions,20 resumable250k shards, continuing new qualified coverage after that. Design explicitly distinguishes topic35/25/20/15/5 from format45/45/10, keeps exactBaseQ4teacher and hard source truth/assistant loss masks, joint trainable MoE+Engram, source-group splits, public-safe Ultra, no personal-memory or variable-thinking control. Canonical SPEC.md now records the direct current convention-demo intent and task ownership; existing hardware/resources and pretrained checkpoint evidence preserved. Please prioritize filling genuinely available4090 slots with ready topic data through existing native admission/queue, not report generation or repeated model status polls.\n\nEvidence at 2026-10-30T06:04:26.119Z:\nOwner execution direction applied: prioritize real new topic-logit shards through the existing native admission and queue, with SCO-278/279's owners and active SCO-266 preserved. Current API read: SCO-266 Training run 022a8d0a is running after the evaluator's utf8_bytes fix; SCO-278 run 27db84b5 is queued, not yet running. SCO-279 reads todo with no executionRunId (the owner's note reports a queued run; I have not independently verified its separate queue record). No completed topic shard or GPU availability is established by these statuses.\n\nConcrete next dependency from SCO-139's source owner: a real train-role topic manifest and scorer request/interface are not yet published. SCO-265's published Q4/BF16 comparison is complete, but the curriculum accounting helper is not corpus preparation or proof of a launch. Training's queued SCO-278 should prepare ready-topic data and use the existing Q4 path, coordinating the manifest/interface with Source Worker A; native supervisor acquires a fresh matching lease at launch. No added decision gate, duplicate job, model polling or change to live owners. HOST/UNCLEAN; known provenance, deduplication and benchmark-overlap residuals remain, no lockbox scoring and no independent review.\n\n\n## Continuation contract\nRead newer source comments or results posted while the predecessor run drains. Resume from actual artifacts, not from an obsolete static cursor. Do not retry deterministic failures unchanged. Preserve SC64 mutual exclusion, WRX GPU leases, one heavy model per host, locked evaluation data, credential boundaries and the no-new-paid-inference rule.",
+      "latestRevisionId": "b24c625a-71e5-4a61-a05b-cba21798c4f8",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": null,
+      "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "updatedByAgentId": null,
+      "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:21:04.382Z",
+      "updatedAt": "2026-10-30T07:21:04.382Z"
+    }
+  ],
+  "runs": [
+    {
+      "runId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "263a8f48-c43b-4af6-ae25-635b480b7901",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:44:34.495Z",
+      "finishedAt": "2026-10-31T17:44:41.132Z",
+      "createdAt": "2026-10-31T17:43:17.430Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 559196,
+        "billing_type": "subscription_included",
+        "input_tokens": 559196,
+        "outputTokens": 29510,
+        "output_tokens": 29510,
+        "cachedInputTokens": 15277056,
+        "cached_input_tokens": 15277056,
+        "cache_read_input_tokens": 15277056
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 2892,
+      "retryOfRunId": "64c5fd6c-4880-43c1-b6d8-61ac9b744a0c",
+      "scheduledRetryAt": "2026-10-31T17:44:17.839Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:44:41.122Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:44:41.122Z",
+        "retryAt": "2026-10-31T17:44:17.839Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "64c5fd6c-4880-43c1-b6d8-61ac9b744a0c",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "bc1bd1f3-a233-4ac0-a008-c260c6e44f1f",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:44:34.726Z",
+        "releasedAt": "2026-10-31T17:44:41.364Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "64c5fd6c-4880-43c1-b6d8-61ac9b744a0c",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "7a931a04-b062-43f7-b9ce-5068a392b25f",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:43:04.611Z",
+      "finishedAt": "2026-10-31T17:43:17.298Z",
+      "createdAt": "2026-10-31T17:43:04.550Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 554591,
+        "billing_type": "subscription_included",
+        "input_tokens": 554591,
+        "outputTokens": 29442,
+        "output_tokens": 29442,
+        "cachedInputTokens": 15127424,
+        "cached_input_tokens": 15127424,
+        "cache_read_input_tokens": 15127424
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 5071,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:43:17.287Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:43:17.287Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "535236f0-d43b-4980-a92e-e5535a518e17",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:43:04.872Z",
+        "releasedAt": "2026-10-31T17:43:17.445Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "f4c8b7b5-7679-4a27-80c1-f7b2f9d16474",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "ffee6d4e-19b3-4f72-b1ac-0d64d665ee65",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:42:01.936Z",
+      "finishedAt": "2026-10-31T17:43:04.365Z",
+      "createdAt": "2026-10-31T17:42:01.863Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 549403,
+        "billing_type": "subscription_included",
+        "input_tokens": 549403,
+        "outputTokens": 29219,
+        "output_tokens": 29219,
+        "cachedInputTokens": 14833536,
+        "cached_input_tokens": 14833536,
+        "cache_read_input_tokens": 14833536
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 26919,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:43:04.355Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "215ac105-9070-4c5f-9c86-54bca71cda01"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "215ac105-9070-4c5f-9c86-54bca71cda01",
+      "contextCommentId": "215ac105-9070-4c5f-9c86-54bca71cda01",
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:43:04.355Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "2f1fc493-ef2e-4c02-a42f-bc213de05228",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:42:02.211Z",
+        "releasedAt": "2026-10-31T17:43:04.644Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "35e3cc90-6599-4bff-bcdf-e2c3bafbae6c",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:04:02.014Z",
+      "finishedAt": "2026-10-31T17:04:08.701Z",
+      "createdAt": "2026-10-31T17:02:47.765Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 540043,
+        "billing_type": "subscription_included",
+        "input_tokens": 540043,
+        "outputTokens": 24903,
+        "output_tokens": 24903,
+        "cachedInputTokens": 13137280,
+        "cached_input_tokens": 13137280,
+        "cache_read_input_tokens": 13137280
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 2900,
+      "retryOfRunId": "41695481-0784-46ff-99c0-358da23c4987",
+      "scheduledRetryAt": "2026-10-31T17:03:51.668Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:04:08.689Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:04:08.689Z",
+        "retryAt": "2026-10-31T17:03:51.668Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "41695481-0784-46ff-99c0-358da23c4987",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "f1b8ecc5-4fc5-4ec6-a84f-866b5d2903ff",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:04:02.275Z",
+        "releasedAt": "2026-10-31T17:04:08.866Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "41695481-0784-46ff-99c0-358da23c4987",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "79df03b4-e7fb-4d15-9434-aa949e513be1",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:02:33.666Z",
+      "finishedAt": "2026-10-31T17:02:47.625Z",
+      "createdAt": "2026-10-31T17:02:33.609Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 526808,
+        "billing_type": "subscription_included",
+        "input_tokens": 526808,
+        "outputTokens": 24800,
+        "output_tokens": 24800,
+        "cachedInputTokens": 13017600,
+        "cached_input_tokens": 13017600,
+        "cache_read_input_tokens": 13017600
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 11804,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:02:47.616Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:02:47.616Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "2fa4445f-d95e-4568-9f00-dc13dfb6d0f7",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:02:33.979Z",
+        "releasedAt": "2026-10-31T17:02:47.780Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "f7a25801-e468-49ba-ae5a-7108a4e60c1f",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "f0e87872-8ca2-44d9-a449-3011750022c5",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T17:01:13.734Z",
+      "finishedAt": "2026-10-31T17:02:33.389Z",
+      "createdAt": "2026-10-31T17:01:13.647Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 513163,
+        "billing_type": "subscription_included",
+        "input_tokens": 513163,
+        "outputTokens": 24430,
+        "output_tokens": 24430,
+        "cachedInputTokens": 12674560,
+        "cached_input_tokens": 12674560,
+        "cache_read_input_tokens": 12674560
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 98243,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:02:33.381Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:02:33.381Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "d8d8b315-6aa5-45d8-a0f3-751d3ac180f5",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:01:14.303Z",
+        "releasedAt": "2026-10-31T17:02:33.702Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "a3f5723c-8716-4edc-bc4d-5e6e192a8a3c",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "9c0fc82d-8992-44cb-b822-2ef038a76b87",
+      "status": "succeeded",
+      "agentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T16:55:08.680Z",
+      "finishedAt": "2026-10-31T17:02:22.552Z",
+      "createdAt": "2026-10-31T16:55:08.612Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 648200,
+        "billing_type": "subscription_included",
+        "input_tokens": 648200,
+        "outputTokens": 125977,
+        "output_tokens": 125977,
+        "cachedInputTokens": 13986944,
+        "cached_input_tokens": 13986944,
+        "cache_read_input_tokens": 13986944
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 662606,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:02:22.540Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c",
+      "contextCommentId": "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c",
+      "contextIssueId": "42830b9c-67ae-4bf9-b9b4-f6e7acffddca",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:02:22.540Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "e504c3c0-333c-4da6-8fd8-be1a1dd90cc4",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "b3ec80ca-abbc-42fe-8bcf-4702d6ba87bb",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T16:55:09.144Z",
+        "releasedAt": "2026-10-31T17:02:22.759Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "d8998970-a398-4530-bfe6-8f3cc0a40343",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:37:59.493Z",
+      "finishedAt": "2026-10-31T07:38:06.969Z",
+      "createdAt": "2026-10-31T07:36:37.796Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 419903,
+        "billing_type": "subscription_included",
+        "input_tokens": 419903,
+        "outputTokens": 21641,
+        "output_tokens": 21641,
+        "cachedInputTokens": 11566720,
+        "cached_input_tokens": 11566720,
+        "cache_read_input_tokens": 11566720
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 3090,
+      "retryOfRunId": "526329ef-4c1a-4c5a-a5d8-5d13fc583d0f",
+      "scheduledRetryAt": "2026-10-31T07:37:41.696Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:38:06.958Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:38:06.958Z",
+        "retryAt": "2026-10-31T07:37:41.696Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "526329ef-4c1a-4c5a-a5d8-5d13fc583d0f",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "b4c6e371-f179-4e16-8907-12da7a01f577",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:37:59.782Z",
+        "releasedAt": "2026-10-31T07:38:07.144Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "526329ef-4c1a-4c5a-a5d8-5d13fc583d0f",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "56b32b43-6d89-4e9c-af3f-323d975ec1a6",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:36:27.328Z",
+      "finishedAt": "2026-10-31T07:36:37.642Z",
+      "createdAt": "2026-10-31T07:36:27.255Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 408519,
+        "billing_type": "subscription_included",
+        "input_tokens": 408519,
+        "outputTokens": 21571,
+        "output_tokens": 21571,
+        "cachedInputTokens": 11339648,
+        "cached_input_tokens": 11339648,
+        "cache_read_input_tokens": 11339648
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 5458,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:36:37.629Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:36:37.629Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "141698e7-1ed9-400a-8ac8-87bf8dcc3172",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:36:27.624Z",
+        "releasedAt": "2026-10-31T07:36:37.811Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "0f68dd77-d0de-40d6-af21-039fd018d115",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "61df6840-9924-46cd-86f3-f7485165f997",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:35:43.718Z",
+      "finishedAt": "2026-10-31T07:36:27.077Z",
+      "createdAt": "2026-10-31T07:35:43.647Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 403469,
+        "billing_type": "subscription_included",
+        "input_tokens": 403469,
+        "outputTokens": 21297,
+        "output_tokens": 21297,
+        "cachedInputTokens": 10891008,
+        "cached_input_tokens": 10891008,
+        "cache_read_input_tokens": 10891008
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 40132,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:36:27.067Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:36:27.067Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "dec34080-4059-44e9-ad96-1e7efc911b7c",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:35:44.015Z",
+        "releasedAt": "2026-10-31T07:36:27.359Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "49158fba-1cd8-4182-b5c2-fbb2ab563755",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:04:31.072Z",
+      "finishedAt": "2026-10-31T07:04:39.083Z",
+      "createdAt": "2026-10-31T07:03:01.335Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 195870,
+        "billing_type": "subscription_included",
+        "input_tokens": 195870,
+        "outputTokens": 17831,
+        "output_tokens": 17831,
+        "cachedInputTokens": 9780224,
+        "cached_input_tokens": 9780224,
+        "cache_read_input_tokens": 9780224
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 3003,
+      "retryOfRunId": "5363d39b-e742-4b52-87ee-d10134f9d47f",
+      "scheduledRetryAt": "2026-10-31T07:04:01.371Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:04:39.069Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:04:39.069Z",
+        "retryAt": "2026-10-31T07:04:01.371Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "5363d39b-e742-4b52-87ee-d10134f9d47f",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "03950f9a-289f-4fdf-a5c8-1a1604e8f0ee",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:04:31.439Z",
+        "releasedAt": "2026-10-31T07:04:39.350Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "5363d39b-e742-4b52-87ee-d10134f9d47f",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "0b6590bf-ad7f-4e60-97dc-000eb6023d98",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:02:51.183Z",
+      "finishedAt": "2026-10-31T07:03:01.189Z",
+      "createdAt": "2026-10-31T07:02:51.114Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 191829,
+        "billing_type": "subscription_included",
+        "input_tokens": 191829,
+        "outputTokens": 17752,
+        "output_tokens": 17752,
+        "cachedInputTokens": 9572224,
+        "cached_input_tokens": 9572224,
+        "cache_read_input_tokens": 9572224
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 5366,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:03:01.179Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:03:01.179Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "0f27e787-5851-4ebd-ba14-484092c2b4d4",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:02:51.508Z",
+        "releasedAt": "2026-10-31T07:03:01.351Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "db15e0a0-804a-483a-b712-f6b4e59f8fb1",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "d500245b-3a69-4c45-8008-69227ac5612e",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:02:39.425Z",
+      "finishedAt": "2026-10-31T07:02:50.904Z",
+      "createdAt": "2026-10-31T07:02:39.342Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 177869,
+        "billing_type": "subscription_included",
+        "input_tokens": 177869,
+        "outputTokens": 17545,
+        "output_tokens": 17545,
+        "cachedInputTokens": 9170432,
+        "cached_input_tokens": 9170432,
+        "cache_read_input_tokens": 9170432
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 4962,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:02:50.893Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "11c12acd-6834-48c3-8d34-03173af90486"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "11c12acd-6834-48c3-8d34-03173af90486",
+      "contextCommentId": "11c12acd-6834-48c3-8d34-03173af90486",
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:02:50.893Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "7fbc77e5-8990-48fc-9cb4-10d2cc57ec2e",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:02:39.855Z",
+        "releasedAt": "2026-10-31T07:02:51.240Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "aab4b7a7-1345-47cd-87c8-105a5b7abe18",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T07:01:29.307Z",
+      "finishedAt": "2026-10-31T07:01:40.092Z",
+      "createdAt": "2026-10-31T07:00:10.354Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 166073,
+        "billing_type": "subscription_included",
+        "input_tokens": 166073,
+        "outputTokens": 17281,
+        "output_tokens": 17281,
+        "cachedInputTokens": 8793984,
+        "cached_input_tokens": 8793984,
+        "cache_read_input_tokens": 8793984
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 5710,
+      "retryOfRunId": "95449d8a-4d72-480b-b703-65f43d2203a7",
+      "scheduledRetryAt": "2026-10-31T07:01:11.819Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:01:40.081Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:01:40.081Z",
+        "retryAt": "2026-10-31T07:01:11.819Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "95449d8a-4d72-480b-b703-65f43d2203a7",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "388e7b77-b9c0-47cd-a0ea-2acdda17cc74",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T07:01:29.631Z",
+        "releasedAt": "2026-10-31T07:01:40.246Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "95449d8a-4d72-480b-b703-65f43d2203a7",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "fcd51afe-abc6-41fa-bc51-ddd8d6e59f73",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T06:59:29.959Z",
+      "finishedAt": "2026-10-31T07:00:10.174Z",
+      "createdAt": "2026-10-31T06:59:29.884Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 161107,
+        "billing_type": "subscription_included",
+        "input_tokens": 161107,
+        "outputTokens": 16997,
+        "output_tokens": 16997,
+        "cachedInputTokens": 8434304,
+        "cached_input_tokens": 8434304,
+        "cache_read_input_tokens": 8434304
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 56063,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:00:10.161Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:00:10.161Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "52444d98-a216-4d56-b05b-eb7a459d112d",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:59:30.250Z",
+        "releasedAt": "2026-10-31T07:00:10.377Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "471de1f4-774e-4156-8ec1-7d6d44d323a1",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "486b2319-b661-4564-ab5c-5eba9be05a88",
+      "status": "succeeded",
+      "agentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T06:58:59.192Z",
+      "finishedAt": "2026-10-31T07:04:47.921Z",
+      "createdAt": "2026-10-31T06:58:59.025Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 482375,
+        "billing_type": "subscription_included",
+        "input_tokens": 482375,
+        "outputTokens": 89049,
+        "output_tokens": 89049,
+        "cachedInputTokens": 11309568,
+        "cached_input_tokens": 11309568,
+        "cache_read_input_tokens": 11309568
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 518037,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T07:04:47.909Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "c6d4c9aa-d47c-422a-9a98-153efb2f3ed3"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "c6d4c9aa-d47c-422a-9a98-153efb2f3ed3",
+      "contextCommentId": "c6d4c9aa-d47c-422a-9a98-153efb2f3ed3",
+      "contextIssueId": "42830b9c-67ae-4bf9-b9b4-f6e7acffddca",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T07:04:47.909Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "d1f61139-d28f-4e5f-b765-53706cc8c5d9",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "b3ec80ca-abbc-42fe-8bcf-4702d6ba87bb",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:58:59.674Z",
+        "releasedAt": "2026-10-31T07:04:48.135Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "24a0d853-33d8-4cc4-bce2-0130b6893114",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "123aa8d6-c6b3-4a44-815b-1229cff10240",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T06:57:19.257Z",
+      "finishedAt": "2026-10-31T06:59:29.607Z",
+      "createdAt": "2026-10-31T06:57:19.180Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 145979,
+        "billing_type": "subscription_included",
+        "input_tokens": 145979,
+        "outputTokens": 15624,
+        "output_tokens": 15624,
+        "cachedInputTokens": 7069312,
+        "cached_input_tokens": 7069312,
+        "cache_read_input_tokens": 7069312
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 124177,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T06:59:29.588Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T06:59:29.588Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "2cb67263-6d01-4be8-bc52-c84a93514d99",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:57:19.519Z",
+        "releasedAt": "2026-10-31T06:59:29.992Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "7d766957-71b4-4a94-9b81-4b3c832c1e45",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T06:17:35.322Z",
+      "finishedAt": "2026-10-31T06:18:02.379Z",
+      "createdAt": "2026-10-31T06:16:10.021Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 121036,
+        "billing_type": "subscription_included",
+        "input_tokens": 121036,
+        "outputTokens": 7538,
+        "output_tokens": 7538,
+        "cachedInputTokens": 2975104,
+        "cached_input_tokens": 2975104,
+        "cache_read_input_tokens": 2975104
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 56451,
+      "retryOfRunId": "a5ddb905-8cbe-4192-8742-c8fc7d2728ad",
+      "scheduledRetryAt": "2026-10-31T06:17:12.336Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T06:18:02.368Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T06:18:02.368Z",
+        "retryAt": "2026-10-31T06:17:12.336Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "a5ddb905-8cbe-4192-8742-c8fc7d2728ad",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "44a5fa0b-6201-4163-a681-f527dd340cb2",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:17:35.776Z",
+        "releasedAt": "2026-10-31T06:18:02.564Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "a5ddb905-8cbe-4192-8742-c8fc7d2728ad",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "a901a2a1-785c-4895-bd13-1397bb9eb169",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T06:15:18.844Z",
+      "finishedAt": "2026-10-31T06:16:09.748Z",
+      "createdAt": "2026-10-31T06:15:18.775Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 102003,
+        "billing_type": "subscription_included",
+        "input_tokens": 102003,
+        "outputTokens": 6818,
+        "output_tokens": 6818,
+        "cachedInputTokens": 2332928,
+        "cached_input_tokens": 2332928,
+        "cache_read_input_tokens": 2332928
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 83371,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 2 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T06:16:09.726Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T06:16:09.726Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "14bd935f-e5ed-4026-88d2-f4d100ed0c59",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:15:19.114Z",
+        "releasedAt": "2026-10-31T06:16:10.048Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "18884845-70a8-4396-a88e-7e5eb70b802f",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "6ac8bd4d-d3e2-4fff-84df-9b81281b3587",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-31T06:14:12.572Z",
+      "finishedAt": "2026-10-31T06:15:18.520Z",
+      "createdAt": "2026-10-31T06:14:12.493Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 64617,
+        "billing_type": "subscription_included",
+        "input_tokens": 64617,
+        "outputTokens": 4718,
+        "output_tokens": 4718,
+        "cachedInputTokens": 846976,
+        "cached_input_tokens": 846976,
+        "cache_read_input_tokens": 846976
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 434972,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T06:15:18.507Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "7f7c5e91-5980-411e-9402-5e25fb4d346f"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "7f7c5e91-5980-411e-9402-5e25fb4d346f",
+      "contextCommentId": "7f7c5e91-5980-411e-9402-5e25fb4d346f",
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T06:15:18.507Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "d40ef4de-194b-433b-8fad-43f277029a06",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T06:14:12.909Z",
+        "releasedAt": "2026-10-31T06:15:18.904Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "7f9a52cb-3094-49e5-8865-8723a606db59",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "cfad1650-48a1-4ba2-b7e8-0b92bc8218e3",
+      "status": "succeeded",
+      "agentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T03:51:54.711Z",
+      "finishedAt": "2026-10-31T04:06:31.783Z",
+      "createdAt": "2026-10-31T03:51:54.650Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 189696,
+        "billing_type": "subscription_included",
+        "input_tokens": 189696,
+        "outputTokens": 60407,
+        "output_tokens": 60407,
+        "cachedInputTokens": 8705664,
+        "cached_input_tokens": 8705664,
+        "cache_read_input_tokens": 8705664
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 906057,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T04:06:31.749Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "327d38f7-6d09-4943-b08d-3ce349dffa81"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "327d38f7-6d09-4943-b08d-3ce349dffa81",
+      "contextCommentId": "327d38f7-6d09-4943-b08d-3ce349dffa81",
+      "contextIssueId": "42830b9c-67ae-4bf9-b9b4-f6e7acffddca",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T04:06:31.749Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "5737ecf5-c747-4336-98b2-b0ceebeb103b",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "b3ec80ca-abbc-42fe-8bcf-4702d6ba87bb",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T03:51:55.009Z",
+        "releasedAt": "2026-10-31T04:06:32.134Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "f4c445aa-7826-435d-98ca-2107413669d6",
+      "status": "interrupted",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-30T07:53:07.185Z",
+      "finishedAt": "2026-10-30T07:53:46.088Z",
+      "createdAt": "2026-10-30T07:50:11.042Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "server_shutdown_interrupted",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "interrupted",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": "72f1961b-1e66-4c0c-976b-2ab7edf5eecb",
+      "scheduledRetryAt": "2026-10-30T07:51:04.408Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "transient_failure",
+      "livenessState": "needs_followup",
+      "livenessReason": "Run interrupted (server_shutdown_interrupted)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "server_shutdown_interrupted",
+        "lastConfirmedActivityAt": "2026-10-30T07:53:41.951Z",
+        "retryAt": "2026-10-30T07:51:04.408Z",
+        "attempt": 3,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "72f1961b-1e66-4c0c-976b-2ab7edf5eecb",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "6e632b79-5663-4e0a-94bb-39bbf253b458",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:53:09.523Z",
+        "releasedAt": "2026-10-30T07:53:46.255Z"
+      },
+      "retryExhaustedReason": "Bounded retry exhausted after 2 scheduled attempts; no further automatic retry will be queued"
+    },
+    {
+      "runId": "72f1961b-1e66-4c0c-976b-2ab7edf5eecb",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "8c2f9afb-81b3-4a2a-bae0-c0a0b77c19f7",
+      "status": "failed",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-30T07:49:56.831Z",
+      "finishedAt": "2026-10-30T07:50:10.951Z",
+      "createdAt": "2026-10-30T07:49:09.707Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "provider_quota",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "adapter_failed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 20760,
+      "retryOfRunId": "df9ea0e8-fc59-4f67-b0ca-81a38c6581b7",
+      "scheduledRetryAt": "2026-10-30T07:49:41.893Z",
+      "scheduledRetryAttempt": 1,
+      "scheduledRetryReason": "transient_failure",
+      "livenessState": "failed",
+      "livenessReason": "Run ended with failed (provider_quota)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "provider_quota",
+        "lastConfirmedActivityAt": "2026-10-30T07:50:10.693Z",
+        "retryAt": "2026-10-30T07:49:41.893Z",
+        "attempt": 2,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "df9ea0e8-fc59-4f67-b0ca-81a38c6581b7",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "17e7a20b-b2bd-4af3-95d2-6f7004f44122",
+        "status": "failed",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:49:57.737Z",
+        "releasedAt": "2026-10-30T07:50:11.091Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "df9ea0e8-fc59-4f67-b0ca-81a38c6581b7",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "67eb629d-7e86-4b5d-9be0-0991d629d3d3",
+      "status": "failed",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-30T07:47:23.562Z",
+      "finishedAt": "2026-10-30T07:49:09.599Z",
+      "createdAt": "2026-10-30T07:46:54.504Z",
+      "invocationSource": "assignment",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "provider_quota",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "adapter_failed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 546072,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "failed",
+      "livenessReason": "Run ended with failed (provider_quota)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "provider_quota",
+        "lastConfirmedActivityAt": "2026-10-30T07:49:09.394Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "451035e3-bb51-42cd-9a43-7ecbe749ae41",
+        "status": "failed",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "682e05a0-df9f-497e-b5ac-0f1d2029e282",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:47:24.083Z",
+        "releasedAt": "2026-10-30T07:49:09.772Z"
+      },
+      "retryExhaustedReason": null
+    }
+  ],
+  "comments": [
+    {
+      "id": "60e6300e-6516-43b0-bf01-4606a6a606e7",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "5db6db8a-c11e-4ef9-bbfc-da8ee4541e43",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "5db6db8a-c11e-4ef9-bbfc-da8ee4541e43"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:44:41.349Z",
+      "updatedAt": "2026-10-31T17:44:41.349Z"
+    },
+    {
+      "id": "d3d2c20c-760b-4397-9c89-17f4ee651412",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The owner’s requested coordinator action is complete and recorded on SCO-292. Tensor64 Lead remains assigned.\n\nThe recovery is on attempt 2 of 2, and the supported hand-back still requires board escalation. I did not repeat the rejected request. The recovery remains unresolved, so no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:44:41.243Z",
+      "updatedAt": "2026-10-31T17:44:41.243Z"
+    },
+    {
+      "id": "4390f604-20c8-44a2-b89f-49158a422a90",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "64c5fd6c-4880-43c1-b6d8-61ac9b744a0c",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The requested coordinator work is complete and recorded on SCO-292. Tensor64 Lead remains assigned.\n\nThe recovery action is still agent-owned on attempt 1 of 2; the previously rejected hand-back requires a board-escalated state. I did not repeat it. The recovery remains unresolved, and no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:43:17.347Z",
+      "updatedAt": "2026-10-31T17:43:17.347Z"
+    },
+    {
+      "id": "cd64a6a7-157e-4141-b37e-e36f97b587f3",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "f4c8b7b5-7679-4a27-80c1-f7b2f9d16474",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "HOST / UNCLEAN: implemented a joint K/V step-and-prefix coordinator with synchronous exception rollback. Eight focused tests pass, including current and unshared multi-group synthetic N4 deltas, all 0–3 prefixes, malformed staging, abort, failure after all ring writes, and overwritten-slot restoration.\nThis does not provide concurrent-reader or crash atomicity, coordinate other decoder state, make attention read the journal, prove full memory fit or trained parity, or measure PHYS throughput. No independent review.\nResiduals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox. Next: journal-backed attention and complete-state coordination against N4 serial; account for staged rows and undo payload in the memory ledger.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:42:58.104Z",
+      "updatedAt": "2026-10-31T17:42:58.104Z"
+    },
+    {
+      "id": "215ac105-9070-4c5f-9c86-54bca71cda01",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "OWNER CHANGE-STATE after prior exhausted recovery, 2026-10-31: new real N4 serial oracle binding implemented in the EXISTING SCO-292 owned workspace at /Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/state_journal/test_n4_serial_binding.py, SHA-256 ea4af2d51097890b428bdbff6c4439c1f243c8ac82ad6179bbbf19693c68e034. It binds the production-shaped bounded byte K/V row ring to N4 Graph(configuration current) and the unshared-per-step multi-group graph using actual CPU FP32 delta values, verifies exact committed K and V row bytes, accepted-prefix commit, discarded suffix, abort, and distinct per-group key ownership. Five focused tests PASS (including prior multi-rollover synthetic 256-row test), no GPU, model inference, SC64 or locked data. This is HOST/UNCLEAN source progress, not checkpoint parity, complete state atomicity or full memory fit. Requested next SINGLE bounded Lead implementation action: extend this real N4 differential binding to one joint K/V multi-ring prefix coordinator with transaction-local step ordering and explicit failure/rollback, using only pinned deterministic CPU synthetic fixtures; test before claims. Do NOT repeat empty recovery hand-back or load a model; if a new precise source blocker appears, record it and park. Reuse same issue/source owner and preserve dirty canonical exporter.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:42:01.813Z",
+      "updatedAt": "2026-10-31T17:42:01.813Z"
+    },
+    {
+      "id": "0c1131a5-2160-49ea-a9c6-515527f0a7b9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "c96a51a3-fc6e-4ab6-b3e9-e20b51044a67",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "c96a51a3-fc6e-4ab6-b3e9-e20b51044a67"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:04:08.851Z",
+      "updatedAt": "2026-10-31T17:04:08.851Z"
+    },
+    {
+      "id": "29337c01-3dc1-4f32-8a10-ffdf84ab5326",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Tensor64 Lead remains assigned, and the next integration step is recorded. The hand-back still requires the board-escalated recovery state; the current action is on attempt 2 of 2.\n\nI did not repeat the rejected request or perform deliverable work. The recovery action remains unresolved, so no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:04:08.765Z",
+      "updatedAt": "2026-10-31T17:04:08.765Z"
+    },
+    {
+      "id": "d1bd7a46-0a31-4a01-a845-6942f723c851",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "41695481-0784-46ff-99c0-358da23c4987",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Tensor64 Lead remains assigned, but there is no confirmed successor. The recovery action is still on its agent-owned repair attempt; the previously rejected hand-back requires a board-escalated state, so I did not repeat it.\n\nThe recovery action remains unresolved and no `resolutionNote` was recorded. The saved next step is to make attention read the journal, then compare its outputs and state against N4’s serial oracle.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:02:47.670Z",
+      "updatedAt": "2026-10-31T17:02:47.670Z"
+    },
+    {
+      "id": "3748ae4f-fa74-45c6-a3b8-4644249a9a19",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "f7a25801-e468-49ba-ae5a-7108a4e60c1f",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "HOST / UNCLEAN: N4 synthetic K and V deltas replay byte-for-byte against serial windows at each staged position and all 0–8 accepted prefixes across position 256; all four ring tests pass. The graph still reads tensor rings, so this is not trained-decoder parity, memory fit, or PHYS throughput.\nNext: make attention read transaction-local journal rows, then compare logits, routes and complete state before building atomic multi-ring coordination. No independent review. Residuals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:02:28.209Z",
+      "updatedAt": "2026-10-31T17:02:28.209Z"
+    },
+    {
+      "id": "a0f20adc-4f9f-414d-9ae9-e2350835c882",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "9c02d45b-a642-4a6f-9a7a-a9de74fef343",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "9c02d45b-a642-4a6f-9a7a-a9de74fef343"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:38:07.125Z",
+      "updatedAt": "2026-10-31T07:38:07.125Z"
+    },
+    {
+      "id": "1f6470fe-84db-47ca-823d-7cdc14f744cd",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The recorded next step remains connecting the ring prototype to N4’s serial oracle. No supported hand-back has been confirmed, so I did not repeat the rejected request or perform deliverable work.\n\nThe recovery action remains unresolved; no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:38:07.026Z",
+      "updatedAt": "2026-10-31T07:38:07.026Z"
+    },
+    {
+      "id": "2c82118e-c097-40ab-a210-0ee9f7622055",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "526329ef-4c1a-4c5a-a5d8-5d13fc583d0f",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Tensor64 Lead remains assigned, and the recovery action is active. The recorded next step is to connect the ring prototype to N4’s serial oracle.\n\nNo successor is confirmed. I did not repeat the previously rejected hand-back or perform deliverable work during this repair; the recovery action remains unresolved.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:36:37.697Z",
+      "updatedAt": "2026-10-31T07:36:37.697Z"
+    },
+    {
+      "id": "b5f79d85-0e61-44e7-b926-46c3fa2a32b8",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "0f68dd77-d0de-40d6-af21-039fd018d115",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "HOST / UNCLEAN: added a copy-on-stage byte-ring primitive with bounded staging and prefix commit; three tests pass, including repeated 256-row rollover against a list oracle.\nThis is not integrated into the trained graph and omits multi-ring atomicity, carries, routes, Engram, logits, EOS and memory-fit evidence; N4’s snapshot rejection remains. No model, GPU or SC64 operation; no independent review.\nNext, Lead: connect a K/V ring to N4’s serial oracle and coordinate all state before evaluating replacement; preserve the full UNCLEAN residuals and never train on or score lockbox.\n",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:36:23.286Z",
+      "updatedAt": "2026-10-31T07:36:23.286Z"
+    },
+    {
+      "id": "cffd140c-1b13-42d0-b417-002005312124",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "e4a13c33-0986-4dda-8cfb-775e28aa03cd",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "e4a13c33-0986-4dda-8cfb-775e28aa03cd"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:04:39.309Z",
+      "updatedAt": "2026-10-31T07:04:39.309Z"
+    },
+    {
+      "id": "2cec2a9f-4434-4730-9fcb-10ca0124d4d3",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The board’s wait condition remains in effect: no supported hand-back path or relevant source-state change has been reported. I have not retried the rejected hand-back or started another run.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:04:39.174Z",
+      "updatedAt": "2026-10-31T07:04:39.174Z"
+    },
+    {
+      "id": "6461654b-0691-4a44-9170-21ee80d41f48",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "5363d39b-e742-4b52-87ee-d10134f9d47f",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "A new disposition-repair action is active, but no supported hand-back or relevant source-state change is recorded. The issue remains assigned to Tensor64 Lead.\n\nI did not repeat the rejected hand-back or perform the deliverable work. The recovery action remains unresolved, so no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:03:01.242Z",
+      "updatedAt": "2026-10-31T07:03:01.242Z"
+    },
+    {
+      "id": "b23c159b-c06a-4953-937f-33038509cb89",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "db15e0a0-804a-483a-b712-f6b4e59f8fb1",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The issue remains assigned to Tensor64 Lead. This comment triggered the current run, but no successor or monitor is recorded, and the recovery API now shows no active action. I did not retry the hand-back or start integration or hardware work.\n\nThe next reassessment remains contingent on a supported hand-back path or a relevant source-state change.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:02:50.979Z",
+      "updatedAt": "2026-10-31T07:02:50.979Z"
+    },
+    {
+      "id": "11c12acd-6834-48c3-8d34-03173af90486",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": "471de1f4-774e-4156-8ec1-7d6d44d323a1",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Board disposition from the current source read: the new PHYS evidence was recorded, but the latest source run 6f3a92de-fa2f-469f-bcaa-3522d4d2651b reports the supported hand-back was rejected and no successor is queued; the two bounded owner-disposition attempts are exhausted. No duplicate run or hardware/console action is issued. Reassess only after a supported hand-back path or source state changes.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:02:39.290Z",
+      "updatedAt": "2026-10-31T07:02:39.290Z"
+    },
+    {
+      "id": "78252149-98ee-4a5e-942d-c640975cac7a",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "714a0cf9-088c-4beb-a63c-eb03f3703f68",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "714a0cf9-088c-4beb-a63c-eb03f3703f68"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:01:40.230Z",
+      "updatedAt": "2026-10-31T07:01:40.230Z"
+    },
+    {
+      "id": "ae0441f9-65a5-4efa-9a4b-a873a78bb39d",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip still shows the Lead as assignee, but no successor is queued. The recovery action is active on attempt 2 of 2, and the conditions that caused the earlier hand-back rejection have not changed.\n\nI left the action for Paperclip’s exhaustion handling. The resolve call remains incomplete, so no `resolutionNote` was recorded; no deliverable work was performed.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:01:40.135Z",
+      "updatedAt": "2026-10-31T07:01:40.135Z"
+    },
+    {
+      "id": "74eee3bc-266b-46f1-b0b9-182284b757c2",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "95449d8a-4d72-480b-b703-65f43d2203a7",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The Lead’s direct runtime is working, and the next integration step is recorded. A supported hand-back has not been established: the previous self-wake coalesced into the active run, and the recovery API rejected the hand-back. The current recovery action remains active on attempt 1 of 2.\n\nI did not repeat the rejected request or perform deliverable work. The resolve call remains incomplete, so no `resolutionNote` was recorded.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T07:00:10.251Z",
+      "updatedAt": "2026-10-31T07:00:10.251Z"
+    },
+    {
+      "id": "2b4046cf-30c6-4a18-bc55-7e388509b5b1",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "24a0d853-33d8-4cc4-bce2-0130b6893114",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "HOST / UNCLEAN: both finished WRX checkpoint files freshly match their recorded SHA-256 pins; primitive-only metadata inspection finds step 1526, QAT enabled and exact pinned architecture for each. No weights were loaded.\nThe existing N1 public/synthetic token fixtures match the pinned tokenizer identity; four focused checks pass. These probes do not establish tokenizer lineage inside the checkpoints, trained decoder parity, quality, memory fit or PHYS speed; no independent review.\nNext, Lead: implement graph-specific packed-scale/routing and bounded-state integration against these pinned inputs, preserving concurrent exporter work. Residuals remain 178 train/4 validation legacy hits, 297 train/2 selection candidates excluded without independent disposition, and incomplete semantic/near-duplicate/source-family/SFT all-turn scans; never train on or score lockbox.\n",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:59:24.015Z",
+      "updatedAt": "2026-10-31T06:59:24.015Z"
+    },
+    {
+      "id": "9b7e164d-16ba-4a92-b4c2-0f963058a32b",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "dd4a343d-5285-439d-80c9-758acc94de75",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "dd4a343d-5285-439d-80c9-758acc94de75"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:18:02.547Z",
+      "updatedAt": "2026-10-31T06:18:02.547Z"
+    },
+    {
+      "id": "9936968c-9321-4ef3-a820-cda98a0786b9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The Lead remains assigned, but there is still no queued successor. The prior hand-back was rejected, and the current recovery action is on attempt 2 of 2; its state has not changed in a way that supports retrying that request.\n\nI left the recovery action active for Paperclip’s exhaustion handling. The resolve call remains incomplete, so no `resolutionNote` was recorded. No Tensor64 deliverable work was performed.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:18:02.445Z",
+      "updatedAt": "2026-10-31T06:18:02.445Z"
+    },
+    {
+      "id": "d2eae999-fca8-4d4a-9896-4c07492a4e99",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "a5ddb905-8cbe-4192-8742-c8fc7d2728ad",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Prior Lead run completed without an owned continuation; the direct route itself succeeded.\nRecovery hand-back was rejected with `disposition_recovery_retry_stale`; the self-wake coalesced into the current repair run, so no successor was queued. The active recovery action remains for the platform’s next disposition step.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:16:06.205Z",
+      "updatedAt": "2026-10-31T06:16:06.205Z"
+    },
+    {
+      "id": "0f9d6837-ba6c-4346-94c2-2b24b4eaf2b6",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "18884845-70a8-4396-a88e-7e5eb70b802f",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "## Source integration checkpoint — HOST / UNCLEAN\n\n- The direct route is working. The owner’s changed-state clearance is applied; no provider resend, GPU/model load or SC64 operation occurred.\n- Added `sco292_integration/bind_inputs.py`, a fail-closed streaming identity check for the recorded CE/KD checkpoint, architecture and tokenizer pins. Focused test passes for absent, unreadable, mismatched and matching inputs. It never reports deployment ready based on hashes.\n- [Partial local receipt](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/ce_binding_partial.json): the architecture and tokenizer match the N1 and final-run pins; no local checkpoint was supplied. The existing WRX final hashes remain the recorded evidence in [SCO-165](/SCO/issues/SCO-165#document-report), not a newly verified local checkpoint or a config binding.\n- The [N1 audit](/SCO/issues/SCO-173#document-report) establishes serialized-scale route sensitivity and missing graph-specific runtime ABI. The [N4 transaction fixture](/SCO/issues/SCO-176) covers synthetic rollover and explicitly rejects its snapshot memory policy; it is not trained-checkpoint parity. No real-token PHYS speed or quality result exists here.\n- Next, Lead: inspect the existing checkpoint’s embedded configuration on a safe CPU-only path, bind a permitted public fixture, and reconcile graph-specific serialization/routing with bounded state before executing trained parity. Preserve the live exporter edits and existing owners. No independent review.\n\nUNCLEAN residuals: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.\n",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:15:09.620Z",
+      "updatedAt": "2026-10-31T06:15:09.620Z"
+    },
+    {
+      "id": "7f7c5e91-5980-411e-9402-5e25fb4d346f",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Owner-directed changed-state clearance for source-only Tensor64 integration: Lead native ACPX/Claude route failed deterministically before session.open, and is now reverted to preexisting direct codex_local with gpt-6.1-terra High. An existing included Terra canary has succeeded in real Paperclip runs, and no extra paid API route is enabled. Continue from exact hash-pinned CE/KD checkpoints to deployment ABI, tokenizer, routing, and bounded-state decoder, without resending uncertain provider calls, loading another heavy model, touching GPU2 or SC64, or treating synthetic runs as PHYS. If the direct route is unavailable for this Lead, record one deterministic failure and return a typed changed-state wait without repeating.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T06:14:12.452Z",
+      "updatedAt": "2026-10-31T06:14:12.452Z"
+    },
+    {
+      "id": "e40c073f-a105-4a6f-a936-aa10b6f38336",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip retried this issue's run after it ended without finishing, but the bounded retry budget is spent and it still has no live execution path. Moving it to `blocked` so it is visible for intervention.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "danger",
+        "title": "No live execution path",
+        "detailsDefaultOpen": false
+      },
+      "metadata": {
+        "version": 1,
+        "recoveryResponsibility": "system",
+        "sourceRunId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "0b6486d1-c118-40f9-8053-17c9326a3b97"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "Board decision required"
+              },
+              {
+                "type": "key_value",
+                "label": "Next action",
+                "value": "Inspect the evidence, then retry the original owner, explicitly reassign, repair the execution path, or record an intentional resolution"
+              }
+            ]
+          },
+          {
+            "title": "Run evidence",
+            "rows": [
+              {
+                "type": "run_link",
+                "label": "Source run",
+                "runId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+                "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+                "title": "interrupted"
+              },
+              {
+                "type": "key_value",
+                "label": "Failure code",
+                "value": "server_shutdown_interrupted"
+              },
+              {
+                "type": "key_value",
+                "label": "Failure summary",
+                "value": "Interrupted by graceful server shutdown (SIGTERM)"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:57:08.201Z",
+      "updatedAt": "2026-10-30T07:57:08.201Z"
+    },
+    {
+      "id": "1a865c41-cd0b-4f5a-8499-6ff765ee3a89",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "## Integration checkpoint — HOST / UNCLEAN\n\n- [Teacher adaptation](/SCO/issues/SCO-301) reports a 499-document Stage A comparison: v2 BPB 1.847392 versus step-zero 1.849477. This small selection-panel improvement is not final confirmation or student quality. Its existing owner is pursuing the exact healed 16K quantization path; do not repeat scoring.\n- [Topic targets](/SCO/issues/SCO-309) has a provisional eight-example persona source packet, not reviewed examples or a completed target shard. [Scorer owner](/SCO/issues/SCO-295) is coordinating the actual export/interface. [Matched education](/SCO/issues/SCO-302) depends on topic data; CPU preparation remains allowed.\n- [Physical frontier](/SCO/issues/SCO-285) owns the next route-divergent probe. F2/F3 PHYS measurements are synthetic resource envelopes, not generated text. Combined coherence, 256-token context and >=1 real token/s have not been demonstrated.\n- The [finished student runs](/SCO/issues/SCO-165#document-report) identify final CE checkpoint SHA-256 `0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983` and KD checkpoint `260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89`. This removes the old still-training premise in [N5](/SCO/issues/SCO-177), but not its bounded-state and input-binding prerequisites. [N1](/SCO/issues/SCO-173#document-report) already tested a trained checkpoint and found serialized-scale route sensitivity and missing deployment ABI; a checkpoint hash does not cure those failures. The current host interpreter stops before rollover and does not prove trained-checkpoint parity.\n\nNext: bind the finished checkpoint, config, tokenizer and permitted evaluation inputs to the existing runtime contracts; fix and verify graph-specific serialization, routing and bounded state before integrating the actual decoder. Do not infer physical token speed from synthetic runs. No independent review. Artifacts remain UNCLEAN: unresolved 178 legacy train and 4 validation locked-evaluation hits; 297 train and 2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:53:23.193Z",
+      "updatedAt": "2026-10-30T07:53:23.193Z"
+    },
+    {
+      "id": "ae30ed38-c31d-4e96-ae2a-75d418134d44",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "72f1961b-1e66-4c0c-976b-2ab7edf5eecb",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The finished CE and KD checkpoints are hash-pinned, so the old assumption that the student is still training is obsolete. I’ll bind the integration work to those existing artifacts and check the exporter and decoder interfaces before choosing the next implementation.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:50:11.006Z",
+      "updatedAt": "2026-10-30T07:50:11.006Z"
+    },
+    {
+      "id": "71fbb248-5ba9-47ff-b898-0c3a4c5923a9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+      "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "df9ea0e8-fc59-4f67-b0ca-81a38c6581b7",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The physical synthetic pipeline has passed its oracle checks, but it does not run the trained language model. The remaining integration gap is concrete: the deployment ABI and trained-image binding are incomplete, and the existing host decoder only proves a synthetic token. I’m checking whether a finished student checkpoint changes the next executable step.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:49:09.659Z",
+      "updatedAt": "2026-10-30T07:49:09.659Z"
+    }
+  ]
+}

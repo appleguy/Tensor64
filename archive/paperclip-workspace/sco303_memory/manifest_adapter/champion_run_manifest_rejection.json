@@ -1,0 +1,16 @@
+{
+  "actual_payload_entries": [],
+  "deployment_fit": false,
+  "errors": [
+    "unsupported manifest schema; no real deployment layout"
+  ],
+  "evidence_status": "incomplete",
+  "manifest_schema": "t64-lightning16k-ce-control-run-manifest-v1",
+  "manifest_sha256": "55baf3f75051f130d84a152a23254fa219fbe759117e9aed25300a85734228e3",
+  "synthetic_reference": {
+    "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "context": 128,
+    "expert_banks": 1,
+    "head": "streamed_rank128"
+  }
+}

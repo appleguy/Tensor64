@@ -1,0 +1,248 @@
+{
+ "schema": "t64.pebble25.shared_basis_screen.v1",
+ "bead": "b-q9020-followup-7b",
+ "seat": "tensor64-lead",
+ "purpose": "does a shared input-side low-rank basis across the six mixer.in_proj matrices raise the affordable rank enough to make a 4-bit residual viable?",
+ "evidence_class": "HOST-STATIC exact linear algebra on the real checkpoint weights; energy fraction is an UPPER BOUND on any shared-basis scheme, NOT a KL/argmax result, NOT a timing result",
+ "group": [
+  "blocks.0.mixer.in_proj.weight",
+  "blocks.1.mixer.in_proj.weight",
+  "blocks.2.mixer.in_proj.weight",
+  "blocks.4.mixer.in_proj.weight",
+  "blocks.5.mixer.in_proj.weight",
+  "blocks.6.mixer.in_proj.weight"
+ ],
+ "shape": [
+  2707,
+  608
+ ],
+ "n_share": 6,
+ "byte_model": "V (K x r) stored once at 8-bit + fp16 group-64 scales; U_i (R x r) 8-bit per matrix; residual 4-bit per matrix; compared against n_share * plain B6",
+ "rank_cap_note": "per-matrix analysis capped rank at 64 of 608 because group-64 factor scales jump in 64-column blocks; sharing V amortises that basis cost 6x",
+ "max_fitting_shared_rank": 128,
+ "energy_at_max_fitting_rank": 0.30153313138831217,
+ "energy_needed_to_justify_4bit_residual": "informal: plain 4-bit is 4.20x plain 6-bit error, so the low-rank part must carry the bulk of the energy for the residual to be cheap; rank-level energy >= ~0.9 is the region worth measuring",
+ "rows": [
+  {
+   "rank": 32,
+   "energy_captured_by_shared_basis": 0.09106613032002349,
+   "residual_energy_fraction": 0.9089338696799765,
+   "basis_V_B": 40128,
+   "U_each_B": 178662,
+   "residual4_each_B": 920380,
+   "total_B": 6634380,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 0.816941263391208,
+   "fits_equal_bytes": true
+  },
+  {
+   "rank": 64,
+   "energy_captured_by_shared_basis": 0.16639507257096092,
+   "residual_energy_fraction": 0.8336049274290391,
+   "basis_V_B": 40128,
+   "U_each_B": 178662,
+   "residual4_each_B": 920380,
+   "total_B": 6634380,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 0.816941263391208,
+   "fits_equal_bytes": true
+  },
+  {
+   "rank": 96,
+   "energy_captured_by_shared_basis": 0.23592408896342737,
+   "residual_energy_fraction": 0.7640759110365727,
+   "basis_V_B": 80256,
+   "U_each_B": 357324,
+   "residual4_each_B": 920380,
+   "total_B": 7746480,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 0.9538825267824159,
+   "fits_equal_bytes": true
+  },
+  {
+   "rank": 128,
+   "energy_captured_by_shared_basis": 0.30153313138831217,
+   "residual_energy_fraction": 0.6984668686116878,
+   "basis_V_B": 80256,
+   "U_each_B": 357324,
+   "residual4_each_B": 920380,
+   "total_B": 7746480,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 0.9538825267824159,
+   "fits_equal_bytes": true
+  },
+  {
+   "rank": 160,
+   "energy_captured_by_shared_basis": 0.36402001428963426,
+   "residual_energy_fraction": 0.6359799857103657,
+   "basis_V_B": 120384,
+   "U_each_B": 535986,
+   "residual4_each_B": 920380,
+   "total_B": 8858580,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 1.090823790173624,
+   "fits_equal_bytes": false
+  },
+  {
+   "rank": 192,
+   "energy_captured_by_shared_basis": 0.4237279881151514,
+   "residual_energy_fraction": 0.5762720118848486,
+   "basis_V_B": 120384,
+   "U_each_B": 535986,
+   "residual4_each_B": 920380,
+   "total_B": 8858580,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 1.090823790173624,
+   "fits_equal_bytes": false
+  },
+  {
+   "rank": 256,
+   "energy_captured_by_shared_basis": 0.5358021467850227,
+   "residual_energy_fraction": 0.4641978532149773,
+   "basis_V_B": 160512,
+   "U_each_B": 714648,
+   "residual4_each_B": 920380,
+   "total_B": 9970680,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 1.227765053564832,
+   "fits_equal_bytes": false
+  },
+  {
+   "rank": 320,
+   "energy_captured_by_shared_basis": 0.6389881772011144,
+   "residual_energy_fraction": 0.36101182279888555,
+   "basis_V_B": 200640,
+   "U_each_B": 893310,
+   "residual4_each_B": 920380,
+   "total_B": 11082780,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 1.3647063169560398,
+   "fits_equal_bytes": false
+  },
+  {
+   "rank": 384,
+   "energy_captured_by_shared_basis": 0.7337796965580978,
+   "residual_energy_fraction": 0.2662203034419022,
+   "basis_V_B": 240768,
+   "U_each_B": 1071972,
+   "residual4_each_B": 920380,
+   "total_B": 12194880,
+   "plain6_group_B": 8121000,
+   "ratio_vs_plain6": 1.5016475803472478,
+   "fits_equal_bytes": false
+  }
+ ],
+ "pairwise_top64_subspace_overlap": [
+  {
+   "a": "blocks.0.mixer.in_proj.weight",
+   "b": "blocks.1.mixer.in_proj.weight",
+   "mean_cos2": 0.11116476044637633,
+   "min_cos": 0.004669250015358185,
+   "max_cos": 0.631008188120115
+  },
+  {
+   "a": "blocks.0.mixer.in_proj.weight",
+   "b": "blocks.2.mixer.in_proj.weight",
+   "mean_cos2": 0.11039190633035578,
+   "min_cos": 0.0034408381996995714,
+   "max_cos": 0.6193088724727559
+  },
+  {
+   "a": "blocks.0.mixer.in_proj.weight",
+   "b": "blocks.4.mixer.in_proj.weight",
+   "mean_cos2": 0.12397873358964799,
+   "min_cos": 0.007447572149250515,
+   "max_cos": 0.6553240023094397
+  },
+  {
+   "a": "blocks.0.mixer.in_proj.weight",
+   "b": "blocks.5.mixer.in_proj.weight",
+   "mean_cos2": 0.14761587277637636,
+   "min_cos": 0.003902357946722066,
+   "max_cos": 0.6817625148420641
+  },
+  {
+   "a": "blocks.0.mixer.in_proj.weight",
+   "b": "blocks.6.mixer.in_proj.weight",
+   "mean_cos2": 0.170323725483622,
+   "min_cos": 0.002720565081127946,
+   "max_cos": 0.7164220513637483
+  },
+  {
+   "a": "blocks.1.mixer.in_proj.weight",
+   "b": "blocks.2.mixer.in_proj.weight",
+   "mean_cos2": 0.12358847482300889,
+   "min_cos": 0.012575025287062773,
+   "max_cos": 0.738744129269109
+  },
+  {
+   "a": "blocks.1.mixer.in_proj.weight",
+   "b": "blocks.4.mixer.in_proj.weight",
+   "mean_cos2": 0.1159533330176363,
+   "min_cos": 0.00408078957204059,
+   "max_cos": 0.6330790683868344
+  },
+  {
+   "a": "blocks.1.mixer.in_proj.weight",
+   "b": "blocks.5.mixer.in_proj.weight",
+   "mean_cos2": 0.11126256410051005,
+   "min_cos": 0.008544123885537522,
+   "max_cos": 0.6114598898453014
+  },
+  {
+   "a": "blocks.1.mixer.in_proj.weight",
+   "b": "blocks.6.mixer.in_proj.weight",
+   "mean_cos2": 0.10939198277432324,
+   "min_cos": 0.00234636423709359,
+   "max_cos": 0.6134716332106983
+  },
+  {
+   "a": "blocks.2.mixer.in_proj.weight",
+   "b": "blocks.4.mixer.in_proj.weight",
+   "mean_cos2": 0.13240693435237685,
+   "min_cos": 0.0035845798692991015,
+   "max_cos": 0.6700487865030137
+  },
+  {
+   "a": "blocks.2.mixer.in_proj.weight",
+   "b": "blocks.5.mixer.in_proj.weight",
+   "mean_cos2": 0.10683790543850147,
+   "min_cos": 0.0016814477405439684,
+   "max_cos": 0.6050973260498749
+  },
+  {
+   "a": "blocks.2.mixer.in_proj.weight",
+   "b": "blocks.6.mixer.in_proj.weight",
+   "mean_cos2": 0.10528264183295916,
+   "min_cos": 0.0031006327249701823,
+   "max_cos": 0.6097880659558218
+  },
+  {
+   "a": "blocks.4.mixer.in_proj.weight",
+   "b": "blocks.5.mixer.in_proj.weight",
+   "mean_cos2": 0.18730291077795624,
+   "min_cos": 0.004497286488689936,
+   "max_cos": 0.7600571882104573
+  },
+  {
+   "a": "blocks.4.mixer.in_proj.weight",
+   "b": "blocks.6.mixer.in_proj.weight",
+   "mean_cos2": 0.13243454981566302,
+   "min_cos": 0.004521314376157675,
+   "max_cos": 0.6759028155314925
+  },
+  {
+   "a": "blocks.5.mixer.in_proj.weight",
+   "b": "blocks.6.mixer.in_proj.weight",
+   "mean_cos2": 0.2546554542354937,
+   "min_cos": 0.010170018802457433,
+   "max_cos": 0.8827337485912465
+  }
+ ],
+ "wall_clock_host_cpu_s": 0.7,
+ "not_claimed": [
+  "no KL, argmax or gate statistic",
+  "energy fraction is an upper bound, not an achieved result",
+  "no hardware timing or throughput"
+ ]
+}

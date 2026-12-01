@@ -1,0 +1,79 @@
+{
+  "clearance": false,
+  "limitations": [
+    "Exact opaque-ID and file-byte hash comparisons only; semantic and near-duplicate checks are not performed.",
+    "Does not establish rights, independent acceptance, or resource admission.",
+    "Known legacy 178 train and 4 validation locked-evaluation hits remain unresolved and are not dispositioned by this report."
+  ],
+  "pairwise_intersections": [
+    {
+      "left": "train",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "selection"
+    },
+    {
+      "left": "train",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "confirmation"
+    },
+    {
+      "left": "train",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "lockbox"
+    },
+    {
+      "left": "selection",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "confirmation"
+    },
+    {
+      "left": "selection",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "lockbox"
+    },
+    {
+      "left": "confirmation",
+      "overlap_counts": {
+        "item_key_sha256": 0,
+        "normalized_sha256": 0,
+        "source_sha256": 0
+      },
+      "right": "lockbox"
+    }
+  ],
+  "receipt_sha256": {
+    "confirmation": "ffa41bb9977d9719b8159999774c351b957a998361623bd0e8680839e2ba160d",
+    "lockbox": "4d8a5a775c0c89ace5c371011ccf7738333c2554853e696d327a133a88211ca9",
+    "selection": "df599803330f550124a63375861830755ec31603d443a48626036caf837a3ddd",
+    "train": "a0927c91cc72c7d3a636edcf10b8a6ee381cfd591d98db8e25ea42f2a80ddd8a"
+  },
+  "result": "PASS_ENUMERATED_HASH_RULES_ONLY",
+  "role_counts": {
+    "confirmation": 2499,
+    "lockbox": 748,
+    "selection": 499,
+    "train": 218963
+  },
+  "schema_version": "t64-split-integrity-report-v1",
+  "selected_tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+}

@@ -1,0 +1,1515 @@
+{
+  "label": "HOST CPU / UNCLEAN; PyTorch graph reused; not RSP oracle",
+  "checkpoint_sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+  "binding_sha256": "4305a2f8563f3104bbb772efee33f008a97c25dbb646310d398682a33b170a73",
+  "harness_sha256": "40aebfa6737144d3d4959f2e49c710839db197a058a967d65c722ed40610ebe6",
+  "guard_sha256": "99891336c69f6dc4e8ff8805651504a463359eae8202bd34c53821b102ad5bea",
+  "epsilon": 0.01,
+  "fixed_threshold": 0.0102,
+  "torch": "2.14.1",
+  "time_unix": 1793569011.462581,
+  "results": [
+    {
+      "fixture": "public_0",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        264,
+        258,
+        1506,
+        259,
+        1629,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 229357,
+        "elements": 229376,
+        "max_abs": 0.00738525390625,
+        "mean_abs": 0.0007665421005270202,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "9e43676e2723595a033b1482084839829a5e73913d9f42efe18832219a0a9ab4",
+          "crc32_be": "93d73a20"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "74becaebfc329e93ed4f947175e0771411b201672230cc94997d4acefd312b42",
+          "crc32_be": "62051f41"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.02598857879638672,
+        "candidate_top1_margin_min": 0.02114391326904297,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 229354,
+        "elements": 229376,
+        "max_abs": 0.00742340087890625,
+        "mean_abs": 0.0007644626218942399,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "9e43676e2723595a033b1482084839829a5e73913d9f42efe18832219a0a9ab4",
+          "crc32_be": "93d73a20"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "27c7b8a60a77e9e9ae61188abec157b59a56d30486556c078fdbfce0d4c8642f",
+          "crc32_be": "f5777ec5"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.02598857879638672,
+        "candidate_top1_margin_min": 0.02117443084716797,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ]
+      },
+      "route_total": 140,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_1",
+      "ids": [
+        87,
+        9804,
+        60,
+        1980,
+        264,
+        258,
+        3004,
+        1803,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 212975,
+        "elements": 212992,
+        "max_abs": 0.006915092468261719,
+        "mean_abs": 0.0007723858284108564,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "348aeba25cfc6f816f6ca454f1eef80d93a7360213acb9aed15bf0fc17d89b45",
+          "crc32_be": "3b23f8ba"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "ad5cf0f96cb7f154249407b63a6045e4aec666f52e117f3826460f07b67f4caf",
+          "crc32_be": "adc919ec"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.0602574348449707,
+        "candidate_top1_margin_min": 0.06017017364501953,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 212978,
+        "elements": 212992,
+        "max_abs": 0.007045745849609375,
+        "mean_abs": 0.000773916524712635,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "348aeba25cfc6f816f6ca454f1eef80d93a7360213acb9aed15bf0fc17d89b45",
+          "crc32_be": "3b23f8ba"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "eaab291607ffd9a13b7add7ec16a3d624d54b14bebff86ede15cec8d9f610d62",
+          "crc32_be": "4dc7e434"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.0602574348449707,
+        "candidate_top1_margin_min": 0.060302734375,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ]
+      },
+      "route_total": 130,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_2",
+      "ids": [
+        87,
+        9804,
+        60,
+        824,
+        351,
+        3573,
+        449,
+        262,
+        9524,
+        284,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 245730,
+        "elements": 245760,
+        "max_abs": 0.00565648078918457,
+        "mean_abs": 0.0007722425785976261,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "907293bc7b28290b0a2e49c25b6f95466b18998fe7a4ae34223a5b2231934f23",
+          "crc32_be": "b626ae33"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "5461c4c6ec33a5b21e6a44e72c962add8b9928005c48ee543836928d6ced61aa",
+          "crc32_be": "7a3442bc"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.008507728576660156,
+        "candidate_top1_margin_min": 0.0055866241455078125,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245745,
+        "elements": 245760,
+        "max_abs": 0.00565648078918457,
+        "mean_abs": 0.0007711551267064391,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "907293bc7b28290b0a2e49c25b6f95466b18998fe7a4ae34223a5b2231934f23",
+          "crc32_be": "b626ae33"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "efb968fcf1ac7f00c056cd271739279d6818a6cc4ced525f5a923fadc04cb145",
+          "crc32_be": "4ce45d1a"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.008507728576660156,
+        "candidate_top1_margin_min": 0.0056552886962890625,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ]
+      },
+      "route_total": 150,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_3",
+      "ids": [
+        87,
+        9804,
+        60,
+        3257,
+        1599,
+        3551,
+        113,
+        260,
+        13361,
+        9266,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 245740,
+        "elements": 245760,
+        "max_abs": 0.008985519409179688,
+        "mean_abs": 0.0008664474533870425,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "40b22a38b3083ddcc481a19f30c325c123bfa66190eacdd78f13ae8eca1c26b7",
+          "crc32_be": "3c9ae6aa"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "db129c3d30920b9a9b1e60eca154b49bc040038a53af8324d87ad106ad36267c",
+          "crc32_be": "30829c18"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.0040760040283203125,
+        "candidate_top1_margin_min": 0.004477500915527344,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245738,
+        "elements": 245760,
+        "max_abs": 0.008787155151367188,
+        "mean_abs": 0.0008659790186427744,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "40b22a38b3083ddcc481a19f30c325c123bfa66190eacdd78f13ae8eca1c26b7",
+          "crc32_be": "3c9ae6aa"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7356e2e82efdbfaa8d217a244b38db8a83f1ce0e79fa318461f666364166a896",
+          "crc32_be": "d53006eb"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.0040760040283203125,
+        "candidate_top1_margin_min": 0.0044708251953125,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ]
+      },
+      "route_total": 150,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_4",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        345,
+        756,
+        396,
+        261,
+        1134,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 229352,
+        "elements": 229376,
+        "max_abs": 0.0065937042236328125,
+        "mean_abs": 0.0007776709972775742,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7f5db1a754ee2b414dd0b73b971b54adddea0707d2ef0b1af8c184bd67ee815b",
+          "crc32_be": "255b24c7"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "3d1801cc73406355b5fa4cd31fadeda38f7e5acf26847886e84c4ae74ee5423a",
+          "crc32_be": "c5f4a57b"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.005694389343261719,
+        "candidate_top1_margin_min": 0.004055976867675781,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 229362,
+        "elements": 229376,
+        "max_abs": 0.0067005157470703125,
+        "mean_abs": 0.0007768204920994797,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7f5db1a754ee2b414dd0b73b971b54adddea0707d2ef0b1af8c184bd67ee815b",
+          "crc32_be": "255b24c7"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "3d5b875db5ec9ad9024a651ed0333b37ff6f85796482a85437aa36a0382c69c4",
+          "crc32_be": "0df87e92"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.005694389343261719,
+        "candidate_top1_margin_min": 0.0040569305419921875,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ]
+      },
+      "route_total": 140,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_5",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        264,
+        364,
+        395,
+        259,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 212969,
+        "elements": 212992,
+        "max_abs": 0.0069866180419921875,
+        "mean_abs": 0.0007715749430659088,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "46594bb95561b5b8103afa64a54ba724d14e36505d47bb7d44d4b2a3c09ad598",
+          "crc32_be": "69605949"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "03f54c384113e58083b850af887ae0843034276b2b5cb126ba014e3a44770a42",
+          "crc32_be": "e3f07c6e"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.020766258239746094,
+        "candidate_top1_margin_min": 0.016335487365722656,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 212979,
+        "elements": 212992,
+        "max_abs": 0.0070362091064453125,
+        "mean_abs": 0.0007698239240596564,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "46594bb95561b5b8103afa64a54ba724d14e36505d47bb7d44d4b2a3c09ad598",
+          "crc32_be": "69605949"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "511acdce6b16c5d745d7ab355ae93363251fa3a37a1ef572b60c45eeab6e1e54",
+          "crc32_be": "393d5203"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.020766258239746094,
+        "candidate_top1_margin_min": 0.016284942626953125,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ]
+      },
+      "route_total": 130,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_6",
+      "ids": [
+        87,
+        9804,
+        60,
+        5651,
+        1624,
+        264,
+        8191,
+        261,
+        258,
+        1305,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 245738,
+        "elements": 245760,
+        "max_abs": 0.006984710693359375,
+        "mean_abs": 0.0008127023517597124,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "fb33903b34846a013ae8a85d1a91c91ce474927ba20901d7bd54f56c2b8f9e64",
+          "crc32_be": "d4cae705"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "eeefc080ef1277d1e7e37b268ae74a93e6c26067836188d16ff1ccb8679a4e16",
+          "crc32_be": "d2ce0edb"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.031810760498046875,
+        "candidate_top1_margin_min": 0.029890060424804688,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245742,
+        "elements": 245760,
+        "max_abs": 0.007052421569824219,
+        "mean_abs": 0.0008095483469358807,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "fb33903b34846a013ae8a85d1a91c91ce474927ba20901d7bd54f56c2b8f9e64",
+          "crc32_be": "d4cae705"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "dada702c302e31c23ab0ae26b3dc0f098450f73575430dc33fcad61d55803902",
+          "crc32_be": "4f272872"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.031810760498046875,
+        "candidate_top1_margin_min": 0.02987384796142578,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "route_total": 150,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "public_7",
+      "ids": [
+        87,
+        9804,
+        60,
+        1980,
+        345,
+        302,
+        1253,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 196590,
+        "elements": 196608,
+        "max_abs": 0.0065174102783203125,
+        "mean_abs": 0.000787151602299437,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "c03b7428480c87502ebdda9a04d7f0392673b3b4a4a160c2cab80e88bdbda47e",
+          "crc32_be": "cca20729"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "5209eed2fba99af3ae7f8cc1fb197758f64069f2bb84d4a8083f8f969065edfd",
+          "crc32_be": "6f39d063"
+        },
+        "argmax_changed": 0,
+        "positions": 12,
+        "reference_top1_margin_min": 0.13526010513305664,
+        "candidate_top1_margin_min": 0.13086557388305664,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 196600,
+        "elements": 196608,
+        "max_abs": 0.0065517425537109375,
+        "mean_abs": 0.0007887803202480578,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "c03b7428480c87502ebdda9a04d7f0392673b3b4a4a160c2cab80e88bdbda47e",
+          "crc32_be": "cca20729"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "5ea5813aea155817c91b4a2060106677ac408b415aa07844571841aee5b1a7c5",
+          "crc32_be": "35030b4e"
+        },
+        "argmax_changed": 0,
+        "positions": 12,
+        "reference_top1_margin_min": 0.13526010513305664,
+        "candidate_top1_margin_min": 0.13089895248413086,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "route_total": 120,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "synthetic_0",
+      "ids": [
+        0
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 16383,
+        "elements": 16384,
+        "max_abs": 0.0045013427734375,
+        "mean_abs": 0.0007468482863970394,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "018c9b661b35964fa0ed657a3206f59dee8fc532184c835f6e255d076052029b",
+          "crc32_be": "9a96737d"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "fa87d8a1680158970b06b750a74412f7a5965cd1903b41cafd783d87b572f3a1",
+          "crc32_be": "df8789e4"
+        },
+        "argmax_changed": 0,
+        "positions": 1,
+        "reference_top1_margin_min": 0.738616943359375,
+        "candidate_top1_margin_min": 0.7400150299072266,
+        "reference_ids": [
+          293
+        ],
+        "candidate_ids": [
+          293
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 16383,
+        "elements": 16384,
+        "max_abs": 0.0045013427734375,
+        "mean_abs": 0.0007468482863970394,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "018c9b661b35964fa0ed657a3206f59dee8fc532184c835f6e255d076052029b",
+          "crc32_be": "9a96737d"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "fa87d8a1680158970b06b750a74412f7a5965cd1903b41cafd783d87b572f3a1",
+          "crc32_be": "df8789e4"
+        },
+        "argmax_changed": 0,
+        "positions": 1,
+        "reference_top1_margin_min": 0.738616943359375,
+        "candidate_top1_margin_min": 0.7400150299072266,
+        "reference_ids": [
+          293
+        ],
+        "candidate_ids": [
+          293
+        ]
+      },
+      "route_total": 10,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    },
+    {
+      "fixture": "synthetic_1",
+      "ids": [
+        0,
+        1,
+        16383,
+        0,
+        1,
+        42,
+        16383,
+        0
+      ],
+      "fixed": {
+        "exact_bits": false,
+        "different_values": 131065,
+        "elements": 131072,
+        "max_abs": 0.0066547393798828125,
+        "mean_abs": 0.0007420309304858735,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7bb87838115560256061230dddc47b7326fcbbb75f97d144ba390b17e27ef32b",
+          "crc32_be": "091db9fd"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "13393d03a77c15ed0d6c11707d178bf9ff57f5055c2d7e3e3809b3705366664a",
+          "crc32_be": "b6b3b8e5"
+        },
+        "argmax_changed": 0,
+        "positions": 8,
+        "reference_top1_margin_min": 0.044121742248535156,
+        "candidate_top1_margin_min": 0.04392814636230469,
+        "reference_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ],
+        "candidate_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ]
+      },
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 131065,
+        "elements": 131072,
+        "max_abs": 0.006684303283691406,
+        "mean_abs": 0.0007445817498689389,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7bb87838115560256061230dddc47b7326fcbbb75f97d144ba390b17e27ef32b",
+          "crc32_be": "091db9fd"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7e6a680184d3060d2de608bae05a873f6b52b4b0cb2e6cd384997cb3d4b38c86",
+          "crc32_be": "7c3b3cd5"
+        },
+        "argmax_changed": 0,
+        "positions": 8,
+        "reference_top1_margin_min": 0.044121742248535156,
+        "candidate_top1_margin_min": 0.043885231018066406,
+        "reference_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ],
+        "candidate_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ]
+      },
+      "route_total": 80,
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "margin_pass": true,
+      "flips": []
+    }
+  ],
+  "fixed_pass": true,
+  "margin_pass": true
+}

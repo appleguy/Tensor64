@@ -1,0 +1,9 @@
+path check (FP32 full-span vs FP32 token-by-token): meanKL 1.377e-11  max 1.33e-10  argmax 1.0000  bitwise False
+variant table (evaluation prompts, 48 positions):
+  identity             meanKL 0  maxKL 0  argmax 1.0000  bitwise True
+  ssm_fp16             meanKL 2.26128e-07  maxKL 1.20971e-06  argmax 1.0000  bitwise False
+  conv_fp16            meanKL 5.75462e-08  maxKL 3.04061e-07  argmax 1.0000  bitwise False
+  kv_fp16              meanKL 6.85526e-08  maxKL 4.27641e-07  argmax 1.0000  bitwise False
+  ssm_fp16+conv_fp16   meanKL 2.90527e-07  maxKL 1.37873e-06  argmax 1.0000  bitwise False
+  ssm+conv+kv_fp16     meanKL 3.47681e-07  maxKL 1.61773e-06  argmax 1.0000  bitwise False
+  ssm_bf16             meanKL 1.56786e-05  maxKL 9.85361e-05  argmax 0.9787  bitwise False

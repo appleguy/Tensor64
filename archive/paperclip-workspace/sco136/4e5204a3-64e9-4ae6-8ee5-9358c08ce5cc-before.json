@@ -1,0 +1,299 @@
+{
+  "id": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "name": "Tensor64 Training",
+  "role": "engineer",
+  "title": "Tensor64 Training and Data Integrity",
+  "icon": "brain",
+  "appearance": {
+    "schemaVersion": 1,
+    "characterVersion": "cap-v1",
+    "paletteId": "flamingo-jade"
+  },
+  "status": "idle",
+  "lifecycleState": "ready",
+  "lifecycleHolds": [],
+  "lifecycleVersion": 4,
+  "lifecycleError": null,
+  "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+  "capabilities": "Owns Tensor64 training artifacts, tokenizer/teacher alignment, leakage and split-disjointness evidence, and reproducible candidate comparisons.",
+  "adapterType": "paperclip_runner",
+  "adapterConfig": {
+    "model": "gpt-6-luna",
+    "provider": "codex",
+    "lifecycleMode": "per_turn",
+    "paperclipSkillSync": {
+      "desiredSkills": [
+        "local/051329ae5f/t64-ml-research",
+        "local/4abcd5695f/t64-training-knowledge",
+        "local/b2be3a02bd/tensor64-evidence",
+        "local/1c0f9b1796/tensor64-assets",
+        "local/beaa36a024/tensor64-bit-exact-decode",
+        "local/7ea7ef9391/tensor64-codesign",
+        "local/e2657c4c2d/tensor64-local-agent",
+        "local/989f0c9a53/tensor64-branch-workflow",
+        "local/1ccd52645c/n64-reference",
+        "local/c90e0130a6/n64-cartridge-streaming-engram",
+        "local/0ffc8c73af/n64-rdram-floorplan-codesign",
+        "local/341369ca32/n64-corpus-retrieval"
+      ]
+    },
+    "codexPermissionMode": "never",
+    "instructionsFilePath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc/instructions/AGENTS.md",
+    "instructionsRootPath": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/agents/4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc/instructions",
+    "modelReasoningEffort": "xhigh",
+    "instructionsEntryFile": "AGENTS.md",
+    "instructionsBundleMode": "managed"
+  },
+  "runtimeConfig": {
+    "heartbeat": {
+      "enabled": false,
+      "wakeOnDemand": true,
+      "maxConcurrentRuns": 20
+    }
+  },
+  "defaultEnvironmentId": null,
+  "budgetMonthlyCents": 0,
+  "spendMonthUtc": "2026-10-01",
+  "spentMonthlyCents": 0,
+  "pauseReason": null,
+  "pausedAt": null,
+  "errorReason": null,
+  "permissions": {
+    "canCreateAgents": true,
+    "canCreateSkills": true
+  },
+  "lastHeartbeatAt": "2026-10-29T08:49:38.573Z",
+  "metadata": null,
+  "createdByUserId": null,
+  "createdAt": "2026-10-29T00:41:58.322Z",
+  "updatedAt": "2026-10-29T08:49:38.573Z",
+  "urlKey": "tensor64-training",
+  "avatarUrl": "/api/agent-avatars/cap-v1/flamingo-jade/rest.png?size=512&scale=1",
+  "orgChainHealth": {
+    "status": "healthy",
+    "reason": "healthy",
+    "fullChain": [
+      {
+        "id": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "name": "Tensor64 Training",
+        "status": "idle",
+        "reportsTo": "bddd515a-8353-4133-bd35-017c22b334f3",
+        "depth": 0,
+        "relation": "self"
+      },
+      {
+        "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "name": "Tensor64 Lead",
+        "status": "running",
+        "reportsTo": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+        "depth": 1,
+        "relation": "ancestor"
+      },
+      {
+        "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "name": "CEO",
+        "status": "running",
+        "reportsTo": null,
+        "depth": 2,
+        "relation": "ancestor"
+      }
+    ],
+    "firstInvalidAncestor": null,
+    "invalidAncestors": [],
+    "repairGuidance": null,
+    "pausedAncestors": [],
+    "escalationWarning": null
+  },
+  "chainOfCommand": [
+    {
+      "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "name": "Tensor64 Lead",
+      "role": "engineer",
+      "title": "Tensor64 Program and Co-design Lead"
+    },
+    {
+      "id": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "name": "CEO",
+      "role": "ceo",
+      "title": "Lead coordinator"
+    }
+  ],
+  "access": {
+    "canAssignTasks": true,
+    "taskAssignSource": "agent_creator",
+    "membership": {
+      "id": "d3447404-7b69-4433-a6d3-0b56674aead0",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "principalType": "agent",
+      "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "status": "active",
+      "membershipRole": "member",
+      "createdAt": "2026-10-29T00:41:58.344Z",
+      "updatedAt": "2026-10-29T00:41:58.344Z"
+    },
+    "grants": [
+      {
+        "id": "4531110d-c037-46c4-92ab-669ae23f8d22",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "agents:configure",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "630f4223-0ff2-47d7-aa2e-2abe36102c1c",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "agents:suggest-changes",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "b49378b6-b698-40b0-ba77-7477c0aca613",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "audit:view_agent_actions",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "9f6c22e2-923c-4f4a-97cc-104cc9c1daa9",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "inbox:manage",
+        "scope": {
+          "responsibleUserOnly": true
+        },
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "3ea37f32-2107-49ac-ab4d-bc071eb90cfc",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "skills:create",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "5e3547b4-16ed-48d1-90ff-b6debbc28214",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "skills:suggest-changes",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "460b8f06-bd93-4091-a93e-665b512b68ad",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tasks:assign",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.348Z"
+      },
+      {
+        "id": "eaba2791-e18b-4b71-bd0a-0e9bf1e29805",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tasks:assign_scope",
+        "scope": {
+          "subtreeRootAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc"
+        },
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "bc2a3836-a83f-4e58-b61c-8fdd7741e74b",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tasks:manage_active_checkouts",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "e365f008-ef20-4eb5-ab9b-e74a0592a595",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tools:manage_connections",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "5d7b402f-4c91-41c9-b463-242a01ce3b04",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tools:manage_profiles",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "11edd401-c195-4b71-a4d5-478d208b6927",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tools:manage_runtime",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "7c857cec-6ab4-42be-b6db-7cc8c50d48cc",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tools:use",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      },
+      {
+        "id": "51d904e1-eb0a-4232-a94d-de1b6db398dd",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "principalType": "agent",
+        "principalId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+        "permissionKey": "tools:view_audit",
+        "scope": null,
+        "grantedByUserId": null,
+        "createdAt": "2026-10-29T00:41:58.322Z",
+        "updatedAt": "2026-10-29T00:41:58.322Z"
+      }
+    ]
+  }
+}

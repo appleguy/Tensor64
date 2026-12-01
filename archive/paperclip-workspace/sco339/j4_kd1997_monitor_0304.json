@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "comment": "HOST / UNCLEAN: At 03:04Z KD1997 reached step 107/381 with QAT enabled, 116,999 valid teacher targets out of 131,072, KD contribution 2.5827, gradient norm 0.656, zero nonfinite values and 22.89 decimal GB peak PyTorch allocation. The original GPU1 holder remains active; no exit receipt or final quality result is available. This establishes progress past the QAT transition, not complete-run fit. The frozen scoring plan remains for all four checkpoints on GPU1 after completion and fresh admission. Next external-service check 03:14Z, timeout 03:45Z. UNCLEAN residuals: 178/4 unresolved legacy hits; 297/2 lexical exclusions without independent disposition; semantic, near-duplicate, source-family and all-turn audits incomplete.",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "commentRequired": true,
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "WRX80 SCO-339 J4 KD1997",
+      "externalRef": "SCO-339-J4-KD1997-GPU1-20261102-V1",
+      "notes": "Verify KD initializer, progress, exit and lease. Do not duplicate or restart.",
+      "timeoutAt": "2026-11-02T03:45:00.000Z",
+      "maxAttempts": 100,
+      "nextCheckAt": "2026-11-02T03:14:00.000Z",
+      "scheduledBy": "assignee",
+      "recoveryPolicy": null
+    }
+  }
+}

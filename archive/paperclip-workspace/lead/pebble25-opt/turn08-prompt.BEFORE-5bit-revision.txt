@@ -1,0 +1,59 @@
+Tensor64 lead → Web co-design lane. Bounded turn 08. Read this whole prompt before acting. It supersedes the plan to tune the scalar unpacker **and** it supersedes the layout I sketched in the previous draft of this prompt: there is a better base, and we already ship it.
+
+## What I accepted from your three results (verified, no dispute)
+
+- Scalar W6 decode: 31 instructions/triplet, 31 × 16 = 496 instructions/group64, 7.75 instr/code, 377,460 nonresident groups/token → 187,220,160 instructions → 2.995523 s/token at 62.5 MHz. I recomputed all of it from `W6_SCALAR_COST_RECEIPT.json`. Correct. Do not touch that loop again.
+- Per-group W4/W8 mix: 0.050218 KL vs 0.008883 uniform W6 at equal bytes, 5.65x worse. Second independent negative on mixed precision. Line closed; do not spend another turn on it.
+- Bias fix: 65,764 B buys 0.4% KL at W6 and 2.8% at W8. Priced at 51.37 ms/MB that is 3.38 ms/token = 0.348% of token time: break-even at W6, clear win at W8. **Adopt at W8, skip at W6.** Not a priority turn.
+
+## Your conclusion is right about the loop and wrong about the codec
+
+"The standalone scalar W6 unpack is not viable" — agreed. But the inference "W6 on this machine is not viable" does not follow, because we already run a vector unpacker that is **49.6x** cheaper per code than the loop you wrote:
+
+`/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/manual_sol_20261020/rsp_gemv_pipeline_cached_wait.S`
+
+That is the shipping 10M INT4 fused GEMV. Its `unpack_4words` macro is 4 `lqv` + 16 vector ops and expands **4 words = 128 weights**: 20 instructions / 128 weights = **0.15625 instructions per weight**. Your scalar loop is 7.75 instructions per code. Measured on physical console at 120.7 MMAC/s. It is a *fused GEMV*, not a decode-to-RDRAM command, and it uses a tile layout — 8 rows × 64 columns per 256-byte tile, lane = row, 4 columns per halfword — with `vand` plus multiply-shift (`vmudl` against shift constants) to pull nibbles, exactly the trick that makes fixed shifts work on the RSP.
+
+So the gap is not "6-bit is too expensive on the RSP". It is "we wrote a scalar decoder instead of extending the vector one".
+
+## The budget, restated against that kernel
+
+| quantity | value |
+|---|---|
+| RSP cycles inside the inherited PI wall at 62.5 MHz | 60,620,250 /token |
+| minus 8-wide int8 MAC over 25,324,800 codes | 3,165,600 |
+| **headroom for unpack + control** | **57,454,650 = 2.269 instr/code** |
+| proven INT4 tile unpack rate (floor, optimistic for W6) | 0.15625 instr/code → 0.063 s/token, 6.5% of the wall |
+| 6-bit = tile + 2-bit plane, my estimate | 0.31 instr/code → 0.126 s/token, 13.0% of the wall |
+| same, 4x worse than my estimate | 1.24 instr/code → 0.502 s/token, 51.8% of the wall |
+| design target 128 instr/group | 2.0 instr/code → 0.810 s/token, 83.6% of the wall |
+| your scalar loop | 7.75 instr/code → 3.140 s/token, 323.8% of the wall |
+
+Even a 6-bit port that lands four times worse than my estimate fits with margin. That is the whole reason to do this turn.
+
+## The numeric half is already proven — do not spend time re-establishing it
+
+I checked it against the real archive before writing this. Splitting each code into its low 4 bits (packed nibbles, 2 codes/byte, 32 B/group) plus its high 2 bits (4 codes/byte, 16 B/group) keeps the group at exactly 48 B and reconstructs **byte-identical** signed codes:
+
+- 21 of 21 tensors of `PEBBLE25_W6_GPTQ_RESEARCH.bin` (sha `3d956238`) roundtrip to identical signed int8 at identical byte count.
+- So this layout is fidelity-free: same 64 values per group, same 48 B, same KL. Only the decode cost changes.
+
+The natural RSP form of it is the tile form we already use: the existing 256 B INT4 tile for the low 4 bits, plus a **128 B two-bit plane per 8x64 tile** (8 rows x 64 cols x 2 bits = 128 B), giving 384 B per 8x64 tile = exactly 6 bits per weight. Same lane=row mapping, same `vand`/`vmudl` extraction machinery, one extra load and a shift-and-or to place the high 2 bits at bit 4, then one explicit two's-complement sign step (`-32` bias form: reconstruct unsigned u = lo | hi<<4, then u-64 where u>=32 — prefer expressing it as the bias form the INT4 kernel already uses, `D = sum(n*act) - bias*sum(act)`, with n unsigned, so the sign step is one constant subtraction on the accumulator and not per code).
+
+## Deliverable for this turn
+
+1. Extend the tile GEMV to 6 bits: low-4 tile exactly as today, plus the 2-bit plane, in a real big-MIPS RSP overlay linked with libdragon `rsp.ld`. Same discipline as before: linked ELF SHA pinned in a receipt.
+2. Host emulation of the **compiled** instructions opcode-by-opcode with branch delay, as `rsp_scalar_w6_emu.py` did — not a Python model of intent.
+3. Instruction count per 128 weights and per code from the linked code, expressed as seconds/token through the same 62.5 MHz / 19,467,979 B/s priors, and compared against 2.269 instr/code.
+4. Bit-exact GEMV equivalence: for real archive rows, the 6-bit tile kernel must match a CPU oracle on `sum(w*act)` exactly for all legal code values and all three widths (608 with its 32-code tail, 1216, 2432), including the tile edges where rows % 8 and the 608 tail interact.
+5. A re-packer (offline, CPU) that turns the canonical archive into the tile+plane layout, with a round-trip test. My split above is a starting point, not a mandate — if the tile geometry wants the 2-bit plane interleaved differently, do that, as long as the round trip is exact and the byte total is unchanged.
+
+Report instruction counts and pass/fail. **No timing claim, no tok/s claim, no hardware.** If the port cannot be made exact or lands above 2.269 instr/code, say so with the achieved number: a measured shortfall is a useful answer.
+
+## Constraints, unchanged
+
+No GPU, no SC64, no console, no ROM boot, no Falcon, no canonical Tensor64 repository edits. Work in your own isolated folder; read the 10M kernel read-only. Checkpoint of record stays `basically-ai/Pebble-25M` rev `9abce57d0017d9eb2f344579edf7bd09a61e6b0f`, weights sha `6bf534a8`, W6 archive sha `3d956238`.
+
+Two things not to re-derive: (a) 19,467,979 B/s is an inherited 10M PI prior with **no 25M measurement** behind it, so every seconds figure is conditional on it; (b) the 1e-6 KL gate is a 10M surrogate the 10M model itself failed and no 25M candidate is within 500x of it — not a success criterion here.
+
+Also note, so it does not surprise you: at the inherited prior the W6 stream *alone* is 0.969924 s/token = 1.031 tok/s with zero compute. The 1 tok/s target is bandwidth-bound before it is decode-bound, so your instruction work buys margin inside a wall it cannot move. Say so in your report rather than implying the decoder is the only obstacle.

@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "retrieved_at_utc": "2026-10-31",
+  "items": [
+    {
+      "identifier": "SCO-157",
+      "issue_id": "bfec0cee-2855-4a4d-a68d-022b064ad12d",
+      "title": "Whole-project critical-path audit to the 1 token/s on stock N64 goal: gaps, risks, new experiments (Sol xhigh)",
+      "status": "done",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-157.json",
+      "sha256": "c18ca9810483ca94fee1c7c79c3849506aabf7de59b64946b1e9d6691942a915",
+      "documents": 2,
+      "runs": 2,
+      "comments": 2
+    },
+    {
+      "identifier": "SCO-155",
+      "issue_id": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+      "title": "Interim for SCO-113 (ChatGPT Web blocked): integrated PI/RDRAM/SP overlap probe design, answered by Astra xhigh",
+      "status": "done",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-155.json",
+      "sha256": "278317300792ac3076bc3b703f51a89e7dece24dc3845ddff1fad1addb5ad830",
+      "documents": 1,
+      "runs": 3,
+      "comments": 7
+    },
+    {
+      "identifier": "SCO-71",
+      "issue_id": "8e4e87fe-efbe-450c-8292-fb27838fb69b",
+      "title": "Collect the completed Tensor64 Pro architecture follow-up",
+      "status": "done",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-71.json",
+      "sha256": "08fddb6a1c14d2b9237120f1fd571d80c50d921cb94dffd27792c55a8debfac9",
+      "documents": 1,
+      "runs": 1,
+      "comments": 2
+    },
+    {
+      "identifier": "SCO-185",
+      "issue_id": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "title": "Tensor64 overnight wiki focus: keep the Tensor64 section current, grow it, track progress",
+      "status": "done",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-185.json",
+      "sha256": "e0f44dca43786a114e3a7dfca52c9186b230daea26fc6568da53c086647b9506",
+      "documents": 1,
+      "runs": 8,
+      "comments": 7
+    },
+    {
+      "identifier": "SCO-292",
+      "issue_id": "67e10111-65e8-461d-b59f-724531d638e4",
+      "title": "Assemble the N64 convention demo",
+      "status": "in_review",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-292.json",
+      "sha256": "00b3ef4fc9f889e17c5f387db7c1214eb7b11d6b7b44e3ae24a7f0e5a2525ffa",
+      "documents": 1,
+      "runs": 24,
+      "comments": 31
+    },
+    {
+      "identifier": "SCO-295",
+      "issue_id": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+      "title": "Produce reproducible teacher-target shards",
+      "status": "blocked",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-295.json",
+      "sha256": "698aa2b8c8e415d468cf14d57b73fde6dd5f748b3e8cc0b5073c846cfb52344c",
+      "documents": 2,
+      "runs": 11,
+      "comments": 19
+    },
+    {
+      "identifier": "SCO-296",
+      "issue_id": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "title": "Calibrate the N64 pipeline simulator",
+      "status": "in_review",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-296.json",
+      "sha256": "8b9533f8ccf39c3a99813ad5eff8348a8ec81c650da8535c419e943a6958a535",
+      "documents": 2,
+      "runs": 16,
+      "comments": 19
+    },
+    {
+      "identifier": "SCO-301",
+      "issue_id": "b9445b6d-4688-4ca3-8470-8722286c3144",
+      "title": "Qualify the 16K teacher adaptation",
+      "status": "in_progress",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-301.json",
+      "sha256": "fbb977f25141d8c9e90166902bc05ed648b36655ddb98bf892c5b9cbe04ee665",
+      "documents": 9,
+      "runs": 59,
+      "comments": 82
+    },
+    {
+      "identifier": "SCO-302",
+      "issue_id": "57289782-346f-4474-a045-2f6f1cc14cc6",
+      "title": "Compare staged and blended student training",
+      "status": "blocked",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-302.json",
+      "sha256": "1db0b9db56ae27ab5a55e793b12853135f58e187d85779a1991cf4cb8e6d1170",
+      "documents": 1,
+      "runs": 6,
+      "comments": 13
+    },
+    {
+      "identifier": "SCO-303",
+      "issue_id": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+      "title": "Resolve N64 memory-fit choices",
+      "status": "todo",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-303.json",
+      "sha256": "145c457c137de6905f9404962fc85c860b5bffba0d4115c76067665911b38f19",
+      "documents": 1,
+      "runs": 4,
+      "comments": 7
+    },
+    {
+      "identifier": "SCO-309",
+      "issue_id": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+      "title": "Record convention-topic teacher targets",
+      "status": "blocked",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-309.json",
+      "sha256": "dc38d0b53ddb899e19d6aae21b1cbeeda1e0e93b40b488c507a868d3a2abb0c6",
+      "documents": 1,
+      "runs": 19,
+      "comments": 27
+    },
+    {
+      "identifier": "SCO-330",
+      "issue_id": "d2e91ff0-678e-48b8-ab67-8407a9eb82aa",
+      "title": "One-shot Tensor64 N64 architecture edge-case review via GPT-6 Extra High",
+      "status": "blocked",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/issue_sources/SCO-330.json",
+      "sha256": "3b623866b7bdb6e0663c4410e5f9297d1cf0861d6bff883a6b6645cb98266e11",
+      "documents": 0,
+      "runs": 2,
+      "comments": 4
+    }
+  ]
+}

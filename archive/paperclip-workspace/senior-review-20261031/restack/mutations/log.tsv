@@ -1,0 +1,20 @@
+2026-11-01T02:57:40Z	SCO-303	owner Lead->Runtime; priority medium->high; blockedBy SCO-283 removed; description restack block prepended
+2026-11-01T02:57:45Z	SCO-292	owner Lead->Runtime; status in_review->todo; priority high->critical; description restack block (P1 trained text on console) prepended
+2026-11-01T02:57:55Z	SCO-339	created (E1)
+2026-11-01T02:57:55Z	SCO-340	created (E2)
+2026-11-01T02:57:55Z	SCO-341	created (E3)
+2026-11-01T02:58:04Z	SCO-302	blockedBy +SCO-339 (kept SCO-309); description restack block prepended
+2026-11-01T02:58:06Z	SCO-301	priority high->medium; description restack block prepended
+2026-11-01T02:58:06Z	SCO-309	priority high->medium; description restack block prepended
+2026-11-01T02:58:06Z	SCO-296	priority medium->low; description restack block prepended
+2026-11-01T02:58:06Z	SCO-295	priority medium->low
+2026-11-01T02:58:07Z	SCO-299	priority medium->low
+2026-11-01T02:58:14Z	SCO-330	status blocked->cancelled (superseded; send never occurred)
+2026-11-01T03:02:48Z	SCO-335	owner Lead->owner user; 5 documents added; summary comment
+2026-11-01T03:03:52Z	SCO-303	blockedBy SCO-292 (added by Runtime 02:59) removed; status blocked->todo; authorization comment
+2026-11-01T03:03:52Z	SCO-292	authorization comment (bounded P1 L110 console session)
+2026-11-01T03:13:48Z	SCO-292	recovery 7dd6088c-cca9-42f2-a9de-c578b909b0e5 resolve attempted restored->todo
+2026-11-01T03:13:48Z	SCO-303	recovery 10c85a00-2b6e-4b84-b98c-e732147475d4 resolve attempted restored->todo
+2026-11-01T03:13:49Z	SCO-340	recovery 0c2fdc6c-46cf-4b22-8312-88f509aacc29 resolve attempted restored->todo
+2026-11-01T03:14:00Z	SCO-301	owner per-GPU concurrency decision recorded (comment)
+2026-11-01T03:14:30Z	SCO-335	handoff prompt document added

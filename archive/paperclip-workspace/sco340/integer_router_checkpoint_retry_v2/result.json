@@ -1,0 +1,898 @@
+{
+  "label": "HOST / UNCLEAN; graph reuse; not packed or RSP parity",
+  "checkpoint_sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+  "source_sha256": {
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/router_input_bits_v2.c": "cce3dfc5d56cf8577734f161a7df3ad4e1d70b1dd5e6b292178cdaf7eec92224",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/router_q30_core_v2.c": "a03cd77c764a6b5b301810e2949793139749543c5d56229ca29f6a07eddc08bd",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/router_gate_bits_v2.c": "60957b63b1aea98d7ce451b1b43dde50fd4be69a7dfe6128d214b1ea90bc1107",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/router_v2.py": "b741cb1ec0fedd8f61675fb219414d4435bc62c97b1ea3d77d7469d106cc9363",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/audit_ce_router_binding_v2.py": "46f29470c0e9b97c1c2a2dd48dc52845465235fb647cf447f33c2d661968d6bf",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/audit_integer_router_checkpoint_retry_v2.py": "d895f90fdabf0b519d1cc794f89c9a938c447eab900457ce301cc2786e370992",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/input_binding_router_retry_v2.json": "0e270df3b742b6882a96454e480afd251edd227a3da1ac0dcad6a4bc3ab41145"
+  },
+  "library_sha256": "18bb9d1528abfe15a909b7915dd104b3b1420b38d03f4b1dbb5b7d19911baf69",
+  "torch": "2.14.1",
+  "epsilon": 0.01,
+  "fixtures": [
+    {
+      "fixture": "public_0",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        264,
+        258,
+        1506,
+        259,
+        1629,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009202957153320312,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 229323,
+        "elements": 229376,
+        "max_abs": 0.004608511924743652,
+        "mean_abs": 0.00046947542944944125,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "9e43676e2723595a033b1482084839829a5e73913d9f42efe18832219a0a9ab4",
+          "crc32_be": "93d73a20"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "0424d3733d2c37487762059bc104fff680f170e7784fa8049971217d58a59d35",
+          "crc32_be": "6a7aa2fe"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.02598857879638672,
+        "candidate_top1_margin_min": 0.025899887084960938,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          1309,
+          259,
+          258,
+          428,
+          47,
+          12116,
+          838,
+          14072,
+          279
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 140,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_1",
+      "ids": [
+        87,
+        9804,
+        60,
+        1980,
+        264,
+        258,
+        3004,
+        1803,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009203553199768066,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 212950,
+        "elements": 212992,
+        "max_abs": 0.004304409027099609,
+        "mean_abs": 0.0004762647893819826,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "348aeba25cfc6f816f6ca454f1eef80d93a7360213acb9aed15bf0fc17d89b45",
+          "crc32_be": "3b23f8ba"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "cc6284d89fb54fcb2501752a62ac60bdef4f045d6b5ca55e6d2c5ed28a8d971f",
+          "crc32_be": "123b2c6f"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.0602574348449707,
+        "candidate_top1_margin_min": 0.05931711196899414,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          275,
+          379,
+          2963,
+          65,
+          293,
+          801,
+          838,
+          60,
+          279
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 130,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_2",
+      "ids": [
+        87,
+        9804,
+        60,
+        824,
+        351,
+        3573,
+        449,
+        262,
+        9524,
+        284,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009201765060424805,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245715,
+        "elements": 245760,
+        "max_abs": 0.0043087005615234375,
+        "mean_abs": 0.000459911751019626,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "907293bc7b28290b0a2e49c25b6f95466b18998fe7a4ae34223a5b2231934f23",
+          "crc32_be": "b626ae33"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "659f53a2f4c65e562f5616384241c0a1fbc0a47854ce6f22ef0bc34344138f3e",
+          "crc32_be": "bc15349c"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.008507728576660156,
+        "candidate_top1_margin_min": 0.007898330688476562,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          261,
+          320,
+          271,
+          281,
+          546,
+          3177,
+          263,
+          34,
+          12116,
+          838,
+          60,
+          601
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 150,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_3",
+      "ids": [
+        87,
+        9804,
+        60,
+        3257,
+        1599,
+        3551,
+        113,
+        260,
+        13361,
+        9266,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009202361106872559,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245712,
+        "elements": 245760,
+        "max_abs": 0.005435943603515625,
+        "mean_abs": 0.0005416263541720497,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "40b22a38b3083ddcc481a19f30c325c123bfa66190eacdd78f13ae8eca1c26b7",
+          "crc32_be": "3c9ae6aa"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "c6d2384a86f0bef9adfe6791fada76e9f7bad7a9e1612c42e79ad1b1a0d004d1",
+          "crc32_be": "2008520d"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.0040760040283203125,
+        "candidate_top1_margin_min": 0.0039844512939453125,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          260,
+          13361,
+          9266,
+          65,
+          67,
+          12116,
+          838,
+          60,
+          279
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 150,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_4",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        345,
+        756,
+        396,
+        261,
+        1134,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009202957153320312,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 229320,
+        "elements": 229376,
+        "max_abs": 0.004755496978759766,
+        "mean_abs": 0.0004946645125317252,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7f5db1a754ee2b414dd0b73b971b54adddea0707d2ef0b1af8c184bd67ee815b",
+          "crc32_be": "255b24c7"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            14,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "442f08c593aa3f6f0a69e97f027af628c4a3287180b0254250b48c2c3e03ff37",
+          "crc32_be": "c7d6159c"
+        },
+        "argmax_changed": 0,
+        "positions": 14,
+        "reference_top1_margin_min": 0.005694389343261719,
+        "candidate_top1_margin_min": 0.005810737609863281,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          281,
+          345,
+          261,
+          277,
+          65,
+          67,
+          801,
+          838,
+          3464,
+          601
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 140,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_5",
+      "ids": [
+        87,
+        9804,
+        60,
+        601,
+        264,
+        364,
+        395,
+        259,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009202957153320312,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 212950,
+        "elements": 212992,
+        "max_abs": 0.0048427581787109375,
+        "mean_abs": 0.0005178608762753763,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "46594bb95561b5b8103afa64a54ba724d14e36505d47bb7d44d4b2a3c09ad598",
+          "crc32_be": "69605949"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            13,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "ca49ea7f6d54a6544fe3c21c5b82315f54bf0cc52c8b9a9fb9eb60644577f000",
+          "crc32_be": "d047420b"
+        },
+        "argmax_changed": 0,
+        "positions": 13,
+        "reference_top1_margin_min": 0.020766258239746094,
+        "candidate_top1_margin_min": 0.02092456817626953,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          258,
+          65,
+          261,
+          65,
+          293,
+          801,
+          838,
+          261,
+          601
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 130,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_6",
+      "ids": [
+        87,
+        9804,
+        60,
+        5651,
+        1624,
+        264,
+        8191,
+        261,
+        258,
+        1305,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009201765060424805,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 245721,
+        "elements": 245760,
+        "max_abs": 0.004468202590942383,
+        "mean_abs": 0.0005265750756448565,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "fb33903b34846a013ae8a85d1a91c91ce474927ba20901d7bd54f56c2b8f9e64",
+          "crc32_be": "d4cae705"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            15,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "1afe2136b849bc6b0a0d54d2e2c04c4989bca0cd7df19a6eea91229ef1c02fd8",
+          "crc32_be": "b8433b41"
+        },
+        "argmax_changed": 0,
+        "positions": 15,
+        "reference_top1_margin_min": 0.031810760498046875,
+        "candidate_top1_margin_min": 0.031371116638183594,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          264,
+          264,
+          258,
+          261,
+          258,
+          854,
+          65,
+          67,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 150,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "public_7",
+      "ids": [
+        87,
+        9804,
+        60,
+        1980,
+        345,
+        302,
+        1253,
+        428,
+        10050,
+        550,
+        838,
+        60
+      ],
+      "same_input_gate_max_abs": 0.0009202361106872559,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 196579,
+        "elements": 196608,
+        "max_abs": 0.0052970051765441895,
+        "mean_abs": 0.0005132266015962275,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "c03b7428480c87502ebdda9a04d7f0392673b3b4a4a160c2cab80e88bdbda47e",
+          "crc32_be": "cca20729"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            12,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "cba252af0b68ef706a51e8cb7fe6317199f1784a0756f63571327ec815d53e34",
+          "crc32_be": "378cca17"
+        },
+        "argmax_changed": 0,
+        "positions": 12,
+        "reference_top1_margin_min": 0.13526010513305664,
+        "candidate_top1_margin_min": 0.1356492042541504,
+        "reference_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ],
+        "candidate_ids": [
+          48,
+          46,
+          79,
+          345,
+          281,
+          396,
+          65,
+          293,
+          801,
+          838,
+          60,
+          601
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 120,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "synthetic_0",
+      "ids": [
+        0
+      ],
+      "same_input_gate_max_abs": 0.0006794333457946777,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 16369,
+        "elements": 16384,
+        "max_abs": 0.0007643699645996094,
+        "mean_abs": 0.0001226506649345538,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "018c9b661b35964fa0ed657a3206f59dee8fc532184c835f6e255d076052029b",
+          "crc32_be": "9a96737d"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            1,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "59a8cf5d66121792d363c999652636aa8f76c617be3f2685e80c0b53137fb1b0",
+          "crc32_be": "c726fb10"
+        },
+        "argmax_changed": 0,
+        "positions": 1,
+        "reference_top1_margin_min": 0.738616943359375,
+        "candidate_top1_margin_min": 0.7388973236083984,
+        "reference_ids": [
+          293
+        ],
+        "candidate_ids": [
+          293
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 10,
+      "flips": [],
+      "margin_pass": true
+    },
+    {
+      "fixture": "synthetic_1",
+      "ids": [
+        0,
+        1,
+        16383,
+        0,
+        1,
+        42,
+        16383,
+        0
+      ],
+      "same_input_gate_max_abs": 0.0008682608604431152,
+      "same_input_flips": 0,
+      "dynamic": {
+        "exact_bits": false,
+        "different_values": 130957,
+        "elements": 131072,
+        "max_abs": 0.004911839962005615,
+        "mean_abs": 0.0003679187101697408,
+        "first_coordinate": [
+          0,
+          0,
+          0
+        ],
+        "reference": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "7bb87838115560256061230dddc47b7326fcbbb75f97d144ba390b17e27ef32b",
+          "crc32_be": "091db9fd"
+        },
+        "candidate": {
+          "shape": [
+            1,
+            8,
+            16384
+          ],
+          "dtype": "float32",
+          "sha256_be": "36aeda97f2749ce2235e26b63397014d0f9b7bf61fc5ea8de9d8454848a2d071",
+          "crc32_be": "a8349105"
+        },
+        "argmax_changed": 0,
+        "positions": 8,
+        "reference_top1_margin_min": 0.044121742248535156,
+        "candidate_top1_margin_min": 0.04494762420654297,
+        "reference_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ],
+        "candidate_ids": [
+          293,
+          46,
+          286,
+          293,
+          16383,
+          112,
+          784,
+          293
+        ]
+      },
+      "reference_calls": 10,
+      "candidate_calls": 10,
+      "route_total": 80,
+      "flips": [],
+      "margin_pass": true
+    }
+  ]
+}

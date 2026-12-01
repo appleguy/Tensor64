@@ -1,0 +1,13 @@
+{
+  "source_sha": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "source_bytes": 38369,
+  "source_path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/EVIDENCE_PACKET_v1.md",
+  "symlink": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/glm-maya-l-low-review/EVIDENCE_PACKET_v1.md",
+  "prompt_original_sha": "80708082a8bfb6ebc969830c37f0d6788edd83e9552664ca5b44d8f7af8e2c14",
+  "prompt_glm_sha": "6ed5ea357b43afbb9143f51e6cd98abf677661ae26e2e1aa01c33edc9a1d556a",
+  "changed_span": "identity phrase only",
+  "model": "native-fleet/wrx80/glm-5.3-flash-maya-l#low",
+  "issued": "2026-10-31T20:08:33.824547+00:00",
+  "context": "98304",
+  "tools": "local OpenCode read/shell; no model-host SSH required"
+}

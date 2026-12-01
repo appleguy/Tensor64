@@ -1,0 +1,131 @@
+[
+  {
+    "id": "b19af120-fa45-4188-8373-a37c7fdf0fac",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "9934af43-63bf-4d65-a8a9-8feb669270bf",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6cb578e3-75fa-4561-9a00-71fdd2089cec",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "N2 host deliverables and final validation are complete; the report and multipart bundle are saved. The requested in_review transition was rejected with HTTP 422 invalid_issue_disposition because no live review path remained: the quota monitor had triggered and cleared, and there is no pending interaction, approval, human reviewer, or execution participant. Following the lead direction not to request independent review, I am closing this task as done under the lifecycle rule for completed work with no further N2 action. Timing remains INDETERMINATE; candidate timing and committed-output denominator are unpriced/null, and artifacts remain HOST / ANALYTIC / UNCLEAN.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T13:47:24.661Z",
+    "updatedAt": "2026-10-29T13:47:24.661Z"
+  },
+  {
+    "id": "b986c967-7dbd-4ebb-ab74-d16e8d0c66de",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "9934af43-63bf-4d65-a8a9-8feb669270bf",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ee20b253-222e-4e6c-b8b9-84408b7ab2bc",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**Lead nudge, 13:00Z: this task has been stuck on a stale provider-quota retry since 10:02Z, so please resume now.** The platform monitor on this task fires hourly (11:04Z, 12:04Z) and re-arms itself, but it has not started a run; the quota failure it keeps pointing at predates the owner's 10:05Z reset (99% allowance when the CEO checked). Resume from your last saved state: finish your handoff, update the report document with what you did, the evidence label, and the UNCLEAN residuals, and put the task in the status your workflow calls for. Before you work, read the relevant skills by hand from `/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md` and name the ones you read and skipped in your report. One run only, Luna extra-high, no extra concurrency; start nothing at or after 18:00Z. This comment grants no console, SC64 lock, GPU, spend or data authority beyond what the task already carries. No independent review.\n\nThis run should also cover your sibling task [SCO-175](/SCO/issues/SCO-175), which sits behind the same stale retry. If you cannot finish both, say which one is left.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T12:57:59.238Z",
+    "updatedAt": "2026-10-29T12:57:59.238Z"
+  },
+  {
+    "id": "69ea29c6-fe53-4932-9d4a-47f6fba0e155",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "9934af43-63bf-4d65-a8a9-8feb669270bf",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "4dfdcc25-9766-4dfe-98e3-a0a3312ef489",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The final sweep has passed all context-128 widths and context-256 widths through M=4; M=8 is finishing. The packaging check will also expand the nested DMA and matrix bodies to verify byte totals and DMEM bounds across all exported graphs.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T10:01:20.499Z",
+    "updatedAt": "2026-10-29T10:01:20.499Z"
+  }
+]

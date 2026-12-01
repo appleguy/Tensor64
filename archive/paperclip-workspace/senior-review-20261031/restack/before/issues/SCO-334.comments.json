@@ -1,0 +1,581 @@
+[
+  {
+    "id": "ca213cb1-77e7-40a5-bec1-c2b7a1b678d0",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f85c0487-ca2d-46e8-8299-903db297a570",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Bounded salvage and review handoff are complete. The source inventory and 15-candidate ledger remain reviewable; native transcript role attribution is explicitly INCOMPLETE (1,421 Astra string candidates unattributed; 75 Codex assistant outputs not exported because mixed-workspace attribution is unsafe). Per owner direction, no speculative retries, paid calls, or archive exports; source inventory is not held open for unavailable role decoding. Senior architecture review and source packet are held in [SCO-335](/SCO/issues/SCO-335). Report: [SCO-334 report](/SCO/issues/SCO-334#document-report). HOST evidence SHA-256 report=fb971b0093e61a638686ba24416f384f7fd8982c7a55ec798aa21bcf6ab4bbfa; candidate ledger=87468661960f740f7fcf53375a8315f47cf3ea5763a850229df326d7e6540ec1; inventory=b1da08622be5df8e05569db408842be9fcd6d5a1755fb328a0bcd302466dc8eb; private pointer index=922ae8b1fc7919036f8a9117c160701a8a435d4c4d7551d269ebb6d5666d1c8a. No GPU, model, console, provider work, canonical source edits, or commit.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:33:02.316Z",
+    "updatedAt": "2026-10-31T18:33:02.316Z"
+  },
+  {
+    "id": "e53cdcba-3338-418f-be8e-6cf50cb7e199",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6958ebbc-6b63-4ce2-8a57-bf6baf008e8e",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Owner’s answered schema direction is now reflected in the report: source inventory and 15-candidate ledger remain complete/reviewable; native transcript role attribution is explicitly INCOMPLETE (1,421 Astra string candidates remain unattributed; 75 Codex assistant outputs remain unexported for mixed-workspace attribution). No speculative retries, paid calls, or archive exports. Resume this same issue only if a trusted vendor descriptor or documented AGY role schema becomes available; SCO-335 holds senior-review handoff. Report: [SCO-334 report](/SCO/issues/SCO-334#document-report). Local report SHA-256=fb971b0093e61a638686ba24416f384f7fd8982c7a55ec798aa21bcf6ab4bbfa; candidate ledger=87468661960f740f7fcf53375a8315f47cf3ea5763a850229df326d7e6540ec1; inventory=b1da08622be5df8e05569db408842be9fcd6d5a1755fb328a0bcd302466dc8eb; private pointer index=922ae8b1fc7919036f8a9117c160701a8a435d4c4d7551d269ebb6d5666d1c8a. No GPU, model, console, or provider work; no canonical source edits or commit.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:32:38.161Z",
+    "updatedAt": "2026-10-31T18:32:38.161Z"
+  },
+  {
+    "id": "721be070-3556-4c98-81d7-ea0358e388d1",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "c548a8bd-3d5a-409c-8b89-23e331998de2",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: local Astra source lacks assistant/completion mappings for step types 15/101/132; existing technical strings remain unattributed.\nCreated a human-only schema-source question (interaction c62809e0-cf35-4b19-8062-acc1ff6a4ba9); all bounded salvage/report work is already saved.\nHand-back to Tensor64 Data: resume this exact attribution phase only if an authoritative mapping source is supplied; otherwise retain the incomplete-coverage finding.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:30:57.792Z",
+    "updatedAt": "2026-10-31T18:30:57.792Z"
+  },
+  {
+    "id": "37c5c301-5ddd-42ac-bd3b-d5d87111d36d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "1989e201-ca8a-4a51-9d6c-8337da44d9c0",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the bounded role-attribution phase ended at an exact schema gap: no assistant/completion mapping for Astra step types 15/101/132. Recorded result: technical strings remain unattributed; no assistant text or new idea was inferred. Hand-back to Tensor64 Data: continue remaining salvage from newly discoverable authoritative source/schema only, otherwise preserve these limits and report incomplete coverage.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:28:16.664Z",
+    "updatedAt": "2026-10-31T18:28:16.664Z"
+  },
+  {
+    "id": "adce1097-8882-4eac-b12c-760f6a681c5c",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "bcbd2455-ea08-4898-b323-8764e26f414b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Hash correction: Paperclip stores one additional final newline in the report body. The local report.md now matches the saved document bytes exactly: SHA-256 report=3de1892ddea9c584b2315b2d0a19cc4987a9c637fac43a19da6cba5de0520038 (13,700 bytes). Inventory SHA-256=b1da08622be5df8e05569db408842be9fcd6d5a1755fb328a0bcd302466dc8eb; private pointer index SHA-256=922ae8b1fc7919036f8a9117c160701a8a435d4c4d7551d269ebb6d5666d1c8a.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:27:20.127Z",
+    "updatedAt": "2026-10-31T18:27:20.127Z"
+  },
+  {
+    "id": "fc6a4265-d920-4f5b-ad0c-36bdb8e82802",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "bcbd2455-ea08-4898-b323-8764e26f414b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed the bounded role-attribution phase. Local source defines Astra step type 14 as a user turn only; no assistant/completion mapping was found for types 15/101/132. The 1,421 technical protobuf string pointers remain unattributed, with zero assistant text exported; all eight source DB hashes still match. The 0600 private pointer index and updated inventory are saved alongside the report. Codex scan still has 75 explicit assistant messages, zero bounded Tensor64 matches, and mixed-workspace attribution remains unsafe. Existing 15-candidate ledger unchanged. Report: [SCO-334 report](/SCO/issues/SCO-334#document-report), revision 690b9a99-6173-4da7-9f4b-10b7eee0600e. SHA-256 report=01b7864ff9e3821684c22cec8eb2c6782ba9992a8f8d690b6bcd3d93b346cc1f; inventory=b1da08622be5df8e05569db408842be9fcd6d5a1755fb328a0bcd302466dc8eb; private index=922ae8b1fc7919036f8a9117c160701a8a435d4c4d7551d269ebb6d5666d1c8a. No GPU, model, console or provider calls; no idea promoted from unattributed strings.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:27:13.841Z",
+    "updatedAt": "2026-10-31T18:27:13.841Z"
+  },
+  {
+    "id": "8dca5afb-a897-4c36-8411-0f59a6477fa2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER NEW SOURCE-STATE for SCO-334 after saved first-phase report/15 ideas. Two new CPU-only native-session decoders now exist at `/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage/`: `proto_probe.py` and `proto_probe_index.json` (SHA-256 b6857f03cfe152288c1ba7500ff92dc0d161143625d4492d791c0ac75bdb10c1); they parse all 8 Astra SQLite trajectory step_payload protobuf wire structures read-only, preserving no raw text, and found 1,421 technical-keyword-bearing nested string elements (duplicates/nesting possible, NOT 1,421 unique assistant messages). `codex_tech_probe.py` and `codex_tech_index.json` (SHA256 5bf189be4bd4289d9aae75fbca4acd6be1dba0d0e52a77b3504640b57089ddee) identified 75 explicit Codex assistant message outputs across the four initial native JSONL candidates, 0 matched the bounded Tensor64 technical filter, and none had a Tensor64 session-header cwd. Do NOT call that full transcript coverage: technical terms may appear in tool outputs and other sessions. RESUME THIS EXACT ASSIGNED DATA TASK for ONE further bounded source-only role-attribution phase: inspect exact protobuf step type/field semantics by local source/schema with no provider call, reconstruct ONLY proven assistant completed text from relevant Astra records into private 0600 source-pointer index, hash them, rank distinct N64 ideas against the existing 15, and update report with actual coverage. If assistant role cannot be proven, classify string candidate unattributed and stop with exact blocking descriptor rather than inventing completion or sending raw text to Argon. Preserve all source DB bytes/hash, zero extra GPU/SC64/cloud/model, no transcript output in issue comments. Do not replay completed Astra/Sol requests. Preserve current project privacy and old report rev.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:25:42.881Z",
+    "updatedAt": "2026-10-31T18:25:42.881Z"
+  },
+  {
+    "id": "8ce6bb6d-7815-43a5-8ca6-132a8c32dc80",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "c9dc7628-d54d-47ea-94c3-0d52effa4e50",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "2d07b1f4-d690-4b06-9840-02cfa7a01654",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "2d07b1f4-d690-4b06-9840-02cfa7a01654"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "c9dc7628-d54d-47ea-94c3-0d52effa4e50",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:24:34.109Z",
+    "updatedAt": "2026-10-31T18:24:34.109Z"
+  },
+  {
+    "id": "c92ccfb1-208e-4812-869b-2c2256201fb9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "c9dc7628-d54d-47ea-94c3-0d52effa4e50",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-334 is already assigned to Tensor64 Data and marked `in_progress`; its comments give the exact transcript-recovery continuation. I did not repeat the audit or change the task.\n\nI couldn’t resolve the active recovery action through the available agent API. The recorded action is agent-owned, but the local recovery route’s retry path for `deliberate_wait_without_target` requires a board-owned action and a blocked source issue. I found no existing blocker to support changing the issue to `blocked`. The required resolution call and `resolutionNote` therefore remain unrecorded; the task still needs a board-supported disposition or a change to the recovery action’s state.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:24:33.934Z",
+    "updatedAt": "2026-10-31T18:24:33.934Z"
+  },
+  {
+    "id": "035a6fcc-81c6-46bc-beb5-86f0e3af81e2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "b9fcfafd-4f9f-45dd-8e74-e8ad2e47344b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: transcript recovery was left as an open-ended next action after 0/12 sessions decoded. I recorded the exact remaining path: find a deterministic local Astra decoder and a safe Tensor64-only Codex filter, then extract completed assistant text and cited sources and reconcile against the existing ledger; do not redo completed harvesting. Handed back to Tensor64 Data for that bounded continuation.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:22:20.898Z",
+    "updatedAt": "2026-10-31T18:22:20.898Z"
+  },
+  {
+    "id": "cecea8b3-71fc-4d74-adb7-3b7912e64d8e",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "3f7bf34d-4cf9-46ea-85f7-e1ff6036eb0f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Final file hash confirmation: [report](/SCO/issues/SCO-334#document-report) revision fc436727-6328-4272-bb01-052741f30fc2 read back with matching content (Paperclip adds a final blank line). The local `report.md` now preserves that exact byte ending. SHA-256 report=b0f88f35ab18fe64dc5660ff571728cc4e1d932c8c9a51beee043002af8c5b6e; candidate_ledger.json=87468661960f740f7fcf53375a8315f47cf3ea5763a850229df326d7e6540ec1; inventory.json=0381523be7c75116e7275671c729a3e44ef5c480991ac143786970a54a09c5f3.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:21:36.177Z",
+    "updatedAt": "2026-10-31T18:21:36.177Z"
+  },
+  {
+    "id": "bb3bacde-4cc9-4d05-a6af-e4c9ff895f37",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "3f7bf34d-4cf9-46ea-85f7-e1ff6036eb0f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Coverage correction: the bounded Tensor64 research workspace check also found no in-window transcript database/JSONL files at `/Volumes/NVM/AI_Coding_Projects/research/t64_research_r2`. Updated [report](/SCO/issues/SCO-334#document-report) to revision fc436727-6328-4272-bb01-052741f30fc2. SHA-256 report=93743c24e70450e1ad43d0aaf54bef86d1485e5b476aedeec266a2c302c6a630; inventory.json=024065ff2d248baa5a06aa74d1baa29ee1abb83cfd1a6806dbf9466e6e60ce35. Native-transcript decoding remains the substantive coverage gap.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:21:21.355Z",
+    "updatedAt": "2026-10-31T18:21:21.355Z"
+  },
+  {
+    "id": "038123c7-ee68-463d-93ec-1fb8949ad683",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "3f7bf34d-4cf9-46ea-85f7-e1ff6036eb0f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Saved [report](/SCO/issues/SCO-334#document-report) (revision f8b9e753-eb48-4f24-98b7-346a5485f34e). Local output: /Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/overnight-salvage. Recovered 12 requested issue snapshots and 15 deduplicated candidates; the 50 in-window issue runs comprise 28 succeeded, 14 interrupted, 8 failed. Native session coverage remains incomplete: 4 Codex and 8 Astra databases indexed by metadata/hash, 0 transcripts decoded. No GPU/model/console work or canonical source edits; no commit. Remaining work: obtain a deterministic local Astra decoder and safe Tensor64-only Codex filter, then extract completed assistant text and reconcile it against the ledger. SHA-256 report=8111e05aabb5970bfb7cecc24df3970ea25eeadf50b9a0017f20cd55bd2cc322; candidate_ledger.json=87468661960f740f7fcf53375a8315f47cf3ea5763a850229df326d7e6540ec1; inventory.json=d043749c5efaf9278b314e432243054903ae312fa8ed006df870bf15ad9a81f6.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:20:37.391Z",
+    "updatedAt": "2026-10-31T18:20:37.391Z"
+  }
+]

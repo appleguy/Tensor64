@@ -1,0 +1,3 @@
+{
+  "comment": "Cause: A prior successful run left SCO-163 without a durable follow-up path.\\nAction: Scheduled a read-only monitor for 17:45Z (timeout 17:59Z); the system auto-canceled the stale recovery action after the live path was stored.\\nHand-back: SCO-163 remains assigned to Tensor64 Training for the scheduled status check."
+}

@@ -1,0 +1,619 @@
+{
+  "schema": "astra-protobuf-readonly-structure-v1",
+  "role_decoded": false,
+  "no_raw_text_exported": true,
+  "conversations": [
+    {
+      "conversation": "643ca27a-a79a-4c65-a08c-8384eddd3a71",
+      "source_sha256": "2c0bfd52d16d8c624115d6d8de904d9632e64bdf38518e32ce532f3db7c8a8c7",
+      "steps": 52,
+      "parse_counts": {
+        "parsed": 52,
+        "long_type_14": 5,
+        "long_type_15": 27,
+        "long_type_132": 180
+      },
+      "keyword_hits_by_step_type": {
+        "14": 5,
+        "15": 27,
+        "132": 269
+      },
+      "top_field_paths": [
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 1,
+          "count": 50
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 2,
+          "count": 46
+        },
+        {
+          "type": 132,
+          "depth": 1,
+          "field": 1,
+          "count": 32
+        },
+        {
+          "type": 132,
+          "depth": 6,
+          "field": 3,
+          "count": 29
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 3,
+          "count": 28
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 7,
+          "count": 26
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 8,
+          "count": 26
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 12,
+          "count": 26
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 20,
+          "count": 26
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 1,
+          "count": 26
+        }
+      ]
+    },
+    {
+      "conversation": "875de3e7-98b4-4363-ad6a-935b87925323",
+      "source_sha256": "afe4983245f5bed682aa6c061a9d5e4caf808a56af686c7efa40addc88ee165a",
+      "steps": 2,
+      "parse_counts": {
+        "parsed": 2,
+        "long_type_14": 3
+      },
+      "keyword_hits_by_step_type": {},
+      "top_field_paths": [
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 1,
+          "count": 3
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 1,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 2,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 3,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 4,
+          "field": 5,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 12,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 20,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 4,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 35,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 2,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "conversation": "f5d3a7a5-e3f2-4e9d-8bc8-c47f0cd26a92",
+      "source_sha256": "62a96904443f269a39ebe8cb80be7beb540a9c40172084072e0bffbc2d9dcef4",
+      "steps": 89,
+      "parse_counts": {
+        "parsed": 89,
+        "long_type_14": 5,
+        "long_type_15": 50,
+        "long_type_132": 259,
+        "long_type_101": 6
+      },
+      "keyword_hits_by_step_type": {
+        "14": 5,
+        "15": 42,
+        "132": 337,
+        "101": 4
+      },
+      "top_field_paths": [
+        {
+          "type": 132,
+          "depth": 6,
+          "field": 3,
+          "count": 89
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 1,
+          "count": 85
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 3,
+          "count": 64
+        },
+        {
+          "type": 132,
+          "depth": 1,
+          "field": 1,
+          "count": 54
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 2,
+          "count": 47
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 7,
+          "count": 44
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 8,
+          "count": 44
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 12,
+          "count": 44
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 20,
+          "count": 44
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 1,
+          "count": 44
+        }
+      ]
+    },
+    {
+      "conversation": "adab3562-f35f-46ce-8820-ad3bab8eaa5d",
+      "source_sha256": "64d50d184e7ac9ca138c658371a997150d1b2762fb53919f73b6577890f05aa6",
+      "steps": 123,
+      "parse_counts": {
+        "parsed": 123,
+        "long_type_14": 5,
+        "long_type_15": 70,
+        "long_type_132": 403,
+        "long_type_101": 15
+      },
+      "keyword_hits_by_step_type": {
+        "14": 5,
+        "15": 41,
+        "132": 401,
+        "101": 22
+      },
+      "top_field_paths": [
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 1,
+          "count": 116
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 2,
+          "count": 87
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 3,
+          "count": 82
+        },
+        {
+          "type": 132,
+          "depth": 1,
+          "field": 1,
+          "count": 79
+        },
+        {
+          "type": 132,
+          "depth": 6,
+          "field": 3,
+          "count": 70
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 7,
+          "count": 60
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 8,
+          "count": 60
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 12,
+          "count": 60
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 20,
+          "count": 60
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 1,
+          "count": 60
+        }
+      ]
+    },
+    {
+      "conversation": "4a623885-2787-416d-b9ae-02fd202580e6",
+      "source_sha256": "395716a078deba7b6487e80574329bc53c35343c3cc2bb870e38ae77d565f4e7",
+      "steps": 59,
+      "parse_counts": {
+        "parsed": 59,
+        "long_type_14": 5,
+        "long_type_15": 42,
+        "long_type_132": 158,
+        "long_type_101": 4
+      },
+      "keyword_hits_by_step_type": {
+        "14": 5,
+        "15": 15,
+        "132": 151,
+        "101": 3
+      },
+      "top_field_paths": [
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 1,
+          "count": 55
+        },
+        {
+          "type": 132,
+          "depth": 1,
+          "field": 1,
+          "count": 46
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 3,
+          "count": 33
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 7,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 8,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 12,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 20,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 1,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 4,
+          "count": 29
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 35,
+          "count": 29
+        }
+      ]
+    },
+    {
+      "conversation": "c032219f-794e-4028-9e9c-27752af88509",
+      "source_sha256": "b3a0c13ee56512e2bbbd4e544f2c783c4d046a1be28af139866a69716f827e55",
+      "steps": 2,
+      "parse_counts": {
+        "parsed": 2,
+        "long_type_14": 1
+      },
+      "keyword_hits_by_step_type": {},
+      "top_field_paths": [
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 1,
+          "count": 3
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 1,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 3,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 4,
+          "field": 5,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 12,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 20,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 4,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 35,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 2,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 3,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "conversation": "ad830b16-4738-4bd6-9782-7c144b524312",
+      "source_sha256": "65397de0edb41afe3dd9cd1ca9ee6841629f73ea52a032f04fa214015495c611",
+      "steps": 16,
+      "parse_counts": {
+        "parsed": 16,
+        "long_type_14": 5,
+        "long_type_15": 9,
+        "long_type_132": 52
+      },
+      "keyword_hits_by_step_type": {
+        "14": 5,
+        "15": 9,
+        "132": 75
+      },
+      "top_field_paths": [
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 1,
+          "count": 14
+        },
+        {
+          "type": 132,
+          "depth": 2,
+          "field": 2,
+          "count": 13
+        },
+        {
+          "type": 132,
+          "depth": 1,
+          "field": 1,
+          "count": 12
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 7,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 8,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 12,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 20,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 1,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 2,
+          "field": 4,
+          "count": 8
+        },
+        {
+          "type": 15,
+          "depth": 1,
+          "field": 35,
+          "count": 8
+        }
+      ]
+    },
+    {
+      "conversation": "0baaae8e-eedd-4333-a462-fa6ca5368050",
+      "source_sha256": "ccffb68bcc06117227d683fbe4874b265d68d24615be60cb00e560cd9e102ea2",
+      "steps": 2,
+      "parse_counts": {
+        "parsed": 2,
+        "long_type_14": 1
+      },
+      "keyword_hits_by_step_type": {},
+      "top_field_paths": [
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 1,
+          "count": 3
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 1,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 5,
+          "field": 3,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 4,
+          "field": 5,
+          "count": 2
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 12,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 20,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 2,
+          "field": 4,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 35,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 2,
+          "count": 1
+        },
+        {
+          "type": 14,
+          "depth": 1,
+          "field": 3,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/audit_integer_sigmoid_checkpoint_retry_v2.py", line 115, in <module>
+    main()
+  File "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/audit_integer_sigmoid_checkpoint_retry_v2.py", line 57, in main
+    out.mkdir(exist_ok=False)
+  File "/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+FileExistsError: [Errno 17] File exists: '/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/integer_sigmoid_checkpoint_retry_v2'

@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "comment": "HOST / UNCLEAN: J4 seed-1996 CE Stage A scoring finished successfully on GPU1. Re-read receipt SHA `13395acdf5752e36db8127a348ae64d6a85dbad3cb48c4f3fc81af45cec8fcfb` confirms the pinned CE checkpoint and panel, 499 documents / 2,588,362 bytes, and **1.9705463 bits per byte** (individual document-bootstrap 95% interval 1.9443341\u20131.9983882). This is one arm, not a paired KD comparison or the two-seed decision gate. Its greedy and temperature generation worker is now active under the same supervisor and lease; 1 of 8 jobs is complete. Next check 03:43Z; supervisor deadline 07:23:50Z. UNCLEAN residuals: 178/4 legacy hits unresolved, 297/2 lexical exclusions without independent disposition; semantic, near-duplicate, source-family and all-turn audits incomplete.",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "commentRequired": true,
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "WRX80 SCO-339 J4 primary scoring",
+      "externalRef": "SCO-339-J4-EVAL-GPU1-20261102-V1",
+      "notes": "Monitor original eight-job supervisor, output receipts and canonical lease; never duplicate.",
+      "timeoutAt": "2026-11-02T07:30:00.000Z",
+      "maxAttempts": 100,
+      "nextCheckAt": "2026-11-02T03:43:00.000Z",
+      "scheduledBy": "assignee",
+      "recoveryPolicy": null
+    }
+  }
+}

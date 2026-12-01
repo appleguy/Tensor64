@@ -1,0 +1,621 @@
+{
+  "id": "c7f792e4-156b-4df7-b39a-396866de0adc",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+  "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+  "parentId": null,
+  "visibility": "private",
+  "privacyRootIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+  "privacyParentIssueId": null,
+  "title": "Freeze packed numerical ABI v2 from the SCO-173 parity failures",
+  "titleNeedsGeneration": false,
+  "description": "## Outcome\nOne exact deployment arithmetic contract (ABI v2) for the 16K champion. The packed CPU reference must match the RSP oracle bit for bit and match QAT within a stated tolerance, so a trained 16K student can generate text on the console.\n\n## Evidence\nSCO-173 (N1) finished with a negative verdict: strict parity FAILS and the complete deployment ABI is MISSING. Its reproducer shows the direct versus bridged Q15 scale differing (3276 vs 3277 from identical code bytes) and no portable router tie rule. The full Arch A Q0.15 path flips 3/1,110 routes, with max dynamic-route logit difference 0.4947 against 0.0102 for fixed routes. SCO-210 froze contract v1. No slice owned the fix.\n\n## Next action\nChoose one Q15 scale rounding rule and one deterministic router tie-break, with margin handling stated. Implement them in the exporter and packed reference without overwriting other agents' dirty changes to `export_tile_bits_v1.py`; coordinate or copy into an owned path. Rerun the SCO-173 reproducer and full-graph audit on the SCO-165 CE checkpoint.\n\n## Measurable acceptance\n- Every SCO-173 reproducer case passes.\n- Fixed-route packed versus QAT max logit difference <= 0.0102.\n- Dynamic-route flips occur only where the reference margin is below a pre-declared epsilon.\n- Greedy 64 tokens x 20 public prompts are identical between the packed reference and the RSP-oracle model.\n- No operation lacks a stated ABI.\n\n## Boundaries\nCPU only; no console or GPU. Owner: Tensor64 Runtime. Feeds SCO-292 phase 2 and SCO-303. Source: SCO-335 restack.",
+  "status": "blocked",
+  "statusVersion": 9,
+  "lastStatusDecisionId": null,
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "high",
+  "reviewPolicy": null,
+  "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": null,
+  "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 340,
+  "identifier": "SCO-340",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": null,
+  "originIdentityContextId": null,
+  "continuationIdentityContextId": "1adcb027-4d4b-4a33-90b5-6699e59e673e",
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": null,
+  "executionPolicy": null,
+  "executionState": null,
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": "f27a7a00-4bed-4c0b-af00-07debbde428d",
+  "workspaceBindingRevision": 1,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": "reuse_existing",
+  "executionWorkspaceSettings": {
+    "mode": "shared_workspace"
+  },
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": "2026-11-01T03:25:01.586Z",
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": "2026-11-01T03:24:29.539Z",
+  "completedAt": null,
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-11-01T02:57:55.024Z",
+  "updatedAt": "2026-11-01T03:25:01.601Z",
+  "externalConversationState": null,
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "ancestors": [],
+  "blockerAttention": {
+    "state": "needs_attention",
+    "reason": "attention_required",
+    "unresolvedBlockerCount": 0,
+    "coveredBlockerCount": 0,
+    "stalledBlockerCount": 0,
+    "attentionBlockerCount": 0,
+    "pendingFinalizeBlockerIssueIds": [],
+    "sampleBlockerIdentifier": null,
+    "sampleStalledBlockerIdentifier": null,
+    "blockingTreeLive": false,
+    "directBlockerIssueId": null,
+    "terminalBlockerIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+    "terminalBlocker": null
+  },
+  "reviewAttention": {
+    "state": "none",
+    "paths": [],
+    "reason": null
+  },
+  "successfulRunHandoff": null,
+  "executionBlocker": null,
+  "interruption": {
+    "intentId": null,
+    "responsibility": "system",
+    "state": "resolved",
+    "nextRetryAt": null,
+    "canRetry": false,
+    "userAction": null,
+    "sourceRunIds": [
+      "29fd9850-5bed-4b4e-8d59-d34411914461"
+    ],
+    "observedRunId": "29fd9850-5bed-4b4e-8d59-d34411914461"
+  },
+  "scheduledRetry": null,
+  "activeRecoveryAction": {
+    "id": "a68c432a-e305-4bf8-a46e-24c9488c8ec6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "sourceIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+    "recoveryIssueId": null,
+    "kind": "deliberate_wait_without_target",
+    "status": "active",
+    "ownerType": "board",
+    "ownerAgentId": null,
+    "ownerUserId": null,
+    "previousOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "returnOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "cause": "deliberate_wait_without_target",
+    "fingerprint": "legacy_disposition:v1:0e9d5aa7b3aaf022ba181b45ea3d7b9daa1c689639c519368cd3a29a3a08a623",
+    "evidence": {
+      "latestRunId": "29fd9850-5bed-4b4e-8d59-d34411914461",
+      "routingPolicy": "board_escalation_no_takeover_v1",
+      "sourceIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+      "terminalReason": "unchanged_source_state_exhausted",
+      "latestRunStatus": "succeeded",
+      "sourceIdentifier": "SCO-340",
+      "sourceMaxAttempts": 2,
+      "latestRunErrorCode": null,
+      "sourceAttemptCount": 2,
+      "sourceStateFingerprint": "legacy_disposition:v1:0e9d5aa7b3aaf022ba181b45ea3d7b9daa1c689639c519368cd3a29a3a08a623"
+    },
+    "nextAction": "Inspect the evidence and choose whether to repair, retry the original owner, explicitly reassign, or resolve the source issue.",
+    "wakePolicy": {
+      "type": "board_escalation",
+      "reason": "unchanged_source_state_exhausted",
+      "preservesSourceAssignee": true
+    },
+    "monitorPolicy": null,
+    "attemptCount": 2,
+    "maxAttempts": null,
+    "timeoutAt": null,
+    "lastAttemptAt": "2026-11-01T03:23:22.804Z",
+    "outcome": null,
+    "resolutionNote": "unchanged_source_state_exhausted",
+    "resolvedAt": null,
+    "createdAt": "2026-11-01T03:23:22.793Z",
+    "updatedAt": "2026-11-01T03:25:01.583Z"
+  },
+  "blockedBy": [],
+  "blocks": [],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "7fb063fd-00e1-4a1b-8ec0-b88042d261b0",
+          "identifier": "SCO-173",
+          "title": "N1 — Validate the complete student's packed numerical ABI and isolate the first divergence",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 4,
+        "sources": [
+          {
+            "kind": "title",
+            "sourceRecordId": null,
+            "label": "title",
+            "matchedText": "SCO-173"
+          },
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-173"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "ab4979a8-2750-4678-b5fc-181db5363f4d",
+            "label": "owner-continuation-prompt-20261031-b",
+            "matchedText": "SCO-173"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "3cd60747-dca9-4645-8600-bf2c29324ff2",
+            "label": "comment",
+            "matchedText": "SCO-173"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "7ee63242-502c-4e0f-a355-95f2412fd581",
+          "identifier": "SCO-165",
+          "title": "Launch pinned KD student from first qualified partial targets; capture runtime/checkpoint evidence",
+          "status": "done",
+          "priority": "critical",
+          "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-165"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "d0116780-e59c-49c7-8189-ff8967983f4f",
+          "identifier": "SCO-210",
+          "title": "Freeze the whole-graph numerical contract v1 for the Arch A student (spec and decisions from the SCO-173 audit): host only",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-210"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "67e10111-65e8-461d-b59f-724531d638e4",
+          "identifier": "SCO-292",
+          "title": "Assemble the N64 convention demo",
+          "status": "blocked",
+          "priority": "critical",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-292"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+          "identifier": "SCO-303",
+          "title": "Resolve N64 memory-fit choices",
+          "status": "blocked",
+          "priority": "high",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-303"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": null,
+          "assigneeUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z"
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-335"
+          }
+        ]
+      }
+    ],
+    "inbound": [
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": null,
+          "assigneeUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z"
+        },
+        "mentionCount": 7,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "22cf1632-4508-41eb-a371-16f0f50fb0cc",
+            "label": "owner-continuation-prompt-20261031-d",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "04c42eae-56e8-454d-b7c3-72c338d55f91",
+            "label": "restack-driver-handoff-sonnet-xhigh-v1",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "ae6aa94d-c03f-4563-97ee-d14d64d0b360",
+            "label": "senior-adjudication-v1",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "ed8dca9d-c16f-4743-8fe9-ddb0b3b28560",
+            "label": "senior-restack-execution-receipt-v1",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "73fc06b4-e47e-42e7-87ca-96a4e455a97a",
+            "label": "senior-restack-plan-v1",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "952141c4-254d-4234-a566-3a9b2c45c472",
+            "label": "senior-retrospective-v1",
+            "matchedText": "SCO-340"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "7dc68b43-415a-451b-8e43-6b75379addcc",
+            "label": "comment",
+            "matchedText": "SCO-340"
+          }
+        ]
+      }
+    ]
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-173",
+    "SCO-165",
+    "SCO-210",
+    "SCO-292",
+    "SCO-303",
+    "SCO-335"
+  ],
+  "planDocument": null,
+  "documentSummaries": [
+    {
+      "id": "ab4979a8-2750-4678-b5fc-181db5363f4d",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+      "key": "owner-continuation-prompt-20261031-b",
+      "title": "Owner continuation prompt B (2026-10-31, current issue source)",
+      "format": "markdown",
+      "latestRevisionId": "0f423872-48ad-4338-a15f-d292a45995ca",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": null,
+      "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "updatedByAgentId": null,
+      "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-11-01T03:49:52.663Z",
+      "updatedAt": "2026-11-01T03:49:52.663Z"
+    }
+  ],
+  "legacyPlanDocument": null,
+  "project": {
+    "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "urlKey": "tensor64",
+    "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+    "goalIds": [
+      "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "74459cd3-9c64-4396-9053-4c170adcac77"
+    ],
+    "goals": [
+      {
+        "id": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+        "title": "N64 research knowledge"
+      },
+      {
+        "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "title": "N64 convention demo"
+      },
+      {
+        "id": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+        "title": "Convention education and teacher data"
+      },
+      {
+        "id": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+        "title": "N64 execution and simulation"
+      },
+      {
+        "id": "74459cd3-9c64-4396-9053-4c170adcac77",
+        "title": "Matched student quality and memory fit"
+      }
+    ],
+    "name": "Tensor64",
+    "description": "Long-lived investment in Nintendo 64-native language capability: co-design trained models, useful education, kernels, cartridge/PI/RDRAM/RSP scheduling, and reusable scientific evidence. The current delivery focus is an impressive public-safe convention character generating coherent, accurate, entertaining text on the actual N64; a bounded knowledge domain is acceptable. This is not presently a practical assistant, personal-memory product or variable-thinking system.\n\nMissions define successful outcomes: the physical convention demo; reliable source-grounded education/teacher data; matched student quality and memory fit; hardware execution/simulation; durable research knowledge. Slices are bounded native issues with concrete artifact dependencies and measurable acceptance, not a task per prompt or a second queue. Current education production is SCO-309; its accepted common dataset/cache enables SCO-302, while CPU design can proceed independently.\n\nPreserve broad architecture/hardware research, meaningful source/PHYS/HOST/SIM distinctions, plentiful safe console time, original evidence, native GPU leases and SC64 mutual exclusion/restoration. No paid inference, blanket review gate, budget hard stop or duplicate process is introduced. Canonical current structure: Tensor64/SPEC.md and experiments/convention_curriculum_v1/PROJECT_MISSION_SLICES.md.\n\n[PAPERCLIP-LOCAL-LINK-POLICY-20261031] For every user-visible task, issue or document link shared outside Paperclip, use HTTPS with the mDNS origin https://Scotts-Mac-Pro.local and standard port 443 (for example https://Scotts-Mac-Pro.local/SCO/issues/SCO-335). Never use an HTTP numeric address or :3100 in ChatGPT links. Relative internal links and local API URLs stay unchanged. This private-CA HTTPS endpoint requires device-specific CA trust; verify it on each reader before claiming it opens.",
+    "visibility": "private",
+    "personalOwnerUserId": null,
+    "status": "in_progress",
+    "leadAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "targetDate": null,
+    "color": null,
+    "icon": "cpu",
+    "env": null,
+    "pauseReason": null,
+    "pausedAt": null,
+    "executionWorkspacePolicy": {
+      "enabled": true,
+      "sharedWorkspaceConcurrency": "serialize",
+      "defaultMode": "shared_workspace",
+      "allowIssueOverride": false,
+      "workspaceStrategy": {
+        "type": "project_primary"
+      }
+    },
+    "codebase": {
+      "workspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "repoName": null,
+      "localFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "managedFolder": "/Volumes/NVM/Paperclip/instances/main/projects/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/3fc929dc-4663-41c9-b3b4-a5022901d135/_default",
+      "effectiveLocalFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "origin": "local_folder"
+    },
+    "workspaces": [
+      {
+        "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "Tensor64 Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": true,
+        "createdAt": "2026-10-29T00:42:38.802Z",
+        "updatedAt": "2026-10-29T00:42:38.802Z"
+      },
+      {
+        "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-training Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.850Z",
+        "updatedAt": "2026-10-29T00:42:38.850Z"
+      },
+      {
+        "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-runtime Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.865Z",
+        "updatedAt": "2026-10-29T00:42:38.865Z"
+      },
+      {
+        "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "evidence-review Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.877Z",
+        "updatedAt": "2026-10-29T00:42:38.877Z"
+      }
+    ],
+    "primaryWorkspace": {
+      "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "Tensor64 Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "runtimeConfig": null,
+      "isPrimary": true,
+      "createdAt": "2026-10-29T00:42:38.802Z",
+      "updatedAt": "2026-10-29T00:42:38.802Z"
+    },
+    "managedByPlugin": null,
+    "archivedAt": null,
+    "createdAt": "2026-10-29T00:42:38.802Z",
+    "updatedAt": "2026-10-31T19:38:37.272Z"
+  },
+  "goal": {
+    "id": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "title": "N64 execution and simulation",
+    "description": "Strategic H/C capability outcome: characterize physically meaningful CPU, RSP, PI, RDRAM, SP DMA, cartridge/SD, cache, contention and overlap timing for shapes relevant to competing model architectures; build a calibrated Tick co-design simulator and resource/byte-lifetime accounting that can predict candidate execution cases not used for fitting. Acceptance: raw PHYS receipts with ROM/board/config/source identity, held-out simulation residuals and bounded uncertainty, shared memory constraints and decision-changing predictions across at least two distinct candidate schedules. Physical run exploration has standing authorization and ample console time; no per-run owner, blanket preregistration or independent-review gate. Preserve SC64 lock, integrity/restore, physical-vs-host-vs-sim labels and host ownership. Repo SPEC and mission/slice artifacts are canonical; avoid duplicative execution plans in Paperclip.",
+    "level": "agent",
+    "status": "active",
+    "parentId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+    "ownerAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "createdAt": "2026-10-29T21:57:12.743Z",
+    "updatedAt": "2026-10-30T07:33:50.025Z"
+  },
+  "mentionedProjects": [],
+  "currentExecutionWorkspace": {
+    "id": "f27a7a00-4bed-4c0b-af00-07debbde428d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+    "sourceIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+    "mode": "shared_workspace",
+    "strategyType": "project_primary",
+    "name": "SCO-340",
+    "status": "active",
+    "deliveryState": "unknown",
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "repoUrl": null,
+    "baseRef": null,
+    "branchName": null,
+    "providerType": "local_fs",
+    "providerRef": null,
+    "derivedFromExecutionWorkspaceId": null,
+    "lastUsedAt": "2026-11-01T03:24:29.950Z",
+    "openedAt": "2026-11-01T03:00:40.588Z",
+    "closedAt": null,
+    "cleanupEligibleAt": null,
+    "cleanupReason": null,
+    "config": {
+      "environmentId": "377bfc74-efda-4547-a003-eee9e5360982",
+      "provisionCommand": null,
+      "runtimeProvisionCommand": null,
+      "teardownCommand": null,
+      "cleanupCommand": null,
+      "workspaceRuntime": null,
+      "desiredState": null,
+      "serviceStates": null
+    },
+    "metadata": null,
+    "runtimeServices": [],
+    "createdAt": "2026-11-01T03:00:40.588Z",
+    "updatedAt": "2026-11-01T03:24:30.024Z"
+  },
+  "workProducts": [],
+  "externalChannelBinding": null,
+  "createdFrom": null
+}

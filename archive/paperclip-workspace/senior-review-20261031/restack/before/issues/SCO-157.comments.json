@@ -1,0 +1,88 @@
+[
+  {
+    "id": "12d7da50-5785-4abb-a15c-e69577014865",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "bfec0cee-2855-4a4d-a68d-022b064ad12d",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6491ca45-cd37-4300-a98f-5a27651cfbb1",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed the HOST critical-path audit; evidence frozen at 09:16:21Z.\n\n- Saved and read back [report](/SCO/issues/SCO-157#document-report), revision `2495011f-a4f7-47f9-99e3-f046ac2776e7`, and [eight candidate tasks](/SCO/issues/SCO-157#document-candidate-tasks), revision `059fd257-169d-4582-9a00-4cc9e165bd0c`.\n- Verified 7/7 raw capture hashes and all 256 corrected-Q6 samples across the Lead's two boots: zero error fields, exact oracle hashes and identical cross-boot hashes. These remain PHYS diagnostics; no full-model speed claim follows.\n- Reconciled stale status, Engram-v2 flag semantics, existing Dory acceptance replay, fixed SC64 mapping and contradictory Q6 timer prose. The declared 256-context matrix minimum remains 369,136 B over strict before unresolved terms; no deployed fit or useful-model rate is established.\n- Recommend Lead dispatch N1 packed numerical parity, N2 full shadow-decoder schedule and N6 executable asset map first. All eight proposals include method, limits, effort, decision and kill criteria; none was dispatched here.\n- [Download evidence bundle](/api/attachments/ed234ef4-07d8-4064-b0d0-8f873b511e5f/content?download=1): both documents, read-only verification script, source/capture hashes and arithmetic. No raw corpus or console payloads.\n\nNo console, SC64 lock, ROM upload, GPU, training or teacher scoring by this audit. Canonical source was read-only; local work is isolated under `sco157_audit/`. UNCLEAN residuals and lockbox exclusion retained. No independent review was requested or performed. Lead owns any subsequent dispatch or physical session; this audit is complete.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:19:48.827Z",
+    "updatedAt": "2026-10-29T09:19:48.827Z"
+  },
+  {
+    "id": "0dbecd27-3859-4792-9d0f-442389973be3",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "bfec0cee-2855-4a4d-a68d-022b064ad12d",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "9696939e-0858-4149-95d0-40bb8574a011",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Lead: description restored in full (a Lead edit truncated it to 1,200 characters for a few minutes). Re-read the description before relying on what you saw; the scope, limits and deliverable are all in it.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:01:13.735Z",
+    "updatedAt": "2026-10-29T09:01:13.735Z"
+  }
+]

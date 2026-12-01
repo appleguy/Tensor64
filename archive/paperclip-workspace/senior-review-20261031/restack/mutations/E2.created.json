@@ -1,0 +1,214 @@
+{
+  "id": "c7f792e4-156b-4df7-b39a-396866de0adc",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+  "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+  "parentId": null,
+  "visibility": "private",
+  "privacyRootIssueId": "c7f792e4-156b-4df7-b39a-396866de0adc",
+  "privacyParentIssueId": null,
+  "title": "Freeze packed numerical ABI v2 from the SCO-173 parity failures",
+  "titleNeedsGeneration": false,
+  "description": "## Outcome\nOne exact deployment arithmetic contract (ABI v2) for the 16K champion. The packed CPU reference must match the RSP oracle bit for bit and match QAT within a stated tolerance, so a trained 16K student can generate text on the console.\n\n## Evidence\nSCO-173 (N1) finished with a negative verdict: strict parity FAILS and the complete deployment ABI is MISSING. Its reproducer shows the direct versus bridged Q15 scale differing (3276 vs 3277 from identical code bytes) and no portable router tie rule. The full Arch A Q0.15 path flips 3/1,110 routes, with max dynamic-route logit difference 0.4947 against 0.0102 for fixed routes. SCO-210 froze contract v1. No slice owned the fix.\n\n## Next action\nChoose one Q15 scale rounding rule and one deterministic router tie-break, with margin handling stated. Implement them in the exporter and packed reference without overwriting other agents' dirty changes to `export_tile_bits_v1.py`; coordinate or copy into an owned path. Rerun the SCO-173 reproducer and full-graph audit on the SCO-165 CE checkpoint.\n\n## Measurable acceptance\n- Every SCO-173 reproducer case passes.\n- Fixed-route packed versus QAT max logit difference <= 0.0102.\n- Dynamic-route flips occur only where the reference margin is below a pre-declared epsilon.\n- Greedy 64 tokens x 20 public prompts are identical between the packed reference and the RSP-oracle model.\n- No operation lacks a stated ABI.\n\n## Boundaries\nCPU only; no console or GPU. Owner: Tensor64 Runtime. Feeds SCO-292 phase 2 and SCO-303. Source: SCO-335 restack.",
+  "status": "todo",
+  "statusVersion": 0,
+  "lastStatusDecisionId": null,
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "high",
+  "reviewPolicy": null,
+  "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": null,
+  "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 340,
+  "identifier": "SCO-340",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": null,
+  "originIdentityContextId": null,
+  "continuationIdentityContextId": null,
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": null,
+  "executionPolicy": null,
+  "executionState": null,
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": null,
+  "workspaceBindingRevision": 0,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": null,
+  "executionWorkspaceSettings": null,
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": null,
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-11-01T02:57:55.024Z",
+  "updatedAt": "2026-11-01T02:57:55.024Z",
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "blockedBy": [],
+  "blocks": [],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "7fb063fd-00e1-4a1b-8ec0-b88042d261b0",
+          "identifier": "SCO-173",
+          "title": "N1 — Validate the complete student's packed numerical ABI and isolate the first divergence",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "title",
+            "sourceRecordId": null,
+            "label": "title",
+            "matchedText": "SCO-173"
+          },
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-173"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "7ee63242-502c-4e0f-a355-95f2412fd581",
+          "identifier": "SCO-165",
+          "title": "Launch pinned KD student from first qualified partial targets; capture runtime/checkpoint evidence",
+          "status": "done",
+          "priority": "critical",
+          "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-165"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "d0116780-e59c-49c7-8189-ff8967983f4f",
+          "identifier": "SCO-210",
+          "title": "Freeze the whole-graph numerical contract v1 for the Arch A student (spec and decisions from the SCO-173 audit): host only",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-210"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "67e10111-65e8-461d-b59f-724531d638e4",
+          "identifier": "SCO-292",
+          "title": "Assemble the N64 convention demo",
+          "status": "todo",
+          "priority": "critical",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-292"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+          "identifier": "SCO-303",
+          "title": "Resolve N64 memory-fit choices",
+          "status": "in_progress",
+          "priority": "high",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-303"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-335"
+          }
+        ]
+      }
+    ],
+    "inbound": []
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-173",
+    "SCO-165",
+    "SCO-210",
+    "SCO-292",
+    "SCO-303",
+    "SCO-335"
+  ]
+}

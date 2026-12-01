@@ -1,0 +1,182 @@
+{
+  "live": {
+    "capturedAtUtc": "2026-10-29T08:53:34.4493443Z",
+    "gpus": [
+      "index, uuid, name, utilization.gpu [%], memory.used [MiB], memory.total [MiB], power.limit [W], clocks.max.graphics [MHz], temperature.gpu",
+      "0, GPU-2032d9d2-0a99-8395-db50-f6351549c1e2, NVIDIA GeForce RTX 4090, 0 %, 23 MiB, 24564 MiB, 350.00 W, 3105 MHz, 26",
+      "1, GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, NVIDIA GeForce RTX 4090, 0 %, 193 MiB, 24564 MiB, 350.00 W, 3105 MHz, 27"
+    ],
+    "computeProcesses": [
+      "gpu_uuid, pid, process_name, used_gpu_memory [MiB]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 3104, C:\\Windows\\System32\\dwm.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 6520, C:\\Windows\\System32\\ShellHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14188, C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.24.12741.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 5880, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\CrossDeviceResume.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 16016, C:\\Windows\\SystemApps\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\StartMenuExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 15984, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\SearchHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14048, C:\\Windows\\explorer.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 17576, C:\\Windows\\SystemApps\\ShellExperienceHost_cw5n1h2txyewy\\ShellExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21076, C:\\Program Files\\WindowsApps\\Microsoft.YourPhone_1.26082.121.0_x64__8wekyb3d8bbwe\\PhoneExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21924, C:\\Program Files\\WindowsApps\\Microsoft.CommandPalette_0.5.2412.0_x64__8wekyb3d8bbwe\\Microsoft.CmdPal.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 25436, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\TextInputHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 11700, C:\\Users\\Tech\\AppData\\Local\\PowerToys\\WinUI3Apps\\PowerToys.Peek.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 22016, C:\\Windows\\ImmersiveControlPanel\\SystemSettings.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 10976, C:\\Windows\\System32\\Taskmgr.exe, [N/A]"
+    ],
+    "workloadProcesses": [
+      {
+        "ProcessId": 5676,
+        "ParentProcessId": 14328,
+        "Name": "hf.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 20104,
+        "ParentProcessId": 5676,
+        "Name": "python.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\python.exe\"  \"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 28852,
+        "ParentProcessId": 3568,
+        "Name": "llama-swap.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\llama-swap.exe\" -config \"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\config.json\" -listen 127.0.0.1:19000"
+      }
+    ],
+    "eDisk": {
+      "Name": "E",
+      "Used": 3533691125760,
+      "Free": 467092238336
+    },
+    "finishedAtUtc": "2026-10-29T08:53:34.8697753Z"
+  },
+  "paths": {
+    "capturedAtUtc": "2026-10-29T08:52:06.6334463Z",
+    "driveList": [
+      {
+        "Name": "C",
+        "Root": "C:\\",
+        "DisplayRoot": null
+      },
+      {
+        "Name": "E",
+        "Root": "E:\\",
+        "DisplayRoot": null
+      },
+      {
+        "Name": "F",
+        "Root": "F:\\",
+        "DisplayRoot": null
+      },
+      {
+        "Name": "P",
+        "Root": "P:\\",
+        "DisplayRoot": null
+      },
+      {
+        "Name": "T",
+        "Root": "T:\\",
+        "DisplayRoot": null
+      }
+    ],
+    "pausePresent": false,
+    "queues": [
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue",
+        "files": [
+          {
+            "Name": "pending",
+            "Mode": "d-----",
+            "LastWriteTimeUtc": "/Date(1791737417480)/"
+          },
+          {
+            "Name": "running",
+            "Mode": "d-----",
+            "LastWriteTimeUtc": "/Date(1791737419160)/"
+          },
+          {
+            "Name": "done",
+            "Mode": "d-----",
+            "LastWriteTimeUtc": "/Date(1791737419160)/"
+          },
+          {
+            "Name": "english_facts_20261014",
+            "Mode": "d-----",
+            "LastWriteTimeUtc": "/Date(1791952992110)/"
+          },
+          {
+            "Name": "english_facts_long_20261013",
+            "Mode": "d-----",
+            "LastWriteTimeUtc": "/Date(1791955353750)/"
+          },
+          {
+            "Name": "runner.cmd",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1791737418000)/"
+          },
+          {
+            "Name": "queue.log",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1791765618000)/"
+          },
+          {
+            "Name": "prio_20261014.json",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1791974526000)/"
+          },
+          {
+            "Name": "prio_20261014b.json",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1791975120000)/"
+          },
+          {
+            "Name": "prio_20261014c.json",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1792004762000)/"
+          },
+          {
+            "Name": "prio_20261014d.json",
+            "Mode": "-a----",
+            "LastWriteTimeUtc": "/Date(1792004782000)/"
+          }
+        ],
+        "exists": true
+      },
+      {
+        "path": "E:\\Tensor64\\queue",
+        "files": [],
+        "exists": false
+      },
+      {
+        "path": "E:\\Tensor64\\runs",
+        "files": [],
+        "exists": false
+      }
+    ],
+    "policyHash": "CD3824D7E86983CF53897B8767F70B3D3DA27C40AA796D3E0D3F57C83FB5CFD5"
+  },
+  "events": {
+    "events": [],
+    "capturedAtUtc": "2026-10-29T08:52:48.5812056Z",
+    "querySucceeded": true,
+    "windowHours": 24,
+    "queryErrors": [
+      "NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand"
+    ]
+  },
+  "queues": {
+    "capturedAtUtc": "2026-10-29T08:53:11.235113+00:00",
+    "queues": [
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\pending",
+        "exists": true,
+        "firstEntries": []
+      },
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\running",
+        "exists": true,
+        "firstEntries": []
+      }
+    ]
+  }
+}

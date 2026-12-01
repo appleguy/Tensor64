@@ -1,0 +1,288 @@
+[
+  {
+    "id": "0ce44ab3-9bd1-4d5a-a21b-864f538c9227",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "06dd2576-19a3-461f-9573-63c7403cbc76",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Yes. HOST access verified on 2026-10-29 at 09:34 UTC: all 55 SKILL.md paths listed in `/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md` were successfully read, with zero missing or unreadable paths. The repository AGENTS.md, README.md, GOALS.md, research map, topic index, SOURCES.json, coverage, unanswered questions and ramp-up index are also readable.\n\nManually loaded in full for this access check: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, and `n64-corpus-retrieval`. The other 50 skill files were checked for readability; their workflows were deliberately not loaded because this follow-up asks about access, not new subsystem work.\n\nThe enabled-skill list in this run is partial. I can load the appropriate files directly using the manual-loading guide; this check does not establish an automatic 55-skill launch. Manual loading remains the operating assumption pending the required proof on [SCO-162](/SCO/issues/SCO-162). This was not an exhaustive availability audit of every underlying source artifact; private and metadata-only source entries still need individual checks.\n\nThe completed [overlap experiment report](/SCO/issues/SCO-155#document-report) remains unchanged. No new technical claim, hardware run, download, GPU work or independent review was performed. Wiki handoff: N64 research skills and core corpus files are directly accessible on this host; use the manual-loading guide until full launch restoration is verified. No corpus edit was needed for this access-only answer.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:34:37.060Z",
+    "updatedAt": "2026-10-29T09:34:37.060Z"
+  },
+  {
+    "id": "70ab1872-13b3-4634-99a9-46de727b074e",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Saved the [report](/SCO/issues/SCO-155#document-report) and [one-page experiment matrix](/api/attachments/ab977e85-42d2-4db2-a66b-cc186a831f70/content).\n\nAll five questions are answered with labelled evidence, 14 primary sources, simulator corrections, falsifiers and the strict schema.\n\nRecommendation: overlap PI with current SP/RSP work through two RDRAM buffers. Physical execution remains conditional on kernel correctness.\n\nArithmetic and document persistence verified. No hardware work or independent review performed.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:32:32.010Z",
+    "updatedAt": "2026-10-29T09:32:32.010Z"
+  },
+  {
+    "id": "324affca-3d07-403a-ab08-f54c201110eb",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Prepared SCO-155 host verification and artifact checks for this response.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "paperclip_runner_protocol",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "paperclip_runner_protocol"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:31:54.753Z",
+    "updatedAt": "2026-10-29T09:31:54.753Z"
+  },
+  {
+    "id": "ccea870b-443a-4a83-8431-2aff9dab3c07",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Prepared SCO-155 cited conditional overlap experiment report for this response.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "paperclip_runner_protocol",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "paperclip_runner_protocol"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:31:53.932Z",
+    "updatedAt": "2026-10-29T09:31:53.932Z"
+  },
+  {
+    "id": "f71d43e5-089a-4b5a-b687-df5f856bf7bb",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Prepared SCO-155 one-page conditional overlap experiment matrix for this response.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "paperclip_runner_protocol",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "paperclip_runner_protocol"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:30:34.964Z",
+    "updatedAt": "2026-10-29T09:30:34.964Z"
+  },
+  {
+    "id": "dd19ee3c-b7a6-4be2-9b8f-3a59afd02fe7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Primary-source research establishes two distinct overlap constraints: shared RDRAM traffic and the RSP's single-ported DMEM. The report will use a matched-duration contention diagnostic plus a production-shaped, two-RDRAM-buffer pipeline. Numeric p10/p90 spreads are absent from the packet, so repetition requirements will be conditional on a new paired pilot rather than inferred from seven observations. No console, SC64, GPU, ChatGPT send, or independent reviewer has been used.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "paperclip_runner_protocol",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "paperclip_runner_protocol"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:08:48.894Z",
+    "updatedAt": "2026-10-29T09:08:48.894Z"
+  },
+  {
+    "id": "526c1ce9-c1ff-48ef-a576-d7b6d7784221",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": "52a9cef1-3a98-4098-81e3-3ba9337b74c7",
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "For my information, do you have access to the skills related to n64-research and those research files?",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:06:21.573Z",
+    "updatedAt": "2026-10-29T09:06:21.573Z"
+  }
+]

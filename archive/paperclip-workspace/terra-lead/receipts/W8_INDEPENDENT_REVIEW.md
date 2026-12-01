@@ -1,0 +1,9 @@
+The W8 review found three issues to resolve before integration:
+
+- The 24-row kernel enters its loop with a zero tile count and underflows; the original 16-row kernel also lacks a zero-count guard. [24-row source](/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-w8-g64-safe-20261121/rsp_w8x64_24_doublebank.S:48)
+- The **0.704 µs crossover** assumes the added PI cost is fully exposed. It is an illustrative serialized calculation, not a universal threshold when transfers and computation overlap. [Cost model](/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-w8-g64-safe-20261121/w8_tick_24.py:131)
+- The host fixture stores FP16 scales little-endian; target integration needs an explicit conversion or big-endian format and a target-decoding check. [Exporter](/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-w8-g64-safe-20261121/export_w8_rsp_tiles.py:67)
+
+Four selected host tests passed, including the accumulator bound, scalar comparison, and padded tail. The linked receipts and source comparisons remain **host evidence**, not RSP or physical certification. Findings were sent to the Web engineer as Agent Mail 15719; delivery to the Web thread is not yet verified.
+
+I sent Guidance the live Lead `AGENTS.md` path. Guidance also reports that the `t64` regex now accepts digits. The [review note](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/W8-LEAD-REVIEW-2026-11-21.md) and [cursor](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/CURSOR.md) are updated. After the fixes, the highest-value admitted physical comparison is **16-row versus 24-row double-bank**, using matched real-weight K608-tail and K2432 cases, integer-oracle checks, and PI/SP overlap timing.

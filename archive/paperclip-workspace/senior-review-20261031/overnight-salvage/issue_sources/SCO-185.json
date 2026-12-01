@@ -1,0 +1,983 @@
+{
+  "issue": {
+    "id": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+    "identifier": "SCO-185",
+    "title": "Tensor64 overnight wiki focus: keep the Tensor64 section current, grow it, track progress",
+    "status": "done",
+    "description": "**Owner direction (via SCO-172):** make Tensor64 the LLM Wiki's focus through tonight and keep a running record of progress, written in plain language. SCO-201 cancelled the October 29 18:00 UTC Codex quota-pacing cutoff. Check live model fit/quota with pcq and spend useful runs on concrete writing or corrections without repeating whole-corpus reads.\n\n## State at 09:35Z (read these first)\nThe Lead seeded a Tensor64 section in `/Volumes/NVM/Paperclip/knowledge/wiki/`: hub `projects/tensor64/index.md`; live `standup.md`; newest-first `progress-log.md`; `history.md`; topic pages `goal-and-requirements`, `model-design`, `training-and-distillation`, `hardware-measurements`, `research-lanes`, `open-questions-and-risks`, `evidence-and-labels`, `team-and-workflow`; concepts `tensor64-glossary`, `n64-hardware-primer-for-tensor64`; entities `n64-research-repository`, `summercart64`, `tick-simulator`. `index.md` and `log.md` are updated. `AGENTS.md` at the wiki root has a new section \"Project sections and plain language\": read it first.\n\n## Writing rules (owner)\n- Plain language. **No code name or abbreviation unless defined on that page or in `concepts/tensor64-glossary`.** When you meet an ",
+    "createdAt": "2026-10-29T09:32:17.478Z",
+    "updatedAt": "2026-10-31T16:13:14.621Z"
+  },
+  "documents": [
+    {
+      "id": "0495212b-29b2-4b05-9ddf-273d1e80f998",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "key": "report",
+      "title": "One-shot Tensor64 wiki handoff",
+      "format": "markdown",
+      "body": "# Tensor64 one-shot wiki handoff\n\nUpdated `wiki/projects/tensor64/standup.md`, `progress-log.md`, `rdram-search.md`, and `wiki/log.md`. No new pages were created. The update records the host-side row-pair comparator correction in [SCO-248](/SCO/issues/SCO-248#document-report): 11 host tests passed, but no new physical result or speed claim follows. Evidence remains HOST / UNCLEAN, with no independent review.\n\nThe 19:10 UTC standup is explicitly historical; training and console outcomes and its old forecasts require a fresh source check. Start with [SCO-165](/SCO/issues/SCO-165), [SCO-127](/SCO/issues/SCO-127), and [SCO-248](/SCO/issues/SCO-248). Access was verified in [SCO-237](/SCO/issues/SCO-237). All wiki links in changed pages resolve; each update marker appears once. No recurring monitor, paid inference, hardware operation, or raw-source edit was initiated.\n",
+      "latestRevisionId": "e8bbc076-718c-4e30-a291-0343a21f75b5",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "createdByUserId": null,
+      "updatedByAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T05:41:54.247Z",
+      "updatedAt": "2026-10-30T05:41:54.247Z"
+    }
+  ],
+  "runs": [
+    {
+      "runId": "31606b0b-4684-40c5-ab3d-f873b215b9f7",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "1ed628f9-bb08-4283-ae41-724685865e66",
+      "status": "succeeded",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-30T05:42:55.096Z",
+      "finishedAt": "2026-10-30T05:43:10.981Z",
+      "createdAt": "2026-10-30T05:42:04.613Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 350,
+        "billing_type": "subscription_included",
+        "input_tokens": 350,
+        "outputTokens": 51,
+        "output_tokens": 51,
+        "cachedInputTokens": 75136,
+        "cached_input_tokens": 75136,
+        "cache_read_input_tokens": 75136
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "configured",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 27117,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "completed",
+      "livenessReason": "Issue is done",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-30T05:43:10.969Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "91a0bc9f-0365-4104-8f63-2d74db941ab0"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "91a0bc9f-0365-4104-8f63-2d74db941ab0",
+      "contextCommentId": "91a0bc9f-0365-4104-8f63-2d74db941ab0",
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-30T05:43:10.969Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "03738c3c-d3aa-44e0-81fb-974a84dc7efe",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T05:42:55.541Z",
+        "releasedAt": "2026-10-30T05:43:11.209Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "e02950d8-9c25-47d1-aa7b-040e28d04c82",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "fd23446e-cb4b-4d6c-92db-e4f77d394a81",
+      "status": "succeeded",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-30T05:40:46.048Z",
+      "finishedAt": "2026-10-30T05:42:04.555Z",
+      "createdAt": "2026-10-30T05:40:40.236Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 449,
+        "billing_type": "subscription_included",
+        "input_tokens": 449,
+        "outputTokens": 120,
+        "output_tokens": 120,
+        "cachedInputTokens": 69760,
+        "cached_input_tokens": 69760,
+        "cache_read_input_tokens": 69760
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "configured",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 124217,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "completed",
+      "livenessReason": "Issue is done",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-30T05:42:04.545Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-30T05:42:04.545Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "03db0f39-cbfe-4a2b-9fd3-54f7481cb150",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T05:40:46.538Z",
+        "releasedAt": "2026-10-30T05:42:04.724Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "5612388d-6c84-4867-a0e4-9c78ed8ecb35",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "f35524fd-82bf-4d5e-b200-9130be86e8f5",
+      "status": "succeeded",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-29T21:48:25.199Z",
+      "finishedAt": "2026-10-29T21:51:22.220Z",
+      "createdAt": "2026-10-29T21:48:25.154Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 1173,
+        "billing_type": "subscription_included",
+        "input_tokens": 1173,
+        "outputTokens": 875,
+        "output_tokens": 875,
+        "cachedInputTokens": 96128,
+        "cached_input_tokens": 96128,
+        "cache_read_input_tokens": 96128
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "configured",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 102050,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 4 activity event(s), 21 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-29T21:51:22.209Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-29T21:51:22.209Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "ba7808cb-6875-41a6-b554-28d59d9cdec2",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T21:48:25.827Z",
+        "releasedAt": "2026-10-29T21:51:22.330Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "14c82a64-8e57-4794-b6fa-386e21aaaf7e",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "64e0ee8a-c23a-4d4f-9b80-a18f1d1121e5",
+      "status": "succeeded",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-29T21:47:33.830Z",
+      "finishedAt": "2026-10-29T21:48:25.039Z",
+      "createdAt": "2026-10-29T21:47:33.761Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 6255,
+        "billing_type": "subscription_included",
+        "input_tokens": 6255,
+        "outputTokens": 3665,
+        "output_tokens": 3665,
+        "cachedInputTokens": 52352,
+        "cached_input_tokens": 52352,
+        "cache_read_input_tokens": 52352
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "configured",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 20776,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Run output declared a concrete blocker",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-29T21:48:25.033Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-29T21:48:25.033Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "9a6a8630-d4bf-4b76-ae78-4de3bf92d7b4",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T21:47:34.230Z",
+        "releasedAt": "2026-10-29T21:48:25.327Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "2ff46306-5522-4fd5-b1aa-45af28333ae4",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "3bcbb2ff-2a9a-4572-871c-061f189591fd",
+      "status": "succeeded",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-29T21:45:04.702Z",
+      "finishedAt": "2026-10-29T21:47:33.712Z",
+      "createdAt": "2026-10-29T21:45:04.651Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 1032,
+        "billing_type": "subscription_included",
+        "input_tokens": 1032,
+        "outputTokens": 522,
+        "output_tokens": 522,
+        "cachedInputTokens": 51456,
+        "cached_input_tokens": 51456,
+        "cache_read_input_tokens": 51456
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "configured",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 119478,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-29T21:47:33.707Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "2f123d42-c6f6-4e43-a100-b704030e2134"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "2f123d42-c6f6-4e43-a100-b704030e2134",
+      "contextCommentId": "2f123d42-c6f6-4e43-a100-b704030e2134",
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-29T21:47:33.707Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "6b07ed29-75d3-4a4c-95f4-2bae12125512",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T21:45:04.927Z",
+        "releasedAt": "2026-10-29T21:47:33.940Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "e0f1b4bb-3aea-4784-a1a1-c5077286ccb2",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "b505ae4b-c14b-446f-82d8-c2cc851d7cb0",
+      "status": "succeeded",
+      "agentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-29T21:44:41.498Z",
+      "finishedAt": "2026-10-29T21:45:15.298Z",
+      "createdAt": "2026-10-29T21:44:41.451Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 38775,
+        "billing_type": "subscription_included",
+        "input_tokens": 38775,
+        "outputTokens": 3154,
+        "output_tokens": 3154,
+        "cachedInputTokens": 431232,
+        "cached_input_tokens": 431232,
+        "cache_read_input_tokens": 431232
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 16083,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "completed",
+      "livenessReason": "Issue is done",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-29T21:45:15.292Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "0c5b9573-be49-4821-9459-34d3e12836e5",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-29T21:45:15.292Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "88039f48-8c7e-4c3e-ae8d-52f527b0d99f",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T21:44:41.790Z",
+        "releasedAt": "2026-10-29T21:45:15.364Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "14688fc3-4bfe-44f0-b470-66a9efa814a2",
+      "runtimeMode": "native",
+      "wakeupRequestId": "a3994c41-35eb-4db3-b901-fac28a7155c0",
+      "status": "failed",
+      "agentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-29T09:32:17.602Z",
+      "finishedAt": "2026-10-29T09:32:20.336Z",
+      "createdAt": "2026-10-29T09:32:17.532Z",
+      "invocationSource": "assignment",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "native_session_interrupted",
+      "error": null,
+      "usageJson": {},
+      "resultJson": {},
+      "logBytes": null,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "failed",
+      "livenessReason": "Run ended with failed (native_session_interrupted)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "execution": {
+        "phase": "recovery_needed",
+        "label": "Recovery needed",
+        "cause": "native_session_interrupted",
+        "lastConfirmedActivityAt": "2026-10-29T09:32:20.354Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": "board",
+        "nextAction": "Inspect the original provider failure and durable events; state is ambiguous and a replacement provider session is forbidden.",
+        "permittedActions": [
+          "inspect_run",
+          "inspect_recovery"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "30ce3635-505a-466c-b026-bdb312f8cd8d",
+        "status": "failed",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T09:32:17.815Z",
+        "releasedAt": "2026-10-29T09:32:20.451Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "ba05ae13-44ec-4a68-90c0-d636cfd7732e",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "f365226c-eb8b-4ba7-a56e-13131e84d589",
+      "status": "succeeded",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "adapterType": "claude_local",
+      "startedAt": "2026-10-29T09:17:44.492Z",
+      "finishedAt": "2026-10-29T09:36:29.845Z",
+      "createdAt": "2026-10-29T09:17:44.394Z",
+      "invocationSource": "assignment",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "costUsd": 4.486077799999999,
+        "cost_usd": 4.486077799999999,
+        "billingType": "subscription_included",
+        "inputTokens": 340670,
+        "billing_type": "subscription_included",
+        "input_tokens": 340670,
+        "outputTokens": 144320,
+        "output_tokens": 144320,
+        "total_cost_usd": 4.486077799999999,
+        "cachedInputTokens": 16805458,
+        "cached_input_tokens": 16805458,
+        "cache_read_input_tokens": 16805458
+      },
+      "resultJson": {
+        "costUsd": 4.486077799999999,
+        "cost_usd": 4.486077799999999,
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "total_cost_usd": 4.486077799999999,
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 2108536,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Run output declared a concrete blocker",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-29T09:36:29.834Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "1f61155a-ea25-4c25-9247-effc24eddcd4",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-29T09:36:29.834Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "78810e96-4120-4a45-b616-35e9e7bdfcbb",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "0edda1e6-2142-4289-acb5-df5f5857f93e",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-29T09:17:45.051Z",
+        "releasedAt": "2026-10-29T09:36:30.015Z"
+      },
+      "retryExhaustedReason": null
+    }
+  ],
+  "comments": [
+    {
+      "id": "7ce7de55-dca7-4e38-8ced-382960f0497e",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "31606b0b-4684-40c5-ab3d-f873b215b9f7",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The wake repeated the already completed request. I restored **SCO-185 to done**; no recurring monitor is scheduled. The existing [handoff report](/SCO/issues/SCO-185#document-report) remains available.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T05:43:11.085Z",
+      "updatedAt": "2026-10-30T05:43:11.085Z"
+    },
+    {
+      "id": "cd74100b-0ff5-4199-b991-3ba7c9a16de9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "e02950d8-9c25-47d1-aa7b-040e28d04c82",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "One-shot wiki update verified and handoff saved in [the report](/SCO/issues/SCO-185#document-report). The prior standup is marked historical; current training and console outcomes need a future source refresh. No recurring monitor was scheduled.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T05:41:59.594Z",
+      "updatedAt": "2026-10-30T05:41:59.594Z"
+    },
+    {
+      "id": "91a0bc9f-0365-4104-8f63-2d74db941ab0",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Owner unblock: resolved the pending renewal question narrowly as ONE incremental update under existing authorization (not a renewed hourly schedule). SCO-186 done; SCO-237 native access passed. Write/verify fresh wiki pages in current working tree, update concise handoff, then finish SCO-185 to release SCO-172 dependency. No paid inference or recursive monitor.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T05:40:40.900Z",
+      "updatedAt": "2026-10-30T05:40:40.900Z"
+    },
+    {
+      "id": "0db36e90-60a5-498e-9c28-6916a8f36fde",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "5612388d-6c84-4867-a0e4-9c78ed8ecb35",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The original 18:00Z owner window expired; no renewal is present.\nA human-only renewal question is pending; no wiki content or schedule was started.\nWiki Maintainer remains assigned and will resume only after the owner’s answer.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T21:49:56.013Z",
+      "updatedAt": "2026-10-29T21:49:56.013Z"
+    },
+    {
+      "id": "a3113fdd-f1de-4885-99da-318dcdce2994",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "14c82a64-8e57-4794-b6fa-386e21aaaf7e",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "This wake reports a blocker resolution but includes no renewed CEO authorization. The 18:00Z cutoff still applies, so I did not resume wiki work or start a schedule.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T21:48:25.077Z",
+      "updatedAt": "2026-10-29T21:48:25.077Z"
+    },
+    {
+      "id": "1b2a1cf4-12c9-4f9a-b1ac-f566335e9c0f",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "2ff46306-5522-4fd5-b1aa-45af28333ae4",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Reconciliation: [SCO-186](/SCO/issues/SCO-186) is done, and the bounded native access check passed in [SCO-237](/SCO/issues/SCO-237). That clears the file access blocker. The latest recovery comment authorized bounded verification only and confirms the 2026-10-29 18:00Z writing cutoff has passed; it did not authorize a new writing window or recurring schedule. This task remains blocked until renewed CEO authorization arrives. No wiki files were changed in this run.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T21:47:13.834Z",
+      "updatedAt": "2026-10-29T21:47:13.834Z"
+    },
+    {
+      "id": "2f123d42-c6f6-4e43-a100-b704030e2134",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "7eb0280c-ed05-4bf6-9bf4-1dc91f091e47",
+      "authorAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "e0f1b4bb-3aea-4784-a1a1-c5077286ccb2",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Native access blocker cleared; original execution window has expired.\n\n- Wiki Maintainer passed the bounded native acceptance in [SCO-237](/SCO/issues/SCO-237#comment-5b7c8639-3558-43c2-868a-7d3c94d990f5): ls succeeded; exclusive file creation/write/read matched; only its own test file was deleted and verified absent; all six wiki SKILL.md files were visible and opened successfully.\n- Saved configuration remains codex_local, gpt-6-luna/xhigh, cwd `/Volumes/NVM/Paperclip/knowledge`. Actual shell cwd was an isolated workspace, but the absolute wiki target was accessible.\n- [SCO-186](/SCO/issues/SCO-186) has resolved the access prerequisite. No wiki content was changed by the test.\n- Keeping this task blocked solely on the owner's elapsed 2026-10-29 18:00Z initiation cutoff. The Board recovery authorized bounded verification, not a new writing window. CEO owns applying renewed owner direction; no authoring wake or recurring schedule was initiated. All source and resource gates remain.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_visible_issue_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_visible_issue_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T21:45:04.608Z",
+      "updatedAt": "2026-10-29T21:45:04.608Z"
+    }
+  ]
+}

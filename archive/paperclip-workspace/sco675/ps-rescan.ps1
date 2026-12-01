@@ -1,0 +1,1 @@
+Select-String -Path C:\Users\Tech\.local\share\z-agent-inference-v2\native_windows_entry.py -Pattern 'respawn|restart|crash|dead|poll|health|Popen|wait\(' | ForEach-Object { "$($_.LineNumber): $($_.Line.Trim())" }

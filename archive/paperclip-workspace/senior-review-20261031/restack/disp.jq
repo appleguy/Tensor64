@@ -1,0 +1,17 @@
+def disp: {
+ "SCO-292":"reprioritize+reassign: critical, Runtime, todo; P1 trained-text-on-console",
+ "SCO-303":"reprioritize+reassign+unblock: high, Runtime; phantom blocker SCO-283 removed; physical HWM vs stretch",
+ "SCO-301":"reprioritize: high->medium; teacher path conditional on SCO-339 + owner WRX concurrency decision",
+ "SCO-309":"reprioritize: high->medium; follows SCO-301 conditions",
+ "SCO-302":"continue blocked; real blocker SCO-339 added",
+ "SCO-295":"reprioritize: medium->low; blocked by SCO-309 unchanged",
+ "SCO-299":"reprioritize: medium->low; owner-gated cloud access unchanged",
+ "SCO-296":"reprioritize: medium->low; owner review unchanged",
+ "SCO-330":"close as superseded (cancelled); Stage A delivered in SCO-335; send never occurred",
+ "SCO-335":"publish adjudication; reassign to owner user for acceptance",
+ "SCO-339":"new: evaluate existing 16K CE/KD students (SCO-165/228 handoff)",
+ "SCO-340":"new: packed numerical ABI v2 (SCO-173 negative verdict owner)",
+ "SCO-173":"preserve historical; negative verdict now owned by SCO-340",
+ "SCO-165":"preserve historical; checkpoints consumed by SCO-339",
+ "SCO-228":"preserve historical; prepared eval executed by SCO-339",
+ "SCO-334":"preserve historical; salvage evidence used in adjudication"};

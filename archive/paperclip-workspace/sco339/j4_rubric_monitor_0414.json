@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "comment": "HOST / UNCLEAN: All eight J4 evaluation jobs completed with exit 0; original supervisor exit SHA `364846fe698460e7f9c2e88b3411dd0d593bb9852d83638adb10f08bd99aa943`, canonical GPU1 released normally and readback free. Final KD1997 generation SHA `327d923cbfa7cd8b6a89591df3dde842229618710ef55116240e8030b6c409c0`; frozen CPU audit SHA `4eaa274bc6979c0a256a8ec9a60f8ac719824009c2c6373c1d68b8a77fb28450`: greedy severe 4-gram repetition 19/20 and EOS 1/20; T=0.7 severe 0/20 and EOS 5/20. The [preregistration](/SCO/issues/SCO-339#document-j4-preregistration) records all four arms; two-seed BPB gate was not met. Counts are not coherence or factuality scoring; the predeclared single-reader item-level rubric remains pending. Next check 04:20Z for rubric/report progress, with no new GPU run. UNCLEAN residuals: 178/4 legacy hits unresolved; 297/2 lexical exclusions without independent disposition; semantic, near-duplicate, source-family and all-turn audits incomplete.",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "commentRequired": true,
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "SCO-339 J4 manual review",
+      "externalRef": "SCO-339-J4-TEXT-RUBRIC",
+      "notes": "Complete item-level single-reader rubric and publish results; no duplicate inference.",
+      "timeoutAt": "2026-11-02T07:30:00.000Z",
+      "maxAttempts": 100,
+      "nextCheckAt": "2026-11-02T04:20:00.000Z",
+      "scheduledBy": "assignee",
+      "recoveryPolicy": null
+    }
+  }
+}

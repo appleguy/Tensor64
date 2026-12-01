@@ -1,0 +1,97 @@
+{
+ "schema": "t64.pebble25.policy_decision.v1",
+ "bead": "b-v2qma",
+ "seat": "tensor64-lead",
+ "decision": {
+  "adopted_policy": "KL allocation, lambda = 0.01",
+  "fallback_policy": "KL allocation, lambda = 0.03",
+  "decided_by": "lead (session alias claude-rc), exercising owner-delegated authority",
+  "delegation": "owner delegated the byte-budget call to the lead at 2026-11-24T18:10Z ('make your own calls, help all web lanes advance actively')",
+  "decision_message": "gc-wisp-o112gs",
+  "decided_at": "2026-11-24T18:00:07Z",
+  "rationale_as_given": "no hard 16.6 MB ceiling; lambda 0.01 is the best-KL gate-safe point, consistent with the owner's KL objective, and stays above 1 tok/s; the step-7 negative confirms 16.6 MB is not a cheaper floor worth defending",
+  "note_on_timestamp": "the message cites an 18:10Z delegation but was sent 18:00:07Z; recorded as received, not reconciled"
+ },
+ "adopted_policy_numbers": {
+  "lambda": 0.01,
+  "bits_by_matrix": {
+   "wte.weight": 6,
+   "blocks.0.mixer.in_proj.weight": 5,
+   "blocks.0.mixer.out_proj.weight": 6,
+   "blocks.1.mixer.in_proj.weight": 5,
+   "blocks.1.mixer.out_proj.weight": 6,
+   "blocks.2.mixer.in_proj.weight": 5,
+   "blocks.2.mixer.out_proj.weight": 6,
+   "blocks.3.wqkv.weight": 6,
+   "blocks.3.wo.weight": 4,
+   "blocks.3.fc1.weight": 6,
+   "blocks.3.fc2.weight": 6,
+   "blocks.4.mixer.in_proj.weight": 5,
+   "blocks.4.mixer.out_proj.weight": 6,
+   "blocks.5.mixer.in_proj.weight": 5,
+   "blocks.5.mixer.out_proj.weight": 6,
+   "blocks.6.mixer.in_proj.weight": 6,
+   "blocks.6.mixer.out_proj.weight": 6,
+   "blocks.7.wqkv.weight": 6,
+   "blocks.7.wo.weight": 5,
+   "blocks.7.fc1.weight": 5,
+   "blocks.7.fc2.weight": 6
+  },
+  "payload_bytes": 18361720,
+  "delta_bytes_pct_vs_uniform_w5": 10.483651636039815,
+  "pi_B_per_token": 14820336,
+  "ledger_s_per_token": 0.7612673071103999,
+  "tokens_per_second_ledger": 1.313599,
+  "linear_s_per_token_retained": 0.7614078455807999,
+  "linear_error_ms": 0.1405384703999646,
+  "gate": {
+   "threshold_tau_star": 0.54917049407959,
+   "worst_violation_margin_full_192": 0.5491704940795898,
+   "passes_at_tau_star_full_192": true,
+   "passes_at_tau_star_report_half": true,
+   "top1_flips_full_192": 17,
+   "note": "worst margin equals tau_star exactly; it passes because tau_star = nextafter(W5 worst flip, +inf). The policy inherits W5's own worst confident flip and introduces no wider one"
+  },
+  "kl_full_192": {
+   "positions": 192,
+   "mean_KL_bits": 0.0176153318827661,
+   "argmax_matches": 175,
+   "delta_KL_pct_vs_uniform_w5": -67.09189428184598,
+   "status": "comparability figure only - half of these positions were visible to the search"
+  },
+  "kl_report_half_held_out": {
+   "mean_KL_bits": 0.015859346640624095,
+   "uniform_w5_report_mean_KL_bits": 0.042853654009096055,
+   "delta_KL_pct_vs_uniform_w5": -62.99184513587146,
+   "status": "this is the honest held-out estimate for the adopted policy"
+  }
+ },
+ "fallback_policy_numbers": {
+  "lambda": 0.03,
+  "payload_bytes": 16880520,
+  "delta_bytes_pct_vs_uniform_w5": 1.571175854723994,
+  "pi_B_per_token": 13338624,
+  "ledger_s_per_token": 0.6851570958336,
+  "tokens_per_second_ledger": 1.459519,
+  "kl_report_half_held_out_mean_KL_bits": 0.034544,
+  "delta_KL_pct_vs_uniform_w5_report": -19.39,
+  "gate_at_tau_star_full_192": false,
+  "note": "kept as the fallback if a byte constraint appears later; note it does NOT pass the gate on the full 192 panel (worst margin 1.22412 > tau_star), whereas lambda 0.01 does"
+ },
+ "why_this_is_consistent_with_the_gate_receipt": {
+  "gate_receipt_best_qualifier": "PEBBLE25_GATE.json already names lambda 0.01 as best_qualifier",
+  "qualifiers_on_report_half": ["0.01", "0.03", "0.05", "2.0"],
+  "lowest_report_half_KL_among_qualifiers": "lambda 0.01 at 0.015859",
+  "note": "four policies qualify at tau_star on the held-out half; lambda 0.01 has the lowest KL of the four, so the lead's choice agrees with the gate receipt's own ranking rather than overriding it"
+ },
+ "consequences": {
+  "supersedes_provisional_labels": "PEBBLE25_CHOSEN_POLICY_192.json labels lambda 0.03 as 'chosen (recommended)' and lambda 0.01 as 'alternate'. Those were this seat's pre-decision labels and are now superseded: the adopted policy is lambda 0.01. The receipt's measurement fields are untouched and remain authoritative; only the role labels are stale.",
+  "measurement_receipt_untouched": true,
+  "byte_floor_statement": "no structural mechanism in hand lowers the floor below 16.6 MB; step 7 and 7b both closed negative (see RESULT-LOWRANK-PRESCREEN.md)"
+ },
+ "not_claimed": [
+  "no new measurement was made in this decision record - every number is quoted from PEBBLE25_CHOSEN_POLICY_192.json and PEBBLE25_GATE.json",
+  "pi_B and s/token are arithmetic over the inherited 19,468 MB/s roofline prior, not a hardware measurement",
+  "no GPU, console, SC64, ROM, N64 or timing claim"
+ ]
+}

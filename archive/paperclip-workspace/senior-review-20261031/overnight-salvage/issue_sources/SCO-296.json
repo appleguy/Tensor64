@@ -1,0 +1,2184 @@
+{
+  "issue": {
+    "id": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "identifier": "SCO-296",
+    "title": "Calibrate the N64 pipeline simulator",
+    "status": "in_review",
+    "description": "## Outcome\nHOST tests and physical validation are reported separately; the 32.47% prior worst residual remains a failed calibration until new evidence improves it.\n\n## Next action\nAdopt the preserved VR4300/RSP primary-source crosswalk and diagnose the existing five-case SIM failure without tuning to disclosed holdouts. Freeze the next prospective predictions before opening unseen measurements.\n\n## Boundaries\nReuse 66 passing HOST tests, source commit 9b95e0fa and original raw captures. No new independent human review gate or invented clean pass.\n\n## Provenance\nReplaces [SCO-145](/SCO/issues/SCO-145), [SCO-146](/SCO/issues/SCO-146). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.",
+    "createdAt": "2026-10-30T07:21:04.599Z",
+    "updatedAt": "2026-10-31T18:08:04.612Z"
+  },
+  "documents": [
+    {
+      "id": "02c02aac-7f49-42da-a22c-1e1c5fc28071",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "key": "plan",
+      "title": "Plan",
+      "format": "markdown",
+      "body": "# Calibrate the N64 pipeline simulator\nProject: Tensor64\nMission: Characterize and predict N64 physical execution for candidate architectures\n\n## Outcome\nHOST tests and physical validation are reported separately; the 32.47% prior worst residual remains a failed calibration until new evidence improves it.\n\n## Next action\nAdopt the preserved VR4300/RSP primary-source crosswalk and diagnose the existing five-case SIM failure without tuning to disclosed holdouts. Freeze the next prospective predictions before opening unseen measurements.\n\n## Boundaries\nReuse 66 passing HOST tests, source commit 9b95e0fa and original raw captures. No new independent human review gate or invented clean pass.\n\n## Provenance\nReplaces [SCO-145](/SCO/issues/SCO-145), [SCO-146](/SCO/issues/SCO-146). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.\n\n## Current source checkpoints\n### SCO-145\nSnapshot SHA-256: fa45aa606657b089a0cfd2be540ec2024242cedc3f6e8169443faee2c61844fa\nOriginal state: in_review; original owner: unassigned.\nDocuments: [Tick simulator: primary-source timing rules, disagreements, and hardware validation plan](/SCO/issues/SCO-145#document-report).\nEvidence at 2026-10-29T09:15:50.829Z:\nI'm approving on trust here, you have my full support, I did not validate every detail but I want you to proceed. Save any resources along the way into n64-research that we don't already have, and use those resources, and our N64 Skills.\n\nEvidence at 2026-10-29T09:25:59.404Z:\nSource-preservation follow-up complete; updated report returned for the requested final review.\n\n- Saved the [report addendum](/SCO/issues/SCO-145#document-report) and [33-reference provenance crosswalk](/api/attachments/6f6ee7e2-6a3b-46a3-8a5b-9369f0e97ab1/content). Reused 19 references, captured 14, and retained exact revision/hash aliases for duplicates.\n- Local-only n64-research commit `9b95e0fa66cf973a0c5ccaee7968ffed54b84e64`. Focused audit passed; full corpus verifier passed 2,619/2,619 hashes with zero missing paths or integrity errors. New private source bytes remain local.\n- ANALYTIC / UNCLEAN; timing residuals and non-exhaustive coverage preserved. No build, simulator, emulator, GPU or console job. The separately assigned S2 implementation can use the source binding; prior owner approval stands and no renewed execution permission is requested.\n\n\n### SCO-146\nSnapshot SHA-256: cfda894ca7ff2f6dfbd5e8fee5fb07fc8b89ee10ac3090fa6e543aaea7a01899\nOriginal state: in_review; original owner: unassigned.\nDocuments: [Tick capability audit, pipeline library and frozen validation report](/SCO/issues/SCO-146#document-report).\nEvidence at 2026-10-29T09:07:45.922Z:\n**Held-out data now exists — keep your predictions blind.** The Lead ran the fixed 32x512 production-Q6 candidate (SCO-131, ROM `f901620c…`) twice on hardware at 09:04Z and 09:06Z; the correct A/S/N timings at M=1/2/4/8 for four fixtures are in two private captures (SCO-131 has the summary). Use them as a genuine out-of-sample test: **before you open the captures or read the numbers in the SCO-131 comments**, freeze (commit with hash) your simulator's predicted raw CP0 ticks for schedules A (shared-weight), S (serial) and N (null launch/wait) at M=1/2/4/8 for the 32x512 Q6 contract (`benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S`, scope: first RSPQ write through RSPQ wait after output DMA; excludes upload/input/output transfer), then score the predictions against the captures at `/Volumes/NVM/Tensor64-Private/working/physical-sc64/q6-root-cause-sco131-hostonly-v1/lead-runner/usb_raw.bin` and `lead-runner-boot2/usb_raw.bin`. Report error per cell and which model terms (pipeline, dual-issue, hazard stalls, DMEM bank/RDRAM wait) account for it. Raw ticks only (nominal 46.875 MHz, uncalibrated); PHYS diagnostic, UNCLEAN, no independent review. If you have already read the numbers, say so and mark the score as non-blind.\n\nEvidence at 2026-10-29T09:24:29.852Z:\nHOST/SIM audit and bounded library delivered for responsible-user review.\n\n- [Report](/SCO/issues/SCO-146#document-report) saved and verified: commits, hashes, commands, 66 passing HOST tests, five-case SIM vs historical PHYS FAIL (worst 32.47%), residuals and exact remaining work.\n- Final [research report](/SCO/issues/SCO-145#document-report) integrated; new source pairing profile has HOST tests only, with no scored-case tuning.\n- Responsible human owns review of the implementation/evidence limits. Source next step is final-opcode/CPU hazard coverage; the Lead owns any future scoped console tests. No GPU or console action was taken.\n\n\n## Continuation contract\nRead newer source comments or results posted while the predecessor run drains. Resume from actual artifacts, not from an obsolete static cursor. Do not retry deterministic failures unchanged. Preserve SC64 mutual exclusion, WRX GPU leases, one heavy model per host, locked evaluation data, credential boundaries and the no-new-paid-inference rule.",
+      "latestRevisionId": "ba87bff9-d42c-45b4-a846-a87801f9b169",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": null,
+      "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "updatedByAgentId": null,
+      "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T07:21:04.606Z",
+      "updatedAt": "2026-10-30T07:21:04.606Z"
+    },
+    {
+      "id": "d3a99702-c3ca-41ad-a1d2-6c17ef7744b2",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "key": "report",
+      "title": "Tick simulator calibration diagnosis",
+      "format": "markdown",
+      "body": "# Tick simulator calibration diagnosis\n\n**Status: SIM / UNCLEAN; calibration FAIL remains.** This work reused the frozen simulator and historical captures. No tuning, ROM build, emulator run, physical-console operation, GPU job, or new test was performed. The prior worst-case absolute residual remains **32.4732%**.\n\n## Five-case failure diagnosis\n\nThe frozen comparison in `docs/research_notes/2026-10-29_tick_pipeline_audit_v1.md` isolates the failure to `empty64`: SIM predicts 2,832.75 Count ticks and the recorded PHYS median is 4,195 ticks, a SIM-minus-PHYS residual of -1,362.25 ticks (-32.4732%). It is a single physical sample, so there is no run-to-run spread estimate. The other four selected cells remain within the stated 2% per-case limit, but the aggregate still fails.\n\nThe stopwatch simulator predicts the RSP instruction trace and converts RSP clocks to nominal CP0 Count ticks at 3/4. Its frozen launch/wait point is zero, with an explicitly uncalibrated 0–4,096 tick envelope. The measured interval is launch through HALT. The short empty case has little instruction work to dominate costs outside the trace, while the longer cases do; therefore omitted fixed launch, wait, or observation overhead is a plausible explanation for why the empty case diverges. This is an **inference**, not an identified cause. The available score cannot distinguish that from another case-specific boundary or instrumentation effect. The gap is not evidence for a generic DMEM bank penalty, memory service penalty, or RSP hazard change; those terms are either absent from this trace model or explicitly unmeasured. A common constant correction would be post-hoc tuning against disclosed cases and is not justified.\n\nThe CPU instruction model was not exercised by these five RSP cases. They therefore do not validate VR4300 instruction timing, PI/SP/RDRAM arbitration, DMA timing, production schedules, or numerical kernel correctness.\n\n## Source crosswalk and evidence\n\nI adopted the preserved source binding in [SCO-145 source preservation](/Volumes/NVM/n64-research/n64-reference/acquisition/SCO145_TICK_SOURCE_PRESERVATION_2026-10-29.md) and the paired source score in [Tick pipeline pairing score](/Volumes/NVM/n64-research/n64-reference/measurements/tick/TICK_PIPELINE_PAIRING_SCORE_2026-10-29.md). The crosswalk binds 33 citations to hash-verified corpus bytes. Vendor-document rules support five-stage VR4300/RSP pipelines and ordinary RSP register hazard interlocks; emulator source corroborates a model shape but is not a physical timing authority. These sources do not calibrate launch/wait or external memory-service costs.\n\nThe audit report retains the frozen five-case prediction lineage and raw-score metadata: prediction freeze `d5c638daedf5e54481c93decfcdf82682f170355`, freeze SHA-256 `f265cbf668f9582b4546815dc4cbefd94dfe2fb3db1034a620999bf7fedb0ea7`; score file `docs/research_notes/2026-10-29_tick_pipeline_score_v1.json`. Historical capture remains unreviewed and uncalibrated; its raw bytes stay in private storage.\n\nA Q6 A/S/N summary is already present in the tracked `docs/research_notes/2026-10-29_tick_m_q6_score_v1.json` and was encountered during this inspection. Treat those cells as **exposed/nonblind**; they were not used to tune this diagnosis or to create a new freeze. The task's historical Q6 request does not authorize repeating a provider send or hardware run.\n\n## Prediction freeze and next action\n\nThe existing M-case freeze at `f8c634b8db5d08b35e58210b6ba3d079d88341f4` remains unscored because no accepted matching capture exists; the Q6 workload is not a valid substitute. The five stopwatch predictions remain frozen at `d5c638da` and scored as already disclosed. No separate, still-unseen measurement set or exact ROM/timing contract is identified in the current task context, so inventing a new case list or claiming a new blind freeze would be misleading. Before any later unseen measurement is inspected, bind a new prediction file to the exact ROM/source hash, workload, observation boundary, model commit and parameters, and commit that freeze first. Do not reopen the disclosed score summaries to tune it.\n\n**Exact next step:** when a distinct, already-authorized measurement target is named, preregister predictions from the then-current model before reading its timing output. To resolve the present failure, use a matched empty-wrapper/control contract that separates launch, wait and HALT observation overhead from RSP body timing; any future physical run remains separately governed and is not authorized by this report. Until such evidence exists, retain the failed calibration and the 32.47% residual.\n\n## Skills loaded by hand\n\nRead in full for this task: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `tensor64-evidence`, `z-agent-tensor64-hil` (retrieved through the approved Paperclip skill endpoint), `n64-vr4300-core-analysis`, `n64-rsp-and-sp-dma`, and `n64-physical-measurement`. Also followed the Tensor64 branch workflow and Paperclip task-document procedure. Other subsystem skills were skipped because this task did not implement PI/cache/RI paths, author a ROM, or access hardware.\n\n## Wiki handoff\n\nPlain-language summary for the Tensor64 Wiki: the tick model still misses a very short RSP empty-loop timing case by 32.47%. The likely issue is unpriced fixed start/wait/measurement overhead, but the existing one-sample comparison cannot prove the cause. Longer RSP cases do not show the same miss. This is a timing-model failure, not evidence that RSP hazard behavior caused the hardware kernel's wrong values. Keep the calibration UNCLEAN and the failure visible. Evidence pointers: this report; `docs/research_notes/2026-10-29_tick_pipeline_audit_v1.md`; `docs/research_notes/2026-10-29_tick_pipeline_score_v1.json`; and the two local n64-research crosswalk/score notes linked above.\n\\n\\n## New prospective launch-to-HALT holdout (2026-10-31)\\n\\n**Status: HOST build + SIM prediction freeze; UNCLEAN.** The new fixture is `T64-TICK-HOLDOUT-LAUNCH-HALT-V1`. The prior calibration remains **FAIL** at a 32.4732% worst residual. No physical timing data was opened, no emulator was run, and no SC64/console operation occurred.\\n\\n### Fixture, boundary, and predictions\\n\\nThe four ordered modes execute 0, 128, 512, or 2,048 deterministic neutral RSP scalar operations. A compact loop keeps the 2,048-operation case under the RSP's 4 KiB instruction-memory limit; the loop counter, branches, and delay slots are included in the frozen trace. Each microcode is transferred while halted. After `rsp_init`, the timed interval starts at CPU CP0 Count immediately before SP-PC programming and HALT-clear launch; it ends at the first CPU observation of SP HALT after bounded polling. There are no PI transfers in the interval. The four raw records are buffered before debug output. Count wrap is reported as unsigned modulo-2^32 subtraction.\\n\\nFrozen SIM-only RSP work predictions are: 0 operations, 5 RSP clocks / 3.75 nominal Count ticks; 128, 261 / 195.75; 512, 1,029 / 771.75; 2,048, 4,101 / 3,075.75. These points model RSP instruction issue and convert clocks at the nominal 3/4 ratio. CPU launch, register programming, polling, wait, and HALT-observation cost is uncalibrated; the freeze retains a zero point with an explicitly unmeasured 0–4,096 Count-tick envelope. This is not a prediction of calibrated wall time and does not make the prior failure pass.\\n\\n`prediction_freeze.json` is preserved as the first package attempt; `prediction_freeze_v2.json` is the active freeze and supersedes it. V2 explicitly initializes/halts the SP before microcode transfer and has its own ROM/build manifest. No result was read between freeze creation and commit.\\n\\n### Exact artifacts and provenance\\n\\n- ROM: `benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_v1_v2.z64`, SHA-256 `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`.\\n- ELF SHA-256: `01f1753bee30d4adf10f48bc056c627f8dd7fb08762ebd0aec23f27c701e4b4c`.\\n- Build/toolchain/input manifest: `benchmarks/n64/rsp_tick_holdout_v1/build_manifest_v2.json`, SHA-256 `9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258`. It records source revision `4f905e6ff9bc16310760afc7f61456753d1bd1af`, build logs/commands, source inputs, exact microcode bytes, compiler/support inputs, and full local toolchain-tree digest `dd7fc4b0f4a39a0216e747c3d1db46a9b4036752d880097af5eae17de38139fd` (2,241 files). Toolchain reports GCC 16.2.0 and GNU assembler 2.45.\\n- RSP IMEM byte SHA-256s, modes 0/128/512/2048 respectively: `5e5374dff612960d51823b09a50d69e5f26c31afbd64776cafe065d151a28913`, `39318d4e5f12500aeffae26059e635478bb42196e27c395d6b5e688d01800cfa`, `f4a8a9577978d1223fbda8027f091d799f2836baaa17bf9d1aded1d3d0672393`, `a98424aa476f3237d2e0c9ae538a445f8db1475b119f24b63853592319925e85`.\\n- Capture parser: `parse_capture.py`, SHA-256 `811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9`; it checks ROM attestation, exact mode order/count, HALT+BREAK, timeout, and wrap arithmetic while preserving the original capture digest.\\n- Active prospective freeze: `prediction_freeze_v2.json`, SHA-256 `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`; parameters are pinned in the file.\\n- Tensor64 commits: source/build artifacts are committed on `main`; final freeze commit `5caa52058b368c550d3217d4b67384751efdc144`. No push was made. Other agents' dirty paths were left untouched.\\n\\n### Next boundary\\n\\nA physical run remains outside this work. It needs a separate exact-ROM-hash run scope, exclusive SC64 ownership, bounded hold, and verified park/restore authorization. A host build, uploaded/read-back image, or SIM value is not PHYS execution or throughput evidence.\\n\\n### Skills and corpus consulted\\n\\nManually read the applicable `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `n64-rsp-and-sp-dma`, `n64-vr4300-core-analysis`, `n64-assembler-encoding-analysis`, `n64-benchmark-rom`, `n64-libdragon-development`, `tensor64-build-ares`, and `tensor64-branch-workflow` skills, plus the Paperclip document procedure. Also read `/Volumes/NVM/n64-research/{AGENTS.md,GOALS.md,README.md}`, `n64-reference/{RESEARCH_MAP.md,INDEX.md,COVERAGE.md,UNANSWERED_QUESTIONS.md}`, the ramp-up index, and evidence rules. The corpus's pinned libdragon `trunk-e356bf3f56f7` `rsp.c` shows `rsp_init` halts the SP and `rsp_load` transfers microcode without starting execution; these are source-derived facts, not a physical run. Skipped HIL/physical-measurement and evidence-store skills because no console plan/run or raw capture inspection was performed.\\n\\n### Wiki handoff\\n\\nPlain-language summary: a new RSP micro-workload with four amounts of simple work now has a source-pinned, compiled ROM and a committed prediction freeze. The predicted RSP body work is listed separately from CPU launch and polling overhead, which remains unknown. Keep the previous 32.47% calibration miss marked failed until independent physical timings are collected and scored. Evidence pointers: `SPEC.md`, `build_manifest_v2.json`, `prediction_freeze_v2.json`, and the preserved five-case diagnosis above.\\n\n\n## Physical session outcome (2026-10-31T17:54Z)\n\n**PHYS attempt: stopped after upload failure; no timing point.** The owner authorized one bounded session and a one-process `T64_OFFLINE_PREFLIGHT=1` fallback because this managed shell cannot authenticate `git ls-remote`. The owner separately reported an online check with exactly `0387a775c1cf8173cdeed6b264a9267d393cad0f refs/heads/main`. Immediately before the run, the local checkout was `main` with only `refs/heads/main`; the fallback guard passed. The ROM, prospective freeze, build manifest, parser, SC64 helper scripts, one-use runner, and pinned park ROM matched their recorded SHA-256 values. Read-only SC64 status showed no holder or reservations.\n\nInside the single exclusive session, AUX ping passed and the SC64 information query succeeded. `sc64_live.choose_port()` passed the scoped local guard and selected the live FTDI URI. The sole workload ROM upload returned exit 1 with `IO error: permission denied`. The runner stopped without retrying. No complete USB capture was saved, the workload ROM was not read back, and the parser did not run. The session manager restored the pinned park ROM and verified its full 180,224-byte readback at SHA-256 `019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97`; post-session status showed no holder or reservations. No physical reset, power cycle, firmware/SD write, GPU job, or paid inference occurred.\n\nThe private run receipt is `/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-20261031T175429Z/run_receipt.json` (SHA-256 `ec858303efef34d78a9d3c2f9acb2e0ee48b01a46d66e024d815d2dc1783c606`). The raw upload stdout/stderr remains private in the same directory; its SHA-256 is `2d099acb070435e7eefc95554e70b46ce27e7fa85b59d39b5ffcc83e108b2705`. Session context, including the owner authorization reference and input hashes, is in `run_context.json`. Preserve this attempt as PHYS diagnostic/partial evidence only. It adds no timing value and does not change the prior 32.4732% calibration **FAIL**.\n\n### Wiki handoff\n\nPlain-language summary: the first workload timing was not collected. The authorized console session reached the cart, but the one ROM upload failed with a permission-denied I/O error; the pinned park image was restored and verified. There is no physical timing to compare with the frozen simulation, and the older 32.47% calibration failure remains. Evidence pointers: this report; the HOST/SIM `build_manifest_v2.json` and `prediction_freeze_v2.json`; and private receipt `.../sco-296-tick-holdout-launch-halt-v1-20261031T175429Z/run_receipt.json`.\n\n### Upload error limit\n\nA read-only host inspection found the `sc64deployer` binary present as an executable arm64 file. Its captured upload output is only `IO error: permission denied`; that message does not identify whether the refusal came from the host USB permission path, the command option, or another layer. The preceding SC64 information query and teardown park upload succeeded, but neither proves the workload upload path. No permission changes, modified upload command, or second console attempt were made.\n",
+      "latestRevisionId": "714f493f-8038-44a3-a2e4-3b83f9378a9c",
+      "latestRevisionNumber": 4,
+      "createdByAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "createdByUserId": null,
+      "updatedByAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T04:00:00.374Z",
+      "updatedAt": "2026-10-31T17:56:57.068Z"
+    }
+  ],
+  "runs": [
+    {
+      "runId": "d8ea8d2b-1daa-47bb-99ef-8d97d0f5fbe6",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "330bf983-67c1-4409-82c7-4f39312601eb",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:51:15.906Z",
+      "finishedAt": "2026-10-31T17:57:43.136Z",
+      "createdAt": "2026-10-31T17:51:15.831Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 167080,
+        "billing_type": "subscription_included",
+        "input_tokens": 167080,
+        "outputTokens": 39870,
+        "output_tokens": 39870,
+        "cachedInputTokens": 5063040,
+        "cached_input_tokens": 5063040,
+        "cache_read_input_tokens": 5063040
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 795426,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 2 document revision(s), 1 workspace operation(s), 5 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:57:43.123Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:57:43.123Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "e8449a4a-fc5c-441c-8079-2a4d5f9df625",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:51:16.316Z",
+        "releasedAt": "2026-10-31T17:57:43.382Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "31313319-81d7-4446-8d08-166591abc786",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "87cc46a9-aac5-4927-a949-8e5c9f206f7f",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:49:55.501Z",
+      "finishedAt": "2026-10-31T17:51:15.604Z",
+      "createdAt": "2026-10-31T17:49:55.452Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 90356,
+        "billing_type": "subscription_included",
+        "input_tokens": 90356,
+        "outputTokens": 8493,
+        "output_tokens": 8493,
+        "cachedInputTokens": 1019392,
+        "cached_input_tokens": 1019392,
+        "cache_read_input_tokens": 1019392
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 684185,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 2 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:51:15.563Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:51:15.563Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "23c96328-0b68-4e9f-b28b-686126749b06",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:49:55.740Z",
+        "releasedAt": "2026-10-31T17:51:16.019Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "40fec11c-d00f-4b6e-bb0c-74752725ed03",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "31755763-c2b6-4679-93c4-159be2977eb2",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:46:43.586Z",
+      "finishedAt": "2026-10-31T17:48:44.200Z",
+      "createdAt": "2026-10-31T17:46:43.537Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 89957,
+        "billing_type": "subscription_included",
+        "input_tokens": 89957,
+        "outputTokens": 11282,
+        "output_tokens": 11282,
+        "cachedInputTokens": 2077184,
+        "cached_input_tokens": 2077184,
+        "cache_read_input_tokens": 2077184
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 340045,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 workspace operation(s), 3 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:48:44.190Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:48:44.190Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "904c656c-571a-4658-a207-7ba90742a786",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:46:43.838Z",
+        "releasedAt": "2026-10-31T17:48:44.378Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "2874b73f-74ff-420b-bc3e-78354afbbaf0",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "cd1562ba-3837-49d0-8869-d93ef397f9b3",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:43:28.265Z",
+      "finishedAt": "2026-10-31T17:46:43.352Z",
+      "createdAt": "2026-10-31T17:43:28.194Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 122719,
+        "billing_type": "subscription_included",
+        "input_tokens": 122719,
+        "outputTokens": 22829,
+        "output_tokens": 22829,
+        "cachedInputTokens": 2367232,
+        "cached_input_tokens": 2367232,
+        "cache_read_input_tokens": 2367232
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 481028,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Run output declared a concrete blocker",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:46:43.342Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "77bd04aa-5cb4-42fb-8a84-a7f054725c1d"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "77bd04aa-5cb4-42fb-8a84-a7f054725c1d",
+      "contextCommentId": "77bd04aa-5cb4-42fb-8a84-a7f054725c1d",
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:46:43.342Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "f85b2eb0-eb51-43d8-a5e7-efb5503ce7c5",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:43:28.630Z",
+        "releasedAt": "2026-10-31T17:46:43.644Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "11958747-6216-4aef-8222-64e01e5b3c66",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:12:04.432Z",
+      "finishedAt": "2026-10-31T17:13:53.149Z",
+      "createdAt": "2026-10-31T17:10:54.511Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 103352,
+        "billing_type": "subscription_included",
+        "input_tokens": 103352,
+        "outputTokens": 11571,
+        "output_tokens": 11571,
+        "cachedInputTokens": 1674240,
+        "cached_input_tokens": 1674240,
+        "cache_read_input_tokens": 1674240
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 502157,
+      "retryOfRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+      "scheduledRetryAt": "2026-10-31T17:11:55.590Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "issue_disposition_repair",
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 1 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:13:53.140Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:13:53.140Z",
+        "retryAt": "2026-10-31T17:11:55.590Z",
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "dadec968-3f7b-42cf-b53e-69ae0e9050bf",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:12:04.727Z",
+        "releasedAt": "2026-10-31T17:13:53.367Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "999e7e0c-1866-4ef0-9d00-0b2eda09b30a",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:08:22.377Z",
+      "finishedAt": "2026-10-31T17:10:54.170Z",
+      "createdAt": "2026-10-31T17:08:22.323Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 100739,
+        "billing_type": "subscription_included",
+        "input_tokens": 100739,
+        "outputTokens": 13400,
+        "output_tokens": 13400,
+        "cachedInputTokens": 2241536,
+        "cached_input_tokens": 2241536,
+        "cache_read_input_tokens": 2241536
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 2699737,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 2 issue comment(s), 1 workspace operation(s), 4 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:10:54.154Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:10:54.154Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "5447d5f3-0b30-478b-98b2-31eb295b6c8b",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:08:22.707Z",
+        "releasedAt": "2026-10-31T17:10:54.678Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "05a8f7bb-0afb-407f-b0e1-3d0b9c043fb3",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "afff3380-b323-4481-b0a2-6d35bcadf6f2",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T17:01:13.365Z",
+      "finishedAt": "2026-10-31T17:08:22.005Z",
+      "createdAt": "2026-10-31T17:01:13.300Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 205525,
+        "billing_type": "subscription_included",
+        "input_tokens": 205525,
+        "outputTokens": 50469,
+        "output_tokens": 50469,
+        "cachedInputTokens": 11758336,
+        "cached_input_tokens": 11758336,
+        "cache_read_input_tokens": 11758336
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 1193171,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 document revision(s), 1 workspace operation(s), 2 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:08:21.987Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:08:21.987Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "73907245-280e-4bf5-b622-317f00901321",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T17:01:13.928Z",
+        "releasedAt": "2026-10-31T17:08:22.493Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "a3f5723c-8716-4edc-bc4d-5e6e192a8a3c",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "9c0fc82d-8992-44cb-b822-2ef038a76b87",
+      "status": "succeeded",
+      "agentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T16:55:08.680Z",
+      "finishedAt": "2026-10-31T17:02:22.552Z",
+      "createdAt": "2026-10-31T16:55:08.612Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 648200,
+        "billing_type": "subscription_included",
+        "input_tokens": 648200,
+        "outputTokens": 125977,
+        "output_tokens": 125977,
+        "cachedInputTokens": 13986944,
+        "cached_input_tokens": 13986944,
+        "cache_read_input_tokens": 13986944
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 662606,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T17:02:22.540Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c",
+      "contextCommentId": "f4d3a1e2-d44b-42e3-aad9-90bfd5344a3c",
+      "contextIssueId": "42830b9c-67ae-4bf9-b9b4-f6e7acffddca",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T17:02:22.540Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "e504c3c0-333c-4da6-8fd8-be1a1dd90cc4",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "b3ec80ca-abbc-42fe-8bcf-4702d6ba87bb",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T16:55:09.144Z",
+        "releasedAt": "2026-10-31T17:02:22.759Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "d676e16f-8066-4186-b588-bfedbdebcd93",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "79736979-80be-4d89-ab8e-4d84e7985b9a",
+      "status": "failed",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T16:50:14.233Z",
+      "finishedAt": "2026-10-31T16:50:14.344Z",
+      "createdAt": "2026-10-31T16:50:14.178Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "setup_failed",
+      "error": null,
+      "usageJson": {},
+      "resultJson": {
+        "stopReason": "adapter_failed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "failed",
+      "livenessReason": "Run ended with failed (setup_failed)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "setup_failed",
+        "lastConfirmedActivityAt": "2026-10-31T16:50:14.233Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": null,
+      "environmentLease": null,
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "3ec7bff2-c3aa-4790-879f-789564ae27d1",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "0b256f5a-2f9d-4be5-a102-f13576d262f2",
+      "status": "failed",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T16:50:14.025Z",
+      "finishedAt": "2026-10-31T16:50:14.091Z",
+      "createdAt": "2026-10-31T16:50:13.972Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "setup_failed",
+      "error": null,
+      "usageJson": {},
+      "resultJson": {
+        "stopReason": "adapter_failed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "failed",
+      "livenessReason": "Run ended with failed (setup_failed)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "setup_failed",
+        "lastConfirmedActivityAt": "2026-10-31T16:50:14.025Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": null,
+      "environmentLease": null,
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "e412ade3-ceca-4180-9c72-3a65fb9c25a2",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "8da3930d-557a-446a-ac0a-12c1b33b59a5",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T04:00:09.772Z",
+      "finishedAt": "2026-10-31T04:01:07.672Z",
+      "createdAt": "2026-10-31T04:00:09.722Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 63814,
+        "billing_type": "subscription_included",
+        "input_tokens": 63814,
+        "outputTokens": 5394,
+        "output_tokens": 5394,
+        "cachedInputTokens": 1142144,
+        "cached_input_tokens": 1142144,
+        "cache_read_input_tokens": 1142144
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 308643,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 workspace operation(s), 4 activity event(s), 3 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T04:01:07.658Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T04:01:07.658Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "6e976282-971c-404b-a604-39d58724e959",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T04:00:10.062Z",
+        "releasedAt": "2026-10-31T04:01:07.829Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "b4b84c6d-8c24-493c-a9bb-1eba099836fb",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "b19b7fdc-604b-4e10-9240-89d990b9f698",
+      "status": "succeeded",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T03:57:55.917Z",
+      "finishedAt": "2026-10-31T04:00:09.420Z",
+      "createdAt": "2026-10-31T03:57:55.862Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 132260,
+        "billing_type": "subscription_included",
+        "input_tokens": 132260,
+        "outputTokens": 15158,
+        "output_tokens": 15158,
+        "cachedInputTokens": 2754048,
+        "cached_input_tokens": 2754048,
+        "cache_read_input_tokens": 2754048
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": 1054375,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "advanced",
+      "livenessReason": "Run produced concrete action evidence: 1 issue comment(s), 1 document revision(s), 1 workspace operation(s), 2 activity event(s), 2 tool/action event(s)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T04:00:09.394Z",
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T04:00:09.394Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "a68a6b38-9a94-4d11-8a3c-314fe624e3a8",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T03:57:56.154Z",
+        "releasedAt": "2026-10-31T04:00:09.875Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "7f9a52cb-3094-49e5-8865-8723a606db59",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "cfad1650-48a1-4ba2-b7e8-0b92bc8218e3",
+      "status": "succeeded",
+      "agentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-31T03:51:54.711Z",
+      "finishedAt": "2026-10-31T04:06:31.783Z",
+      "createdAt": "2026-10-31T03:51:54.650Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": null,
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 189696,
+        "billing_type": "subscription_included",
+        "input_tokens": 189696,
+        "outputTokens": 60407,
+        "output_tokens": 60407,
+        "cachedInputTokens": 8705664,
+        "cached_input_tokens": 8705664,
+        "cache_read_input_tokens": 8705664
+      },
+      "resultJson": {
+        "stopReason": "completed",
+        "timeoutFired": false,
+        "timeoutSource": "default",
+        "timeoutConfigured": false,
+        "effectiveTimeoutSec": 0
+      },
+      "logBytes": 906057,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "blocked",
+      "livenessReason": "Issue status is blocked",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": "2026-10-31T04:06:31.749Z",
+      "nextAction": null,
+      "wakeCommentIds": [
+        "327d38f7-6d09-4943-b08d-3ce349dffa81"
+      ],
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": "327d38f7-6d09-4943-b08d-3ce349dffa81",
+      "contextCommentId": "327d38f7-6d09-4943-b08d-3ce349dffa81",
+      "contextIssueId": "42830b9c-67ae-4bf9-b9b4-f6e7acffddca",
+      "execution": {
+        "phase": "completed",
+        "label": "Completed",
+        "cause": null,
+        "lastConfirmedActivityAt": "2026-10-31T04:06:31.749Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "5737ecf5-c747-4336-98b2-b0ceebeb103b",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "b3ec80ca-abbc-42fe-8bcf-4702d6ba87bb",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-31T03:51:55.009Z",
+        "releasedAt": "2026-10-31T04:06:32.134Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "e7c334ff-b70e-4075-92b9-007e7ba27b6e",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "60701140-cb4c-40cf-9f20-33e52d6e7192",
+      "status": "interrupted",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-30T07:57:07.713Z",
+      "finishedAt": "2026-10-30T07:58:42.567Z",
+      "createdAt": "2026-10-30T07:53:46.339Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "server_shutdown_interrupted",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "interrupted",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": "709aa70b-030a-4cd1-bd2a-bce05dee5c96",
+      "scheduledRetryAt": "2026-10-30T07:54:54.398Z",
+      "scheduledRetryAttempt": 2,
+      "scheduledRetryReason": "transient_failure",
+      "livenessState": "needs_followup",
+      "livenessReason": "Run interrupted (server_shutdown_interrupted)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "server_shutdown_interrupted",
+        "lastConfirmedActivityAt": "2026-10-30T07:58:24.478Z",
+        "retryAt": "2026-10-30T07:54:54.398Z",
+        "attempt": 3,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "709aa70b-030a-4cd1-bd2a-bce05dee5c96",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "98cd5a70-26c4-41ba-9b4f-f27db27836fd",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:57:08.499Z",
+        "releasedAt": "2026-10-30T07:58:42.783Z"
+      },
+      "retryExhaustedReason": "Bounded retry exhausted after 2 scheduled attempts; no further automatic retry will be queued"
+    },
+    {
+      "runId": "709aa70b-030a-4cd1-bd2a-bce05dee5c96",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "b912ac9a-8715-4a0b-a1de-37706913521f",
+      "status": "interrupted",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-30T07:53:06.885Z",
+      "finishedAt": "2026-10-30T07:53:46.088Z",
+      "createdAt": "2026-10-30T07:51:17.466Z",
+      "invocationSource": "automation",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "server_shutdown_interrupted",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "interrupted",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": "4adbdfe2-3a14-4ae0-b702-28bafbf69f94",
+      "scheduledRetryAt": "2026-10-30T07:51:42.133Z",
+      "scheduledRetryAttempt": 1,
+      "scheduledRetryReason": "transient_failure",
+      "livenessState": "needs_followup",
+      "livenessReason": "Run interrupted (server_shutdown_interrupted)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "server_shutdown_interrupted",
+        "lastConfirmedActivityAt": "2026-10-30T07:53:45.285Z",
+        "retryAt": "2026-10-30T07:51:42.133Z",
+        "attempt": 2,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": "4adbdfe2-3a14-4ae0-b702-28bafbf69f94",
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "7f01328a-ceda-4e01-b019-31466788f8b2",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:53:08.464Z",
+        "releasedAt": "2026-10-30T07:53:46.255Z"
+      },
+      "retryExhaustedReason": null
+    },
+    {
+      "runId": "4adbdfe2-3a14-4ae0-b702-28bafbf69f94",
+      "runtimeMode": "legacy",
+      "wakeupRequestId": "dd2b092a-2f19-42ab-aa71-82a7cb3ac1e2",
+      "status": "interrupted",
+      "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "adapterType": "codex_local",
+      "startedAt": "2026-10-30T07:51:02.234Z",
+      "finishedAt": "2026-10-30T07:51:17.084Z",
+      "createdAt": "2026-10-30T07:46:54.720Z",
+      "invocationSource": "assignment",
+      "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "errorCode": "server_shutdown_interrupted",
+      "error": null,
+      "usageJson": {
+        "billingType": "subscription_included",
+        "inputTokens": 0,
+        "billing_type": "subscription_included",
+        "input_tokens": 0,
+        "outputTokens": 0,
+        "output_tokens": 0,
+        "cachedInputTokens": 0,
+        "cached_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "resultJson": {
+        "stopReason": "interrupted",
+        "timeoutFired": false,
+        "timeoutSource": "config",
+        "timeoutConfigured": true,
+        "effectiveTimeoutSec": 1800
+      },
+      "logBytes": null,
+      "retryOfRunId": null,
+      "scheduledRetryAt": null,
+      "scheduledRetryAttempt": 0,
+      "scheduledRetryReason": null,
+      "livenessState": "needs_followup",
+      "livenessReason": "Run interrupted (server_shutdown_interrupted)",
+      "continuationAttempt": 0,
+      "lastUsefulActionAt": null,
+      "nextAction": null,
+      "wakeCommentIds": null,
+      "queuedCommentSourceWakeIds": null,
+      "wakeCommentId": null,
+      "contextCommentId": null,
+      "contextIssueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "execution": {
+        "phase": "failed",
+        "label": "Failed",
+        "cause": "server_shutdown_interrupted",
+        "lastConfirmedActivityAt": "2026-10-30T07:51:14.386Z",
+        "retryAt": null,
+        "attempt": 1,
+        "maxAttempts": 3,
+        "recoveryOwner": null,
+        "nextAction": null,
+        "permittedActions": [
+          "inspect_run"
+        ],
+        "predecessorRunId": null,
+        "successorRunId": null
+      },
+      "environment": {
+        "id": "377bfc74-efda-4547-a003-eee9e5360982",
+        "name": "Local",
+        "driver": "local"
+      },
+      "environmentLease": {
+        "id": "88d42359-22f1-4407-a6ac-ad30ca9e6fe6",
+        "status": "released",
+        "leasePolicy": "ephemeral",
+        "provider": "local",
+        "providerLeaseId": null,
+        "executionWorkspaceId": "f809340e-7bb5-4ba2-8a58-c28253ddd3ee",
+        "workspacePath": null,
+        "failureReason": null,
+        "cleanupStatus": null,
+        "acquiredAt": "2026-10-30T07:51:03.082Z",
+        "releasedAt": "2026-10-30T07:51:17.264Z"
+      },
+      "retryExhaustedReason": null
+    }
+  ],
+  "comments": [
+    {
+      "id": "7c8eb481-5f48-4b73-8ce0-60af3073cefc",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Wiki acceptance update: the PHYS four-mode RSP launch-to-HALT capture, exact frozen comparison and prior FAIL qualification are now added to the EXISTING Tensor64 Wiki hardware-measurements.md and standup.md. Original wiki bytes backed up privately at /Volumes/NVM/Paperclip/ops/wiki-repair-2026-10-31/sco296-phys-update/manifest.json. Current file SHA256 hardware-measurements b0d3abaa0d5d20b4da69999eebde0ab772fa19c7f90a3385b5607c055036b33d; standup 6369ba6bd8da71e66401bfc967190804fdc892446d103ba2117c9be10241eb9c. Raw private capture remains confined to Tensor64-Private. No new console run, calibration-pass claim, model inference or external publication.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T18:08:04.609Z",
+      "updatedAt": "2026-10-31T18:08:04.609Z"
+    },
+    {
+      "id": "79c43999-7666-435d-b72b-296302e30aae",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "SCO-296 PHYS EVIDENCE ACCEPTED as single ordered four-case capture, NOT calibrator PASS or model token performance. Source-changed runner sequence upload-before-debug, original prior failure unchanged, new private run directory /Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-upload-first-sourcefix 0700; corrected wrapper SHA256 3da665efa68461b2fc557f3a7c38d16e04281d9a3604b5540d995acf18bb4e00; ROM dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735; frozen prospective SIM 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1. One physical session: upload rc0, USB DONE four modes, 4/4 parser statuses HALT+BREAK timeout0, 196608-byte full ROM readback byte-exact, 180224-byte pinned park readback exact SHA019da4e5..., SC64 lock/reservations free, no hardware/power/firmware/SD change. Raw USB sha158c582d48060c436d68b779c29d8c8272b72bb525006567180e2e0b9afc5317, private parsed sha425e1ff53044a571d9a2047d4761e774229cd1ca07f1e4845b8e83a984431007. PHYS CPU CP0 launch-to-HALT Count ticks by RSP neutral ops: 0=>91, 128=>228, 512=>805, 2048=>3098. Prospectively frozen RSP-only SIM points 3.75/195.75/771.75/3075.75; residuals +87.25/+32.25/+33.25/+22.25 ticks include CPU launch/poll. Saved read-only rerunnable score_capture.py SHA 826ec90bd53eb78c531f595ef4255881155e66634c5bf236bc72c1bfa9a13364, output prospective_score_v1.json SHA 709bb5398cc5ac3b59bf6b497295424a8cd2549fd0669b6715d8af49ae277ac7, both private. All four inside broad *unmeasured* 0..4096 overhead prior, not meaningful model accuracy proof. Empty first mode has elevated startup; one ordered sample/case, no noise or calibrated external clock. Prior five-case 32.4732% calibration FAIL unchanged. Next one SOURCE-ONLY action: use these new physical outcomes with frozen pre-run rules to classify constant-vs-first-start transient overhead, propose minimal next preregistered repeat/ABBA design, but NO new console session without separate owner scope.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T18:04:06.159Z",
+      "updatedAt": "2026-10-31T18:04:06.159Z"
+    },
+    {
+      "id": "83177052-4781-494b-99f4-c598c375e7d6",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "OWNER-AUTHORIZED ONE SOURCE-CHANGED PHYSICAL SESSION after diagnosing previous upload permission error. First SCO-296 PHYS run launched sc64deployer debug --no-writeback (owns same FTDI USB) BEFORE sc64deployer upload, which returned IO error: permission denied. Previously SUCCESSFUL SCO-285 runner reverses this order: upload then debug. Source-only replacement copied immutable original into private 0700 directory /Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-upload-first-sourcefix/run_once.py (SHA-256 3da665efa68461b2fc557f3a7c38d16e04281d9a3604b5540d995acf18bb4e00), only difference moves debugger after completed upload and guards cleanup, original SHA 21a856a9... and prior failure receipt preserved. Python syntax and AST exact single sc64_session, single debug listener after upload, one workload upload pass. SC64 lock/reservations clear and no port holder; offline preflight local main-only passed and operator online origin main-only verified previously. ROM dcbe2ccc... / unchanged prospective SIM freeze 02a3cf75... hashes reverified. Owner directs exactly ONE final bounded same-ROM physical measurement session via this corrected one-use runner, with exclusive SC64 lock, original automatic park SHA and full readback, fail-closed raw parser; no power/firmware/voltage/SD/GPU or repeat if it fails. Source sequencing is a distinct changed-state cause; no prior physical timing exists. This exact operator-run result will be added to SCO-296; do not start parallel Runtime runs.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T18:02:55.434Z",
+      "updatedAt": "2026-10-31T18:02:55.434Z"
+    },
+    {
+      "id": "9920d5b9-2e85-40cd-ab18-15a5a908a081",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "d8ea8d2b-1daa-47bb-99ef-8d97d0f5fbe6",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The one-use physical session is complete as a PHYS partial attempt: the sole workload ROM upload returned exit 1 with `IO error: permission denied`; no timing point exists. The pinned park ROM was restored and verified, and the SC64 lock is released. The updated [calibration report](/SCO/issues/SCO-296#document-report) includes the hashes, evidence limits, and Wiki handoff. The existing physical scope prohibits another attempt. I am handing SCO-296 to the owner for review and any next bounded direction.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:57:17.669Z",
+      "updatedAt": "2026-10-31T17:57:17.669Z"
+    },
+    {
+      "id": "48e99e58-19aa-4740-aafa-9f9ace10313a",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "OWNER CHANGED-STATE ACCESS/IDENTITY FIX FOR ONE SCO-296 PHYSICAL SESSION. Exact source of previous no-run: managed Runtime agent private environment cannot authenticate GitHub `git ls-remote`, exit128 'could not read Username ... Device not configured'; ROM never uploaded. The Tensor64 canonical `scripts/check_upstream_main_only.sh` explicitly PROVIDES `T64_OFFLINE_PREFLIGHT=1` or `T64_ALLOW_OFFLINE=1` for THIS CASE: when remote unreadable it still FAILS unless local repo is current branch main with exactly refs/heads/main (and reports local only). Owner now authorizes `T64_OFFLINE_PREFLIGHT=1` only on the one-use SC64 runner process, NOT global shell/service and not a shortcut around source hashes, outside the live authenticated Github check. Independent operator online `git ls-remote --heads origin` observed exactly main commit 0387a775c1cf8173cdeed6b264a9267d393cad0f, so remote was checked externally; generated ROM/freeze hashes are unchanged: ROM dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735; freeze 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1; build manifest 9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258. At session time again independently check `git branch --show-current`, `git for-each-ref refs/heads`, full exact ROM/freeze digests, SC64 lock/reservation, no other holder, valid pinned park ROM. One scoped upload/4-case capture via existing sc64_session, <=900s, AUX, proper ftdi:// port via live.choose_port, unmodified USB, full ROM readback and strict parser, verified park readback and released lock. No reset, firmware/voltage/SD write, paid inference, extra attempts or GPU. If any real hash/lease/port/safety check fails, stop before upload. This is not turning off the branch requirement, merely the built-in offline fallback in an isolated no-GitHub-credential run. Preserve original failed/negative receipts and 32.47% calibration failure until physical scored result.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:52:58.781Z",
+      "updatedAt": "2026-10-31T17:52:58.781Z"
+    },
+    {
+      "id": "49eb7090-e79c-4084-bf0b-4c95b3cee13f",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "31313319-81d7-4446-8d08-166591abc786",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Replacement-session preflight — 2026-10-31T17:50:46Z\n\nI rechecked the changed online guard state before entering a physical session. `git ls-remote --heads origin` failed with exit 128: `fatal: could not read Username for https://github.com: Device not configured`. `scripts/check_upstream_main_only.sh` consequently exited 2 (`could not verify origin branches`). I did not set an offline override. Local checkout is `main` with only `refs/heads/main`; that does not satisfy the required remote verification. The read-only SC64 reservation status was clear (`lock_holder: null`, `reservations: []`), but I stopped before acquiring the one replacement session as instructed for a failed remote preflight. No port selection, console touch, upload, capture, readback, parser, or park action occurred in this replacement attempt.\n\nPreflight identities still match: workload ROM SHA-256 `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; immutable SIM freeze SHA-256 `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`; build manifest SHA-256 `9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258`; parser SHA-256 `811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9`. Private negative receipt (directory mode 0700, file mode 0600): `/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-20261031T175046Z/run_receipt.json`, SHA-256 `08d450aefb388e9e1d54803410589e1132c3613077ebb21013106a177f0b7873`.\n\nThe earlier session remains consumed; it safely restored and verified the pinned park ROM but produced no workload timing. This replacement attempt acquired no session. There is still no PHYS point, and the previous 32.4732% calibration residual remains **FAIL**. No model/GPU, physical reset/power, firmware/SD write, or paid inference occurred.\n\nWiki handoff: The owner authorized one replacement physical timing session after the remote-main check was reported repaired, but this checkout could not authenticate the live remote query. Preserve the new fixture as SIM/UNCLEAN only, add no PHYS point, and do not infer model throughput. Evidence pointers: `benchmarks/n64/rsp_tick_holdout_v1/prediction_freeze_v2.json`, `build_manifest_v2.json`, and the private negative receipt above.\n\nManually loaded skills: `paperclip`; `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `tensor64-evidence`, `z-agent-tensor64-hil` (authenticated library API), `tensor64-sc64-loop`, `tensor64-build-ares`, `tensor64-branch-workflow`, `n64-physical-measurement`, `n64-benchmark-rom`, `n64-summercart64`, `n64-rsp-and-sp-dma`, and `n64-vr4300-core-analysis`.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:51:05.385Z",
+      "updatedAt": "2026-10-31T17:51:05.385Z"
+    },
+    {
+      "id": "a3eab95d-777e-4917-a1ef-7f0d40c8e408",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "40fec11c-d00f-4b6e-bb0c-74752725ed03",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "SCO-296 is now `in_review` with a pending human-only disposition question. The recovery action is resolved, and its resolution note records the cause, action, and hand-back.\n\nThe direct retry was rejected as stale because the task was still `in_progress` and the recovery action was Runtime-owned. I left the issue assigned to Runtime and used a real waiting path instead. No calibration work or console action was repeated; the single physical session remains consumed, with no workload timing point and the prior 32.4732% failure unchanged.\n\nManually loaded: Paperclip skill. No N64 technical work was performed, so I did not load N64 skills.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "internal_agent_write",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "internal_agent_write"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:48:44.275Z",
+      "updatedAt": "2026-10-31T17:48:44.275Z"
+    },
+    {
+      "id": "b1b4eed6-92a0-4540-8a50-acc96169b90e",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "2874b73f-74ff-420b-bc3e-78354afbbaf0",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Clarification to the receipt: the guard reported that remote branch state could not be verified (its `git ls-remote --heads origin` result was empty); the available evidence does not distinguish network failure from another empty-result cause. “No ROM readback” means the workload ROM was not uploaded/read back; the park ROM readback was completed and verified as SHA-256 `019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97`.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:46:34.054Z",
+      "updatedAt": "2026-10-31T17:46:34.054Z"
+    },
+    {
+      "id": "330bc37b-ce5d-4e70-8afb-9273118c5a05",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "2874b73f-74ff-420b-bc3e-78354afbbaf0",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Physical preflight outcome — 2026-10-31 UTC\n\n**Stopped before ROM upload.** The owner-authorized one-session scope was started with `sc64_session(wait_timeout=0, hold_timeout=900, preflight_ping=True)`. The read-only reservation check immediately beforehand showed no holder or reservations. The SC64 AUX ping passed on `/dev/cu.usbserial-SC64A9NQ69`. Before upload, `sc64_live.choose_port()` ran the required Tensor64 main-only guard, which stopped because it could not verify remote branches (`git ls-remote` unavailable; guard exit 2). The live FTDI URI therefore was not proven. No ROM upload, USB listener/capture, timing read, ROM readback, parser run, or PHYS timing result occurred. The one-session authorization has been consumed; no retry or second session was attempted.\n\nThe session manager restored the pinned park ROM and verified its full readback: 180,224 bytes, SHA-256 `019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97`. A post-session read-only status showed no lock holder and no reservations. No physical reset, power cycle, firmware/SD write, or GPU activity occurred.\n\nExact preflight identities were rechecked immediately before the session: HOST ROM SHA-256 `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; committed prospective SIM freeze SHA-256 `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`; build manifest SHA-256 `9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258`; capture parser SHA-256 `811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9`. The private run wrapper SHA-256 is `21a856a9d356e83dc84348ec5652fde47a9de10867e90d36fd36a1e3b6260a1c`.\n\nPrivate receipt: `/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-20261031T174519Z/run_receipt.json`. The run directory is mode 0700; the receipt records the failed selector and verified park restoration. No timing captures were made. The prior 32.4732% calibration residual remains **FAIL**.\n\nWiki handoff: This bounded physical attempt produced no workload timing because the source guard could not establish remote branch state before selecting a live FTDI URI. The cart responded to AUX ping and was safely returned to the hash-verified park ROM. Keep the new four-mode fixture marked SIM/UNCLEAN only; do not add any PHYS point. Evidence pointers: `benchmarks/n64/rsp_tick_holdout_v1/prediction_freeze_v2.json`, `build_manifest_v2.json`, and the private run receipt above.\n\nManually loaded N64/Tensor64 skills: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `z-agent-tensor64-hil` (authenticated library API), `tensor64-sc64-loop`, `tensor64-build-ares`, `tensor64-branch-workflow`, `n64-physical-measurement`, `n64-benchmark-rom`, `n64-summercart64`, `n64-rsp-and-sp-dma`, `n64-vr4300-core-analysis`, and `tensor64-evidence`.\n",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:46:06.876Z",
+      "updatedAt": "2026-10-31T17:46:06.876Z"
+    },
+    {
+      "id": "77bd04aa-5cb4-42fb-8a84-a7f054725c1d",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "onBehalfOfUserId": null,
+      "authorType": "user",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Owner-directed 2026-10-31 CHANGED SCOPE for one separately authorized, bounded PHYSICAL N64 timing measurement, in the SAME SCO-296 and assigned Tensor64 Runtime only. This is separate from completed source-only freeze. At fresh preflight verify existing ROM SHA-256 dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735 and immutable prediction_freeze_v2.json SHA-256 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1; freeze is already committed and must not change after observing PHYS. The 4-case ROM has t64_crash_recovery_install first and parser fail-closed T64TICK START/SAMPLE/DONE + exact host ROM attestation, raw Count wrap. Current read-only SC64 reserve status: lock_holder null, reservations []. Owner now authorizes ONE session with existing scripts/sc64_lock.py sc64_session, exclusive lock, wait_timeout 0, hold_timeout <=1200 seconds, preflight AUX ping, exact ROM upload via live.choose_port URI (NOT raw /dev path), USB unmodified capture and full ROM readback/verified immutable spans, parser verify with original ROM hash, event/CRC status, and verified pinned park ROM restoration/readback on both success/failure. No power cycle, physical reset button, voltage/firmware/SD write, second session, GPU use, modified ROM or paid inference. Save raw bytes to /Volumes/NVM/Tensor64-Private/working/physical-sc64/ with source/toolchain hashes and permission 0700; redacted/aggregate receipt to issue. One ordered set is DESCRIPTIVE PHYS; old 32.4732% failure does not disappear and no external-time calibration/noise bounds. If any safety prerequisite fails or host port cannot be proven, stop BEFORE upload and document exact blocker; do not retry or request more hardware access in a loop. If SCO-296 has already acquired any session in the interim, do not initiate another one. This is a meaningful new authorization/evidence target, not an unchanged recovery handback.",
+      "presentation": null,
+      "metadata": null,
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:43:28.145Z",
+      "updatedAt": "2026-10-31T17:43:28.145Z"
+    },
+    {
+      "id": "4118cf6d-174d-4eca-92de-1f711d7a1023",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "warning",
+        "title": "Agent needs attention",
+        "detailsDefaultOpen": false,
+        "density": "compact"
+      },
+      "metadata": {
+        "version": 1,
+        "sourceRunId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+        "recovery": {
+          "kind": "disposition_repair_escalated",
+          "actionId": "411bd218-f3f6-4073-8040-ea1cc3f8dc9d",
+          "attemptCount": 2,
+          "maxAttempts": 2,
+          "reason": "unchanged_source_state_exhausted",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17"
+        },
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "411bd218-f3f6-4073-8040-ea1cc3f8dc9d"
+              },
+              {
+                "type": "key_value",
+                "label": "Cause",
+                "value": "deliberate_wait_without_target"
+              },
+              {
+                "type": "key_value",
+                "label": "Previous status",
+                "value": "in_progress"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "board"
+              },
+              {
+                "type": "run_link",
+                "label": "Latest run",
+                "runId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+                "title": "succeeded"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:13:53.319Z",
+      "updatedAt": "2026-10-31T17:13:53.319Z"
+    },
+    {
+      "id": "b14ea63f-385f-44f5-a8cf-1902f1bef02f",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Cause: the missing fixture contract is now answered, and the latest Runtime recovery run is active on SCO-296.\nAction: recovery restore-to-todo was rejected as stale because the task is already live; prior HOST ROM and body-only SIM freeze remain preserved.\nHand-back: Tensor64 Runtime, finish source-only launch-to-HALT SIM predictions including CPU launch/poll before any physical timings; no console action is authorized.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:13:31.867Z",
+      "updatedAt": "2026-10-31T17:13:31.867Z"
+    },
+    {
+      "id": "28512e86-0c82-4491-8a9b-67b04f661969",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Cause: the prior disposition lacked a target; the owner has now supplied the fixture and timing boundary.\nAction: V2 is body-only; Runtime must freeze launch-to-HALT SIM predictions including CPU launch/poll before any physical timing is read. No console action is authorized.\nHand-back: Tensor64 Runtime, retry the existing source-only T64-TICK-HOLDOUT-LAUNCH-HALT-V1 task.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:10:40.159Z",
+      "updatedAt": "2026-10-31T17:10:40.159Z"
+    },
+    {
+      "id": "3103d0a6-f458-45d4-978a-0ddc13ec330f",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Cause: the target was previously missing; the owner has now supplied the new fixture and timing boundary.\nAction: V2 freezes RSP-body-only SIM points, so Runtime still needs launch-to-HALT predictions with CPU launch/poll included; no console action is authorized.\nHand-back: Tensor64 Runtime, continue the existing source-only task for T64-TICK-HOLDOUT-LAUNCH-HALT-V1 and freeze predictions before reading any physical timings.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:10:19.126Z",
+      "updatedAt": "2026-10-31T17:10:19.126Z"
+    },
+    {
+      "id": "213df596-121f-4f45-9071-4e13754896a0",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "05a8f7bb-0afb-407f-b0e1-3d0b9c043fb3",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Saved the updated [Tick simulator calibration diagnosis](/SCO/issues/SCO-296#document-report) with the new source/build receipt and prospective SIM freeze. The final HOST ROM SHA-256 is `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; the committed V2 freeze SHA-256 is `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`. SIM RSP-only points are 3.75, 195.75, 771.75, and 3,075.75 nominal Count ticks for 0/128/512/2,048 neutral operations; CPU launch/poll overhead is still uncalibrated. No timing captures were opened and no emulator or console action occurred. The previous 32.47% calibration failure remains FAIL; a physical run still needs its separate exact-ROM-hash scope and device authorization.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T17:08:11.692Z",
+      "updatedAt": "2026-10-31T17:08:11.692Z"
+    },
+    {
+      "id": "b0a08949-66b7-442b-82f5-e9cc51e42a3b",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "The automatic review-path repair finished without saving a scheduled check, reviewer, approval, or other maintained path. Paperclip has blocked this task for a board decision; no further automatic follow-up is scheduled.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "danger",
+        "title": "No follow-up scheduled",
+        "detailsDefaultOpen": false
+      },
+      "metadata": {
+        "version": 1,
+        "recoveryResponsibility": "system",
+        "sourceRunId": "d676e16f-8066-4186-b588-bfedbdebcd93",
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "1200be9a-46a0-473c-a5d7-983178fff846"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "Board decision required"
+              },
+              {
+                "type": "key_value",
+                "label": "Next action",
+                "value": "Inspect the run, then restore a scheduled check or review path, retry the original assignee, or record an intentional resolution."
+              }
+            ]
+          },
+          {
+            "title": "Run evidence",
+            "rows": [
+              {
+                "type": "run_link",
+                "label": "Source run",
+                "runId": "d676e16f-8066-4186-b588-bfedbdebcd93",
+                "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+                "title": "failed"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T16:50:14.449Z",
+      "updatedAt": "2026-10-31T16:50:14.449Z"
+    },
+    {
+      "id": "a38df814-6d92-44e3-a935-1b0f3bb76687",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "e412ade3-ceca-4180-9c72-3a65fb9c25a2",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Cause: the next blind target is unspecified and the earlier prose request had no waiting path. I saved a human-only question card and returned the issue to Tensor64 Runtime in review; no new calibration or console action was performed.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T04:00:59.062Z",
+      "updatedAt": "2026-10-31T04:00:59.062Z"
+    },
+    {
+      "id": "5fde95b9-436a-484c-b6e9-e88f2a0e2696",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "authorUserId": null,
+      "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+      "authorType": "agent",
+      "createdByRunId": "b4b84c6d-8c24-493c-a9bb-1eba099836fb",
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Saved [Tick simulator calibration diagnosis](/SCO/issues/SCO-296#document-report). The 32.47% failure is isolated to the single-sample `empty64` case; missing fixed start/wait/observation overhead is plausible but unproven. Existing five-case predictions remain frozen and disclosed; Q6 summaries encountered in the tracked artifact are marked nonblind. I did not create a new prospective freeze because this task names no distinct unseen measurement set or exact ROM/timing contract. To freeze the next one without inventing a target, please identify the target ROM/workload and timing boundary. No console run is requested or authorized here.",
+      "presentation": null,
+      "metadata": {
+        "version": 1,
+        "authorizationReason": "allow_self",
+        "sections": [
+          {
+            "title": "Authorization",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Reason",
+                "value": "allow_self"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-31T04:00:05.547Z",
+      "updatedAt": "2026-10-31T04:00:05.547Z"
+    },
+    {
+      "id": "e29e4952-ee03-41b5-be05-10a42c4517b7",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+      "authorAgentId": null,
+      "authorUserId": null,
+      "onBehalfOfUserId": null,
+      "authorType": "system",
+      "createdByRunId": null,
+      "derivedAuthorAgentId": null,
+      "derivedCreatedByRunId": null,
+      "derivedAuthorSource": null,
+      "clientRequestId": null,
+      "conversationSessionGeneration": null,
+      "origin": "comment",
+      "fastResponseRequestId": null,
+      "body": "Paperclip retried this issue's run after it ended without finishing, but the bounded retry budget is spent and it still has no live execution path. Moving it to `blocked` so it is visible for intervention.",
+      "presentation": {
+        "kind": "system_notice",
+        "tone": "danger",
+        "title": "No live execution path",
+        "detailsDefaultOpen": false
+      },
+      "metadata": {
+        "version": 1,
+        "recoveryResponsibility": "system",
+        "sourceRunId": "e7c334ff-b70e-4075-92b9-007e7ba27b6e",
+        "sections": [
+          {
+            "title": "Recovery",
+            "rows": [
+              {
+                "type": "key_value",
+                "label": "Recovery action",
+                "value": "26fe474b-8c8a-4ee2-8548-afa946ace046"
+              },
+              {
+                "type": "key_value",
+                "label": "Recovery owner",
+                "value": "Board decision required"
+              },
+              {
+                "type": "key_value",
+                "label": "Next action",
+                "value": "Inspect the evidence, then retry the original owner, explicitly reassign, repair the execution path, or record an intentional resolution"
+              }
+            ]
+          },
+          {
+            "title": "Run evidence",
+            "rows": [
+              {
+                "type": "run_link",
+                "label": "Source run",
+                "runId": "e7c334ff-b70e-4075-92b9-007e7ba27b6e",
+                "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+                "title": "interrupted"
+              },
+              {
+                "type": "key_value",
+                "label": "Failure code",
+                "value": "server_shutdown_interrupted"
+              },
+              {
+                "type": "key_value",
+                "label": "Failure summary",
+                "value": "Interrupted by graceful server shutdown (SIGTERM)"
+              }
+            ]
+          }
+        ]
+      },
+      "deletedAt": null,
+      "deletedByType": null,
+      "deletedByAgentId": null,
+      "deletedByUserId": null,
+      "deletedByRunId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-30T08:01:05.835Z",
+      "updatedAt": "2026-10-30T08:01:05.835Z"
+    }
+  ]
+}

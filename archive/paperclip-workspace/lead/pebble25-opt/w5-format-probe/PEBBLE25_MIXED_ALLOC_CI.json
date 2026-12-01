@@ -1,0 +1,468 @@
+{
+  "schema": "t64.pebble25.mixed_allocation.ci/1",
+  "bead": "b-v2qma",
+  "seat": "tensor64-lead",
+  "classification": "HOST-CPU paired intervals on the held-out half; no N64/RSP/PI/ROM/timing claim",
+  "policies_source": "/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/lead/pebble25-opt/w5-format-probe/PEBBLE25_MIXED_ALLOC.json",
+  "bootstrap": {
+    "resamples": 10000,
+    "position_rng": 1,
+    "cluster_rng": 2,
+    "note": "cluster bootstrap resamples the 4 report prompts with all 24 of their positions; quote it, and treat it as coarse with 4 clusters"
+  },
+  "summary": {
+    "uniform W4": {
+      "payload_bytes": 13453800,
+      "mean_KL_bits": 0.1498104224708284,
+      "median_KL_bits": 0.1394443501559121,
+      "max_KL_bits": 0.47444532276746676,
+      "argmax_matches": 79,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.1498104224708284,
+        "ci95": [
+          0.12838369200690342,
+          0.17125400891562928
+        ],
+        "se": 0.010982012271415638
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.1498104224708284,
+        "ci95": [
+          0.12653830995285523,
+          0.1844951475332207
+        ],
+        "se": 0.015064159343498801,
+        "clusters": 4
+      }
+    },
+    "uniform W5": {
+      "payload_bytes": 16619400,
+      "mean_KL_bits": 0.042853654009096055,
+      "median_KL_bits": 0.03487898204824717,
+      "max_KL_bits": 0.2088579541629996,
+      "argmax_matches": 89,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.042853654009096055,
+        "ci95": [
+          0.035835366599411236,
+          0.05030207856348115
+        ],
+        "se": 0.0036847339487888816
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.042853654009096055,
+        "ci95": [
+          0.03657684362924359,
+          0.049130464388948525
+        ],
+        "se": 0.003384352502875838,
+        "clusters": 4
+      }
+    },
+    "uniform W6": {
+      "payload_bytes": 19785000,
+      "mean_KL_bits": 0.009735179435551026,
+      "median_KL_bits": 0.008072479399726863,
+      "max_KL_bits": 0.05939460699616244,
+      "argmax_matches": 91,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.009735179435551026,
+        "ci95": [
+          0.007961808278207905,
+          0.01177082657092069
+        ],
+        "se": 0.0009626037710379893
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.009735179435551026,
+        "ci95": [
+          0.00826888992280263,
+          0.0115819670287971
+        ],
+        "se": 0.0008842111477226763,
+        "clusters": 4
+      }
+    },
+    "uniform W8": {
+      "payload_bytes": 26116200,
+      "mean_KL_bits": 0.0005659169491503173,
+      "median_KL_bits": 0.00042931478875800463,
+      "max_KL_bits": 0.0035285182912655135,
+      "argmax_matches": 95,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.0005659169491503173,
+        "ci95": [
+          0.00046162931752225385,
+          0.0006848561760883569
+        ],
+        "se": 5.6426657258957964e-05
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.0005659169491503173,
+        "ci95": [
+          0.0005115901200294202,
+          0.0006202437782712142
+        ],
+        "se": 2.8654686926600038e-05,
+        "clusters": 4
+      }
+    },
+    "mixed L=0.01": {
+      "payload_bytes": 18361720,
+      "mean_KL_bits": 0.015859346640624095,
+      "median_KL_bits": 0.013874008365384372,
+      "max_KL_bits": 0.08889783217127481,
+      "argmax_matches": 87,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.015859346640624095,
+        "ci95": [
+          0.013086381934911068,
+          0.01893075510834172
+        ],
+        "se": 0.0014788388164649203
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.015859346640624095,
+        "ci95": [
+          0.014161059825319412,
+          0.01755763345592878
+        ],
+        "se": 0.0009162872970739575,
+        "clusters": 4
+      }
+    },
+    "mixed L=0.03": {
+      "payload_bytes": 16880520,
+      "mean_KL_bits": 0.034543574928057645,
+      "median_KL_bits": 0.029962453263006457,
+      "max_KL_bits": 0.18336095971051775,
+      "argmax_matches": 86,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.034543574928057645,
+        "ci95": [
+          0.02857512424603647,
+          0.041174804671233196
+        ],
+        "se": 0.003201553118350367
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.034543574928057645,
+        "ci95": [
+          0.027578806966990554,
+          0.04232471228535043
+        ],
+        "se": 0.004006711357787055,
+        "clusters": 4
+      }
+    },
+    "mixed L=0.08": {
+      "payload_bytes": 14435016,
+      "mean_KL_bits": 0.1015619973249439,
+      "median_KL_bits": 0.09645641447676087,
+      "max_KL_bits": 0.5272033468832277,
+      "argmax_matches": 84,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.1015619973249439,
+        "ci95": [
+          0.08586284727159349,
+          0.1183790158640055
+        ],
+        "se": 0.008276491961866165
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.1015619973249439,
+        "ci95": [
+          0.07938447742396826,
+          0.12373951722591953
+        ],
+        "se": 0.011483426074002517,
+        "clusters": 4
+      }
+    },
+    "mixed L=0.2": {
+      "payload_bytes": 13617640,
+      "mean_KL_bits": 0.14434813413046158,
+      "median_KL_bits": 0.11499164077281641,
+      "max_KL_bits": 0.5478607543002673,
+      "argmax_matches": 80,
+      "positions": 96,
+      "kl_position_bootstrap": {
+        "mean": 0.14434813413046158,
+        "ci95": [
+          0.12268876492702749,
+          0.16668744681984737
+        ],
+        "se": 0.011246210234174794
+      },
+      "kl_cluster_bootstrap": {
+        "mean": 0.14434813413046158,
+        "ci95": [
+          0.11927071913145433,
+          0.18296534535479622
+        ],
+        "se": 0.016492917161023357,
+        "clusters": 4
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "policy": "mixed L=0.01",
+      "payload_bytes": 18361720,
+      "mean_KL_bits": 0.015859346640624095,
+      "chord_KL_bits": 0.02462552012642643,
+      "chord_between": "16.619->19.785 MB at t=0.550",
+      "below_chord": true,
+      "kl_saving_vs_chord_pct": 35.59792215878955,
+      "vs_uniform_W4": {
+        "mean_delta_KL": -0.1339510758302043,
+        "position_ci95": [
+          -0.15476009831173215,
+          -0.11362022715018168
+        ],
+        "cluster_ci95": [
+          -0.16704948011193918,
+          -0.11200121239863546
+        ],
+        "positions_better": 95,
+        "dKL_bits": 8
+      },
+      "vs_uniform_W5": {
+        "mean_delta_KL": -0.02699430736847196,
+        "position_ci95": [
+          -0.03383511417301576,
+          -0.020712203110771522
+        ],
+        "cluster_ci95": [
+          -0.03157283093301974,
+          -0.022415783803924182
+        ],
+        "positions_better": 86,
+        "dKL_bits": -2
+      },
+      "vs_uniform_W6": {
+        "mean_delta_KL": 0.006124167205073073,
+        "position_ci95": [
+          0.004370847949972698,
+          0.008295392244342512
+        ],
+        "cluster_ci95": [
+          0.00491637247712379,
+          0.007891375105388145
+        ],
+        "positions_better": 14,
+        "dKL_bits": -4
+      },
+      "vs_uniform_W8": {
+        "mean_delta_KL": 0.01529342969147378,
+        "position_ci95": [
+          0.012664537966597932,
+          0.018321192568954873
+        ],
+        "cluster_ci95": [
+          0.013608549089736346,
+          0.016978310293211216
+        ],
+        "positions_better": 0,
+        "dKL_bits": -8
+      }
+    },
+    {
+      "policy": "mixed L=0.03",
+      "payload_bytes": 16880520,
+      "mean_KL_bits": 0.034543574928057645,
+      "chord_KL_bits": 0.04012181926034571,
+      "chord_between": "16.619->19.785 MB at t=0.082",
+      "below_chord": true,
+      "kl_saving_vs_chord_pct": 13.903268683036291,
+      "vs_uniform_W4": {
+        "mean_delta_KL": -0.11526684754277074,
+        "position_ci95": [
+          -0.13316855340307748,
+          -0.0975772181241359
+        ],
+        "cluster_ci95": [
+          -0.1412556609025081,
+          -0.09849915124038405
+        ],
+        "positions_better": 94,
+        "dKL_bits": 7
+      },
+      "vs_uniform_W5": {
+        "mean_delta_KL": -0.008310079081038414,
+        "position_ci95": [
+          -0.012807859283458645,
+          -0.0038990458777724696
+        ],
+        "cluster_ci95": [
+          -0.009577847145981136,
+          -0.006374922455060397
+        ],
+        "positions_better": 69,
+        "dKL_bits": -3
+      },
+      "vs_uniform_W6": {
+        "mean_delta_KL": 0.02480839549250662,
+        "position_ci95": [
+          0.01966015254835237,
+          0.030574266982715984
+        ],
+        "cluster_ci95": [
+          0.01833411961879493,
+          0.031282671366218304
+        ],
+        "positions_better": 2,
+        "dKL_bits": -5
+      },
+      "vs_uniform_W8": {
+        "mean_delta_KL": 0.03397765797890733,
+        "position_ci95": [
+          0.028072184613843684,
+          0.040399716412048946
+        ],
+        "cluster_ci95": [
+          0.027026296231407485,
+          0.04180130478945712
+        ],
+        "positions_better": 0,
+        "dKL_bits": -9
+      }
+    },
+    {
+      "policy": "mixed L=0.08",
+      "payload_bytes": 14435016,
+      "mean_KL_bits": 0.1015619973249439,
+      "chord_KL_bits": 0.11665787871200001,
+      "chord_between": "13.454->16.619 MB at t=0.310",
+      "below_chord": true,
+      "kl_saving_vs_chord_pct": 12.940301635626488,
+      "vs_uniform_W4": {
+        "mean_delta_KL": -0.04824842514588449,
+        "position_ci95": [
+          -0.0639075476451899,
+          -0.03244848433655476
+        ],
+        "cluster_ci95": [
+          -0.06800364263492607,
+          -0.028493207656842916
+        ],
+        "positions_better": 73,
+        "dKL_bits": 5
+      },
+      "vs_uniform_W5": {
+        "mean_delta_KL": 0.05870834331584784,
+        "position_ci95": [
+          0.045332539308236004,
+          0.07368158703578659
+        ],
+        "cluster_ci95": [
+          0.03877653524519788,
+          0.07864015138649781
+        ],
+        "positions_better": 12,
+        "dKL_bits": -5
+      },
+      "vs_uniform_W6": {
+        "mean_delta_KL": 0.09182681788939288,
+        "position_ci95": [
+          0.07760494254125597,
+          0.10783998309113822
+        ],
+        "cluster_ci95": [
+          0.07111558750116563,
+          0.11253804827762011
+        ],
+        "positions_better": 1,
+        "dKL_bits": -7
+      },
+      "vs_uniform_W8": {
+        "mean_delta_KL": 0.10099608037579356,
+        "position_ci95": [
+          0.08596446541906977,
+          0.1179345302787544
+        ],
+        "cluster_ci95": [
+          0.07876423364569704,
+          0.1232279271058901
+        ],
+        "positions_better": 0,
+        "dKL_bits": -11
+      }
+    },
+    {
+      "policy": "mixed L=0.2",
+      "payload_bytes": 13617640,
+      "mean_KL_bits": 0.14434813413046158,
+      "chord_KL_bits": 0.1442747272014418,
+      "chord_between": "13.454->16.619 MB at t=0.052",
+      "below_chord": false,
+      "kl_saving_vs_chord_pct": -0.05087996383266928,
+      "vs_uniform_W4": {
+        "mean_delta_KL": -0.0054622883403667765,
+        "position_ci95": [
+          -0.018385660340294943,
+          0.008528328872995476
+        ],
+        "cluster_ci95": [
+          -0.015853119579447596,
+          0.004492885817080319
+        ],
+        "positions_better": 53,
+        "dKL_bits": 1
+      },
+      "vs_uniform_W5": {
+        "mean_delta_KL": 0.10149448012136557,
+        "position_ci95": [
+          0.08354030439899719,
+          0.12090592890463217
+        ],
+        "cluster_ci95": [
+          0.08105042084162506,
+          0.13225016133962197
+        ],
+        "positions_better": 4,
+        "dKL_bits": -9
+      },
+      "vs_uniform_W6": {
+        "mean_delta_KL": 0.13461295469491058,
+        "position_ci95": [
+          0.11394428882628915,
+          0.1566993736137526
+        ],
+        "cluster_ci95": [
+          0.10981385430583679,
+          0.1714855617965633
+        ],
+        "positions_better": 0,
+        "dKL_bits": -11
+      },
+      "vs_uniform_W8": {
+        "mean_delta_KL": 0.14378221718131132,
+        "position_ci95": [
+          0.12223703974571314,
+          0.16651262320834373
+        ],
+        "cluster_ci95": [
+          0.118750486079512,
+          0.1824080713375588
+        ],
+        "positions_better": 0,
+        "dKL_bits": -15
+      }
+    }
+  ],
+  "wall_clock_host_cpu_s": 111.232,
+  "not_claimed": [
+    "that these eight prompts generalise beyond themselves",
+    "that KL is the accepted criterion (still the open owner question)",
+    "global optimality of any allocation",
+    "any hardware timing"
+  ]
+}

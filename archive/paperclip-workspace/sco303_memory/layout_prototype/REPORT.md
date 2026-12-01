@@ -1,0 +1,24 @@
+# SCO-303 synthetic linker prototype — HOST / UNCLEAN
+
+The synthetic section layout and its fail-closed checks pass. **Deployment fit remains FAIL/unknown**: the target decoder, weights, actual image, complete journal and measured stack/heap are absent. This is neither a runnable ROM nor a physical or trained-model test; it does not overturn the prior A2-anchored 7,618,456 B warning.
+
+Reproduce from `/Volumes/NVM/Paperclip/workspaces/tensor64`:
+
+```
+python3 sco303_memory/layout_prototype/build.py
+python3 -m unittest discover -s sco303_memory/layout_prototype -p 'test_*.py' -v
+```
+
+`receipt.json` contains exact addresses, ELF file offsets, sizes, phase events, ring inventory, bounds, input/tool hashes, evidence classes and negative deployment verdict; `layout.map` and `sections.txt` are linker/readelf output. The champion architecture input is checked against SHA-256 `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`; context 128, single expert bank and streamed rank-128 head are runtime prototype overrides, not changes to the JSON. MIPS GCC/ld/readelf are cached native binaries. Initial linker emulation spelling `elf32btsmip` was unsupported; corrected to this toolchain's `elf32ebmip`.
+
+The synthetic ELF puts a four-byte nop at `0x80000000`; RAM reservations span `0x80000010`–`0x804aca90`, total address extent **4,901,520 B**, 2,695,960 B below strict. They include 2,625,408 B core stream, 495,360 B expert, 348,160 B committed KV, separate 21,760 B staged and 21,760 B copied-undo, and placeholders for code, data, bss, stack, heap, framebuffer, tokenizer, activations, Engram, PI, head, SD and other state. Every reservation is live throughout all six abstract fetch/compute/Engram/head/commit/abort phases at both staged depths 0 and 8; phase use is recorded without any reuse or alias assumption. The 20 rings comprise 10 layers × K/V, 136 modeled bytes per row, 128 rows each. Eight staged steps and copied undo reserve 43,520 payload bytes in total, plus separate 8,192 B metadata placeholder. Complete decoder state and metadata sufficiency are unknown; Python coordinator holds references and does not specify a target ABI.
+
+Cartridge NOLOAD spans: embedding `0x10000000`–`0x10440000`; head `0x10440000`–`0x1054a100`; first placeholder weights to `0x13800000`; a 1 MiB USB window is left empty; remainder `0x13900000`–`0x13e45200`. The synthetic address extent including that hole is **65,294,848 B**; adding 131,072 B reserved save gives **65,425,920 B**, below the requested 66,977,792 B bound. This intentionally conservative sum treats the requested cap as inclusive of save; it does not establish the true packer's placement or image size. Sections are NOBITS/NOLOAD: their ELF file offsets are not physical ROM offsets and there is no built asset payload. The analytical SD placeholder is 433,698,816 B including prefix against 536,870,912 B; neither SD packing nor payload was built.
+
+The 4.90 MB result only shows the selected placeholder inventory can be laid out disjointly. It excludes unknown real static and dynamic allocations, actual C journaling, graphics/runtime behavior, alignment and additional backing assets. In particular, the A2 high-water contains allocations not reconciled with these placeholders; substituting their smaller aggregate for that physical anchor would be invalid. A head buffer of 64 KiB, Engram allowance, 8 KiB metadata and 64 KiB other state are placeholders, not demonstrated sufficient capacities. The synthetic checker rejects missing live sections, known phase uses, ring geometry, aliases and above-bound mapped spans, but cannot independently prove inventory completeness or the values supplied in a real exporter.
+
+Four HOST tests pass for correct placeholder map, missing sections/phases, aliases/rings, and strict RAM, image/save, USB and SD limits. No independent review. Prior test result from the prior phase is not presented as a new runtime test.
+
+Smallest next decision: bind the actual champion exporter section manifest and real runtime allocator/stack instrumentation into the same layout, then run CPU-only trained-checkpoint serialization and journal-backed state parity using permitted input. If real sections and all state fail strict, revise buffering/model before any console measurement. If they pass with exact image/ABI and parity, the next discriminating physical test is a separately authorized, pinned production-shaped execution under SC64 procedures; only real generated tokens plus quality evaluation can decide the convention-demo throughput goal. Do not infer it from this map.
+
+UNCLEAN residuals: 178 train and 4 validation legacy locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.

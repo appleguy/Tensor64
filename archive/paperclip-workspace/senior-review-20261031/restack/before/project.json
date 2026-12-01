@@ -1,0 +1,207 @@
+{
+  "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+  "name": "Tensor64",
+  "description": "Long-lived investment in Nintendo 64-native language capability: co-design trained models, useful education, kernels, cartridge/PI/RDRAM/RSP scheduling, and reusable scientific evidence. The current delivery focus is an impressive public-safe convention character generating coherent, accurate, entertaining text on the actual N64; a bounded knowledge domain is acceptable. This is not presently a practical assistant, personal-memory product or variable-thinking system.\n\nMissions define successful outcomes: the physical convention demo; reliable source-grounded education/teacher data; matched student quality and memory fit; hardware execution/simulation; durable research knowledge. Slices are bounded native issues with concrete artifact dependencies and measurable acceptance, not a task per prompt or a second queue. Current education production is SCO-309; its accepted common dataset/cache enables SCO-302, while CPU design can proceed independently.\n\nPreserve broad architecture/hardware research, meaningful source/PHYS/HOST/SIM distinctions, plentiful safe console time, original evidence, native GPU leases and SC64 mutual exclusion/restoration. No paid inference, blanket review gate, budget hard stop or duplicate process is introduced. Canonical current structure: Tensor64/SPEC.md and experiments/convention_curriculum_v1/PROJECT_MISSION_SLICES.md.\n\n[PAPERCLIP-LOCAL-LINK-POLICY-20261031] For every user-visible task, issue or document link shared outside Paperclip, use HTTPS with the mDNS origin https://Scotts-Mac-Pro.local and standard port 443 (for example https://Scotts-Mac-Pro.local/SCO/issues/SCO-335). Never use an HTTP numeric address or :3100 in ChatGPT links. Relative internal links and local API URLs stay unchanged. This private-CA HTTPS endpoint requires device-specific CA trust; verify it on each reader before claiming it opens.",
+  "visibility": "private",
+  "privacyOwnerUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "personalOwnerUserId": null,
+  "status": "in_progress",
+  "leadAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+  "targetDate": null,
+  "color": null,
+  "icon": "cpu",
+  "env": null,
+  "gitAuthorizationGrantId": null,
+  "gitAuthorizedByUserId": null,
+  "pauseReason": null,
+  "pausedAt": null,
+  "executionWorkspacePolicy": {
+    "enabled": true,
+    "sharedWorkspaceConcurrency": "serialize",
+    "defaultMode": "shared_workspace",
+    "allowIssueOverride": false,
+    "workspaceStrategy": {
+      "type": "project_primary"
+    }
+  },
+  "archivedAt": null,
+  "createdAt": "2026-10-29T00:42:38.802Z",
+  "updatedAt": "2026-10-31T19:38:37.272Z",
+  "urlKey": "tensor64",
+  "goalIds": [
+    "a4cefbea-7428-469f-bac7-c1007433e6fb",
+    "3d204f9e-540a-4525-8837-5fb8d82285a4",
+    "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+    "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+    "74459cd3-9c64-4396-9053-4c170adcac77"
+  ],
+  "goals": [
+    {
+      "id": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "title": "N64 research knowledge"
+    },
+    {
+      "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "title": "N64 convention demo"
+    },
+    {
+      "id": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "title": "Convention education and teacher data"
+    },
+    {
+      "id": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "title": "N64 execution and simulation"
+    },
+    {
+      "id": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "title": "Matched student quality and memory fit"
+    }
+  ],
+  "codebase": {
+    "workspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+    "repoUrl": null,
+    "repoRef": null,
+    "defaultRef": "main",
+    "repoName": null,
+    "localFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "managedFolder": "/Volumes/NVM/Paperclip/instances/main/projects/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/3fc929dc-4663-41c9-b3b4-a5022901d135/_default",
+    "effectiveLocalFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "origin": "local_folder"
+  },
+  "workspaces": [
+    {
+      "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "Tensor64 Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "metadata": null,
+      "runtimeConfig": null,
+      "isPrimary": true,
+      "runtimeServices": [],
+      "createdAt": "2026-10-29T00:42:38.802Z",
+      "updatedAt": "2026-10-29T00:42:38.802Z"
+    },
+    {
+      "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "tensor64-training Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "metadata": null,
+      "runtimeConfig": null,
+      "isPrimary": false,
+      "runtimeServices": [],
+      "createdAt": "2026-10-29T00:42:38.850Z",
+      "updatedAt": "2026-10-29T00:42:38.850Z"
+    },
+    {
+      "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "tensor64-runtime Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "metadata": null,
+      "runtimeConfig": null,
+      "isPrimary": false,
+      "runtimeServices": [],
+      "createdAt": "2026-10-29T00:42:38.865Z",
+      "updatedAt": "2026-10-29T00:42:38.865Z"
+    },
+    {
+      "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "evidence-review Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "metadata": null,
+      "runtimeConfig": null,
+      "isPrimary": false,
+      "runtimeServices": [],
+      "createdAt": "2026-10-29T00:42:38.877Z",
+      "updatedAt": "2026-10-29T00:42:38.877Z"
+    }
+  ],
+  "primaryWorkspace": {
+    "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "name": "Tensor64 Paperclip workspace",
+    "sourceType": "local_path",
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "repoUrl": null,
+    "repoRef": null,
+    "defaultRef": "main",
+    "visibility": "default",
+    "setupCommand": null,
+    "cleanupCommand": null,
+    "remoteProvider": null,
+    "remoteWorkspaceRef": null,
+    "sharedWorkspaceKey": null,
+    "metadata": null,
+    "runtimeConfig": null,
+    "isPrimary": true,
+    "runtimeServices": [],
+    "createdAt": "2026-10-29T00:42:38.802Z",
+    "updatedAt": "2026-10-29T00:42:38.802Z"
+  },
+  "managedByPlugin": null,
+  "workspaceProvider": {
+    "source": "core",
+    "pluginId": null,
+    "displayName": "Core / local",
+    "providers": [],
+    "effectivePolicy": {
+      "enabled": true,
+      "sharedWorkspaceConcurrency": "serialize",
+      "defaultMode": "shared_workspace",
+      "allowIssueOverride": false,
+      "workspaceStrategy": {
+        "type": "project_primary"
+      }
+    },
+    "error": null
+  }
+}

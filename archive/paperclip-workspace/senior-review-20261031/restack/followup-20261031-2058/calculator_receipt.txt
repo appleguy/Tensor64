@@ -1,0 +1,9 @@
+Go deterministic calculator revision: 1ea4c64f
+ok  	tensor64/t64calc	(cached)
+PI time 14,795,024 bytes @ 19.46 MB/s: 0.760279 s
+Required MB/s at 0.75s PI budget: 19.726699 MB/s
+Required MB/s at 0.5s PI budget: 29.590048 MB/s
+Tiles for 56,557,568 MACs: 3452.000 tiles
+RSP screen 56,557,568 MACs at 120.66 MMAC/s: 0.468735 s
+CDB3 margins: strict -529224 B, stretch 230524 B, physical 261904 B
+CDB3 observed throughput: 1.196888 committed tok/s (synthetic shape, not trained)

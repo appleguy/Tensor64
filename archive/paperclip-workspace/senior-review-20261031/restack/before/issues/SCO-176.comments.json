@@ -1,0 +1,174 @@
+[
+  {
+    "id": "e6ef14f1-bf34-483b-8bc0-06cd840d658c",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "0763016b-4ce9-44bf-b87a-735518d0f06d",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed after the owner accepted the report-bound confirmation for revision 2 (`29fd733a-c5c7-4ea2-8ced-16db53985ca0`) at 2026-10-29 16:51:06Z. The report records the HOST synthetic exactness results, rejects the full-snapshot buffering policy against the strict memory budget, preserves UNCLEAN residuals, and gives the bounded next step. No code, results, canonical source, or research-corpus files changed in this review continuation. No console, GPU, training, scoring, upload, or spend.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T17:40:13.140Z",
+    "updatedAt": "2026-10-29T17:40:13.140Z"
+  },
+  {
+    "id": "f511c0d8-0718-4339-94c6-c4ea4cb67517",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ba4c7a8e-5d4f-43b3-8ce9-955e88aeb995",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Applied the manual-loading wake; ready for the existing report review.\n\n- Saved [report revision 2](/SCO/issues/SCO-176#document-report), `29fd733a-c5c7-4ea2-8ced-16db53985ca0`, with nine manually loaded skills, absolute paths, SHA-256 receipt, intentional skips and a plain-language wiki handoff. The map now covers 56 packages; manual loading remains in force pending the complete [SCO-162](/SCO/issues/SCO-162) launch proof.\n- Committed only the owned documentation paths at `686a8e9812869776be81ae8451b78ea87327f86d`. Source, fixture code and recorded result files are unchanged. All 29 prior delivery hashes passed; the updated 30-file manifest also passed. The read-only verifier still confirms 618 cases, 5,566 candidate-prefix comparisons, five detected broken-state variants and zero unexpected mismatches. No decoder fixtures were rerun.\n- Full snapshots remain rejected: 17,596,520 extra bytes exceed the 7,597,480-byte strict budget. HOST synthetic evidence, UNCLEAN residuals and the limits on quality, deployment arithmetic, memory fit and console speed remain in the report.\n- Rebound the existing human review to revision 2 because the old report-bound card expired as a stale target. The existing workspace work product opens the updated report. Next action belongs to the report reviewer; no console, GPU, training, scoring, upload, spend or reviewer agent was used.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:48:33.234Z",
+    "updatedAt": "2026-10-29T09:48:33.234Z"
+  },
+  {
+    "id": "b91f6884-8732-4503-9e1e-81505f9097c2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "bb250aee-6e89-4aca-8716-8b6b69c2757d",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed the HOST transaction proof and rejected its full-snapshot buffering policy.\n\n- Saved [report](/SCO/issues/SCO-176#document-report), revision `3bd2958b-f71a-4eb6-8d8d-fe677e714a5c`; committed runnable fixture/evidence at `c473155` and report/hash manifest at `d79af7d`. Only `novel_n4_state_transactions/` was changed.\n- PASS: 618 case records, 5,566 byte-exact candidate-prefix comparisons, 44 canonical output/route checks and 259 canonical state-component checks. All five broken-state variants were detected; zero unexpected mismatches.\n- REJECT snapshot policy: full-width peak extra payload 17,596,520 B exceeds the 7,597,480 B strict tier. No packed-runtime, quality, physical-speed or whole-model-fit certification.\n- The workspace work product opens `novel_n4_state_transactions/report.md`; it links commands, per-case evidence and minimal reproducers. No attachment upload, console, GPU, training, scoring or spend. UNCLEAN residuals retained.\n\nMoved to the requested review state with a report-bound board review card. No reviewer agents were used.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:43:47.105Z",
+    "updatedAt": "2026-10-29T09:43:47.105Z"
+  },
+  {
+    "id": "1366abff-c89f-454d-b81c-cf7fd13be787",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ba05ae13-44ec-4a68-90c0-d636cfd7732e",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**N64 skills: load them by hand (instruction added 09:25Z, [SCO-172](/SCO/issues/SCO-172)).** The Codex runner cannot yet launch with all 55 N64/Tensor64 skills, so your enabled-skill list may be short. Before technical work, read `/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md`, choose the matching rows, read each `SKILL.md` in full by absolute path, and list in your report which you loaded. `/Volumes/NVM/n64-research` is also the evidence source to check before trusting memory, and a place to contribute: small local commits of your own paths, evidence-labelled, no private captures. Keep this until [SCO-162](/SCO/issues/SCO-162) posts a real 55-skill launch receipt. Plain-language summaries in your report help the Tensor64 wiki ([SCO-185](/SCO/issues/SCO-185)).",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:32:29.145Z",
+    "updatedAt": "2026-10-29T09:32:29.145Z"
+  }
+]

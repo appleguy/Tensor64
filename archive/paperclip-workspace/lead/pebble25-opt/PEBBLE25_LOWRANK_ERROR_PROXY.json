@@ -1,0 +1,1196 @@
+{
+ "schema": "t64.pebble25.lowrank_error_proxy.v1",
+ "bead": "b-q9020",
+ "seat": "tensor64-lead",
+ "purpose": "measured screen of the low-rank + quantized-residual split at equal-or-fewer bytes than plain GPTQ-6bit, on the quantity GPTQ minimizes",
+ "evidence_class": "HOST-STATIC measurement of weight-reconstruction error on the real checkpoint; NOT a KL/argmax result, NOT a timing result",
+ "metric": "||(Wq - W) X||_F / ||W X||_F, X = harness calibration activations",
+ "byte_model": "plain B6 = group64 codes + fp16 scales; split = factors (8-bit or fp16, group64 scales) + residual at 4 or 6 bits with its own scales; every candidate must fit strictly within B6",
+ "matrices_beating_plain6": 0,
+ "matrices_measured": 12,
+ "verdict": "low-rank split wins on NO matrix at equal bytes",
+ "rows": [
+  {
+   "name": "blocks.0.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.018915143903144936,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.2289884090423584,
+    "act_weighted_rel_error": 0.0700177825888043,
+    "ratio_vs_plain6": 3.7016785569980653
+   },
+   "delta_error_pct_vs_plain6": 270.1678556998065,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.047946747392416,
+     "act_weighted_rel_error": 0.07774668111998376,
+     "ratio_vs_plain6": 4.110287583223576
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.0776340439915657,
+     "act_weighted_rel_error": 0.07648699037697945,
+     "ratio_vs_plain6": 4.043690641140843
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.13211312890052795,
+     "act_weighted_rel_error": 0.07426690782866884,
+     "ratio_vs_plain6": 3.926320000997762
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.18214990198612213,
+     "act_weighted_rel_error": 0.07207002686450865,
+     "ratio_vs_plain6": 3.810175975056996
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.2289884090423584,
+     "act_weighted_rel_error": 0.0700177825888043,
+     "ratio_vs_plain6": 3.7016785569980653
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.047946747392416,
+     "act_weighted_rel_error": 0.07774668111998376,
+     "ratio_vs_plain6": 4.110287583223576
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.0776340439915657,
+     "act_weighted_rel_error": 0.07648699037697945,
+     "ratio_vs_plain6": 4.043690641140843
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.13211312890052795,
+     "act_weighted_rel_error": 0.07426690782866884,
+     "ratio_vs_plain6": 3.926320000997762
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.18214990198612213,
+     "act_weighted_rel_error": 0.07207002686450865,
+     "ratio_vs_plain6": 3.810175975056996
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.2289884090423584,
+     "act_weighted_rel_error": 0.0700177825888043,
+     "ratio_vs_plain6": 3.7016785569980653
+    }
+   ]
+  },
+  {
+   "name": "blocks.0.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.014665219432679651,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.2525410056114197,
+    "act_weighted_rel_error": 0.05251985171977016,
+    "ratio_vs_plain6": 3.581252361129768
+   },
+   "delta_error_pct_vs_plain6": 258.1252361129768,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.057249199599027634,
+     "act_weighted_rel_error": 0.05919735171611776,
+     "ratio_vs_plain6": 4.0365813814012
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.0915258452296257,
+     "act_weighted_rel_error": 0.057884746800860795,
+     "ratio_vs_plain6": 3.947076759852069
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.1502142697572708,
+     "act_weighted_rel_error": 0.056026564287394394,
+     "ratio_vs_plain6": 3.8203699947745777
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.20313258469104767,
+     "act_weighted_rel_error": 0.05430046633872963,
+     "ratio_vs_plain6": 3.702669884211052
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.2525410056114197,
+     "act_weighted_rel_error": 0.05251985171977016,
+     "ratio_vs_plain6": 3.581252361129768
+    }
+   ]
+  },
+  {
+   "name": "blocks.1.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.017420441354479725,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.208889901638031,
+    "act_weighted_rel_error": 0.0650452476631718,
+    "ratio_vs_plain6": 3.733846137396811
+   },
+   "delta_error_pct_vs_plain6": 273.38461373968113,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.034850090742111206,
+     "act_weighted_rel_error": 0.0720134177906907,
+     "ratio_vs_plain6": 4.1338457691929955
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.06334799528121948,
+     "act_weighted_rel_error": 0.07091887144636448,
+     "ratio_vs_plain6": 4.071014620311411
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.11516788601875305,
+     "act_weighted_rel_error": 0.06882825265019997,
+     "ratio_vs_plain6": 3.951005100826596
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.16336886584758759,
+     "act_weighted_rel_error": 0.06704173947030972,
+     "ratio_vs_plain6": 3.8484524074971107
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.208889901638031,
+     "act_weighted_rel_error": 0.0650452476631718,
+     "ratio_vs_plain6": 3.733846137396811
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.034850090742111206,
+     "act_weighted_rel_error": 0.0720134177906907,
+     "ratio_vs_plain6": 4.1338457691929955
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.06334799528121948,
+     "act_weighted_rel_error": 0.07091887144636448,
+     "ratio_vs_plain6": 4.071014620311411
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.11516788601875305,
+     "act_weighted_rel_error": 0.06882825265019997,
+     "ratio_vs_plain6": 3.951005100826596
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.16336886584758759,
+     "act_weighted_rel_error": 0.06704173947030972,
+     "ratio_vs_plain6": 3.8484524074971107
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.208889901638031,
+     "act_weighted_rel_error": 0.0650452476631718,
+     "ratio_vs_plain6": 3.733846137396811
+    }
+   ]
+  },
+  {
+   "name": "blocks.1.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.011942023992129175,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.3084474205970764,
+    "act_weighted_rel_error": 0.04099478561868776,
+    "ratio_vs_plain6": 3.4328172214112835
+   },
+   "delta_error_pct_vs_plain6": 243.28172214112834,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.08388745784759521,
+     "act_weighted_rel_error": 0.0468726542715612,
+     "ratio_vs_plain6": 3.9250175935381075
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.12588463723659515,
+     "act_weighted_rel_error": 0.046081864794070664,
+     "ratio_vs_plain6": 3.8587985440694634
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.19550062716007233,
+     "act_weighted_rel_error": 0.04411372537861086,
+     "ratio_vs_plain6": 3.6939906842998815
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.25477489829063416,
+     "act_weighted_rel_error": 0.04273449004979715,
+     "ratio_vs_plain6": 3.578496415512385
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.3084474205970764,
+     "act_weighted_rel_error": 0.04099478561868776,
+     "ratio_vs_plain6": 3.4328172214112835
+    }
+   ]
+  },
+  {
+   "name": "blocks.2.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.015683309319516822,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.22826555371284485,
+    "act_weighted_rel_error": 0.0572719269991593,
+    "ratio_vs_plain6": 3.6517756445629903
+   },
+   "delta_error_pct_vs_plain6": 265.177564456299,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.0388207733631134,
+     "act_weighted_rel_error": 0.06429402192444025,
+     "ratio_vs_plain6": 4.099518833338999
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.06997636705636978,
+     "act_weighted_rel_error": 0.06338913460462826,
+     "ratio_vs_plain6": 4.041821360096797
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.12676994502544403,
+     "act_weighted_rel_error": 0.06106863987935598,
+     "ratio_vs_plain6": 3.8938618524446347
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.17909768223762512,
+     "act_weighted_rel_error": 0.05911981758355817,
+     "ratio_vs_plain6": 3.769600941938162
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.22826555371284485,
+     "act_weighted_rel_error": 0.0572719269991593,
+     "ratio_vs_plain6": 3.6517756445629903
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.0388207733631134,
+     "act_weighted_rel_error": 0.06429402192444025,
+     "ratio_vs_plain6": 4.099518833338999
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.06997636705636978,
+     "act_weighted_rel_error": 0.06338913460462826,
+     "ratio_vs_plain6": 4.041821360096797
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.12676994502544403,
+     "act_weighted_rel_error": 0.06106863987935598,
+     "ratio_vs_plain6": 3.8938618524446347
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.17909768223762512,
+     "act_weighted_rel_error": 0.05911981758355817,
+     "ratio_vs_plain6": 3.769600941938162
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.22826555371284485,
+     "act_weighted_rel_error": 0.0572719269991593,
+     "ratio_vs_plain6": 3.6517756445629903
+    }
+   ]
+  },
+  {
+   "name": "blocks.2.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.0065596548135572145,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.30083727836608887,
+    "act_weighted_rel_error": 0.02737843124737938,
+    "ratio_vs_plain6": 4.173760971506429
+   },
+   "delta_error_pct_vs_plain6": 317.37609715064286,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.07567121088504791,
+     "act_weighted_rel_error": 0.033175316606965904,
+     "ratio_vs_plain6": 5.057479021365664
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.11706414818763733,
+     "act_weighted_rel_error": 0.03484610068278762,
+     "ratio_vs_plain6": 5.31218511845611
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.18529753386974335,
+     "act_weighted_rel_error": 0.031045783296905438,
+     "ratio_vs_plain6": 4.732837958598269
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.24558520317077637,
+     "act_weighted_rel_error": 0.029263973359955422,
+     "ratio_vs_plain6": 4.461206296934084
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.30083727836608887,
+     "act_weighted_rel_error": 0.02737843124737938,
+     "ratio_vs_plain6": 4.173760971506429
+    }
+   ]
+  },
+  {
+   "name": "blocks.4.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.01718891400972451,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.26495376229286194,
+    "act_weighted_rel_error": 0.06180295118540745,
+    "ratio_vs_plain6": 3.5955122674092648
+   },
+   "delta_error_pct_vs_plain6": 259.5512267409265,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.0512477345764637,
+     "act_weighted_rel_error": 0.07052430615217804,
+     "ratio_vs_plain6": 4.10289481419707
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.08925022184848785,
+     "act_weighted_rel_error": 0.06891950030523226,
+     "ratio_vs_plain6": 4.0095319731218355
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.1545381247997284,
+     "act_weighted_rel_error": 0.06652606817790672,
+     "ratio_vs_plain6": 3.8702891957147534
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.21219590306282043,
+     "act_weighted_rel_error": 0.0639312824503982,
+     "ratio_vs_plain6": 3.7193322634710673
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.26495376229286194,
+     "act_weighted_rel_error": 0.06180295118540745,
+     "ratio_vs_plain6": 3.5955122674092648
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.0512477345764637,
+     "act_weighted_rel_error": 0.07052430615217804,
+     "ratio_vs_plain6": 4.10289481419707
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.08925022184848785,
+     "act_weighted_rel_error": 0.06891950030523226,
+     "ratio_vs_plain6": 4.0095319731218355
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.1545381247997284,
+     "act_weighted_rel_error": 0.06652606817790672,
+     "ratio_vs_plain6": 3.8702891957147534
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.21219590306282043,
+     "act_weighted_rel_error": 0.0639312824503982,
+     "ratio_vs_plain6": 3.7193322634710673
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.26495376229286194,
+     "act_weighted_rel_error": 0.06180295118540745,
+     "ratio_vs_plain6": 3.5955122674092648
+    }
+   ]
+  },
+  {
+   "name": "blocks.4.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.013693415495328152,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.33066609501838684,
+    "act_weighted_rel_error": 0.045428029527883676,
+    "ratio_vs_plain6": 3.3175090278522967
+   },
+   "delta_error_pct_vs_plain6": 231.75090278522967,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.11361374706029892,
+     "act_weighted_rel_error": 0.05217350981871659,
+     "ratio_vs_plain6": 3.8101166094402723
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.15254604816436768,
+     "act_weighted_rel_error": 0.050903770381495114,
+     "ratio_vs_plain6": 3.7173903325187347
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.21834447979927063,
+     "act_weighted_rel_error": 0.04885268807448218,
+     "ratio_vs_plain6": 3.5676043052333792
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.2769128084182739,
+     "act_weighted_rel_error": 0.04721376535066214,
+     "ratio_vs_plain6": 3.4479173853134224
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.33066609501838684,
+     "act_weighted_rel_error": 0.045428029527883676,
+     "ratio_vs_plain6": 3.3175090278522967
+    }
+   ]
+  },
+  {
+   "name": "blocks.5.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.016895023487566618,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.2397218495607376,
+    "act_weighted_rel_error": 0.062052508583026605,
+    "ratio_vs_plain6": 3.6728276009022585
+   },
+   "delta_error_pct_vs_plain6": 267.28276009022585,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.042841002345085144,
+     "act_weighted_rel_error": 0.06946671010457114,
+     "ratio_vs_plain6": 4.111666974342656
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.07615982741117477,
+     "act_weighted_rel_error": 0.06819525521894435,
+     "ratio_vs_plain6": 4.036410796891202
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.13577495515346527,
+     "act_weighted_rel_error": 0.06606327637307362,
+     "ratio_vs_plain6": 3.9102210435925637
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.18968266248703003,
+     "act_weighted_rel_error": 0.0637255783384339,
+     "ratio_vs_plain6": 3.771854971692156
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.2397218495607376,
+     "act_weighted_rel_error": 0.062052508583026605,
+     "ratio_vs_plain6": 3.6728276009022585
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.042841002345085144,
+     "act_weighted_rel_error": 0.06946671010457114,
+     "ratio_vs_plain6": 4.111666974342656
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.07615982741117477,
+     "act_weighted_rel_error": 0.06819525521894435,
+     "ratio_vs_plain6": 4.036410796891202
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.13577495515346527,
+     "act_weighted_rel_error": 0.06606327637307362,
+     "ratio_vs_plain6": 3.9102210435925637
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.18968266248703003,
+     "act_weighted_rel_error": 0.0637255783384339,
+     "ratio_vs_plain6": 3.771854971692156
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.2397218495607376,
+     "act_weighted_rel_error": 0.062052508583026605,
+     "ratio_vs_plain6": 3.6728276009022585
+    }
+   ]
+  },
+  {
+   "name": "blocks.5.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.010349708498828108,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.3122750520706177,
+    "act_weighted_rel_error": 0.034554955193931126,
+    "ratio_vs_plain6": 3.3387370473133386
+   },
+   "delta_error_pct_vs_plain6": 233.87370473133387,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.09386944025754929,
+     "act_weighted_rel_error": 0.03991293198933134,
+     "ratio_vs_plain6": 3.856430545251652
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.13073612749576569,
+     "act_weighted_rel_error": 0.038973626697621534,
+     "ratio_vs_plain6": 3.765673854682429
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.19687263667583466,
+     "act_weighted_rel_error": 0.03732450797243644,
+     "ratio_vs_plain6": 3.606334224453053
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.25686755776405334,
+     "act_weighted_rel_error": 0.035929167436626414,
+     "ratio_vs_plain6": 3.471514916646653
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.3122750520706177,
+     "act_weighted_rel_error": 0.034554955193931126,
+     "ratio_vs_plain6": 3.3387370473133386
+    }
+   ]
+  },
+  {
+   "name": "blocks.6.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "plain6_bytes": 1353500,
+   "plain6_act_weighted_rel_error": 0.013636803909418406,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 1139170,
+    "byte_ratio_vs_b6": 0.8416475803472478,
+    "energy_in_lowrank": 0.2506391406059265,
+    "act_weighted_rel_error": 0.04962178134453398,
+    "ratio_vs_plain6": 3.638813146697971
+   },
+   "delta_error_pct_vs_plain6": 263.8813146697971,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.04904309660196304,
+     "act_weighted_rel_error": 0.05607243248873242,
+     "ratio_vs_plain6": 4.111845624619225
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.08749928325414658,
+     "act_weighted_rel_error": 0.054889708698399216,
+     "ratio_vs_plain6": 4.025115346895107
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.14927145838737488,
+     "act_weighted_rel_error": 0.052851383383377706,
+     "ratio_vs_plain6": 3.8756429830948385
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.2020806521177292,
+     "act_weighted_rel_error": 0.051243604972474585,
+     "ratio_vs_plain6": 3.7577430395609515
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1139170,
+     "byte_ratio_vs_b6": 0.8416475803472478,
+     "energy_in_lowrank": 0.2506391406059265,
+     "act_weighted_rel_error": 0.04962178134453398,
+     "ratio_vs_plain6": 3.638813146697971
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.04904309660196304,
+     "act_weighted_rel_error": 0.05607243248873242,
+     "ratio_vs_plain6": 4.111845624619225
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.08749928325414658,
+     "act_weighted_rel_error": 0.054889708698399216,
+     "ratio_vs_plain6": 4.025115346895107
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.14927145838737488,
+     "act_weighted_rel_error": 0.052851383383377706,
+     "ratio_vs_plain6": 3.8756429830948385
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.2020806521177292,
+     "act_weighted_rel_error": 0.051243604972474585,
+     "ratio_vs_plain6": 3.7577430395609515
+    },
+    {
+     "factor_bits": 16,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 1351330,
+     "byte_ratio_vs_b6": 0.9983967491688216,
+     "energy_in_lowrank": 0.2506391406059265,
+     "act_weighted_rel_error": 0.04962178134453398,
+     "ratio_vs_plain6": 3.638813146697971
+    }
+   ]
+  },
+  {
+   "name": "blocks.6.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "plain6_bytes": 577600,
+   "plain6_act_weighted_rel_error": 0.010789806056590846,
+   "best_feasible_split": {
+    "factor_bits": 8,
+    "residual_bits": 4,
+    "rank": 64,
+    "total_bytes": 513152,
+    "byte_ratio_vs_b6": 0.888421052631579,
+    "energy_in_lowrank": 0.3162439465522766,
+    "act_weighted_rel_error": 0.03554255141899979,
+    "ratio_vs_plain6": 3.2940862173596694
+   },
+   "delta_error_pct_vs_plain6": 229.40862173596693,
+   "split_beats_plain6": false,
+   "attempts": [
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 8,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.09316893666982651,
+     "act_weighted_rel_error": 0.040651512930491206,
+     "ratio_vs_plain6": 3.7675851370525453
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 16,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.13075681030750275,
+     "act_weighted_rel_error": 0.040236587813368176,
+     "ratio_vs_plain6": 3.729129847407225
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 32,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.19853506982326508,
+     "act_weighted_rel_error": 0.03855002334680813,
+     "ratio_vs_plain6": 3.572818931556256
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 48,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.25983962416648865,
+     "act_weighted_rel_error": 0.036957055962284185,
+     "ratio_vs_plain6": 3.4251825999883785
+    },
+    {
+     "factor_bits": 8,
+     "residual_bits": 4,
+     "rank": 64,
+     "total_bytes": 513152,
+     "byte_ratio_vs_b6": 0.888421052631579,
+     "energy_in_lowrank": 0.3162439465522766,
+     "act_weighted_rel_error": 0.03554255141899979,
+     "ratio_vs_plain6": 3.2940862173596694
+    }
+   ]
+  }
+ ],
+ "wall_clock_host_cpu_s": 25.0,
+ "not_claimed": [
+  "no KL, argmax or gate statistic - that is b-q9020's measurement",
+  "no GPU, console, SC64, ROM or N64 timing",
+  "weight error is a predictor of KL, not the objective"
+ ]
+}

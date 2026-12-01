@@ -1,0 +1,10 @@
+{
+  "experiments/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "experiments/t64_quality/t64cs_hybrid.py": "32c1c95bbc936f84ceba9cb22de17f4e661d6e21f9dcacede4967cde6831cd3c",
+  "experiments/t64_quality/qat_scales.py": "40534c868d7d1e7e474a3a531a3ab0ef321cc9dc1f03f77be9454022d65020a4",
+  "experiments/t64_quality/qat_bits_v1.py": "12cb47290cc2e02a5156c57df7bebf3b9404013199b57e2afa92cdd4c7ee49ef",
+  "experiments/t64_quality/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "experiments/t64_quality/model.py": "1e9c1da633669605c86206407860637e7e511869a2f9bff31a7b77df8dca02c3",
+  "experiments/t64_quality/moe_lookahead.py": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0",
+  "experiments/t64_quality/engram_v2.py": "d9b6fbd2db1f0f9f35054c852178681b637c4873b46c2bba86b8f1ccc52fb5d5"
+}

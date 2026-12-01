@@ -1,0 +1,31 @@
+# Owner continuation: Maya-S 4090 CPU/PCIe optimization and Herdr visibility
+
+**Existing Paperclip issue SCO-335.** Prepared owner handoff only. Not a task dispatch, run authorization or new issue. Read the full current SCO-335 history, the [adopted 4090 PCIe optimization](https://Scotts-Mac-Pro.local/SCO/issues/SCO-335#document-maya-s-4090-cpu-pcie-lane-live-adoption-20261031), and the [complete native CPU/GPU deep profile](https://Scotts-Mac-Pro.local/SCO/issues/SCO-335#document-maya-s-native-cpu-gpu-stage-depth-20261031) before work.
+
+## Current verified production state, November 1 UTC
+
+The WRX80 live router `deepseek-v4.1-flash-maya-s-4090` is **ready** with `DS4_LANE_CAL=none` added to the existing configuration. This setting bypasses the saved negative PCIe lane decision and permits Maya's native dynamic one-GPU re-probe. Original six-shard Maya-S checkpoint, executable SHA-256 `997CD1F07DA957EA1014BEBB8EEBC00FFC4C1995D1FC6C0E651CEBBD8C9A1855`, and pack `lane-times.txt` SHA-256 `CCAD46DD3EF191AB5E8613490608C625FF2AFA92DC0BB01642F0245B7056ED14` are unchanged. Production retains `DS4_COPY_GB=160`, `DS4_ENGRAM_CACHE_MB=8192`, MTP2, GPU0 RTX4090 and 1024 MiB VRAM reserve.
+
+Matched 24,803-token, zero-prefix-cache Tensor64 input: original 20.9 tok/s decode and 736.9 tok/s prefill; isolated lane re-probe 24.3 and 801.9; guarded **live adopted** lane re-probe 22.7 and 782.1 (+8.6% decode). Second live decode-only profile, mostly reused prompt, repeated **22.7 tok/s over 512 generated tokens**. Both native CPU profiles confirm ~19–20 CPU-core equivalents busy in decoding; source-backed CPU-lane expert work dropped roughly 165 to 105 experts/token after changing the lane decision. Do **not** mislabel this as reduced host CPU occupancy or byte-for-byte answer equality. The generated responses differ under the fixed prompt, and only topic/READY smoke gates passed, not complete quality parity.
+
+**Superseded experiment:** raising `DS4_COPY_GB` 160→175 and Engram cache 8→48 GiB copied/pinned all 14,980 CPU experts and once reached 22.7 tok/s, but the guarded live replay was **20.3 tok/s** against original 20.9, so production automatically rolled back. Do not re-adopt without an ABBA replication and quality gate. Report: [COPY175 no-go](https://Scotts-Mac-Pro.local/SCO/issues/SCO-335#document-maya-s-4090-copy175-48g-abba-gate-no-go-20261031). Current Engram row cache actually occupied only ~210 MiB for this source task, not 8 or 48 GiB.
+
+## Next falsifiable optimization
+
+Inspect actual current process/route, leases and Windows driver events before new compute. The corrected optimized Release diagnostic (`/O2 /Ob2 /DNDEBUG`) measured **25.6 tok/s auto/16 threads, 23.4 at 12 threads, and 19.7 at 8**, on identical 24,803-token cold prompts, with native CPU-lane spans **23.4/25.4/32.6 ms** and head-stream synchronization waits **30.1/32.9/40.6 ms** respectively. The earlier unoptimized diagnostic that favored 12 threads was invalid: `CMAKE_CXX_FLAGS_RELEASE` was blank in its build. **Do not force fewer CPU workers in production.** Native `DS4_PROF` measured 50 *T=1 profiled windows*, NOT all 384 committed output tokens, with 169.9 ms between-layer gaps and 30.0 ms CPU-lane wait in 223.2 ms summed event spans per sampled window; MTP/speculative T>1 windows were excluded. The highest-value next source-backed experiment is explicit T=1/T>1 window counts and dispatch/launch gaps, then a CPU/GPU overlap challenger tested by ABBA with answer-quality parity and ≥3% repeatable throughput gain. Keep current 4090 `DS4_LANE_CAL=none`, same pack calibration bytes, automatic CPU pool, model router, and original process intact. Do not relaunch it just to orient.
+
+Maya upstream: TWO narrow independent patches are staged under `F:\z-tmp\glm-engine-comparison-20261030\maya-upstream-staging-20261031`. `0001-ds4-stat-cpu-lane-timing-observability.patch` SHA `B89975F2AE029108AC76696CC687A44B588B515D8CF640F3B913F8AE6DF3EF6F` adds four descriptive, non-additive host timing fields to STAT; real CUDA inference and the CPU-only parser regression verified them. `0002-ds4-profiler-sampled-window-denominator.patch` SHA `0AB882434FC49EB3FE4E282695632DB0639B80E914A630CA7BC232F2BDD8E96A` corrects the misleading T=1 profiler denominator in comments/log suffix. Both independently pass `git apply --check` and compile together in isolated native Release CUDA build SHA `577FB2B2ADE2DEC698D4622D488EB8FBDB863291AA268CE9ACA829A83EBDC238`. Patch2's new suffix is **build-verified only**, not separately runtime-smoked. `PATCH_SERIES.md` is the staged PR handoff. Preserve original checkout's unrelated dirty files and do not include CUDA allocator diagnostics in any upstream patch. No public PR or push has been submitted.
+
+GPU2 RTX3090 belongs to `wrx-lead` in `/Volumes/NVM/AI_Agent_Runtime/state/wrx80/gpu-lease.tsv`. It is physically idle but **not** available for an unauthorized fresh inference pass. A fresh **read-only** hardware and historical-performance pass verified PCIe Gen4 ×16 and the same-prompt 3090 sequence: 8.4 tok/s unpinned, 8.9 full RAM unpinned, 11.6 full RAM with 116.1 GB CUDA-pinned. A fresh 3090 run requires supported lease release and fresh GPU/driver admission; do not loosen SCO-339's driver-error exclusions or take another owner's hardware.
+
+## Herdr and source retention
+
+The Mac Pro `fleet` Herdr session and original DeepSeek Tensor64 OpenCode review remain alive. From an existing **Herdr-managed shell pane** with `HERDR_ENV=1`, and only there, attach the original review with:
+
+```sh
+zsh /Volumes/NVM/Paperclip/workspaces/tensor64/OPEN_DEEPSEEK_REVIEW_INSIDE_HERDR.command
+```
+
+The launcher fails safely outside Herdr; the external Desktop Commander caller has not injected a new Herdr pane. Do not hijack another client's focused pane or claim visibility without verification.
+
+Preserve all private raw WRX80 artifacts under `F:\z-tmp\glm-engine-comparison-20261030\gpu4090-vs-three-deepseek-20261031\long-context-matched`, the Mac Pro reports under `/Volumes/NVM/Reports/2026-10-31-maya-s-cpu-pcie/REPORT.md` and `/Volumes/NVM/Reports/2026-10-31-maya-s-native-cpu-gpu-stage-depth/REPORT.md`, and the existing SCO-335 owner/Stage A boundaries. Retire redundant scratch only after a tested upstream/adoption replacement and an audited rollback receipt.

@@ -1,0 +1,14 @@
+{
+  "createdUtc": "2026-10-31T20:35:31.740871+00:00",
+  "model": "native-fleet/wrx80/glm-5.3-flash-maya-l#xhigh",
+  "checkpoint": "Maya-L",
+  "context": 98304,
+  "mtp_draft": 2,
+  "argonevidence_sha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "prompt_low_sha256": "6ed5ea357b43afbb9143f51e6cd98abf677661ae26e2e1aa01c33edc9a1d556a",
+  "prompt_xhigh_sha256": "cdf9ba5bd0f19033529ca722e19fa9e4e23f1a0709c38618cee0b908f86c5cfb",
+  "prompt_delta": "only low reasoning \u2192 xhigh reasoning; rest byte-identical",
+  "effective_effort_requested": "xhigh; Maya maps xhigh to max internally",
+  "isolated_config": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/glm-maya-l-xhigh-review/config/opencode/opencode.json",
+  "global_config_unchanged": true
+}

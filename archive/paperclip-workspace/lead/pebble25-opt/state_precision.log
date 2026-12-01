@@ -1,0 +1,28 @@
+5 prompts, 24 scored positions each, decode token-by-token
+  decoded identity
+  decoded ssm_fp16
+  decoded conv_fp16
+  decoded kv_fp16
+  decoded ssm_fp16+conv_fp16
+  decoded ssm+conv+kv_fp16
+  decoded ssm_bf16
+identity             evalKL 0  max 0  argmax 1.0000  bitwise True
+ssm_fp16             evalKL 2.2612827e-07  max 1.2097063e-06  argmax 1.0000  bitwise False
+conv_fp16            evalKL 5.7546212e-08  max 3.0406086e-07  argmax 1.0000  bitwise False
+kv_fp16              evalKL 6.8552552e-08  max 4.2764142e-07  argmax 1.0000  bitwise False
+ssm_fp16+conv_fp16   evalKL 2.9052699e-07  max 1.3787322e-06  argmax 1.0000  bitwise False
+ssm+conv+kv_fp16     evalKL 3.4768123e-07  max 1.617727e-06  argmax 1.0000  bitwise False
+ssm_bf16             evalKL 1.5678601e-05  max 9.8536097e-05  argmax 0.9787  bitwise False
+Traceback (most recent call last):
+  File "/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/lead/pebble25-opt/pebble25_state_precision_probe.py", line 242, in <module>
+    main()
+    ~~~~^^
+  File "/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/lead/pebble25-opt/pebble25_state_precision_probe.py", line 205, in main
+    path_rows.append(kl_aligned(case['target_logits'],
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+                                out[0, start:start + n]))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/lead/pebble25-opt/pebble25_state_precision_probe.py", line 147, in kl_aligned
+    kl = ((lp.exp() * (lp - lq)).sum(-1) / math.log(2))
+                       ~~~^~~~
+RuntimeError: The size of tensor a (24) must match the size of tensor b (10) at non-singleton dimension 0

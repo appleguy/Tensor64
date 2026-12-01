@@ -1,0 +1,67 @@
+{
+  "schema": "codex-assistant-text-metadata-v1",
+  "raw_text_exported": false,
+  "transcript_coverage": [
+    {
+      "source": "/Volumes/NVM/AI_Agent_Runtime/transcripts/codex/sessions/2026/10/29/rollout-2026-10-29T22-10-49-01a18b37-c1fd-7d60-852e-d9d890738c88.jsonl",
+      "source_sha256": "9f7a961488cf82574f98642cb29d6394b6ac9934c383d5f3f6d2ed458a849972",
+      "session_header_tensor64": false,
+      "counts": {
+        "session_meta": 1,
+        "event_msg": 1673,
+        "response_item": 1566,
+        "world_state": 6,
+        "turn_context": 19,
+        "assistant_text_messages": 69,
+        "token_usage_record": 404,
+        "compacted": 4
+      },
+      "candidate_assistant_messages": []
+    },
+    {
+      "source": "/Volumes/NVM/AI_Agent_Runtime/transcripts/codex/sessions/2026/10/29/rollout-2026-10-29T17-00-17-01a18a1b-751c-7513-95da-21a2ea8fc213.jsonl",
+      "source_sha256": "6f18807b856e44224409e2edb9d81161340d590242dc9a7caf2cad49a77a27cb",
+      "session_header_tensor64": false,
+      "counts": {
+        "session_meta": 1,
+        "event_msg": 51,
+        "response_item": 36,
+        "world_state": 1,
+        "turn_context": 1,
+        "token_usage_record": 10,
+        "assistant_text_messages": 3
+      },
+      "candidate_assistant_messages": []
+    },
+    {
+      "source": "/Volumes/NVM/AI_Agent_Runtime/transcripts/codex/sessions/2026/10/29/rollout-2026-10-29T17-00-09-01a18a1b-54b3-7931-8203-dc6cdb00aff1.jsonl",
+      "source_sha256": "f7a8843f9f75c18842f48d46f2bc2e32bd7b20e7f1db9c2bccddb2b14d6faa3e",
+      "session_header_tensor64": false,
+      "counts": {
+        "session_meta": 1,
+        "event_msg": 17,
+        "response_item": 18,
+        "world_state": 1,
+        "turn_context": 1,
+        "token_usage_record": 4,
+        "assistant_text_messages": 2
+      },
+      "candidate_assistant_messages": []
+    },
+    {
+      "source": "/Volumes/NVM/AI_Agent_Runtime/transcripts/codex/sessions/2026/10/29/rollout-2026-10-29T17-00-01-01a18a1b-3736-7c83-932d-1569ca1e4f7e.jsonl",
+      "source_sha256": "d8c22faa53e5aa12456a91ad6aa94424a3985a5d82cc3f970cdba429872b12f3",
+      "session_header_tensor64": false,
+      "counts": {
+        "session_meta": 1,
+        "event_msg": 13,
+        "response_item": 14,
+        "world_state": 1,
+        "turn_context": 1,
+        "token_usage_record": 3,
+        "assistant_text_messages": 1
+      },
+      "candidate_assistant_messages": []
+    }
+  ]
+}

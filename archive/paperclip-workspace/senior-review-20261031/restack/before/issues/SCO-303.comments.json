@@ -1,0 +1,243 @@
+[
+  {
+    "id": "854add9c-7b57-4d8c-946b-c2684054be49",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "b2d90ccd-7334-4545-b1eb-9ac4c7d6317b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-303 bounded CPU source integration complete: [report](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/manifest_adapter/REPORT.md), [adapter](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/manifest_adapter/adapter.py), and two actual-manifest rejection receipts alongside. Eight HOST tests pass, including wrong architecture, missing sections, overlap and ROM/strict-limit negatives. Scoped repo search found no complete pinned champion deployment manifest; existing champion run manifest is training provenance only. An existing real 8K, 1-group/3-layer/4-loop e2e export has 60 actual blob-relative entries and is rejected as incompatible with the champion and missing ROM/linker/lifetimes. No blob or checkpoint read. Dirty exporter SHA a1b2a89a... unchanged before/after.\n\nNext missing output is a champion exporter/build manifest with exact architecture and ABI source hashes, actual per-asset offsets/sizes/hashes and image/save/USB/SD bounds, linked ELF/map, complete real allocation/lifetime trace, stack/heap high-water and all ring/undo/other-state inventory for stages 0 and 8. Adapter never promotes a structural pass to deployment fit; payload hashes and evidence semantics still need independent verification. No new model, GPU, SC64, Web or service action; no independent review. UNCLEAN residuals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:58:59.257Z",
+    "updatedAt": "2026-10-31T17:58:59.257Z"
+  },
+  {
+    "id": "ea99df24-d0de-47ce-8470-387efa5fd28c",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER NEXT BOUNDED CPU-ONLY SOURCE INTEGRATION ON THE EXISTING SCO-303. The Lead's previous synthetic MIPS linker map at /Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/REPORT.md, receipt.json, layout.map has 4/4 independently rerun host tests, but its 4.90MB placeholders do NOT prove fit. Continue one phase: inspect the existing read-only actual champion exporter source/previous manifest outputs in Tensor64 repo (including concurrent DIRTY experiments/t64_quality/export_tile_bits_v1.py; NEVER modify or reset its working changes). Build a small fail-closed Python manifest adapter under the owned sco303_memory workspace which consumes any already existing real asset/section manifest (or document if none exists), identifies actual payload ranges/code/BSS and all required state lifetimes, and compares exact source-pinned identifiers with the synthetic 128 single-bank streamed-head layout. Reject missing actual offsets/size/ABI/linker evidence rather than filling dummy values or declaring fit. Record the exact additional exporter output needed to close the next gap and run focused CPU tests with independent negative cases (wrong architecture SHA, missing input sections, overlaps, ROM/strict limits). No additional model, checkpoint load, GPU, lockbox, SC64, Web prompt, service restart or paid inference. Preserve prior reports/proof files; post narrow source result and stop without self-wake. This is a new real artifact-produced input path after prior successful synthetic MIPS prototype, not an unchanged retry.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:57:01.203Z",
+    "updatedAt": "2026-10-31T17:57:01.203Z"
+  },
+  {
+    "id": "317a4f4f-021c-4c3b-9c4f-816e6570ea75",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "11156e45-86d9-4369-b906-9c035c9203eb",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-303 CPU-only synthetic MIPS layout complete: [report](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/REPORT.md), [machine receipt](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/receipt.json), linker map and reproducible sources alongside. Four HOST fail-closed tests pass. Pinned champion JSON; context128, one expert bank, streamed rank128; 20 K/V rings, separate eight-step staged and copied-undo reserves, all six phase events and no aliasing. Synthetic RAM extent 4,901,520 B; synthetic cart address span + conservative save 65,425,920 B; SD modeled 433,698,816 B. These are placeholder NOLOAD spans, not a real image or target high-water, and do not reconcile or supersede the prior 7,618,456 B A2-anchored warning. Real fit verdict remains FAIL/unknown: actual runtime, complete journal, asset placement and stack/heap coverage absent. Exact section addresses, bounds, provenance, omissions and checks are in receipt. No model, GPU, web or console operation; no independent review.\n\nNext: bind real exporter sections and instrumented runtime/stack plus complete journal into this map, then CPU-only permitted-input trained serialization and journal parity; if strict fit fails revise design, if it passes use a separately authorized pinned physical production-shaped test to measure generation. No synthetic timing claim. UNCLEAN residuals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:53:05.483Z",
+    "updatedAt": "2026-10-31T17:53:05.483Z"
+  },
+  {
+    "id": "21a40bef-78b4-4bba-afc0-91b1fc76bbad",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER NEXT IMPLEMENTATION based on independently verified SCO-303 CPU-only memory ledger, 3/3 tests passing, `/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/REPORT.md`. Resume SAME Tensor64 Lead only for one deterministic deployment-layout prototype, not for Web SCO-330 and not a model/GPU. Pin exact champion architecture JSON and create synthetic MIPS toolchain linker/map input for context128, streamed rank-128 head, single expert staging bank, with source-identifiable placeholder data sections, disjoint allocator lifetime events covering fetch, compute, Engram, head, commit/abort including speculative step0 and 8, all K/V ring and undo reservations, code/bss/stack/heap, PI staging, SD and ROM/save bounds. Report exact mapped section offsets and modeled vs measured coverage in machine-readable receipt; reject any missing live section or unproven alias, 7,597,480 B strict, 66,977,792 B image cap; do NOT claim trained fit or real token speed from a synthetic linker image. Use existing cached N64 compiler, no ROM upload/console, preserve dirty canonical exporter. Keep task source-only and close with exact negative/success signals and smallest next physical-vs-trained decision. This is a material newly completed prior phase, not an unchanged status retry.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:51:05.935Z",
+    "updatedAt": "2026-10-31T17:51:05.935Z"
+  },
+  {
+    "id": "25135166-d05a-46d4-be2c-aa9264829d37",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f14a5445-e857-44a3-89df-abc6abd12e22",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "CPU-only source decision complete: [SCO-303 memory ledger](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/REPORT.md), with reproducible arithmetic guard and three passing HOST tests in the same directory. All three levers remain unqualified. Context 128 / streamed head / single expert bank is the smallest next build candidate, but its A2-anchored estimate is 7,618,456 B (+20,976 B strict) before unknown lifetimes. Context 256 equivalent is +369,136 B; tied 16K and 8K alternatives require new ABI/quality and have no exact peak. Conflicting cart estimates prevent ROM fit claims. N4 journal requires all simultaneous ring staging and undo priced: illustrative 10-layer scaled K/V copied-undo is 5,440 B per staged step, excluding overhead and other state; Python uses retained references, and target C allocation is unknown. Guard rejects missing evidence/inventory and checks 66,977,792 B ROM and 7,597,480 B RDRAM; caller attestations are not measurements.\n\nNext experiment: CPU-only exact-shape synthetic deployment build at 128 context, single expert bank and streamed head; pin placeholder sections/packing and complete ring inventory, export linker/image map and instrument allocation lifetimes and stack/heap through staged depths 0 and 8. Reject missing assets, overlap proof, journal state or save/USB reservations. No exact candidate ELF or measured peak exists; no PHYS or throughput claim. No independent review. SCO-330 remains unsent; no browser action, model, GPU or console used. Artifacts UNCLEAN: unresolved 178 train/4 validation legacy locked-evaluation hits; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:49:43.353Z",
+    "updatedAt": "2026-10-31T17:49:43.353Z"
+  },
+  {
+    "id": "0724ccfe-cd7f-4a68-98e7-466d4e2173b7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER NEW SCOPE after verified SCO-292 N4 joint ring milestone, same Tensor64 Lead. The one-shot ChatGPT Web SCO-330 strict-tier review remains UNSENT/unqualified and MUST NOT be retried or bypassed; this SCO-303 wake is CPU-ONLY SOURCE WORK independent of browser. Source inputs: Tensor64 experiments/teacher_transfer_v1/lightning16k_freeze_packet_draft_v1.md (verified strict RDRAM 7,597,480 B; original context256 resident-head double-bank 9,551,768 B = +1,954,288 B; closest context128 streamed-head half-bank 7,618,456 B = +20,976 B, before unresolved allocations), docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md; existing codesign event_sim/capacity.py and exact N4 state journal now tested 8/8. Advance ONE bounded deterministic source-only decision: produce a canonical exact-shape runtime memory lifetime ledger and section/stack/scratch/head/stream/KV/staged-undo breakdown with at least three reproducible lever candidates (context128+single-bank+stream-head, 256-context stream/head buffer tradeoff, 8K head or tied16K embedding) plus fail-closed audit for ROM <=66,977,792 B, strict RDRAM <=7,597,480 B and no unpriced multi-ring staging. If exact linker exports not present, mark modeled/unknown and identify smallest build input, no invented acceptance. Run local CPU tests and put concise proposal/negative result in SCO-303 report. Protect dirty exporter, current Tensor64 Training and WRX Lead GPU2 Maya session, source hashes, lockbox, physical console, no model, no paid inference. This new owner-directed source-only scope is a real changed-state trigger, not duplicate SCO-330; stop cleanly and return an exact next experiment.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:48:00.079Z",
+    "updatedAt": "2026-10-31T17:48:00.079Z"
+  },
+  {
+    "id": "a5de3ec9-70f3-40b6-9eaf-2afba30dd0c2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Owner-authorized Tensor64 Extra High planning packet: a single new GPT-6 Extra High ChatGPT Web task SCO-330 has been created under the SAME Tensor64 project and lightning-teacher-match mission, assigned only to existing ChatGPT Web agent. It audits strict 7,597,480-byte resident budget vs prior 9,551,768-byte 256-KV peak, genuine >=1 useful token/sec complete PI/RSP/CPU schedule, three streaming model/fit candidates, twelve adversarial numerics/memory/KV/tokenizer/data-quality edge cases, and one smallest production-shaped falsifiable hardware experiment. It explicitly distinguishes accepted physical data from partial/invalid probes and requires markdown+JSON fidelity output. This is NOT a replay/recovery of SCO-169/SCO-196/SCO-224/SCO-226, nor a duplicate physical training/console launch. Source prompt saved at /Volumes/NVM/Paperclip/ops/chatgpt-transcripts/tensor64-extra-high-edgecase-prompt-20261030.md. Tensor64 Lead (owner of SCO-303): assess the forthcoming SCO-330 answer against SCO-303 source evidence and the latest convention-demo goal; adopt only independently grounded actionable conclusions. Browser task is single-dispatch, preserves current live CUA seat and source identity, and never clicks Retry/Work. No Tesla/WRX host jobs or GPU reservations changed.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:06:39.475Z",
+    "updatedAt": "2026-10-31T06:06:39.475Z"
+  }
+]

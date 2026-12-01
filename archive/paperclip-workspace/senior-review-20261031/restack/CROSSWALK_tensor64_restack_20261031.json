@@ -1,0 +1,2414 @@
+[
+  {
+    "id": "SCO-109",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-109",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-127",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-127",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-131",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-131",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-132",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-132",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-133",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-133",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Model Research",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Model Research",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-136",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-136",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-138",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-138",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-139",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-139",
+    "before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-14",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-14",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": null,
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": null,
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-140",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-140",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-141",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-141",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-142",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-142",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-143",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-143",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-144",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-144",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-145",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-145",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-146",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-146",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-147",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-147",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-15",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-15",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": null,
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": null,
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-150",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-150",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-154",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-154",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-155",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-155",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-156",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-156",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-157",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-157",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-16",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-16",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": null,
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": null,
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-160",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-160",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-161",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-161",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-163",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-163",
+    "before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-164",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-164",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-165",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-165",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve historical; checkpoints consumed by SCO-339"
+  },
+  {
+    "id": "SCO-167",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-167",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-168",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-168",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-17",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-17",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Evidence Reviewer",
+      "goal": null,
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Evidence Reviewer",
+      "goal": null,
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-170",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-170",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-171",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-171",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-172",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-172",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-173",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-173",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve historical; negative verdict now owned by SCO-340"
+  },
+  {
+    "id": "SCO-174",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-174",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-175",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-175",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-176",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-176",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-177",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-177",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-178",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-178",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-179",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-179",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-180",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-180",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-181",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-181",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-182",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-182",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-188",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-188",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-189",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-189",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-190",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-190",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-191",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-191",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-192",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-192",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-193",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-193",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-194",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-194",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-196",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-196",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-211",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-211",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-212",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-212",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-213",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-213",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-214",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-214",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-215",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-215",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-219",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-219",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-220",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-220",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-222",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-222",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-223",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-223",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-225",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-225",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-226",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-226",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-228",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-228",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve historical; prepared eval executed by SCO-339"
+  },
+  {
+    "id": "SCO-23",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-23",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-232",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-232",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-24",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-24",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-248",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-248",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-25",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-25",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-254",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-254",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Low",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Low",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-255",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-255",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Medium",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Medium",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-256",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-256",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Gemini Flash High",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Gemini Flash High",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-26",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-26",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-260",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-260",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-263",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-263",
+    "before": {
+      "status": "done",
+      "priority": "low",
+      "owner": "Luna Low Skills Probe",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "low",
+      "owner": "Luna Low Skills Probe",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-265",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-265",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-266",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-266",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-267",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-267",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-269",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-269",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-270",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-270",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-272",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-272",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-278",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-278",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-279",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-279",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-285",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-285",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-292",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-292",
+    "before": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "todo",
+      "priority": "critical",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize+reassign: critical, Runtime, todo; P1 trained-text-on-console"
+  },
+  {
+    "id": "SCO-295",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-295",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "low",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "disposition": "reprioritize: medium->low; blocked by SCO-309 unchanged"
+  },
+  {
+    "id": "SCO-296",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-296",
+    "before": {
+      "status": "in_review",
+      "priority": "medium",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "in_review",
+      "priority": "low",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize: medium->low; owner review unchanged"
+  },
+  {
+    "id": "SCO-299",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-299",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "low",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize: medium->low; owner-gated cloud access unchanged"
+  },
+  {
+    "id": "SCO-300",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-300",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Knowledge Maintainer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Knowledge Maintainer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-301",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-301",
+    "before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize: high->medium; teacher path conditional on SCO-339 + owner WRX concurrency decision"
+  },
+  {
+    "id": "SCO-302",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-302",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-339",
+        "SCO-309"
+      ]
+    },
+    "disposition": "continue blocked; real blocker SCO-339 added"
+  },
+  {
+    "id": "SCO-303",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-303",
+    "before": {
+      "status": "todo",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-283"
+      ]
+    },
+    "after": {
+      "status": "in_progress",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize+reassign+unblock: high, Runtime; phantom blocker SCO-283 removed; physical HWM vs stretch"
+  },
+  {
+    "id": "SCO-309",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-309",
+    "before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "reprioritize: high->medium; follows SCO-301 conditions"
+  },
+  {
+    "id": "SCO-330",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-330",
+    "before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "close as superseded (cancelled); Stage A delivered in SCO-335; send never occurred"
+  },
+  {
+    "id": "SCO-334",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-334",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve historical; salvage evidence used in adjudication"
+  },
+  {
+    "id": "SCO-335",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-335",
+    "before": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "publish adjudication; reassign to owner user for acceptance"
+  },
+  {
+    "id": "SCO-339",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-339",
+    "before": null,
+    "after": {
+      "status": "in_progress",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "disposition": "new: evaluate existing 16K CE/KD students (SCO-165/228 handoff)"
+  },
+  {
+    "id": "SCO-340",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-340",
+    "before": null,
+    "after": {
+      "status": "todo",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "new: packed numerical ABI v2 (SCO-173 negative verdict owner)"
+  },
+  {
+    "id": "SCO-35",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-35",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-36",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-36",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-37",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-37",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-38",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-38",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-42",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-42",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-43",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-43",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-45",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-45",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-52",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-52",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-53",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-53",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-55",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-55",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-56",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-56",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-59",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-59",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-60",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-60",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-64",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-64",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-65",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-65",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-66",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-66",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-67",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-67",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-68",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-68",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-69",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-69",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-70",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-70",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-71",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-71",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-73",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-73",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-74",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-74",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-80",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-80",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-89",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-89",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-92",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-92",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-93",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-93",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  },
+  {
+    "id": "SCO-94",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-94",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "disposition": "preserve as historical evidence (unchanged)"
+  }
+]

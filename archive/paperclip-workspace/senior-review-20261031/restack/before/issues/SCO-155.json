@@ -1,0 +1,1061 @@
+{
+  "id": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+  "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+  "parentId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+  "visibility": "private",
+  "privacyRootIssueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+  "privacyParentIssueId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+  "title": "Interim for SCO-113 (ChatGPT Web blocked): integrated PI/RDRAM/SP overlap probe design, answered by Astra xhigh",
+  "titleNeedsGeneration": false,
+  "description": "**Label: RESEARCH / ADVICE. A reply here is a proposal, never a measurement.**\n\nSCO-113 asks ChatGPT Pro this question, but the ChatGPT Web agent is in `error` (SCO-123, board-only clear). The owner asked that blocked Pro questions fall back to another strong reasoning channel. Answer it yourself as the best-informed expert you can be, using primary sources (N64 programming manual, libdragon, ares/MAME/Mupen source, community hardware notes with sources named), not memory of folklore. If SCO-123 clears, SCO-113 still runs and the two answers will be compared; do not wait for it.\n\nDo not retry any ChatGPT send. You do not need the Lead workspace: everything is in the prompt below.\n\n## The question (verbatim from the Pro prompt)\nI am designing a physical-hardware experiment for a tiny language model that must generate at least 1 useful token/s on a stock Nintendo 64 (93.75 MHz VR4300 CPU, RSP vector unit with 4 KiB DMEM / 4 KiB IMEM, 8 MiB RDRAM with Expansion Pak, SummerCart64 cartridge providing up to 64-512 MB read-only weight storage over PI DMA). Weights stream from cartridge via PI DMA into RDRAM, then via SP DMA into RSP DMEM, and the RSP computes. I need your help with the *design of the first integrated overlap experiment*, and with which simulator interference terms to add. Please be rigorous and separate what is measured, what is analytic, and what is your judgment.\n\n### What is already physically measured (one console, strict-capture accepted, VI off, boot PI DOM1 timing 64/18/7/3, Count at nominal 46.875 MHz, not independently calibrated, 7 repetitions per case)\n- Uncached CPU loads from RDRAM: 32-bit ~9.98 MB/s, 64-bit ~19.18 MB/s; uncached 32-bit stores ~22.4 MB/s; selector-to-selector spread at 256 KiB < 0.01%. Small windows are slower (fixed loop overhead), approaching stable per-byte rate by ~16 KiB.\n- SP DMA RDRAM->DMEM sustained: 1 KiB blocks ~306 MB/s, 4 KiB blocks ~375.8 MB/s (0.4-0.7% gain from 16 to 256 repetitions). DMEM->RDRAM and SP-DMA with concurrent RSP compute are NOT yet measured.\n- PI cartridge->RDRAM: 64 KiB transfer ~583k Count ticks in one strict rung (roughly 5.3 MB/s nominal); never infer a universal PI rate from one probe. PI at several lengths 16 B .. 256 KiB is in a 1,089-case boundary matrix that has been attempted twice on the console and stopped both times on a state-compare mismatch in words that look dynamic (Expansion Pak MODE register bit, RI_REFRESH bit); no boundary timing from it is accepted yet.\n- RDRAM RAS-timing changes to the Expansion Pak (two settings) gave no resolved gain on PI 64 KiB, uncached CPU, or SP DMA; a third setting failed record framing only. So RDRAM timing is currently NOT a lever we have evidence for; do not assume it.\n- RSP multi-position tile screen (diagnostic only, not analyzer-grade): one 32x64 INT4 tile, M = 1/2/4/8 positions, 1,157.57 / 1,820.57 / 3,146.59 / 5,798.64 Count ticks per tile body. The timer includes launch/wait but excludes microcode upload, input transfer, output transfer. A separate production anchor: one 512x512 GEMV, M=1, 94,929 Count ticks, with a different command and timing boundary. Marginal slope implied by the diagnostic is ~160 MMAC/s-class (an arithmetic envelope, not a confidence interval).\n\n### Numerical contract (fixed)\nProduction Q6: signed INT16 activations limited to +-8191; packed 4-bit weights interpreted as nibble-8; per-8-row x per-64-column Q15 scale; each K-group contribution is floor(dot*scale_q15/512) including negative dots; checked INT32 sum across the 8 groups of a 512-wide row. For the first step: 32 output rows x 512 input columns, M = 1,2,4,8 positions. One 32x64 weight group = 1,024 packed bytes; at M=8 one group needs 1,024 B weights + 1,024 B activations + 1,024 B output/accumulators in 4 KiB DMEM, so a second weight buffer does not fit alongside other live objects. The 512x512 layer is 16 output-row blocks. Staged commands: A (weight group shared across all M positions), S (matched serial: M single-position commands), N (null: same descriptors/submit/wait, no DMA or MACs). The longer study adds PI-only, SP/RSP-only, and concurrent next-bank-PI + SP/RSP conditions.\n\n### Known gaps\nThe production-Q6 32x512 multi-position kernel currently FAILS correctness on hardware (A/S rows disagree with the int64 oracle; repeated hashes unstable at M>=2). A candidate fix to RSP vector-unit instruction spacing was run on the console on 2026-10-28 and produced the same error counts as before it (A/S rows wrong: 32 at M=1, 64 at M=2, 128 at M=4, 238-256 at M=8; the null control N is correct), so that diagnosis is incomplete and the root cause is still being analysed on the host. The overlap experiment you design will only run after the kernel output matches the oracle, so design it as a conditional follow-on; this does not change what is asked below.\n\nOur event simulator prices shared-weight RSP work but leaves PI, SP-DMA, CPU and overlap outside its M-batch result. SP-DMA calibration exists only for 128 B and 1 KiB tiles (and the 1/4 KiB sustained curves above). No measurement of RDRAM bandwidth contention between PI DMA, SP DMA, CPU cache-line fills and VR4300 uncached traffic simultaneously. Higher PI traffic is not a rejection criterion by itself; useful generated-text quality and complete output rate decide.\n\n### Questions (answer narrowly, in this order)\n1. Which interference terms must a trustworthy N64 simulator represent for this pipeline (bus/RDRAM arbitration among PI, SP-DMA, RSP DMEM access, CPU; DMA queueing/busy handoffs; cache-maintenance and ownership transitions)? For each: its feature definition, whether existing N64 community or primary-source documentation (cite primary sources only, label folklore) predicts its sign and rough size, and what in our data does or does not bound it.\n2. Give the *smallest* experiment matrix (conditions x sizes x orderings x repetitions) that separates (a) PI-vs-SP contention, (b) SP-DMA-vs-RSP-compute overlap, (c) CPU-activity interference, (d) cold vs steady pipeline, without confounding source/destination alignment. Include required controls (null, serial, PI-only, SP-only), randomisation/interleaving to defeat drift, and how many repetitions the effect sizes of concern (5% and 20%) require given the 7-rep p10/p90 spreads we see.\n3. For each outcome pattern (full overlap, partial, none, harmful), state the architecture decision it triggers for a streamed sparse model (cartridge-resident experts, RDRAM-resident working set) and what the pipeline throughput bound becomes.\n4. List falsifiers: results that would show our measurement method (not the hardware) is wrong, e.g. timer boundary, DMA completion semantics, cache coherence on SP-DMA targets.\n5. Give a concrete go/no-go test for the first physical run and the exact counters/columns the strict result schema should contain. Do not request voltage, firmware, or destructive changes.\n\nState uncertainty explicitly, label each claim MEASURED (ours, from above) / PRIMARY-SOURCE (cite) / ANALYTIC / JUDGMENT, and do not claim a model-quality result from any of this.\n\n## Deliverable\nIssue document `report`: answers to the five questions in order, every claim labelled MEASURED (from the packet) / PRIMARY-SOURCE (cite) / ANALYTIC / JUDGMENT, plus a short \"what would change my mind\" list and a one-page minimal experiment matrix as a table. Also say which parts of the existing simulator are most likely wrong if your interference predictions hold.\n\n## Limits\n- The Codex allowance window ends 2026-10-29 18:00 UTC. Start nothing new at or after 18:00Z; leave a handoff with the resume point.\n- Keep HOST / SIM / PHYS / ANALYTIC labels distinct. No speed, quality or fit claim beyond what the measurement or arithmetic supports. No Claude or reviewer agents; no independent review is requested, so say plainly that the result has none.\n- Console, SC64, uploads and the SC64 lock are NOT authorized for this task (the Tensor64 Lead owns every console session). No GPU, training or teacher scoring. No private corpus text in any output. Training data and checkpoints stay labelled UNCLEAN; never train on or score the lockbox role.\n",
+  "status": "done",
+  "statusVersion": 5,
+  "lastStatusDecisionId": "10ea7cd8-1ac6-48f6-9f66-f9ee94118cda",
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "high",
+  "reviewPolicy": null,
+  "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+  "createdByUserId": null,
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 155,
+  "identifier": "SCO-155",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": "9696939e-0858-4149-95d0-40bb8574a011",
+  "originIdentityContextId": "fa949471-f23a-4d5e-9ba2-28f1b697f88b",
+  "continuationIdentityContextId": "7dc2beca-b2ce-45ca-80d4-d2142464f636",
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": {
+    "adapterConfig": {
+      "model": "gpt-6-astra",
+      "modelReasoningEffort": "xhigh"
+    }
+  },
+  "executionPolicy": null,
+  "executionState": null,
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": "992e433c-9fff-40f4-b7fe-399bd33f8a03",
+  "workspaceBindingRevision": 0,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": "reuse_existing",
+  "executionWorkspaceSettings": {
+    "mode": "shared_workspace"
+  },
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": null,
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": "2026-10-29T09:32:32.428Z",
+  "completedAt": "2026-10-29T09:34:36.999Z",
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-10-29T09:00:35.429Z",
+  "updatedAt": "2026-10-31T16:13:14.621Z",
+  "externalConversationState": null,
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "ancestors": [
+    {
+      "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+      "identifier": "SCO-127",
+      "title": "Deliver a coherent, accurate N64 convention-demo language model",
+      "description": "# Tensor64: deliver a convention-quality language model on physical N64\n**North star:** Demonstrate an actual coherent, accurate, entertaining, public-safe tiny language model generating on a real Nintendo 64 with Expansion Pak and cartridge-streamed weights at >=1 token/s (stretch higher), with evidence from real PHYS end-to-end runs. Not a production assistant; no persistent memory or variable-thinking controller is needed now.\n\n**Missions:** (1) Hardware frontier: RDRAM/PI/RSP/CPU physical timing, exhaustive feasible console probes and restoration, Tick calibration (SCO-80,145,146). (2) Education and architecture: production-shape MoE/Engram/shared-loop comparison, tokenizer/teacher and training curriculum; convention topic-target teacher caches use spare, freshly admitted 4090 slots (SCO-139,266,278,279). (3) Coherent character demo: source-disjoint evaluation of short grounded factual dialog, narrative and persona, physical throughput, reversible build and audience experience. Pro reviews SCO-170,181,196,226 preserve exact-once/send-uncertainty and isolated browser gates.\n\n**Ownership:** Tensor64 Lead integrates decisions and delegates to existing Runtime, Training and Source Worker A; WRX Lead controls actual GPU admission; keep GLM GPU2, SC64 lock and valid prior PHYS/test data intact. Continue independently useful CPU/model work while another lane waits. Use Terra High configured lead unless an evidenced exception; Qwen free first-pass evidence analysis only when its sole slot is actually free. No paid inference or cloud without existing explicit provider and spend authority.\n\n**Done when:** an N64 console demo produces repeated useful text at measured timing with matched quality/factuality report. A synthetic physical throughput envelope alone is not accepted. Preserve original evidence and current constraints through [previous scope](#document-prior-task-scope-20261029), issue comments, goal descriptions and verified result docs.",
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "project": {
+        "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "Tensor64",
+        "description": "Long-lived investment in Nintendo 64-native language capability: co-design trained models, useful education, kernels, cartridge/PI/RDRAM/RSP scheduling, and reusable scientific evidence. The current delivery focus is an impressive public-safe convention character generating coherent, accurate, entertaining text on the actual N64; a bounded knowledge domain is acceptable. This is not presently a practical assistant, personal-memory product or variable-thinking system.\n\nMissions define successful outcomes: the physical convention demo; reliable source-grounded education/teacher data; matched student quality and memory fit; hardware execution/simulation; durable research knowledge. Slices are bounded native issues with concrete artifact dependencies and measurable acceptance, not a task per prompt or a second queue. Current education production is SCO-309; its accepted common dataset/cache enables SCO-302, while CPU design can proceed independently.\n\nPreserve broad architecture/hardware research, meaningful source/PHYS/HOST/SIM distinctions, plentiful safe console time, original evidence, native GPU leases and SC64 mutual exclusion/restoration. No paid inference, blanket review gate, budget hard stop or duplicate process is introduced. Canonical current structure: Tensor64/SPEC.md and experiments/convention_curriculum_v1/PROJECT_MISSION_SLICES.md.\n\n[PAPERCLIP-LOCAL-LINK-POLICY-20261031] For every user-visible task, issue or document link shared outside Paperclip, use HTTPS with the mDNS origin https://Scotts-Mac-Pro.local and standard port 443 (for example https://Scotts-Mac-Pro.local/SCO/issues/SCO-335). Never use an HTTP numeric address or :3100 in ChatGPT links. Relative internal links and local API URLs stay unchanged. This private-CA HTTPS endpoint requires device-specific CA trust; verify it on each reader before claiming it opens.",
+        "status": "in_progress",
+        "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+        "workspaces": [
+          {
+            "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "Tensor64 Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": true,
+            "createdAt": "2026-10-29T00:42:38.802Z",
+            "updatedAt": "2026-10-29T00:42:38.802Z"
+          },
+          {
+            "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "tensor64-training Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.850Z",
+            "updatedAt": "2026-10-29T00:42:38.850Z"
+          },
+          {
+            "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "tensor64-runtime Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.865Z",
+            "updatedAt": "2026-10-29T00:42:38.865Z"
+          },
+          {
+            "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+            "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+            "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+            "name": "evidence-review Paperclip workspace",
+            "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+            "repoUrl": null,
+            "repoRef": null,
+            "metadata": null,
+            "isPrimary": false,
+            "createdAt": "2026-10-29T00:42:38.877Z",
+            "updatedAt": "2026-10-29T00:42:38.877Z"
+          }
+        ],
+        "primaryWorkspace": {
+          "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+          "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+          "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+          "name": "Tensor64 Paperclip workspace",
+          "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+          "repoUrl": null,
+          "repoRef": null,
+          "metadata": null,
+          "isPrimary": true,
+          "createdAt": "2026-10-29T00:42:38.802Z",
+          "updatedAt": "2026-10-29T00:42:38.802Z"
+        }
+      },
+      "goal": {
+        "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "title": "N64 convention demo",
+        "description": "Mission outcome: A visitor asks an unfamiliar supported-topic question and the actual Nintendo64 generates a coherent, accurate, short, public-safe Ultra response with clean stopping and an understandable follow-up. A practical use case is not required; narrow reliable knowledge is allowed. No personal-memory feature or variable-thinking controller now.\n\nAcceptance: real deployed model and 256-token hot-context operation, measured generated text at >=1 token/second (target1.0-1.5), first-word/whole-answer latency, source-disjoint conversational/factual/persona evaluation and exact PHYS ROM/config/capture/restoration evidence. Teacher-cache speed, trained HOST loss and synthetic token loops are supporting evidence, not mission completion. No host secretly supplies the answer.\n\nOwner Tensor64 Lead. Hardware and learning branches proceed in parallel. Console time remains plentiful; preserve exclusive SC64 and actual restoration rather than impose arbitrary trial quotas. Preserve current architecture exploration, working checkpoints, native GPU leases and no-new-paid-inference. Current bounded curriculum and comparison slices are SCO-309 and SCO-302 under their existing child Missions. Original failure records remain evidence, not stale gates.",
+        "level": "team",
+        "status": "active"
+      }
+    }
+  ],
+  "blockerAttention": {
+    "state": "none",
+    "reason": null,
+    "unresolvedBlockerCount": 0,
+    "coveredBlockerCount": 0,
+    "stalledBlockerCount": 0,
+    "attentionBlockerCount": 0,
+    "pendingFinalizeBlockerIssueIds": [],
+    "sampleBlockerIdentifier": null,
+    "sampleStalledBlockerIdentifier": null,
+    "blockingTreeLive": false,
+    "directBlockerIssueId": null,
+    "terminalBlockerIssueId": null,
+    "terminalBlocker": null
+  },
+  "reviewAttention": {
+    "state": "none",
+    "paths": [],
+    "reason": null
+  },
+  "successfulRunHandoff": null,
+  "executionBlocker": null,
+  "interruption": {
+    "intentId": null,
+    "responsibility": "system",
+    "state": "resolved",
+    "nextRetryAt": null,
+    "canRetry": false,
+    "userAction": null,
+    "sourceRunIds": [
+      "06dd2576-19a3-461f-9573-63c7403cbc76"
+    ],
+    "observedRunId": "06dd2576-19a3-461f-9573-63c7403cbc76"
+  },
+  "scheduledRetry": null,
+  "activeRecoveryAction": null,
+  "blockedBy": [],
+  "blocks": [
+    {
+      "id": "e14f9afb-1f87-4e5b-aaed-3cad0ed81795",
+      "identifier": "SCO-168",
+      "title": "Q6 integrated PI/SP/RSP overlap probe: host build, verifier, preregistration, dry-run recipe",
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "assigneeUserId": null,
+      "scheduledRetry": null,
+      "activeRecoveryAction": null
+    }
+  ],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "1f196b59-0227-4f72-9371-39ed85b0b477",
+          "identifier": "SCO-113",
+          "title": "Pro: design integrated PI/RDRAM/SP overlap probe for production Q6",
+          "status": "cancelled",
+          "priority": "high",
+          "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "title",
+            "sourceRecordId": null,
+            "label": "title",
+            "matchedText": "SCO-113"
+          },
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-113"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "e0202456-8cb8-4abb-8aa6-b2d7b53964b6",
+          "identifier": "SCO-123",
+          "title": "Clear ChatGPT Web error and retry SCO-113 once",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-123"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "0f2db4bc-e4b8-42a1-b0be-80d4988b3386",
+          "identifier": "SCO-162",
+          "title": "Integrate safe Runner cleanup and 59-skill launch repair",
+          "status": "cancelled",
+          "priority": "critical",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "0ce44ab3-9bd1-4d5a-a21b-864f538c9227",
+            "label": "comment",
+            "matchedText": "SCO-162"
+          }
+        ]
+      }
+    ],
+    "inbound": [
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 12,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "800b9c72-d597-4f4f-bc6e-9f279e37f725",
+            "label": "senior-evidence-packet-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "1751ecab-4cfa-4c19-b2f2-a14c51e76f27",
+            "label": "senior-overnight-salvage-delta-v1",
+            "matchedText": "/SCO/issues/SCO-155#document-report"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "a3d0319d-9d33-4fe9-9b8c-f9f0349a4c34",
+            "label": "senior-review-adjudication-and-paperclip-restack-prompt-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "9cfa5a98-5347-4978-a668-260590a76d94",
+            "label": "senior-review-deepseek-v41-maya-s-max-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "336af8ff-d6a4-4869-8662-e6fa6d667a79",
+            "label": "senior-review-glm-maya-l-low-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "6ab28b99-49f9-4969-b0f4-50adff234a42",
+            "label": "senior-review-glm-maya-l-xhigh-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "991a753f-784b-453a-b2ce-e2fd54c8d4ba",
+            "label": "senior-review-gpt-6-extra-high-stage-a-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "2a96efe3-5701-4319-b2d6-4f3124344304",
+            "label": "senior-review-readiness-inventory-20261031",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "e02f902c-460b-468e-abc6-2d425131a0b9",
+            "label": "senior-review-restack-copy-launch-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "e7e2e0e3-e685-4d51-8ba0-0952cad90942",
+            "label": "senior-review-stage-b-expanded-prompt-v1",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "e7702566-8270-4cf0-9da4-e59d99428424",
+            "label": "senior-source-manifest-v1",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "1f196b59-0227-4f72-9371-39ed85b0b477",
+          "identifier": "SCO-113",
+          "title": "Pro: design integrated PI/RDRAM/SP overlap probe for production Q6",
+          "status": "cancelled",
+          "priority": "high",
+          "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+          "assigneeUserId": null
+        },
+        "mentionCount": 3,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "12eadc2c-d450-470e-929a-f291a5e7dc31",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "a98f90ee-dd5a-4b8e-af6d-7b9ee03795c8",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "e14f9afb-1f87-4e5b-aaed-3cad0ed81795",
+          "identifier": "SCO-168",
+          "title": "Q6 integrated PI/SP/RSP overlap probe: host build, verifier, preregistration, dry-run recipe",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+          "assigneeUserId": null
+        },
+        "mentionCount": 3,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "f26cb4f2-6cba-4389-ab2a-d0a6f0c7928d",
+            "label": "report",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "54b40c11-17a4-47e7-bf57-88376f51d073",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "3290bc08-8827-4270-84f0-49f3279e3ee3",
+          "identifier": "SCO-109",
+          "title": "Retire duplicate Tensor64 research dispatch umbrella after handoff",
+          "status": "cancelled",
+          "priority": "medium",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "2c4de7d3-ff31-4d14-8fa0-544c17ae981d",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "b5776ffc-fafd-4340-984b-d75d9619e74e",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "f35204db-cecf-45e1-ad3e-6705fa155d09",
+          "identifier": "SCO-118",
+          "title": "Unblock ChatGPT Web dispatch for SCO-113 (agent in error state)",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "785316ad-f19f-4bda-8ef3-44ac0061abb5",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "comment",
+            "sourceRecordId": "a6584a0b-5faa-4d97-a530-b8d027483bc2",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "bfec0cee-2855-4a4d-a68d-022b064ad12d",
+          "identifier": "SCO-157",
+          "title": "Whole-project critical-path audit to the 1 token/s on stock N64 goal: gaps, risks, new experiments (Sol xhigh)",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "ed2955ed-e98d-4209-b76b-1e8439ba5c62",
+            "label": "candidate-tasks",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "364d1cc3-5758-4350-9637-4eec0741c7fe",
+            "label": "report",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "32f3f462-deac-422f-b604-9d9b4be6a0c5",
+          "identifier": "SCO-334",
+          "title": "Tensor64: salvage Astra/Sol overnight outputs and incomplete research sessions",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+          "assigneeUserId": null
+        },
+        "mentionCount": 2,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          },
+          {
+            "kind": "document",
+            "sourceRecordId": "0a7add60-1120-4213-8300-2ddedae09041",
+            "label": "report",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "e0202456-8cb8-4abb-8aa6-b2d7b53964b6",
+          "identifier": "SCO-123",
+          "title": "Clear ChatGPT Web error and retry SCO-113 once",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "da82ea38-60eb-4ce2-a96f-d68e691184e4",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+          "identifier": "SCO-127",
+          "title": "Deliver a coherent, accurate N64 convention-demo language model",
+          "status": "cancelled",
+          "priority": "medium",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "4b932ee7-aa6f-4d88-a774-86968700f05f",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "fd08274c-2caf-444b-bd73-bc844f8c636f",
+          "identifier": "SCO-151",
+          "title": "Finish control-plane hold and issue-instruction reconciliation",
+          "status": "cancelled",
+          "priority": "high",
+          "assigneeAgentId": "95ab204c-4623-471a-b149-462eb6285531",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "832b9e79-bc38-4bb5-945f-30ddb4344f07",
+            "label": "report",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "9934af43-63bf-4d65-a8a9-8feb669270bf",
+          "identifier": "SCO-174",
+          "title": "N2 — Build a complete candidate shadow-decoder schedule and expose every unpriced dependency",
+          "status": "done",
+          "priority": "high",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "314cbb00-83b0-4ec5-b0a1-6532a41e563d",
+          "identifier": "SCO-175",
+          "title": "N3 — Replay real Engram-v2 sector traces with finite buffers and consumer deadlines",
+          "status": "done",
+          "priority": "medium",
+          "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "3d81163c-41f0-4ed7-8d3d-a51704548674",
+          "identifier": "SCO-204",
+          "title": "Three-week owner-prompt inventory and recurring-concerns discussion list",
+          "status": "done",
+          "priority": "medium",
+          "assigneeAgentId": "c9d553f6-6452-42e0-8d6f-b7e8f541d77e",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "document",
+            "sourceRecordId": "3c081931-d766-4515-949f-8d8cff1393ff",
+            "label": "prompt_inventory",
+            "matchedText": "SCO-155"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "e98ee8dc-aa75-4b9c-a21c-3990168534d3",
+          "identifier": "SCO-80",
+          "title": "Exhaustively measure the physical N64 RDRAM performance frontier",
+          "status": "cancelled",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "comment",
+            "sourceRecordId": "385c611a-16d8-45af-86ea-f5d018a02091",
+            "label": "comment",
+            "matchedText": "SCO-155"
+          }
+        ]
+      }
+    ]
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-113",
+    "SCO-123",
+    "SCO-162"
+  ],
+  "planDocument": null,
+  "documentSummaries": [
+    {
+      "id": "949803eb-23b1-4700-bc18-4b0f6165fc07",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+      "key": "report",
+      "title": "SCO-155: Conditional PI/RDRAM/SP overlap experiment design",
+      "format": "markdown",
+      "latestRevisionId": "2de09663-6646-448f-9a9a-658dc00506ce",
+      "latestRevisionNumber": 1,
+      "createdByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "createdByUserId": null,
+      "updatedByAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "updatedByUserId": null,
+      "lockedAt": null,
+      "lockedByAgentId": null,
+      "lockedByUserId": null,
+      "sourceTrust": null,
+      "createdAt": "2026-10-29T09:29:07.420Z",
+      "updatedAt": "2026-10-29T09:29:07.420Z"
+    }
+  ],
+  "legacyPlanDocument": null,
+  "project": {
+    "id": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "urlKey": "tensor64",
+    "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+    "goalIds": [
+      "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "74459cd3-9c64-4396-9053-4c170adcac77"
+    ],
+    "goals": [
+      {
+        "id": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+        "title": "N64 research knowledge"
+      },
+      {
+        "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+        "title": "N64 convention demo"
+      },
+      {
+        "id": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+        "title": "Convention education and teacher data"
+      },
+      {
+        "id": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+        "title": "N64 execution and simulation"
+      },
+      {
+        "id": "74459cd3-9c64-4396-9053-4c170adcac77",
+        "title": "Matched student quality and memory fit"
+      }
+    ],
+    "name": "Tensor64",
+    "description": "Long-lived investment in Nintendo 64-native language capability: co-design trained models, useful education, kernels, cartridge/PI/RDRAM/RSP scheduling, and reusable scientific evidence. The current delivery focus is an impressive public-safe convention character generating coherent, accurate, entertaining text on the actual N64; a bounded knowledge domain is acceptable. This is not presently a practical assistant, personal-memory product or variable-thinking system.\n\nMissions define successful outcomes: the physical convention demo; reliable source-grounded education/teacher data; matched student quality and memory fit; hardware execution/simulation; durable research knowledge. Slices are bounded native issues with concrete artifact dependencies and measurable acceptance, not a task per prompt or a second queue. Current education production is SCO-309; its accepted common dataset/cache enables SCO-302, while CPU design can proceed independently.\n\nPreserve broad architecture/hardware research, meaningful source/PHYS/HOST/SIM distinctions, plentiful safe console time, original evidence, native GPU leases and SC64 mutual exclusion/restoration. No paid inference, blanket review gate, budget hard stop or duplicate process is introduced. Canonical current structure: Tensor64/SPEC.md and experiments/convention_curriculum_v1/PROJECT_MISSION_SLICES.md.\n\n[PAPERCLIP-LOCAL-LINK-POLICY-20261031] For every user-visible task, issue or document link shared outside Paperclip, use HTTPS with the mDNS origin https://Scotts-Mac-Pro.local and standard port 443 (for example https://Scotts-Mac-Pro.local/SCO/issues/SCO-335). Never use an HTTP numeric address or :3100 in ChatGPT links. Relative internal links and local API URLs stay unchanged. This private-CA HTTPS endpoint requires device-specific CA trust; verify it on each reader before claiming it opens.",
+    "visibility": "private",
+    "personalOwnerUserId": null,
+    "status": "in_progress",
+    "leadAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "targetDate": null,
+    "color": null,
+    "icon": "cpu",
+    "env": null,
+    "pauseReason": null,
+    "pausedAt": null,
+    "executionWorkspacePolicy": {
+      "enabled": true,
+      "sharedWorkspaceConcurrency": "serialize",
+      "defaultMode": "shared_workspace",
+      "allowIssueOverride": false,
+      "workspaceStrategy": {
+        "type": "project_primary"
+      }
+    },
+    "codebase": {
+      "workspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "repoName": null,
+      "localFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "managedFolder": "/Volumes/NVM/Paperclip/instances/main/projects/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/3fc929dc-4663-41c9-b3b4-a5022901d135/_default",
+      "effectiveLocalFolder": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "origin": "local_folder"
+    },
+    "workspaces": [
+      {
+        "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "Tensor64 Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": true,
+        "createdAt": "2026-10-29T00:42:38.802Z",
+        "updatedAt": "2026-10-29T00:42:38.802Z"
+      },
+      {
+        "id": "ca47d97c-b6d8-4547-8ca8-e574db3ef20a",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-training Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-training",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.850Z",
+        "updatedAt": "2026-10-29T00:42:38.850Z"
+      },
+      {
+        "id": "6aee0e9d-5aad-438b-af52-88d4f751782c",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "tensor64-runtime Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64-runtime",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.865Z",
+        "updatedAt": "2026-10-29T00:42:38.865Z"
+      },
+      {
+        "id": "2a62063a-f274-4296-b647-b3a07a9c3023",
+        "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+        "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+        "name": "evidence-review Paperclip workspace",
+        "sourceType": "local_path",
+        "cwd": "/Volumes/NVM/Paperclip/workspaces/evidence-review",
+        "repoUrl": null,
+        "repoRef": null,
+        "defaultRef": "main",
+        "visibility": "default",
+        "setupCommand": null,
+        "cleanupCommand": null,
+        "remoteProvider": null,
+        "remoteWorkspaceRef": null,
+        "sharedWorkspaceKey": null,
+        "runtimeConfig": null,
+        "isPrimary": false,
+        "createdAt": "2026-10-29T00:42:38.877Z",
+        "updatedAt": "2026-10-29T00:42:38.877Z"
+      }
+    ],
+    "primaryWorkspace": {
+      "id": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "name": "Tensor64 Paperclip workspace",
+      "sourceType": "local_path",
+      "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+      "repoUrl": null,
+      "repoRef": null,
+      "defaultRef": "main",
+      "visibility": "default",
+      "setupCommand": null,
+      "cleanupCommand": null,
+      "remoteProvider": null,
+      "remoteWorkspaceRef": null,
+      "sharedWorkspaceKey": null,
+      "runtimeConfig": null,
+      "isPrimary": true,
+      "createdAt": "2026-10-29T00:42:38.802Z",
+      "updatedAt": "2026-10-29T00:42:38.802Z"
+    },
+    "managedByPlugin": null,
+    "archivedAt": null,
+    "createdAt": "2026-10-29T00:42:38.802Z",
+    "updatedAt": "2026-10-31T19:38:37.272Z"
+  },
+  "goal": {
+    "id": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "title": "N64 convention demo",
+    "description": "Mission outcome: A visitor asks an unfamiliar supported-topic question and the actual Nintendo64 generates a coherent, accurate, short, public-safe Ultra response with clean stopping and an understandable follow-up. A practical use case is not required; narrow reliable knowledge is allowed. No personal-memory feature or variable-thinking controller now.\n\nAcceptance: real deployed model and 256-token hot-context operation, measured generated text at >=1 token/second (target1.0-1.5), first-word/whole-answer latency, source-disjoint conversational/factual/persona evaluation and exact PHYS ROM/config/capture/restoration evidence. Teacher-cache speed, trained HOST loss and synthetic token loops are supporting evidence, not mission completion. No host secretly supplies the answer.\n\nOwner Tensor64 Lead. Hardware and learning branches proceed in parallel. Console time remains plentiful; preserve exclusive SC64 and actual restoration rather than impose arbitrary trial quotas. Preserve current architecture exploration, working checkpoints, native GPU leases and no-new-paid-inference. Current bounded curriculum and comparison slices are SCO-309 and SCO-302 under their existing child Missions. Original failure records remain evidence, not stale gates.",
+    "level": "team",
+    "status": "active",
+    "parentId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+    "ownerAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "createdAt": "2026-10-29T01:01:28.803Z",
+    "updatedAt": "2026-10-30T07:51:07.604Z"
+  },
+  "mentionedProjects": [],
+  "currentExecutionWorkspace": {
+    "id": "992e433c-9fff-40f4-b7fe-399bd33f8a03",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+    "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+    "sourceIssueId": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+    "mode": "shared_workspace",
+    "strategyType": "project_primary",
+    "name": "SCO-127",
+    "status": "active",
+    "deliveryState": "unknown",
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64",
+    "repoUrl": null,
+    "baseRef": null,
+    "branchName": null,
+    "providerType": "local_fs",
+    "providerRef": null,
+    "derivedFromExecutionWorkspaceId": null,
+    "lastUsedAt": "2026-10-30T07:46:54.081Z",
+    "openedAt": "2026-10-29T08:05:38.050Z",
+    "closedAt": null,
+    "cleanupEligibleAt": null,
+    "cleanupReason": null,
+    "config": {
+      "environmentId": "377bfc74-efda-4547-a003-eee9e5360982",
+      "provisionCommand": null,
+      "runtimeProvisionCommand": null,
+      "teardownCommand": null,
+      "cleanupCommand": null,
+      "workspaceRuntime": null,
+      "desiredState": null,
+      "serviceStates": null
+    },
+    "metadata": null,
+    "runtimeServices": [],
+    "createdAt": "2026-10-29T08:05:38.050Z",
+    "updatedAt": "2026-10-30T07:46:54.133Z"
+  },
+  "workProducts": [
+    {
+      "id": "e621508d-3f5b-4ffc-9fd0-c736acc828fe",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": null,
+      "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+      "executionWorkspaceId": null,
+      "runtimeServiceId": null,
+      "type": "artifact",
+      "provider": "paperclip",
+      "externalId": "caa820bf-424a-42d3-80be-4a077c87a698",
+      "title": "SCO-155 host verification and artifact checks",
+      "url": null,
+      "status": "active",
+      "reviewState": "none",
+      "isPrimary": false,
+      "healthStatus": "unknown",
+      "summary": null,
+      "metadata": {
+        "byteSize": 2285,
+        "openPath": "/api/attachments/caa820bf-424a-42d3-80be-4a077c87a698/content",
+        "contentPath": "/api/attachments/caa820bf-424a-42d3-80be-4a077c87a698/content",
+        "contentType": "application/json",
+        "attachmentId": "caa820bf-424a-42d3-80be-4a077c87a698",
+        "downloadPath": "/api/attachments/caa820bf-424a-42d3-80be-4a077c87a698/content?download=1",
+        "originalFilename": "SCO-155-verification.json"
+      },
+      "sourceTrust": null,
+      "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+      "createdAt": "2026-10-29T09:31:54.734Z",
+      "updatedAt": "2026-10-29T09:31:54.748Z"
+    },
+    {
+      "id": "2794bd3e-e9a4-41f0-813e-582234c99589",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": null,
+      "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+      "executionWorkspaceId": null,
+      "runtimeServiceId": null,
+      "type": "artifact",
+      "provider": "paperclip",
+      "externalId": "e7ed625b-d935-435b-8691-2770d3177bb7",
+      "title": "SCO-155 cited conditional overlap experiment report",
+      "url": null,
+      "status": "active",
+      "reviewState": "none",
+      "isPrimary": false,
+      "healthStatus": "unknown",
+      "summary": null,
+      "metadata": {
+        "byteSize": 50941,
+        "openPath": "/api/attachments/e7ed625b-d935-435b-8691-2770d3177bb7/content",
+        "contentPath": "/api/attachments/e7ed625b-d935-435b-8691-2770d3177bb7/content",
+        "contentType": "text/markdown",
+        "attachmentId": "e7ed625b-d935-435b-8691-2770d3177bb7",
+        "downloadPath": "/api/attachments/e7ed625b-d935-435b-8691-2770d3177bb7/content?download=1",
+        "originalFilename": "SCO-155-report.md"
+      },
+      "sourceTrust": null,
+      "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+      "createdAt": "2026-10-29T09:31:53.913Z",
+      "updatedAt": "2026-10-29T09:31:53.927Z"
+    },
+    {
+      "id": "d681d1dc-d824-4d7f-a70b-a3cda9306cae",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "projectId": null,
+      "issueId": "a7e1b08f-e3eb-44c4-812c-2daa0a95d1f8",
+      "executionWorkspaceId": null,
+      "runtimeServiceId": null,
+      "type": "artifact",
+      "provider": "paperclip",
+      "externalId": "ab977e85-42d2-4db2-a66b-cc186a831f70",
+      "title": "SCO-155 one-page conditional overlap experiment matrix",
+      "url": null,
+      "status": "active",
+      "reviewState": "none",
+      "isPrimary": false,
+      "healthStatus": "unknown",
+      "summary": null,
+      "metadata": {
+        "byteSize": 11033,
+        "openPath": "/api/attachments/ab977e85-42d2-4db2-a66b-cc186a831f70/content",
+        "contentPath": "/api/attachments/ab977e85-42d2-4db2-a66b-cc186a831f70/content",
+        "contentType": "application/pdf",
+        "attachmentId": "ab977e85-42d2-4db2-a66b-cc186a831f70",
+        "downloadPath": "/api/attachments/ab977e85-42d2-4db2-a66b-cc186a831f70/content?download=1",
+        "originalFilename": "SCO-155-minimal-experiment-matrix.pdf"
+      },
+      "sourceTrust": null,
+      "createdByRunId": "f981dd68-6eb5-4ede-a129-af7cb6506fd6",
+      "createdAt": "2026-10-29T09:30:34.939Z",
+      "updatedAt": "2026-10-29T09:30:34.957Z"
+    }
+  ],
+  "externalChannelBinding": null,
+  "createdFrom": {
+    "issue": {
+      "id": "515c8800-267a-4767-9b9b-012a7fbaeb6b",
+      "identifier": "SCO-127",
+      "title": "Deliver a coherent, accurate N64 convention-demo language model",
+      "status": "cancelled"
+    },
+    "run": {
+      "id": "9696939e-0858-4149-95d0-40bb8574a011",
+      "agentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+    },
+    "agent": {
+      "id": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "name": "Tensor64 Lead"
+    }
+  }
+}

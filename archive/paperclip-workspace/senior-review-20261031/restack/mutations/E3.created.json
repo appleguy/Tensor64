@@ -1,0 +1,124 @@
+{
+  "id": "286bc070-481e-4e01-8ace-e7ea5f7e5039",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "f8797641-f8d6-4380-9e18-d6ade15a14aa",
+  "projectWorkspaceId": null,
+  "goalId": "82bf49bb-bbfc-4009-ae71-617c39ef267d",
+  "parentId": null,
+  "visibility": "open",
+  "privacyRootIssueId": null,
+  "privacyParentIssueId": null,
+  "title": "A/B a deterministic calculator in the open-model review harness",
+  "titleNeedsGeneration": false,
+  "description": "## Outcome\nA measured answer to whether giving review and analysis models a deterministic calculator improves correct, decision-useful output per unit of model work. This turns the owner's observation (open models spending visible reasoning on arithmetic) into evidence.\n\n## Evidence (SCO-335 retrospective)\n- DeepSeek V4.1 Maya-S Max review: 67,170 reasoning characters, 43% on arithmetic-bearing lines, 49 explicit a-op-b=c computations, 0 shell calls although `bash: allow`. The first segment spent the whole 8,192-token output cap on reasoning.\n- GLM Maya-L xhigh: 35% of reasoning on arithmetic lines; its only shell call was `shasum`; 8,192-token reasoning-only truncation.\n- Both harness AGENTS.md files said \"read ONLY the packet\", which models read as \"use no tools\".\n- Arithmetic or factual errors survived in DeepSeek (20 tiles/token versus 3,452, a 172.6x undercount), Argon (Alt B weights 6.8-10.2 MB, not 3.5 MB) and GLM-xhigh (wrong residual; claimed 248,320 was absent from the packet).\n- Calculator: Tensor64 `tools/t64calc` (commit d22669a9) with regression tests for these errors. python3, bc, awk and jq are reachable on Mac and WRX.\n\n## Next action\nOn a fixed public-safe suite of 8 Tensor64 arithmetic and accounting questions with known answers (from t64calc tests and the packet), run Qwen Quality in OpenCode under two arms: (A) the current harness wording; (B) wording that explicitly allows t64calc/python3 for arithmetic, with the output cap raised to 16K. Use 2 repeats per arm, at most 32 local runs, one at a time on the existing Qwen slot. No paid inference and no WRX GPU2.\n\n## Measurable acceptance\nPer arm: exact-answer accuracy, unit errors, tool calls and failures, output and reasoning tokens, wall time, truncations. Adopt (B) into the review/analysis harness templates if accuracy rises by >=2 of 8 questions or tokens fall by >=25% at equal accuracy. Otherwise record the null result and retire t64calc into `codesign/event_sim`.\n\n## Boundaries\nReuse existing OpenCode/Qwen; no new MCP. Owner: Model Research. Link results once to SCO-325. Follow-up review: 2026-11-14.",
+  "status": "todo",
+  "statusVersion": 0,
+  "lastStatusDecisionId": null,
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "medium",
+  "reviewPolicy": null,
+  "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": null,
+  "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 341,
+  "identifier": "SCO-341",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": null,
+  "originIdentityContextId": null,
+  "continuationIdentityContextId": null,
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": null,
+  "executionPolicy": null,
+  "executionState": null,
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": null,
+  "workspaceBindingRevision": 0,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": null,
+  "executionWorkspaceSettings": null,
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": null,
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-11-01T02:57:55.620Z",
+  "updatedAt": "2026-11-01T02:57:55.620Z",
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "blockedBy": [],
+  "blocks": [],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "6004eb16-8bea-446c-b802-546c03857130",
+          "identifier": "SCO-325",
+          "title": "Measure actual accepted-result savings for selected workflow optimizations",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-325"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-335"
+          }
+        ]
+      }
+    ],
+    "inbound": []
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-325",
+    "SCO-335"
+  ]
+}

@@ -1,0 +1,272 @@
+{
+ "schema": "t64.pebble25.mixed_group64_contract.v1",
+ "source_policy": "PEBBLE25_POLICY_DECISION.json#adopted_policy_numbers",
+ "source_shapes": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-pebble-checkpoint-pinned-20261123/pebble25-base-model.safetensors",
+ "group": 64,
+ "group_bytes_by_bits": {
+  "4": 32,
+  "5": 40,
+  "6": 48
+ },
+ "scale_bytes_per_row_per_group": 2,
+ "totals": {
+  "code_bytes": 17570320,
+  "scale_bytes": 791400,
+  "tail_pad_bytes": 601268,
+  "payload_bytes": 18361720,
+  "padded_codes": 25324800,
+  "groups": 395700,
+  "mean_high_plane_count": 1.55039171089209
+ },
+ "per_width": {
+  "4": {
+   "bytes": 194560,
+   "codes": 389120,
+   "groups": 6080
+  },
+  "5": {
+   "bytes": 6630000,
+   "codes": 10608000,
+   "groups": 165750
+  },
+  "6": {
+   "bytes": 10745760,
+   "codes": 14327680,
+   "groups": 223870
+  }
+ },
+ "matrices": [
+  {
+   "name": "blocks.0.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1082800,
+   "scale_bytes": 54140,
+   "pad_bytes": 54140
+  },
+  {
+   "name": "blocks.0.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.1.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1082800,
+   "scale_bytes": 54140,
+   "pad_bytes": 54140
+  },
+  {
+   "name": "blocks.1.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.2.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1082800,
+   "scale_bytes": 54140,
+   "pad_bytes": 54140
+  },
+  {
+   "name": "blocks.2.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.3.fc1.weight",
+   "rows": 2432,
+   "K": 608,
+   "bits": 6,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1167360,
+   "scale_bytes": 48640,
+   "pad_bytes": 58368
+  },
+  {
+   "name": "blocks.3.fc2.weight",
+   "rows": 608,
+   "K": 2432,
+   "bits": 6,
+   "groups": 38,
+   "tail_codes": 0,
+   "code_bytes": 1108992,
+   "scale_bytes": 46208,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.3.wo.weight",
+   "rows": 608,
+   "K": 608,
+   "bits": 4,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 194560,
+   "scale_bytes": 12160,
+   "pad_bytes": 9728
+  },
+  {
+   "name": "blocks.3.wqkv.weight",
+   "rows": 1824,
+   "K": 608,
+   "bits": 6,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 875520,
+   "scale_bytes": 36480,
+   "pad_bytes": 43776
+  },
+  {
+   "name": "blocks.4.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1082800,
+   "scale_bytes": 54140,
+   "pad_bytes": 54140
+  },
+  {
+   "name": "blocks.4.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.5.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1082800,
+   "scale_bytes": 54140,
+   "pad_bytes": 54140
+  },
+  {
+   "name": "blocks.5.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.6.mixer.in_proj.weight",
+   "rows": 2707,
+   "K": 608,
+   "bits": 6,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 1299360,
+   "scale_bytes": 54140,
+   "pad_bytes": 64968
+  },
+  {
+   "name": "blocks.6.mixer.out_proj.weight",
+   "rows": 608,
+   "K": 1216,
+   "bits": 6,
+   "groups": 19,
+   "tail_codes": 0,
+   "code_bytes": 554496,
+   "scale_bytes": 23104,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.7.fc1.weight",
+   "rows": 2432,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 972800,
+   "scale_bytes": 48640,
+   "pad_bytes": 48640
+  },
+  {
+   "name": "blocks.7.fc2.weight",
+   "rows": 608,
+   "K": 2432,
+   "bits": 6,
+   "groups": 38,
+   "tail_codes": 0,
+   "code_bytes": 1108992,
+   "scale_bytes": 46208,
+   "pad_bytes": 0
+  },
+  {
+   "name": "blocks.7.wo.weight",
+   "rows": 608,
+   "K": 608,
+   "bits": 5,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 243200,
+   "scale_bytes": 12160,
+   "pad_bytes": 12160
+  },
+  {
+   "name": "blocks.7.wqkv.weight",
+   "rows": 1824,
+   "K": 608,
+   "bits": 6,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 875520,
+   "scale_bytes": 36480,
+   "pad_bytes": 43776
+  },
+  {
+   "name": "wte.weight",
+   "rows": 2048,
+   "K": 608,
+   "bits": 6,
+   "groups": 10,
+   "tail_codes": 32,
+   "code_bytes": 983040,
+   "scale_bytes": 40960,
+   "pad_bytes": 49152
+  }
+ ],
+ "note": "Tail padding is width-independent in code COUNT but not in bytes; bytes_tail = rows*pad*bits/8 rounds within a group block, which is exact because rows*pad*bits is a multiple of 8 for all observed shapes."
+}

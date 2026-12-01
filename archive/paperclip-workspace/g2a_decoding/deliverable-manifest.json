@@ -1,0 +1,26 @@
+[
+  {
+    "name": "report",
+    "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/g2a_decoding/REPORT.md",
+    "sha256": "c7b15369b7ef220bb1db409d7d65114401d4c330af3db2e5567f08f080ebd690",
+    "attachment_id": "293f0d9e-b8f2-444b-abe1-c67e08329514",
+    "work_product_id": "03d930e7-fd3f-4319-add8-2431905c4930",
+    "url": "https://mac.local/api/attachments/293f0d9e-b8f2-444b-abe1-c67e08329514/content?download=1"
+  },
+  {
+    "name": "results",
+    "path": "/Volumes/NVM/Tensor64-Private/g2a_decoding/results.json",
+    "sha256": "c0b8f1d6f61e0e15ee9257dce7ad52f1090ae509eb0699d705b38c5090ef02c2",
+    "attachment_id": "b1ab3882-4a4d-4bb8-b0f4-1ab2f82f9992",
+    "work_product_id": "643fd695-7477-45dd-915b-e09d154ef7fc",
+    "url": "https://mac.local/api/attachments/b1ab3882-4a4d-4bb8-b0f4-1ab2f82f9992/content?download=1"
+  },
+  {
+    "name": "receipt",
+    "path": "/Volumes/NVM/Tensor64-Private/g2a_decoding/receipt.json",
+    "sha256": "e59b82c5d2dfe0193426170f98255955c91521e60153aad1a4a8eb95b9ff898e",
+    "attachment_id": "05cb3b8f-1ca2-4b34-bb9c-7449a834eaf9",
+    "work_product_id": "af6136e3-cbe4-48a0-836b-547f83ff81fe",
+    "url": "https://mac.local/api/attachments/05cb3b8f-1ca2-4b34-bb9c-7449a834eaf9/content?download=1"
+  }
+]

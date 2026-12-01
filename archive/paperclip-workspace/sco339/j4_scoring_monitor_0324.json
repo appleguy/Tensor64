@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "comment": "HOST / UNCLEAN: KD1997 completed 381 updates / 49,938,432 positions, zero nonfinite values and trainer exit 0. Final checkpoint SHA `6b2f9f66eeb4587c4a51d88ce3ac574552243ac7faafbe00aeeb9303fd53e904` (3,741,194,009 bytes); supervisor exit SHA `5a668619591b0a21161e1b7def3604976412f090979d92d032794da656eccd46`. GPU1 released normally, release SHA `459ffc170a999800b7eab4a60c0caa2056fe80bee47b84bfcad7f1d95331097b`; independent lease readback showed free at 03:24Z. [J4 preregistration](/SCO/issues/SCO-339#document-j4-preregistration) revision 16 records the evidence. All four arms are complete; none has been J4-scored. A draft eight-command scoring manifest is prepared but not an admitted or tested supervisor. Next check 03:27Z to finish the scoring supervisor and fresh admission. UNCLEAN residuals: 178/4 legacy hits unresolved, 297/2 lexical exclusions without independent disposition; semantic, near-duplicate, source-family and all-turn audits incomplete.",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "commentRequired": true,
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "WRX80 SCO-339 J4 scoring readiness",
+      "externalRef": "SCO-339-J4-SCORING-GPU1",
+      "notes": "Prepare and verify bounded primary scoring; admission and canonical lease required. Do not duplicate.",
+      "timeoutAt": "2026-11-02T05:30:00.000Z",
+      "maxAttempts": 100,
+      "nextCheckAt": "2026-11-02T03:27:00.000Z",
+      "scheduledBy": "assignee",
+      "recoveryPolicy": null
+    }
+  }
+}

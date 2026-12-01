@@ -1,0 +1,12 @@
+export start
+public_0 flips 0 fixed_max 0.00738525390625
+public_1 flips 0 fixed_max 0.006915092468261719
+public_2 flips 0 fixed_max 0.00565648078918457
+public_3 flips 0 fixed_max 0.008985519409179688
+public_4 flips 0 fixed_max 0.0065937042236328125
+public_5 flips 0 fixed_max 0.0069866180419921875
+public_6 flips 0 fixed_max 0.006984710693359375
+public_7 flips 0 fixed_max 0.0065174102783203125
+synthetic_0 flips 0 fixed_max 0.0045013427734375
+synthetic_1 flips 0 fixed_max 0.0066547393798828125
+COMPLETE fixed_pass True margin_pass True

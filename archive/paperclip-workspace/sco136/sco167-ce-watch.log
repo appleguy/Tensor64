@@ -1,0 +1,15 @@
+09:57:22 alive=1 vram=24135MiB util95 
+09:59:22 alive=1 vram=24135MiB util100 
+10:01:23 alive=1 vram=24135MiB util100 
+10:03:23 alive=0 vram= 
+Traceback (most recent call last):
+  File "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/wrx_ssh.py", line 19, in <module>
+    script = sys.stdin.read() if args.file == '-' else Path(args.file).read_text(encoding='utf-8')
+                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.1/Frameworks/Python.framework/Versions/3.15/lib/python3.15/pathlib/__init__.py", line 986, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.1/Frameworks/Python.framework/Versions/3.15/lib/python3.15/pathlib/__init__.py", line 970, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/NVM/Paperclip/tmp/paperclip-run-sco-127-6ce4ba61-766-vMxmg1/ro14.ps1'

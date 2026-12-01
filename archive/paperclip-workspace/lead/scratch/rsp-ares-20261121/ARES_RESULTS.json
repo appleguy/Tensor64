@@ -1,0 +1,9 @@
+[
+  {
+    "variant": "foldfix",
+    "rom_sha256": "d29e04378222b5c3bb6364bfb820bbaebfca1430b73b9ef91917dc3e9968bc2c",
+    "runner_result": "TIMEOUT",
+    "verdict_line": "T64BENCH,W8RSP_ARES_CTRLSCALAR,rows=128,cols=32,cases=6,bad=0,ramp_bad=0,verdict=PASS",
+    "pass": false
+  }
+]

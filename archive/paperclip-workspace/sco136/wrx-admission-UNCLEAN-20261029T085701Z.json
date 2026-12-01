@@ -1,0 +1,144 @@
+{
+  "schema": "tensor64.wrx.readonly-admission.v1",
+  "label": "UNCLEAN / owner-accepted residual risk",
+  "residuals": [
+    "178 legacy train and 4 validation locked-evaluation hits unresolved",
+    "297 train and 2 selection Q16 lexical candidates excluded but not independently dispositioned",
+    "No semantic/near-duplicate, source-family, or SFT all-turn scan",
+    "No clean-data claim; never train on or score lockbox"
+  ],
+  "capturedAtUtc": "2026-10-29T08:57:39.856689+00:00",
+  "captureRangeUtc": [
+    "2026-10-29T08:57:01.2468670Z",
+    "2026-10-29T08:57:39.856689+00:00"
+  ],
+  "sourceRunId": "782afbb0-3e6f-4dae-91b4-26e8032dc00c",
+  "mode": "read-only; no GPU allocation, policy write, service action or training launched",
+  "scope": {
+    "gpus": [
+      0,
+      1
+    ],
+    "gpu2AndGLM": "untouched"
+  },
+  "checks": {
+    "queues": "PASS: current pending and running directories empty",
+    "trainerScorerConflict": "PASS: no training/scoring workload; unrelated HF download and resident llama-swap preserved",
+    "gpuPolicy": "PASS: remote policy SHA matches canonical policy SHA; 4090 policy 350W and 2400MHz cap, no change",
+    "fatalWheaOrDriverReset": "PASS: bounded 24-hour System log XPath query succeeded with no matching fatal/uncorrected WHEA or qualifying display/driver-reset events",
+    "eReserve": "PASS: 467092238336 bytes free = 435.014 GiB >20GiB",
+    "pause": "PASS: E:\\Tensor64\\runs\\PAUSE_ALL absent; pinned config includes --pause-file and stop at next step boundary; launch must preserve it",
+    "lease": "PASS at capture: canonical GPU0/1 rows free; acquire atomically and recheck before execution"
+  },
+  "leaseEvidence": {
+    "path": "/Volumes/NVM/AI_Agent_Runtime/state/wrx80/gpu-lease.tsv",
+    "readAtUtc": "2026-10-29T08:57:39.856689+00:00",
+    "sha256": "4c8f708949c9a22bffd81e068bce47cedb719937479a8604159f51ebe2a5b48a",
+    "text": "gpu\tholder\tpurpose\tsince_utc\tnotes\n0\tfree\t\t\tSCO-67 lease released 2026-10-29T03:08:35Z; output N:\\Research\\teacher-quant-frontier-20261027\\lightning16k-globalmass-one-step\\SCO-67-continuation-seed1996-step1to9-GPU0-20261029T0310Z; exit 0\n1\tfree\t\t\tSCO-57 lease released 2026-10-29T01:59:17Z; output N:\\Research\\teacher-quant-frontier-20261027\\lightning16k-globalmass-one-step\\SCO-57-cuda1-profile02; exit \n2\twrx-lead\t3090 / GLM, not covered by the t64-training grant\t\t\n"
+  },
+  "policyCanonical": {
+    "path": "/Volumes/NVM/AI_Coding_Projects/zagent/ops/wrx80/gpu_policy.json",
+    "sha256": "cd3824d7e86983cf53897b8767f70b3d3da27c40aa796d3e0d3f57c83fb5cfd5"
+  },
+  "pinnedTrainerConfig": {
+    "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_trainer_config_v1.json",
+    "sha256": "5fb9d9b0b5db3b98c8a53f6047216fccb18fa305b27601e96b54fd8d3e4f029d",
+    "pauseArgPresent": true
+  },
+  "nativeEvidence": {
+    "capturedAtUtc": "2026-10-29T08:57:01.2468670Z",
+    "kind": "READ_ONLY_ADMISSION",
+    "gpuScope": [
+      0,
+      1
+    ],
+    "gpus": [
+      "index, uuid, name, utilization.gpu [%], memory.used [MiB], memory.total [MiB], power.limit [W], temperature.gpu",
+      "0, GPU-2032d9d2-0a99-8395-db50-f6351549c1e2, NVIDIA GeForce RTX 4090, 0 %, 23 MiB, 24564 MiB, 350.00 W, 25",
+      "1, GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, NVIDIA GeForce RTX 4090, 0 %, 193 MiB, 24564 MiB, 350.00 W, 27"
+    ],
+    "computeProcesses": [
+      "gpu_uuid, pid, process_name, used_gpu_memory [MiB]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 3104, C:\\Windows\\System32\\dwm.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 6520, C:\\Windows\\System32\\ShellHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14188, C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.24.12741.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 5880, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\CrossDeviceResume.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 16016, C:\\Windows\\SystemApps\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\StartMenuExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 15984, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\SearchHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14048, C:\\Windows\\explorer.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 17576, C:\\Windows\\SystemApps\\ShellExperienceHost_cw5n1h2txyewy\\ShellExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21076, C:\\Program Files\\WindowsApps\\Microsoft.YourPhone_1.26082.121.0_x64__8wekyb3d8bbwe\\PhoneExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21924, C:\\Program Files\\WindowsApps\\Microsoft.CommandPalette_0.5.2412.0_x64__8wekyb3d8bbwe\\Microsoft.CmdPal.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 25436, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\TextInputHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 11700, C:\\Users\\Tech\\AppData\\Local\\PowerToys\\WinUI3Apps\\PowerToys.Peek.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 22016, C:\\Windows\\ImmersiveControlPanel\\SystemSettings.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 10976, C:\\Windows\\System32\\Taskmgr.exe, [N/A]"
+    ],
+    "workloadProcesses": [
+      {
+        "ProcessId": 5676,
+        "ParentProcessId": 14328,
+        "Name": "hf.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 20104,
+        "ParentProcessId": 5676,
+        "Name": "python.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\python.exe\"  \"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 28852,
+        "ParentProcessId": 3568,
+        "Name": "llama-swap.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\llama-swap.exe\" -config \"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\config.json\" -listen 127.0.0.1:19000"
+      }
+    ],
+    "eDisk": {
+      "Name": "E",
+      "Used": 3533691125760,
+      "Free": 467092238336
+    },
+    "pausePresent": false,
+    "policyHash": "CD3824D7E86983CF53897B8767F70B3D3DA27C40AA796D3E0D3F57C83FB5CFD5",
+    "queues": [
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\pending",
+        "exists": true,
+        "firstEntries": []
+      },
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\running",
+        "exists": true,
+        "firstEntries": []
+      }
+    ],
+    "events": {
+      "records": [],
+      "querySucceeded": true,
+      "windowHours": 24,
+      "queryErrors": [
+        "NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand"
+      ]
+    },
+    "finishedAtUtc": "2026-10-29T08:57:01.9242950Z"
+  },
+  "limitations": [
+    "Admission is point-in-time and does not reserve a GPU. Refresh resource checks and acquire a lease immediately before launch.",
+    "Desktop Commander process has no N: mapping. A Training-prepared native launch recipe must use a valid existing route or verified paths without silently changing frozen inputs.",
+    "Pinned config contains obsolete receipt-hold prose; current owner direction supersedes it. Pins were preserved unchanged.",
+    "Resource admission does not establish BF16 model fit, backend compatibility, teacher-logit parity or target validity; the requested qualification must measure those before train-role cache generation."
+  ],
+  "request": {
+    "issue": "SCO-139",
+    "requestedAtUtc": "2026-10-29T08:54:21.738Z",
+    "purpose": "LFM2.5-8B BF16 qualification, then train-only target-cache generation",
+    "preferredGpu": 1,
+    "cePreferredGpu": 0,
+    "reservationMade": false
+  },
+  "snapshotCommand": {
+    "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/read-wrx-admission.ps1",
+    "sha256": "e4903054c7815dbd8b37faad9291bc96bcb45a490b1f96b517a8cff79533c8e6"
+  }
+}

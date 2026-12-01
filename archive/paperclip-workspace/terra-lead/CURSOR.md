@@ -1,0 +1,16 @@
+# Tensor64 Lead continuation
+
+- Sole Lead; preserve native session and sleeping Studio Lead. W8 and 128-token context are owner direction. W6 superseded. No mobile per-thread Remote Control pairing established.
+- Two initial Tensor64Web topics have verified-final receipts and archived transcripts under `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-tensor64web-two-20261121/`. W8 01 result is host source/numeric and analytical events; inherited full-model KL 0.000587180 bits fails inherited 1e-6 surrogate, and no physical 25M timing is established. Gateware 02 identifies MachXO2 and fails area/timing/discriminator qualifications; flash and hardware held.
+- Same-thread follow-up prompts for CPU Torch numeric isolation and offline MachXO2 discriminator/area exist; an external runner is sending them. Do not send duplicates; at this check W8 followup send output showed pace waiting, not a verified receipt. Confirm exact marker, sent:true, URL and eventual exact-stem final before asserting completion.
+- Bead b-v2qma (Pebble-25M token latency) and b-7bk.16.1 (SC64 profiler gateware) have Lead reconciliation comments; second remains deferred. Preserve Web lane ownership, hardware leases, training, no SC64 until owner confirms physical reset and separate exclusive admission.
+- Guidance candidate HOLD: staged prompt differs from current build by added research-lookup instruction. Guidance notified to restage both files; no landing requested. Read live guidance explicitly. Owner correction overrides stale PaperclipWeb text: Tensor64 tasks require `chatgpt-beta-run` with explicit `--project g-p-6aeaea856f548191890d4497ee8eb1dd-tensor64web`, project membership and dedup checks, max two unresolved, unique immutable marker, verified send and exact-stem final. Never retry uncertain send or duplicate active work.
+- Next direct work: compare existing physical ROM review specimen/ABI/checksum coverage with W8 128 probe index and physical A/B plan, in Lead scratch, source-only; leave CPU numeric and gateware follow-ups to their existing Web threads. See `WEB-RECONCILIATION.md`.
+
+## Latest bounded continuation
+
+- W8 VU host ISA/real fixture evidence and physical runner reviewed: see `W8-VU-PHYSICAL-REVIEW.md`. One open analyzer defect: external `analyze_capture.py:35-42` ignores SAMPLE_FAIL/failure lines; Web codesign asked to coordinate a fail-closed fix and test before accepting physical evidence. 7/7 VU and 22/22 latest host integration tests reported; old 19-test failed log retained. No silicon parity or physical boot.
+- Owner reset confirmation and separate exclusive SC64 admission still required; do not operate hardware or flash. b-v2qma and b-7bk.16.1 comments updated; latter remains deferred.
+- W8 followup-2 confirmed sent:true in original Tensor64Web thread; other follow-up externally managed. Never duplicate.
+- Guidance pair 9c252ecd/c745f5c5 independently checked against current build/local prefix; Guidance asked to land both with rollback and fresh drift check; installation not yet observed.
+- Lead mailbox am16045 relays owner pause after bounded work; acknowledged. Stop after this turn, preserve this native thread; future resume only via shared lead Remote Control after verification. Do not launch replacement sessions or interrupt running Web work.

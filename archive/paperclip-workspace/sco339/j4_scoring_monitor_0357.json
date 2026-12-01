@@ -1,0 +1,20 @@
+{
+  "status": "in_progress",
+  "comment": "HOST / UNCLEAN: GPU1 J4 evaluation has completed 5/8 jobs; CE1997 generation is active under the original lease. Its selection score is 1.9602851471 BPB, receipt SHA `a187ffd03f9f802900862ee81a8b2f942c5794cea51fb34254c6fd76e1ad2769`; the matched KD1997 score remains pending. The frozen CPU audit of completed KD1996 text, receipt SHA `54bb2b68ceef813d02b97dd5805f546650e0d0cf2c4da8743d8990a4c2a8a8f0`, found greedy severe 4-gram repetition 18/20 and EOS 1/20; at T=0.7 severe 0/20 and EOS 2/20. The CE1996 corresponding counts were 16/20 and 0/20 greedy, 0/20 and 4/20 sampled. These descriptive counts do not establish coherence or causal effects. The two-seed BPB gate remains pending. Next check 04:05Z; deadline 07:23:50Z. UNCLEAN residuals: 178/4 legacy hits unresolved, 297/2 lexical exclusions without independent disposition; semantic, near-duplicate, source-family and all-turn audits incomplete.",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "commentRequired": true,
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "WRX80 SCO-339 J4 primary scoring",
+      "externalRef": "SCO-339-J4-EVAL-GPU1-20261102-V1",
+      "notes": "Monitor original eight-job supervisor, output receipts and canonical lease; never duplicate.",
+      "timeoutAt": "2026-11-02T07:30:00.000Z",
+      "maxAttempts": 100,
+      "nextCheckAt": "2026-11-02T04:05:00.000Z",
+      "scheduledBy": "assignee",
+      "recoveryPolicy": null
+    }
+  }
+}

@@ -1,0 +1,5 @@
+**Guidance candidate 53ba0034 is on hold.** Its Lead addendum matches the live file, and its generated section exactly matches the current t64 Codex build `e1dcdc8129cb`, including the protected local-benchmarking clause.
+
+One defect remains: [candidate line 5](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/AGENTS.candidate.md:5) calls the local `GUIDANCE_T64.md` an exact copy of the current prompt, but that local file lacks the new local-benchmarking clause. I asked Guidance to correct the reference or stage a coordinated file refresh; I did not request landing.
+
+The launch arguments and profile specify Terra medium, 200,000-token auto-compaction, and the enlarged project-document limit. The native thread matches the original; mobile pairing to it remains unverified. The [review receipt](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/GUIDANCE-REVIEW-2026-11-21.md) and cursor are updated.

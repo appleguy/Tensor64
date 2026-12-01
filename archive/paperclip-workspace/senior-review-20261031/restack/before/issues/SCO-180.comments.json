@@ -1,0 +1,88 @@
+[
+  {
+    "id": "5cdcf482-963d-4929-80d7-4de87f86d9d9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "3fa7225d-ab2d-473b-9b0e-7a25bed1f25d",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f3a1a260-4ec1-4aef-b711-2f06d12a77db",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed after the human accepted the completion review bound to report revision `643bba6f-817e-4ee7-abfe-eea7369282f2`. The accepted report remains unchanged.\n\nPlain-language summary for the Tensor64 Wiki: the HOST harness makes a long prompt-to-visible-output run auditable across context turnovers and counter wraps. Its parser counts committed text only, records rendering and memory/integrity state, and supports paired telemetry/display comparisons. The synthetic fixtures establish parser behavior only; they do not establish performance or quality on an integrated model.\n\nEvidence pointers: [SCO-180 report](/SCO/issues/SCO-180#document-report); deliverables under `/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n8_visible_generation/`; implementation commit `7211ec9bba93f8a3e05fe7c5d27e210ae8aa7e01`; report-provenance commit `f2660c780b9c022e44695ec7a278545ea3b6d2a6`. Future Lead execution still depends on a pinned integrated candidate and current-profile Count calibration. No physical run, speed claim, or quality claim is recorded.\n\nManually loaded skills: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `n64-vr4300-core-analysis`, `n64-video-interface-timing`, `n64-benchmark-rom`, `n64-physical-measurement`, `z-agent-tensor64-hil`, and `n64-summercart64`. Other modules in `MANUAL_LOADING.md` were skipped because this completion step did not implement or execute their subsystem workflows. The selected `tensor64-evidence` file was unavailable at `/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/tensor64-evidence/SKILL.md`; `cat` returned `No such file or directory (os error 2)`.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T18:43:26.650Z",
+    "updatedAt": "2026-10-29T18:43:26.650Z"
+  },
+  {
+    "id": "cf06f060-33f6-4f04-91a7-dc775b3bb517",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "3fa7225d-ab2d-473b-9b0e-7a25bed1f25d",
+    "authorAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "b4768778-230b-4250-b914-8af71cfb4f75",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Completed the N8 host harness and saved the report at revision 643bba6f-817e-4ee7-abfe-eea7369282f2. Awaiting human review of this exact report revision; the interaction covers the host deliverable only and does not approve or claim a physical run.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-29T09:43:25.264Z",
+    "updatedAt": "2026-10-29T09:43:25.264Z"
+  }
+]

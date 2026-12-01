@@ -1,0 +1,56 @@
+{
+  "label": "HOST / UNCLEAN; row scan, not decoder or target execution",
+  "checkpoint_sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+  "exporter_sha256": "3365160aef72157575aaf73040acfcf44718da6a4293239732adc3e712a1d457",
+  "scanner_sha256": "7225debb65b785ca25b224885cec51a0f0ac562214821592327af9848ccc84ad",
+  "tables": {
+    "engram.tables.0": {
+      "rows": 1179649,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.1": {
+      "rows": 1179649,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.2": {
+      "rows": 1179649,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.3": {
+      "rows": 1179649,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.4": {
+      "rows": 1966123,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.5": {
+      "rows": 1966123,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.6": {
+      "rows": 1966123,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    },
+    "engram.tables.7": {
+      "rows": 1966123,
+      "zero_input": 0,
+      "zero_codes": 0,
+      "erased_nonzero": 0
+    }
+  }
+}

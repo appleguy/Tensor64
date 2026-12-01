@@ -1,0 +1,1 @@
+{"executionPolicy": {"mode": "normal", "stages": [], "commentRequired": true, "monitor": {"kind": "external_service", "serviceName": "CPU ABI continuation", "externalRef": "sco340-independent-model", "nextCheckAt": "2026-11-01T22:08:45.370042Z", "timeoutAt": "2026-11-02T22:06:45.370042Z", "maxAttempts": 100}}}

@@ -1,0 +1,45 @@
+{
+  "review_id": "tensor64-20261031-stage-a-gpt-6-extra-high",
+  "review_stage": "A",
+  "packet": {
+    "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/EVIDENCE_PACKET_v1.md",
+    "bytes": 38369,
+    "sha256_expected": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+    "sha256_observed": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+    "verified": true
+  },
+  "shared_baseline_prompt_sha256": "6d73e6b748cf3f80fb425b5ec2c88f41d3aadb60cb2c441aab05fc3698c04309",
+  "report": {
+    "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/senior-review-20261031/tensor64_stage_a_gpt-6-extra-high.md",
+    "bytes": 17567,
+    "sha256_after_save": "930b87b8867216aaf4e7ba9394b6ebdcbeac39292fc833cff16fcafaf0677ee9"
+  },
+  "model": {
+    "requested": "GPT-6",
+    "effort_requested": "Extra High",
+    "observed": "not independently verified",
+    "effort_observed": "not independently verified",
+    "provider_route": "OpenAI ChatGPT conversation; actual client/provider route not independently verified",
+    "session_id": "not independently verified"
+  },
+  "remote_device": {
+    "hostname": "Scotts-Mac-Pro.local",
+    "device_id": "3ba7417a-46df-423e-b34d-8bf3a5f308ca"
+  },
+  "paperclip": {
+    "issue": "SCO-335",
+    "document_id": "991a753f-784b-453a-b2ce-e2fd54c8d4ba",
+    "document_key": "senior-review-gpt-6-extra-high-stage-a-v1",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-335#document-senior-review-gpt-6-extra-high-stage-a-v1",
+    "updated_at_utc": "2026-10-31T23:19:55.836Z",
+    "readback_bytes": 17567,
+    "readback_sha256": "930b87b8867216aaf4e7ba9394b6ebdcbeac39292fc833cff16fcafaf0677ee9",
+    "matches_local_report": true
+  },
+  "scope": {
+    "evidence_only_packet": true,
+    "later_reviews_read": false,
+    "stage_b_started": false
+  },
+  "receipt_note": "SHA-256 calculated on saved report and independently on Paperclip body readback; metadata not independently exposed is explicitly marked unverified."
+}

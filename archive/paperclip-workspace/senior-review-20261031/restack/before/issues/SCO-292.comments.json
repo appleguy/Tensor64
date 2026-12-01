@@ -1,0 +1,1538 @@
+[
+  {
+    "id": "60e6300e-6516-43b0-bf01-4606a6a606e7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "5db6db8a-c11e-4ef9-bbfc-da8ee4541e43",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "5db6db8a-c11e-4ef9-bbfc-da8ee4541e43"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:44:41.349Z",
+    "updatedAt": "2026-10-31T17:44:41.349Z"
+  },
+  {
+    "id": "d3d2c20c-760b-4397-9c89-17f4ee651412",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "a4093f9e-8b39-419a-9f99-d43d78cbdea4",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The owner’s requested coordinator action is complete and recorded on SCO-292. Tensor64 Lead remains assigned.\n\nThe recovery is on attempt 2 of 2, and the supported hand-back still requires board escalation. I did not repeat the rejected request. The recovery remains unresolved, so no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:44:41.243Z",
+    "updatedAt": "2026-10-31T17:44:41.243Z"
+  },
+  {
+    "id": "4390f604-20c8-44a2-b89f-49158a422a90",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "64c5fd6c-4880-43c1-b6d8-61ac9b744a0c",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The requested coordinator work is complete and recorded on SCO-292. Tensor64 Lead remains assigned.\n\nThe recovery action is still agent-owned on attempt 1 of 2; the previously rejected hand-back requires a board-escalated state. I did not repeat it. The recovery remains unresolved, and no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:43:17.347Z",
+    "updatedAt": "2026-10-31T17:43:17.347Z"
+  },
+  {
+    "id": "cd64a6a7-157e-4141-b37e-e36f97b587f3",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f4c8b7b5-7679-4a27-80c1-f7b2f9d16474",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: implemented a joint K/V step-and-prefix coordinator with synchronous exception rollback. Eight focused tests pass, including current and unshared multi-group synthetic N4 deltas, all 0–3 prefixes, malformed staging, abort, failure after all ring writes, and overwritten-slot restoration.\nThis does not provide concurrent-reader or crash atomicity, coordinate other decoder state, make attention read the journal, prove full memory fit or trained parity, or measure PHYS throughput. No independent review.\nResiduals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox. Next: journal-backed attention and complete-state coordination against N4 serial; account for staged rows and undo payload in the memory ledger.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:42:58.104Z",
+    "updatedAt": "2026-10-31T17:42:58.104Z"
+  },
+  {
+    "id": "215ac105-9070-4c5f-9c86-54bca71cda01",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER CHANGE-STATE after prior exhausted recovery, 2026-10-31: new real N4 serial oracle binding implemented in the EXISTING SCO-292 owned workspace at /Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/state_journal/test_n4_serial_binding.py, SHA-256 ea4af2d51097890b428bdbff6c4439c1f243c8ac82ad6179bbbf19693c68e034. It binds the production-shaped bounded byte K/V row ring to N4 Graph(configuration current) and the unshared-per-step multi-group graph using actual CPU FP32 delta values, verifies exact committed K and V row bytes, accepted-prefix commit, discarded suffix, abort, and distinct per-group key ownership. Five focused tests PASS (including prior multi-rollover synthetic 256-row test), no GPU, model inference, SC64 or locked data. This is HOST/UNCLEAN source progress, not checkpoint parity, complete state atomicity or full memory fit. Requested next SINGLE bounded Lead implementation action: extend this real N4 differential binding to one joint K/V multi-ring prefix coordinator with transaction-local step ordering and explicit failure/rollback, using only pinned deterministic CPU synthetic fixtures; test before claims. Do NOT repeat empty recovery hand-back or load a model; if a new precise source blocker appears, record it and park. Reuse same issue/source owner and preserve dirty canonical exporter.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:42:01.813Z",
+    "updatedAt": "2026-10-31T17:42:01.813Z"
+  },
+  {
+    "id": "0c1131a5-2160-49ea-a9c6-515527f0a7b9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "c96a51a3-fc6e-4ab6-b3e9-e20b51044a67",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "c96a51a3-fc6e-4ab6-b3e9-e20b51044a67"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:04:08.851Z",
+    "updatedAt": "2026-10-31T17:04:08.851Z"
+  },
+  {
+    "id": "29337c01-3dc1-4f32-8a10-ffdf84ab5326",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "09762318-8bd7-4f6e-a9d6-2cb9f6ef4c53",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Tensor64 Lead remains assigned, and the next integration step is recorded. The hand-back still requires the board-escalated recovery state; the current action is on attempt 2 of 2.\n\nI did not repeat the rejected request or perform deliverable work. The recovery action remains unresolved, so no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:04:08.765Z",
+    "updatedAt": "2026-10-31T17:04:08.765Z"
+  },
+  {
+    "id": "d1bd7a46-0a31-4a01-a845-6942f723c851",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "41695481-0784-46ff-99c0-358da23c4987",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Tensor64 Lead remains assigned, but there is no confirmed successor. The recovery action is still on its agent-owned repair attempt; the previously rejected hand-back requires a board-escalated state, so I did not repeat it.\n\nThe recovery action remains unresolved and no `resolutionNote` was recorded. The saved next step is to make attention read the journal, then compare its outputs and state against N4’s serial oracle.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:02:47.670Z",
+    "updatedAt": "2026-10-31T17:02:47.670Z"
+  },
+  {
+    "id": "3748ae4f-fa74-45c6-a3b8-4644249a9a19",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f7a25801-e468-49ba-ae5a-7108a4e60c1f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: N4 synthetic K and V deltas replay byte-for-byte against serial windows at each staged position and all 0–8 accepted prefixes across position 256; all four ring tests pass. The graph still reads tensor rings, so this is not trained-decoder parity, memory fit, or PHYS throughput.\nNext: make attention read transaction-local journal rows, then compare logits, routes and complete state before building atomic multi-ring coordination. No independent review. Residuals: 178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:02:28.209Z",
+    "updatedAt": "2026-10-31T17:02:28.209Z"
+  },
+  {
+    "id": "a0f20adc-4f9f-414d-9ae9-e2350835c882",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "9c02d45b-a642-4a6f-9a7a-a9de74fef343",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "9c02d45b-a642-4a6f-9a7a-a9de74fef343"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:38:07.125Z",
+    "updatedAt": "2026-10-31T07:38:07.125Z"
+  },
+  {
+    "id": "1f6470fe-84db-47ca-823d-7cdc14f744cd",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "5c26dbb6-0b91-474d-af7f-1bfd39c81389",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The recorded next step remains connecting the ring prototype to N4’s serial oracle. No supported hand-back has been confirmed, so I did not repeat the rejected request or perform deliverable work.\n\nThe recovery action remains unresolved; no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:38:07.026Z",
+    "updatedAt": "2026-10-31T07:38:07.026Z"
+  },
+  {
+    "id": "2c82118e-c097-40ab-a210-0ee9f7622055",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "526329ef-4c1a-4c5a-a5d8-5d13fc583d0f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Tensor64 Lead remains assigned, and the recovery action is active. The recorded next step is to connect the ring prototype to N4’s serial oracle.\n\nNo successor is confirmed. I did not repeat the previously rejected hand-back or perform deliverable work during this repair; the recovery action remains unresolved.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:36:37.697Z",
+    "updatedAt": "2026-10-31T07:36:37.697Z"
+  },
+  {
+    "id": "b5f79d85-0e61-44e7-b926-46c3fa2a32b8",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "0f68dd77-d0de-40d6-af21-039fd018d115",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: added a copy-on-stage byte-ring primitive with bounded staging and prefix commit; three tests pass, including repeated 256-row rollover against a list oracle.\nThis is not integrated into the trained graph and omits multi-ring atomicity, carries, routes, Engram, logits, EOS and memory-fit evidence; N4’s snapshot rejection remains. No model, GPU or SC64 operation; no independent review.\nNext, Lead: connect a K/V ring to N4’s serial oracle and coordinate all state before evaluating replacement; preserve the full UNCLEAN residuals and never train on or score lockbox.\n",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:36:23.286Z",
+    "updatedAt": "2026-10-31T07:36:23.286Z"
+  },
+  {
+    "id": "cffd140c-1b13-42d0-b417-002005312124",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "e4a13c33-0986-4dda-8cfb-775e28aa03cd",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "e4a13c33-0986-4dda-8cfb-775e28aa03cd"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:04:39.309Z",
+    "updatedAt": "2026-10-31T07:04:39.309Z"
+  },
+  {
+    "id": "2cec2a9f-4434-4730-9fcb-10ca0124d4d3",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ea4dc697-f1b5-48da-b73f-85924784c334",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The board’s wait condition remains in effect: no supported hand-back path or relevant source-state change has been reported. I have not retried the rejected hand-back or started another run.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:04:39.174Z",
+    "updatedAt": "2026-10-31T07:04:39.174Z"
+  },
+  {
+    "id": "6461654b-0691-4a44-9170-21ee80d41f48",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "5363d39b-e742-4b52-87ee-d10134f9d47f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "A new disposition-repair action is active, but no supported hand-back or relevant source-state change is recorded. The issue remains assigned to Tensor64 Lead.\n\nI did not repeat the rejected hand-back or perform the deliverable work. The recovery action remains unresolved, so no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:03:01.242Z",
+    "updatedAt": "2026-10-31T07:03:01.242Z"
+  },
+  {
+    "id": "b23c159b-c06a-4953-937f-33038509cb89",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "db15e0a0-804a-483a-b712-f6b4e59f8fb1",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The issue remains assigned to Tensor64 Lead. This comment triggered the current run, but no successor or monitor is recorded, and the recovery API now shows no active action. I did not retry the hand-back or start integration or hardware work.\n\nThe next reassessment remains contingent on a supported hand-back path or a relevant source-state change.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:02:50.979Z",
+    "updatedAt": "2026-10-31T07:02:50.979Z"
+  },
+  {
+    "id": "11c12acd-6834-48c3-8d34-03173af90486",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": "471de1f4-774e-4156-8ec1-7d6d44d323a1",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Board disposition from the current source read: the new PHYS evidence was recorded, but the latest source run 6f3a92de-fa2f-469f-bcaa-3522d4d2651b reports the supported hand-back was rejected and no successor is queued; the two bounded owner-disposition attempts are exhausted. No duplicate run or hardware/console action is issued. Reassess only after a supported hand-back path or source state changes.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:02:39.290Z",
+    "updatedAt": "2026-10-31T07:02:39.290Z"
+  },
+  {
+    "id": "78252149-98ee-4a5e-942d-c640975cac7a",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "714a0cf9-088c-4beb-a63c-eb03f3703f68",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "714a0cf9-088c-4beb-a63c-eb03f3703f68"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:01:40.230Z",
+    "updatedAt": "2026-10-31T07:01:40.230Z"
+  },
+  {
+    "id": "ae0441f9-65a5-4efa-9a4b-a873a78bb39d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6f3a92de-fa2f-469f-bcaa-3522d4d2651b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip still shows the Lead as assignee, but no successor is queued. The recovery action is active on attempt 2 of 2, and the conditions that caused the earlier hand-back rejection have not changed.\n\nI left the action for Paperclip’s exhaustion handling. The resolve call remains incomplete, so no `resolutionNote` was recorded; no deliverable work was performed.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:01:40.135Z",
+    "updatedAt": "2026-10-31T07:01:40.135Z"
+  },
+  {
+    "id": "74eee3bc-266b-46f1-b0b9-182284b757c2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "95449d8a-4d72-480b-b703-65f43d2203a7",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The Lead’s direct runtime is working, and the next integration step is recorded. A supported hand-back has not been established: the previous self-wake coalesced into the active run, and the recovery API rejected the hand-back. The current recovery action remains active on attempt 1 of 2.\n\nI did not repeat the rejected request or perform deliverable work. The resolve call remains incomplete, so no `resolutionNote` was recorded.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T07:00:10.251Z",
+    "updatedAt": "2026-10-31T07:00:10.251Z"
+  },
+  {
+    "id": "2b4046cf-30c6-4a18-bc55-7e388509b5b1",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "24a0d853-33d8-4cc4-bce2-0130b6893114",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: both finished WRX checkpoint files freshly match their recorded SHA-256 pins; primitive-only metadata inspection finds step 1526, QAT enabled and exact pinned architecture for each. No weights were loaded.\nThe existing N1 public/synthetic token fixtures match the pinned tokenizer identity; four focused checks pass. These probes do not establish tokenizer lineage inside the checkpoints, trained decoder parity, quality, memory fit or PHYS speed; no independent review.\nNext, Lead: implement graph-specific packed-scale/routing and bounded-state integration against these pinned inputs, preserving concurrent exporter work. Residuals remain 178 train/4 validation legacy hits, 297 train/2 selection candidates excluded without independent disposition, and incomplete semantic/near-duplicate/source-family/SFT all-turn scans; never train on or score lockbox.\n",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:59:24.015Z",
+    "updatedAt": "2026-10-31T06:59:24.015Z"
+  },
+  {
+    "id": "9b7e164d-16ba-4a92-b4c2-0f963058a32b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "dd4a343d-5285-439d-80c9-758acc94de75",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "dd4a343d-5285-439d-80c9-758acc94de75"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:18:02.547Z",
+    "updatedAt": "2026-10-31T06:18:02.547Z"
+  },
+  {
+    "id": "9936968c-9321-4ef3-a820-cda98a0786b9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "035e57ac-940f-4c71-bd63-7a8448d8812b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The Lead remains assigned, but there is still no queued successor. The prior hand-back was rejected, and the current recovery action is on attempt 2 of 2; its state has not changed in a way that supports retrying that request.\n\nI left the recovery action active for Paperclip’s exhaustion handling. The resolve call remains incomplete, so no `resolutionNote` was recorded. No Tensor64 deliverable work was performed.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:18:02.445Z",
+    "updatedAt": "2026-10-31T06:18:02.445Z"
+  },
+  {
+    "id": "d2eae999-fca8-4d4a-9896-4c07492a4e99",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "a5ddb905-8cbe-4192-8742-c8fc7d2728ad",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Prior Lead run completed without an owned continuation; the direct route itself succeeded.\nRecovery hand-back was rejected with `disposition_recovery_retry_stale`; the self-wake coalesced into the current repair run, so no successor was queued. The active recovery action remains for the platform’s next disposition step.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:16:06.205Z",
+    "updatedAt": "2026-10-31T06:16:06.205Z"
+  },
+  {
+    "id": "0f9d6837-ba6c-4346-94c2-2b24b4eaf2b6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "18884845-70a8-4396-a88e-7e5eb70b802f",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "## Source integration checkpoint — HOST / UNCLEAN\n\n- The direct route is working. The owner’s changed-state clearance is applied; no provider resend, GPU/model load or SC64 operation occurred.\n- Added `sco292_integration/bind_inputs.py`, a fail-closed streaming identity check for the recorded CE/KD checkpoint, architecture and tokenizer pins. Focused test passes for absent, unreadable, mismatched and matching inputs. It never reports deployment ready based on hashes.\n- [Partial local receipt](file:///Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/ce_binding_partial.json): the architecture and tokenizer match the N1 and final-run pins; no local checkpoint was supplied. The existing WRX final hashes remain the recorded evidence in [SCO-165](/SCO/issues/SCO-165#document-report), not a newly verified local checkpoint or a config binding.\n- The [N1 audit](/SCO/issues/SCO-173#document-report) establishes serialized-scale route sensitivity and missing graph-specific runtime ABI. The [N4 transaction fixture](/SCO/issues/SCO-176) covers synthetic rollover and explicitly rejects its snapshot memory policy; it is not trained-checkpoint parity. No real-token PHYS speed or quality result exists here.\n- Next, Lead: inspect the existing checkpoint’s embedded configuration on a safe CPU-only path, bind a permitted public fixture, and reconcile graph-specific serialization/routing with bounded state before executing trained parity. Preserve the live exporter edits and existing owners. No independent review.\n\nUNCLEAN residuals: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.\n",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:15:09.620Z",
+    "updatedAt": "2026-10-31T06:15:09.620Z"
+  },
+  {
+    "id": "7f7c5e91-5980-411e-9402-5e25fb4d346f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Owner-directed changed-state clearance for source-only Tensor64 integration: Lead native ACPX/Claude route failed deterministically before session.open, and is now reverted to preexisting direct codex_local with gpt-6.1-terra High. An existing included Terra canary has succeeded in real Paperclip runs, and no extra paid API route is enabled. Continue from exact hash-pinned CE/KD checkpoints to deployment ABI, tokenizer, routing, and bounded-state decoder, without resending uncertain provider calls, loading another heavy model, touching GPU2 or SC64, or treating synthetic runs as PHYS. If the direct route is unavailable for this Lead, record one deterministic failure and return a typed changed-state wait without repeating.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T06:14:12.452Z",
+    "updatedAt": "2026-10-31T06:14:12.452Z"
+  },
+  {
+    "id": "e40c073f-a105-4a6f-a936-aa10b6f38336",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip retried this issue's run after it ended without finishing, but the bounded retry budget is spent and it still has no live execution path. Moving it to `blocked` so it is visible for intervention.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "danger",
+      "title": "No live execution path",
+      "detailsDefaultOpen": false
+    },
+    "metadata": {
+      "version": 1,
+      "recoveryResponsibility": "system",
+      "sourceRunId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "0b6486d1-c118-40f9-8053-17c9326a3b97"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "Board decision required"
+            },
+            {
+              "type": "key_value",
+              "label": "Next action",
+              "value": "Inspect the evidence, then retry the original owner, explicitly reassign, repair the execution path, or record an intentional resolution"
+            }
+          ]
+        },
+        {
+          "title": "Run evidence",
+          "rows": [
+            {
+              "type": "run_link",
+              "label": "Source run",
+              "runId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+              "agentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+              "title": "interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure code",
+              "value": "server_shutdown_interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure summary",
+              "value": "Interrupted by graceful server shutdown (SIGTERM)"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:57:08.201Z",
+    "updatedAt": "2026-10-30T07:57:08.201Z"
+  },
+  {
+    "id": "1a865c41-cd0b-4f5a-8499-6ff765ee3a89",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "fb0494ef-bdbc-4eec-9970-dd9f58a92f88",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "## Integration checkpoint — HOST / UNCLEAN\n\n- [Teacher adaptation](/SCO/issues/SCO-301) reports a 499-document Stage A comparison: v2 BPB 1.847392 versus step-zero 1.849477. This small selection-panel improvement is not final confirmation or student quality. Its existing owner is pursuing the exact healed 16K quantization path; do not repeat scoring.\n- [Topic targets](/SCO/issues/SCO-309) has a provisional eight-example persona source packet, not reviewed examples or a completed target shard. [Scorer owner](/SCO/issues/SCO-295) is coordinating the actual export/interface. [Matched education](/SCO/issues/SCO-302) depends on topic data; CPU preparation remains allowed.\n- [Physical frontier](/SCO/issues/SCO-285) owns the next route-divergent probe. F2/F3 PHYS measurements are synthetic resource envelopes, not generated text. Combined coherence, 256-token context and >=1 real token/s have not been demonstrated.\n- The [finished student runs](/SCO/issues/SCO-165#document-report) identify final CE checkpoint SHA-256 `0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983` and KD checkpoint `260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89`. This removes the old still-training premise in [N5](/SCO/issues/SCO-177), but not its bounded-state and input-binding prerequisites. [N1](/SCO/issues/SCO-173#document-report) already tested a trained checkpoint and found serialized-scale route sensitivity and missing deployment ABI; a checkpoint hash does not cure those failures. The current host interpreter stops before rollover and does not prove trained-checkpoint parity.\n\nNext: bind the finished checkpoint, config, tokenizer and permitted evaluation inputs to the existing runtime contracts; fix and verify graph-specific serialization, routing and bounded state before integrating the actual decoder. Do not infer physical token speed from synthetic runs. No independent review. Artifacts remain UNCLEAN: unresolved 178 legacy train and 4 validation locked-evaluation hits; 297 train and 2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete. Never train on or score lockbox.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:53:23.193Z",
+    "updatedAt": "2026-10-30T07:53:23.193Z"
+  },
+  {
+    "id": "ae30ed38-c31d-4e96-ae2a-75d418134d44",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "72f1961b-1e66-4c0c-976b-2ab7edf5eecb",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The finished CE and KD checkpoints are hash-pinned, so the old assumption that the student is still training is obsolete. I’ll bind the integration work to those existing artifacts and check the exporter and decoder interfaces before choosing the next implementation.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:50:11.006Z",
+    "updatedAt": "2026-10-30T07:50:11.006Z"
+  },
+  {
+    "id": "71fbb248-5ba9-47ff-b898-0c3a4c5923a9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "67e10111-65e8-461d-b59f-724531d638e4",
+    "authorAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "df9ea0e8-fc59-4f67-b0ca-81a38c6581b7",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The physical synthetic pipeline has passed its oracle checks, but it does not run the trained language model. The remaining integration gap is concrete: the deployment ABI and trained-image binding are incomplete, and the existing host decoder only proves a synthetic token. I’m checking whether a finished student checkpoint changes the next executable step.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:49:09.659Z",
+    "updatedAt": "2026-10-30T07:49:09.659Z"
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "status": "source-and-format-qualified; conclusions remain ADVICE",
+  "created_utc": "2026-11-01T01:19:36.486639+00:00",
+  "session_id": "ses_tensor64_senior_deepseek_v41_max_20261031_v2",
+  "session_outcome": "succeeded",
+  "provider_route": "native-fleet",
+  "model_id": "wrx80/deepseek-v4.1-flash-maya-s-4090",
+  "variant_recorded": "max",
+  "source_sha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "prompt_sha256": "dde0ae24b1b836dde3a05937b0fbbe5dc2d0109322eb6c2e3f8db3573ae271fe",
+  "private_export_sha256": "9d9c060adc52aa351e3473ecdff06b043c80676a69d1a737fc83ee41b96cf8c3",
+  "event_log_sha256": "b83b8ef6e43774098c852f2829c9e69d4a76ba0e5bb0b1936a79e930b21009c0",
+  "segments": [
+    {
+      "message_index": 13,
+      "finish": "length",
+      "text_sha256": "b8f703489d96835a8c5fc0f821d3dc01460658fc0cd0444e74a42effb8d8596c"
+    },
+    {
+      "message_index": 15,
+      "finish": "stop",
+      "text_sha256": "d3e35395afe47c26e56150800b304874bcd1a46031b4e96e4c513f2d03187603"
+    }
+  ],
+  "only_recorded_tool": "read EVIDENCE_PACKET_v1.md, completed",
+  "classification": "ADVICE",
+  "section_count": 5,
+  "report_sha256": "6ff9cef35d0fd25d670ef2fe988a6ec64956bd7a16d82fdd77d8f579adff78af",
+  "report_bytes": 20953,
+  "context": 98304,
+  "output_cap_configured": 49152,
+  "compaction_configured": {
+    "auto": true,
+    "keep": {
+      "tokens": 12000
+    }
+  },
+  "compaction_trigger_tested": false,
+  "original_extraction": "remove truncated D4 fragment from length part, use complete D4 from stop part",
+  "caveats": [
+    "source fidelity and format checked, not independent hardware acceptance",
+    "source packet already included historical Sol/Astra advice",
+    "model identity and effort from OpenCode recorded metadata; no independent provider attestation"
+  ]
+}

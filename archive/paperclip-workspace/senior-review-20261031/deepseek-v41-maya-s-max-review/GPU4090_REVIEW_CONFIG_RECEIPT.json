@@ -1,0 +1,14 @@
+{
+  "sha256": "2667d23f107c00dcadd5956a98d1daed93e606616656bb11e60ca88de8fd9c7b",
+  "model": "native-fleet/wrx80/deepseek-v4.1-flash-maya-s-4090",
+  "old_model_preserved": true,
+  "context": 98304,
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 12000
+    }
+  },
+  "snapshot": "OpenCode messages only, not portable GPU KV",
+  "time": "2026-10-31T23:56:59.143697+00:00"
+}

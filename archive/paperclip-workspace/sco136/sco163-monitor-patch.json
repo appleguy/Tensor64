@@ -1,0 +1,15 @@
+{
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "monitor": {
+      "kind": "external_service",
+      "serviceName": "WRX Tensor64 seed-1996 status and RunPod connection",
+      "externalRef": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/wrx-status-UNCLEAN-20261029T1727Z.json",
+      "notes": "One read-only status check for SCO-165 seed-1996 LFM2.5 KD on WRX GPU1, SCO-167 seed-1996 Lightning-16K CE on WRX GPU0, and current RunPod connection visibility. Do not start or stop jobs, alter leases, access GPU2/GLM, use lockbox, or start a RunPod job after 18:00Z. Reconcile SCO-163 from observed state.",
+      "timeoutAt": "2026-10-29T17:59:00.000Z",
+      "maxAttempts": 1,
+      "nextCheckAt": "2026-10-29T17:45:00.000Z"
+    }
+  }
+}

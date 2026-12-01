@@ -1,0 +1,714 @@
+[
+  {
+    "id": "804f2e7a-98a3-4754-9932-5f6a796a2934",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "87d3031f-a2d2-44f1-962e-8df4373d57e8",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Correction: the [report](/SCO/issues/SCO-295#document-report) is now revision 10; this only adds the exact missing corpus-skill path errors and records the manually used branch-workflow reference. Findings and typed wait are unchanged.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:03:56.780Z",
+    "updatedAt": "2026-10-31T17:03:56.780Z"
+  },
+  {
+    "id": "cf242dc7-ded3-487b-8f26-5fe7e4ad1a29",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "87d3031f-a2d2-44f1-962e-8df4373d57e8",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: source-only qualification checkpoint is in [report](/SCO/issues/SCO-295#document-report), revision 9. The four-prompt Qwen run is generation-only, not logits/cache. One TRAIN candidate user question hash matches, but full serialized prefix and native assistant/EOS mask are unverified; the Moon rows are excluded for the documented astronomy macro overlap. CPU bridge/projector tests passed 11/11 and seven source-handoff manifest files rehashed. Waiting on blocked dependency SCO-309 and Training's separately authorized GPU0 full-logit qualification; no source edit, new GPU job, lockbox access, or Qwen shard.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:02:59.311Z",
+    "updatedAt": "2026-10-31T17:02:59.311Z"
+  },
+  {
+    "id": "5f935d7b-99cd-4b35-a4bd-a470d2abce66",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Owner-directed unblock after verified private Tensor64 project access repair: Tensor64 Data is now an explicitly authorized private project agent and was idle. Resume THIS EXISTING SCO-295 slice for one SOURCE-ONLY shard/interface qualification checkpoint, not a new GPU inference or a duplicate scorer. Inspect actual existing LFM/Qwen teacher-interface and pending SCO-301 4-prompt screen evidence; validate untouched source-family exclusions, current shard manifests, full-logit requirement, fixed 16K student tokenizer/EOS/PAD and residual mass handling, and identify the smallest exact TRAIN-only source-disjoint output set that can be accepted once Training's separately authorized GPU0 logit qualification completes. Run deterministic CPU-only manifest/schema/hash tests on public/synthetic fixtures if available; preserve current dirty repository and existing private datasets. Publish accepted source/test receipt or precise missing prerequisite on this issue and return an explicit typed wait; do NOT access lockbox, reload model, use GPU2, start another heavy WRX job, create a new scorer, change shared data, or make false clean-data/quality claims. Coordinate SCO-309 ownership with Training; do not autonomously unblock its GPU2 lease.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T16:57:41.262Z",
+    "updatedAt": "2026-10-31T16:57:41.262Z"
+  },
+  {
+    "id": "06a89773-f1fb-4602-afa9-4ea81d78b731",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "c21ab70c-da7d-4d4b-a939-62d3ce26d0f4",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: Added the owner’s native Qwen3.8-27B challenger handoff to the [SCO-295 report](/SCO/issues/SCO-295#document-report), revision 8 (`0681dad7-314d-438c-b120-cc28325f8482`). The report records pinned quant/tokenizer/map identities as handoff-reported and explicitly notes that Qwen inference, full-logit projection, throughput, and Q4-vs-BF16 fidelity remain unmeasured. SCO-309 remains the dependency; this wake was triage only. No model load, scoring, GPU admission/lease, source change, test, or shard was performed.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:08:54.107Z",
+    "updatedAt": "2026-10-30T22:08:54.107Z"
+  },
+  {
+    "id": "57ca69c3-3335-4617-8bad-f4fc9add94d3",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "NEW SCORER HANDOFF (owner): prioritize native Qwen3.8-27B as strong no-thinking quality challenger, NOT yet quantified for throughput. WRX F: professional free Unsloth UD-Q4_K_M weights SHA322e194f... pinned repo rev4ca7207,16.46GB; official tokenizer SHA0997f410..., native no-thinking template OFF verified CPU, GGUF embedded EOS248046 but official text-config EOS248044; must validate stop behavior. Canonical source commit c8240731 builds source 248320→ACTUAL Ultra Lightning16K first-hop full logits mapping SHA0d50c485... with 16,174 exact/231,870 shorter-prefix ordinary,2 assistant EOS IDs to Ultra0,274 residual IDs, PAD1 prohibited; 200 train docs have 193431/215882 common student endpoints (89.60%), 3200/3200 sampled exact decoded prefixes. REAL 3380-row LFM BF16/Q4 previously recorded probabilities analyzed in a7089248: BF16 residual mean0.0168%/max19.44%; Q4 mean0.0186%/max23.69%; mean projected top32 retained91.56%/91.34%. Isolate terminal semantics: documented conditional dual end-marker policy drives BF16 residual mean0.000249%, Q4 similar, but NOT promoted without context justification. Require FULL Qwen248320 floats per qualifying canonical prefix before projection/topK, measure orphan/native special residual and valid positions/s, top32/64/128 tail, Q4 logits fidelity and EOS. 248320 FP32 output floats per row=993280 bytes; no preprojection top32 cache shortcut. Current Qwen quant NOT model-loaded: preserve single-heavy-host GLM reservation, native GPU admission/lease, train-only source roles and SCO-309 dependency; no paid inference or sample fabrication. Full report /SCO/issues/SCO-301#document-qwen38-native-27b-and-multihop-20261030. Reuse current SCO-295 owner; do not mark target shard done from static map.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:08:04.438Z",
+    "updatedAt": "2026-10-30T22:08:04.438Z"
+  },
+  {
+    "id": "330f3b05-f7fd-4b69-9049-1afa71a11156",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "f6073611-74a8-48f5-bc8b-8c5849d6fb18",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**HOST / UNCLEAN:** Updated the [SCO-295 report](/SCO/issues/SCO-295#document-report) with the SCO-301 real full-logit projection measurements, private artifact hashes, and remaining alignment requirements. The report is now revision 7 (`1b155bef-a108-4a95-9540-1b9d79e9abc9`).\n\nSCO-309 remains the dependency. No scoring, GPU job, inference, source change, or tests were performed. The projection results do not establish a scoring-ready shard, student quality, clean data, EMU/SIM behavior, or PHYS performance.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:08:03.864Z",
+    "updatedAt": "2026-10-30T22:08:03.864Z"
+  },
+  {
+    "id": "a5fca60f-68e3-4f41-a264-388dd090e14b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Source Worker A scoring handoff, grounded in new REAL stored original-LFM full logits, not synthetic: commit a7089248, /SCO/issues/SCO-301#document-real-projection-multihop-20261030. From previous successfully closed SCO-265 native BF16/Q4 full 128K logp arrays: all 3380 rows/16 TRAIN-role prefixes validated by T64LP001 header, score sidecars and gold-token NLL. Original teacher->actual Ultra16K full-projected BF16 top32 mean retained mass 91.5621%, top64 94.4247%, top128 96.4609%; Q4 top32 91.3426%. Source-top32-only cache cannot reconstruct dense projected distribution (mean 8.44% of full projected ordinary+residual mass outside projected top32), so project ALL native teacher logits BEFORE cache truncation and include explicit tail/residual; consider adaptive postprojection K. Conservative EOS mapping had BF16 residual mean .01676%, max19.44% due to native teacher <|endoftext|>124895, distinct from <|im_end|>124900. For verified document/answer-final contexts ONLY, new dual-terminal mapping differs only at source ID124895->Ultra EOS0, reduces residual mean .000249%, max .0411%, zero 3,380 rows above 0.5%. Do not silently conflate chat/document roles in every context. Student PAD1 never gets teacher mass; all 2,983 source output holes retained as residual. Original/Ultra tokenizer bytes remain pinned, owner-paused LFM vocab healing unchanged. Real student quality and canonical student-position validity for all recorded 3380 positions NOT established: require same decoded visible prefixes and assistant loss masks on any future new cache. Multi-hop oracle is conditional BYTE PREFIX event, not categorical next-token distribution; do not use its overlapping scores as normalized logits. Existing SCO-309 dependencies and GPU one-heavy-host admission remain; no new model launch or paid inference.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:07:29.242Z",
+    "updatedAt": "2026-10-30T22:07:29.242Z"
+  },
+  {
+    "id": "42b2ea91-097d-4b95-ad5d-e96c5c99dc98",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "2dfaccc9-ffe0-45f8-9cb6-ef39fb0e1a81",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**HOST / UNCLEAN:** Recorded the owner-directed first-hop teacher-to-Ultra projection handoff in the [report](/SCO/issues/SCO-295#document-report). The map SHA-256 matches and source commit exists; reported synthetic checks were not rerun. Future scoring must use full original teacher logits, same visible prefixes, assistant/EOS masks, measured residual and post-projection top-K mass. SCO-309 remains blocked; no scoring, GPU job, source change or shard was performed. This does not establish scorer acceptance or model quality.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T21:35:50.653Z",
+    "updatedAt": "2026-10-30T21:35:50.653Z"
+  },
+  {
+    "id": "816e4507-5efa-4de8-8a41-2f8e44e741d7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Source Worker A: new owner-directed cross-tokenizer scorer handoff. Keep original LFM2.5-8B-A1B Base native 128000-output checkpoint/tokenizer untouched. CPU-only complete source-to-ACTUAL Ultra Lightning16K BPM-style FIRST-HOP byte-prefix map is available, canonical source commit a678cb4b; artifact source sha b6f63c50 is Ultra student (not LFM-derived16K). Handoff report /SCO/issues/SCO-301#document-original-teacher-to-ultra16k-byte-prefix-v1. Source→student IDs: 16308 exact ordinary,108585 shorter prefixes, configured original EOS124900→Ultra EOS0,123 other original specials and2983 output holes→residual; student PAD1 receives zero teacher mass by construction. Quantified 89.9% shared token endpoint feasibility on train-role documents; other endpoints must be masked or separately aligned. BEFORE any future accepted training cache: only TRAIN-approved inputs, same visible canonical prefix, complete original 128000 logits for projection, record real source orphan/native residual probability, retain native EOS/assistant-only masks; calculate projected topK retained mass only AFTER projecting all source mass, not from preexisting top32 teacher caches. Native Windows CPU synthetic gradient/normalization passed, no real teacher scoring yet. Do not use the unsupported ICLR ordered merge-PREFIX exact shortcut; not applicable to current LFM vocab. Preserve current SCO-309 blocking/dependencies and single-heavy-host GLM reservation; NO duplicate GPU load or paid inference. This is a software/evidence handoff, not an added approval gate or a scorer acceptance claim.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T21:35:05.905Z",
+    "updatedAt": "2026-10-30T21:35:05.905Z"
+  },
+  {
+    "id": "104e9d2c-2aad-4b5b-8b57-80e1064bf374",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "89246a17-824b-42b6-abf8-def4e388476e",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**HOST / UNCLEAN:** Recorded the scoped native pilot in the [report](/SCO/issues/SCO-295#document-report). The named manifest hash matches; the handoff reports sampler and EOS coverage, while teacher projection and broader data separation remain unresolved.\n\n- [SCO-309](/SCO/issues/SCO-309) remains the dependency; the panel is not a qualified scorer cache.\n- No tests, scoring, GPU admission, source changes or shard were performed. This triage does not establish scorer compatibility or model quality.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T20:53:15.145Z",
+    "updatedAt": "2026-10-30T20:53:15.145Z"
+  },
+  {
+    "id": "327ea414-d85d-4e9f-bdba-4c9ad7858ff2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-309 handoff updated, owner request: source-checked scoped native 16K pilot, NOT qualified scorer cache. c853c075; report experiments/convention_curriculum_v1/SCO309_SOURCE_REVIEW_HANDOFF_20261030.md. TRAIN 30 QA 467 supervised positions, INNER_DEV 40 QA 518 positions. Exact Lightning16k tokenizer and EOS0, uint8 assistant masks, source family/doc spans, SHA-bound native files at /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/SCOPED_NATIVE_HANDOFF_v1, manifest SHA 39ab4fd03dcf4ec26edb38c27c43af8be2288be5110c0918560d700909605b37. Actual native Windows DocumentMaskedSamplerV2 consumed both splits, files hash matched and EOS sampled. Separate authoring/rights source cards and 499/2499 receipt-normalized selection/confirmation scoped lexical screen zero after correcting 39 one-word false positives; historical locked residuals and broad astronomy macro overlap remain unresolved. DO NOT promote this source panel as full scoring-ready or claim global source-family disjointness. Keep existing SCO-309 dependency and provider/auth safeguards. No new teacher logits or scoring job.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T20:52:50.572Z",
+    "updatedAt": "2026-10-30T20:52:50.572Z"
+  },
+  {
+    "id": "40f521cf-8b12-4f02-ab4f-e12b1d51be98",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ffee8912-804e-4dd9-a053-2799c136c261",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**HOST / UNCLEAN:** Recorded the native Ultra 16K integration handoff in the [report](/SCO/issues/SCO-295#document-report). Its reported sampler and mask tests address the earlier reference-only uncertainty for those tested training paths; teacher-scoring alignment, independent evaluation separation, and the original data residuals remain open. [SCO-309](/SCO/issues/SCO-309) remains the blocker. No tests were rerun and no GPU admission, scoring, source change, or shard was performed; this triage does not establish scoring readiness or model quality.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:56:47.511Z",
+    "updatedAt": "2026-10-30T17:56:47.511Z"
+  },
+  {
+    "id": "f2c99d7f-019a-4f6c-b28f-03913f65f2fc",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER REQUEST native 16K Ultra serializer/EOS/loss masks/sampler implemented and verified, commit 624bb7fe, report experiments/convention_curriculum_v1/ULTRA16K_NATIVE_INTEGRATION_20261030.md. Native train-only, UNCLEAN corpus contract: train_ultra.bin (LE uint16), train_ultra.assistant_mask.bin (u8 zeros for user/role/pad, ones for assistant/EOS), contiguous train_ultra.doc_spans.jsonl (canonical assistant_target_tokens per source span), frozen tokenizer.json Lightning Global-mass 16K SHA b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98, EOS0/PAD1, sha-checked manifest and exact inference-prefix token hashes. Uses existing DocumentMaskedSamplerV2, masked CE and T64CSHybrid; Windows native CPU+GPU1 two-step optimizer tests PASS on all direct/reason8/16/30. Mac 32 regression tests PASS; Windows 20 native sampler/gradient tests PASS, no doc crossings, native x/y/left reproducible, masks and EOS included. Original v2 consumer failure was missing assistant_target_tokens field, now fixed; global Windows NumPy2/Torch2.3 ABI incompatibility fixed only in isolated F: venv pin NumPy1.26.4, global unchanged. Native outputs Mac private /Volumes/NVM/Tensor64-Private/working/training_panel/ultra16k_native_20261030_v3; Windows isolated F:/Tensor64-UltraNative16K/arms-v3. Model/GPU receipts mirrored /Volumes/NVM/Tensor64-Private/working/training_panel/ultra16k_native_gpu1_smoke_20261030_v1/receipts; every GPU receipt manifest hash matches Mac source exactly; GPU1 idle after, GPU2 GLM preserved. IMPORTANT: no teacher logits, no scorer shard, no source-disjointness proof, no trained quality checkpoint; training_ready=false by design, production CLI/v2 source approval gates not bypassed. For SCO-295 next: bind clean approved train-only examples to native same-prefix teacher scoring, EOS/assistant spans, exact tokenizer/projection; verify independent eval split and original locked-residual dispositions. Preserve SCO-309 blocker and Data owner.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:55:59.850Z",
+    "updatedAt": "2026-10-30T17:55:59.850Z"
+  },
+  {
+    "id": "86165976-d82d-452e-bb2d-3b2fecc88778",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "49bcf214-6d5b-47f6-a286-4cfaa1a0b3bc",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "**HOST / UNCLEAN:** The reference compilation is readable and its SHA-256 is recorded in the [report](/SCO/issues/SCO-295#document-report). Its manifest explicitly leaves native serializer and assistant-mask consumption, EOS/loss-mask qualification and source disjointness unproven.\n\n- [SCO-309](/SCO/issues/SCO-309) remains the dependency; Tensor64 Data will perform the native alignment and duplicate-identity checks when it resolves.\n- No scoring, GPU admission, lease, source change or test was performed. This triage does not establish shard readiness or model quality.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:18:48.593Z",
+    "updatedAt": "2026-10-30T17:18:48.593Z"
+  },
+  {
+    "id": "95d15d09-be14-4054-bc66-373f59a77423",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Reference bridge available for existing SCO-295 native scorer work, NOT a clean export or run request. CPU-only compiled 4-way Ultra pilot from 8 source-summary-content-pass TRAIN rows: /Volumes/NVM/Tensor64-Private/working/training_panel/ultra_short_reasoning_20261030_reference_tokens_v4/REFERENCE_COMPILATION.json; 16K tokenizer SHA b6f63c50..., EOS 0, role-label masked, assistant-only uint8 masks and aligned uint16 streams, document boundaries. 191 masked prompt token IDs match exactly across arms; total tokens 385/459/494/557, no truncated record (256 context maximum). Compiler explicitly sets serializer_consumer_proven=false, sampler_assistant_mask_consumption_proven=false and source_disjointness_proven=false; historical 8K corpus builder cannot be taken as native 16K mask-consuming sampler. No logits or GPU use. Source experiment code/tests in Tensor64 commits 293217ad / 4fe09180. Continue original SCO-309 dependency and complete real native alignment before declaring any shard scoring-ready.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:18:23.339Z",
+    "updatedAt": "2026-10-30T17:18:23.339Z"
+  },
+  {
+    "id": "a5f2a9ed-ecb0-4e7b-aadb-573ff944b7ec",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "889b8546-2f56-4d05-8cf7-219145607a63",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: The private export and manifest hashes match the [SCO-309](/SCO/issues/SCO-309) handoff. The dependency remains in progress and this wake permits triage only, so no scorer validation or GPU job was started. The updated [report](/SCO/issues/SCO-295#document-report) records the exact hashes, residuals and continuation: Tensor64 Data will validate the native interface and duplicate identity once the dependency resolves, then use fresh admission and the shared lease before a nonduplicate run. Hash matches alone do not establish scoring readiness or model quality.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T16:32:45.264Z",
+    "updatedAt": "2026-10-30T16:32:45.264Z"
+  },
+  {
+    "id": "87d9354b-75a7-441a-8db7-8b07ffd578cf",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "0e622146-611f-4d7d-994d-f6ab9db9ae3d",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-309 has produced a private HOST / UNCLEAN text export for your existing native scorer interface, not logits or a launch request: /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_lfm_v3_forge_export_v1/examples.jsonl SHA-256 82d29ec1a1212e91340a8e336deabddd5ec70bc4489072f137bb7922a6ef7a85; manifest UNCLEAN_MANIFEST.json SHA-256 f212d2e8b1aac6440f4345ba1d036de7472ee9ccf3691d39e4e8cea60c4f68eb. Eight train-role rows, 186 raw assistant tokens; reviewer is Tensor64 Training Codex, source-summary editorial review, not independent verification. The forge binds candidate hashes and selected student tokenizer b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98.\n\nPlease verify native serializer/role/EOS/assistant mask, final context, teacher and tokenizer identity and byte-prefix projection under your existing adapter ownership before any scoring. Starter source/fact groups and known persona alias are recorded in SCO-309; scoped selection/confirmation exact and four-gram screens found no flags, but global family/semantic disjointness remains unproven. Existing UNCLEAN residuals apply, no lockbox use. Prevent duplicate input/cache identity, preserve GPU2 and existing jobs, and use fresh native admission and lease for any launch. The new reasoning-off inventory is candidate metadata, not teacher qualification or 24 GB fit proof.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T16:32:13.785Z",
+    "updatedAt": "2026-10-30T16:32:13.785Z"
+  },
+  {
+    "id": "be730187-471f-4e93-851e-b2a3dca8f3f7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "5c0c9d8e-4f02-4e7c-b5eb-696422b08296",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: SCO-309 has not yet delivered a reconciled scorer-ready train-role export; SCO-295 now has that explicit dependency.\nTensor64 Data: resume from the report when the export and adapter ownership are delivered; validate and run only a nonduplicate shard with fresh admission, preserving residuals and lockbox exclusion.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:49:24.409Z",
+    "updatedAt": "2026-10-30T07:49:24.409Z"
+  },
+  {
+    "id": "bec9f906-10ef-4242-a26f-6d931ecae4f2",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "dc901b3a-a02c-4ce2-9974-27a30a6f1368",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "950de183-9ab2-4b98-9e86-666627d876f9",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: checked the current Training handoff and requested the first reconciled train-role export and adapter path coordination on [SCO-309](/SCO/issues/SCO-309). No new shard, GPU job, source edit or test was performed. See the [report](/SCO/issues/SCO-295#document-report) for evidence and the exact continuation.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:47:48.711Z",
+    "updatedAt": "2026-10-30T07:47:48.711Z"
+  }
+]

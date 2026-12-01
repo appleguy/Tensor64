@@ -1,0 +1,219 @@
+{
+  "identity": {
+    "setting": {
+      "ssm": null,
+      "conv": null,
+      "kv": null
+    },
+    "calibration": {
+      "mean_KL_bits": 0.0,
+      "max_KL_bits": 0.0,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0,
+      "bitwise_equal": true,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 0.0,
+      "max_KL_bits": 0.0,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0,
+      "bitwise_equal": true,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 0.0,
+      "max_KL_bits": 0.0,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0,
+      "bitwise_equal": true,
+      "positions": 94
+    }
+  },
+  "ssm_fp16": {
+    "setting": {
+      "ssm": "fp16",
+      "conv": null,
+      "kv": null
+    },
+    "calibration": {
+      "mean_KL_bits": 1.907013072642618e-07,
+      "max_KL_bits": 1.1315302212925105e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00023548031538546196,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 2.2612827091338607e-07,
+      "max_KL_bits": 1.209706288903434e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00030531779444428953,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 2.0841478908882393e-07,
+      "max_KL_bits": 1.209706288903434e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00030531779444428953,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  },
+  "conv_fp16": {
+    "setting": {
+      "ssm": null,
+      "conv": "fp16",
+      "kv": null
+    },
+    "calibration": {
+      "mean_KL_bits": 3.621928565473728e-08,
+      "max_KL_bits": 1.5977535887466611e-07,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0001191155461077865,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 5.754621179380428e-08,
+      "max_KL_bits": 3.04060861680821e-07,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00016418585793812326,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 4.6882748724270784e-08,
+      "max_KL_bits": 3.04060861680821e-07,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00016418585793812326,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  },
+  "kv_fp16": {
+    "setting": {
+      "ssm": null,
+      "conv": null,
+      "kv": "fp16"
+    },
+    "calibration": {
+      "mean_KL_bits": 6.676737311439976e-07,
+      "max_KL_bits": 1.4773169564308538e-05,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0010909089670486055,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 6.855255233551127e-08,
+      "max_KL_bits": 4.276414174149115e-07,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00026098735141866713,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 3.6811314173975447e-07,
+      "max_KL_bits": 1.4773169564308538e-05,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0010909089670486055,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  },
+  "ssm_fp16+conv_fp16": {
+    "setting": {
+      "ssm": "fp16",
+      "conv": "fp16",
+      "kv": null
+    },
+    "calibration": {
+      "mean_KL_bits": 2.0779713393329592e-07,
+      "max_KL_bits": 8.509677436883991e-07,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00028497763508968446,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 2.905269897110244e-07,
+      "max_KL_bits": 1.3787321860777037e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00031663274504883785,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 2.491620618221602e-07,
+      "max_KL_bits": 1.3787321860777037e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00031663274504883785,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  },
+  "ssm+conv+kv_fp16": {
+    "setting": {
+      "ssm": "fp16",
+      "conv": "fp16",
+      "kv": "fp16"
+    },
+    "calibration": {
+      "mean_KL_bits": 9.04310467936871e-07,
+      "max_KL_bits": 1.4830305221695949e-05,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0011137728385381496,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 3.4768123426751326e-07,
+      "max_KL_bits": 1.6177269906182066e-06,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.00039683646062768933,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 6.259958511021921e-07,
+      "max_KL_bits": 1.4830305221695949e-05,
+      "argmax_match_rate": 1.0,
+      "max_rel_logits": 0.0011137728385381496,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  },
+  "ssm_bf16": {
+    "setting": {
+      "ssm": "bf16",
+      "conv": null,
+      "kv": null
+    },
+    "calibration": {
+      "mean_KL_bits": 2.0711526963302142e-05,
+      "max_KL_bits": 0.00024338365475988345,
+      "argmax_match_rate": 0.9787234042553191,
+      "max_rel_logits": 0.0023401409655017208,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "evaluation": {
+      "mean_KL_bits": 1.5678601445298473e-05,
+      "max_KL_bits": 9.853609658958261e-05,
+      "argmax_match_rate": 0.9787234042553191,
+      "max_rel_logits": 0.0025647414986849563,
+      "bitwise_equal": false,
+      "positions": 47
+    },
+    "all_prompts": {
+      "mean_KL_bits": 1.819506420430031e-05,
+      "max_KL_bits": 0.00024338365475988345,
+      "argmax_match_rate": 0.9787234042553191,
+      "max_rel_logits": 0.0025647414986849563,
+      "bitwise_equal": false,
+      "positions": 94
+    }
+  }
+}

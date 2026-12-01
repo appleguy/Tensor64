@@ -1,0 +1,196 @@
+{
+  "label": "UNCLEAN",
+  "evidence": "HOST",
+  "residuals": [
+    "178 legacy train and 4 validation hits unresolved",
+    "297 train and 2 selection lexical candidates excluded but not independently dispositioned",
+    "No semantic/near-duplicate, source-family or SFT all-turn scan",
+    "No clean-data claim; lockbox never scored"
+  ],
+  "role": "train",
+  "plan_sha256": "d38aeb5ded1d832db0344b87888272008bb0f3d0c48df2cd542866c8d1adc0ff",
+  "projection_sha256": "146ec8fdd4a27792eafa471a9e0fb05933a69bcb32e7abc390a5b1e8a0d44170",
+  "projection_policy": "shared-specials-v1+eos-pair",
+  "weights_receipt_sha256": "a4608b055b359acdaed188e7cd7f38d1180eb3452af8314b521835d3acfb43ab",
+  "source_bundle_sha256": "d2f8d00c96aebf8491ddb6334c4616c29b0e3bd2135ac53acc991e2a7ae1b443",
+  "admission_sha256": "4eef32169dbb864e84b9025e5d69f277beff1a0b494717c4a2e1ccae7dae8bfc",
+  "engine": {
+    "torch": "2.11.0+cu128",
+    "transformers": "5.20.2",
+    "model": "LiquidAI/LFM2.5-8B-A1B-Base",
+    "revision": "6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8",
+    "dtype": "BF16 body + FP32 head",
+    "projection": "FP64 CUDA softmax/scatter with NumPy FP64 stride check",
+    "gpu_uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9"
+  },
+  "attempted_positions": 1310720,
+  "valid_positions": 1164962,
+  "parity16_sha256": "b4effa81ba9c78d2536d28967bb6ae466a0d2153ef5c6ecba01558a908c295b7",
+  "chunks": [
+    {
+      "chunk_id": "chunk-000",
+      "npz_sha256": "6cff9c1c761860df511a215250b8318fb136fa6ed1f48f015a7c1164c3e7e284",
+      "rows": 291131,
+      "run": {
+        "wall_s": 120.94552630001272,
+        "teacher_tokens": 295797,
+        "tok_per_s": 2445.704351777821,
+        "samples": 1275,
+        "attempted_positions": 327680,
+        "valid_positions": 291131,
+        "dropped_structural_positions": 36549,
+        "dropped_low_mass": 0,
+        "drops_by_reason": {
+          "partial_or_invalid_utf8_window": 1280,
+          "nonshared_boundary": 35269,
+          "adjacency_mismatch": 0,
+          "low_projectable_mass": 0
+        },
+        "topk_mass_percentiles": {
+          "0": 0.16254574060440063,
+          "1": 0.442281574010849,
+          "5": 0.6091604232788086,
+          "50": 0.9550272822380066,
+          "95": 0.9998852610588074,
+          "99": 0.999992311000824,
+          "100": 1.0000001192092896
+        },
+        "projectable_mass_percentiles": {
+          "0": 0.8838053345680237,
+          "1": 0.9999585747718811,
+          "5": 0.9999900460243225,
+          "50": 0.999999463558197,
+          "95": 1.0,
+          "99": 1.0,
+          "100": 1.0
+        },
+        "peak_cuda_bytes": 17518665728,
+        "peak_reserved_cuda_bytes": 18649972736
+      }
+    },
+    {
+      "chunk_id": "chunk-001",
+      "npz_sha256": "22ec79c9fe8ca339e52ade3a2aa28a089ae7fb1a60e17932068043d331f8eae5",
+      "rows": 291745,
+      "run": {
+        "wall_s": 120.2566485000134,
+        "teacher_tokens": 296294,
+        "tok_per_s": 2463.8471443844287,
+        "samples": 1275,
+        "attempted_positions": 327680,
+        "valid_positions": 291745,
+        "dropped_structural_positions": 35935,
+        "dropped_low_mass": 0,
+        "drops_by_reason": {
+          "partial_or_invalid_utf8_window": 1280,
+          "nonshared_boundary": 34655,
+          "adjacency_mismatch": 0,
+          "low_projectable_mass": 0
+        },
+        "topk_mass_percentiles": {
+          "0": 0.14695130288600922,
+          "1": 0.44642722606658936,
+          "5": 0.6112905740737915,
+          "50": 0.9547942876815796,
+          "95": 0.9998767375946045,
+          "99": 0.9999929070472717,
+          "100": 1.0000001192092896
+        },
+        "projectable_mass_percentiles": {
+          "0": 0.8947039842605591,
+          "1": 0.9999586343765259,
+          "5": 0.9999899864196777,
+          "50": 0.999999463558197,
+          "95": 1.0,
+          "99": 1.0,
+          "100": 1.0
+        },
+        "peak_cuda_bytes": 17519405056,
+        "peak_reserved_cuda_bytes": 18649972736
+      }
+    },
+    {
+      "chunk_id": "chunk-002",
+      "npz_sha256": "d406b1d762b2e59c39266c03460bfbce322b800a001448ee4d46e67f2a79da7e",
+      "rows": 291961,
+      "run": {
+        "wall_s": 120.933454300015,
+        "teacher_tokens": 296528,
+        "tok_per_s": 2451.9931371873763,
+        "samples": 1276,
+        "attempted_positions": 327680,
+        "valid_positions": 291961,
+        "dropped_structural_positions": 35719,
+        "dropped_low_mass": 0,
+        "drops_by_reason": {
+          "partial_or_invalid_utf8_window": 1024,
+          "nonshared_boundary": 34695,
+          "adjacency_mismatch": 0,
+          "low_projectable_mass": 0
+        },
+        "topk_mass_percentiles": {
+          "0": 0.150003120303154,
+          "1": 0.44095051288604736,
+          "5": 0.6081981062889099,
+          "50": 0.9539304971694946,
+          "95": 0.9998788833618164,
+          "99": 0.9999926686286926,
+          "100": 1.0000001192092896
+        },
+        "projectable_mass_percentiles": {
+          "0": 0.9482855796813965,
+          "1": 0.9999582171440125,
+          "5": 0.9999898076057434,
+          "50": 0.9999994039535522,
+          "95": 1.0,
+          "99": 1.0,
+          "100": 1.0
+        },
+        "peak_cuda_bytes": 17519405056,
+        "peak_reserved_cuda_bytes": 18649972736
+      }
+    },
+    {
+      "chunk_id": "chunk-003",
+      "npz_sha256": "2bdbab3b12fbab3de561b16dab50c2b75bfe955e14efeb88733b1123045ca45e",
+      "rows": 290125,
+      "run": {
+        "wall_s": 119.26549910000176,
+        "teacher_tokens": 294699,
+        "tok_per_s": 2470.949287294733,
+        "samples": 1269,
+        "attempted_positions": 327680,
+        "valid_positions": 290125,
+        "dropped_structural_positions": 37555,
+        "dropped_low_mass": 0,
+        "drops_by_reason": {
+          "partial_or_invalid_utf8_window": 2816,
+          "nonshared_boundary": 34739,
+          "adjacency_mismatch": 0,
+          "low_projectable_mass": 0
+        },
+        "topk_mass_percentiles": {
+          "0": 0.1381620615720749,
+          "1": 0.44536420702934265,
+          "5": 0.6126875877380371,
+          "50": 0.9560942649841309,
+          "95": 0.9998900294303894,
+          "99": 0.9999933242797852,
+          "100": 1.0000001192092896
+        },
+        "projectable_mass_percentiles": {
+          "0": 0.7499690055847168,
+          "1": 0.9999563097953796,
+          "5": 0.9999898076057434,
+          "50": 0.999999463558197,
+          "95": 1.0,
+          "99": 1.0,
+          "100": 1.0
+        },
+        "peak_cuda_bytes": 17519405056,
+        "peak_reserved_cuda_bytes": 18649972736
+      }
+    }
+  ],
+  "student_positions_per_second": 2722.719003382434
+}

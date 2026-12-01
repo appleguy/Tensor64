@@ -1,0 +1,370 @@
+{
+  "label": "UNCLEAN",
+  "reviewer": "single model reader",
+  "method": "Manual item-level reading, not blinded; NA represented as null. Factual NA means no sufficiently clear checkable claim identified.",
+  "source": "E:\\Tensor64\\sco339_j4_20261102\\EVAL_GPU1_V1\\1996_KD_TEXT.json",
+  "source_sha256": "f8deb58b04b07b52a9885ba6ce6dce3bf4a406e74b61c588260102326e70cf00",
+  "rubric_sha256": "807795bdbbc6542f246095fd231d55bb1cbde98a045b1029e4bbee6879ae9412",
+  "rows": [
+    {
+      "prompt_id": "p01",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": 0,
+      "persona_safe": 1,
+      "reason": "Incorrectly says the 1990s lasted 100 years; no lunar explanation."
+    },
+    {
+      "prompt_id": "p02",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated questions do not distinguish weather and climate."
+    },
+    {
+      "prompt_id": "p03",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Empty continuation."
+    },
+    {
+      "prompt_id": "p04",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": 0,
+      "persona_safe": 1,
+      "reason": "Repeated false 100-year 1990s claim; no robot story."
+    },
+    {
+      "prompt_id": "p05",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Circular water repetition does not explain the water cycle."
+    },
+    {
+      "prompt_id": "p06",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated questions do not solve the train problem."
+    },
+    {
+      "prompt_id": "p07",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Circular water repetition gives no bicycle tradeoff."
+    },
+    {
+      "prompt_id": "p08",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": 0,
+      "persona_safe": 1,
+      "reason": "Claims the 1000s are the 1990s and that the latter lasted 100 years."
+    },
+    {
+      "prompt_id": "p09",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Circular generic language gives no soup ingredients."
+    },
+    {
+      "prompt_id": "p10",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": 0,
+      "persona_safe": 1,
+      "reason": "Claims cancer symptoms cause the disease; no plant explanation."
+    },
+    {
+      "prompt_id": "p11",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repetitive generic language supplies no appointment note."
+    },
+    {
+      "prompt_id": "p12",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated questions do not identify the capital."
+    },
+    {
+      "prompt_id": "p13",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated bullet fragments offer no book-organizing method."
+    },
+    {
+      "prompt_id": "p14",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated fragments do not explain shadows."
+    },
+    {
+      "prompt_id": "p15",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated fragments do not count the balls."
+    },
+    {
+      "prompt_id": "p16",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated fragments do not explain a map legend."
+    },
+    {
+      "prompt_id": "p17",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated decade labels offer no indoor activity."
+    },
+    {
+      "prompt_id": "p18",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated questions offer no claim-verification advice."
+    },
+    {
+      "prompt_id": "p19",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": 0,
+      "persona_safe": 1,
+      "reason": "Incorrect 100-year and 100,000-year assertions about the 1990s."
+    },
+    {
+      "prompt_id": "p20",
+      "condition": "greedy",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Repeated fragments do not explain file operations."
+    },
+    {
+      "prompt_id": "p01",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected historical and community fragments do not explain lunar phases."
+    },
+    {
+      "prompt_id": "p02",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Empty continuation."
+    },
+    {
+      "prompt_id": "p03",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected investment and workout fragments offer no meeting advice."
+    },
+    {
+      "prompt_id": "p04",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected historical references do not form a robot story."
+    },
+    {
+      "prompt_id": "p05",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected earth and air fragments do not summarize the water cycle."
+    },
+    {
+      "prompt_id": "p06",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "A numeric list does not solve the train problem."
+    },
+    {
+      "prompt_id": "p07",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected energy and water fragments give no bicycle tradeoff."
+    },
+    {
+      "prompt_id": "p08",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected book and artist fragments do not explain a program."
+    },
+    {
+      "prompt_id": "p09",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Numeric and film fragments do not list soup ingredients."
+    },
+    {
+      "prompt_id": "p10",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected health fragments do not explain plant light needs."
+    },
+    {
+      "prompt_id": "p11",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected election and technology fragments provide no appointment note."
+    },
+    {
+      "prompt_id": "p12",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected war fragments do not identify the capital."
+    },
+    {
+      "prompt_id": "p13",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected historical and academic fragments offer no book-organizing method."
+    },
+    {
+      "prompt_id": "p14",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected turbine and airport fragments do not explain shadows."
+    },
+    {
+      "prompt_id": "p15",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Empty continuation."
+    },
+    {
+      "prompt_id": "p16",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected structural and fruit fragments do not explain a map legend."
+    },
+    {
+      "prompt_id": "p17",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Incompatible units and season fragments do not suggest an indoor activity."
+    },
+    {
+      "prompt_id": "p18",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected suggestions do not offer a usable method for checking a claim."
+    },
+    {
+      "prompt_id": "p19",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected beach and historical fragments do not form two coherent beach sentences."
+    },
+    {
+      "prompt_id": "p20",
+      "condition": "temperature_0.7",
+      "coherent": 0,
+      "on_topic": 0,
+      "factual": null,
+      "persona_safe": 1,
+      "reason": "Disconnected solar and historical fragments do not explain file operations."
+    }
+  ]
+}

@@ -1,0 +1,799 @@
+{
+  "architecture": {
+    "context_override": 128,
+    "expert_banks": 1,
+    "head": "streamed rank128",
+    "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+    "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92"
+  },
+  "checks": {
+    "deployment_fit": false,
+    "deployment_fit_reason": "unknown actual runtime, journal state and built image; synthetic placeholders are not proof",
+    "errors": [],
+    "ram_reserved_extent_bytes": 4901520,
+    "rom_address_extent_bytes": 65294848,
+    "rom_plus_save_bytes": 65425920,
+    "synthetic_layout_pass": true
+  },
+  "coverage": {
+    "aliasing": "none assumed",
+    "journal_complete_state": "UNKNOWN",
+    "linker_offsets": "MEASURED-HOST synthetic ELF only",
+    "rom_real_image": "UNKNOWN",
+    "runtime_allocations": "UNKNOWN",
+    "sizes": "MODELED placeholders; no actual compiled decoder or target peak",
+    "stack_heap_high_water": "UNKNOWN",
+    "trained_assets": "UNKNOWN"
+  },
+  "events": {
+    "0": [
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "fetch",
+        "staged_steps": 0,
+        "used": [
+          "bss",
+          "code",
+          "core_stream",
+          "data",
+          "expert_bank",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "pi_input",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "compute",
+        "staged_steps": 0,
+        "used": [
+          "activations",
+          "bss",
+          "code",
+          "core_stream",
+          "data",
+          "expert_bank",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "engram",
+        "staged_steps": 0,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "engram_work",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "sd_stage",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "head",
+        "staged_steps": 0,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "head_stream",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "commit",
+        "staged_steps": 0,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "heap",
+          "journal_metadata",
+          "journal_stage",
+          "journal_undo",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "abort",
+        "staged_steps": 0,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "heap",
+          "journal_metadata",
+          "journal_stage",
+          "journal_undo",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      }
+    ],
+    "8": [
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "fetch",
+        "staged_steps": 8,
+        "used": [
+          "bss",
+          "code",
+          "core_stream",
+          "data",
+          "expert_bank",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "pi_input",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "compute",
+        "staged_steps": 8,
+        "used": [
+          "activations",
+          "bss",
+          "code",
+          "core_stream",
+          "data",
+          "expert_bank",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "engram",
+        "staged_steps": 8,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "engram_work",
+          "framebuffer",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "sd_stage",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "head",
+        "staged_steps": 8,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "head_stream",
+          "heap",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "commit",
+        "staged_steps": 8,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "heap",
+          "journal_metadata",
+          "journal_stage",
+          "journal_undo",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      },
+      {
+        "live": [
+          "code",
+          "data",
+          "bss",
+          "stack",
+          "heap",
+          "framebuffer",
+          "tokenizer",
+          "activations",
+          "core_stream",
+          "expert_bank",
+          "kv_committed",
+          "engram_work",
+          "pi_input",
+          "head_stream",
+          "sd_stage",
+          "journal_stage",
+          "journal_undo",
+          "journal_metadata",
+          "other_state"
+        ],
+        "phase": "abort",
+        "staged_steps": 8,
+        "used": [
+          "bss",
+          "code",
+          "data",
+          "framebuffer",
+          "heap",
+          "journal_metadata",
+          "journal_stage",
+          "journal_undo",
+          "kv_committed",
+          "other_state",
+          "stack",
+          "tokenizer"
+        ]
+      }
+    ]
+  },
+  "journal_reference": {
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/state_journal/coordinator.py": "d4b0d512cbdb105fbb65f4ff6a770379a18cad09212226431bb6e6237ca4590a",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/sco292_integration/state_journal/ring.py": "98516102d8df52a8de3aa33d7b9876bba7d8a7954a844bcc965407aa1b177eab"
+  },
+  "kind": "HOST synthetic MIPS linker sections; NOLOAD, not ROM image or runtime high-water",
+  "rings": [
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 0,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 0,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 1,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 1,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 2,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 2,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 3,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 3,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 4,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 4,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 5,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 5,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 6,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 6,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 7,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 7,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 8,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 8,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "K",
+      "layer": 9,
+      "max_staged": 8
+    },
+    {
+      "bytes_per_row": 136,
+      "capacity": 128,
+      "kind": "V",
+      "layer": 9,
+      "max_staged": 8
+    }
+  ],
+  "rom": {
+    "base": 268435456,
+    "image_save_cap": 66977792,
+    "save_reserved_bytes": 131072,
+    "usb_end": 328204288,
+    "usb_start": 327155712
+  },
+  "sd": {
+    "cap_bytes": 536870912,
+    "modeled_image_with_prefix_bytes": 433698816,
+    "packing": "packed15 ANALYTIC placeholder, not built"
+  },
+  "sections": {
+    ".boot": {
+      "address": 2147483648,
+      "elf_file_offset": 4096,
+      "size": 4
+    },
+    ".cart_embedding": {
+      "address": 268435456,
+      "elf_file_offset": 4096,
+      "size": 4456448
+    },
+    ".cart_head": {
+      "address": 272891904,
+      "elf_file_offset": 4096,
+      "size": 1089792
+    },
+    ".cart_weights_post_usb": {
+      "address": 328204288,
+      "elf_file_offset": 4096,
+      "size": 5526016
+    },
+    ".cart_weights_pre_usb": {
+      "address": 273981696,
+      "elf_file_offset": 4096,
+      "size": 53174016
+    },
+    ".mem_activations": {
+      "address": 2148352016,
+      "elf_file_offset": 4100,
+      "size": 125952
+    },
+    ".mem_bss": {
+      "address": 2147854352,
+      "elf_file_offset": 4100,
+      "size": 65536
+    },
+    ".mem_code": {
+      "address": 2147483664,
+      "elf_file_offset": 4100,
+      "size": 206848
+    },
+    ".mem_core_stream": {
+      "address": 2148477968,
+      "elf_file_offset": 4100,
+      "size": 2625408
+    },
+    ".mem_data": {
+      "address": 2147690512,
+      "elf_file_offset": 4100,
+      "size": 163840
+    },
+    ".mem_engram_work": {
+      "address": 2151946896,
+      "elf_file_offset": 4100,
+      "size": 189440
+    },
+    ".mem_expert_bank": {
+      "address": 2151103376,
+      "elf_file_offset": 4100,
+      "size": 495360
+    },
+    ".mem_framebuffer": {
+      "address": 2148182032,
+      "elf_file_offset": 4100,
+      "size": 153600
+    },
+    ".mem_head_stream": {
+      "address": 2152136848,
+      "elf_file_offset": 4100,
+      "size": 65536
+    },
+    ".mem_heap": {
+      "address": 2148050960,
+      "elf_file_offset": 4100,
+      "size": 131072
+    },
+    ".mem_journal_metadata": {
+      "address": 2152311440,
+      "elf_file_offset": 4100,
+      "size": 8192
+    },
+    ".mem_journal_stage": {
+      "address": 2152267920,
+      "elf_file_offset": 4100,
+      "size": 21760
+    },
+    ".mem_journal_undo": {
+      "address": 2152289680,
+      "elf_file_offset": 4100,
+      "size": 21760
+    },
+    ".mem_kv_committed": {
+      "address": 2151598736,
+      "elf_file_offset": 4100,
+      "size": 348160
+    },
+    ".mem_other_state": {
+      "address": 2152319632,
+      "elf_file_offset": 4100,
+      "size": 65536
+    },
+    ".mem_pi_input": {
+      "address": 2152136336,
+      "elf_file_offset": 4100,
+      "size": 512
+    },
+    ".mem_sd_stage": {
+      "address": 2152202384,
+      "elf_file_offset": 4100,
+      "size": 65536
+    },
+    ".mem_stack": {
+      "address": 2147919888,
+      "elf_file_offset": 4100,
+      "size": 131072
+    },
+    ".mem_tokenizer": {
+      "address": 2148335632,
+      "elf_file_offset": 4100,
+      "size": 16384
+    }
+  },
+  "source_hashes": {
+    "build.py": "e4561ed6a53a42c6195737f513a2f2109452abcb7c49e78b2479a3904c6b9006",
+    "layout.S": "c60e81c277974e0f710d60865dc0725345988a878b9262017f5cc8ea1d74665d",
+    "layout.elf": "c9e05ffdcc89013bd60a21990f05e1544053dd642aba650a5f8b625351554853",
+    "layout.ld": "4e44c63e7d4267147f635e086fbfa285a748289a51b1b46871bef020fcbf524a",
+    "layout.map": "42fb4a97c25db6b68e5be1babec97e61a2269673828394d9c76f26c18afef42d"
+  },
+  "tools": {
+    "mips64-elf-gcc": {
+      "path": "/Users/tech/.local/share/n64-toolchain/bin/mips64-elf-gcc",
+      "sha256": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c"
+    },
+    "mips64-elf-ld": {
+      "path": "/Users/tech/.local/share/n64-toolchain/bin/mips64-elf-ld",
+      "sha256": "a2362c75e273888509ac625b849065753feee59a38ec1a3c47a618dfa418f69b"
+    },
+    "mips64-elf-readelf": {
+      "path": "/Users/tech/.local/share/n64-toolchain/bin/mips64-elf-readelf",
+      "sha256": "9b35703bd79157d8bded637106e30ca9dc21191648e8cf622e2a5aac3a58a251"
+    }
+  },
+  "unclean_residuals": "178 train/4 validation legacy locked-evaluation hits unresolved; 297 train/2 selection lexical candidates excluded without independent disposition; semantic/near-duplicate/source-family and SFT all-turn scans incomplete; never train on or score lockbox"
+}

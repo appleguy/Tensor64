@@ -1,0 +1,23 @@
+[
+  {
+    "id": "91e0421a-3733-4e8e-af0c-79c564751c4f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "6935c0e7-975a-4fbc-8d31-820281a07a11",
+    "key": "plan",
+    "title": "Plan",
+    "format": "markdown",
+    "body": "# Reopen cloud training only on changed access\nProject: Tensor64\nMission: Advance authorized Lightning teacher and student adaptation evidence\n\n## Outcome\nAny future experiment has usable authentication, all-in cost proof within existing explicit $30 authority, and no conflicting local lease.\n\n## Next action\nRetain the completed experiment packet. Recheck the provider only after explicit owner reconsideration of the unavailable connection route.\n\n## Boundaries\nUse existing source work and permissions; preserve current sessions and resource ownership.\n\n## Waiting condition\nCurrent Runpod connection search says unavailable and not to reconnect or ask again. Wait for explicit owner reconsideration or a verified available route; no cloud job, upload or spend.\n\n## Provenance\nReplaces [SCO-163](/SCO/issues/SCO-163). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.\n\n## Current source checkpoints\n### SCO-163\nSnapshot SHA-256: 03412ca7d74fb028d456bccad122e150dccceb4ad3f2f870c044bdee795b8d34\nOriginal state: blocked; original owner: 4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc.\nDocuments: [SCO-163 RunPod experiment packet — refined design only (UNCLEAN)](/SCO/issues/SCO-163#document-experiment_packet); [Plan](/SCO/issues/SCO-163#document-plan); [Tensor64 training and data-integrity report (UNCLEAN)](/SCO/issues/SCO-163#document-report); [RunPod continuity](/SCO/issues/SCO-163#document-runpod-continuity).\nEvidence at 2026-10-30T06:31:44.071Z:\nVerified the active [plan](/SCO/issues/SCO-163#document-plan) is revision 2 and now explicitly supersedes the October 29 global Codex cutoff. It preserves the RunPod route, $30 all-in cap, fresh WRX admission/lease requirements, and adds no job-start or spend authority.\n\nAt 06:30Z, Training’s read-only connection search returned no RunPod route and instructed not to connect or ask again. I made no RunPod API call, upload, pod, spend, or WRX change. The October 29 RunPod start window remains expired; a later start would need a permitted window plus fresh account/resource and WRX admission. The existing [experiment packet](/SCO/issues/SCO-163#document-experiment_packet) remains design-only, and the [training/data-integrity report](/SCO/issues/SCO-163#document-report) retains the plain-language Wiki summary, UNCLEAN residuals, and lockbox boundary.\n\nEvidence at 2026-10-30T06:34:19.545Z:\nCause: RunPod route is unavailable; the current connection search says not to reconnect or ask again.\nAction: Recorded a self-owned blocked disposition; no provider, spend, upload, pod, or GPU action occurred.\nHand-back: Tensor64 Training resumes on explicit owner reconsideration, then rechecks account admission and any required WRX snapshot/lease.\n\n\n## Continuation contract\nRead newer source comments or results posted while the predecessor run drains. Resume from actual artifacts, not from an obsolete static cursor. Do not retry deterministic failures unchanged. Preserve SC64 mutual exclusion, WRX GPU leases, one heavy model per host, locked evaluation data, credential boundaries and the no-new-paid-inference rule.",
+    "latestRevisionId": "b95dc7e7-4ec8-4583-9030-c3c9247458dc",
+    "latestRevisionNumber": 1,
+    "createdByAgentId": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "updatedByAgentId": null,
+    "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "lockedAt": null,
+    "lockedByAgentId": null,
+    "lockedByUserId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:21:04.755Z",
+    "updatedAt": "2026-10-30T07:21:04.755Z"
+  }
+]

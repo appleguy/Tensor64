@@ -1,0 +1,166 @@
+{
+  "id": "33b334a4-abfb-498e-ab96-90ce1c99b8fc",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "conversationAgentId": null,
+  "conversationUserId": null,
+  "conversationState": null,
+  "conversationSessionGeneration": 0,
+  "conversationBoundaryCommentId": null,
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "projectWorkspaceId": "3267425b-ce5c-46b4-a8ec-6c07fbda36c9",
+  "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+  "parentId": null,
+  "visibility": "private",
+  "privacyRootIssueId": "33b334a4-abfb-498e-ab96-90ce1c99b8fc",
+  "privacyParentIssueId": null,
+  "title": "Evaluate the finished 16K CE and KD students and publish their first text",
+  "titleNeedsGeneration": false,
+  "description": "## Outcome\nDecision-grade quality numbers and first visible text for the two existing 16K champion students, so the program knows its quality floor before spending more on teacher work.\n\n## Evidence\nSCO-165 trained both arms to step 1526 (200,015,872 positions, seed 1996) on 2026-10-29. CE: `E:\\Tensor64\\runs\\lightning16k_ce_control_seed1996_20261029\\final.pt`, SHA-256 `0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983`. KD (teacher targets for about the first 382 updates only): `E:\\Tensor64\\runs\\lfm8b_lightning16k_kd_seed1996_20261029_v1\\final.pt`, SHA-256 `260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89`. Logged NLL 3.9346 / 3.9248 came from byte-identical validation arrays, so it is not a quality result. SCO-228 prepared the paired evaluation; it never ran.\n\n## Next action\nTake fresh admission for one RTX 4090 (GPU0 or GPU1; never GPU2) and run the SCO-228 evaluation. Student evaluation is not a heavyweight-model launch: it can run while a WRX Lead model holds GPU2, under the lease and the 20 GiB E: floor.\n\n## Measurable acceptance\n1. Bits per byte for CE, KD and the best 8K checkpoint (CDB3-MoE-3B, ledger L393) on identical Stage A selection bytes (499 docs, 2,588,362 B), with per-document bootstrap 95% intervals.\n2. 20 public-safe convention prompts x 128 tokens, greedy and T=0.7, from CE and KD. Store all privately; publish the public-safe ones. Score coherent / on-topic / factual / persona-safe with a fixed rubric.\n3. Deployed INT4/Q0.15 packed CPU path versus float on 20 x 64 tokens: route-flip rate and greedy-token agreement (input to the ABI v2 slice).\n\n## Decision gates\n- KD - CE <= -0.005 bits/byte: KD helps, so resume SCO-301/309. Otherwise deprioritize teacher work.\n- 16K best within +2% bits/byte of 8K best at a stated position budget: 16K stays. More than 5% worse: reopen the tokenizer decision.\n- Coherent on fewer than 10 of 20 prompts: spend the next GPU time extending the better arm to 3B positions before any teacher run.\n\n## Boundaries\nUNCLEAN labels; no Stage B or lockbox; one 4090 for at most 4 hours; no paid inference. Owner: Tensor64 Training. Source: SCO-335 restack.",
+  "status": "todo",
+  "statusVersion": 0,
+  "lastStatusDecisionId": null,
+  "workMode": "standard",
+  "harnessKind": null,
+  "priority": "high",
+  "reviewPolicy": null,
+  "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+  "assigneeUserId": null,
+  "checkoutRunId": null,
+  "executionRunId": null,
+  "executionAgentNameKey": null,
+  "executionLockedAt": null,
+  "createdByAgentId": null,
+  "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "responsibleUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+  "issueNumber": 339,
+  "identifier": "SCO-339",
+  "originKind": "manual",
+  "originId": null,
+  "originRunId": null,
+  "originIdentityContextId": null,
+  "continuationIdentityContextId": null,
+  "originFingerprint": "default",
+  "requestDepth": 0,
+  "billingCode": null,
+  "assigneeAdapterOverrides": null,
+  "executionPolicy": null,
+  "executionState": null,
+  "monitorNextCheckAt": null,
+  "monitorWakeRequestedAt": null,
+  "monitorLastTriggeredAt": null,
+  "monitorAttemptCount": 0,
+  "monitorNotes": null,
+  "monitorScheduledBy": null,
+  "executionWorkspaceId": null,
+  "workspaceBindingRevision": 0,
+  "workspaceSelection": null,
+  "workspacePendingSelection": null,
+  "executionWorkspacePreference": null,
+  "executionWorkspaceSettings": null,
+  "sourceTrust": null,
+  "unblockDescriptor": null,
+  "blockedTransitionAt": null,
+  "blockedOwnerNotifiedAt": null,
+  "startedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "hiddenAt": null,
+  "createdAt": "2026-11-01T02:57:54.400Z",
+  "updatedAt": "2026-11-01T02:57:54.400Z",
+  "labels": [],
+  "labelIds": [],
+  "watchdog": null,
+  "blockedBy": [],
+  "blocks": [],
+  "relatedWork": {
+    "outbound": [
+      {
+        "issue": {
+          "id": "7ee63242-502c-4e0f-a355-95f2412fd581",
+          "identifier": "SCO-165",
+          "title": "Launch pinned KD student from first qualified partial targets; capture runtime/checkpoint evidence",
+          "status": "done",
+          "priority": "critical",
+          "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-165"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "99dd5561-d16c-43dd-a558-d1e0db145c12",
+          "identifier": "SCO-228",
+          "title": "Prepare the GPU1 evaluation job for the finished distillation and control checkpoints (host-only: evaluator choice, commands, CPU smoke test, pinned spec)",
+          "status": "done",
+          "priority": "critical",
+          "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-228"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "b9445b6d-4688-4ca3-8470-8722286c3144",
+          "identifier": "SCO-301",
+          "title": "Qualify the 16K teacher adaptation",
+          "status": "blocked",
+          "priority": "high",
+          "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-301"
+          }
+        ]
+      },
+      {
+        "issue": {
+          "id": "5dc86318-f44d-405d-b95a-24dc769f9b7d",
+          "identifier": "SCO-335",
+          "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+          "status": "in_review",
+          "priority": "high",
+          "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+          "assigneeUserId": null
+        },
+        "mentionCount": 1,
+        "sources": [
+          {
+            "kind": "description",
+            "sourceRecordId": null,
+            "label": "description",
+            "matchedText": "SCO-335"
+          }
+        ]
+      }
+    ],
+    "inbound": []
+  },
+  "referencedIssueIdentifiers": [
+    "SCO-165",
+    "SCO-228",
+    "SCO-301",
+    "SCO-335"
+  ]
+}

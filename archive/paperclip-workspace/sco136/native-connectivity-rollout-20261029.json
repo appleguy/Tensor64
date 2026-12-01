@@ -1,0 +1,127 @@
+{
+  "ownerComment": "0834fc2f-2f94-430c-b41d-e8a6963c0b85",
+  "agents": [
+    {
+      "atUtc": "2026-10-29T09:01:10.280680+00:00",
+      "name": "zvoice Lead",
+      "id": "3b75115d-6685-4742-ae9d-5377052cc1fe",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.368429+00:00",
+      "name": "Evidence Reviewer",
+      "id": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.439052+00:00",
+      "name": "Systems Director",
+      "id": "95ab204c-4623-471a-b149-462eb6285531",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "running",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.493614+00:00",
+      "name": "Mac Inference Lead",
+      "id": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.549717+00:00",
+      "name": "zarchive Lead",
+      "id": "d9176c23-4484-4858-872b-dae158efc45b",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "running",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.647223+00:00",
+      "name": "Delivery Director",
+      "id": "c9d553f6-6452-42e0-8d6f-b7e8f541d77e",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "running",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:10.697339+00:00",
+      "name": "WRX Overclock (Paperclip)",
+      "id": "0ad5d16e-eb4f-4cc6-b9ff-ccab046f6059",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:20.107231+00:00",
+      "name": "Director",
+      "id": "d015e7d0-d277-454e-b0c7-df78d216e692",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6.1-sol",
+      "skillCount": 0,
+      "status": "paused",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:20.226762+00:00",
+      "name": "Tensor64 Runtime",
+      "id": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 12,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:20.297014+00:00",
+      "name": "GLM Tuning (Paperclip)",
+      "id": "1df86a0b-cfd3-43d8-83dd-7b3439459cae",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "idle",
+      "instructionsPreserved": true
+    },
+    {
+      "atUtc": "2026-10-29T09:01:20.358249+00:00",
+      "name": "Model Research",
+      "id": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "beforeType": "paperclip_runner",
+      "afterType": "codex_local",
+      "model": "gpt-6-luna",
+      "skillCount": 0,
+      "status": "running",
+      "instructionsPreserved": true
+    }
+  ],
+  "ownPrincipalChanged": false
+}

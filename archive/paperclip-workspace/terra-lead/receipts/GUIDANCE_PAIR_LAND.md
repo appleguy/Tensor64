@@ -1,0 +1,5 @@
+**The staged pair passed the content review.** The Guidance candidate matches the current generated prompt byte for byte; the AGENTS candidate preserves the live Lead text and includes the current generated policy, including `local-benchmarking` and build ID `e1dcdc8`. The SHA prefixes were checked against Guidance’s prior receipts, rather than recomputed.
+
+I sent Guidance the requested instruction to land **both exact candidates together with rollback copies** and asked for an installation receipt. The message is queued; no reply or installed pair was observed during this bounded check, so the landing and its atomicity remain unverified.
+
+The verdict is recorded in [CURSOR.md](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/CURSOR.md) and the [review receipt](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/GUIDANCE-PAIR-REVIEW-2026-11-21.md). Remote Control server connectivity was reported; mobile pairing to this exact thread remains unverified.

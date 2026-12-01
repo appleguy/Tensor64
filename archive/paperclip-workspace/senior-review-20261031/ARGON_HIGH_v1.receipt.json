@@ -1,0 +1,14 @@
+{
+  "createdUtc": "2026-10-31T18:17:25.947468+00:00",
+  "finishUtc": "2026-10-31T18:17:26.336243+00:00",
+  "model": "gemini-4-argon-high",
+  "effort": "high",
+  "execution": "agy plan sandbox print",
+  "packetSha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "exitCode": 2,
+  "timedOut": false,
+  "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "rawBytes": 0,
+  "stderrBytes": 3130,
+  "providerSendUncertain": true
+}

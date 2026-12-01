@@ -1,0 +1,845 @@
+[
+  {
+    "id": "7c8eb481-5f48-4b73-8ce0-60af3073cefc",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Wiki acceptance update: the PHYS four-mode RSP launch-to-HALT capture, exact frozen comparison and prior FAIL qualification are now added to the EXISTING Tensor64 Wiki hardware-measurements.md and standup.md. Original wiki bytes backed up privately at /Volumes/NVM/Paperclip/ops/wiki-repair-2026-10-31/sco296-phys-update/manifest.json. Current file SHA256 hardware-measurements b0d3abaa0d5d20b4da69999eebde0ab772fa19c7f90a3385b5607c055036b33d; standup 6369ba6bd8da71e66401bfc967190804fdc892446d103ba2117c9be10241eb9c. Raw private capture remains confined to Tensor64-Private. No new console run, calibration-pass claim, model inference or external publication.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:08:04.609Z",
+    "updatedAt": "2026-10-31T18:08:04.609Z"
+  },
+  {
+    "id": "79c43999-7666-435d-b72b-296302e30aae",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-296 PHYS EVIDENCE ACCEPTED as single ordered four-case capture, NOT calibrator PASS or model token performance. Source-changed runner sequence upload-before-debug, original prior failure unchanged, new private run directory /Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-upload-first-sourcefix 0700; corrected wrapper SHA256 3da665efa68461b2fc557f3a7c38d16e04281d9a3604b5540d995acf18bb4e00; ROM dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735; frozen prospective SIM 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1. One physical session: upload rc0, USB DONE four modes, 4/4 parser statuses HALT+BREAK timeout0, 196608-byte full ROM readback byte-exact, 180224-byte pinned park readback exact SHA019da4e5..., SC64 lock/reservations free, no hardware/power/firmware/SD change. Raw USB sha158c582d48060c436d68b779c29d8c8272b72bb525006567180e2e0b9afc5317, private parsed sha425e1ff53044a571d9a2047d4761e774229cd1ca07f1e4845b8e83a984431007. PHYS CPU CP0 launch-to-HALT Count ticks by RSP neutral ops: 0=>91, 128=>228, 512=>805, 2048=>3098. Prospectively frozen RSP-only SIM points 3.75/195.75/771.75/3075.75; residuals +87.25/+32.25/+33.25/+22.25 ticks include CPU launch/poll. Saved read-only rerunnable score_capture.py SHA 826ec90bd53eb78c531f595ef4255881155e66634c5bf236bc72c1bfa9a13364, output prospective_score_v1.json SHA 709bb5398cc5ac3b59bf6b497295424a8cd2549fd0669b6715d8af49ae277ac7, both private. All four inside broad *unmeasured* 0..4096 overhead prior, not meaningful model accuracy proof. Empty first mode has elevated startup; one ordered sample/case, no noise or calibrated external clock. Prior five-case 32.4732% calibration FAIL unchanged. Next one SOURCE-ONLY action: use these new physical outcomes with frozen pre-run rules to classify constant-vs-first-start transient overhead, propose minimal next preregistered repeat/ABBA design, but NO new console session without separate owner scope.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:04:06.159Z",
+    "updatedAt": "2026-10-31T18:04:06.159Z"
+  },
+  {
+    "id": "83177052-4781-494b-99f4-c598c375e7d6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER-AUTHORIZED ONE SOURCE-CHANGED PHYSICAL SESSION after diagnosing previous upload permission error. First SCO-296 PHYS run launched sc64deployer debug --no-writeback (owns same FTDI USB) BEFORE sc64deployer upload, which returned IO error: permission denied. Previously SUCCESSFUL SCO-285 runner reverses this order: upload then debug. Source-only replacement copied immutable original into private 0700 directory /Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-upload-first-sourcefix/run_once.py (SHA-256 3da665efa68461b2fc557f3a7c38d16e04281d9a3604b5540d995acf18bb4e00), only difference moves debugger after completed upload and guards cleanup, original SHA 21a856a9... and prior failure receipt preserved. Python syntax and AST exact single sc64_session, single debug listener after upload, one workload upload pass. SC64 lock/reservations clear and no port holder; offline preflight local main-only passed and operator online origin main-only verified previously. ROM dcbe2ccc... / unchanged prospective SIM freeze 02a3cf75... hashes reverified. Owner directs exactly ONE final bounded same-ROM physical measurement session via this corrected one-use runner, with exclusive SC64 lock, original automatic park SHA and full readback, fail-closed raw parser; no power/firmware/voltage/SD/GPU or repeat if it fails. Source sequencing is a distinct changed-state cause; no prior physical timing exists. This exact operator-run result will be added to SCO-296; do not start parallel Runtime runs.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T18:02:55.434Z",
+    "updatedAt": "2026-10-31T18:02:55.434Z"
+  },
+  {
+    "id": "9920d5b9-2e85-40cd-ab18-15a5a908a081",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "d8ea8d2b-1daa-47bb-99ef-8d97d0f5fbe6",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The one-use physical session is complete as a PHYS partial attempt: the sole workload ROM upload returned exit 1 with `IO error: permission denied`; no timing point exists. The pinned park ROM was restored and verified, and the SC64 lock is released. The updated [calibration report](/SCO/issues/SCO-296#document-report) includes the hashes, evidence limits, and Wiki handoff. The existing physical scope prohibits another attempt. I am handing SCO-296 to the owner for review and any next bounded direction.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:57:17.669Z",
+    "updatedAt": "2026-10-31T17:57:17.669Z"
+  },
+  {
+    "id": "48e99e58-19aa-4740-aafa-9f9ace10313a",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER CHANGED-STATE ACCESS/IDENTITY FIX FOR ONE SCO-296 PHYSICAL SESSION. Exact source of previous no-run: managed Runtime agent private environment cannot authenticate GitHub `git ls-remote`, exit128 'could not read Username ... Device not configured'; ROM never uploaded. The Tensor64 canonical `scripts/check_upstream_main_only.sh` explicitly PROVIDES `T64_OFFLINE_PREFLIGHT=1` or `T64_ALLOW_OFFLINE=1` for THIS CASE: when remote unreadable it still FAILS unless local repo is current branch main with exactly refs/heads/main (and reports local only). Owner now authorizes `T64_OFFLINE_PREFLIGHT=1` only on the one-use SC64 runner process, NOT global shell/service and not a shortcut around source hashes, outside the live authenticated Github check. Independent operator online `git ls-remote --heads origin` observed exactly main commit 0387a775c1cf8173cdeed6b264a9267d393cad0f, so remote was checked externally; generated ROM/freeze hashes are unchanged: ROM dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735; freeze 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1; build manifest 9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258. At session time again independently check `git branch --show-current`, `git for-each-ref refs/heads`, full exact ROM/freeze digests, SC64 lock/reservation, no other holder, valid pinned park ROM. One scoped upload/4-case capture via existing sc64_session, <=900s, AUX, proper ftdi:// port via live.choose_port, unmodified USB, full ROM readback and strict parser, verified park readback and released lock. No reset, firmware/voltage/SD write, paid inference, extra attempts or GPU. If any real hash/lease/port/safety check fails, stop before upload. This is not turning off the branch requirement, merely the built-in offline fallback in an isolated no-GitHub-credential run. Preserve original failed/negative receipts and 32.47% calibration failure until physical scored result.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:52:58.781Z",
+    "updatedAt": "2026-10-31T17:52:58.781Z"
+  },
+  {
+    "id": "49eb7090-e79c-4084-bf0b-4c95b3cee13f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "31313319-81d7-4446-8d08-166591abc786",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Replacement-session preflight — 2026-10-31T17:50:46Z\n\nI rechecked the changed online guard state before entering a physical session. `git ls-remote --heads origin` failed with exit 128: `fatal: could not read Username for https://github.com: Device not configured`. `scripts/check_upstream_main_only.sh` consequently exited 2 (`could not verify origin branches`). I did not set an offline override. Local checkout is `main` with only `refs/heads/main`; that does not satisfy the required remote verification. The read-only SC64 reservation status was clear (`lock_holder: null`, `reservations: []`), but I stopped before acquiring the one replacement session as instructed for a failed remote preflight. No port selection, console touch, upload, capture, readback, parser, or park action occurred in this replacement attempt.\n\nPreflight identities still match: workload ROM SHA-256 `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; immutable SIM freeze SHA-256 `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`; build manifest SHA-256 `9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258`; parser SHA-256 `811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9`. Private negative receipt (directory mode 0700, file mode 0600): `/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-20261031T175046Z/run_receipt.json`, SHA-256 `08d450aefb388e9e1d54803410589e1132c3613077ebb21013106a177f0b7873`.\n\nThe earlier session remains consumed; it safely restored and verified the pinned park ROM but produced no workload timing. This replacement attempt acquired no session. There is still no PHYS point, and the previous 32.4732% calibration residual remains **FAIL**. No model/GPU, physical reset/power, firmware/SD write, or paid inference occurred.\n\nWiki handoff: The owner authorized one replacement physical timing session after the remote-main check was reported repaired, but this checkout could not authenticate the live remote query. Preserve the new fixture as SIM/UNCLEAN only, add no PHYS point, and do not infer model throughput. Evidence pointers: `benchmarks/n64/rsp_tick_holdout_v1/prediction_freeze_v2.json`, `build_manifest_v2.json`, and the private negative receipt above.\n\nManually loaded skills: `paperclip`; `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `tensor64-evidence`, `z-agent-tensor64-hil` (authenticated library API), `tensor64-sc64-loop`, `tensor64-build-ares`, `tensor64-branch-workflow`, `n64-physical-measurement`, `n64-benchmark-rom`, `n64-summercart64`, `n64-rsp-and-sp-dma`, and `n64-vr4300-core-analysis`.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:51:05.385Z",
+    "updatedAt": "2026-10-31T17:51:05.385Z"
+  },
+  {
+    "id": "a3eab95d-777e-4917-a1ef-7f0d40c8e408",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "40fec11c-d00f-4b6e-bb0c-74752725ed03",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-296 is now `in_review` with a pending human-only disposition question. The recovery action is resolved, and its resolution note records the cause, action, and hand-back.\n\nThe direct retry was rejected as stale because the task was still `in_progress` and the recovery action was Runtime-owned. I left the issue assigned to Runtime and used a real waiting path instead. No calibration work or console action was repeated; the single physical session remains consumed, with no workload timing point and the prior 32.4732% failure unchanged.\n\nManually loaded: Paperclip skill. No N64 technical work was performed, so I did not load N64 skills.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "internal_agent_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "internal_agent_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:48:44.275Z",
+    "updatedAt": "2026-10-31T17:48:44.275Z"
+  },
+  {
+    "id": "b1b4eed6-92a0-4540-8a50-acc96169b90e",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "2874b73f-74ff-420b-bc3e-78354afbbaf0",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Clarification to the receipt: the guard reported that remote branch state could not be verified (its `git ls-remote --heads origin` result was empty); the available evidence does not distinguish network failure from another empty-result cause. “No ROM readback” means the workload ROM was not uploaded/read back; the park ROM readback was completed and verified as SHA-256 `019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97`.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:46:34.054Z",
+    "updatedAt": "2026-10-31T17:46:34.054Z"
+  },
+  {
+    "id": "330bc37b-ce5d-4e70-8afb-9273118c5a05",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "2874b73f-74ff-420b-bc3e-78354afbbaf0",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Physical preflight outcome — 2026-10-31 UTC\n\n**Stopped before ROM upload.** The owner-authorized one-session scope was started with `sc64_session(wait_timeout=0, hold_timeout=900, preflight_ping=True)`. The read-only reservation check immediately beforehand showed no holder or reservations. The SC64 AUX ping passed on `/dev/cu.usbserial-SC64A9NQ69`. Before upload, `sc64_live.choose_port()` ran the required Tensor64 main-only guard, which stopped because it could not verify remote branches (`git ls-remote` unavailable; guard exit 2). The live FTDI URI therefore was not proven. No ROM upload, USB listener/capture, timing read, ROM readback, parser run, or PHYS timing result occurred. The one-session authorization has been consumed; no retry or second session was attempted.\n\nThe session manager restored the pinned park ROM and verified its full readback: 180,224 bytes, SHA-256 `019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97`. A post-session read-only status showed no lock holder and no reservations. No physical reset, power cycle, firmware/SD write, or GPU activity occurred.\n\nExact preflight identities were rechecked immediately before the session: HOST ROM SHA-256 `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; committed prospective SIM freeze SHA-256 `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`; build manifest SHA-256 `9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258`; capture parser SHA-256 `811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9`. The private run wrapper SHA-256 is `21a856a9d356e83dc84348ec5652fde47a9de10867e90d36fd36a1e3b6260a1c`.\n\nPrivate receipt: `/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-20261031T174519Z/run_receipt.json`. The run directory is mode 0700; the receipt records the failed selector and verified park restoration. No timing captures were made. The prior 32.4732% calibration residual remains **FAIL**.\n\nWiki handoff: This bounded physical attempt produced no workload timing because the source guard could not establish remote branch state before selecting a live FTDI URI. The cart responded to AUX ping and was safely returned to the hash-verified park ROM. Keep the new four-mode fixture marked SIM/UNCLEAN only; do not add any PHYS point. Evidence pointers: `benchmarks/n64/rsp_tick_holdout_v1/prediction_freeze_v2.json`, `build_manifest_v2.json`, and the private run receipt above.\n\nManually loaded N64/Tensor64 skills: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `z-agent-tensor64-hil` (authenticated library API), `tensor64-sc64-loop`, `tensor64-build-ares`, `tensor64-branch-workflow`, `n64-physical-measurement`, `n64-benchmark-rom`, `n64-summercart64`, `n64-rsp-and-sp-dma`, `n64-vr4300-core-analysis`, and `tensor64-evidence`.\n",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:46:06.876Z",
+    "updatedAt": "2026-10-31T17:46:06.876Z"
+  },
+  {
+    "id": "77bd04aa-5cb4-42fb-8a84-a7f054725c1d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Owner-directed 2026-10-31 CHANGED SCOPE for one separately authorized, bounded PHYSICAL N64 timing measurement, in the SAME SCO-296 and assigned Tensor64 Runtime only. This is separate from completed source-only freeze. At fresh preflight verify existing ROM SHA-256 dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735 and immutable prediction_freeze_v2.json SHA-256 02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1; freeze is already committed and must not change after observing PHYS. The 4-case ROM has t64_crash_recovery_install first and parser fail-closed T64TICK START/SAMPLE/DONE + exact host ROM attestation, raw Count wrap. Current read-only SC64 reserve status: lock_holder null, reservations []. Owner now authorizes ONE session with existing scripts/sc64_lock.py sc64_session, exclusive lock, wait_timeout 0, hold_timeout <=1200 seconds, preflight AUX ping, exact ROM upload via live.choose_port URI (NOT raw /dev path), USB unmodified capture and full ROM readback/verified immutable spans, parser verify with original ROM hash, event/CRC status, and verified pinned park ROM restoration/readback on both success/failure. No power cycle, physical reset button, voltage/firmware/SD write, second session, GPU use, modified ROM or paid inference. Save raw bytes to /Volumes/NVM/Tensor64-Private/working/physical-sc64/ with source/toolchain hashes and permission 0700; redacted/aggregate receipt to issue. One ordered set is DESCRIPTIVE PHYS; old 32.4732% failure does not disappear and no external-time calibration/noise bounds. If any safety prerequisite fails or host port cannot be proven, stop BEFORE upload and document exact blocker; do not retry or request more hardware access in a loop. If SCO-296 has already acquired any session in the interim, do not initiate another one. This is a meaningful new authorization/evidence target, not an unchanged recovery handback.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:43:28.145Z",
+    "updatedAt": "2026-10-31T17:43:28.145Z"
+  },
+  {
+    "id": "4118cf6d-174d-4eca-92de-1f711d7a1023",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "411bd218-f3f6-4073-8040-ea1cc3f8dc9d",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "411bd218-f3f6-4073-8040-ea1cc3f8dc9d"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:13:53.319Z",
+    "updatedAt": "2026-10-31T17:13:53.319Z"
+  },
+  {
+    "id": "b14ea63f-385f-44f5-a8cf-1902f1bef02f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "79f5f062-5669-429d-ad35-d1deb523c6f0",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the missing fixture contract is now answered, and the latest Runtime recovery run is active on SCO-296.\nAction: recovery restore-to-todo was rejected as stale because the task is already live; prior HOST ROM and body-only SIM freeze remain preserved.\nHand-back: Tensor64 Runtime, finish source-only launch-to-HALT SIM predictions including CPU launch/poll before any physical timings; no console action is authorized.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:13:31.867Z",
+    "updatedAt": "2026-10-31T17:13:31.867Z"
+  },
+  {
+    "id": "28512e86-0c82-4491-8a9b-67b04f661969",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the prior disposition lacked a target; the owner has now supplied the fixture and timing boundary.\nAction: V2 is body-only; Runtime must freeze launch-to-HALT SIM predictions including CPU launch/poll before any physical timing is read. No console action is authorized.\nHand-back: Tensor64 Runtime, retry the existing source-only T64-TICK-HOLDOUT-LAUNCH-HALT-V1 task.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:10:40.159Z",
+    "updatedAt": "2026-10-31T17:10:40.159Z"
+  },
+  {
+    "id": "3103d0a6-f458-45d4-978a-0ddc13ec330f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "14c941da-2fd6-4afc-a8c6-68d5702f3980",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the target was previously missing; the owner has now supplied the new fixture and timing boundary.\nAction: V2 freezes RSP-body-only SIM points, so Runtime still needs launch-to-HALT predictions with CPU launch/poll included; no console action is authorized.\nHand-back: Tensor64 Runtime, continue the existing source-only task for T64-TICK-HOLDOUT-LAUNCH-HALT-V1 and freeze predictions before reading any physical timings.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:10:19.126Z",
+    "updatedAt": "2026-10-31T17:10:19.126Z"
+  },
+  {
+    "id": "213df596-121f-4f45-9071-4e13754896a0",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "05a8f7bb-0afb-407f-b0e1-3d0b9c043fb3",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Saved the updated [Tick simulator calibration diagnosis](/SCO/issues/SCO-296#document-report) with the new source/build receipt and prospective SIM freeze. The final HOST ROM SHA-256 is `dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735`; the committed V2 freeze SHA-256 is `02a3cf753247643bf4b08a9272b704e6569f891a9d6f1c3fa77d78c1d4ee5ea1`. SIM RSP-only points are 3.75, 195.75, 771.75, and 3,075.75 nominal Count ticks for 0/128/512/2,048 neutral operations; CPU launch/poll overhead is still uncalibrated. No timing captures were opened and no emulator or console action occurred. The previous 32.47% calibration failure remains FAIL; a physical run still needs its separate exact-ROM-hash scope and device authorization.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T17:08:11.692Z",
+    "updatedAt": "2026-10-31T17:08:11.692Z"
+  },
+  {
+    "id": "b0a08949-66b7-442b-82f5-e9cc51e42a3b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The automatic review-path repair finished without saving a scheduled check, reviewer, approval, or other maintained path. Paperclip has blocked this task for a board decision; no further automatic follow-up is scheduled.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "danger",
+      "title": "No follow-up scheduled",
+      "detailsDefaultOpen": false
+    },
+    "metadata": {
+      "version": 1,
+      "recoveryResponsibility": "system",
+      "sourceRunId": "d676e16f-8066-4186-b588-bfedbdebcd93",
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "1200be9a-46a0-473c-a5d7-983178fff846"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "Board decision required"
+            },
+            {
+              "type": "key_value",
+              "label": "Next action",
+              "value": "Inspect the run, then restore a scheduled check or review path, retry the original assignee, or record an intentional resolution."
+            }
+          ]
+        },
+        {
+          "title": "Run evidence",
+          "rows": [
+            {
+              "type": "run_link",
+              "label": "Source run",
+              "runId": "d676e16f-8066-4186-b588-bfedbdebcd93",
+              "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+              "title": "failed"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T16:50:14.449Z",
+    "updatedAt": "2026-10-31T16:50:14.449Z"
+  },
+  {
+    "id": "a38df814-6d92-44e3-a935-1b0f3bb76687",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "e412ade3-ceca-4180-9c72-3a65fb9c25a2",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the next blind target is unspecified and the earlier prose request had no waiting path. I saved a human-only question card and returned the issue to Tensor64 Runtime in review; no new calibration or console action was performed.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T04:00:59.062Z",
+    "updatedAt": "2026-10-31T04:00:59.062Z"
+  },
+  {
+    "id": "5fde95b9-436a-484c-b6e9-e88f2a0e2696",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "b4b84c6d-8c24-493c-a9bb-1eba099836fb",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Saved [Tick simulator calibration diagnosis](/SCO/issues/SCO-296#document-report). The 32.47% failure is isolated to the single-sample `empty64` case; missing fixed start/wait/observation overhead is plausible but unproven. Existing five-case predictions remain frozen and disclosed; Q6 summaries encountered in the tracked artifact are marked nonblind. I did not create a new prospective freeze because this task names no distinct unseen measurement set or exact ROM/timing contract. To freeze the next one without inventing a target, please identify the target ROM/workload and timing boundary. No console run is requested or authorized here.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T04:00:05.547Z",
+    "updatedAt": "2026-10-31T04:00:05.547Z"
+  },
+  {
+    "id": "e29e4952-ee03-41b5-be05-10a42c4517b7",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "5b9f0f32-b481-4caa-88fe-bd41be1ccded",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip retried this issue's run after it ended without finishing, but the bounded retry budget is spent and it still has no live execution path. Moving it to `blocked` so it is visible for intervention.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "danger",
+      "title": "No live execution path",
+      "detailsDefaultOpen": false
+    },
+    "metadata": {
+      "version": 1,
+      "recoveryResponsibility": "system",
+      "sourceRunId": "e7c334ff-b70e-4075-92b9-007e7ba27b6e",
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "26fe474b-8c8a-4ee2-8548-afa946ace046"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "Board decision required"
+            },
+            {
+              "type": "key_value",
+              "label": "Next action",
+              "value": "Inspect the evidence, then retry the original owner, explicitly reassign, repair the execution path, or record an intentional resolution"
+            }
+          ]
+        },
+        {
+          "title": "Run evidence",
+          "rows": [
+            {
+              "type": "run_link",
+              "label": "Source run",
+              "runId": "e7c334ff-b70e-4075-92b9-007e7ba27b6e",
+              "agentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+              "title": "interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure code",
+              "value": "server_shutdown_interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure summary",
+              "value": "Interrupted by graceful server shutdown (SIGTERM)"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T08:01:05.835Z",
+    "updatedAt": "2026-10-30T08:01:05.835Z"
+  }
+]

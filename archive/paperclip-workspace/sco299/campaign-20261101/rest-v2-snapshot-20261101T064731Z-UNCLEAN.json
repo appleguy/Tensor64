@@ -1,0 +1,71 @@
+{
+  "account_match_with_composio": "unproven",
+  "captured_utc": "20261101T064731Z",
+  "items": {
+    "/billing": {
+      "http_status": 200,
+      "query": {
+        "bucketSize": "day",
+        "endTime": "2026-11-02T00:00:00Z",
+        "startTime": "2026-10-02T00:00:00Z"
+      },
+      "record_count": 4,
+      "record_count_reported": 4,
+      "response_sha256": "5ca02539546e314f2c890799a8c6e082531223996f94fb2891f0f04429a95ae6",
+      "totals": {
+        "clusterDiskAmount": 0,
+        "clusterGpuAmount": 0,
+        "clusterNetworkingAmount": 0,
+        "endpointAmount": 0,
+        "podCpuAmount": 0,
+        "podDiskAmount": 0.1206018584780395,
+        "podGpuAmount": 7.74003527360037,
+        "serverlessCpuAmount": 0,
+        "serverlessDiskAmount": 0,
+        "serverlessFeeAmount": 0,
+        "serverlessGpuAmount": 0,
+        "storageHighPerformanceAmount": 0,
+        "storageStandardAmount": 0,
+        "totalAmount": 7.860637132078409
+      }
+    },
+    "/billing/pods": {
+      "http_status": 200,
+      "query": {
+        "bucketSize": "day",
+        "endTime": "2026-11-02T00:00:00Z",
+        "startTime": "2026-10-02T00:00:00Z"
+      },
+      "record_count": 88,
+      "record_count_reported": 88,
+      "response_sha256": "433ffcecd102d293ea31ac080ae1ec82874a3e9ea296898df508f50b0aa8bd8c",
+      "totals": {
+        "cpuAmount": 0,
+        "diskAmount": 0.1206018584780395,
+        "gpuAmount": 7.74003527360037,
+        "totalAmount": 7.860637132078409
+      },
+      "unique_pod_count": 88
+    },
+    "/global-volumes": {
+      "http_status": 200,
+      "pagination_complete": true,
+      "record_count": 0,
+      "response_sha256": "5369b49753344f1728054362340b2980a69164a46238c7976ff41bf699b97678"
+    },
+    "/network-volumes": {
+      "http_status": 200,
+      "pagination_complete": true,
+      "record_count": 0,
+      "response_sha256": "39be4500bca2e8b54d289e0038caf93066bc5dd4bc59c6befa6a6e984746f334"
+    },
+    "/pods": {
+      "http_status": 200,
+      "pagination_complete": true,
+      "record_count": 0,
+      "response_sha256": "0b46791ccedad1752621582993d2d8555ffd6990fdc4b2acebca34e0adb2ffb0"
+    }
+  },
+  "label": "UNCLEAN",
+  "residuals": "178 legacy train and 4 validation lockbox hits unresolved; 297 train and 2 selection lexical candidates excluded without disposition; semantic/near-duplicate, source-family and all-turn SFT scans missing"
+}

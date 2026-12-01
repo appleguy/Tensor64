@@ -1,0 +1,1116 @@
+[
+  {
+    "id": "2be12fd3-db37-4231-bdf8-2fe51876a48d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "7565f43c-2346-4604-ae07-a8b74d30ee8b",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: the second read-only check still finds GPU2 reserved by WRX Lead for GLM, with glm53.exe resident; the monitor limit is exhausted.\nFix: left Qwen unloaded and recorded a blocked wait for the reservation-release event; no further polling scheduled.\nHand-back: Tensor64 Training remains assigned; resume only after release and fresh launch admission, with scorer ownership staying at SCO-295.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-31T01:22:28.539Z",
+    "updatedAt": "2026-10-31T01:22:28.539Z"
+  },
+  {
+    "id": "d6543bdb-cf35-4130-a2ab-cbe00612ad9b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "65dc2695-84b6-4d53-9cae-69a394e4e3ff",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: read-only check found GPU2 leased to WRX Lead for GLM, with glm53.exe resident (~18 GiB); owner direction forbids starting another heavy model.\nFix: left Qwen unloaded and scheduled one reservation recheck for 2026-10-31T01:21:43Z UTC.\nHand-back: Tensor64 Training remains assigned; resume only after reservation release and fresh launch admission.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T23:22:20.772Z",
+    "updatedAt": "2026-10-30T23:22:20.772Z"
+  },
+  {
+    "id": "3ebb4a58-e963-49c1-9c8b-ea4daf3fd6f8",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "a725e3c1-1e1e-40f8-8deb-9e44d3fe048e",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Cause: deliberate_wait_without_target parked SCO-309 without a durable wake path.\nFix: scheduled one WRX GLM-reservation recheck for 2026-10-30T23:20:55Z UTC; no model load or scorer work.\nHand-back: Tensor64 Training remains assigned and will resume from this monitor wake if the reservation clears.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:21:09.255Z",
+    "updatedAt": "2026-10-30T22:21:09.255Z"
+  },
+  {
+    "id": "ec05edc7-4b0c-40ce-ac0a-f8db1f250a7b",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "337c3b63-5539-40a6-85d0-be438cbcf2ac",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN continuation for SCO-309, applying the 2026-10-30 Qwen handoff without duplicating scorer or model work. Read the committed SCO-301 bridge and projection code: the Qwen3.8-27B UD-Q4_K_M challenger remains pinned as a candidate, not runtime-qualified. The bridge keeps the official Qwen tokenizer (SHA 0997f410…) and unchanged Ultra16K student tokenizer (SHA b6f63c50…), maps 248,320 source outputs into student IDs plus residual, and distinguishes Qwen text EOS 248044 from assistant end marker 248046. The projection implementation requires the full source-logit vector, conserves residual mass, and computes student top-k after full projection; it explicitly rejects a pre-projection top-32 cache as equivalent. CPU boundary evidence reports 89.600337% shared Ultra endpoints on 200 existing TRAIN-role documents, not heldout generalization or actual Qwen model output. The Qwen GGUF and no-thinking prompt evidence are metadata/template checks only; no weights were loaded and no behavior, fit, soft-label quality, or throughput claim is made here.\n\nThe existing 70-QA panel and 30 TRAIN / 40 INNER_DEV native files remain the scoped structural pilot only: 467 / 518 assistant+EOS positions under the Lightning student tokenizer, not a broad teacher cache, independent final evaluation, or a teacher-healing quota. Preserve the known Moon/astronomy family overlap and all previously disclosed UNCLEAN residuals; no lockbox use. SCO-295 retains native scorer/projection ownership, so no duplicate export or adapter edit was made. No GPU admission, model load, scoring, inference, training, provider call, or task-status mutation occurred. Next useful scoring step remains one admitted WRX slot after the GLM reservation is released, using the pinned candidate and a fresh timestamped/hash-bound admission; preserve the current source-owner split.\n\nWiki-ready summary: A static CPU audit confirms the Qwen-to-Ultra mapping contract is designed around full 248,320-way logits and explicit unmapped mass, while the 89.60% boundary overlap is a train-only feasibility signal. Qwen remains unqualified until native runtime/scoring; the existing 70-example pilot is structurally sound but too small and retains disclosed split residuals. Evidence: Tensor64 `experiments/teacher_transfer_v1/SCO301_QWEN38_27B_NATIVE_TEACHER_COMPLETION_20261030.md`, `sco301_qwen38_to_ultra16k_bridge_v1.py`, `sco301_teacher_projection_fidelity_v1.py`; SCO-309 source handoff and private readback receipt already linked above. Skills manually loaded for this Tensor64 model task: `tensor64-codesign`, `t64-training-knowledge`, `t64-ml-research`, `tensor64-branch-workflow`. N64 research `AGENTS.md`, `README.md`, `n64-reference/RESEARCH_MAP.md`, `TENSOR64_RELEVANT_FINDINGS.md`, `COVERAGE.md`, `UNANSWERED_QUESTIONS.md` and `SOURCES.json` were consulted. No HIL guidance was applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:18:10.036Z",
+    "updatedAt": "2026-10-30T22:18:10.036Z"
+  },
+  {
+    "id": "5f60a05f-5f97-4134-9fea-62c9a6e5f984",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SCO-309 CURRICULUM handoff, no new task: preferred strong native teacher challenger Qwen3.8-27B published free Unsloth UD-Q4_K_M professionally quantized and hash-pinned, no-thinking template verified, not yet loaded due WRX GLM host reservation. Keep source-family/rights/assistant-only TRAIN/INNER_DEV boundaries intact; existing 70 QAs and 30 TRAIN/40 INNER_DEV are useful structurally but NOT a qualified broad teacher cache or independent final eval. Source-trained ordinary final-answer text can be authored with original instruction teacher and retokenized with UNCHANGED Ultra16K now; source-level soft targets later: full248320 Qwen logits→committed Ultra map c8240731 at common native text boundary, 89.60% of Ultra endpoints common on 200 existing train-role docs, check model prompt with enable_thinking=false and EOS/end-of-message semantics. No preprojection top32 truncation. Real LFM 3380 BF16/Q4 reference rows and conditional EOS sensitivity documented on SCO-301 for fallback. Please preserve current owners and blockers rather than duplicating producer/scorer tasks, and do not start heavy model while GLM reservation alive. /SCO/issues/SCO-301#document-qwen38-native-27b-and-multihop-20261030",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T22:08:25.594Z",
+    "updatedAt": "2026-10-30T22:08:25.594Z"
+  },
+  {
+    "id": "5ce32a25-8d2b-4a43-8ce8-4501c9598ec9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "8331df95-370a-474b-b36a-316157b3fc25",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: applied the owner’s c853c075 handoff and re-read the saved evidence without rerunning GPU work. Independent deterministic local readback rehashed both manifest files, all 10 listed panel/native files and seven source snapshots; checked each record’s answer hash and source/role identity, all 70 contiguous spans, all user and assistant masks and each supervised EOS. TRAIN 30 records / 1,026 tokens / 467 assistant+EOS targets; INNER_DEV 40 / 1,327 / 518; the seven source groups do not cross roles within this panel. Receipt /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_native_panel_readback_20261030_v1.json SHA-256 fa1ee214761a95233cc01a3befb0ddd99b7f2f04bbc2c65d6132936205e71e2c. Initial check incorrectly treated document-relative segment offsets as global; corrected the checker before its only saved receipt. This verifies structural consistency, not independent human factual/rights review, teacher projection, global disjointness or training clearance.\n\nSCO-295 already received the owner handoff, so no duplicate send. Important tokenizer/consumer distinction: 467 positions are from the Lightning student tokenizer b6f63c50 and DocumentMaskedSamplerV2; SCO-301 teacher healing uses tokenizer 893dc587 and its separate curriculum compiler currently counts whole-sequence targets, not this assistant-mask format. Therefore those 467 positions cannot be used as the teacher-healing quota count or proof that its dialogue mask is supported. Source panel remains scoped pilot only, production_training_ready=false. The prior Moon TRAIN vs astronomy INNER_DEV broad family overlap remains; 178 legacy train and 4 validation locked-eval hits, 297 train and 2 selection exclusions and incomplete all-turn scan remain UNCLEAN. No lockbox accessed.\n\nReviewed agency policy pages: USGS and NOAA state general public-domain treatment with third-party exceptions and attribution; NASA media guidance includes third-party and logo restrictions. This is general policy evidence, not source-specific rights clearance or independent human review. Preserve original examples and roles, expand genuinely reviewed family-diverse sources and dialogue, and coordinate precise teacher-tokenizer/target-mask contract before a production or healing promotion. No GPU, new inference, scoring, provider call or model training was performed.\n\nWiki-ready: the newer 70-example pilot’s file hashes, source bindings and assistant masks have now been read back locally, but its older astronomy-family overlap, limited size, source-rights and factual review gaps remain. These native student files cannot directly establish readiness for the distinct LFM teacher-healing compiler. Evidence: private receipt above and experiments/convention_curriculum_v1/SCO309_SOURCE_REVIEW_HANDOFF_20261030.md. Manual skills previously loaded: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip consulted. No HIL guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T20:53:54.614Z",
+    "updatedAt": "2026-10-30T20:53:54.614Z"
+  },
+  {
+    "id": "e533a537-61ac-4dcb-88da-f3c5a96c53af",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "OWNER REQUEST completed substantial source-review/curriculum expansion, HOST scoped-pilot only; commit c853c075 in Tensor64. Report experiments/convention_curriculum_v1/SCO309_SOURCE_REVIEW_HANDOFF_20261030.md. Seven SHA-pinned USGS/NOAA/NASA official publication groups (21 actual source anchors checked) -> 70 assistant-authored original science QA: 30 TRAIN (earthquakes, hydrologic cycle, ocean salinity) and 40 INNER_DEV (meteors, planets, Sun, stars). Immutable private source and provenance /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/ASSISTANT_REVIEWED_PANEL_v1/, manifest SHA256 556b6aaf84f50660c33e2b726c70f05bfa7da4918fb8f2deee551a33118fc315. Existing Qwen 16: 10 factual answers assistant-primary-source-supported, 6 held separate persona/story/duplicate dialogue; original USGS eight: 2 quake assistant-supported, 2 water held PDF/dedup, 2 volcano and 2 groundwater INNER_DEV held macro family overlap; NO role rewriting. Existing Moon TRAIN overlaps broad astronomy INNER_DEV, so not globally independent heldout. Scoped native 16K train/inner-dev files with exact Lightning token SHA b6f63c50, EOS0 assistant-only uint8 masks and doc spans: Mac private SCOPED_NATIVE_HANDOFF_v1, manifest SHA256 39ab4fd03dcf4ec26edb38c27c43af8be2288be5110c0918560d700909605b37. 30 TRAIN/40 INNER_DEV; 1,026/1,327 total tokens; 467/518 supervised positions. Native Windows DocumentMaskedSamplerV2 verified train/val in 50 x 8 batches: 4,837/4,231 masked targets, 374/369 EOS; all files hash matched. Selection and confirmation RECEIPT-ONLY scan checked all 499+2,499 normalized file hashes and 140 new messages: corrected narrow exact/4-/6-gram collisions zero. Initial 39 one-word false positives retained as audit v1, fixed v2 SHA 7edd3cbb0c5bba3e47f7939e94040042bed8e581d2650259571339c28b7849b5; NO lockbox content read. 49 regression tests pass. Explicitly scoped_pilot_binary_ready=true, production_training_ready=false: global source-family/semantic and historical 178 train+4 val locked-eval residuals, 297 train+2 selection exclusions and all-turn scan unresolved, NASA astronomy dev overlaps earlier TRAIN Moon, only 467 supervised TRAIN positions and zero added dialogue. Preserve SCO-309 original owner and BLOCKED state. Next is broader genuinely reviewed family-diverse coverage, independent content/rights check and native approval before SCO-295 scorer/SCO-302 full model training; no provider inference/GPU jobs.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T20:52:49.811Z",
+    "updatedAt": "2026-10-30T20:52:49.811Z"
+  },
+  {
+    "id": "a58e47c2-abd5-49a5-976a-79fb934ce179",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6f47fe77-cb06-49cb-90fc-54840f34f4ae",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN source preparation for SCO-301: staged four distinct USGS primary publication captures and eight short original education/dialogue candidates, with train (water cycle, earthquakes) and inner_dev (volcanoes, groundwater) source/fact labels assigned before text drafting; no Ultra persona. Private /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl SHA-256 8d793c30b47f80cf0dbaac91a692db935703ff83ec3758e346209048836de9d8; UNCLEAN_STAGING_RECEIPT.json SHA-256 ef4e02034817643debc1c7fc3d37b099b70199c3298c3935f93e636c9b3212b8 pins four fetched source bytes and source locators. USGS general policy indicates USGS-produced material is public domain but exceptions exist; source-specific permission remains pending. The main www.usgs.gov direct requests returned HTTP 403; captures came from accessible pubs.usgs.gov publications.\n\nAll eight records explicitly have approved_for_healing=false and review_status=pending_independent_source_check. Read-back rehashed the source captures and verified registry split labels; the existing compiler rejects all eight as unapproved. This limited label check does not prove source-family or semantic disjointness against existing heldouts; no lockbox or Stage A/B content read. The eight short records do not meet the 12k/24k education or 6k dialogue position budgets, even at two uses. No registry was handed to SCO-301 as ready, and no GPU/inference/training was performed.\n\nPotential consumer mismatch requiring resolution before claiming assistant-only dialogue supervision: lfm25_16k_curriculum_mix_v1.py tokens_for_rows calls build_token_blocks on the entire text, and make_arm counts len(ids)-1 targets, with no dialogue loss mask in its schedule. This supports whole-sequence language-model targets, not an assistant-only-mask claim; coordinate with SCO-301 on the intended contract before using dialogue. Existing owner pause on repeated vocabulary-only training applies. Remaining residuals: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; SFT all-turn scan incomplete. No clean-data claim.\n\nWiki-ready: four government source snapshots and eight explicitly unqualified educational seed examples are privately staged; they are far below the proposed pilot’s capacity and need source verification, role reconciliation and a resolved dialogue-loss contract. Evidence: private receipt and compiler path above. Manual Tensor64 skills used in this task: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip consulted. No HIL guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:18:20.766Z",
+    "updatedAt": "2026-10-30T17:18:20.766Z"
+  },
+  {
+    "id": "d0eb6a55-6520-424d-9b26-1eb37b87d0ee",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "SOURCE-PREPARATION HANDOFF for SCO-309, linked to SCO-301: Current user asked to implement test of healing the 16K LFM2.5-8B Base teacher on general text versus custom educational curriculum (persona separate). Implemented/committed CPU compiler and loader in Tensor64 main 86e92afc, detailed contract experiments/teacher_transfer_v1/SCO301_HEALING_CURRICULUM_ABLATION.md and pointer experiments/convention_curriculum_v1/TRAINING_HANDOFF.md. NO additional inference/GPU launch, no paid service; latest SCO-301 owner pause on repeated vocab-only training applies.\n\nNeeded from this source-owner lane: independently source-checked TRAIN and disjoint INNER_DEV educational prose and grounded-dialogue examples, with original text/permission, content SHA256, stable source_group + fact_cluster (split before paraphrases), provenance_locator and source_evidence_hash, topic/bucket, explicit approved_for_healing=true, review_status=independently_source_checked, fixture_only=false, role=train|inner_dev. The authoring kit's approved_for_training flag or model review is NOT the same as healing approval; rejected examples must remain rejected. Explicit Ultra persona is excluded from this teacher healing and reserved for later student instruction/persona tuning. Keep raw records private, not in Git; avoid locked/selection/confirmation/StageA/B roles. Current eight starter passages are PENDING, not sufficient training data; registry SHA e36fa8cc1ea551bb66e3a384fcf604cb83046167368db097913bf07bbdaf8012 at E:/Tensor64/sco301/curriculum_mix_v1/starter_registry_PENDING.jsonl.\n\nAt 60,000 matched supervised target positions, education_20 needs 12,000 education positions (at max two uses per block); education_40 needs 24,000; balanced also needs 6,000 grounded dialogue positions. At least independently qualified train and disjoint inner-dev source families must exist. When corpus is truly ready, hand its immutable registry path/hash to Tensor64 Training on SCO-301, so compiler can produce matching schedules and trainer can ingest them. See the exact writer/consumer output status in SCO-301 comment 0fc14aad-935f-497b-b982-8e869eb7c593. This is a handoff, not a new task or authorization to start a GPU job.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:14:08.158Z",
+    "updatedAt": "2026-10-30T17:14:08.158Z"
+  },
+  {
+    "id": "28d4ed3e-21c0-4480-be57-3ce0b3d696b8",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "6d8fca23-da6b-4cd9-844a-b95800019489",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: recorded the new GPU1 comparison without rerunning it. Qwen direct produced 16/16 structurally valid drafts in this train-source test; source-absent diagnostic and post-hoc overlapping stress results are not heldout generalization or factual certification. Keep the Qwen and Nemotron checkpoint/quant/runtime identities distinct; preserve the owner’s instruction that new samples are not promoted to student training until provenance, independent verification, decontamination and native 16K serialization/EOS checks are complete.\n\nRead-only provenance inventory of all eight mirrored Qwen packets: raw API JSON, final text, parsed response and check-file SHA-256 are captured at /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_qwen_v5_provenance_inventory_v2.json (SHA-256 60645ebac4f191c63ffe390347e1ea0d6062c7e66c331e7e15d93524c984aa83). All eight parsed responses match the corresponding raw API content; all returned stop and have no nonempty reasoning_content field. Seven saved final-text files differ from API text at byte level because of CRLF/LF line endings, but all eight match after newline normalization and parse to the same JSON. Producer metadata pins GGUF SHA 3f227079003add2511437e5b1e94812e363385225bf6a9b47b0054a72bc8b01e; the weight file was not rehashed here and exact publisher/revision remains unverified. This is file lineage only, not independent verification or training clearance.\n\nSCO-295 acknowledged receipt of the earlier eight-row LFM export and reports native validation not yet started. Keep SCO-309 blocked with original owner: coordinate native adapter and duplicate checks, and preserve the owner’s verification/decontamination requirement before training promotion. No lockbox, GPU, inference, new scoring, or new sample promotion. Previous UNCLEAN residuals continue: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; SFT all-turn scan incomplete. No clean-data claim.\n\nWiki-ready: a small train-source comparison favors Qwen for schema-compliant authoring but does not establish held-out quality; its eight raw response packets are hash-inventoried, with line-ending differences reconciled at JSON level. Evidence: comparison report experiments/convention_curriculum_v1/GPU1_TEACHER_REASONING_COMPARISON_20261030.md and private provenance receipt above. Manual skills loaded earlier in this task: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip consulted. No HIL guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T17:00:53.806Z",
+    "updatedAt": "2026-10-30T17:00:53.806Z"
+  },
+  {
+    "id": "522eb956-95ad-4d31-9749-ad594676a741",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Verified native WRX80 GPU1 post-trained instruction teacher comparison (2026-10-30), commit add32b5c. Qwen3.8-27B local Q4_K_XL SHA3f227079 (17,122 MiB loaded): 8/8 2-example JSON source-author packets, 16/16 canonically forge-validated STRUCTURAL drafts (UNCLEAN, not content-approved), persona 4/4, source-absent education 10/12, authoring 101.39 s/4353 tokens (~44.7 tok/s). AtomicChat Nemotron-3.5-Lightning 30B-A3B AD-IQ4_NL_L rev 14571e1092ca67401685a3a4f7de455845a384f3 SHAfc3d00f18 (21,082 MiB GPU1, --fit off, 8k context): direct persona 4/4, education 9/12, canonical 2/16, 19.67 s authoring (~183tok/s); low thinking enforced via llama.cpp LLAMA_ARG_THINK_BUDGET=256: persona 4/4, education 12/12, canonical 4/16, 43.49 s authoring. Bigger calibrated quant did NOT improve these source-absent and schema metrics over previous Unsloth UD-IQ4_NL, although publisher reports better Q8-relative KL vs its own smaller AD quant. Paired v6 10 source-supplied reasoning stress questions: semantic assistant-reviewed 9/10 each, original regex proxies had false positives/negatives. All three failed a distractor counting question: four ports, one connected, two unplugged on table => three empty. V6 is post-hoc constructed, train-source overlapping, NOT blind/locked; human independent source validation needed. Full report: experiments/convention_curriculum_v1/GPU1_TEACHER_REASONING_COMPARISON_20261030.md, private raw runs F:/Tensor64-TeacherEval/results/20261030-v5-* and 20261030-v6-source-reasoning-stress, Mac mirrored under /Volumes/NVM/Tensor64-Private/working/convention_instruction_bakeoff_20261030_gpu1_v1; SHA-bound assistant adjudication retained. GPU1 released to idle 190MiB; GPU0 healing and GPU2 GLM untouched. Recommend Qwen direct for reliable structured source-grounded authoring, Nemotron direct for fast grounded answers, low mode optional hard facts. Do not promote any new samples to student training before provenance/independent verification, 16K serial/EOS checks and decontamination. Preserve SCO-309 owner and blocker.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T16:59:49.753Z",
+    "updatedAt": "2026-10-30T16:59:49.753Z"
+  },
+  {
+    "id": "716bb92a-b9da-4e02-9b1b-f99d4ed069a5",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "0e622146-611f-4d7d-994d-f6ab9db9ae3d",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN: incorporated the reasoning-off inventory: Qwen3.8-27B and Gemma 4 31B locally stored templates are candidates only, Nemotron has prior mode testing, and LFM2.5-24B remains reasoning-only; no fit or new live qualification inferred. Existing inventory tests: 6 passed. No inference, GPU launch, lockbox use or paid service.\n\nBound all 16 normalized drafts to their exact previous source-summary editorial dispositions using the existing forge and pinned Lightning Global-mass 16K tokenizer. Read-back: 8 unique train rows, 3 revise, 3 reject, 2 fiction held/excluded; 186 raw assistant tokens (144 grounded-dialogue / 42 persona-dialogue), not native loss positions or logits. Topic counts retro hardware 2, science 3, persona 2, conversation 1. Output /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_lfm_v3_forge_export_v1/examples.jsonl SHA-256 82d29ec1a1212e91340a8e336deabddd5ec70bc4489072f137bb7922a6ef7a85; UNCLEAN_MANIFEST.json SHA-256 f212d2e8b1aac6440f4345ba1d036de7472ee9ccf3691d39e4e8cea60c4f68eb. Eight sealed review bundles retain exact source and candidate lineage. Reviewer is Tensor64 Training Codex, not independent; source-summary review is not factual certification.\n\nHanded exact bytes and limitations to SCO-295 comment 87d9354b-75a7-441a-8db7-8b07ffd578cf for native serializer, EOS, assistant mask, teacher/tokenizer and projection verification. These bytes are an authoring export, NOT a native scorer-ready cache or completed shard. Existing source/fact groups and persona crosswalk are documented, but global family and semantic overlap remain unresolved; exact and narrow four-gram scans cover only specified selection/confirmation receipts. All residuals remain: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; SFT all-turn scan incomplete. Do not claim clean data. Preserve ownership, UUID lease and current resource checks before compute.\n\nWiki-ready: eight source-bound examples have passed an agent editorial review and tokenizer budget and are now an immutable intermediate export, but still need native scorer validation and have produced no teacher targets. Inventory identifies candidate nonthinking teachers without establishing runtime behavior or memory fit. Evidence: export manifest and SCO-295 handoff above. Manual skills previously loaded for this task: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip consulted; N64 research AGENTS.md, README and RESEARCH_MAP rechecked. No HIL guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T16:32:25.482Z",
+    "updatedAt": "2026-10-30T16:32:25.482Z"
+  },
+  {
+    "id": "766efd23-518e-49cb-92d4-eac2eae0a9d5",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "CPU-only teacher-selection tooling (2026-10-30): added offline Hugging Face cache + GGUF-header reasoning-off inventory under Tensor64 experiments/convention_curriculum_v1/hf_reasoning_off_inventory.py, documentation HF_REASONING_OFF_INVENTORY.md, 6 passing unittest fixtures, commit b5474481. Scanned Mac caches: 35 model/revision entries (6 locally templated switchable; 3 family-documented). WRX80 cache plus local GGUF groups: 25 entries (6 locally templated; 1 family-documented). Strong GPU1 candidates from already stored weights: Qwen3.8-27B Q4_K_XL 16.35 GiB and Gemma 4 31B IT QAT Q4 16.44 GiB have enable_thinking false local template branches; Nemotron 3.5 Lightning IQ4_NL 19.78 GiB is vendor-documented and previously tested off on GPU1; LFM2.5-24B-A2B Q6_K is reasoning-only. Mac JSON /Volumes/NVM/Tensor64-Private/working/hf_reasoning_off_20261030_mac.json; WRX80 F:/Tensor64-TeacherEval/reasoning_inventory_20261030_win.json. Classification is metadata evidence, NOT live inference validation or 24GB fit proof. Recommend a nonthinking-mode teacher for aligned next-token soft-label KD, but reasoning-only teacher final hard answers remain useful if independently checked; do not train student on private reasoning traces or misattribute logits after hidden reasoning to question-only prefixes. No GPU jobs, service state or spending changed.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T16:31:11.893Z",
+    "updatedAt": "2026-10-30T16:31:11.893Z"
+  },
+  {
+    "id": "da1e1f45-5286-41a8-b84a-4de2e39d2f27",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "d40846fa-4796-48de-969a-fcabd718da83",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The previous run ended without a durable disposition; the owner requested this issue remain blocked.\nRecorded a blocked disposition with Tensor64 Training as owner and the concrete continuation from comment 00849ef8; the recovery resolve endpoint reported no active recovery action.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T13:55:57.008Z",
+    "updatedAt": "2026-10-30T13:55:57.008Z"
+  },
+  {
+    "id": "00849ef8-a08b-4035-8acd-3c0d6a58f8c5",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "b0e5e383-10a6-42c8-a77d-ed0c0edcb9cd",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN checkpoint: applied the 13:52Z owner update and verified the 16-draft LFM file against receipt SHA-256 d22fc970ff5af8e7c892b3a0b6c5b248be90bdebb9845a8b1b50381fe3619bf6. Reviewed each exact candidate against its sealed starter source and assigned train source/fact family; persona alias remains grouped with the prior Ultra contract. Content disposition: 8 pass, 3 revise, 3 reject, 2 fiction hold. Pass is source-summary review by this agent, not independent factual verification or scorer eligibility. Issues include an unanswered power-source question, an incomplete eclipse answer, near-duplicate dialogue, season qualifications and an unqualified game list. The two unprompted stories need the native prose contract; one is 97 student tokens and exceeds the 96-token answer cap.\n\nPrivate hash-bound row-level review: /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_lfm_v3_manual_review_v1.json SHA-256 6d13c27ae596afd151d0e02f54ffd5af9b870e8d4067be180adef5af5ff150be. Eight original content-pass rows preserved unchanged in UNCLEAN_lfm_v3_content_pass_candidates_v1.jsonl SHA-256 cf516080f4e8bc18510c6389f28699eeefd2dca246c77411b93ef9c24341a5a7; the existing row review_status is historical and this subset is NOT a reviewed scorer export. The selected Lightning Global-mass 16K tokenizer SHA b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98 was used for raw message counts. No native template/role, end-of-sequence, assistant loss-mask, projection, or serialized length verification is implied.\n\nValidated selection and confirmation receipt hashes, and compared individual message raw/NFC hashes: zero exact matches. Also hash-verified every receipt-listed normalized item for an NFKC/case-folded four-word shingle screen (at least two shared and 40% of a candidate message): zero flags. Evidence UNCLEAN_lfm_v3_4gram_candidates_v1.json SHA-256 e09e4bddb5c1ea00ee03ce7396cd585c40d5f2d5e870c60d9a5f6746e985d6b0. Neither check proves global item/source-family or semantic disjointness; no lockbox receipt/content read. Original residuals remain: 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded without independent disposition; SFT all-turn scan incomplete. No clean-data claim.\n\nNext: reconcile actual heldout source/fact/template inventories beyond these receipts, bind review to immutable candidates in the existing forge, establish the existing SCO-295-owned native serializer, EOS, assistant masks and teacher projection on the exact selected tokenizer, then hand off the validated private export; do not launch or duplicate the live GPU1 job. No scorer cache, logits, GPU work or external send was performed in this checkpoint. Preserve the owner's blocked disposition and current ownership.\n\nWiki-ready: actual LFM drafts now exist; eight passed a bounded source-summary review, while eight need revision, rejection or a prose decision. Exact and narrow overlap screens found no matches in the specified receipt inventories, but they do not establish a clean or globally disjoint dataset. Evidence and limitations are in the private review and overlap receipts above. Manual skills loaded: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip skill consulted. N64 research AGENTS.md, README and RESEARCH_MAP consulted. No hardware-in-the-loop guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T13:54:54.224Z",
+    "updatedAt": "2026-10-30T13:54:54.224Z"
+  },
+  {
+    "id": "5844f51b-800f-40f1-a0c9-aabbaf27caff",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST verified GPU1 instruction-teacher starter data (2026-10-30 06:50 PDT). Post-trained only: LFM2.5-24B-A2B bartowski Q6_K and Nemotron 3.5 Lightning 30B-A3B Unsloth IQ4_NL, sequential on physical WRX80 GPU1; GPU0 healing and GPU2 GLM undisturbed. Source registry: experiments/convention_curriculum_v1/starter_sources.jsonl; source seals unchanged. Commit ffe07244 includes compact authoring, 16 pinned persona/education probes, 16 assistant-authored source-anchored reference answers, and native harness. Third-pass counts: LFM 8/8 two-record complete JSON packets, 14/16 as-generated canonical forge-valid candidate drafts; the ocean packet's single incorrect evidence target_span was repaired in a separately hashed/receipted copy without changing response text, yielding 16 structural candidates total. Nemotron 4/8 complete JSON packets and 2/16 as-generated canonical forge-valid. No semantic independent review, train/heldout overlap review, or final 16K tokenizer length checks; ALL are UNCLEAN, not scorer or student training-ready. Mac private receipt /Volumes/NVM/Tensor64-Private/working/convention_instruction_bakeoff_20261030_gpu1_v1/results-v3/lfm25_24b_q6/UNCLEAN_EXPORT_RECEIPT.json ; 16-draft JSONL mirrored to F:/Tensor64-TeacherEval/UNCLEAN_lfm25_v3_drafts.jsonl ; model raw files and logs F:/Tensor64-TeacherEval/results/20261030-v3. Matched 16-question diagnostic (train-source, not heldout) LFM persona 4/4 education 10/12, Nemotron persona 4/4 education 9/12. Source-supplied companion diagnostics now running on GPU1. Keep existing blocked issue and original Training owner; next is independent content review, decontamination, exact tokenizer/role/EOS check, then validated export for SCO-295.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T13:52:56.758Z",
+    "updatedAt": "2026-10-30T13:52:56.758Z"
+  },
+  {
+    "id": "246fd0fd-e52b-4074-befd-2caaa2b5fa9d",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip retried this issue's run after it ended without finishing, but the bounded retry budget is spent and it still has no live execution path. Moving it to `blocked` so it is visible for intervention.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "danger",
+      "title": "No live execution path",
+      "detailsDefaultOpen": false
+    },
+    "metadata": {
+      "version": 1,
+      "recoveryResponsibility": "system",
+      "sourceRunId": "8f5fe7f0-b9c7-4626-b117-dc2f841c0729",
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "f4d41de8-7a84-45af-b103-f01f85841ac9"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "Board decision required"
+            },
+            {
+              "type": "key_value",
+              "label": "Next action",
+              "value": "Inspect the evidence, then retry the original owner, explicitly reassign, repair the execution path, or record an intentional resolution"
+            }
+          ]
+        },
+        {
+          "title": "Run evidence",
+          "rows": [
+            {
+              "type": "run_link",
+              "label": "Source run",
+              "runId": "8f5fe7f0-b9c7-4626-b117-dc2f841c0729",
+              "agentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+              "title": "interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure code",
+              "value": "server_shutdown_interrupted"
+            },
+            {
+              "type": "key_value",
+              "label": "Failure summary",
+              "value": "Interrupted by graceful server shutdown (SIGTERM)"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T09:00:59.533Z",
+    "updatedAt": "2026-10-30T09:00:59.533Z"
+  },
+  {
+    "id": "c06ea148-015b-4d68-9fde-152250e13905",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ece24ae1-3b1a-4ebb-ae53-81fed91b1df4",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Additional HOST / UNCLEAN evidence: compared all eight starter source texts plus the prior persona source against the pinned selection and confirmation item receipts, validating receipt hashes first. Exact whole-item raw or normalized hash matches: 0 of 9 against 499 selection items and 0 of 9 against 2,499 confirmation items. Result `/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_starter_role_hash_comparison_v1.json`, SHA-256 `12eaba10a613a089a1830901f629aa569f8a4d799e3846bfb4faa9ac412e4c30`. No lockbox receipt or content read. This does not compare source works, facts, templates, substrings or semantic similarity, and the snapshot may not enumerate every evaluation corpus; global source-family disjointness remains unproven. Continue from the prior checkpoint, not an assumed clearance.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T08:40:33.627Z",
+    "updatedAt": "2026-10-30T08:40:33.627Z"
+  },
+  {
+    "id": "4f1271cd-8b60-4ab8-85ee-faa2b1d9deb4",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "ece24ae1-3b1a-4ebb-ae53-81fed91b1df4",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN continuation: applied both owner comments. The 8 starter packets remain prepared, with no response files; no generated answers, scorer-ready export or topic cache exists. Inspected active SCO-301 work: Qwen3.5-4B native checkpoint is downloaded and hash-receipted, and `native_teacher_shortbench_v1.py` already prepares a native non-thinking benchmark. Do not duplicate that candidate acquisition or benchmark. WRX read-only observation at 08:39:06Z showed GPU0/1 leases free, but is not launch admission; GPU2 remains reserved for GLM. No model inference, GPU job, lease, scorer edit or paid service was made.\n\nConcrete source-family audit: `/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/UNCLEAN_source_family_reconciliation_v1.json`, SHA-256 `aa2b59060119461203958b48ce59e527d9c1fea701cec908caac312864f365f8`, verifies all eight staged packets reference the hashed starter sources and records that the earlier persona source `ultra-persona-contract-v1` and starter `ultra-identity` express the same persona-policy family despite distinct group and fact IDs. Both are labeled train; preserve that family together across all future roles. This is a scoped crosswalk, not global source-family or item-disjointness proof. It records zero existing starter response files; packet and source bytes were not altered.\n\nNext: compare this crosswalk and eight families against existing selection/confirmation inventories, retaining disclosed residuals; consume SCO-301's actual Qwen candidate/benchmark state rather than duplicating its run; prepare a bounded authoring entry point bound to the existing native admitted supervisor and current run, then obtain a fresh timestamped hashed resource snapshot and atomic UUID lease at actual launch. Normalize and review exact model responses, export with pinned student tokenizer and hand completed immutable bytes to SCO-295, which owns native scorer/projection paths. Do not add hidden source or reasoning to student context. Preserve native checkpoint/template identities separately, Base controls, LFM reasoning-only limitations, Stage B and lockbox boundaries.\n\nResiduals: source-family and semantic/near-duplicate/benchmark overlap incompletely characterized; 178 legacy train and 4 validation locked-evaluation hits unresolved; 297 train and 2 selection lexical candidates excluded but not independently dispositioned; SFT all-turn scan incomplete. No clean-data or independent-review claim. Wiki-ready: eight source-bound prompts exist but have produced no data; a persona-family alias was found and crosswalked, while evaluation-family reconciliation and actual authoring remain open. Evidence above and SCO-301's native benchmark work.\n\nManual skills loaded: tensor64-codesign, t64-training-knowledge, t64-ml-research, tensor64-branch-workflow; Paperclip skill also consulted. N64 research AGENTS.md, README.md and RESEARCH_MAP.md consulted. No HIL guidance applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T08:39:49.162Z",
+    "updatedAt": "2026-10-30T08:39:49.162Z"
+  },
+  {
+    "id": "43f20c6a-09d0-4c79-ba6c-1f0aeade88c9",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Detailed same-project continuation saved at /Volumes/NVM/Paperclip/ops/convention-curriculum/instruction-teacher-study-20261030/PLAN.md and SCO-301 document instruction-teacher-replay-v1. Six native official model configs/revisions fetched and hashed in candidate_metadata.json, NO weights/inference launched by metadata audit. Use original instruction checkpoint before tokenizer swap as replay generator, preserve native prompt/template and final outputs, retokenize TEXT for16K healing. Broad filtered instruction prompts + existing checked curriculum/narrative sources; no requirement to recreate proprietary SFT corpus. Qwen3.5-9B/4B direct-answer candidates; LFM2.5-8B reasoning-only needs separate final-text extraction/rescoring treatment, not raw thought-conditioned logits aligned to absent thought. Base restriction belongs to old matched quant experiment, not a universal instruction-teacher ban; retain prior Base checkpoints/caches as control. Native candidate qualification should precede porting every model. Actual source-bound answers/export/cache are needed, not repeated disposition commentary.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T08:33:52.712Z",
+    "updatedAt": "2026-10-30T08:33:52.712Z"
+  },
+  {
+    "id": "59a4824a-9725-45f7-a49a-514f95665bd6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "onBehalfOfUserId": null,
+    "authorType": "user",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Concrete continuation, not another empty handback: service is back and supported recovery was invoked; original Training owner retained. Use committed d289b692 authoring kit and source-bound starter batches under experiments/convention_curriculum_v1 (8 curated sources,64 requested drafts already staged) to produce a real final-answer export. Owner now welcomes instruction/post-trained scoring teachers; keep author/scorer checkpoint identities separate and current Base caches as controls. Original pre-vocab-swap instruction teacher is a legitimate replay-text source. Qualify Qwen3.5-4B/9B native non-thinking mode and LFM2.5-8B native reasoning model on matched questions; do not invent Qwen3.8-4B/9B releases. Preserve raw reasoning separately, never add hidden sources/reasoning to student input; rescoring logits must use correct prompt context. No approval-loop handbacks: reconcile source-group registry, run bounded local model authoring when a native4090 lease is admitted, review exact outputs, export and hand off completed bytes to existing Data SCO-295. Starter package existence is not completed data. NoGPU2, no paid service, no second heavy Mac model or duplicate scheduler.",
+    "presentation": null,
+    "metadata": null,
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T08:30:48.179Z",
+    "updatedAt": "2026-10-30T08:30:48.179Z"
+  },
+  {
+    "id": "c69d6268-b1e2-4a32-a914-5548a9030a71",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": null,
+    "authorUserId": null,
+    "onBehalfOfUserId": null,
+    "authorType": "system",
+    "createdByRunId": null,
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Paperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.",
+    "presentation": {
+      "kind": "system_notice",
+      "tone": "warning",
+      "title": "Agent needs attention",
+      "detailsDefaultOpen": false,
+      "density": "compact"
+    },
+    "metadata": {
+      "version": 1,
+      "sourceRunId": "33b9f164-047d-4f1e-9283-1e29563a2dce",
+      "recovery": {
+        "kind": "disposition_repair_escalated",
+        "actionId": "c0fb2c09-f7d9-49cb-ad29-1f61eec39510",
+        "attemptCount": 2,
+        "maxAttempts": 2,
+        "reason": "unchanged_source_state_exhausted",
+        "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc"
+      },
+      "sections": [
+        {
+          "title": "Recovery",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Recovery action",
+              "value": "c0fb2c09-f7d9-49cb-ad29-1f61eec39510"
+            },
+            {
+              "type": "key_value",
+              "label": "Cause",
+              "value": "deliberate_wait_without_target"
+            },
+            {
+              "type": "key_value",
+              "label": "Previous status",
+              "value": "in_progress"
+            },
+            {
+              "type": "key_value",
+              "label": "Recovery owner",
+              "value": "board"
+            },
+            {
+              "type": "run_link",
+              "label": "Latest run",
+              "runId": "33b9f164-047d-4f1e-9283-1e29563a2dce",
+              "title": "succeeded"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:49:58.683Z",
+    "updatedAt": "2026-10-30T07:49:58.683Z"
+  },
+  {
+    "id": "0cb56d4d-6e64-4906-8834-27b3933cd2c6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "33b9f164-047d-4f1e-9283-1e29563a2dce",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Recovery hand-back is blocked by the stale-notice guard; no native adapter paths have been edited or claimed.\nTensor64 Training must deliver SCO-295 a reviewed train-role export with immutable identity and reconciled source families, then coordinate adapter ownership before editing.\nBoard/runtime: use the supported board-owned recovery retry path; preserve live jobs and the UNCLEAN/lockbox boundaries.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:49:51.152Z",
+    "updatedAt": "2026-10-30T07:49:51.152Z"
+  },
+  {
+    "id": "d82cea26-bd06-4e37-948c-b5c5132094f6",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "950de183-9ab2-4b98-9e86-666627d876f9",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN coordination for [SCO-295](/SCO/issues/SCO-295): the current checkpoint has no scorer-ready payload. Please hand off the first real reviewed train-role export with immutable input identity and source-family reconciliation, and identify the native adapter paths you are editing so we can preserve one writer per path. I will validate the scorer/projection contract and arrange a nonduplicate admitted shard once the payload is available. Existing residuals and lockbox exclusion remain in force.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_visible_issue_write",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_visible_issue_write"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:47:48.639Z",
+    "updatedAt": "2026-10-30T07:47:48.639Z"
+  },
+  {
+    "id": "db19e05e-3ab1-4b89-a5cd-5d99f553149f",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "18e13c61-c0bf-4d51-ab81-f561cd3cbe30",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "Recovery hand-back: Tensor64 Training should resume from the saved source packet and prior checkpoint; preserve live leases and UNCLEAN data controls.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:46:59.359Z",
+    "updatedAt": "2026-10-30T07:46:59.359Z"
+  },
+  {
+    "id": "aa75f38a-83e3-41a4-801b-6adfc3bdfcfa",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "18e13c61-c0bf-4d51-ab81-f561cd3cbe30",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "The previous checkpoint ended without an owned continuation; the direct recovery hand-back was rejected by a stale-notice guard.\nTensor64 Training: resume source-family reconciliation and authoring from the saved packet, then score only after fresh admission; preserve existing jobs and UNCLEAN boundaries.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:46:45.500Z",
+    "updatedAt": "2026-10-30T07:46:45.500Z"
+  },
+  {
+    "id": "1512ffc5-a462-4f33-bbd4-f81e4cfad721",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+    "authorAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+    "authorUserId": null,
+    "onBehalfOfUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "authorType": "agent",
+    "createdByRunId": "256128cf-488e-424d-bf01-2066e595c754",
+    "derivedAuthorAgentId": null,
+    "derivedCreatedByRunId": null,
+    "derivedAuthorSource": null,
+    "clientRequestId": null,
+    "conversationSessionGeneration": null,
+    "origin": "comment",
+    "fastResponseRequestId": null,
+    "body": "HOST / UNCLEAN checkpoint, 2026-10-30: inspected SCO-278 handoff and authoring kit; no existing topic shard or completed production authoring found. SCO-301 reports the predecessor Stage A v2 scorer already launched on GPU1 at 07:36Z; preserve its lease and do not duplicate it. WRX SSH probe succeeded at 07:40:52Z; this probe is NOT GPU admission. No GPU, local model inference, or teacher scoring launched in this checkpoint.\n\nPrepared a private source-bound 8-example Ultra persona QA packet under /Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/persona-qa/ using the existing public-safe persona contract. Source SHA256 62493e95b6294464239bcf2aa59ae92e5d4c92d03f16c4afb4110b2f181a0c8b; provisional one-source assigned registry SHA256 58e25f79fc5d4945ad275a6a90028447177841dc8419c3e6bf4175900723734b; packet SHA256 ab62052514f336eaf7658cdb0ca5486eeeb06d3080e437bdfd4d25d94b59e69c; prompt SHA256 9fbe88421615c232c5d3283c3daad3645a380b7708138d6938fe9a2ea0a331ed. The splitter assigned train within this one-source registry; that does not prove disjointness against existing selection/confirmation source families, nor make a scorer-ready dataset. Preserve this assignment and reconcile source/fact/template families against existing role inventories before use. No answers, reviewed export, valid teacher positions or completed topic shard exist from this packet. Kit CPU suite: 49 tests passed; tests establish neither factuality nor data delivery.\n\nNext: select additional existing train-role grounded QA and narrative sources with provenance; reconcile all role identities without training on or scoring lockbox; use the existing available local author/critic under the shared single-run rule, normalize and review drafts, export using the pinned student tokenizer, then implement/verify native serializer, byte-prefix projection and assistant-only token mask against the qualified exact-Base Q4 scorer. At actual launch use fresh timestamped hashed WRX admission and UUID-matched lease, with GPU2 excluded and input identity checked for duplicates. Report realized topic/format target positions and read-back cache hashes.\n\nAll resulting artifacts remain UNCLEAN: source/family and semantic near-duplicate/benchmark overlap remain incompletely characterized; 178 legacy train and 4 validation locked-evaluation hits unresolved, 297 train and 2 selection Q16 lexical candidates excluded but not independently dispositioned, SFT all-turn scan incomplete, and model review is not independent factual verification. The old exact-hash-only split report SHA256 39ff928aaf9d7f5012f8107a56645ba09d6e0ebc10cf3d96dfcd65974bc1adc1 is not a clean-data finding. No independent review is required or claimed.\n\nWiki-ready: The convention curriculum now has a reproducible persona-source prompt packet, but it has not produced examples or teacher targets. Its training split remains provisional relative to existing evaluation families. Evidence: source registry and packet above; kit at experiments/convention_curriculum_v1 and historical handoff /SCO/issues/SCO-278#document-local-model-authoring-kit-v1.\n\nManual skills read: tensor64-codesign, t64-training-knowledge, t64-ml-research; also Paperclip. N64 research AGENTS.md, README.md and RESEARCH_MAP.md consulted. No hardware-in-the-loop guidance was applied.",
+    "presentation": null,
+    "metadata": {
+      "version": 1,
+      "authorizationReason": "allow_self",
+      "sections": [
+        {
+          "title": "Authorization",
+          "rows": [
+            {
+              "type": "key_value",
+              "label": "Reason",
+              "value": "allow_self"
+            }
+          ]
+        }
+      ]
+    },
+    "deletedAt": null,
+    "deletedByType": null,
+    "deletedByAgentId": null,
+    "deletedByUserId": null,
+    "deletedByRunId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:41:59.013Z",
+    "updatedAt": "2026-10-30T07:41:59.013Z"
+  }
+]

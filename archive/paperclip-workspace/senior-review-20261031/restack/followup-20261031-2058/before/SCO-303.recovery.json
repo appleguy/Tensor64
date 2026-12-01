@@ -1,0 +1,90 @@
+{
+  "active": {
+    "id": "c673c633-e43f-4d47-9130-4d494b17e271",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "sourceIssueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "recoveryIssueId": null,
+    "kind": "deliberate_wait_without_target",
+    "status": "active",
+    "ownerType": "board",
+    "ownerAgentId": null,
+    "ownerUserId": null,
+    "previousOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "returnOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+    "cause": "deliberate_wait_without_target",
+    "fingerprint": "legacy_disposition:v1:abd7bcafd61227d6ac3175029bf1f093edc6f738037b07ca1e600e6c1aea032a",
+    "evidence": {
+      "latestRunId": "4e3c0ee8-920e-4576-9208-002d0b22f444",
+      "routingPolicy": "board_escalation_no_takeover_v1",
+      "sourceIssueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+      "terminalReason": "unchanged_source_state_exhausted",
+      "latestRunStatus": "succeeded",
+      "sourceIdentifier": "SCO-303",
+      "sourceMaxAttempts": 2,
+      "latestRunErrorCode": null,
+      "sourceAttemptCount": 2,
+      "sourceStateFingerprint": "legacy_disposition:v1:abd7bcafd61227d6ac3175029bf1f093edc6f738037b07ca1e600e6c1aea032a"
+    },
+    "nextAction": "Inspect the evidence and choose whether to repair, retry the original owner, explicitly reassign, or resolve the source issue.",
+    "wakePolicy": {
+      "type": "board_escalation",
+      "reason": "unchanged_source_state_exhausted",
+      "preservesSourceAssignee": true
+    },
+    "monitorPolicy": null,
+    "attemptCount": 2,
+    "maxAttempts": null,
+    "timeoutAt": null,
+    "lastAttemptAt": "2026-11-01T03:17:48.066Z",
+    "outcome": null,
+    "resolutionNote": "unchanged_source_state_exhausted",
+    "resolvedAt": null,
+    "createdAt": "2026-11-01T03:16:45.377Z",
+    "updatedAt": "2026-11-01T03:22:44.830Z"
+  },
+  "actions": [
+    {
+      "id": "c673c633-e43f-4d47-9130-4d494b17e271",
+      "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+      "sourceIssueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+      "recoveryIssueId": null,
+      "kind": "deliberate_wait_without_target",
+      "status": "active",
+      "ownerType": "board",
+      "ownerAgentId": null,
+      "ownerUserId": null,
+      "previousOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "returnOwnerAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "cause": "deliberate_wait_without_target",
+      "fingerprint": "legacy_disposition:v1:abd7bcafd61227d6ac3175029bf1f093edc6f738037b07ca1e600e6c1aea032a",
+      "evidence": {
+        "latestRunId": "4e3c0ee8-920e-4576-9208-002d0b22f444",
+        "routingPolicy": "board_escalation_no_takeover_v1",
+        "sourceIssueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+        "terminalReason": "unchanged_source_state_exhausted",
+        "latestRunStatus": "succeeded",
+        "sourceIdentifier": "SCO-303",
+        "sourceMaxAttempts": 2,
+        "latestRunErrorCode": null,
+        "sourceAttemptCount": 2,
+        "sourceStateFingerprint": "legacy_disposition:v1:abd7bcafd61227d6ac3175029bf1f093edc6f738037b07ca1e600e6c1aea032a"
+      },
+      "nextAction": "Inspect the evidence and choose whether to repair, retry the original owner, explicitly reassign, or resolve the source issue.",
+      "wakePolicy": {
+        "type": "board_escalation",
+        "reason": "unchanged_source_state_exhausted",
+        "preservesSourceAssignee": true
+      },
+      "monitorPolicy": null,
+      "attemptCount": 2,
+      "maxAttempts": null,
+      "timeoutAt": null,
+      "lastAttemptAt": "2026-11-01T03:17:48.066Z",
+      "outcome": null,
+      "resolutionNote": "unchanged_source_state_exhausted",
+      "resolvedAt": null,
+      "createdAt": "2026-11-01T03:16:45.377Z",
+      "updatedAt": "2026-11-01T03:22:44.830Z"
+    }
+  ]
+}

@@ -1,0 +1,4876 @@
+[
+  {
+    "identifier": "SCO-14",
+    "title": "Establish the Tensor64 program baseline and next evidence-driven priorities",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-14",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": null,
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": null,
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-15",
+    "title": "Audit Tensor64 split-disjointness and teacher alignment evidence",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-15",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": null,
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": null,
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-16",
+    "title": "Reconcile N64 runtime builds with physical console correctness evidence",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-16",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": null,
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": null,
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-17",
+    "title": "Independently audit the Tensor64 review boundary and outstanding claims",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-17",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": null,
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Evidence Reviewer",
+      "goal": null,
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Evidence Reviewer",
+      "goal": null,
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-23",
+    "title": "Prove a safe next Tensor64 tiny-LM step on host or simulator",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-23",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-24",
+    "title": "Implement fail-closed Tensor64 split and tokenizer proof checks",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-24",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-25",
+    "title": "Diagnose Tensor64 Q6 A/S failures with host trace validation",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-25",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-26",
+    "title": "Independently reproduce Tensor64 proof limits and validate claim gates",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-26",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-35",
+    "title": "Implement reproducible Tensor64 teacher and target-tokenizer compatibility proof",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-35",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-36",
+    "title": "Build and validate host Q6 trace replay against independent scalar oracle",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-36",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-37",
+    "title": "Adversarially review and reproduce Tensor64 split integrity checker",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-37",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-38",
+    "title": "Implement exact Tensor64 strict-RDRAM budget and candidate fit diagnostics",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-38",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-42",
+    "title": "Run the Lightning production tokenizer preflight and authorized next check",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-42",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-43",
+    "title": "Independently reproduce Q6 stride fix and DMEM replay boundaries",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-43",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-45",
+    "title": "Resolve the 256-token candidate memory mismatch from existing model artifacts",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-45",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-52",
+    "title": "Run production Global-mass tokenizer proof using the recovered exact artifact",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-52",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-53",
+    "title": "Test whether the existing simulator can execute the Q6 trace kernel",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-53",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-55",
+    "title": "Resolve the actual candidate footprint with an existing metadata-only environment",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-55",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-56",
+    "title": "Assess Tensor64 console, RDRAM, and model progress",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-56",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-59",
+    "title": "Remove tokenizer proof import shim and harden production P1 validation",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-59",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-60",
+    "title": "Authenticate split artifacts and reject ambiguous membership evidence",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-60",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-64",
+    "title": "Close Q6 replay completeness gaps and export acquisition-bound traces",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-64",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-65",
+    "title": "Independently verify production P1 tokenizer binding and Torch-free imports",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-65",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-66",
+    "title": "Run repaired Pak RDRAM 4-to-2 candidate after Q6 runtime clears",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-66",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-67",
+    "title": "Restore isolated WRX training runtime and start the next useful Lightning job",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-67",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-68",
+    "title": "Bind P1 proof to rebuilt tokenizer mapping and reject rehashed forgeries",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-68",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "3fc0de97-9b61-45ed-9ae0-bd1087cacbdc",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Evidence Reviewer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-69",
+    "title": "Independently challenge split-checker artifact authentication and privacy",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-69",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-70",
+    "title": "Build strict host verifier for production-Q6 DMEM trace acquisition",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-70",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-71",
+    "title": "Collect the completed Tensor64 Pro architecture follow-up",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-71",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-73",
+    "title": "Independently verify the rebuilt production P1 mapping against forged metadata",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-73",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-74",
+    "title": "Remove caller receipt paths from split-checker CLI failures",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-74",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "fd3ce8f5-887a-44e2-b393-ba2be0b91af5",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Mac Inference Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-80",
+    "title": "Exhaustively measure the physical N64 RDRAM performance frontier",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-80",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-89",
+    "title": "Reduce Ceremony and Report Tensor64 Priorities",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-89",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-92",
+    "title": "Assess LFM2.5 24B alongside Lightning",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-92",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-93",
+    "title": "Recover NVIDIA Lightning Dataset Access History",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-93",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-94",
+    "title": "Report Codex remote-control rollout status and owner",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-94",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-109",
+    "title": "Retire duplicate Tensor64 research dispatch umbrella after handoff",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-109",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-127",
+    "title": "Deliver a coherent, accurate N64 convention-demo language model",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-127",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-131",
+    "title": "Q6: root-cause the physical A/S arithmetic failure from the two existing PHYS captures (host-only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-131",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-132",
+    "title": "RDRAM boundary: build the read-only state-stability mode and preregistered analysis (host-only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-132",
+    "goal_name": "unknown",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-133",
+    "title": "Strict RDRAM tier: candidate-pinned exporter manifest, linker-map terms and fit-lever ranking (host/analytic)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-133",
+    "goal_name": "unknown",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "2d502228-7178-4761-9e7a-940b6d1f4e5a",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Model Research",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Model Research",
+      "goal": "Deliver useful, verified project outcomes",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-136",
+    "title": "Conserve remaining Codex allowance and preserve WRX admission coverage",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-136",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-138",
+    "title": "Fix runner skill argv overflow and prove a 55-skill launch",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-138",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "95ab204c-4623-471a-b149-462eb6285531",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "95ab204c-4623-471a-b149-462eb6285531",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-139",
+    "title": "Produce reproducible LFM2.5 teacher-target shards under safe WRX admission",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-139",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-140",
+    "title": "Distillation-first student arm: KD trainer glue, matched pair, preregistration and launch",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-140",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-141",
+    "title": "Research: how to train the MoE, Engram tables and looped recurrent core of a tiny N64 student, especially under distillation",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-141",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-142",
+    "title": "Research: Mamba2 and hybrid-SSM students in the Tensor64 concept: properties, N64 cost, KD fit, take-forward decision",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-142",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-143",
+    "title": "Research: text-diffusion / block-diffusion students in the Tensor64 concept: properties, N64 cost, KD fit, take-forward decision",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-143",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e724083-e833-4d71-a4c2-b2c7944d90b6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "CEO",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-144",
+    "title": "Research: cross-tokenizer distillation from LFM2.5 (125K vocab) into a 16K student: best recipe and what to measure",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-144",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-145",
+    "title": "Finalize primary-source VR4300 and RSP pipeline rules for Tick",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-145",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-146",
+    "title": "Calibrate Tick CPU/RSP pipeline model against held-out physical runs",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-146",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-147",
+    "title": "Repository organization and cleanup: inventory and proposal (read-only; no moves or deletions)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-147",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-150",
+    "title": "Correct canonical Tensor64 standing instruction conflicts",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-150",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-154",
+    "title": "RDRAM: matched row-hit/row-conflict kernel and Count-clock calibration (host build, preregistered; Lead runs it)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-154",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-155",
+    "title": "Interim for SCO-113 (ChatGPT Web blocked): integrated PI/RDRAM/SP overlap probe design, answered by Astra xhigh",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-155",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-156",
+    "title": "Research: competing explanations for the no-gain RDRAM RAS-timing results and a ranked physical experiment suite",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-156",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-157",
+    "title": "Whole-project critical-path audit to the 1 token/s on stock N64 goal: gaps, risks, new experiments (Sol xhigh)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-157",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-160",
+    "title": "Verify native Mac Pro and WRX SSH access after connectivity restoration",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-160",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-161",
+    "title": "Make Mac Pro / WRX execution self-service; coordinate Tensor64 GPU admission",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-161",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "adac5cde-e14a-480b-90a5-497d28c87a29",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "adac5cde-e14a-480b-90a5-497d28c87a29",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-163",
+    "title": "Qualify one bounded Runpod Tensor64 experiment under existing authority",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-163",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-164",
+    "title": "RDRAM boundary state-stability ROM and preregistered analysis (host-only), replacing SCO-132",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-164",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-165",
+    "title": "Launch pinned KD student from first qualified partial targets; capture runtime/checkpoint evidence",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-165",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-167",
+    "title": "CE-control seed 1996 launch (continuation of SCO-124): export pinned trainer, stage WRX, admit, launch GPU0",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-167",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-168",
+    "title": "Q6 integrated PI/SP/RSP overlap probe: host build, verifier, preregistration, dry-run recipe",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-168",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-170",
+    "title": "Review unresolved RDRAM no-gain hypotheses in one authorized Pro turn",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-170",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-171",
+    "title": "Pro: MoE / Engram / looped-core training and first matched distillation pair (decision memo)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-171",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-172",
+    "title": "Verify accessible N64 research skills and current Tensor64 wiki handoff",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-172",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-173",
+    "title": "N1 — Validate the complete student's packed numerical ABI and isolate the first divergence",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-173",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-174",
+    "title": "N2 — Build a complete candidate shadow-decoder schedule and expose every unpriced dependency",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-174",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-175",
+    "title": "N3 — Replay real Engram-v2 sector traces with finite buffers and consumer deadlines",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-175",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-176",
+    "title": "N4 — Prove causal state commit/rollback and 256-context rollover for the real decoder graph",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-176",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-177",
+    "title": "N5 — Measure acceptance, expert-union traffic and route deadlines on the same trace",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-177",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-178",
+    "title": "N6 — Validate the complete cartridge/SD asset map and eliminate unsupported banking assumptions",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-178",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-179",
+    "title": "N7 — Test certified block skipping for the exact 16K rank-128 output head",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-179",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-180",
+    "title": "N8 — Build a sustained visible-generation acceptance harness through context turnover",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-180",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-181",
+    "title": "Resolve 16K student tokenizer distillation tradeoff with source-aware review",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-181",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-182",
+    "title": "Repository organization step 1-3: refresh inventory, write docs/INDEX.md, add front-door pointers (docs only; no moves)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-182",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-188",
+    "title": "RDRAM matrix ROM: ignore the documented dynamic bits (MODE CC field, RI_REFRESH bank), fix RI labels, rebuild (host only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-188",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-189",
+    "title": "Row-pair probe: make the strict runner accept the SCO-154 receipt, with tests and a fake-session dry run (host only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-189",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-190",
+    "title": "Tick: blind-score the frozen M-case predictions on the accepted Q6 captures, diagnose the empty64 miss, build a CPU pipeline identification ROM (host only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-190",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-191",
+    "title": "Tick: RSP dual-issue and hazard identification ROM with frozen predictions (host build only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-191",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-192",
+    "title": "LFM2.5 teacher: fall back to 8B Base quant if 24B can't adapt to 16K tokenizer on our GPUs",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-192",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-193",
+    "title": "Mamba2: e=1 hybrid phase-0 byte and time ledger against the strict tier (CPU-only, decides whether the screen reopens)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-193",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-194",
+    "title": "Text diffusion: cartridge/RDRAM/DMEM accounting audit and break-even tokens per pass for the Arch A student (CPU-only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-194",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-196",
+    "title": "Preserve unresolved MoE/Engram design decision and uncertain Pro attempt",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-196",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-211",
+    "title": "Tick: score the CPU-pipeline and vector-unit pairing captures against the frozen predictions (host-only, one Luna run)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-211",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-212",
+    "title": "Q6 overlap pilot: runner support, pre-registered state comparator and emulator pass so the Lead can run it tonight (host-only, one Luna run, done by 17:15Z)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-212",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-213",
+    "title": "Student CPU interpreter: Run 1 (manifest reader) and Run 2 (numeric primitives, first parity gate) under the Lead's decisions (host-only, one Luna run, hard stop 17:30Z)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-213",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-214",
+    "title": "Identify tasks to dispatch to Gemini Flash High or Argon",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-214",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-215",
+    "title": "Student CPU interpreter: Run 3 (resident graph: embedding, norm, Q/K/V, attention, FFN, experts, route) on a synthetic artifact (host-only, one Luna run, hard stop 17:55Z)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-215",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-219",
+    "title": "KD trainer: exact (numerics-neutral) position-chunked head and loss to stop the GPU memory spill",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-219",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-220",
+    "title": "Q6 kernel: where do the 8,626 ticks per position-block go, and which change removes the most (host-only analysis, one Luna run)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-220",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-222",
+    "title": "RDRAM ladder: host-build Pak slow-control and RI_REFRESH single-step probes (SCO-80)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-222",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-223",
+    "title": "Q6 kernel: decoded-weight reuse across positions, host build and bit-exact check (SCO-220 rank 1)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-223",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-225",
+    "title": "Ladder-effect probe: build the one-boot program that tests whether Pak RAS tuple 1/2/2/2 changes the row-conflict penalty (host-only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-225",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-226",
+    "title": "Obtain one browser-safe Pro decision on strict RDRAM model-fit levers",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-226",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-228",
+    "title": "Prepare the GPU1 evaluation job for the finished distillation and control checkpoints (host-only: evaluator choice, commands, CPU smoke test, pinned spec)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-228",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "critical",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "critical",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-232",
+    "title": "Larger held-out train-only validation panel and CPU checkpoint evaluator; paired scoring of the CE control, KD arm and dense-KD pilot checkpoints",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-232",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-248",
+    "title": "SCO-225 v2: mask the dynamic ref_row and MODE current-control bits in the Pak row-pair ROM compare, rebuild, preregister (host only)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-248",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "48dd89eb-e5d3-49f3-a290-7a268841d97f",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Platform Engineer",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-254",
+    "title": "SCO-80 source-backed N64 RDRAM and PI evidence index for Gemini Flash Low",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-254",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "3f5e3c33-a533-4362-8369-7172e0469a36",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "3f5e3c33-a533-4362-8369-7172e0469a36",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Low",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Low",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-255",
+    "title": "SCO-139 LFM2.5 distillation data readiness and UNCLEAN residual matrix for Gemini Flash Medium",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-255",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "d1f9eb01-ea08-482f-9549-6b36500f88cd",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "d1f9eb01-ea08-482f-9549-6b36500f88cd",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Medium",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Gemini Flash Medium",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-256",
+    "title": "Resolve source-backed matched architecture critique for N64 student",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-256",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "a49db790-db66-45b3-85f2-3e6f8cc003dd",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "a49db790-db66-45b3-85f2-3e6f8cc003dd",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Gemini Flash High",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Gemini Flash High",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-260",
+    "title": "Restore RunPod channel and verify existing connected-account binding",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-260",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-263",
+    "title": "Luna Low codex_local 59-skill launch acceptance",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-263",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "low",
+      "assigneeAgentId": "e8259311-b02c-495c-b843-e4e30ffc0003",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "low",
+      "assigneeAgentId": "e8259311-b02c-495c-b843-e4e30ffc0003",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "low",
+      "owner": "Luna Low Skills Probe",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "low",
+      "owner": "Luna Low Skills Probe",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-265",
+    "title": "Benchmark professionally quantized LFM2.5 8B/24B Base teacher logit throughput and soft-target fidelity",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-265",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-266",
+    "title": "Test LFM2.5 Base 16K teacher adaptation with exact provenance",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-266",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-267",
+    "title": "Implement verified LFM Base 16K tokenizer and tied embedding-row transplant (CPU)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-267",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "e370d991-4991-482e-84d0-3cc106ccb8e6",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Model Research",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-269",
+    "title": "WRX: resolve 4090 admission and nvlddmkm evidence for LFM Base quant scoring",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-269",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "adac5cde-e14a-480b-90a5-497d28c87a29",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "adac5cde-e14a-480b-90a5-497d28c87a29",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "WRX Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-270",
+    "title": "Provide Training-scoped read-only RunPod billing and resource visibility",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-270",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "8d6f48da-073f-4521-b4c0-29d52b007faa",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Board",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-272",
+    "title": "Fix native Runner PRP 500-command journal saturation blocking suspension and cleanup",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-272",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-278",
+    "title": "Convention curriculum: record topic-focused teacher logits on spare 4090 capacity",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-278",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-279",
+    "title": "Convention education: matched staged versus blended MoE and Engram student training",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-279",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-285",
+    "title": "Measure the N64 execution frontier",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-285",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-292",
+    "title": "Assemble the N64 convention demo",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-292",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "blocked",
+      "priority": "critical",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "critical",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "todo",
+      "priority": "critical",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 convention demo",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-295",
+    "title": "Produce reproducible teacher-target shards",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-295",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "blocked",
+      "priority": "low",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "low",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "original_v1_after": {
+      "status": "blocked",
+      "priority": "low",
+      "owner": "Tensor64 Data",
+      "goal": "Convention education and teacher data",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "historical_blocked_by_from_v1": [
+      "SCO-309"
+    ],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-296",
+    "title": "Calibrate the N64 pipeline simulator",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-296",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "in_review",
+      "priority": "low",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "in_review",
+      "priority": "low",
+      "assigneeAgentId": null,
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "in_review",
+      "priority": "medium",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "in_review",
+      "priority": "low",
+      "owner": "owner-user",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-299",
+    "title": "Reopen cloud training only on changed access",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-299",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "blocked",
+      "priority": "low",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "low",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "blocked",
+      "priority": "low",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-300",
+    "title": "Keep N64 research instructions current",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-300",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "medium",
+      "assigneeAgentId": "e7632902-61f4-4f27-b761-d76088a0acd6",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Knowledge Maintainer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "medium",
+      "owner": "Knowledge Maintainer",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-301",
+    "title": "Qualify the 16K teacher adaptation",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-301",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-302",
+    "title": "Compare staged and blended student training",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-302",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-309"
+      ]
+    },
+    "original_v1_after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-339",
+        "SCO-309"
+      ]
+    },
+    "historical_blocked_by_from_v1": [
+      "SCO-339",
+      "SCO-309"
+    ],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-303",
+    "title": "Resolve N64 memory-fit choices",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-303",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "blocked",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "in_review",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {
+      "status": {
+        "before": "blocked",
+        "after": "in_review"
+      }
+    },
+    "original_v1_before": {
+      "status": "todo",
+      "priority": "medium",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": [
+        "SCO-283"
+      ]
+    },
+    "original_v1_after": {
+      "status": "in_progress",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-309",
+    "title": "Record convention-topic teacher targets",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-309",
+    "goal_name": "Convention education and teacher data",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "blocked",
+      "priority": "medium",
+      "owner": "Tensor64 Training",
+      "goal": "Convention education and teacher data",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-330",
+    "title": "One-shot Tensor64 N64 architecture edge-case review via GPT-6 Extra High",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-330",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "cancelled",
+      "priority": "high",
+      "assigneeAgentId": "17f1316b-7ae3-451a-84a9-63178b07f377",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "blocked",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "cancelled",
+      "priority": "high",
+      "owner": "ChatGPT Web",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-334",
+    "title": "Tensor64: salvage Astra/Sol overnight outputs and incomplete research sessions",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-334",
+    "goal_name": "N64 research knowledge",
+    "before": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "a4cefbea-7428-469f-bac7-c1007433e6fb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "done",
+      "priority": "high",
+      "owner": "Tensor64 Data",
+      "goal": "N64 research knowledge",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-335",
+    "title": "Tensor64: phased senior architecture review from pinned evidence (Argon High first)",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-335",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "in_review",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "in_review",
+      "priority": "high",
+      "assigneeAgentId": null,
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "original_v1_after": {
+      "status": "in_review",
+      "priority": "high",
+      "owner": "Tensor64 Lead",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-339",
+    "title": "Evaluate the finished 16K CE and KD students and publish their first text",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-339",
+    "goal_name": "Matched student quality and memory fit",
+    "before": {
+      "status": "in_progress",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "in_progress",
+      "priority": "high",
+      "assigneeAgentId": "4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc",
+      "goalId": "74459cd3-9c64-4396-9053-4c170adcac77",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": null,
+    "original_v1_after": {
+      "status": "in_progress",
+      "priority": "high",
+      "owner": "Tensor64 Training",
+      "goal": "Matched student quality and memory fit",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-340",
+    "title": "Freeze packed numerical ABI v2 from the SCO-173 parity failures",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-340",
+    "goal_name": "N64 execution and simulation",
+    "before": {
+      "status": "blocked",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "blocked",
+      "priority": "high",
+      "assigneeAgentId": "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17",
+      "goalId": "bf7cc09a-7980-48b7-adf9-faa3c9561dcb",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {},
+    "original_v1_before": null,
+    "original_v1_after": {
+      "status": "todo",
+      "priority": "high",
+      "owner": "Tensor64 Runtime",
+      "goal": "N64 execution and simulation",
+      "blockedBy": []
+    },
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  },
+  {
+    "identifier": "SCO-342",
+    "title": "Drive the Tensor64 restack to its decision gates",
+    "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-342",
+    "goal_name": "N64 convention demo",
+    "before": {
+      "status": "blocked",
+      "priority": "medium",
+      "assigneeAgentId": "bddd515a-8353-4133-bd35-017c22b334f3",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "after": {
+      "status": "done",
+      "priority": "high",
+      "assigneeAgentId": "0e203cd5-d2fc-47c3-b162-0fc73d557513",
+      "goalId": "3d204f9e-540a-4525-8837-5fb8d82285a4",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135"
+    },
+    "changes": {
+      "status": {
+        "before": "blocked",
+        "after": "done"
+      },
+      "priority": {
+        "before": "medium",
+        "after": "high"
+      },
+      "assigneeAgentId": {
+        "before": "bddd515a-8353-4133-bd35-017c22b334f3",
+        "after": "0e203cd5-d2fc-47c3-b162-0fc73d557513"
+      }
+    },
+    "original_v1_before": null,
+    "original_v1_after": null,
+    "historical_blocked_by_from_v1": [],
+    "dependency_freshness": "v1 historical only; live edges not independently verified",
+    "evidence_class": "Paperclip metadata snapshot"
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "status": "in_progress",
+  "monitorNextCheckAt": "2026-10-29T09:25:00.000Z",
+  "executionPolicy": {
+    "mode": "normal",
+    "stages": [],
+    "monitor": {
+      "kind": "external_service",
+      "notes": "UTC first; next09:25 verify SCO-139 verifier repair/new source pins; attempt1 failed09:15, GPU1 lease free. SCO-165 owns09:25 first-qualified-partial-target monitor; SCO-160 passed/SCO-161 ready. SCO-127 last22%09:15,23Codex,24.56pp/h; report<=60min then30min.13:00 >20% high gear;18:00 final/clear. Cap12Luna+Sol/Astra. FreshGPU0/1 only; GPU2/GLM untouched. SCO-138/162 urgent fix/deploy55smoke. Runpod$30 TOTAL SCO-163. Questions next16:10.",
+      "timeoutAt": "2026-10-29T18:01:00Z",
+      "externalRef": "[redacted]",
+      "maxAttempts": 40,
+      "nextCheckAt": "2026-10-29T09:25:00Z",
+      "scheduledBy": "assignee",
+      "serviceName": "Codex allowance and Tensor64 WRX admission",
+      "recoveryPolicy": null
+    },
+    "commentRequired": true
+  },
+  "monitorAttemptCount": 1
+}

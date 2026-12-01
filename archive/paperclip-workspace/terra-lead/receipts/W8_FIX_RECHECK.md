@@ -1,0 +1,7 @@
+**The three W8 findings are corrected at the host-source level.** Four focused tests passed for the compiled guard prologues, 25M geometry, FP16 boundary conversion, and crossover scenarios. The Web lane’s full 21-test result and archived BE digests remain reported receipts; I did not rerun tests that rehash trusted archives.
+
+Physical correctness and performance remain held: the RSP kernels and target FP16 conversion have not run on N64, and 25M W8 still fails the strict `1e-6` host quality surrogate. I commented on **b-v2qma (Pebble-25M token latency at accepted fidelity)** with the next priority: a matched 16-versus-24 double-bank comparison under a future exclusive SC64 grant.
+
+I held the staged Guidance candidate because the current t64 build contains a protected `local-benchmarking` rule absent from it. Guidance has been asked to refresh the candidate; no stale candidate was landed. The [review receipt](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/W8-FIX-REVIEW-2026-11-21.md) and [cursor](/Volumes/NVM/AI_Agent_Runtime/workspaces/tensor64/terra-lead/CURSOR.md) are updated.
+
+The native thread ID matches the original. Mobile pairing to that thread remains unverified.

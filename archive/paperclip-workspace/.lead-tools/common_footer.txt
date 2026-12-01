@@ -1,0 +1,4 @@
+
+
+## Common rules
+Owner direction 2026-10-29 (SCO-127): use Codex aggressively; training, teacher scoring and distillation are authorized; the only gate before a GPU job is fresh resource admission (read-only WRX snapshot with timestamp and hash; the CEO provides it on SCO-136/SCO-124). Label every result HOST / EMU / SIM / PHYS / ANALYTIC and state what it does not show. Artifacts carry UNCLEAN + residual list; never train on or score the lockbox role. No console, firmware, voltage, power-cycle or spend. Initiate nothing at or after 2026-10-29 18:00Z. One writer per path; commit only your own paths (`git commit <paths>`); never clean, reset or stash the shared tree. Finish with an issue document `report` (commits, hashes, commands, test output, what it does NOT show, exact next step) and set the issue to in_review.

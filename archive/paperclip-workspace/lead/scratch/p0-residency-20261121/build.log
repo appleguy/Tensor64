@@ -1,0 +1,5 @@
+    [CC] main.c
+    [LD] build/p0smoke.elf
+      text       data        bss      total filename
+     97464      20524       1960     119948 build/p0smoke.elf
+    [Z64] p0smoke.z64

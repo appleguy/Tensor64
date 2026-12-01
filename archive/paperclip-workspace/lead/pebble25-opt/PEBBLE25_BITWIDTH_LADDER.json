@@ -1,0 +1,182 @@
+{
+ "schema": "t64.pebble25.bitwidth_error_ladder.v1",
+ "bead": "b-q9020",
+ "seat": "tensor64-lead",
+ "purpose": "attribute the low-rank split's equal-byte loss to the residual bit width rather than the low-rank part",
+ "evidence_class": "HOST-STATIC measurement of weight-reconstruction error on the real checkpoint; NOT a KL/argmax result, NOT a timing result",
+ "metric": "||(Wq - W) X||_F / ||W X||_F, X = harness calibration activations",
+ "structural_facts": {
+  "plain_B6_equals_6bit_residual_no_factors": true,
+  "residual_widths_available": [
+   4,
+   6,
+   8
+  ],
+  "no_5bit_option": true,
+  "rank_cap_for_608_wide_group64": 64
+ },
+ "ratio_4bit_vs_6bit": {
+  "min": 4.069733903014176,
+  "median": 4.1958565213721934,
+  "max": 5.717097767366833,
+  "mean": 4.292315294870266
+ },
+ "ratio_8bit_vs_6bit": {
+  "min": 0.2386998990793375,
+  "median": 0.24456681103330785,
+  "max": 0.24711575106685033,
+  "mean": 0.24421893699266162
+ },
+ "rows": [
+  {
+   "name": "blocks.0.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.07988663407414105,
+   "err_6bit": 0.018915143903144936,
+   "err_8bit": 0.004625032905108746,
+   "ratio_4bit_vs_6bit": 4.223421956671377,
+   "ratio_8bit_vs_6bit": 0.2445148146263779
+  },
+  {
+   "name": "blocks.0.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.06033124458531355,
+   "err_6bit": 0.014665219432679651,
+   "err_8bit": 0.0036014310591711094,
+   "ratio_4bit_vs_6bit": 4.113899888253478,
+   "ratio_8bit_vs_6bit": 0.24557634992803176
+  },
+  {
+   "name": "blocks.1.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.0732928826911179,
+   "err_6bit": 0.017420441354479725,
+   "err_8bit": 0.004261367589215432,
+   "ratio_4bit_vs_6bit": 4.2072919508592355,
+   "ratio_8bit_vs_6bit": 0.24461880744023784
+  },
+  {
+   "name": "blocks.1.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.04905079950654727,
+   "err_6bit": 0.011942023992129175,
+   "err_8bit": 0.002945428526274802,
+   "ratio_4bit_vs_6bit": 4.107410899431787,
+   "ratio_8bit_vs_6bit": 0.24664399671413267
+  },
+  {
+   "name": "blocks.2.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.06566179043908915,
+   "err_6bit": 0.015683309319516822,
+   "err_8bit": 0.003810817787417907,
+   "ratio_4bit_vs_6bit": 4.186730561857725,
+   "ratio_8bit_vs_6bit": 0.24298556572340257
+  },
+  {
+   "name": "blocks.2.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.03750218788928505,
+   "err_6bit": 0.0065596548135572145,
+   "err_8bit": 0.0016064000190592158,
+   "ratio_4bit_vs_6bit": 5.717097767366833,
+   "ratio_8bit_vs_6bit": 0.24489093781873655
+  },
+  {
+   "name": "blocks.4.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.0723434590852392,
+   "err_6bit": 0.01718891400972451,
+   "err_8bit": 0.004191656699657689,
+   "ratio_4bit_vs_6bit": 4.208727732555494,
+   "ratio_8bit_vs_6bit": 0.24385814585414112
+  },
+  {
+   "name": "blocks.4.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.05654933732058246,
+   "err_6bit": 0.013693415495328152,
+   "err_8bit": 0.0033838586547984624,
+   "ratio_4bit_vs_6bit": 4.129673662489513,
+   "ratio_8bit_vs_6bit": 0.24711575106685033
+  },
+  {
+   "name": "blocks.5.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.07104327777938631,
+   "err_6bit": 0.016895023487566618,
+   "err_8bit": 0.004108527729636845,
+   "ratio_4bit_vs_6bit": 4.204982480886662,
+   "ratio_8bit_vs_6bit": 0.24317975838627223
+  },
+  {
+   "name": "blocks.5.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.04278241265862257,
+   "err_6bit": 0.010349708498828108,
+   "err_8bit": 0.002535209802757269,
+   "ratio_4bit_vs_6bit": 4.133682862997233,
+   "ratio_8bit_vs_6bit": 0.2449547060232981
+  },
+  {
+   "name": "blocks.6.mixer.in_proj.weight",
+   "shape": [
+    2707,
+    608
+   ],
+   "err_4bit": 0.05734453147891551,
+   "err_6bit": 0.013636803909418406,
+   "err_8bit": 0.0033217687625186915,
+   "ratio_4bit_vs_6bit": 4.2051298720596755,
+   "ratio_8bit_vs_6bit": 0.24358851125112066
+  },
+  {
+   "name": "blocks.6.mixer.out_proj.weight",
+   "shape": [
+    608,
+    1216
+   ],
+   "err_4bit": 0.04391163951545546,
+   "err_6bit": 0.010789806056590846,
+   "err_8bit": 0.0025755256167938594,
+   "ratio_4bit_vs_6bit": 4.069733903014176,
+   "ratio_8bit_vs_6bit": 0.2386998990793375
+  }
+ ],
+ "wall_clock_host_cpu_s": 21.1,
+ "not_claimed": [
+  "no KL, argmax or gate statistic",
+  "no hardware timing or throughput",
+  "weight error predicts KL, it is not the objective"
+ ]
+}

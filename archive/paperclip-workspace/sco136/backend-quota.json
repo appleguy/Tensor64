@@ -1,0 +1,16 @@
+{
+  "capturedAt": "2026-10-29T21:06:13.127916+00:00",
+  "source": "Codex app-server account/rateLimits/read using current authenticated backend; no turns created",
+  "accountFingerprint": "0949ce733ad88544",
+  "planType": "prolite",
+  "ordinaryUsageAllowed": true,
+  "primary": {
+    "usedPercent": 6,
+    "windowDurationMins": 10080,
+    "resetsAt": 1793873057
+  },
+  "secondary": null,
+  "remainingPercent": 94,
+  "hasCredits": false,
+  "resetCreditsRedeemed": false
+}

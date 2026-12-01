@@ -1,0 +1,16 @@
+model loaded, 21 matrices (0.2 s)
+quantized 21 x 4 widths (22.4 s)
+8 prompts decoded, FP32 references built (57.3 s)
+uniform W8: report 95/96 worst-viol 0.0014948844909667969 KL 0.000565917 | full worst-viol 0.007624149322509766
+uniform W6: report 91/96 worst-viol 0.2138195037841797 KL 0.00973518 | full worst-viol 0.5428791046142578
+uniform W5: report 89/96 worst-viol 0.5491704940795898 KL 0.0428537 | full worst-viol 1.586075782775879
+uniform W4: report 79/96 worst-viol 0.9867491722106934 KL 0.14981 | full worst-viol 1.586075782775879
+owner premise: W5 worst viol 0.54917 < W4 worst viol 0.986749 -> interval True; tau* = 0.54917
+kl_alloc lambda 0.01: gate@tau* True worst-viol 0.5491704940795898 KL 0.0158593 bytes 18,361,720
+kl_alloc lambda 0.03: gate@tau* True worst-viol 0.5491704940795898 KL 0.0345436 bytes 16,880,520
+kl_alloc lambda 0.08: gate@tau* False worst-viol 0.661834716796875 KL 0.101562 bytes 14,435,016
+kl_alloc lambda 0.2: gate@tau* False worst-viol 1.2533445358276367 KL 0.144348 bytes 13,617,640
+top1_alloc lambda 0.05: gate@tau* True worst-viol 0.5491704940795898 KL 0.0332296 bytes 17,629,800
+top1_alloc lambda 2.0: gate@tau* True worst-viol 0.5491704940795898 KL 0.0514774 bytes 16,651,912
+wrote PEBBLE25_GATE.json
+done in 73.7 s

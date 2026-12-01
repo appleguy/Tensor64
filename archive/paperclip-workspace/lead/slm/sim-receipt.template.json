@@ -1,0 +1,30 @@
+{
+  "receipt": "t64.slm.sim-receipt.v1",
+  "lane": "Co-design C",
+  "created_utc": "2026-11-21T06:45Z",
+  "evidence_class": "SIM-CALIBRATED",
+  "simulator": {
+    "name": "rsp_gemv_tile_model",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "model": "one-line description of what the model computes (tile shape, DMEM budget, PI cadence)"
+  },
+  "claims": [
+    {"metric": "GEMV_256x682 W8 rsp_ticks_per_tile", "value": 191181619.2,
+     "unit": "count-ticks", "basis": "modeled"},
+    {"metric": "SP DMA bytes per tile", "value": 202576, "unit": "bytes", "basis": "modeled"}
+  ],
+  "arithmetic": [
+    {"expr": "32*64*4", "claimed": 8192},
+    {"expr": "256*682", "claimed": 174592}
+  ],
+  "calibration": {
+    "source_receipt": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-slm-codesign-20261120/OPERATOR_MODELS.csv",
+    "params": ["rsp_clock_hz", "pi_latency_ticks", "dmem_budget_bytes"]
+  },
+  "resources": {"host": "mac-pro", "gpu_lease_id": "", "sc64_session_id": "", "rom_sha256": ""},
+  "tests": [
+    {"name": "tile_model_monotonic_in_tile_size", "cmd": "python3 test_tile_model.py", "status": "pass"},
+    {"name": "dmem_fit_under_budget", "cmd": "python3 test_dmem_fit.py", "status": "pass"}
+  ],
+  "notes": "Template. Replace the zero sha256 with the real one; PHYSICAL receipts also need sc64_session_id, rom_sha256 and gpu_lease_id."
+}

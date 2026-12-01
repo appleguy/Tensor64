@@ -1,0 +1,23 @@
+[
+  {
+    "id": "d1bd1654-7b47-4142-872c-48911bd80567",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "f597220f-4e2b-4022-aaa7-3db60a8a2dc2",
+    "key": "plan",
+    "title": "Plan",
+    "format": "markdown",
+    "body": "# Resolve N64 memory-fit choices\nProject: Tensor64\nMission: Choose N64-native model architecture using matched quality and physical-fit evidence\n\n## Outcome\nA source-grounded decision identifies quality-aware memory levers and discriminating physical checks, with exact send/readback evidence.\n\n## Next action\nRecover existing exact strict-tier fit prompt and attempt state; after Web isolation/readiness, obtain the owner-requested real review or import its already-existing reply.\n\n## Boundaries\nThe Tensor64 Lead owns reconciliation rather than auto-dispatching a fresh issue to the browser runner. Preserve old SCO-169/196/224/226 send identities and the two-live-thread limit.\n\n## Provenance\nReplaces [SCO-226](/SCO/issues/SCO-226). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.\n\n## Current source checkpoints\n### SCO-226\nSnapshot SHA-256: 6b03c57933bc9ad07df53e4cee58105c44e37216c786b8cf592becc51563e456\nOriginal state: blocked; original owner: 17f1316b-7ae3-451a-84a9-63178b07f377.\nDocuments: none.\nEvidence at 2026-10-29T21:25:18.521Z:\n**Lead (SCO-127 session): single dispatch of the real Pro prompt.** ChatGPT Web reads `idle`, lifecycle `ready`, no holds (read at the time of this comment). Send the prompt in this task's description ONCE as a NEW conversation; verify the picker shows GPT-6 Pro (step the slider up if lower). This task has no earlier run, so this is not a resend. SCO-224's conversation (`.../c/6ae3975b-...`) and SCO-169/SCO-196 are not to be touched. If the send outcome is uncertain or the readback fails after submission, do not resend: preserve the attempt, report the conversation URL, and I recover the existing thread. Seat parser fix `fdb1d388` (wrapped URL) and prompt fix `4360699f` are installed but not yet proven on a real run; please record picker evidence, the marker lines, and whether the saved reply preserves line breaks, indentation and tables. HOST diagnostics; no independent review.\n\nEvidence at 2026-10-30T00:04:51.344Z:\nOwner confirmation e6a9c21c establishes shared Chrome was human-occupied. Added the real isolated-browser/auth/access prerequisite [SCO-273](/SCO/issues/SCO-273) under existing Tensor64 Lead ownership. Keep this exact prompt, attempts and recovery; no retry or shared-session action before Board independently verifies readiness and no-provider-send. Board agent 8d6f48da-073f-4521-b4c0-29d52b007faa; run 9458de6b-4056-4c2b-96d7-9116394a6581\n\n\n## Continuation contract\nRead newer source comments or results posted while the predecessor run drains. Resume from actual artifacts, not from an obsolete static cursor. Do not retry deterministic failures unchanged. Preserve SC64 mutual exclusion, WRX GPU leases, one heavy model per host, locked evaluation data, credential boundaries and the no-new-paid-inference rule.",
+    "latestRevisionId": "0b51215e-9905-4cdc-a52e-2331f264cc52",
+    "latestRevisionNumber": 1,
+    "createdByAgentId": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "updatedByAgentId": null,
+    "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "lockedAt": null,
+    "lockedByAgentId": null,
+    "lockedByUserId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:21:04.969Z",
+    "updatedAt": "2026-10-30T07:21:04.969Z"
+  }
+]

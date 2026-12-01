@@ -1,0 +1,193 @@
+{
+  "schema": "sco340-input-binding-v1",
+  "label": "HOST CPU / UNCLEAN; input binding only, not acceptance",
+  "created_utc": "2026-11-01T03:18:48.806477+00:00",
+  "canonical_head": "d22669a9b23d436122c11d2b93874a291b76b7bb",
+  "inputs": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "size": 1117,
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "size": 45615,
+      "sha256": "cbdb21af61ca5c1335f5d8978383ca20d64e3f59967f267fb0345431e06732b1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/model.py",
+      "size": 15571,
+      "sha256": "0dbd63994c330de2912b5b2b55318ebc2fe899c7b53071d6753307153aec8cd0"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_tile_bits_v1.py",
+      "size": 23836,
+      "sha256": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/test_export_fixed_scales_v1.py",
+      "size": 9676,
+      "sha256": "32732a1dede1a3f1342ef866df1ceee5856142b24c80c69482aa691815489fbc"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/engram_v2.py",
+      "size": 11584,
+      "sha256": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/moe_lookahead.py",
+      "size": 7835,
+      "sha256": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/qat_bits_v1.py",
+      "size": 1470,
+      "sha256": "12cb47290cc2e02a5156c57df7bebf3b9404013199b57e2afa92cdd4c7ee49ef"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_engram_v2.py",
+      "size": 16659,
+      "sha256": "0b379a8dbb8312beb6821929d9e7ccda614405bf8e82ec813faadba3062b1f43"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/parity_vs_torch_v1.py",
+      "size": 7545,
+      "sha256": "594d9cc012ef0e3575919ea9ee1c1cb0a3154cf8f94c43f7dba6d4adf4ef7cd8"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/sim_e2e_v1.py",
+      "size": 12439,
+      "sha256": "c400c7d1c85a7f87e34507993d5c1ac3e4d49a6d8345495663eb8fde55427133"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/blobfmt.py",
+      "size": 4018,
+      "sha256": "8efcb863d003dfe00f158f6cdfc16d6fc86cf789f376674d79276813d9c654b1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/sim_source_fingerprint_v1.py",
+      "size": 1785,
+      "sha256": "8baf311767247b5915390375d618a3f961236a994cb75ae7f40e44956bfdde5d"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/test_sol5_fixed_product_v1.py",
+      "size": 5112,
+      "sha256": "35da27e5e455a42be23958c80aec560e9bdcf8bdf156f6516c6977884a26378f"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/lightning-teacher-match/slices/03-student-iterations/PROGRESS.md",
+      "size": 5746,
+      "sha256": "bc5210681ac01cb94616a6be433c6fce62cb120942745b69344920fdc2e639db"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_ce_control_owner_selection_v1.md",
+      "size": 14699,
+      "sha256": "e154f153fbf8355fe4afc06008d5f6158d039f11e6078536759b620291a57a5b"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/t64_kernels.h",
+      "size": 10273,
+      "sha256": "f339a3c047312ce6a61235fd95a23f08d27d642ffd2c1925b34ddd9065b643a5"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/gemv_i4.c",
+      "size": 3775,
+      "sha256": "e3dce2494be12f00ed0215c4247ce194bc45f9a16466281e880ab44970aca047"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/norm_quant.c",
+      "size": 4098,
+      "sha256": "60f9be76d0fbdf9ec4e88aa390373ca39c34601af8fb22ada1ec7c9e4a77811b"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/head_argmax.c",
+      "size": 2815,
+      "sha256": "301be224372ed83559c14a96c1eeb7ed8ecb5e438753ee483ff3f5a3c8226353"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "size": 20932,
+      "sha256": "f67ff246107f3190906448c303201337278f0f96e4b4ff4bb25da4994a4a4a28"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "size": 4913,
+      "sha256": "da37be05aecafa022bddf75e59088b96774661171371b3ff0b4d935dc99ff82b"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/lightning16k_ce_globalmass_v1_final/tokenizer.json",
+      "size": 603071,
+      "sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/abi_v2.py",
+      "size": 910,
+      "sha256": "853536e8050817c6f25c9e76acc284eb3c93d8ee95be35c30b74d563127b0022"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/router_v2.py",
+      "size": 1099,
+      "sha256": "b741cb1ec0fedd8f61675fb219414d4435bc62c97b1ea3d77d7469d106cc9363"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/export_tile_bits_v2.py",
+      "size": 23915,
+      "sha256": "3365160aef72157575aaf73040acfcf44718da6a4293239732adc3e712a1d457"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/test_abi_v2.py",
+      "size": 1818,
+      "sha256": "5ccfd71341bb2e5042886714b85f48731d2c121fbca5e181cc217170a7ab3063"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/test_router_v2.py",
+      "size": 1053,
+      "sha256": "2ad0cb31c52b733d702ac4e9bb64a6a9d2acaef8f08cba687916573ee3c45923"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco340/pin_v2.py",
+      "size": 2041,
+      "sha256": "32b72b7511ae2f12bfbf9c2b90039bccd5eee1bd0d3aa5d7e06e67522d457980"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/graph_audit.py",
+      "size": 14520,
+      "sha256": "f2ac24d49a06dfdd75cac29238804e82b9fe3af55f1c517f4fedc0e66c2291fe"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/primitive_audit.py",
+      "size": 10642,
+      "sha256": "8177c543f6747ad8b732db65d66da37af14fa51424013dccfb00f55f821d4acf"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/reproduce.py",
+      "size": 7913,
+      "sha256": "f8fc6755fbb154202f382e168a6552139a0e09b5c53dce80fa59ecb173df870e"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/common.py",
+      "size": 1728,
+      "sha256": "15d25fdb4091dc5a3958e534400191deba041e13721acbd3eb11f749fd793d39"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/contract.json",
+      "size": 2273,
+      "sha256": "f7af1731f2c4e4e0ed15d89ed2dbe2f7d95605679fb449067e32c96b62ebbdf9"
+    }
+  ],
+  "remote_checkpoint": {
+    "host": "WRX80",
+    "path": "E:\\Tensor64\\runs\\lightning16k_ce_control_seed1996_20261029\\final.pt",
+    "size": 3741192153,
+    "modified_utc": "2026-10-29T21:08:43.6437965Z",
+    "sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+    "measurement": "Get-FileHash SHA256 and Get-Item on WRX80, 2026-11-01 UTC; reverify on execution host before loading"
+  },
+  "residuals": [
+    "178 legacy train hits and four validation hits remain unmapped to current Q16",
+    "11 documents / 15 exact pairs and 287 documents / 419 containment-plus-answer pairs remain review candidates",
+    "Pretraining-window MinHash, semantic/source-family overlap and SFT all-turn overlap remain untested",
+    "Final confirmation and lockbox membership remain unresolved; neither accessed here",
+    "No clean-data claim; existing material remains UNCLEAN / owner-accepted residual risk"
+  ]
+}

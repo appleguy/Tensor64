@@ -1,0 +1,17 @@
+{
+ "scenario": 5,
+ "static_B": 6125184,
+ "runtime_assumed_B": 2200000,
+ "model_highwater_B": 8325184,
+ "components": [
+  "staging_slot_0",
+  "staging_slot_1",
+  "mamba_persistent_state",
+  "attention_KV64",
+  "conv_history",
+  "W8_group64_scales_F16",
+  "source_f32_controls",
+  "pinned_W8_matrix_codes",
+  "extra_overhead_guard"
+ ]
+}

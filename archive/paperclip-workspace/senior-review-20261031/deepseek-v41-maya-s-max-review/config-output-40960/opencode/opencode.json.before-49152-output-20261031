@@ -1,0 +1,95 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "native-fleet/wrx80/deepseek-v4.1-flash-maya-s-4090",
+  "small_model": "native-fleet/wrx80/deepseek-v4.1-flash-maya-s-4090",
+  "enabled_providers": [
+    "native-fleet"
+  ],
+  "autoupdate": false,
+  "permission": {
+    "bash": "allow",
+    "edit": "deny",
+    "read": "allow",
+    "external_directory": "allow",
+    "question": "deny",
+    "webfetch": "deny",
+    "websearch": "deny"
+  },
+  "provider": {
+    "native-fleet": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "WRX80 local Maya (SSH)",
+      "options": {
+        "baseURL": "http://127.0.0.1:19355/v1"
+      },
+      "models": {
+        "wrx80/deepseek-v4.1-flash-maya-s": {
+          "name": "DeepSeek V4.1 Flash Maya-S (WRX80 RTX3090 P5800X)",
+          "reasoning": true,
+          "tool_call": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "limit": {
+            "context": 98304,
+            "output": 8192
+          },
+          "options": {
+            "reasoningEffort": "max"
+          },
+          "variants": {
+            "max": {
+              "reasoningEffort": "max"
+            }
+          }
+        },
+        "wrx80/deepseek-v4.1-flash-maya-s-4090": {
+          "name": "DeepSeek V4.1 Maya-S RTX4090 alone with RAM expert copies",
+          "reasoning": true,
+          "tool_call": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "limit": {
+            "context": 98304,
+            "output": 8192
+          },
+          "options": {
+            "reasoningEffort": "max"
+          },
+          "variants": {
+            "max": {
+              "reasoningEffort": "max"
+            }
+          }
+        },
+        "wrx80/deepseek-v4.1-flash-maya-s-three": {
+          "name": "DeepSeek V4.1 Maya-S 2xRTX4090+RTX3090 layer split",
+          "reasoning": true,
+          "tool_call": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "limit": {
+            "context": 98304,
+            "output": 8192
+          },
+          "options": {
+            "reasoningEffort": "max"
+          },
+          "variants": {
+            "max": {
+              "reasoningEffort": "max"
+            }
+          }
+        }
+      }
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 12000
+    }
+  }
+}

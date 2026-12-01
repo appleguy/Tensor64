@@ -1,0 +1,23 @@
+[
+  {
+    "id": "1dfc5efa-bda6-4250-b688-1ff9ef1485bd",
+    "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+    "issueId": "57289782-346f-4474-a045-2f6f1cc14cc6",
+    "key": "plan",
+    "title": "Plan",
+    "format": "markdown",
+    "body": "# Compare staged and blended student training\nProject: Tensor64\nMission: Choose N64-native model architecture using matched quality and physical-fit evidence\n\n## Outcome\nQuality, factuality, short dialogue and N64 fit are measured on separated selection/confirmation data; realized topic/format tokens and uncertainty are reported.\n\n## Next action\nUse the same base checkpoint, tokenizer, underlying data and token budget to compare staged versus blended education for the MoE/Engram demo student. Reconcile the accepted Gemini confounders.\n\n## Boundaries\nCPU experiment preparation can proceed before data is ready. SCO-196 uncertain Pro attempt is preserved and MUST NOT be resent under the fresh issue. Do not treat its absence as a reason to block already-authorized local work.\n\n## Provenance\nReplaces [SCO-279](/SCO/issues/SCO-279), [SCO-196](/SCO/issues/SCO-196), [SCO-256](/SCO/issues/SCO-256). Original comments, runs, artifacts, approvals and failed attempts remain preserved. Read the source handoff document; an old instruction does not override the current owner direction. This fresh task does not authorize a repeat provider send or a duplicate hardware job.\n\n## Current source checkpoints\n### SCO-279\nSnapshot SHA-256: 2f0f31981283e548113ac40e4bc7417da0a8fcb09373c2c7ba45d73cc176154c\nOriginal state: todo; original owner: 4e5204a3-64e9-4ae6-8ee5-9358c08ce5cc.\nDocuments: [Same-data staged versus blended education protocol](/SCO/issues/SCO-279#document-matched-education-protocol-v1).\n\n\n### SCO-196\nSnapshot SHA-256: 2b361b3d4e9c1ca704ca1c36b7029077f597da62776687106be1d1a6c24e5114\nOriginal state: blocked; original owner: 17f1316b-7ae3-451a-84a9-63178b07f377.\nDocuments: none.\n\n\n### SCO-256\nSnapshot SHA-256: 82ec7b19d5fc3cbd338ae7d0c8db9f9ce10efe0d69ab8f853aac99940c42e11d\nOriginal state: in_review; original owner: a49db790-db66-45b3-85f2-3e6f8cc003dd.\nDocuments: none.\nEvidence at 2026-10-30T01:58:47.340Z:\nPaperclip exhausted the bounded original-owner disposition repair without a durable source-state change.\n\n- Attempts: 2/2\n- Terminal reason: `unchanged_source_state_exhausted`\n- Recovery owner: board\n- Source ownership: unchanged; reassignment requires an explicit decision or a policy-defined serious failure.\n\nNext action: repair the liveness disposition or request an explicit source-owner decision.\n\nEvidence at 2026-10-30T05:59:36.688Z:\n&#x20;Continue approved\n\n\n## Continuation contract\nRead newer source comments or results posted while the predecessor run drains. Resume from actual artifacts, not from an obsolete static cursor. Do not retry deterministic failures unchanged. Preserve SC64 mutual exclusion, WRX GPU leases, one heavy model per host, locked evaluation data, credential boundaries and the no-new-paid-inference rule.",
+    "latestRevisionId": "11ce3687-13c0-4c16-8cfa-73a057b6391f",
+    "latestRevisionNumber": 1,
+    "createdByAgentId": null,
+    "createdByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "updatedByAgentId": null,
+    "updatedByUserId": "RgCdlIwGxzdqFIWML8PpyErqzy4hqg3z",
+    "lockedAt": null,
+    "lockedByAgentId": null,
+    "lockedByUserId": null,
+    "sourceTrust": null,
+    "createdAt": "2026-10-30T07:21:04.920Z",
+    "updatedAt": "2026-10-30T07:21:04.920Z"
+  }
+]

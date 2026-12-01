@@ -1,0 +1,13 @@
+{
+  "at_utc": "2026-10-31T21:54:19.263275+00:00",
+  "source_sha256": "4b0af354d4d41180674a68169b155eab3f3fd533dcd96a481e9d40f1a65096d6",
+  "source_bytes": 38369,
+  "prompt_sha256": "dde0ae24b1b836dde3a05937b0fbbe5dc2d0109322eb6c2e3f8db3573ae271fe",
+  "prior_prompt_sha256": "cdf9ba5bd0f19033529ca722e19fa9e4e23f1a0709c38618cee0b908f86c5cfb",
+  "difference": "only model identity and reasoning designation",
+  "checkpoint": "DeepSeek-V4.1-Flash-1017 Maya-S IQ2_XXS",
+  "reasoning_effort": "max (numeric DeepSeek budget 100)",
+  "context": 98304,
+  "classification": "ADVICE overall; PHYS/HOST/SIM/ANALYTIC/ADVICE per claim",
+  "inference": "not launched in this preparatory step"
+}

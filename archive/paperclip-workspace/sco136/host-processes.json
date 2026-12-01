@@ -1,0 +1,141 @@
+{
+  "capturedAtUtc": "2026-10-29T09:45:09.923042+00:00",
+  "cpuCount": 24,
+  "loadAverage": [
+    6.54931640625,
+    7.20361328125,
+    7.49658203125
+  ],
+  "counts": {
+    "codex": 24,
+    "paperclip-runner": 0,
+    "codemode": 0
+  },
+  "processes": {
+    "codex": [
+      {
+        "pid": 5036,
+        "ppid": 5015,
+        "command": "/Volumes/NVM/Paperclip/releases/master-c57af3c5/source/node_modules/.pnpm/@openai+codex@0.160.0-darwin-arm64/node_modules/@openai/codex/vendor/aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 6005,
+        "ppid": 5967,
+        "command": "/Volumes/NVM/Paperclip/releases/master-c57af3c5/source/node_modules/.pnpm/@openai+codex@0.160.0-darwin-arm64/node_modules/@openai/codex/vendor/aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 15338,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 33154,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 33162,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 38090,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 38104,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 40304,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 46510,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 49099,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 50225,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 51953,
+        "ppid": 51941,
+        "command": "/Volumes/NVM/Paperclip/releases/master-c57af3c5/source/node_modules/.pnpm/@openai+codex@0.160.0-darwin-arm64/node_modules/@openai/codex/vendor/aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 51978,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 80821,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 80838,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 80993,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 81242,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 81299,
+        "ppid": 65648,
+        "command": "/opt/homebrew/bin/codex"
+      },
+      {
+        "pid": 87033,
+        "ppid": 1,
+        "command": "/Users/tech/.codex/packages/app-server-daemon/releases/local-0942986244dcb279087ea8bce90f568e11dbc08a19ef0c7d17fd56e8424bc628-aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 89008,
+        "ppid": 1,
+        "command": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/codex-home/skill-runtimes/95ab204c-4623-471a-b149-462eb6285531/cf232fa08de9b69401c295859da753565f520e0540b90fba522c4edf03129645/packages/app-server-daemon/releases/0.165.0-aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 99837,
+        "ppid": 89008,
+        "command": "/Volumes/NVM/Paperclip/instances/main/companies/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/codex-home/skill-runtimes/95ab204c-4623-471a-b149-462eb6285531/cf232fa08de9b69401c295859da753565f520e0540b90fba522c4edf03129645/packages/app-server-daemon/releases/0.165.0-aarch64-apple-darwin/bin/codex"
+      },
+      {
+        "pid": 40058,
+        "ppid": 40029,
+        "command": "codex"
+      },
+      {
+        "pid": 40113,
+        "ppid": 40097,
+        "command": "codex"
+      },
+      {
+        "pid": 40141,
+        "ppid": 40129,
+        "command": "codex"
+      }
+    ],
+    "paperclip-runner": [],
+    "codemode": []
+  },
+  "limitation": "Process counts include idle app servers and interactive sessions; not active model-turn concurrency."
+}

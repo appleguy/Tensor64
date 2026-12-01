@@ -1,0 +1,145 @@
+{
+ "label": "UNCLEAN",
+ "purpose": "SCO-299 step 1: re-verify existing connected account and fresh charge baseline (read-only)",
+ "observed_at_utc": "2026-11-03T23:02:57.156185+00:00",
+ "key_file_mtime_utc": "2026-10-22T04:23:18.718719+00:00",
+ "reads": {
+  "account": {
+   "http_status": 404,
+   "body": {
+    "detail": "The requested path was not found.",
+    "status": 404,
+    "title": "Not Found"
+   }
+  },
+  "billing": {
+   "http_status": 200,
+   "body": {
+    "metadata": {
+     "query": {
+      "bucketSize": "day",
+      "endTime": "2026-11-04T00:00:00Z",
+      "startTime": "2026-10-04T00:00:00Z"
+     },
+     "recordCount": 4,
+     "totals": {
+      "clusterDiskAmount": 0,
+      "clusterGpuAmount": 0,
+      "clusterNetworkingAmount": 0,
+      "endpointAmount": 0,
+      "podCpuAmount": 0,
+      "podDiskAmount": 0.1206018584780395,
+      "podGpuAmount": 7.74003527360037,
+      "serverlessCpuAmount": 0,
+      "serverlessDiskAmount": 0,
+      "serverlessFeeAmount": 0,
+      "serverlessGpuAmount": 0,
+      "storageHighPerformanceAmount": 0,
+      "storageStandardAmount": 0,
+      "totalAmount": 7.860637132078409
+     }
+    },
+    "records": [
+     {
+      "clusterDiskAmount": 0,
+      "clusterGpuAmount": 0,
+      "clusterNetworkingAmount": 0,
+      "endTime": "2026-10-21T00:00:00Z",
+      "endpointAmount": 0,
+      "podCpuAmount": 0,
+      "podDiskAmount": 0.0018518520519137383,
+      "podGpuAmount": 0.5228894650936127,
+      "serverlessCpuAmount": 0,
+      "serverlessDiskAmount": 0,
+      "serverlessFeeAmount": 0,
+      "serverlessGpuAmount": 0,
+      "startTime": "2026-10-20T00:00:00Z",
+      "storageHighPerformanceAmount": 0,
+      "storageStandardAmount": 0,
+      "totalAmount": 0.5247413171455264
+     },
+     {
+      "clusterDiskAmount": 0,
+      "clusterGpuAmount": 0,
+      "clusterNetworkingAmount": 0,
+      "endTime": "2026-10-22T00:00:00Z",
+      "endpointAmount": 0,
+      "podCpuAmount": 0,
+      "podDiskAmount": 0.04791667184326798,
+      "podGpuAmount": 5.14913968462497,
+      "serverlessCpuAmount": 0,
+      "serverlessDiskAmount": 0,
+      "serverlessFeeAmount": 0,
+      "serverlessGpuAmount": 0,
+      "startTime": "2026-10-21T00:00:00Z",
+      "storageHighPerformanceAmount": 0,
+      "storageStandardAmount": 0,
+      "totalAmount": 5.197056356468238
+     },
+     {
+      "clusterDiskAmount": 0,
+      "clusterGpuAmount": 0,
+      "clusterNetworkingAmount": 0,
+      "endTime": "2026-10-23T00:00:00Z",
+      "endpointAmount": 0,
+      "podCpuAmount": 0,
+      "podDiskAmount": 0.004166667116805911,
+      "podGpuAmount": 0.2826359384926036,
+      "serverlessCpuAmount": 0,
+      "serverlessDiskAmount": 0,
+      "serverlessFeeAmount": 0,
+      "serverlessGpuAmount": 0,
+      "startTime": "2026-10-22T00:00:00Z",
+      "storageHighPerformanceAmount": 0,
+      "storageStandardAmount": 0,
+      "totalAmount": 0.2868026056094095
+     },
+     {
+      "clusterDiskAmount": 0,
+      "clusterGpuAmount": 0,
+      "clusterNetworkingAmount": 0,
+      "endTime": "2026-10-25T00:00:00Z",
+      "endpointAmount": 0,
+      "podCpuAmount": 0,
+      "podDiskAmount": 0.06666666746605188,
+      "podGpuAmount": 1.7853701853891835,
+      "serverlessCpuAmount": 0,
+      "serverlessDiskAmount": 0,
+      "serverlessFeeAmount": 0,
+      "serverlessGpuAmount": 0,
+      "startTime": "2026-10-24T00:00:00Z",
+      "storageHighPerformanceAmount": 0,
+      "storageStandardAmount": 0,
+      "totalAmount": 1.8520368528552353
+     }
+    ]
+   }
+  },
+  "pods": {
+   "http_status": 200,
+   "body": {
+    "pagination": {
+     "hasNextPage": false,
+     "nextCursor": null
+    },
+    "pods": []
+   }
+  },
+  "volumes": {
+   "http_status": 404,
+   "body": {
+    "detail": "The requested path was not found.",
+    "status": 404,
+    "title": "Not Found"
+   }
+  },
+  "subscription": {
+   "http_status": 404,
+   "body": {
+    "detail": "The requested path was not found.",
+    "status": 404,
+    "title": "Not Found"
+   }
+  }
+ }
+}
