@@ -98,6 +98,8 @@ have decoded silently wrong. The missing pieces are now in:
 - `benchmarks/n64/pebble25_demo/pebble_tile.{c,h}` and `host_tilecheck.c`: C
   reference decoder for the tile layout, bit-exact against the canonical row
   decoder over all 24,428,224 quantized values.
+- `benchmarks/n64/pebble25_demo/host_decodebench.c`: host decode-cost
+  comparison, tile 0.63× the canonical row decoder's ns/code.
 
 ### Verification
 
@@ -171,6 +173,22 @@ nonexistent high plane and failed 341,966 values; the Python tile decode was
 already exact, which localised the bug to the C side. That is the value of two
 independent decoders: the re-packer's own roundtrip cannot catch a layout that
 is self-consistently wrong.
+
+### 2.2 Host decode cost, tile vs canonical (MEASURED-HOST)
+
+`host_decodebench.c` decodes all 25,324,800 padded codes of the policy pack
+through both C decoders, 5 repetitions, same compiler and flags:
+
+| decoder | ns/code | ratio |
+|---|---:|---:|
+| canonical row (`pb_row_decode`) | 0.600–0.608 | 1.00 |
+| tile (`pb_tile_block`) | 0.378–0.383 | **0.63** |
+
+The tile decoder is ~1.6× faster per code on this Studio CPU, consistent with
+its fixed shifts and block locality versus the canonical per-element
+bit-width branch. This is a **host CPU** number only: the RSP is a different
+engine, and the C tile decoder is a clarity-first reference, not the kernel.
+It does not change any s/token figure.
 
 ## 3. What this does and does not change
 

@@ -18,6 +18,9 @@ TILE_BIN := $(BUILD_DIR)/host_tilecheck
 TILE_SRC := host_tilecheck.c pebble_tile.c pebble_core.c pebble_ops.c
 TILE_CFLAGS := -std=c11 -O2 -g -Wall -Wextra -DPB_HOST_PLATFORM=1 -Ihost_libdragon -I.
 
+BENCH_BIN := $(BUILD_DIR)/host_decodebench
+BENCH_SRC := host_decodebench.c pebble_tile.c pebble_core.c pebble_ops.c
+
 all: $(BIN)
 
 $(BIN): $(SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h
@@ -30,5 +33,11 @@ $(TILE_BIN): $(TILE_SRC) pebble_core.h pebble_tile.h pebble_internal.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(TILE_CFLAGS) $(TILE_SRC) -lm -o $@
 
+decodebench: $(BENCH_BIN)
+
+$(BENCH_BIN): $(BENCH_SRC) pebble_core.h pebble_tile.h pebble_internal.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(TILE_CFLAGS) $(BENCH_SRC) -lm -o $@
+
 clean:
-	rm -f $(BIN) $(TILE_BIN)
+	rm -f $(BIN) $(TILE_BIN) $(BENCH_BIN)
