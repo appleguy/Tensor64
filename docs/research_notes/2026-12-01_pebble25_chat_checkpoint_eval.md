@@ -64,3 +64,49 @@ double-shift bug (labels pre-shifted in the collator, then shifted again by the 
 No configuration, prompt format or weight permutation can repair it. The function itself was retrained
 toward the wrong objective, and only partially (top-1 ≈ 0.2 at +2).
 Scripts: `~/T64-build/pebble_{cuda_check,attn_variants,shift}.py` on wrx80.
+
+
+## Proof on the SFT data, and repair (owner-approved, 2026-12-01)
+**Offset test on smol-smoltalk itself** (train shard, 200 rows, 62,937 assistant tokens, official
+CUDA code): base 25M +1 top-1 0.632 / +2 0.019. 25M-Chat +1 0.055 / **+2 0.369**. 10M-Chat +1 0.029 / **+2 0.430**.
+On their own training data both chat models predict the token after next. Certain.
+
+**Repair** (`scripts/pebble_chat_repair.py`, wrx80 GPU 2, idle 3090, peak ~3.1 GB, nothing unloaded):
+- Start from the published chat weights.
+- Single-shift next-token loss on assistant tokens, smol-smoltalk train shard 0, README chat format.
+- AdamW lr 3e-4 cosine, bsz 16 × ≤512, 6,103 steps, **31.2 M assistant tokens** (≈ 1/8 of the
+  original SFT). About 10 min (25M) / 7 min (10M).
+- Held-out smol-smoltalk **test** split, 200 rows, 55,410 assistant tokens:
+
+| model | +1 CE | +1 top-1 | +2 top-1 |
+|---|---:|---:|---:|
+| Pebble-25M base | 1.570 | 0.636 | 0.019 |
+| 25M-Chat published | 5.646 | 0.057 | 0.367 |
+| **25M-Chat repaired** | **1.287** | **0.691** | 0.018 |
+| Pebble-10M base | 1.783 | 0.601 | 0.019 |
+| 10M-Chat published | 7.382 | 0.028 | 0.431 |
+| **10M-Chat repaired** | **1.534** | **0.648** | 0.020 |
+
+Repaired weights (wrx80 `~/T64-build/repair-{25M,10M}-chat/`, copies on mac.local
+`~/T64-build/pebble-repaired-20261201/`):
+- 25M SHA-256 `d28242cb7fba3b9b0a6b36ab8f507d2e0a79b945416905e49e718687a130fb6b`
+- 10M SHA-256 `a0811b9adb26a6a4c32f0cc6d8cf1c02675454d1a95875eb8427c1d3ac48bb33`
+
+**Tensor64 pipeline, repaired 25M.**
+- GPTQ λ=0.01 pack `b78a4396…`: same 18,361,720 B, so every speed figure is unchanged.
+- KL vs its own FP32 0.02145 bits, argmax **184/192**.
+- Tile repack passes.
+
+**Repaired 10M.** W8 pack `a8e1a2b8…`.
+
+**Samples (HOST, guest C core, deterministic sampler k 40 / T 0.7 / rep 1.3, ≤64 tokens).**
+- The published chat models emit character soup, for example "They light col, aic-,oit,itl are thear
+  lest ande,ifing it be".
+- The repaired models write fluent chat-styled English, for example 25M on *three tips for staying
+  focused*: "**Start by focusing on the key areas of your study, which can be challenging or
+  impossible to attain without breaking down your essential subjects (e.g., reading, writing).
+  Studying is another crucial step…"
+- At this size the content often drifts, and some answers turn into code blocks (smol-smoltalk
+  style).
+
+Not done: a judged coherence score for the repaired models, and a ROM build with chat prompts.
