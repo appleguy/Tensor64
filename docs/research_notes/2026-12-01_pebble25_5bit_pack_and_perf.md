@@ -95,6 +95,9 @@ have decoded silently wrong. The missing pieces are now in:
   pack when the FP32 checkpoint is not mounted.
 - `scripts/pebble_tile_repack.py`: canonical pack → `T64TIL01` RSP tile+plane
   layout, exact byte total, round-trip checked per tensor.
+- `benchmarks/n64/pebble25_demo/pebble_tile.{c,h}` and `host_tilecheck.c`: C
+  reference decoder for the tile layout, bit-exact against the canonical row
+  decoder over all 24,428,224 quantized values.
 
 ### Verification
 
@@ -149,6 +152,26 @@ scale per row. Per row per 64-column group that is **34 / 42 / 50 B** for
 This is the offline re-packer only. The RSP kernel that consumes the layout is
 not written, and nothing here is timed.
 
+`benchmarks/n64/pebble25_demo/pebble_tile.c` is the C reference decoder for the
+layout (`pb_tile_block`, 4/5/6-bit, scale ×1/1024 as in the canonical pack), and
+`host_tilecheck.c` compares it against the canonical `pb_row_decode` over every
+quantized tensor. Result: **24,428,224 values, 0 mismatches, max |diff| = 0** —
+bit-identical, including the 4-bit `wo`, 5-bit `in_proj` and 6-bit `out_proj`
+controls. Build and run:
+
+```sh
+make -C benchmarks/n64/pebble25_demo -f Makefile.host \
+  BUILD_DIR=/tmp/t64pebble tilecheck
+/tmp/t64pebble/host_tilecheck pack.t64p pack.tiles.t64
+# TILECHECK,tensors=68,values=24428224,mismatches=0,max_abs_diff=0,ok=1
+```
+
+The first version of the C decoder read the 4-bit scale pointer past a
+nonexistent high plane and failed 341,966 values; the Python tile decode was
+already exact, which localised the bug to the C side. That is the value of two
+independent decoders: the re-packer's own roundtrip cannot catch a layout that
+is self-consistently wrong.
+
 ## 3. What this does and does not change
 
 - **Does:** the adopted λ=0.01 pack can now be expressed, packed, decoded and
@@ -172,11 +195,12 @@ not written, and nothing here is timed.
    the Studio) and run mode C physically after the console power cycle. Frozen
    prediction: 0.761267 s/token (1.314 tok/s) for λ=0.01; 0.969924 s/token
    (1.031 tok/s) for the currently staged W6 ROM.
-3. **RSP kernel for the tile+plane layout**: the re-packer exists
-   (`scripts/pebble_tile_repack.py`, exact 18,361,720 B, round-trip clean);
-   next is the GEMV that consumes it, then a host C decode check against the
-   canonical pack before any RSP assembly. This is the turn-08 deliverable #5
-   follow-on and the next Studio-local step.
+3. **RSP kernel for the tile+plane layout**: the re-packer and the bit-exact C
+   reference decoder exist (`scripts/pebble_tile_repack.py`,
+   `pebble_tile.c`, `host_tilecheck.c`); next is the RSP GEMV that consumes the
+   layout, then a cycle count against the turn-08 budget of 44,413,607 cycles
+   (1.754 instr/code). This is the turn-08 deliverable #5 follow-on and the next
+   Studio-local step.
 4. **KV-INT8 fidelity** is still unmeasured (the 0.761267 s/token state point
    uses KV INT8; 47/48 points in the b-zy1be grid are `fidelity: unmeasured`).
    Do not quote the policy as fidelity-complete until that point is measured.

@@ -1,7 +1,11 @@
 # Host build of the Pebble-25M demo guest: runs the real main.c and the real
 # portable core with the cart/DFS/PI layer stubbed (host_demo.c). Control-flow
 # and decode-path validation only; never a timing measurement.
-.PHONY: all clean
+#
+# `tilecheck` is the T64TIL01 tile-layout parity oracle: it decodes the same
+# tensors through the canonical row decoder and the tile decoder and requires
+# bit-identical output.
+.PHONY: all clean tilecheck
 .DEFAULT_GOAL := all
 
 BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
@@ -10,11 +14,21 @@ SRC := main.c pebble_core.c pebble_ops.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
           -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -Ihost_libdragon -I.
 
+TILE_BIN := $(BUILD_DIR)/host_tilecheck
+TILE_SRC := host_tilecheck.c pebble_tile.c pebble_core.c pebble_ops.c
+TILE_CFLAGS := -std=c11 -O2 -g -Wall -Wextra -DPB_HOST_PLATFORM=1 -Ihost_libdragon -I.
+
 all: $(BIN)
 
 $(BIN): $(SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(SRC) -lm -o $@
 
+tilecheck: $(TILE_BIN)
+
+$(TILE_BIN): $(TILE_SRC) pebble_core.h pebble_tile.h pebble_internal.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(TILE_CFLAGS) $(TILE_SRC) -lm -o $@
+
 clean:
-	rm -f $(BIN)
+	rm -f $(BIN) $(TILE_BIN)
