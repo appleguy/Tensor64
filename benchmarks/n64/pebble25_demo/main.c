@@ -44,6 +44,9 @@
 /* Decoding (t64-lead 2026-12-01). PEBBLE_SAMPLING=0 keeps the original greedy
  * argmax. =1 uses pb_sample(): repetition penalty over the last
  * PEBBLE_REP_WINDOW fed tokens, top-k, temperature (Q8), xorshift32 seed. */
+#ifndef PEBBLE_EMU_LOG
+#define PEBBLE_EMU_LOG 0
+#endif
 #ifndef PEBBLE_SAMPLING
 #define PEBBLE_SAMPLING 0
 #endif
@@ -446,6 +449,11 @@ int main(void)
 
     __heap_top = (char *)PEBBLE_HEAP_TOP;
     debug_init_usblog();
+#if PEBBLE_EMU_LOG
+    /* EMU builds only (Makefile PEBBLE_EMU_LOG=1): also log to the emulator
+     * ISViewer channel so ares captures T64BENCH lines. Never physical evidence. */
+    debug_init_emulog();
+#endif
     sc64aux_init(NULL);
 
     boot_state[0] = PIR_LAT;
