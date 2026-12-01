@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T03:57:00Z — HEAD da39ace7f5aa4a5e8114f20d3bd4479008015d3f (main; live check `date -u` + `git log -1` at 03:54Z, `git status --porcelain` clean except untracked `.claude/`)
+VERIFIED-AT: 2026-12-01T05:31:00Z — HEAD 14a5c2fb567915ec770549be3a077109a462a69c (main; live check `date -u` + `git log -1` at 05:26Z, `git status --porcelain` clean except untracked `.claude/`)
 
 # repo-map — Tensor64 one-trunk repo
 
@@ -10,7 +10,7 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 - last commit = `git log -1 --format=%cs -- <dir>` (last commit touching the path)
 - key entry doc = from `ls <dir>` / `git ls-files -- <dir>`
 
-**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f`. Between those HEADs only `AGENTS.md` (root) and `docs/` changed (`git diff --name-only e7edfc8c..HEAD`), so `docs/` was re-measured (2608/69M/2026-11-30) and every other row is confirmed unchanged.
+**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f` (only `AGENTS.md` + `docs/` changed; `docs/` re-measured); re-verified 05:2x–05:31Z at HEAD `14a5c2fb5` after further lane publishes (`git diff --name-only 402f183ca..HEAD` shows only `docs/` changed: 2615/69M/2026-11-30; every other row confirmed unchanged).
 
 ## Top-level directories (36)
 
@@ -37,7 +37,7 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 | codesign | Hardware/model codesign evidence (binding chains, tick e2e, event sim) | 3529 | 7.9G | 2026-11-30 | `README.md` |
 | data | Falcon weight .bin files + miniature data | 7 | 7.1M | 2026-10-03 | — (raw data) |
 | dist | Local dist payloads (cost-primitives-rev4, SC64 host tools); content gitignored since 2026-11-14 | 0 | 6.8M | 2026-11-14 (last touch; 0 tracked now) | — (`summercart64_payload/host-tools`) |
-| docs | Project docs, research notes, team-lane deliverables | 2608 | 69M | 2026-11-30 | `INDEX.md` |
+| docs | Project docs, research notes, team-lane deliverables | 2615 | 69M | 2026-11-30 | `INDEX.md` |
 | eval_outputs | Eval sweep JSON outputs + datasets | 3 | 975M | 2026-10-03 | — (JSON outputs) |
 | experiments | Experiment workspaces (g2b tokenizer, novel_n*, teacher transfer, dory, cloud probe) | 5317 | 3.4G | 2026-11-30 | — (per-experiment notes) |
 | lanes | Research lane notes (t-tok-ops) | 10 | 44K | 2026-11-17 | `RESEARCH.md` |
@@ -129,4 +129,4 @@ ls -1 /Users/tech/NVM/workspaces/Tensor64/repo
 git -C /Users/tech/NVM/workspaces/Tensor64/repo diff --name-only e7edfc8c95dedd78d625d00da67b7aafe1b2318e..HEAD
 ```
 
-Generated 2026-12-01 03:57Z by the map lane.
+Generated 2026-12-01 05:31Z by the map lane (re-verified at HEAD 14a5c2fb5).

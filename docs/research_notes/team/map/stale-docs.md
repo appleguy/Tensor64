@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T03:57:00Z (HEAD da39ace7f5aa4a5e8114f20d3bd4479008015d3f)
+VERIFIED-AT: 2026-12-01T05:33:22Z (HEAD da39ace7f5aa4a5e8114f20d3bd4479008015d3f)
 
 # Stale docs — files still naming obsolete locations/rules
 
@@ -21,23 +21,23 @@ A literal `grep -rIl` over the repo root is forbidden by the PROTOCOL performanc
 3. **Ignored files** — `git ls-files --others --ignored --exclude-standard` → 64,577 files; explicit-list `xargs rg -l -F` with the 6 patterns → **0 matches** (scan 2026-12-01 03:04Z; ignored set verified unchanged — same count — at 03:55Z).
 4. **`.git` internals** — scoped `grep -rIl -F` inside `.git/` only → 9 stray files, 1 hit each (A); re-verified at 03:3xZ.
 
-**Total: 661 tracked + 1 untracked + 9 .git + 0 ignored = 671 files** — exactly the set a literal `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` run in the repo lists.
+**Total: 662 tracked + 1 untracked + 9 .git + 0 ignored = 672 files** — exactly the set a literal `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` run in the repo lists.
 
-Every file that matches is listed below (all 661 tracked files — of which 246 are Markdown docs — plus the 10 non-tracked files, annotated by status), so the listed count equals the literal `grep -rIl` output. Hit counts are lines matching at least one pattern; per-pattern columns overlap (one line can match several patterns), so columns do not need to sum to the total.
+Every file that matches is listed below (all 661 tracked files — of which 247 are Markdown docs — plus the 10 non-tracked files, annotated by status), so the listed count equals the literal `grep -rIl` output. Hit counts are lines matching at least one pattern; per-pattern columns overlap (one line can match several patterns), so columns do not need to sum to the total.
 
 ## Summary by pattern
 
 | Pattern | Literal string | Files (tracked+non-tracked) | Hit lines (tracked+non-tracked) |
 |---|---|---|---|
-| A | `AI_Coding_Projects/Tensor64` | 630 | 2260 |
-| B | `Repositories/Tensor64` | 1 | 1 |
-| C | `10.0.1.100:18100` | 0 | 0 |
-| D | `/Volumes/NVM/Repositories` | 1 | 1 |
-| E | `no worktrees` | 6 | 11 |
-| F | `main only` | 42 | 43 |
-| **union** | any of the 6 | **671** | **2311** (tracked 2301 + non-tracked 10) |
+| A | `AI_Coding_Projects/Tensor64` | 631 | 2267 |
+| B | `Repositories/Tensor64` | 2 | 8 |
+| C | `10.0.1.100:18100` | 1 | 7 |
+| D | `/Volumes/NVM/Repositories` | 2 | 8 |
+| E | `no worktrees` | 7 | 18 |
+| F | `main only` | 43 | 50 |
+| **union** | any of the 6 | **672** | **2333** (tracked 2323 + non-tracked 10) |
 
-## Files (671)
+## Files (672)
 
 | # | File | Status | A | B | C | D | E | F | Total |
 |---|---|---|---|---|---|---|---|---|---|
@@ -592,126 +592,127 @@ Every file that matches is listed below (all 661 tracked files — of which 246 
 | 549 | `docs/research_notes/t64_engram_training_recipe/SOURCES.tsv` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 550 | `docs/research_notes/t64_engram_training_recipe/sources/S119.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 551 | `docs/research_notes/team/docs/README-draft.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 552 | `docs/review/sco-73-production-p1-map/REVIEW.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 553 | `docs/review/sco-73-production-p1-map/review_fullmap.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 554 | `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 555 | `docs/transcripts/2026-10-11-hil-codesign/raw/transcript.jsonl` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 556 | `docs/transcripts/2026-10-11-hil-codesign/raw/transcript_full.jsonl` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 557 | `docs/web-bundles/gateware.manifest` | tracked | 1 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 558 | `docs/web-bundles/schedule.manifest` | tracked | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
-| 559 | `docs/web-bundles/tick.manifest` | tracked | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
-| 560 | `experiments/cloud_probe/t64pod/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 561 | `experiments/cloud_probe/t64pod/g2b-quote.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 562 | `experiments/convention_curriculum_v1/author_matrix_v1/main.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 563 | `experiments/convention_curriculum_v1/fact_bank_retro_v1/families.jsonl` | tracked | 24 | 0 | 0 | 0 | 0 | 0 | 24 |
-| 564 | `experiments/convention_curriculum_v1/factory_v1/build_plan_s2_v2.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 565 | `experiments/convention_curriculum_v1/factory_v1/build_plan_s2_v3.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 566 | `experiments/convention_curriculum_v1/factory_v1/cmd/factory/main.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 567 | `experiments/convention_curriculum_v1/factory_v1/ops/qa-worker.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 568 | `experiments/convention_curriculum_v1/factory_v1/ops/shard1-restart.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 569 | `experiments/convention_curriculum_v1/test_g2b_staged_integrated_rebind_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 570 | `experiments/convention_curriculum_v1/test_staged_integrated_schedule_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 571 | `experiments/g2b_sft_design/chat_leakage_receipt.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 572 | `experiments/g2b_sft_design/chat_supply_build.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 573 | `experiments/g2b_sft_design/engram_redteam/RESULT_T1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 574 | `experiments/g2b_sft_design/retro_run/d640/RECIPE_SOURCES.tsv` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 575 | `experiments/g2b_sft_design/retro_run/d640/RERUN.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 576 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/RESULT.md` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| 577 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/RESULT.md.before-20261117T095758Z-web-final` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 578 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/SYNTHESIS.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 579 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/initial_tests.json` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| 580 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/paired_verification.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 581 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_failure_after_partial_com0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 582 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_failure_after_partial_com0/ok/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 583 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_receipt_failure_aft0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 584 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 585 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_order_and_weights_unchang0/on/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 586 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_short_iterator_cannot_cer0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 587 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/verify_all.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 588 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/CURSOR.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 589 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/count_cc_sample_tokenize_pass58.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 590 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_first_shard_decontam_pass86.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 591 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_first_shard_decontam_pass87.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 592 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_sample_decontam_pass59.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 593 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_shard_samples_pass60.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 594 | `experiments/g2b_sft_design/retro_run/d640/sources/S156.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 595 | `experiments/g2b_sft_design/retro_run/d640/sources/S158.html` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 596 | `experiments/g2b_sft_design/retro_run/d640/sources/S261.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 597 | `experiments/g2b_sft_design/retro_run/review/pod_cooldown.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 598 | `experiments/g2b_sft_design/run_p2_cpu_recovery.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 599 | `experiments/g2b_sft_design/wrx80/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 600 | `experiments/g2b_sft_design/wrx80/pending-gpu0-16x32.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 601 | `experiments/g2b_tokenizer/test_phrase_overlap.py` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 602 | `experiments/mamba2_scan_precision_v1/trained_checkpoint_oracle.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 603 | `experiments/neural_composer/s0_preflight_v1/build.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 604 | `experiments/neural_life/RESULT.md` | tracked | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
-| 605 | `experiments/neural_life/pair_v17_v16/REPRODUCE.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 606 | `experiments/neural_life/pair_v17_v16/evidence_manifest.json` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 607 | `experiments/neural_life/pair_v17_v16/experiment.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 608 | `experiments/neural_life/pair_v17_v16/owner_choice.json` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 609 | `experiments/novel_n2_shadow_decoder/pin_sources.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 610 | `experiments/novel_n2_shadow_decoder/source_manifest.json` | tracked | 16 | 0 | 0 | 0 | 0 | 0 | 16 |
-| 611 | `experiments/novel_n3_engram_trace/replay.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 612 | `experiments/novel_n4_state_transactions/arch-width-results.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 613 | `experiments/novel_n4_state_transactions/decoder.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 614 | `experiments/novel_n4_state_transactions/memory_analysis.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 615 | `experiments/novel_n4_state_transactions/results.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 616 | `experiments/novel_n5_joint_acceptance/evidence/manual_skills.json` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| 617 | `experiments/novel_n5_joint_acceptance/evidence/source_manifest.json` | tracked | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
-| 618 | `experiments/novel_n5_joint_acceptance/evidence/source_recheck.json` | tracked | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
-| 619 | `experiments/novel_n6_asset_map/candidate_validation_v1.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 620 | `experiments/novel_n6_asset_map/media_map_v1.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 621 | `experiments/novel_n6_asset_map/page_cache_comparison_v1.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 622 | `experiments/novel_n7_streaming_head/source_manifest.json` | tracked | 16 | 0 | 0 | 0 | 0 | 0 | 16 |
-| 623 | `experiments/student_quality_predictor_v1/student_quality_predictor_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 624 | `experiments/student_quality_predictor_v1/test_student_quality_predictor_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 625 | `experiments/t64_quality/RESULT.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 626 | `experiments/t64_quality/chain_g3_post_build_nvm_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 627 | `experiments/t64_quality/chain_g4a_dedup_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 628 | `experiments/t64_quality/chain_g4a_gate_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 629 | `experiments/t64_quality/run_persona_free_assistant_cuda_v8.py` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 630 | `experiments/teacher_transfer_v1/PAIRED_KD_ANALYSIS_README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 631 | `experiments/teacher_transfer_v1/SHARED_BYTE_BPB_README.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 632 | `experiments/teacher_transfer_v1/SHARED_BYTE_BPB_RESULT.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 633 | `experiments/teacher_transfer_v1/precision_runtime_20261102/nemotron_firsthop_diagnostic_v1/audit.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 634 | `experiments/teacher_transfer_v1/teacher_registry_v1/ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| 635 | `experiments/teacher_transfer_v1/tokenizer_choice_v1/DESIGN_PER_TEACHER_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 636 | `experiments/teacher_transfer_v1/tokenizer_lab_v1/GPU12_EXECUTION_HANDOFF_20261102.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 637 | `missions/headrank-english-tokenizer-20261103/HANDOFF.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 638 | `missions/headrank-english-tokenizer-20261103/study-v2/FINAL_VALIDATION.json` | tracked | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
-| 639 | `missions/headrank-english-tokenizer-20261103/study-v2/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 640 | `missions/headrank-english-tokenizer-20261103/study-v2/RECEIPTS.json` | tracked | 65 | 0 | 0 | 0 | 0 | 0 | 65 |
-| 641 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/ENGLISH_BPS_PROXY_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 642 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/PREREG_R128_R192_DRAFT_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 643 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/SECOND_PANEL_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 644 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/second_panel_v1.py` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 645 | `missions/headrank-english-tokenizer-20261103/study-v2/memory/source_ledger.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
-| 646 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/aggregate_results.json` | tracked | 4 | 0 | 0 | 0 | 0 | 0 | 4 |
-| 647 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/results.json` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| 648 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/package_results.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 649 | `missions/lightning-teacher-match/slices/03-student-iterations/PREREG_STAGED_VS_INTEGRATED_DRAFT_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 650 | `missions/n64-runtime/slices/02-hardware-loop/proof/q6-value-trace.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 651 | `ops/sabi-sc64/cmd/sc64-run` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 652 | `ops/sabi-sc64/cmd/sc64-run-mcp.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 653 | `ops/sabi-sc64/cmd/sc64-run-mcp_test.go` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| 654 | `persona/ultra/EXTERNAL_GENERATION_PROMPTS.md` | tracked | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
-| 655 | `persona/ultra/PERSONA_COMPARISON_COORDINATOR_HANDOFF.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 656 | `persona/ultra/ULTRA_FEM_01_EXECUTION_ORDER.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 657 | `persona/ultra/research_persona_comparison/execution_gpt6_proxy_v1/EXECUTION_REPORT_v1.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 658 | `scripts/build_probe_rom1a.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 659 | `scripts/check_upstream_main_only.sh` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| 660 | `scripts/sc64_firmware_verify_offline.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 661 | `tools/demo_video_v1/demo_test.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 662 | `.claude/settings.local.json` | untracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 663 | `.git/finalize_d640.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 664 | `.git/fix_pass48_rows.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 665 | `.git/fix_round47.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 666 | `.git/lane_pass49.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 667 | `.git/lane_round47.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 668 | `.git/lane_round48.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 669 | `.git/lost-found/other/f7a712a39a351ab666da64f739c1e3149e7552a2` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 670 | `.git/pass59.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 671 | `.git/write_result_d640.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 552 | `docs/research_notes/team/map/stale-docs.md` | tracked | 7 | 7 | 7 | 7 | 7 | 7 | 22 |
+| 553 | `docs/review/sco-73-production-p1-map/REVIEW.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 554 | `docs/review/sco-73-production-p1-map/review_fullmap.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 555 | `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 556 | `docs/transcripts/2026-10-11-hil-codesign/raw/transcript.jsonl` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 557 | `docs/transcripts/2026-10-11-hil-codesign/raw/transcript_full.jsonl` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 558 | `docs/web-bundles/gateware.manifest` | tracked | 1 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 559 | `docs/web-bundles/schedule.manifest` | tracked | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
+| 560 | `docs/web-bundles/tick.manifest` | tracked | 2 | 0 | 0 | 0 | 0 | 1 | 2 |
+| 561 | `experiments/cloud_probe/t64pod/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 562 | `experiments/cloud_probe/t64pod/g2b-quote.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 563 | `experiments/convention_curriculum_v1/author_matrix_v1/main.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 564 | `experiments/convention_curriculum_v1/fact_bank_retro_v1/families.jsonl` | tracked | 24 | 0 | 0 | 0 | 0 | 0 | 24 |
+| 565 | `experiments/convention_curriculum_v1/factory_v1/build_plan_s2_v2.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 566 | `experiments/convention_curriculum_v1/factory_v1/build_plan_s2_v3.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 567 | `experiments/convention_curriculum_v1/factory_v1/cmd/factory/main.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 568 | `experiments/convention_curriculum_v1/factory_v1/ops/qa-worker.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 569 | `experiments/convention_curriculum_v1/factory_v1/ops/shard1-restart.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 570 | `experiments/convention_curriculum_v1/test_g2b_staged_integrated_rebind_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 571 | `experiments/convention_curriculum_v1/test_staged_integrated_schedule_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 572 | `experiments/g2b_sft_design/chat_leakage_receipt.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 573 | `experiments/g2b_sft_design/chat_supply_build.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 574 | `experiments/g2b_sft_design/engram_redteam/RESULT_T1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 575 | `experiments/g2b_sft_design/retro_run/d640/RECIPE_SOURCES.tsv` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 576 | `experiments/g2b_sft_design/retro_run/d640/RERUN.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 577 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/RESULT.md` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
+| 578 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/RESULT.md.before-20261117T095758Z-web-final` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 579 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/SYNTHESIS.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 580 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/initial_tests.json` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
+| 581 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/paired_verification.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 582 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_failure_after_partial_com0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 583 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_failure_after_partial_com0/ok/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 584 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_receipt_failure_aft0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 585 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_final_save_failure_leaves0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 586 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_order_and_weights_unchang0/on/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 587 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/pytest-temp/test_short_iterator_cannot_cer0/o/execution_start.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 588 | `experiments/g2b_sft_design/retro_run/d640/advanced-training/validation/verify_all.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 589 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/CURSOR.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 590 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/count_cc_sample_tokenize_pass58.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 591 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_first_shard_decontam_pass86.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 592 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_first_shard_decontam_pass87.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 593 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_sample_decontam_pass59.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 594 | `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/scan_cc_shard_samples_pass60.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 595 | `experiments/g2b_sft_design/retro_run/d640/sources/S156.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 596 | `experiments/g2b_sft_design/retro_run/d640/sources/S158.html` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 597 | `experiments/g2b_sft_design/retro_run/d640/sources/S261.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 598 | `experiments/g2b_sft_design/retro_run/review/pod_cooldown.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 599 | `experiments/g2b_sft_design/run_p2_cpu_recovery.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 600 | `experiments/g2b_sft_design/wrx80/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 601 | `experiments/g2b_sft_design/wrx80/pending-gpu0-16x32.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 602 | `experiments/g2b_tokenizer/test_phrase_overlap.py` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 603 | `experiments/mamba2_scan_precision_v1/trained_checkpoint_oracle.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 604 | `experiments/neural_composer/s0_preflight_v1/build.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 605 | `experiments/neural_life/RESULT.md` | tracked | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
+| 606 | `experiments/neural_life/pair_v17_v16/REPRODUCE.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 607 | `experiments/neural_life/pair_v17_v16/evidence_manifest.json` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 608 | `experiments/neural_life/pair_v17_v16/experiment.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 609 | `experiments/neural_life/pair_v17_v16/owner_choice.json` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 610 | `experiments/novel_n2_shadow_decoder/pin_sources.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 611 | `experiments/novel_n2_shadow_decoder/source_manifest.json` | tracked | 16 | 0 | 0 | 0 | 0 | 0 | 16 |
+| 612 | `experiments/novel_n3_engram_trace/replay.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 613 | `experiments/novel_n4_state_transactions/arch-width-results.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 614 | `experiments/novel_n4_state_transactions/decoder.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 615 | `experiments/novel_n4_state_transactions/memory_analysis.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 616 | `experiments/novel_n4_state_transactions/results.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 617 | `experiments/novel_n5_joint_acceptance/evidence/manual_skills.json` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
+| 618 | `experiments/novel_n5_joint_acceptance/evidence/source_manifest.json` | tracked | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
+| 619 | `experiments/novel_n5_joint_acceptance/evidence/source_recheck.json` | tracked | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
+| 620 | `experiments/novel_n6_asset_map/candidate_validation_v1.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 621 | `experiments/novel_n6_asset_map/media_map_v1.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 622 | `experiments/novel_n6_asset_map/page_cache_comparison_v1.json` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 623 | `experiments/novel_n7_streaming_head/source_manifest.json` | tracked | 16 | 0 | 0 | 0 | 0 | 0 | 16 |
+| 624 | `experiments/student_quality_predictor_v1/student_quality_predictor_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 625 | `experiments/student_quality_predictor_v1/test_student_quality_predictor_v1.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 626 | `experiments/t64_quality/RESULT.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 627 | `experiments/t64_quality/chain_g3_post_build_nvm_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 628 | `experiments/t64_quality/chain_g4a_dedup_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 629 | `experiments/t64_quality/chain_g4a_gate_v1.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 630 | `experiments/t64_quality/run_persona_free_assistant_cuda_v8.py` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 631 | `experiments/teacher_transfer_v1/PAIRED_KD_ANALYSIS_README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 632 | `experiments/teacher_transfer_v1/SHARED_BYTE_BPB_README.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 633 | `experiments/teacher_transfer_v1/SHARED_BYTE_BPB_RESULT.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 634 | `experiments/teacher_transfer_v1/precision_runtime_20261102/nemotron_firsthop_diagnostic_v1/audit.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 635 | `experiments/teacher_transfer_v1/teacher_registry_v1/ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
+| 636 | `experiments/teacher_transfer_v1/tokenizer_choice_v1/DESIGN_PER_TEACHER_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 637 | `experiments/teacher_transfer_v1/tokenizer_lab_v1/GPU12_EXECUTION_HANDOFF_20261102.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 638 | `missions/headrank-english-tokenizer-20261103/HANDOFF.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 639 | `missions/headrank-english-tokenizer-20261103/study-v2/FINAL_VALIDATION.json` | tracked | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
+| 640 | `missions/headrank-english-tokenizer-20261103/study-v2/README.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 641 | `missions/headrank-english-tokenizer-20261103/study-v2/RECEIPTS.json` | tracked | 65 | 0 | 0 | 0 | 0 | 0 | 65 |
+| 642 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/ENGLISH_BPS_PROXY_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 643 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/PREREG_R128_R192_DRAFT_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 644 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/SECOND_PANEL_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 645 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/second_panel_v1.py` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
+| 646 | `missions/headrank-english-tokenizer-20261103/study-v2/memory/source_ledger.json` | tracked | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| 647 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/aggregate_results.json` | tracked | 4 | 0 | 0 | 0 | 0 | 0 | 4 |
+| 648 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/results.json` | tracked | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
+| 649 | `missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/package_results.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 650 | `missions/lightning-teacher-match/slices/03-student-iterations/PREREG_STAGED_VS_INTEGRATED_DRAFT_v1.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 651 | `missions/n64-runtime/slices/02-hardware-loop/proof/q6-value-trace.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 652 | `ops/sabi-sc64/cmd/sc64-run` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 653 | `ops/sabi-sc64/cmd/sc64-run-mcp.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 654 | `ops/sabi-sc64/cmd/sc64-run-mcp_test.go` | tracked | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
+| 655 | `persona/ultra/EXTERNAL_GENERATION_PROMPTS.md` | tracked | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
+| 656 | `persona/ultra/PERSONA_COMPARISON_COORDINATOR_HANDOFF.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 657 | `persona/ultra/ULTRA_FEM_01_EXECUTION_ORDER.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 658 | `persona/ultra/research_persona_comparison/execution_gpt6_proxy_v1/EXECUTION_REPORT_v1.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 659 | `scripts/build_probe_rom1a.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 660 | `scripts/check_upstream_main_only.sh` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| 661 | `scripts/sc64_firmware_verify_offline.sh` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 662 | `tools/demo_video_v1/demo_test.go` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 663 | `.claude/settings.local.json` | untracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 664 | `.git/finalize_d640.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 665 | `.git/fix_pass48_rows.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 666 | `.git/fix_round47.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 667 | `.git/lane_pass49.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 668 | `.git/lane_round47.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 669 | `.git/lane_round48.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 670 | `.git/lost-found/other/f7a712a39a351ab666da64f739c1e3149e7552a2` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 671 | `.git/pass59.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 672 | `.git/write_result_d640.py` | .git-stray | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 
 ## Recorded commands
 
@@ -736,4 +737,4 @@ grep -rIl -F -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.
 git -C /Users/tech/NVM/workspaces/Tensor64/repo ls-files -s | awk '$1==120000'
 ```
 
-Generated 2026-12-01T03:57:00Z by the map lane; all inputs collected at HEAD da39ace7f5aa4a5e8114f20d3bd4479008015d3f (2026-12-01 03:2x–03:55Z).
+Generated 2026-12-01T05:33:22Z by the map lane; all inputs collected at HEAD da39ace7f5aa4a5e8114f20d3bd4479008015d3f (2026-12-01 03:2x–03:55Z).
