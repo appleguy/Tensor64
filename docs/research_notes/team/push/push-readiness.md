@@ -1,7 +1,7 @@
 # Push-Readiness Audit — Tensor64 `main`
 
-VERIFIED-AT: 2026-12-01T05:43Z
-SCANNED-HEAD: ea135ed5e5eaa18897c254129d8bfd7a3b2a7753
+VERIFIED-AT: 2026-12-01T06:07Z
+SCANNED-HEAD: f7493c01b1f78dd0b0d3cc277bfbdbbee48049e9
 
 Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` (read-only, branch `main`), origin `https://github.com/appleguy/Tensor64.git`.
 Audit host: Mac Studio only. Raw outputs: `notes/team/push/raw/`.
@@ -119,6 +119,8 @@ Verdicts:
 - Tokens (1): `sk-sample-20261029T1533Z` sample label — FP (same hit as (a)).
 - Additional observation (outside (e) scope): owner's personal email also appears in `docs/research_notes/2026-10-20_task_runpod_account_signup_v1.md` (1) and `docs/transcripts/2026-10-11-hil-codesign/raw/transcript.jsonl` (7). Owner-private, acceptable in a repo only the owner's team can read.
 
+Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Post-base deltas scanned: `e7edfc8c..da39ace7` (371 lines, 0 hits), `da39ace7..402f183c` (998 lines, 0 hits), `402f183c..089f4ace1` (136 lines = this report's own publish commit; 0 secrets — the only 2 llmkey pattern hits are the report's own pattern description and the known `sk-sample-…` label, both FP), `089f4ace1..93c535243` (3 lines = this header update; 0 hits), `93c535243..14a5c2fb` (283 lines = team(q6) docs publish; 0 hits), `14a5c2fb..a75d0faab` (3 lines = this header update; 0 hits), `a75d0faab..ea135ed5e` (150 lines = team(map)/team(docs) publishes; 0 hits), `ea135ed5e..fa36d5be4` (3 lines = this header update; 0 hits), `fa36d5be4..f7493c01b` (1806 lines = team(docs)/team(map) publishes; 0 hits). This report's own publish commit (the commit immediately after SCANNED-HEAD) touches only `docs/research_notes/team/push/` (header/coverage lines; 0 secrets).
+
 ## Verdict
 
 **READY** to push `main` to a **PRIVATE** GitHub repository.
@@ -132,5 +134,3 @@ Caveats (non-blocking, keep the repo private):
 2. Large history (~1.14 GiB, 7,623 commits) — expect a long push.
 
 Fixes required: none. No fix executed (per goal).
-
-Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Post-base deltas scanned: `e7edfc8c..da39ace7` (371 lines, 0 hits), `da39ace7..402f183c` (998 lines, 0 hits), `402f183c..089f4ace1` (136 lines = this report's own publish commit; 0 secrets — the only 2 llmkey pattern hits are the report's own pattern description and the known `sk-sample-…` label, both FP), `089f4ace1..93c535243` (3 lines = this header update; 0 hits), `93c535243..14a5c2fb` (283 lines = team(q6) docs publish; 0 hits), `14a5c2fb..a75d0faab` (3 lines = this header update; 0 hits), `a75d0faab..ea135ed5e` (150 lines = team(map)/team(docs) publishes; 0 hits). Any further commit after SCANNED-HEAD (including this report's next publish) is docs-only under `docs/research_notes/team/push/` and is scanned on the delta the same way.
