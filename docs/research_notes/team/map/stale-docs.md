@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T06:19:47Z (HEAD b40c909740be7e81d26eefba9216a8502be576ef)
+VERIFIED-AT: 2026-12-01T06:58:12Z (HEAD f717cf38a1b7d295a3bcd014c063589d5987c08a)
 
 # Stale docs — files still naming obsolete locations/rules
 
@@ -21,7 +21,19 @@ A literal `grep -rIl` over the repo root is forbidden by the PROTOCOL performanc
 3. **Ignored files** — `git ls-files --others --ignored --exclude-standard` → 64,577 files; null-delimited explicit list scanned with `xargs -0 grep -lI` (BRE) → **1101 matches**. (Correction: an earlier scan of this set reported 0 matches via `xargs rg` — that scan never executed: `rg` is not installed on this host, the `127` failure was hidden by `2>/dev/null`, and the exit code was misread. The set was rescaned with `grep` as recorded here.)
 4. **`.git` internals** — scoped `grep -rIl` inside `.git/` only (BRE) → 9 stray files, 1 hit each (A); re-verified under BRE at this HEAD.
 
-**Total: 663 tracked + 1 untracked + 9 .git + 1101 ignored = 1774 files** (scope: **including** `.git`; excluding `.git` the same set is 1765 files) — the set a literal `grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1.100:18100' -e '/Volumes/NVM/Repositories' -e 'no worktrees' -e 'main only' .` run in the repo lists.
+## Scope & method per count (which commands are PROTOCOL-approved)
+
+The PROTOCOL performance rules forbid a single root-level `grep -r`/`find`/`du` over the repo (it caused a kernel panic). Every count below uses a PROTOCOL-approved form; none of them is the forbidden root scan:
+
+| Count | Scope | Method (command form) | PROTOCOL-approved? |
+|---|---|---|---|
+| 663 | tracked files | `git grep -l/-c -I -F -e <each pattern>` (working tree == HEAD, status clean) | yes — sanctioned tracked search |
+| 1 | untracked non-ignored | `git ls-files --others --exclude-standard` (lists 1 file) + per-file `grep -cI` | yes — explicit file |
+| 9 | `.git` internals | `grep -rIl -e <patterns> .git` — scoped to `.git/` only, never the repo root | yes — scoped scan |
+| 1101 | git-ignored files | explicit null-delimited list from `git ls-files --others --ignored --exclude-standard` (64,577 files) + `xargs -0 grep -lI -e <patterns>` | yes — explicit file list, not a root scan |
+| **1774** | total, **incl** `.git` | sum of the four rows above; equivalently what the literal root form `grep -rIl -e <patterns> .` lists — **literal count incl .git, not re-run by reviewer** (see below) | the scoped sum is approved; the root form is forbidden |
+
+**Total: 663 tracked + 1 untracked + 9 .git + 1101 ignored = 1774 files** (scope: **including** `.git`; excluding `.git` the same set is 1765 files).
 
 ### Literal command verification (recorded)
 
@@ -37,19 +49,21 @@ git ls-files | awk -F/ 'NF==1' | xargs grep -lI -e 'AI_Coding_Projects/Tensor64'
 
 Output: **1774 files including `.git` / 1765 excluding `.git`**; the file list is byte-identical to the piecewise reconstruction above (`diff` clean). Notes: the first `experiments/` pass hit the 60s timeout and was re-run per subdirectory; `missions/` was re-run once after list cleanup. `rg` is not installed on this host (an earlier `xargs rg` attempt never executed — see correction above).
 
+**Reviewer note:** the 1774 figure is a *literal count incl `.git`, not re-run by reviewer* — the PROTOCOL performance rules forbid the root-level `grep -rIl` form, so it cannot be re-executed as one command by anyone on this host. It is reproducible two approved ways: (a) sum the four per-scope counts in the table above (each re-runnable with its approved command), or (b) re-run the 38 scoped invocations recorded here and sum the outputs.
+
 Every file that matches is listed below — all 663 tracked files (of which 261 are Markdown docs across all classes), plus 1101 ignored, 1 untracked and 9 .git files, annotated by status — so the listed count equals the literal `grep -rIl` output. Hit counts are lines matching at least one pattern; per-pattern columns overlap (one line can match several patterns), so columns do not need to sum to the total.
 
 ## Summary by pattern
 
 | Pattern | Literal string | Files | Hit lines |
 |---|---|---|---|
-| A | `AI_Coding_Projects/Tensor64` | 1731 | 10366 |
-| B | `Repositories/Tensor64` | 2 | 8 |
-| C | `10.0.1.100:18100` | 1 | 7 |
-| D | `/Volumes/NVM/Repositories` | 2 | 8 |
-| E | `no worktrees` | 7 | 18 |
-| F | `main only` | 45 | 52 |
-| **union** | any of the 6 | **1774** | **10434** (tracked 2324 + non-tracked 8110) |
+| A | `AI_Coding_Projects/Tensor64` | 1731 | 10368 |
+| B | `Repositories/Tensor64` | 2 | 10 |
+| C | `10.0.1.100:18100` | 1 | 9 |
+| D | `/Volumes/NVM/Repositories` | 2 | 10 |
+| E | `no worktrees` | 7 | 20 |
+| F | `main only` | 45 | 54 |
+| **union** | any of the 6 | **1774** | **10436** (tracked 2326 + non-tracked 8110) |
 
 ## Files (1774)
 
@@ -1715,7 +1729,7 @@ Every file that matches is listed below — all 663 tracked files (of which 261 
 | 1658 | `docs/research_notes/t64_engram_training_recipe/sources/S119.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1659 | `docs/research_notes/team/docs/README-draft.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1660 | `docs/research_notes/team/docs/docs-index.md` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| 1661 | `docs/research_notes/team/map/stale-docs.md` | tracked | 10 | 10 | 10 | 10 | 10 | 10 | 25 |
+| 1661 | `docs/research_notes/team/map/stale-docs.md` | tracked | 9 | 9 | 9 | 9 | 9 | 9 | 24 |
 | 1662 | `docs/review/sco-73-production-p1-map/REVIEW.md` | tracked | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
 | 1663 | `docs/review/sco-73-production-p1-map/review_fullmap.py` | tracked | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 1664 | `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md` | tracked | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
@@ -1852,4 +1866,4 @@ grep -rIl -e 'AI_Coding_Projects/Tensor64' -e 'Repositories/Tensor64' -e '10.0.1
 git -C /Users/tech/NVM/workspaces/Tensor64/repo ls-files -s | awk '$1==120000'
 ```
 
-Generated 2026-12-01T06:19:47Z by the map lane; all inputs collected at HEAD b40c909740be7e81d26eefba9216a8502be576ef.
+Generated 2026-12-01T06:58:12Z by the map lane; all inputs collected at HEAD f717cf38a1b7d295a3bcd014c063589d5987c08a.

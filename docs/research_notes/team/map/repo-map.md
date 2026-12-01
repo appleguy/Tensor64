@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T06:22:15Z — HEAD b40c909740be7e81d26eefba9216a8502be576ef (main; live check `date -u` + `git log -1` at 06:18Z, `git status --porcelain` clean except untracked `.claude/`)
+VERIFIED-AT: 2026-12-01T06:58:44Z — HEAD f717cf38a1b7d295a3bcd014c063589d5987c08a (main; live check `date -u` + `git log -1` at 06:51Z, `git status --porcelain` clean except untracked `.claude/`)
 
 # repo-map — Tensor64 one-trunk repo
 
@@ -10,7 +10,7 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 - last commit = `git log -1 --format=%cs -- <dir>` (last commit touching the path)
 - key entry doc = from `ls <dir>` / `git ls-files -- <dir>`
 
-**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f` (only `AGENTS.md` + `docs/` changed; `docs/` re-measured); re-verified 05:2x–06:22Z at HEADs `14a5c2fb5`→`b40c90974` after further lane publishes (only `docs/` touched: 2615/69M/2026-11-30 at each check; every other row confirmed unchanged via `git diff --name-only`; tracked stale-set stable at 663 throughout).
+**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f` (only `AGENTS.md` + `docs/` changed; `docs/` re-measured); re-verified 05:2x–06:58Z at HEADs `14a5c2fb5`→`f717cf38a` after further lane publishes (only `docs/` touched: 2615/69M/2026-11-30 at each check; every other row confirmed unchanged via `git diff --name-only`; tracked stale-set stable at 663 throughout).
 
 ## Top-level directories (36)
 
@@ -129,4 +129,4 @@ ls -1 /Users/tech/NVM/workspaces/Tensor64/repo
 git -C /Users/tech/NVM/workspaces/Tensor64/repo diff --name-only e7edfc8c95dedd78d625d00da67b7aafe1b2318e..HEAD
 ```
 
-Generated 2026-12-01 06:22Z by the map lane (re-verified at HEAD b40c90974).
+Generated 2026-12-01 06:58Z by the map lane (re-verified at HEAD f717cf38a).
