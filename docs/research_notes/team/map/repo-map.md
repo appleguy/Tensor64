@@ -1,4 +1,4 @@
-VERIFIED-AT: 2026-12-01T06:58:44Z — HEAD f717cf38a1b7d295a3bcd014c063589d5987c08a (main; live check `date -u` + `git log -1` at 06:51Z, `git status --porcelain` clean except untracked `.claude/`)
+VERIFIED-AT: 2026-12-01T18:04:14Z — HEAD 7cb0898aa84cc4bc52020a091ebdc7ebc59d7c15 (main; live check `date -u` + `git log -1` at 18:04Z, `git status --porcelain` clean except untracked `.claude/`)
 
 # repo-map — Tensor64 one-trunk repo
 
@@ -10,7 +10,7 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 - last commit = `git log -1 --format=%cs -- <dir>` (last commit touching the path)
 - key entry doc = from `ls <dir>` / `git ls-files -- <dir>`
 
-**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f` (only `AGENTS.md` + `docs/` changed; `docs/` re-measured); re-verified 05:2x–06:58Z at HEADs `14a5c2fb5`→`f717cf38a` after further lane publishes (only `docs/` touched: 2615/69M/2026-11-30 at each check; every other row confirmed unchanged via `git diff --name-only`; tracked stale-set stable at 663 throughout).
+**Collection & re-verification:** metrics collected 2026-12-01 01:30–01:50Z at HEAD `e7edfc8c`; re-verified 03:2x–03:57Z at HEAD `da39ace7f` (only `AGENTS.md` + `docs/` changed; `docs/` re-measured); re-verified 05:2x–06:58Z at HEADs `14a5c2fb5`→`f717cf38a` (only `docs/` touched; tracked stale-set stable at 663 throughout); re-verified 17:46–18:04Z at HEADs `a5cb46497`→`7cb0898aa` after pebble25 lane publishes (only `docs/` touched: 2617/69M/2026-12-01; every other row confirmed unchanged via `git diff --name-only`; tracked stale-set stable at 662 throughout; archive size corrected to 265M after novel_n6_asset_map fixtures were found tracked).
 
 ## Top-level directories (36)
 
@@ -30,14 +30,14 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 | Markdown-Renderer | Markdown rendering experiments (font pareto, queue) | 64 | 394M | 2026-11-16 | `README.md` | | `git ls-files -- Markdown-Renderer \| wc -l` · `du -sh Markdown-Renderer` · `git log -1 --format=%cs -- Markdown-Renderer` |
 | Runtime | Runtime state dir (state/ares), empty (untracked) | 0 | 0B | never tracked | — (empty) | | `git ls-files -- Runtime \| wc -l` · `du -sh Runtime` · `git log -1 --format=%cs -- Runtime` |
 | __pycache__ | Python bytecode cache (untracked) | 0 | 8K | never tracked | — | | `git ls-files -- __pycache__ \| wc -l` · `du -sh __pycache__` · `git log -1 --format=%cs -- __pycache__` |
-| archive | Archived workspace history (paperclip-workspace) + private-catalog migration | 2386 | 139M | 2026-11-30 | `paperclip-workspace/AGENTS.md` (breakdown below) | | `git ls-files -- archive \| wc -l` · `du -sh archive` · `git log -1 --format=%cs -- archive` |
+| archive | Archived workspace history (paperclip-workspace) + private-catalog migration | 2386 | 265M | 2026-12-01 | `paperclip-workspace/AGENTS.md` (breakdown below) | | `git ls-files -- archive \| wc -l` · `du -sh archive` · `git log -1 --format=%cs -- archive` |
 | audits | Independent audit receipts (fastpi capacity) | 3 | 80K | 2026-10-25 | `fastpi_capacity/TEST_RECEIPT.md` | | `git ls-files -- audits \| wc -l` · `du -sh audits` · `git log -1 --format=%cs -- audits` |
-| benchmarks | N64/host benchmark ROMs and results | 3921 | 1.6G | 2026-11-30 | `n64/README.md` | | `git ls-files -- benchmarks \| wc -l` · `du -sh benchmarks` · `git log -1 --format=%cs -- benchmarks` |
+| benchmarks | N64/host benchmark ROMs and results | 3926 | 1.6G | 2026-12-01 | `n64/README.md` | | `git ls-files -- benchmarks \| wc -l` · `du -sh benchmarks` · `git log -1 --format=%cs -- benchmarks` |
 | build | Falcon build trees + Makefile `.before` snapshots | 1208 | 2.6G | 2026-11-30 | — (falcon_* trees, no doc) | | `git ls-files -- build \| wc -l` · `du -sh build` · `git log -1 --format=%cs -- build` |
-| codesign | Hardware/model codesign evidence (binding chains, tick e2e, event sim) | 3529 | 7.9G | 2026-11-30 | `README.md` | | `git ls-files -- codesign \| wc -l` · `du -sh codesign` · `git log -1 --format=%cs -- codesign` |
+| codesign | Hardware/model codesign evidence (binding chains, tick e2e, event sim) | 3529 | 7.9G | 2026-12-01 | `README.md` | | `git ls-files -- codesign \| wc -l` · `du -sh codesign` · `git log -1 --format=%cs -- codesign` |
 | data | Falcon weight .bin files + miniature data | 7 | 7.1M | 2026-10-03 | — (raw data) | | `git ls-files -- data \| wc -l` · `du -sh data` · `git log -1 --format=%cs -- data` |
 | dist | Local dist payloads (cost-primitives-rev4, SC64 host tools); content gitignored since 2026-11-14 | 0 | 6.8M | 2026-11-14 (last touch; 0 tracked now) | — (`summercart64_payload/host-tools`) | | `git ls-files -- dist \| wc -l` · `du -sh dist` · `git log -1 --format=%cs -- dist` |
-| docs | Project docs, research notes, team-lane deliverables | 2615 | 69M | 2026-11-30 | `INDEX.md` | | `git ls-files -- docs \| wc -l` · `du -sh docs` · `git log -1 --format=%cs -- docs` |
+| docs | Project docs, research notes, team-lane deliverables | 2617 | 69M | 2026-12-01 | `INDEX.md` | | `git ls-files -- docs \| wc -l` · `du -sh docs` · `git log -1 --format=%cs -- docs` |
 | eval_outputs | Eval sweep JSON outputs + datasets | 3 | 975M | 2026-10-03 | — (JSON outputs) | | `git ls-files -- eval_outputs \| wc -l` · `du -sh eval_outputs` · `git log -1 --format=%cs -- eval_outputs` |
 | experiments | Experiment workspaces (g2b tokenizer, novel_n*, teacher transfer, dory, cloud probe) | 5317 | 3.4G | 2026-11-30 | — (per-experiment notes) | | `git ls-files -- experiments \| wc -l` · `du -sh experiments` · `git log -1 --format=%cs -- experiments` |
 | lanes | Research lane notes (t-tok-ops) | 10 | 44K | 2026-11-17 | `RESEARCH.md` | | `git ls-files -- lanes \| wc -l` · `du -sh lanes` · `git log -1 --format=%cs -- lanes` |
@@ -46,7 +46,7 @@ Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` — one trunk: `main` is the on
 | ops | Ops tooling (repository-hygiene gitignore, sabi-sc64 seat) | 11 | 92K | 2026-11-20 | — (`sabi-sc64/serve.zsh`) | | `git ls-files -- ops \| wc -l` · `du -sh ops` · `git log -1 --format=%cs -- ops` |
 | persona | Persona specs + ultra persona experiments | 92 | 1.5M | 2026-11-05 | `1990S_EARLY_2000S_ASSISTANT_SPEC.md` | | `git ls-files -- persona \| wc -l` · `du -sh persona` · `git log -1 --format=%cs -- persona` |
 | results | Persona eval results | 2 | 28K | 2026-10-11 | `PERSONA_EVAL_REPORT.md` | | `git ls-files -- results \| wc -l` · `du -sh results` · `git log -1 --format=%cs -- results` |
-| scripts | Repo scripts (probe ROM builds, checks) | 254 | 11M | 2026-11-30 | — (scripts, no doc) | | `git ls-files -- scripts \| wc -l` · `du -sh scripts` · `git log -1 --format=%cs -- scripts` |
+| scripts | Repo scripts (probe ROM builds, checks) | 257 | 12M | 2026-12-01 | — (scripts, no doc) | | `git ls-files -- scripts \| wc -l` · `du -sh scripts` · `git log -1 --format=%cs -- scripts` |
 | tests | pytest test suite | 13 | 268K | 2026-11-25 | — (test_*.py) | | `git ls-files -- tests \| wc -l` · `du -sh tests` · `git log -1 --format=%cs -- tests` |
 | toolchain-cache | N64 toolchain cache | 5 | 116M | 2026-10-02 | `README.md` | | `git ls-files -- toolchain-cache \| wc -l` · `du -sh toolchain-cache` · `git log -1 --format=%cs -- toolchain-cache` |
 | tools | Tooling (hilplan, g1score, cache sentinel, corpus tools) | 84 | 25M | 2026-11-30 | `DESKTOP_COMMANDER_TRANSPORT.md` | | `git ls-files -- tools \| wc -l` · `du -sh tools` · `git log -1 --format=%cs -- tools` |
@@ -57,9 +57,9 @@ Root files (not directories): `README.md` (still names the obsolete `/Volumes/NV
 
 ## archive/ breakdown (one level deeper)
 
-`archive/` itself: 2386 tracked files, 139M, last commit 2026-11-30 — merged history of the paperclip workspace plus the private-catalog migration (3 commits merged under `archive/private-catalog/` in `e7edfc8c`).
+`archive/` itself: 2386 tracked files, 265M, last commit 2026-12-01 — merged history of the paperclip workspace plus the private-catalog migration (3 commits merged under `archive/private-catalog/` in `e7edfc8c`).
 
-### archive/paperclip-workspace (2380 tracked, 138M, 2026-11-30; entry `AGENTS.md`)
+### archive/paperclip-workspace (2380 tracked, 265M, 2026-12-01; entry `AGENTS.md`)
 
 | child | purpose | files | size | last commit | key entry doc | recorded commands (files · size · last commit) |
 |---|---|---|---|---|---||---|
@@ -67,12 +67,12 @@ Root files (not directories): `README.md` (still names the obsolete `/Volumes/NV
 | .paperclip | Paperclip config | 3 | 0B | 2026-11-30 | — | | `git ls-files -- archive/paperclip-workspace/.paperclip \| wc -l` · `du -sh archive/paperclip-workspace/.paperclip` · `git log -1 --format=%cs -- archive/paperclip-workspace/.paperclip` |
 | .pcbridge | Paperclip bridge config | 1 | 4K | 2026-11-30 | — | | `git ls-files -- archive/paperclip-workspace/.pcbridge \| wc -l` · `du -sh archive/paperclip-workspace/.pcbridge` · `git log -1 --format=%cs -- archive/paperclip-workspace/.pcbridge` |
 | g2a_decoding | G2-A decoding study (coherence) scripts + report | 40 | 392K | 2026-11-30 | `REPORT.md` | | `git ls-files -- archive/paperclip-workspace/g2a_decoding \| wc -l` · `du -sh archive/paperclip-workspace/g2a_decoding` · `git log -1 --format=%cs -- archive/paperclip-workspace/g2a_decoding` |
-| lead | Lead-lane workspace (cursors, handoffs, pebble25-opt) | 256 | 35M | 2026-11-30 | `CURSOR.md` | | `git ls-files -- archive/paperclip-workspace/lead \| wc -l` · `du -sh archive/paperclip-workspace/lead` · `git log -1 --format=%cs -- archive/paperclip-workspace/lead` |
+| lead | Lead-lane workspace (cursors, handoffs, pebble25-opt) | 256 | 35M | 2026-12-01 | `CURSOR.md` | | `git ls-files -- archive/paperclip-workspace/lead \| wc -l` · `du -sh archive/paperclip-workspace/lead` · `git log -1 --format=%cs -- archive/paperclip-workspace/lead` |
 | novel_n2_shadow_decoder | Novel lane: shadow decoder | 29 | 34M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n2_shadow_decoder \| wc -l` · `du -sh archive/paperclip-workspace/novel_n2_shadow_decoder` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n2_shadow_decoder` |
 | novel_n3_engram_trace | Novel lane: engram trace | 715 | 36M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n3_engram_trace \| wc -l` · `du -sh archive/paperclip-workspace/novel_n3_engram_trace` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n3_engram_trace` |
 | novel_n4_state_transactions | Novel lane: state transactions | 35 | 2.8M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n4_state_transactions \| wc -l` · `du -sh archive/paperclip-workspace/novel_n4_state_transactions` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n4_state_transactions` |
 | novel_n5_joint_acceptance | Novel lane: joint acceptance | 38 | 1.3M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n5_joint_acceptance \| wc -l` · `du -sh archive/paperclip-workspace/novel_n5_joint_acceptance` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n5_joint_acceptance` |
-| novel_n6_asset_map | Novel lane: asset map | 15 | 360K | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n6_asset_map \| wc -l` · `du -sh archive/paperclip-workspace/novel_n6_asset_map` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n6_asset_map` |
+| novel_n6_asset_map | Novel lane: asset map | 15 | 126M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n6_asset_map \| wc -l` · `du -sh archive/paperclip-workspace/novel_n6_asset_map` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n6_asset_map` |
 | novel_n7_streaming_head | Novel lane: streaming head | 28 | 1.9M | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n7_streaming_head \| wc -l` · `du -sh archive/paperclip-workspace/novel_n7_streaming_head` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n7_streaming_head` |
 | novel_n8_visible_generation | Novel lane: visible generation | 21 | 296K | 2026-11-30 | `README.md` | | `git ls-files -- archive/paperclip-workspace/novel_n8_visible_generation \| wc -l` · `du -sh archive/paperclip-workspace/novel_n8_visible_generation` · `git log -1 --format=%cs -- archive/paperclip-workspace/novel_n8_visible_generation` |
 | prompt-pack-20261031 | SCO prompt pack (SCO-335-E / SCO-339-A) | 6 | 28K | 2026-11-30 | `SCO-335-E.md` | | `git ls-files -- archive/paperclip-workspace/prompt-pack-20261031 \| wc -l` · `du -sh archive/paperclip-workspace/prompt-pack-20261031` · `git log -1 --format=%cs -- archive/paperclip-workspace/prompt-pack-20261031` |
@@ -129,4 +129,4 @@ ls -1 /Users/tech/NVM/workspaces/Tensor64/repo
 git -C /Users/tech/NVM/workspaces/Tensor64/repo diff --name-only e7edfc8c95dedd78d625d00da67b7aafe1b2318e..HEAD
 ```
 
-Generated 2026-12-01 06:58Z by the map lane (re-verified at HEAD f717cf38a).
+Generated 2026-12-01 18:04Z by the map lane (re-verified at HEAD 7cb0898aa).
