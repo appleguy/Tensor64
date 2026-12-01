@@ -1,7 +1,7 @@
 # Tensor64 docs index (de-duplicated, by topic) — DRAFT
 
-**DRAFT** — docs lane. **VERIFIED-AT:** 2026-12-01T06:05Z (UTC) — `git -C repo rev-parse main` = `f7493c01b1f78dd0b0d3cc277bfbdbbee48049e9`, branch `main` (original inventory batch 2026-12-01 01:25–01:45 UTC at HEAD `e7edfc8c95`; re-checked 03:54Z after `da39ace7f` (lead, "docs(AGENTS): Studio workspace…", which touched only `AGENTS.md`), and again 06:05Z — since the inventory only lane-deliverable folders under `docs/research_notes/team/*` changed, verified `git diff --name-only e7edfc8c95..f7493c01b -- docs/` excluding `team/` = empty). Paths are relative to `/Users/tech/NVM/workspaces/Tensor64/repo/`.
-**Map-lane consistency:** `notes/team/map/deliver/` was empty at first verification (2026-12-01T02:58Z), then the map lane published `repo-map.md` + `stale-docs.md` (commit `402f183ca`, republished `48acb152f`/`ea135ed5e`, `f7493c01b`; current versions VERIFIED-AT 2026-12-01T05:52Z — repo-map re-verified at HEAD `41ccec45a`, stale-docs total revised to 1774 incl. 1101 ignored files after correcting a failed earlier scan). Reconciled 2026-12-01T06:13Z — see §8.
+**DRAFT** — docs lane. **VERIFIED-AT:** 2026-12-01T07:15Z (UTC) — `git -C repo rev-parse main` = `dfb9dbb6c4c4ea988efbb0c416a332b84c4ff6d4`, branch `main` (original inventory batch 2026-12-01 01:25–01:45 UTC at HEAD `e7edfc8c95`; re-checked 03:54Z after `da39ace7f` (lead, "docs(AGENTS): Studio workspace…", which touched only `AGENTS.md`), again 06:05Z, and again 07:15Z — since the inventory only lane-deliverable folders under `docs/research_notes/team/*` changed, verified `git diff --name-only e7edfc8c95..dfb9dbb6c4c4ea988efbb0c416a332b84c4ff6d4 -- docs/` excluding `team/` = empty). Paths are relative to `/Users/tech/NVM/workspaces/Tensor64/repo/`.
+**Map-lane consistency:** `notes/team/map/deliver/` was empty at first verification (2026-12-01T02:58Z), then the map lane published `repo-map.md` + `stale-docs.md` (commit `402f183ca`, republished `48acb152f`/`ea135ed5e`, `f7493c01b`; current versions VERIFIED-AT 2026-12-01T06:58:44Z — repo-map re-verified at HEAD `f717cf38a`, stale-docs total 1774 incl. 1101 ignored files after correcting a failed earlier scan). Reconciled 2026-12-01T07:15Z — see §8.
 
 ## Recorded inventory commands (and outputs)
 
@@ -115,14 +115,150 @@ Status labels: **current** (live entry point) · **historical** (dated evidence,
 - `missions/diffusion-text-lm/` — `SPEC.md` + slices — **parked** (INDEX.md: status conflict noted; PLANNING_ITERATIONS says parked).
 - `missions/headrank-english-tokenizer-20261103/HANDOFF.md` — execution handoff for the 2026-11-03 head-rank/tokenizer decision space — **historical**.
 
-## 8. Consistency with map-lane deliverables (reconciled 2026-12-01T06:13Z)
+## 8. Consistency with map-lane deliverables (reconciled 2026-12-01T07:15Z)
 
-The map lane published `notes/team/map/deliver/repo-map.md` and `stale-docs.md` (first `402f183ca`; republished `48acb152f`/`ea135ed5e`, `f7493c01b`; current versions VERIFIED-AT 2026-12-01T05:52Z — repo-map re-verified at HEAD `41ccec45a`; stale-docs total revised to the owner-verified 1774 after correcting a failed earlier ignored-file scan). This index was checked against both:
+The map lane published `notes/team/map/deliver/repo-map.md` and `stale-docs.md` (first `402f183ca`; republished `48acb152f`/`ea135ed5e`, `f7493c01b`; current versions VERIFIED-AT 2026-12-01T06:58:44Z — repo-map re-verified at HEAD `f717cf38a`; stale-docs total revised to the owner-verified 1774 after correcting a failed earlier ignored-file scan). This index was checked against both (re-checked 2026-12-01T07:15Z):
 
-- **Counts reconcile.** This index: 2609 working-tree files under `docs/` (`find docs -type f | wc -l`, at `e7edfc8c9`, includes untracked `docs/.DS_Store`). `repo-map.md` (current version): **2615 tracked** files (`git ls-files -- docs | wc -l`, re-verified through 05:52Z at `41ccec45a`) — an exact match with my independent verification of 2615 (2026-12-01T05:2xZ). (The first map version reported 2608 at `da39ace7f`; the delta is later lane publishes under `docs/research_notes/team/*`.) Different snapshot points/metrics (working-tree vs tracked) — no contradiction; the topic grouping above is unaffected.
+- **Counts reconcile.** This index: 2609 working-tree files under `docs/` (`find docs -type f | wc -l`, at `e7edfc8c9`, includes untracked `docs/.DS_Store`). `repo-map.md` (current version): **2615 tracked** files (`git ls-files -- docs | wc -l`, re-verified 06:58:44Z at `f717cf38a`) — an exact match with my independent verification of 2615 (2026-12-01T07:10Z). (The first map version reported 2608 at `da39ace7f`; the delta is later lane publishes under `docs/research_notes/team/*`.) Different snapshot points/metrics (working-tree vs tracked) — no contradiction; the topic grouping above is unaffected.
 - **Stale-location findings agree.** `stale-docs.md` (current: **1774** files matching the six obsolete patterns A–F — 663 tracked + 1 untracked + 9 `.git` + 1101 ignored; the revised ignored-file scan corrects an earlier failed `rg` run and reproduces the owner-verified literal `grep -rIl` count of 1774) corroborates this index's superseded/stale marks: `docs/REPOSITORY_WORKFLOW.md` (pattern A, line 9 — flagged in my §2/§5), `docs/research_notes/2026-10-13_principal_architect_cursor.md` (A — stale, my §3), `2026-10-19_codesign_lead_cursor.md` (A+E — historical, my §3), archive CURSOR-* files (A/E — historical by construction, my §4.9). `repo-map.md` separately notes root `README.md` still names the obsolete space-variant checkout path (line 15 — now noted in my §1).
 - **This lane's own files.** `stale-docs.md` lists this lane's published copies (rows 1659–1660): `README-draft.md` (A=1: the Mac Pro data path `/Volumes/NVM/AI_Coding_Projects/Tensor64-work/` substring — an accurate data location per `data-pointers/README.md`, not the obsolete checkout) and `docs-index.md` (A=1: the literal path quoted in this §8). Both are intentional, explicitly marked citations — evidence/consistency notes, not stale instructions.
 - **No conflicts found.** No map-lane statement contradicts this index; the current repo-map docs count (2615) matches my verified count exactly.
+
+## 9. Recorded path-existence check over every path cited in both drafts
+
+**2026-12-01T07:15Z, main `dfb9dbb6c4c4ea988efbb0c416a332b84c4ff6d4`.** Every path cited in `README-draft.md` and `AGENTS-draft.md` was checked with `test -e` (`[ -e <path> ]`). Repo-relative paths used the repo as base (`cd /Users/tech/NVM/workspaces/Tensor64/repo && [ -e <path> ]`); workspace-relative paths used the workspace root as base; absolute paths were checked as-is. Commands and outputs are recorded below verbatim.
+
+Template paths with a `<lane>` placeholder (`notes/team/<lane>/`, `notes/team/<lane>/deliver/`, `repo/docs/research_notes/team/<lane>/`, `team/<lane>/CURSOR.md`, `team/<lane>/ESCALATE.md`, `team/<lane>/HANDOFF.md`) are patterns, not literal paths — they are not stat-checked literally; their concrete instances for this lane were checked instead: `notes/team/docs/deliver/`, `team/docs/CURSOR.md`, `team/docs/GOAL.txt`, `team/docs/ESCALATE.md`, `docs/research_notes/team/docs/` (all `OK`). `private/` is cited in both drafts as off-limits (owner rule) and was **not** stat-checked — it is listed in the workspace-root `ls` output (recorded in the README appendix) as present; no read or stat was performed.
+
+Command (repo-relative, repo as base):
+
+```
+cd /Users/tech/NVM/workspaces/Tensor64/repo && for p in SPEC.md README.md AGENTS.md CLAUDE.md USER_REQUIREMENTS.md CURSOR.md RESULT.md RESUME.md docs/INDEX.md docs/REPOSITORY_WORKFLOW.md docs/CURRENT_PROGRAM_STATUS.md docs/PROJECT_BRIEF.md docs/RESEARCH_LOG.md docs/PLANNING_ITERATIONS.md docs/PORTFOLIO_LANES.md docs/AGENT_REFERENCE_DETAIL.md docs/SELF_HOSTED_CI.md docs/PARKED.md docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md docs/PHYSICAL_N64_BENCHMARK_LADDER.md docs/REAL_HARDWARE_TELEMETRY_ROM_PLAN.md docs/ENVIRONMENT_MAP_MAC_2026-10-03.md docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md docs/research_notes/2026-11-14_model_quality_focus_plan.md docs/research_notes/2026-10-29_repo_organization_proposal_v1.md docs/research_notes/2026-10-13_principal_architect_cursor.md docs/research_notes/ULTRA_DECISION_LEDGER.md scripts/ci/run-portable-gates.sh scripts/check_upstream_main_only.sh scripts/ci/run-falcon-golden.sh scripts/ci/verify-falcon-pack.sh scripts/ci/private_asset_guard.py scripts/ci/test_private_asset_guard.py scripts/test_hardware_telemetry_extractor.py scripts/test_sc64_capture_artifacts.py scripts/test_sc64_live_policy.py scripts/sc64_lock.py scripts/sc64_console_reset.py benchmarks/n64/Makefile benchmarks/n64/README.md benchmarks/n64/tools/run_ares_mac.sh benchmarks/n64/extract_hardware_telemetry.py codesign/README.md codesign/event_sim/README.md n64-reference/INDEX.md missions/lightning-teacher-match/SPEC.md missions/n64-runtime/SPEC.md missions/diffusion-text-lm/SPEC.md .github/workflows/ci.yml .github/workflows/private-asset-gate.yml conftest.py tests tests/verify_b1_q14_pack.py .venv .venv/bin data build/falcon_sd/falcon.t64f build/falcon_sd_actual/falcon.t64f missions/lightning-teacher-match missions/n64-runtime missions/diffusion-text-lm docs/research_notes/team/docs; do [ -e "$p" ] && echo "OK repo/$p" || echo "MISS repo/$p"; done
+```
+
+Output (62 paths, all `OK`, none `MISS`):
+
+```
+=== repo-relative paths (base: repo/) ===
+OK repo/SPEC.md
+OK repo/README.md
+OK repo/AGENTS.md
+OK repo/CLAUDE.md
+OK repo/USER_REQUIREMENTS.md
+OK repo/CURSOR.md
+OK repo/RESULT.md
+OK repo/RESUME.md
+OK repo/docs/INDEX.md
+OK repo/docs/REPOSITORY_WORKFLOW.md
+OK repo/docs/CURRENT_PROGRAM_STATUS.md
+OK repo/docs/PROJECT_BRIEF.md
+OK repo/docs/RESEARCH_LOG.md
+OK repo/docs/PLANNING_ITERATIONS.md
+OK repo/docs/PORTFOLIO_LANES.md
+OK repo/docs/AGENT_REFERENCE_DETAIL.md
+OK repo/docs/SELF_HOSTED_CI.md
+OK repo/docs/PARKED.md
+OK repo/docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md
+OK repo/docs/PHYSICAL_N64_BENCHMARK_LADDER.md
+OK repo/docs/REAL_HARDWARE_TELEMETRY_ROM_PLAN.md
+OK repo/docs/ENVIRONMENT_MAP_MAC_2026-10-03.md
+OK repo/docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md
+OK repo/docs/research_notes/2026-11-14_model_quality_focus_plan.md
+OK repo/docs/research_notes/2026-10-29_repo_organization_proposal_v1.md
+OK repo/docs/research_notes/2026-10-13_principal_architect_cursor.md
+OK repo/docs/research_notes/ULTRA_DECISION_LEDGER.md
+OK repo/scripts/ci/run-portable-gates.sh
+OK repo/scripts/check_upstream_main_only.sh
+OK repo/scripts/ci/run-falcon-golden.sh
+OK repo/scripts/ci/verify-falcon-pack.sh
+OK repo/scripts/ci/private_asset_guard.py
+OK repo/scripts/ci/test_private_asset_guard.py
+OK repo/scripts/test_hardware_telemetry_extractor.py
+OK repo/scripts/test_sc64_capture_artifacts.py
+OK repo/scripts/test_sc64_live_policy.py
+OK repo/scripts/sc64_lock.py
+OK repo/scripts/sc64_console_reset.py
+OK repo/benchmarks/n64/Makefile
+OK repo/benchmarks/n64/README.md
+OK repo/benchmarks/n64/tools/run_ares_mac.sh
+OK repo/benchmarks/n64/extract_hardware_telemetry.py
+OK repo/codesign/README.md
+OK repo/codesign/event_sim/README.md
+OK repo/n64-reference/INDEX.md
+OK repo/missions/lightning-teacher-match/SPEC.md
+OK repo/missions/n64-runtime/SPEC.md
+OK repo/missions/diffusion-text-lm/SPEC.md
+OK repo/.github/workflows/ci.yml
+OK repo/.github/workflows/private-asset-gate.yml
+OK repo/conftest.py
+OK repo/tests
+OK repo/tests/verify_b1_q14_pack.py
+OK repo/.venv
+OK repo/.venv/bin
+OK repo/data
+OK repo/build/falcon_sd/falcon.t64f
+OK repo/build/falcon_sd_actual/falcon.t64f
+OK repo/missions/lightning-teacher-match
+OK repo/missions/n64-runtime
+OK repo/missions/diffusion-text-lm
+OK repo/docs/research_notes/team/docs
+```
+
+Command (workspace-relative, workspace root as base):
+
+```
+cd /Users/tech/NVM/workspaces/Tensor64 && for p in repo notes notes/MOVE-LOG.md notes/triage notes/team/docs/deliver notes/team/docs/deliver/README-draft.md notes/team/docs/deliver/AGENTS-draft.md notes/team/docs/deliver/docs-index.md notes/team/push data-pointers/README.md handoffs research research/n64-research research/t64-ml-research artifacts artifacts/paperclip artifacts/reconciled lead lead/t64-commit lead/t64-publish team team/PROTOCOL.md team/docs/CURSOR.md team/docs/GOAL.txt team/docs/ESCALATE.md scratch; do [ -e "$p" ] && echo "OK $p" || echo "MISS $p"; done
+```
+
+Command (absolute paths, as-is):
+
+```
+for p in /Users/tech/NVM/workspaces/Tensor64 /Volumes/sNVM /Volumes/sNVM/workspaces/Tensor64 /usr/bin/python3 /Applications/Xcode.app/Contents/Developer/usr/bin/python3 /Applications; do [ -e "$p" ] && echo "OK $p" || echo "MISS $p"; done
+```
+
+Output (26 workspace-relative + 6 absolute paths, all `OK`, none `MISS`):
+
+```
+=== workspace-relative paths (base: workspace root) ===
+OK repo
+OK notes
+OK notes/MOVE-LOG.md
+OK notes/triage
+OK notes/team/docs/deliver
+OK notes/team/docs/deliver/README-draft.md
+OK notes/team/docs/deliver/AGENTS-draft.md
+OK notes/team/docs/deliver/docs-index.md
+OK notes/team/push
+OK data-pointers/README.md
+OK handoffs
+OK research
+OK research/n64-research
+OK research/t64-ml-research
+OK artifacts
+OK artifacts/paperclip
+OK artifacts/reconciled
+OK lead
+OK lead/t64-commit
+OK lead/t64-publish
+OK team
+OK team/PROTOCOL.md
+OK team/docs/CURSOR.md
+OK team/docs/GOAL.txt
+OK team/docs/ESCALATE.md
+OK scratch
+
+=== absolute paths ===
+OK /Users/tech/NVM/workspaces/Tensor64
+OK /Volumes/sNVM
+OK /Volumes/sNVM/workspaces/Tensor64
+OK /usr/bin/python3
+OK /Applications/Xcode.app/Contents/Developer/usr/bin/python3
+OK /Applications
+```
+
+Additionally verified at the same time: `/Users/tech/NVM` is a symlink to `/Volumes/sNVM` (`ls -ld` both spellings — both resolve to the same directory), and `git -C repo status --porcelain -- docs/research_notes/team/docs` is empty (landed folder clean) with `git -C repo log --oneline -- docs/research_notes/team/docs | wc -l` = 5.
+
+Paths deliberately **not** cited as paths (kept as prose, per the Studio-only rule): the other-host data locations (Mac Pro Vault/NVM volumes, Flux, WRX80 — see `data-pointers/README.md`), the N64 toolchain install directory the N64 Makefile expects via `N64_INST`, and the Ares emulator application bundle. None of these exists on the Studio (verified absent in the README appendix), so no path literal is cited for them; `data-pointers/README.md` (which exists) is the cited authority for the data locations.
 
 ## How to use this index
 
