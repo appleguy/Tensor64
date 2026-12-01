@@ -1,6 +1,6 @@
 # Tensor64 docs index (de-duplicated, by topic) — DRAFT
 
-**DRAFT** — docs lane. **VERIFIED-AT:** 2026-12-01T02:58Z (UTC); inventory commands recorded below were run 2026-12-01 01:25–01:45 UTC against repo HEAD `e7edfc8c95` (unchanged since — re-checked post-reboot). Paths are relative to `/Users/tech/NVM/workspaces/Tensor64/repo/`.
+**DRAFT** — docs lane. **VERIFIED-AT:** 2026-12-01T02:58Z (UTC); inventory commands recorded below were run 2026-12-01 01:25–01:45 UTC against repo HEAD `e7edfc8c95`. HEAD later advanced to `da39ace7f` (lead, "docs(AGENTS): Studio workspace…"), which touched only `AGENTS.md` (1 file, +10/−6, per `git show --stat da39ace7f`) — the inventory below therefore remains valid (re-checked 2026-12-01T03:54Z). Paths are relative to `/Users/tech/NVM/workspaces/Tensor64/repo/`.
 **Map-lane consistency:** `notes/team/map/deliver/` is **empty** (verified 2026-12-01: `ls` prints nothing) — no map deliverable to reconcile against; noted, no conflict.
 
 ## Recorded inventory commands (and outputs)
@@ -24,7 +24,7 @@ Status labels: **current** (live entry point) · **historical** (dated evidence,
 | File | Status | Note / evidence |
 |---|---|---|
 | `README.md` | current | Project front door; links `docs/CURRENT_PROGRAM_STATUS.md` as "authoritative priority order" — but that file now self-declares historical (see §3), so treat README's status section (Oct 1 benchmark narratives) as historical |
-| `AGENTS.md` | current | Authoritative agent rules (with `docs/REPOSITORY_WORKFLOW.md`); 2026-11-14 coherence/accuracy focus |
+| `AGENTS.md` | current | Authoritative agent rules (with `docs/REPOSITORY_WORKFLOW.md`); 2026-11-14 coherence/accuracy focus; updated `da39ace7f` (2026-11-30T19:34-08:00): now encodes the Studio workspace path, one-trunk and Studio-only rules, and repoints the n64-research corpus to `~/NVM/workspaces/Tensor64/research/n64-research` (pointer paths verified present) |
 | `CLAUDE.md` | current | 3-line pointer: `@AGENTS.md` only |
 | `SPEC.md` | current | Product contract: 2026-11-30 target, gates G1/G2/G3, 16K tokenizer of record |
 | `USER_REQUIREMENTS.md` | current | Persona/education contract; the copy SPEC.md and CURRENT_PROGRAM_STATUS link |

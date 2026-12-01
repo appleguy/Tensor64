@@ -2,6 +2,7 @@
 
 **DRAFT** — docs lane, for lead/owner review. This is not yet the repository README; it describes the *consolidated* project as it exists on this Mac Studio after the 2026-11-30/12-01 consolidation.
 **VERIFIED-AT:** 2026-12-01T02:58Z (UTC) — every path and command cited below was checked at this time on this host (check commands and outputs in the appendix). Repo HEAD at verification: `e7edfc8c95` (2026-11-30, "archive: merge the private catalog history"), branch `main`.
+**Re-verified:** 2026-12-01T03:54Z — repo HEAD advanced to `da39ace7f` ("docs(AGENTS): Studio workspace, one-trunk and Studio-only rules", tensor64-lead): `repo/AGENTS.md` now itself encodes the workspace path, one-trunk and Studio-only rules (this draft remains consistent with it). The `research/n64-research/AGENTS.md` and `research/n64-research/n64-reference/RESEARCH_MAP.md` paths cited there were verified present.
 
 ## What this is
 
@@ -75,7 +76,7 @@ These are read-only references from this lane; the paths are on other hosts and 
 
 ## Reading the repository docs
 
-Start here, in order: `repo/README.md` → `repo/SPEC.md` (product contract) → `repo/AGENTS.md` (agent operating rules) → `repo/docs/INDEX.md` (navigation index, checked 2026-10-29) → `repo/docs/REPOSITORY_WORKFLOW.md`. A de-duplicated, topic-grouped index of the whole docs tree (with superseded/duplicate marks and evidence) is this lane's `docs-index.md` (same deliver/ folder).
+Start here, in order: `repo/README.md` → `repo/SPEC.md` (product contract) → `repo/AGENTS.md` (agent operating rules; since `da39ace7f` it also encodes the Studio workspace, one-trunk and Studio-only rules) → `repo/docs/INDEX.md` (navigation index, checked 2026-10-29) → `repo/docs/REPOSITORY_WORKFLOW.md`. A de-duplicated, topic-grouped index of the whole docs tree (with superseded/duplicate marks and evidence) is this lane's `docs-index.md` (same deliver/ folder).
 
 ## Verification appendix (check command → observed output, 2026-12-01T02:58Z)
 
@@ -96,5 +97,12 @@ All checks ran on this Mac Studio; `repo/`-relative paths were checked with `cd 
 | pytest on system python | `python3 -m pytest --version` | `No module named pytest` |
 | Repo venv | `ls -l .venv/bin/python3.14`; `.venv/bin/python3.14 --version` | symlink `→ /opt/homebrew/opt/python@3.14/bin/python3.14`; `no such file or directory` (broken on this host) |
 | `~/NVM` symlink | `ls -ld /Users/tech/NVM/workspaces/Tensor64 /Volumes/sNVM/workspaces/Tensor64` | both resolve to the same directory (Nov 30 17:19) |
+
+Re-verification 2026-12-01T03:54Z (after lead commit `da39ace7f`):
+
+| Cited item | Check | Output |
+|---|---|---|
+| Main advanced, docs folder untouched | `git log --oneline e7edfc8c9..da39ace7f`; `git show --stat da39ace7f \| head` | `da39ace7f` (AGENTS.md, 1 file +10/-6), `0573a203c` (this lane), `c8d0243e4` (tok lane); no other doc changes |
+| New n64-research pointers in repo AGENTS.md | `ls -d research/n64-research/AGENTS.md research/n64-research/n64-reference/RESEARCH_MAP.md` | both present |
 
 Not cited as available (checked, absent, or stale): `repo/data/falcon-h1-tiny-90m-g64.t64f` (referenced by `docs/ENVIRONMENT_MAP_MAC_2026-10-03.md`; not present in the consolidated checkout — `ls data/` shows only `.bin` permutation/centroid files and `miniature/`; built packs exist at `build/falcon_sd/falcon.t64f` and `build/falcon_sd_actual/falcon.t64f`).

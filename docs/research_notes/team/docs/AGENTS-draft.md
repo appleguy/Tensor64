@@ -2,6 +2,7 @@
 
 **DRAFT** — docs lane, for lead/owner review. Adapts the repository's `AGENTS.md` to the consolidated single-trunk workspace on this Mac Studio. Inside `repo/`, `repo/AGENTS.md` remains the authoritative agent instruction file; this draft governs how agents work *from the workspace* (drafts, publishing, host limits).
 **VERIFIED-AT:** 2026-12-01T02:58Z (UTC) — paths/commands checked on this host at this time (see `README-draft.md` verification appendix for the full check list and outputs). Repo HEAD at verification: `e7edfc8c95`, branch `main`.
+**Status 2026-12-01T03:54Z:** the lead commit `da39ace7f` folded the Studio-workspace, one-trunk and Studio-only rules directly into `repo/AGENTS.md` (verified: `git show da39ace7f -- AGENTS.md`; the `research/n64-research/...` pointers it now cites exist). This draft's hard rules now substantially duplicate that file; `repo/AGENTS.md` is authoritative — keep this draft as the docs-lane record and check it against the repo file before relying on it.
 
 ## Project in one line
 
