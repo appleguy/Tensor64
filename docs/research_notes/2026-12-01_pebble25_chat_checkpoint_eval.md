@@ -1,4 +1,4 @@
-# Pebble-25M-Chat (published SFT) evaluated for Tensor64 — degraded under the published code
+# Pebble-25M-Chat (published SFT) evaluated for Tensor64: trained with a double label shift (predicts token t+2)
 
 t64-lead, 2026-12-01. **Evidence class: HOST** (FP32 CPU reference `pebble_ref_sourcealign.PebbleRef`
 and the guest C core, mac.local). The official `modeling_pebble.py` needs CUDA `mamba_ssm`, so it
@@ -35,9 +35,32 @@ was not run.
 Under the published code, the published Pebble-25M-Chat weights are a much worse language model than
 base, consistent with the card's own near-random benchmarks. The untested alternative is that it
 only behaves under CUDA `mamba_ssm`/SDPA kernels. A 2× loss gap from kernel numerics would be
-unusual, but a run on a CUDA host would settle it. Until then, Tensor64 stays on the base checkpoint plus
+unusual, but a run on a CUDA host would settle it. Superseded by the root cause below; Tensor64 stays on the base checkpoint plus
 the sampling decoder, and a chat register needs our own SFT or a verified alternative.
 
 Artifacts: mac.local `~/T64-build/pebble-chat-20261201/` (snapshot, 69-tensor copy, GPTQ codes,
 pack, `RESULT_chat_192.json`). `scripts/pebble_gptq_codes.py` and `scripts/pebble_rtn_vs_gptq_192.py`
 gained `--sha` for non-base checkpoints.
+
+## Root cause (CUDA, official code, WRX80 GPU 2, owner OK 2026-12-01)
+Run on the official `modeling_pebble.py` + `mamba_ssm` 2.3.2.post1 (Triton path, `use_mem_eff_path`
+False), CUDA torch 2.14, isolated `--target` dir `~/T64-build/pylib-mamba` (no venv or engine
+touched, nothing unloaded, peak 361 MB). The official code **reproduces our CPU reference
+exactly**: base CE 2.307, chat 5.244, identical greedy strings, same in bf16. Our configuration is
+correct.
+- Pebble-10M-Chat fails the same way (CE 6.275 vs its base 2.420).
+- Attention variants (RoPE off / interleaved / θ 1e3–1e6, non-causal) do not repair chat (5.21–5.36).
+- Chat = base + a small update: median relative weight delta 2.7 %, cosine ≥ 0.99 on every tensor.
+- **Target-offset test.** Logits at position i, scored against token i+s:
+
+| model | s=+1 CE / top-1 | s=+2 CE / top-1 |
+|---|---|---|
+| Pebble-25M base | 2.31 / 0.48–0.56 | 11.9–13.2 / 0.00–0.02 |
+| Pebble-25M-Chat | 5.24–6.51 / 0.05–0.06 | **5.06–5.13 / 0.17–0.20** |
+| Pebble-10M-Chat | 6.28–6.54 / 0.01–0.03 | **4.56–5.33 / 0.14–0.22** |
+
+Both chat models were fine-tuned to predict the token **after next**. This is the classic SFT
+double-shift bug (labels pre-shifted in the collator, then shifted again by the model's loss).
+No configuration, prompt format or weight permutation can repair it. The function itself was retrained
+toward the wrong objective, and only partially (top-1 ≈ 0.2 at +2).
+Scripts: `~/T64-build/pebble_{cuda_check,attn_variants,shift}.py` on wrx80.
