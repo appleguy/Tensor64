@@ -1,7 +1,7 @@
 # Push-Readiness Audit — Tensor64 `main`
 
-VERIFIED-AT: 2026-12-01T04:20Z
-SCANNED-HEAD: 402f183caaaebe781bc823c09f3ac6ec497b55ef
+VERIFIED-AT: 2026-12-01T04:22Z
+SCANNED-HEAD: 089f4ace1950400e2d6287e839df91973f9fa330
 
 Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` (read-only, branch `main`), origin `https://github.com/appleguy/Tensor64.git`.
 Audit host: Mac Studio only. Raw outputs: `notes/team/push/raw/`.
@@ -133,4 +133,4 @@ Caveats (non-blocking, keep the repo private):
 
 Fixes required: none. No fix executed (per goal).
 
-Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Any commit after SCANNED-HEAD (including this report's own publish commit) is docs-only under `docs/research_notes/team/push/`; its delta is scanned and recorded in the local deliverable copy at `notes/team/push/deliver/push-readiness.md`.
+Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Post-base deltas scanned: `e7edfc8c..da39ace7` (371 lines, 0 hits), `da39ace7..402f183c` (998 lines, 0 hits), `402f183c..089f4ace1` (136 lines = this report's own publish commit; 0 secrets — the only 2 llmkey pattern hits are the report's own pattern description and the known `sk-sample-…` label, both FP). Any further commit after SCANNED-HEAD (including this report's next publish) is docs-only under `docs/research_notes/team/push/` and is scanned on the delta the same way.
