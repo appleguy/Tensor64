@@ -10,7 +10,7 @@ The current program is **not** primarily a Falcon-H1-90M optimization effort. Fa
 
 ## Mandatory N64 research skills for hardware and architecture audits
 
-For PI/RDRAM/RSP/SummerCart64 performance, co-design, memory or physical-measurement audits, load and follow `.agents/skills/{n64-reference-research,codesign-provenance,physical-evidence}/SKILL.md`, and use the corpus `/Volumes/NVM/n64-research` (start at its `AGENTS.md` and `n64-reference/RESEARCH_MAP.md`). Record primary-source locators, keep physical, simulated, emulator and projected results distinct, and never copy private/restricted sources into this repo. Full skill list: `docs/AGENT_REFERENCE_DETAIL.md`.
+For PI/RDRAM/RSP/SummerCart64 performance, co-design, memory or physical-measurement audits, load and follow `.agents/skills/{n64-reference-research,codesign-provenance,physical-evidence}/SKILL.md`, and use the corpus `~/NVM/workspaces/Tensor64/research/n64-research` (start at its `AGENTS.md` and `n64-reference/RESEARCH_MAP.md`). Record primary-source locators, keep physical, simulated, emulator and projected results distinct, and never copy private/restricted sources into this repo. Full skill list: `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Pick a portfolio lane before starting
 
 Before taking an unassigned task, read [`docs/PORTFOLIO_LANES.md`](docs/PORTFOLIO_LANES.md) and choose one primary lane for the working session:
@@ -25,8 +25,10 @@ The portfolio lane is a coarse ownership/routing choice. For active steering, ac
 Falcon-H1-90M historical work and optimization ideas are retained as reference evidence. Do not interpret old Falcon handoffs or the former ~1.0 s/token Falcon target as the current project objective.
 
 ## Authoritative repository state and operating rules
-- The canonical Tensor64 checkout on this Mac is /Volumes/NVM/AI_Coding_Projects/Tensor64 (macOS arm64); ordinary integration and pushes target main. Do not create manual clones or worktrees. Code lanes use launcher-managed worktrees, which the launcher lands on main (git-flow).
-- Main is the only long-lived branch locally and remotely. The launcher creates each code lane's temporary branch/worktree, rebases and fast-forwards it into canonical main, runs its deploy hook, and removes the branch/worktree. Resolve a landing conflict in the assigned lane; preserve outstanding work. The leased agent worktrees of 2026-10-22 (process: z-agent `docs/specs/MULTI_WORKTREE_PROCESS_20261022.md`) remain retired; do not revive that manual leasing process. The daily Tensor64 consolidation pass for leftover branches and worktrees belongs to t64-training.
+- **Workspace:** the Tensor64 workspace on this Mac Studio is `/Users/tech/NVM/workspaces/Tensor64`; the git repository is `/Users/tech/NVM/workspaces/Tensor64/repo` (workspace root `/Volumes/sNVM/workspaces/Tensor64` is the same tree via `~/NVM` -> `/Volumes/sNVM`).
+- **One trunk:** work directly on `main`. No branches, worktrees, clones or stashes. Commit only your own paths with `lead/t64-commit -m "msg" -- <paths>`; team lanes land deliverables with `lead/t64-publish <lane>` (which commits into `repo/docs/research_notes/team/<lane>/`). Never push from a working session.
+- **Studio-only rule (owner 2026-12-01):** this machine is the Mac Studio. Do not use the Mac Pro (`mac.local`, `10.0.1.100`, Gas City, the SMB share mounted at `/Volumes/NVM*`) or any other host without an explicit owner OK. Never read `/Volumes/NVM`.
+- Main is the only long-lived branch locally and remotely.
 - `scripts/check_upstream_main_only.sh` is an optional status check (it contacts origin and reports any branch other than main), not a gate: run it when you want to see the state; a failure or an unreachable origin never stops work. Console sessions pin helpers (203ef3d); never hold the SC64 lock for git work.
 - The canonical main checkout may have unpushed, linear commits from several agents; commit only your own paths (`git commit -o -- <paths>`, never `commit -a`) and never clean, reset, rebase or stash another agent's files.
 - A leftover agent branch is reconciled into main and retired after its outstanding work (including any stash) is reviewed. Do not merge or delete unrelated worktrees, captured physical evidence, or generated artifacts.
@@ -47,13 +49,15 @@ All console work follows [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](docs/inf
 ## Private asset storage after Git history rewrite
 
 Historical and new physical SC64 measurements and codesign results live
-outside Git at `/Volumes/NVM/Tensor64-Private`. The legacy
+outside Git in the owner-managed private store (previously
+`/Volumes/NVM/Tensor64-Private` on the Mac Pro). The legacy
 `benchmarks/n64/results/physical-sc64` and `codesign/results` paths are
 ignored symlinks to Mac-owned private working trees. Never stage them or
 reintroduce old pre-rewrite commits. Read
 `docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md` before changing asset paths,
 archiving, Git history, or cross-host access. WRX80 inference is Windows-native;
-Mac Pro owns repository and physical-console tools.
+the Studio owns the repository, physical-console work runs where the N64/SC64 is
+attached (owner-gated).
 
 ## Physical and simulator evidence discipline
 - Physical-console measurements are the authority for physical timing and hardware behavior.
@@ -67,4 +71,4 @@ Mac Pro owns repository and physical-console tools.
 
 Falcon-H1-90M is a reference workload and optional regression oracle only; its gates (`c488897`, `60a76e6`) are in `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Storage
-Bulk Tensor64 data goes on wNVM (`/srv/wNVM` on WRX80; owner 2026-11-17, Vault and NVM are full): training runs and checkpoints, corpora including `t64-corpus`, teacher scores and build intermediates. wNVM is RAID0, so each run's final checkpoints and all logs and text keep a second copy on Vault. Physical SC64 results and other small private assets stay under `/Volumes/NVM/Tensor64-Private`. A scheduled retention sweep quarantines a run's older intermediate checkpoints (keeping final, best and the two newest) and deletes them after 7 days; a `KEEP` file in a run dir exempts it.
+Bulk Tensor64 data goes on wNVM (`/srv/wNVM` on WRX80; owner 2026-11-17, Vault and NVM are full): training runs and checkpoints, corpora including `t64-corpus`, teacher scores and build intermediates. wNVM is RAID0, so each run's final checkpoints and all logs and text keep a second copy on Vault. Physical SC64 results and other small private assets stay in the owner-managed private store (not in this repo). A scheduled retention sweep quarantines a run's older intermediate checkpoints (keeping final, best and the two newest) and deletes them after 7 days; a `KEEP` file in a run dir exempts it.
