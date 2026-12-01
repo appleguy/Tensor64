@@ -30,6 +30,8 @@ import numpy as np
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snap", type=Path, required=True)
+    ap.add_argument("--sha", default=None,
+                    help="expected sha256 of snap/model.safetensors (default: the pinned base checkpoint)")
     ap.add_argument("--policy", type=Path, required=True)
     ap.add_argument("--probe-dir", type=Path, required=True)
     ap.add_argument("--src", type=Path, required=True)
@@ -45,6 +47,8 @@ def main() -> int:
     torch.set_num_threads(4)
 
     ex.SNAP = a.snap
+    if a.sha:
+        ex.SHA = a.sha
     model, tok, _cfg = ex.model_load()
     params = ex.matrices(model)
     doc = json.loads(a.policy.read_text())
