@@ -18,6 +18,7 @@ figure so far is SIM-PIPE or host-only.
 |---|---|---|---|---|---|
 | 18:39:52 | hello v1 | Bootloader -> ROM | owner power-cycle | none (`[Debug]: Started` only) | 0x1FFFFEA0 read |
 | 18:42:02 | hello v2 | ROM (direct) | owner power-cycle | none after >4 min | **0x10001140 read** |
+| ~18:48 | hello v2 (still staged) | ROM (direct) | owner power-cycle #3 | none in 30 s listen 18:50:19-18:50:49Z | 0x10001140 read |
 
 After run 2 (listener SIGKILLed so the lock teardown did not park):
 `sc64deployer info` showed Boot mode `ROM (direct)`, CIC step `Compare algorithm`
@@ -36,7 +37,9 @@ After run 2 (listener SIGKILLed so the lock teardown did not park):
   the top of the detected 8 MiB. A fault in the upper RDRAM (Expansion Pak seating
   or contacts) or a cart-edge contact problem would fit. 2026-11-16 had the same
   symptom, and one owner power-cycle cleared it (`codesign/tick_e2e/RSP_PAIRING_PHYSICAL.md`).
-  Two power cycles today did not.
+  Three power cycles today did not.
+
+**PARKED (owner 18:48Z):** no one is on site until the night of 2026-12-02. The next step needs hands at the console.
 
 ## Next (needs hands at the console; owner can only power-cycle remotely)
 1. Reseat the Expansion Pak and the SC64 cart (power off), then one power cycle with hello v2 staged in direct mode.
