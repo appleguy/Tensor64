@@ -22,6 +22,7 @@ programme is waiting for. Written 2026-12-01 before the visit. The fault is in
 | H2 | `/tmp/t64hello/hello.z64` (liveness, prints forever) | `d3b5635439da67d2aca387a6190d888080e7167a310e5d703342e9bcddfe74b9` | does any ROM reach `main()` |
 | PW6 | `/tmp/pebble-run/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (W6 pack, greedy; the frozen "mode C" ROM) | `dafbd45f321c276a30eeff47a52b0b9a24a43954ceab3ec63cdb0cbdae656258` | first physical Pebble tokens; frozen prediction **0.969924 s/token** (PI-wall ledger) |
 | PR1 | `~/T64-build/pebble-rom-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (λ=0.01 **GPTQ** pack `9589ebb2…`, sampling on) | `0d425a7e998b5d5f6d6290b101bfdca7c44b51d44b6e673602c6d15c274f694e` | adopted pack on hardware; ledger **0.761267 s/token** |
+| PC1 | mac.local `~/T64-build/pebble-rom-chat-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (**repaired Pebble-25M-Chat**, GPTQ λ=0.01 pack `b78a4396…`, 8 chat prompts `User: …\nAssistant: `, sampling on, 48 tokens; owner pick 2026-12-01: base + chat) | `a3e83b914e024cc44e04c4ae1c14bf341028aeb3ac032005980102a5fe890445` | first chat-tuned Pebble on hardware; same bytes as PR1, so ledger **0.761267 s/token** |
 | Q6-C | mac.local `~/T64-build/20261201/benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64` (rebuilt 2026-12-01; **not** the old anchor `c842454f…`, re-pin for P1) | `94cf9cc38164b7aae30eea14bc1d2fe2aec1ac43ae6cd26356f9d0677292232a` | Q6 P1 |
 | Q6-P | same dir, `rsp_multipos_q6_probe.z64` (T7 all-8 + T8 sums-zero fixtures; EXPECT hashes in `team/q6/q6-build-gate-20261201.md`) | `9fdb3842ce942463f8482f9515eb646a9a84630b9cd20a7adf129739216b1061` | Q6 P3 |
 
@@ -54,6 +55,9 @@ Then one power cycle. Record `PEBBLE_START`, every `PEBBLE_TOKEN` (ms, pi_ms, pi
 
 **4. Pebble, real λ=0.01 pack + sampling (PR1).** Same runner with `--expected-sha 0d425a7e…`,
 then one power cycle. Same columns. Also check that `PEBBLE_DECODE,sampling=1,...` is printed.
+
+**4b. Repaired chat (PC1).** Same runner with `--expected-sha a3e83b91…`, then one power cycle. Same
+columns. Record the answers verbatim for the owner (`2026-12-01_pebble25_chat_checkpoint_eval.md`).
 
 **5. Step 9: PI rate at pack scale** (`b-lorme`, `archive/paperclip-workspace/lead/pebble25-opt/STEP9_RUN_SHEET.md`).
 Prediction fixed beforehand: 0.9432 s for 18,361,720 B at 19.468 MB/s. Decision rule: < 18.4 MB/s
