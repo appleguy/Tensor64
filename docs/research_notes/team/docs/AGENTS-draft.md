@@ -1,7 +1,7 @@
 # AGENTS (DRAFT) — Tensor64 consolidated workspace, Studio trunk
 
 **DRAFT** — docs lane, for lead/owner review. Adapts the repository's `AGENTS.md` to the consolidated single-trunk workspace on this Mac Studio. Inside `repo/`, `repo/AGENTS.md` remains the authoritative agent instruction file; this draft governs how agents work *from the workspace* (drafts, publishing, host limits).
-**VERIFIED-AT:** 2026-12-01T02:58Z (UTC) — paths/commands checked on this host at this time (see `README-draft.md` verification appendix for the full check list and outputs). Repo HEAD at verification: `e7edfc8c95`, branch `main`.
+**VERIFIED-AT:** 2026-12-01T06:05Z (UTC) — `git -C repo rev-parse main` = `f7493c01b1f78dd0b0d3cc277bfbdbbee48049e9`, branch `main` (paths/commands checked on this host; see `README-draft.md` appendix for the full check list and outputs; original batch 02:58Z, re-verified 03:54Z and 06:05Z).
 **Status 2026-12-01T03:54Z:** the lead commit `da39ace7f` folded the Studio-workspace, one-trunk and Studio-only rules directly into `repo/AGENTS.md` (verified: `git show da39ace7f -- AGENTS.md`; the `research/n64-research/...` pointers it now cites exist). This draft's hard rules now substantially duplicate that file; `repo/AGENTS.md` is authoritative — keep this draft as the docs-lane record and check it against the repo file before relying on it.
 
 ## Project in one line
@@ -37,7 +37,7 @@ From `repo/` root:
 
 - `bash scripts/ci/run-portable-gates.sh` — the CI portable gates. **Runs on the Studio: verified EXIT=0** (Python 3.9.6).
 - `./scripts/check_upstream_main_only.sh` — advisory origin branch check (not a gate). Verified EXIT=0 (one pre-existing advisory lease warning).
-- `tests/` unit tests need pytest: **not runnable on the Studio as-is** (system python 3.9.6 lacks pytest; `repo/.venv` is a broken symlink to a Homebrew python3.14 that does not exist here). Run where a working venv exists.
+- `tests/` unit tests need pytest: **not runnable on the Studio as-is** (system python 3.9.6 lacks pytest; the repo's `.venv` has no working interpreter on this host — its python entries link to a Homebrew python3.14 install absent on this Mac). Run where a working venv exists.
 - N64 ROM: `cd benchmarks/n64 && export N64_INST="$HOME/.local/share/n64-toolchain" && make -j4 …` — Makefile present; toolchain **absent on the Studio** → not runnable here.
 - Ares: `benchmarks/n64/tools/run_ares_mac.sh …` — script present; `/Applications/ares.app` **absent on the Studio** → not runnable here.
 - Telemetry extraction: `python3 benchmarks/n64/extract_hardware_telemetry.py <file> -o out.csv` — present, pure Python.

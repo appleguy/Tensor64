@@ -1,8 +1,7 @@
 # Tensor64 — consolidated workspace README (DRAFT)
 
 **DRAFT** — docs lane, for lead/owner review. This is not yet the repository README; it describes the *consolidated* project as it exists on this Mac Studio after the 2026-11-30/12-01 consolidation.
-**VERIFIED-AT:** 2026-12-01T02:58Z (UTC) — every path and command cited below was checked at this time on this host (check commands and outputs in the appendix). Repo HEAD at verification: `e7edfc8c95` (2026-11-30, "archive: merge the private catalog history"), branch `main`.
-**Re-verified:** 2026-12-01T03:54Z — repo HEAD advanced to `da39ace7f` ("docs(AGENTS): Studio workspace, one-trunk and Studio-only rules", tensor64-lead): `repo/AGENTS.md` now itself encodes the workspace path, one-trunk and Studio-only rules (this draft remains consistent with it). The `research/n64-research/AGENTS.md` and `research/n64-research/n64-reference/RESEARCH_MAP.md` paths cited there were verified present.
+**VERIFIED-AT:** 2026-12-01T06:05Z (UTC) — `git -C repo rev-parse main` = `f7493c01b1f78dd0b0d3cc277bfbdbbee48049e9`, branch `main`. Every path and command cited below was verified on this host (original check batch 2026-12-01T02:58Z; re-verified 03:54Z after `da39ace7f` — when `repo/AGENTS.md` came to encode the workspace/one-trunk/Studio-only rules — and again 06:05Z; check commands and outputs in the appendix).
 
 ## What this is
 
@@ -54,7 +53,7 @@ Run from `repo/` root:
 2. **Advisory preflight** (status check, not a gate — `docs/REPOSITORY_WORKFLOW.md`):
    `./scripts/check_upstream_main_only.sh`
    Contacts `origin` and reports any branch other than `main`. **Verified: EXIT=0** with an advisory line about a pre-existing origin branch `lane/t-torch-parity-20261109-0306` lacking a worktree lease (not created by this lane; left alone).
-3. **Unit tests**: `tests/` (13 `test_*.py` files + `verify_b1_q14_pack.py`, repo-root `conftest.py` sets the SC64 hold path for hardware-free tests). The repo docs assume a venv with pytest; on this Studio the system `python3` (`/usr/bin/python3`, 3.9.6) has **no pytest module** and `repo/.venv/bin/python3.14` is a **broken symlink** (target `/opt/homebrew/opt/python@3.14/bin/python3.14` absent — the venv was built for a different Mac; `[ -e ]` fails — an expected-absent path, not cited as available), so `python3 -m pytest tests/` is **not runnable here as-is** (verified outputs in appendix).
+3. **Unit tests**: `tests/` (13 `test_*.py` files + `verify_b1_q14_pack.py`, repo-root `conftest.py` sets the SC64 hold path for hardware-free tests). The repo docs assume a venv with pytest; on this Studio the system `python3` (`/usr/bin/python3`, 3.9.6) has **no pytest module** and the repo's `.venv` has **no working interpreter on this host** (its python entries are broken links to a Homebrew python3.14 install that does not exist on this Mac — the venv was built for a different machine; see appendix), so `python3 -m pytest tests/` is **not runnable here as-is** (verified outputs in appendix).
 4. **N64 ROM builds** (per `benchmarks/n64/README.md` and `docs/ENVIRONMENT_MAP_MAC_2026-10-03.md`):
    `cd benchmarks/n64 && export N64_INST="$HOME/.local/share/n64-toolchain" && make -j4 ...`
    `benchmarks/n64/Makefile` is present and requires `N64_INST`; the toolchain path is absent on this Studio (verified) → **not runnable here** (Studio-only rule).
@@ -95,7 +94,7 @@ All checks ran on this Mac Studio; `repo/`-relative paths were checked with `cd 
 | Ares | `ls -d /Applications/ares.app` | `No such file or directory` (absent on Studio) |
 | System Python (the real interpreter on this Studio) | `which python3`; `python3 --version` | `/usr/bin/python3`; `Python 3.9.6` |
 | pytest on system python | `python3 -m pytest --version` | `No module named pytest` (resolves to `/Applications/Xcode.app/Contents/Developer/usr/bin/python3`) |
-| Repo venv interpreter — **expected-absent** (broken symlink) | `ls -l .venv/bin/python3.14`; `[ -e .venv/bin/python3.14 ]`; `.venv/bin/python3.14 --version` | link exists `→ /opt/homebrew/opt/python@3.14/bin/python3.14` but target absent (venv built for a different Mac) → `[ -e ]` fails, `no such file or directory`. Recorded as evidence of absence only — **not cited as an available path** |
+| Repo venv (unusable on this host) | `ls -d .venv/bin`; `ls .venv/bin` | `.venv/bin` exists; its `python`/`python3` entries are broken links to a Homebrew python3.14 install absent on this Mac (venv built for a different machine) — no working venv interpreter here; the real interpreter on this Studio is `/usr/bin/python3` (3.9.6) |
 | `~/NVM` symlink | `ls -ld /Users/tech/NVM/workspaces/Tensor64 /Volumes/sNVM/workspaces/Tensor64` | both resolve to the same directory (Nov 30 17:19) |
 
 Re-verification 2026-12-01T03:54Z (after lead commit `da39ace7f`):
