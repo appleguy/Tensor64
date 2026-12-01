@@ -153,6 +153,10 @@ def repack(pack: Path, out: Path) -> dict:
         entry = dict(e)
         if e["kind"] == 0:
             codes, scales = read_codes_scales(raw, h, e)
+            ex = (scales.view(">u2") >> 10) & 0x1F
+            if int(ex.min()) < 10:
+                raise SystemExit(f"{e['name']}: scale exponent {int(ex.min())} < 10; "
+                                 "the RSP Q15 path needs e >= 10")
             blob = tile_tensor(codes, scales, e["bits"], h["group"])
             back_codes, back_scales = untile_tensor(blob, e["rows"], e["cols_padded"],
                                                     e["bits"], h["group"])

@@ -25,9 +25,9 @@
 #       8*15*16 + 8*15*256 = 32,640 < 32,768
 #     and vsar COP2_ACC_MD alone returns the exact signed lane partial.
 #     The eight lane partials are summed in 32-bit scalars.
-#   * the FP16 scale is converted to Q15 inline: scale_q15 = (1024+m) << (e-10)
-#     for e >= 10 (the policy pack's scales have e in 16..25; a branch covers
-#     e < 10).  The output is Q10 of the real dot:
+#   * the FP16 scale is converted to Q15 inline: scale_q15 = (1024+m) << (e-10).
+#     Valid for e >= 10; the re-packer rejects any scale with e < 10, and the
+#     policy pack's scales have e in 16..25.  The output is Q10 of the real dot:
 #       out = (dot * scale_q15) >> 20,  dot = dot_u - bias*sum(x)
 #     computed from the 64-bit mult result so the product cannot overflow.
 #
@@ -54,7 +54,7 @@
     lqv   $v00, 0x0, 0x00, a0
     lqv   $v08, 0x0, 0x10, a0
     llv   $v10, 0x0, 0x20, a0
-    lh    t2, 40(a0)
+    lhu   t2, 40(a0)
     vsrl  $v02, $v00, 4
     srl   t3, t2, 10
     vsrl  $v03, $v00, 8
@@ -150,7 +150,7 @@
     lqv   $v08, 0x0, 0x10, a0
     llv   $v10, 0x0, 0x20, a0
     llv   $v11, 0x0, 0x28, a0
-    lh    t2, 48(a0)
+    lhu   t2, 48(a0)
     vsrl  $v02, $v00, 4
     srl   t3, t2, 10
     vsrl  $v03, $v00, 8
@@ -242,7 +242,7 @@
 .Lrow4:
     lqv   $v00, 0x0, 0x00, a0
     lqv   $v08, 0x0, 0x10, a0
-    lh    t2, 32(a0)
+    lhu   t2, 32(a0)
     vsrl  $v02, $v00, 4
     srl   t3, t2, 10
     vsrl  $v03, $v00, 8
