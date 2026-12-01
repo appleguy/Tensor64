@@ -24,8 +24,9 @@ Against the turn-08 budget for this pack (report
 
 - total cycles **39,936,068** vs **47,579,207** → **16.06 % headroom**;
 - instructions per code **1.3758** vs the **1.754** non-MAC allowance;
-- MAC instructions 6,331,200 (0.25/code); non-MAC cycles 33,604,868 vs the
-  44,413,607 non-MAC allowance.
+- MAC instructions 6,282,560 (0.248/code: 8 per 4-bit row, 16 per 5/6-bit
+  row); the remaining 28,558,870 non-MAC instructions are 1.1277/code, and
+  33,653,508 cycles against the 44,413,607 non-MAC allowance.
 
 At the RSP's 62.5 MHz the predicted GEMV time is **0.639 s/token** against the
 0.761 s/token budget, leaving **0.122 s/token** for SP DMA, RSPQ dispatch, the
