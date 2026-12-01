@@ -43,7 +43,7 @@ receipt with argmax exact; this torch is 2.15, and the receipt's torch version i
   decoder (`2026-12-01_pebble25_sampling_decoder.md`) removes the loops.
 - N64 ROM with the GPTQ pack + sampling: mac.local
   `~/T64-build/pebble-rom-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64`, 18,989,056 B,
-  SHA-256 **`ac0d8908b526b1920759ac7998c942c7166d5e7d357e79ef601a2613f675b22b`**. This supersedes
+  SHA-256 **`0d425a7e998b5d5f6d6290b101bfdca7c44b51d44b6e673602c6d15c274f694e`** (built from `b9c53e489`, build id `b9c53e489+sample-gptq`). This supersedes
   `ffeb539f…` (RTN) for the on-site visit.
 
 ## Reproduce (mac.local, `~/T64-build/venv-pebble`: torch 2.15, safetensors, tokenizers)

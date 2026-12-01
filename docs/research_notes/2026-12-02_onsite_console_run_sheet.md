@@ -21,7 +21,7 @@ programme is waiting for. Written 2026-12-01 before the visit. The fault is in
 |---|---|---|---|
 | H2 | `/tmp/t64hello/hello.z64` (liveness, prints forever) | `d3b5635439da67d2aca387a6190d888080e7167a310e5d703342e9bcddfe74b9` | does any ROM reach `main()` |
 | PW6 | `/tmp/pebble-run/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (W6 pack, greedy; the frozen "mode C" ROM) | `dafbd45f321c276a30eeff47a52b0b9a24a43954ceab3ec63cdb0cbdae656258` | first physical Pebble tokens; frozen prediction **0.969924 s/token** (PI-wall ledger) |
-| PR1 | `~/T64-build/pebble-rom-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (λ=0.01 **GPTQ** pack `9589ebb2…`, sampling on) | `ac0d8908b526b1920759ac7998c942c7166d5e7d357e79ef601a2613f675b22b` | adopted pack on hardware; ledger **0.761267 s/token** |
+| PR1 | `~/T64-build/pebble-rom-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (λ=0.01 **GPTQ** pack `9589ebb2…`, sampling on) | `0d425a7e998b5d5f6d6290b101bfdca7c44b51d44b6e673602c6d15c274f694e` | adopted pack on hardware; ledger **0.761267 s/token** |
 | Q6 | post-fix candidate `f901620c` + T7/T8 fixtures (tensor64-max, `team/q6/q6-build-gate-20261201.md`) | per that note | Q6 P1/P3 |
 
 **Caveat for PW6/PR1.** The demo decodes on the VR4300 CPU loop, not the RSP tile kernel. The ledger
@@ -51,7 +51,7 @@ Power ON (H2 is still staged).
 Then one power cycle. Record `PEBBLE_START`, every `PEBBLE_TOKEN` (ms, pi_ms, pi_bytes) and
 `PEBBLE_DONE`. **This is the programme's first physical Pebble token rate.**
 
-**4. Pebble, real λ=0.01 pack + sampling (PR1).** Same runner with `--expected-sha ac0d8908…`,
+**4. Pebble, real λ=0.01 pack + sampling (PR1).** Same runner with `--expected-sha 0d425a7e…`,
 then one power cycle. Same columns. Also check that `PEBBLE_DECODE,sampling=1,...` is printed.
 
 **5. Step 9: PI rate at pack scale** (`b-lorme`, `archive/paperclip-workspace/lead/pebble25-opt/STEP9_RUN_SHEET.md`).
