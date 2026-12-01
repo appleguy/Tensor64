@@ -1,0 +1,12 @@
+    [RSP] rsp_fine_vec2.S
+      text       data        bss      total filename
+      1216        552       3488       5256 build/v27_480i_fastpack_checked/rsp_fine_vec2.elf
+    [DFS] build/v27_480i_fastpack_checked/neural_life_v27_480i_fastpack_checked.dfs
+    [LD] build/v27_480i_fastpack_checked/neural_life_v27_480i_fastpack_checked.elf
+      text       data        bss      total filename
+    146488      31604     823580    1001672 build/v27_480i_fastpack_checked/neural_life_v27_480i_fastpack_checked.elf
+    [Z64] neural_life_v27_480i_fastpack_checked.z64
+[01m[Kmain.c:[m[K In function '[01m[Kwrite_fine_texture_band[m[K':
+[01m[Kmain.c:640:13:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Knext_y[m[K' [[01;35m[K-Wunused-variable[m[K]
+  640 |         int [01;35m[Knext_y[m[K=(macro_y+1)&31;
+      |             [01;35m[K^~~~~~[m[K
