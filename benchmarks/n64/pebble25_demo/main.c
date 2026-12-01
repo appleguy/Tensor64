@@ -124,14 +124,18 @@ static void cart_dma(void *dst, uint32_t off, uint32_t n)
 {
     uint32_t src = g_pack.addr + off;
     if ((((uintptr_t)dst) ^ (uintptr_t)src) & 1u) {
-        /* Parity mismatch: stage through the aligned bounce buffer. The
-         * invalidate has to happen here, before the memcpy, or the memcpy
-         * writes a dirty line that a later invalidate would discard. */
+        /* Parity mismatch: stage through the aligned bounce buffer.
+         * Cache rule for every PI DMA here (t64-lead 2026-12-01): write back +
+         * invalidate the destination BEFORE the transfer, never invalidate after.
+         * data_cache_hit_invalidate() asserts on any range not 16-byte aligned
+         * (odd metadata reads hit that: the demo died at model init in ares),
+         * while writeback_invalidate accepts any range and keeps neighbours
+         * that share a cache line intact. */
         while (n) {
             uint32_t take = n > sizeof g_bounce ? (uint32_t)sizeof g_bounce : n;
+            data_cache_hit_writeback_invalidate(g_bounce, take);
             dma_read_async(g_bounce, src, take);
             dma_wait();
-            data_cache_hit_invalidate(g_bounce, take);
             memcpy(dst, g_bounce, take);
             dst = (uint8_t *)dst + take;
             src += take;
@@ -140,9 +144,9 @@ static void cart_dma(void *dst, uint32_t off, uint32_t n)
         }
         return;
     }
+    data_cache_hit_writeback_invalidate(dst, n);
     dma_read_async(dst, src, n);
     dma_wait();
-    data_cache_hit_invalidate(dst, n);
     g_dma_count++;
 }
 
@@ -192,9 +196,9 @@ static uint8_t *rom_copy(const char *name, uint32_t *out_bytes)
         uint32_t chunk = 0x10000u - (here & 0xFFFFu);
         if (chunk > (uint32_t)size - done)
             chunk = (uint32_t)size - done;
+        data_cache_hit_writeback_invalidate(p + done, chunk);
         dma_read_async(p + done, here, chunk);
         dma_wait();
-        data_cache_hit_invalidate(p + done, chunk);
         done += chunk;
     }
     *out_bytes = (uint32_t)size;

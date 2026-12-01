@@ -743,6 +743,16 @@ void t64_status_idle(const char *park_time, const char *rom, const char *sha8, c
 void t64_status_crash(const char *kind, int code, uint32_t epc) {
     if (!screen_ready || crash_busy) return;
     crash_busy = 1;
+    /* `screen` was already handed to display_show(); showing it again asserts
+     * ("display_show called again on the same display") and that second assert
+     * replaced the real crash in the USB log. Take a fresh buffer without
+     * blocking (we may be in an exception path); if none is free, skip the TV
+     * and keep the USB crash record. (t64-lead 2026-12-01) */
+    {
+        surface_t *fresh = display_try_get();
+        if (!fresh) { crash_busy = 0; return; }
+        screen = fresh;
+    }
     snprintf(phase_str, sizeof(phase_str), "CRASH");
     int margin_x = 26;
     int margin_y = mode_is_park ? 20 : 5;

@@ -135,6 +135,12 @@ void data_cache_hit_invalidate(void *p, unsigned len)
     (void)len;
 }
 
+void data_cache_hit_writeback_invalidate(void *p, unsigned len)
+{
+    (void)p;
+    (void)len;
+}
+
 unsigned get_memory_size(void) { return 8u * 1024u * 1024u; }
 
 bool debug_init_usblog(void) { return true; }
