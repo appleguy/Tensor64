@@ -1,7 +1,7 @@
 # Push-Readiness Audit — Tensor64 `main`
 
-VERIFIED-AT: 2026-12-01T05:27Z
-SCANNED-HEAD: 14a5c2fb567915ec770549be3a077109a462a69c
+VERIFIED-AT: 2026-12-01T05:43Z
+SCANNED-HEAD: ea135ed5e5eaa18897c254129d8bfd7a3b2a7753
 
 Repo: `/Users/tech/NVM/workspaces/Tensor64/repo` (read-only, branch `main`), origin `https://github.com/appleguy/Tensor64.git`.
 Audit host: Mac Studio only. Raw outputs: `notes/team/push/raw/`.
@@ -133,4 +133,4 @@ Caveats (non-blocking, keep the repo private):
 
 Fixes required: none. No fix executed (per goal).
 
-Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Post-base deltas scanned: `e7edfc8c..da39ace7` (371 lines, 0 hits), `da39ace7..402f183c` (998 lines, 0 hits), `402f183c..089f4ace1` (136 lines = this report's own publish commit; 0 secrets — the only 2 llmkey pattern hits are the report's own pattern description and the known `sk-sample-…` label, both FP), `089f4ace1..93c535243` (3 lines = this header update; 0 hits), `93c535243..14a5c2fb` (283 lines = team(q6) docs publish; 0 hits). Any further commit after SCANNED-HEAD (including this report's next publish) is docs-only under `docs/research_notes/team/push/` and is scanned on the delta the same way.
+Coverage note: history up to SCANNED-HEAD is fully covered by (a) base + delta scans. Post-base deltas scanned: `e7edfc8c..da39ace7` (371 lines, 0 hits), `da39ace7..402f183c` (998 lines, 0 hits), `402f183c..089f4ace1` (136 lines = this report's own publish commit; 0 secrets — the only 2 llmkey pattern hits are the report's own pattern description and the known `sk-sample-…` label, both FP), `089f4ace1..93c535243` (3 lines = this header update; 0 hits), `93c535243..14a5c2fb` (283 lines = team(q6) docs publish; 0 hits), `14a5c2fb..a75d0faab` (3 lines = this header update; 0 hits), `a75d0faab..ea135ed5e` (150 lines = team(map)/team(docs) publishes; 0 hits). Any further commit after SCANNED-HEAD (including this report's next publish) is docs-only under `docs/research_notes/team/push/` and is scanned on the delta the same way.
