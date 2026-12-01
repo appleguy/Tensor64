@@ -50,7 +50,10 @@ def main():
     for r in rows(a.admitted):  # superset of the coherence panel's held-out questions
         panel_exact.add(norm(r['turns'][0][1]))
         panel_user_grams |= grams(r['turns'][0][1])
-    from experiments.g2b_sft_design.sft_panel import GENERAL
+    import ast  # read GENERAL without importing torch
+    tree = ast.parse((Path(__file__).parent / 'sft_panel.py').read_text())
+    GENERAL = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                   and any(getattr(t, 'id', '') == 'GENERAL' for t in n.targets))
     for q in GENERAL:
         panel_exact.add(norm(q))
     for r in rows(a.answer_panel):
@@ -73,10 +76,18 @@ def main():
                 drop['exact_panel'] += 1; continue
             if any(role == 'user' and grams(t) & panel_user_grams for role, t in msgs):
                 drop['13gram_panel'] += 1; continue
-            try:
-                ids, _ = chat(tok, msgs, max_tokens=a.seq)
-            except ValueError as e:
-                drop['too_long_or_invalid'] += 1; continue
+            n_full = len(msgs)
+            ids = None
+            while msgs:  # longest whole-turn prefix that ends on an assistant answer and fits the window
+                try:
+                    ids, _ = chat(tok, msgs, max_tokens=a.seq)
+                    break
+                except ValueError:
+                    msgs = msgs[:-2] if len(msgs) > 2 and msgs[-1][0] == 'assistant' else []
+            if ids is None:
+                drop['first_exchange_too_long_or_invalid'] += 1; continue
+            if len(msgs) < n_full:
+                drop['trimmed_to_prefix'] += 1
             kept.append((r['id'], msgs, len(ids)))
     random.Random(a.seed).shuffle(kept)
     out, total = [], 0
