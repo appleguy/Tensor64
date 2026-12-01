@@ -22,7 +22,8 @@ programme is waiting for. Written 2026-12-01 before the visit. The fault is in
 | H2 | `/tmp/t64hello/hello.z64` (liveness, prints forever) | `d3b5635439da67d2aca387a6190d888080e7167a310e5d703342e9bcddfe74b9` | does any ROM reach `main()` |
 | PW6 | `/tmp/pebble-run/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (W6 pack, greedy; the frozen "mode C" ROM) | `dafbd45f321c276a30eeff47a52b0b9a24a43954ceab3ec63cdb0cbdae656258` | first physical Pebble tokens; frozen prediction **0.969924 s/token** (PI-wall ledger) |
 | PR1 | `~/T64-build/pebble-rom-20261201/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (λ=0.01 **GPTQ** pack `9589ebb2…`, sampling on) | `0d425a7e998b5d5f6d6290b101bfdca7c44b51d44b6e673602c6d15c274f694e` | adopted pack on hardware; ledger **0.761267 s/token** |
-| Q6 | post-fix candidate `f901620c` + T7/T8 fixtures (tensor64-max, `team/q6/q6-build-gate-20261201.md`) | per that note | Q6 P1/P3 |
+| Q6-C | mac.local `~/T64-build/20261201/benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64` (rebuilt 2026-12-01; **not** the old anchor `c842454f…`, re-pin for P1) | `94cf9cc38164b7aae30eea14bc1d2fe2aec1ac43ae6cd26356f9d0677292232a` | Q6 P1 |
+| Q6-P | same dir, `rsp_multipos_q6_probe.z64` (T7 all-8 + T8 sums-zero fixtures; EXPECT hashes in `team/q6/q6-build-gate-20261201.md`) | `9fdb3842ce942463f8482f9515eb646a9a84630b9cd20a7adf129739216b1061` | Q6 P3 |
 
 **Caveat for PW6/PR1.** The demo decodes on the VR4300 CPU loop, not the RSP tile kernel. The ledger
 seconds are PI-wall prices that assume the RSP path. A measured number far above 0.97/0.76 s means
