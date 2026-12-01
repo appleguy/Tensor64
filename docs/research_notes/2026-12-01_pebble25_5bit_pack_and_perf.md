@@ -26,6 +26,12 @@ PI prior. The held-out (report-half) KL for the adopted policy is **0.015859
 unbiased estimate. The staged ROM is W6 with FP32 SSM/conv state, which is why
 its s/token is 0.969924 and not 0.834565.
 
+One refinement measured today (KV INT8 section below): the KV INT8 line needs
+8,192 B of fp16 scales, so the fully-costed policy is π_B 14,828,528 B,
+**0.761688 s/token, 1.3129 tok/s** (+0.055 %). The table below keeps the
+ledger's 311,296 B line so it reconciles with
+`PEBBLE25_POLICY_DECISION.json`; the 0.06 % difference is not a disagreement.
+
 ### Where the adopted policy's 0.761267 s/token comes from
 
 | term | W6 base (staged ROM) | λ=0.01 | delta |
