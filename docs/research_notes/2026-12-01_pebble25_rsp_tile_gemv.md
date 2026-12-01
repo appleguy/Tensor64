@@ -153,8 +153,9 @@ python3 scripts/predict_pebble_rsp_gemv.py \
 1. ~~Add the SP DMA schedule for the tile rows and re-count with the DMA stalls
    included~~ — done in §5: hidden with two buffers, and it fits the slack even
    fully serialized at 4 B/clk.
-2. Build the real λ=0.01 pack from the pinned FP32 checkpoint (needs the Mac
-   Pro checkpoint mounted) and re-run the histogram and this count.
+2. ~~Build the real λ=0.01 pack from the pinned FP32 checkpoint and re-run the
+   histogram and this count~~ — done 2026-12-01 on mac.local: identical histogram
+   and count; real scales' FP16 exponents 16..25 (`2026-12-01_pebble25_real_pack_from_fp32.md`).
 3. Re-run the KV-INT8 fidelity measurement on the 192-position quality set
    with the FP32-checkpoint pack.
 4. When the console is available, measure the kernel on hardware; until then
