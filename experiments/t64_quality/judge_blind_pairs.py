@@ -86,7 +86,7 @@ def main() -> int:
     ap.add_argument("sheet_dir", type=Path)
     ap.add_argument("--model", default="ds4")
     ap.add_argument("--effort", default="max")
-    ap.add_argument("--base", default="http://127.0.0.1:18480/v1")
+    ap.add_argument("--base", default="http://10.0.1.200:18444/v1")  # LocalAI gateway; 18480 retired 2026-12-01
     ap.add_argument("--jobs", type=int, default=2)
     a = ap.parse_args()
     items = parse_sheet(a.sheet_dir / "sheet.md")
