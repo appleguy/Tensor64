@@ -288,9 +288,18 @@ bool pb_model_init(pb_model *m, void *io, pb_read_fn read, uint32_t ctx)
         size_t kv = (size_t)m->n_attn * 2u * h->attn_heads * m->ctx * pb_head_dim(h);
         m->conv_state = pb_zalloc((cs ? cs : 1u) * sizeof(float));
         m->ssm_state = pb_zalloc((ss ? ss : 1u) * sizeof(float));
+#ifdef PB_KV_INT8
+        m->kvq = pb_zalloc(kv ? kv : 1u);
+        m->kvscale = pb_zalloc((kv / pb_head_dim(h) ? kv / pb_head_dim(h) : 1u) * sizeof(float));
+        if (!m->conv_state || !m->ssm_state || !m->kvq || !m->kvscale)
+            return false;
+#else
         m->kv = pb_zalloc((kv ? kv : 1u) * sizeof(float));
+        if (!m->conv_state || !m->ssm_state || !m->kv)
+            return false;
+#endif
         m->kv_len = pb_zalloc((size_t)(m->n_attn ? m->n_attn : 1) * sizeof(uint32_t));
-        if (!m->conv_state || !m->ssm_state || !m->kv || !m->kv_len)
+        if (!m->kv_len)
             return false;
     }
     m->position = 0;
@@ -307,7 +316,12 @@ void pb_model_free(pb_model *m)
     free(m->w.scales);
     free(m->conv_state);
     free(m->ssm_state);
+#ifdef PB_KV_INT8
+    free(m->kvq);
+    free(m->kvscale);
+#else
     free(m->kv);
+#endif
     free(m->kv_len);
     memset(m, 0, sizeof *m);
 }
@@ -321,7 +335,12 @@ void pb_reset(pb_model *m)
     size_t kv = (size_t)m->n_attn * 2u * h->attn_heads * m->ctx * pb_head_dim(h);
     memset(m->conv_state, 0, cs * sizeof(float));
     memset(m->ssm_state, 0, ss * sizeof(float));
+#ifdef PB_KV_INT8
+    memset(m->kvq, 0, kv);
+    memset(m->kvscale, 0, (kv / pb_head_dim(h)) * sizeof(float));
+#else
     memset(m->kv, 0, kv * sizeof(float));
+#endif
     memset(m->kv_len, 0, (size_t)(m->n_attn ? m->n_attn : 1) * sizeof(uint32_t));
     m->position = 0;
 }

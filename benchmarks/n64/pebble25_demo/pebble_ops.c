@@ -132,8 +132,15 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
     const uint32_t ctx = m->ctx;
     const float *ln1 = pb_resident(m, m->idx[layer][PB_SLOT_LN1]);
     const float *ln2 = pb_resident(m, m->idx[layer][PB_SLOT_LN2]);
+#ifdef PB_KV_INT8
+    int8_t *kvq = m->kvq + (size_t)ai * 2u * heads * ctx * hd;
+    int8_t *kcacheq = kvq, *vcacheq = kvq + (size_t)heads * ctx * hd;
+    float *ksall = m->kvscale + (size_t)ai * 2u * heads * ctx;
+    float *kscache = ksall, *vscache = ksall + (size_t)heads * ctx;
+#else
     float *kv = m->kv + (size_t)ai * 2u * heads * ctx * hd;
     float *kcache = kv, *vcache = kv + (size_t)heads * ctx * hd;
+#endif
     float *x = m->w.x, *qkv = m->w.qkv, *out = m->w.attn_out, *mix = m->w.mix;
     float invfreq[64], qh[128];
     uint32_t len = m->kv_len[ai], t, hh, p, i;
@@ -165,24 +172,61 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
             k[i] = a * c - b * s;
             k[i + half] = a * s + b * c;
         }
+#ifdef PB_KV_INT8
+        {
+            int8_t *kc = kcacheq + ((size_t)hh * ctx + len) * hd;
+            int8_t *vc = vcacheq + ((size_t)hh * ctx + len) * hd;
+            float kamax = 0.0f, vamax = 0.0f, ks, vs;
+            for (p = 0; p < hd; p++) {
+                float ak = fabsf(k[p]), av = fabsf(v[p]);
+                if (ak > kamax) kamax = ak;
+                if (av > vamax) vamax = av;
+            }
+            ks = kamax > 0.0f ? kamax / 127.0f : 1.0f;
+            vs = vamax > 0.0f ? vamax / 127.0f : 1.0f;
+            kscache[(size_t)hh * ctx + len] = ks;
+            vscache[(size_t)hh * ctx + len] = vs;
+            for (p = 0; p < hd; p++) {
+                float qk = k[p] / ks, qv = v[p] / vs;
+                kc[p] = (int8_t)(qk >= 0.0f ? (int32_t)(qk + 0.5f) : (int32_t)(qk - 0.5f));
+                vc[p] = (int8_t)(qv >= 0.0f ? (int32_t)(qv + 0.5f) : (int32_t)(qv - 0.5f));
+            }
+        }
+#else
         memcpy(kcache + ((size_t)hh * ctx + len) * hd, k, hd * sizeof(float));
         memcpy(vcache + ((size_t)hh * ctx + len) * hd, v, hd * sizeof(float));
+#endif
         for (p = 0; p < hd; p++)
             q[p] = qh[p];
     }
 
     for (hh = 0; hh < heads; hh++) {
         const float *q = qkv + hh * hd;
+#ifdef PB_KV_INT8
+        const int8_t *kbase = kcacheq + (size_t)hh * ctx * hd;
+        const int8_t *vbase = vcacheq + (size_t)hh * ctx * hd;
+        const float *ksb = kscache + (size_t)hh * ctx;
+        const float *vsb = vscache + (size_t)hh * ctx;
+#else
         const float *kbase = kcache + (size_t)hh * ctx * hd;
         const float *vbase = vcache + (size_t)hh * ctx * hd;
+#endif
         float *w = mix;   /* scores scratch; mix holds >= 3*d_model >= ctx */
         float maxv = -1e30f, sum = 0.0f, scale = 1.0f / sqrtf((float)hd);
         for (t = 0; t <= len; t++) {
+#ifdef PB_KV_INT8
+            const int8_t *kt = kbase + (size_t)t * hd;
+            float acc = 0.0f;
+            for (p = 0; p < hd; p++)
+                acc += q[p] * (float)kt[p];
+            w[t] = acc * ksb[t] * scale;
+#else
             const float *kt = kbase + (size_t)t * hd;
             float acc = 0.0f;
             for (p = 0; p < hd; p++)
                 acc += q[p] * kt[p];
             w[t] = acc * scale;
+#endif
             if (w[t] > maxv) maxv = w[t];
         }
         for (t = 0; t <= len; t++) {
@@ -194,8 +238,13 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
             w[t] *= sum;
         for (p = 0; p < hd; p++) {
             float acc = 0.0f;
+#ifdef PB_KV_INT8
+            for (t = 0; t <= len; t++)
+                acc += w[t] * vsb[t] * (float)vbase[(size_t)t * hd + p];
+#else
             for (t = 0; t <= len; t++)
                 acc += w[t] * vbase[(size_t)t * hd + p];
+#endif
             out[hh * hd + p] = acc;
         }
     }

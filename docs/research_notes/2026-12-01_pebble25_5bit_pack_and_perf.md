@@ -47,18 +47,53 @@ plus KV 311,296 + conv 70,656 + embed 480 = 14,820,336 B exactly.
 
 ### Measured-host control (this Studio, not N64)
 
-| pack | file B | quantized payload B | median ms/token (7 runs) | min / max |
+Host timings on this Studio move with machine load, so the table gives two
+interleaved sessions rather than one number.
+
+| pack | file B | quantized payload B | median ms/token, session A (9 runs) | median ms/token, session B (7 runs) |
 |---|---:|---:|---:|---:|
-| staged W6 `w6g64.t64p` | 20,024,832 | 19,785,000 | 11.430 | 10.014 / 22.028 |
-| policy-shaped from W6 | 18,601,552 | 18,361,720 | 12.337 | 11.669 / 13.778 |
+| staged W6 `w6g64.t64p` | 20,024,832 | 19,785,000 | 6.504 (4.463–11.197) | 11.430 (10.014–22.028) |
+| policy-shaped from W6 | 18,601,552 | 18,361,720 | 7.241 (5.113–11.661) | 12.337 (11.669–13.778) |
+| policy-shaped, KV INT8 | 18,601,552 | 18,361,720 | 7.851 (5.127–10.693) | — |
 
 MEASURED-HOST only: the PI stream is simulated in RAM, so these are not N64
 numbers. The earlier 28.797 ms/token figure in
-`2026-11-26_n64_upsized_design.md` was a different host; the same binary on this
-Studio is 11.43 ms/token for W6. The policy-shaped pack is ~8 % slower on host
-despite 7.2 % fewer bytes: 5-bit unpacking costs more CPU per code than 6-bit.
-On N64 the PI stream is the wall, so the trade is different; the RSP tile
-decoder is the intended path, not this CPU loop.
+`2026-11-26_n64_upsized_design.md` was a different host. Within each session the
+policy-shaped pack is 6–11 % slower than W6 despite 7.2 % fewer bytes: 5-bit
+unpacking costs more CPU per code than 6-bit, and the host demo streams the
+whole payload (no pinned set), so it does not see the policy's π_B saving. On
+N64 the PI stream is the wall, so the trade is different; the RSP tile decoder
+is the intended path, not this CPU loop.
+
+### KV INT8: fidelity and byte cost (MEASURED-HOST)
+
+The adopted policy's 0.761267 s/token assumes KV INT8 (311,296 B at ctx 128),
+but the core stored KV as fp32, so the fidelity of that state point was
+unmeasured. `PB_KV_INT8=1` adds a per-head-per-position symmetric int8 cache
+(scale = amax/127, factored out of the dot product) behind a compile-time flag;
+the default path is unchanged.
+
+Same 32-token sequence, same policy-shaped pack, logits dumped by
+`host_parity` from the fp32-KV and int8-KV builds:
+
+| metric | value |
+|---|---:|
+| positions | 32 |
+| mean KL, int8 KV vs fp32 KV | **0.000229 bits** |
+| max KL | 0.002496 bits |
+| argmax agreement | 31/32 |
+| max abs logit difference | 0.190 |
+
+The one flip (position 24) is a near-tie: 3.9306 vs 3.9082, a 0.022 gap. For
+scale, the weight-quantization KL of the adopted policy is 0.017615 bits, so
+this KV effect is ~1.3 % of it on this sample. It is **not** the 192-position
+quality set and the reference is the W6-derived pack, not the FP32 checkpoint;
+treat it as a first measurement, not a gate result.
+
+Byte cost: 311,296 B codes + 8,192 B fp16 scales (2 layers × 2 × 8 heads ×
+128 positions × 2 B) = **319,488 B**, i.e. +8,192 B over the ledger's KV line.
+π_B becomes 14,828,528 B (+0.055 %), s/token 0.761688 (+0.000421 s). The ledger
+price is therefore optimistic by ~0.06 %, not wrong in kind.
 
 ### Physical
 
@@ -100,6 +135,9 @@ have decoded silently wrong. The missing pieces are now in:
   decoder over all 24,428,224 quantized values.
 - `benchmarks/n64/pebble25_demo/host_decodebench.c`: host decode-cost
   comparison, tile 0.63× the canonical row decoder's ns/code.
+- `benchmarks/n64/pebble25_demo/pebble_ops.c` + `pebble_core.{c,h}`: optional
+  `PB_KV_INT8` cache (per-head-per-position int8, scale factored out), default
+  path unchanged; first host fidelity measurement 0.000229 bits mean KL.
 
 ### Verification
 
@@ -195,10 +233,14 @@ It does not change any s/token figure.
 - **Does:** the adopted λ=0.01 pack can now be expressed, packed, decoded and
   host-run at its exact 18,361,720 B payload, and re-packed into the RSP
   tile+plane layout at the same byte total. The 5-bit gap that made a
-  6-bit-only decoder insufficient is closed on the CPU/demo path.
+  6-bit-only decoder insufficient is closed on the CPU/demo path. The KV INT8
+  state point now has a first fidelity measurement (0.000229 bits mean KL,
+  31/32 argmax) and an exact byte cost (+8,192 B scales, +0.055 % π_B).
 - **Does not:** no N64 timing changed. The 0.761267 s/token is still ANALYTIC.
   The RSP tile+plane decoder (turn 08) has a pack format but no kernel; this
   pack is the canonical row-major archive, and the tile re-packer is the bridge.
+  The KV measurement is 32 positions on a W6-derived pack, not the 192-position
+  quality set on the FP32 checkpoint.
 - **Risk to carry:** the policy's 5-bit CPU path is ~8 % slower than W6 on this
   host. At 1 tok/s the PI saving is 73.1 ms/token (1,423,280 B at 19.468 MB/s),
   but the CPU decode cost is not measured on N64. The turn-08 RSP budget is
@@ -219,9 +261,10 @@ It does not change any s/token figure.
    layout, then a cycle count against the turn-08 budget of 44,413,607 cycles
    (1.754 instr/code). This is the turn-08 deliverable #5 follow-on and the next
    Studio-local step.
-4. **KV-INT8 fidelity** is still unmeasured (the 0.761267 s/token state point
-   uses KV INT8; 47/48 points in the b-zy1be grid are `fidelity: unmeasured`).
-   Do not quote the policy as fidelity-complete until that point is measured.
+4. **KV-INT8 fidelity** now has a first host measurement (0.000229 bits mean KL
+   over 32 positions, 31/32 argmax, +8,192 B scales). It still needs the
+   192-position quality set and the FP32-checkpoint pack before it can be
+   called a gate result.
 
 ## 5. Reproduce
 

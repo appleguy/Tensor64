@@ -67,7 +67,12 @@ typedef struct {
 
     float *conv_state;      /* n_mamba * conv_dim * d_conv */
     float *ssm_state;       /* n_mamba * heads * headdim * d_state */
+#ifdef PB_KV_INT8
+    int8_t *kvq;            /* n_attn * 2 * heads * ctx * head_dim codes */
+    float *kvscale;         /* n_attn * 2 * heads * ctx, one scale per row */
+#else
     float *kv;              /* n_attn * 2 * heads * ctx * head_dim */
+#endif
     uint32_t *kv_len;       /* n_attn entry counters */
     uint32_t ctx;
     uint32_t position;
