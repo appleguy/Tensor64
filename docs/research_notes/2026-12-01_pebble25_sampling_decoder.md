@@ -64,3 +64,21 @@ drifts semantically: it is a 25 M base model, not chat-tuned. Distinct-n only me
 repetition, not coherence. A judged coherence score (backlog: Pebble quality scorecard with blind
 judges) is the next measurement, and the settings (k, T, penalty) should be tuned against it,
 not against distinct-n.
+
+## Blind judged screen: greedy beats T 0.7 sampling on the owner's question (provisional)
+Protocol `2026-11-20_blind_eval_protocol.md`, local rater only: **uncalibrated** until the 16 owner labels
+exist, so this is a screen, not a gate.
+- Setup: sealed 72-prompt fixture `heldout_ontopic_v1.jsonl`, GPTQ pack `9589ebb2…`, 64 new tokens, host C core.
+- Sheet: `blind_pairs.py` seed 64013, sheet `fe64cbbd…`, key kept on mac.local.
+- Judge: ds4 at max effort, temp 0, both orders, `judge_blind_pairs.py`. 144 requests, 0 errors.
+
+| | greedy | sampled k40/T0.7/rep1.3 | tie | unstable |
+|---|---:|---:|---:|---:|
+| all 72 | **51** | 3 | 3 | 15 |
+
+Every category favours greedy (two-sided sign p ≤ 0.022 per category).
+
+Reading: the sampler removes loops, but at T 0.7 it drifts off topic, and staying on topic is the owner's criterion.
+Distinct-n was the wrong target. Next arm: greedy + repetition penalty only (`PEBBLE_TEMP_Q8=0`, rep 1.3), judged
+against greedy. The visit ROMs currently carry T 0.7 sampling and should follow whichever arm wins.
+Raw: mac.local `~/T64-build/pebble-eval-20261201/blind_greedy_vs_sampled/` (judge_raw.jsonl, judge_ratings.txt, key.json).
