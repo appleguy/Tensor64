@@ -1,6 +1,7 @@
 /* Container reading, residency, streaming matvec. See pebble_core.h for the
  * evidence contract: parity here is HOST; physical numbers only from console. */
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -247,6 +248,27 @@ bool pb_model_init(pb_model *m, void *io, pb_read_fn read, uint32_t ctx)
     m->heads = (int32_t)pb_mamba_heads(h);
     conv_dim = pb_conv_dim(h);
 
+    /* exp(A_log) is constant per head: precompute it once instead of calling
+     * expf on every token (hotspot fix 3). */
+    m->a_exp = pb_zalloc((size_t)(m->n_mamba ? m->n_mamba : 1) *
+                         (size_t)m->heads * sizeof(float));
+    if (!m->a_exp)
+        return false;
+    {
+        uint32_t mi = 0;
+        for (uint32_t i = 0; i < h->n_layers; i++) {
+            const float *a_log;
+            if (pb_layer_is_attn(h, i))
+                continue;
+            a_log = pb_resident(m, m->idx[i][PB_SLOT_A_LOG]);
+            if (!a_log)
+                return false;
+            for (uint32_t hh = 0; hh < (uint32_t)m->heads; hh++)
+                m->a_exp[(size_t)mi * (size_t)m->heads + hh] = expf(a_log[hh]);
+            mi++;
+        }
+    }
+
     mix_rows = pb_in_proj_rows(h);
     if (3u * h->d_model > mix_rows) mix_rows = 3u * h->d_model;
     if (h->d_model > mix_rows) mix_rows = h->d_model;
@@ -316,6 +338,7 @@ void pb_model_free(pb_model *m)
     free(m->w.scales);
     free(m->conv_state);
     free(m->ssm_state);
+    free(m->a_exp);
 #ifdef PB_KV_INT8
     free(m->kvq);
     free(m->kvscale);

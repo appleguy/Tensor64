@@ -51,7 +51,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
     const uint32_t heads = (uint32_t)m->heads;
     const float *ln = pb_resident(m, m->idx[layer][PB_SLOT_LN]);
     const float *gn = pb_resident(m, m->idx[layer][PB_SLOT_NORM]);
-    const float *a_log = pb_resident(m, m->idx[layer][PB_SLOT_A_LOG]);
+    const float *a_exp = m->a_exp + (size_t)mi * heads;
     const float *dskip = pb_resident(m, m->idx[layer][PB_SLOT_D]);
     const float *cb = pb_resident(m, m->idx[layer][PB_SLOT_CONV_B]);
     const float *cw = pb_resident(m, m->idx[layer][PB_SLOT_CONV_W]);
@@ -61,9 +61,9 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
     float *x = m->w.x;
     float *mix = m->w.mix, *feat = m->w.feat, *y = m->w.y, *z = m->w.z;
     float *raw, *dt0;
-    uint32_t d, hh, p, j;
+    uint32_t d, hh, p, j, cpos, rj;
 
-    if (!ln || !gn || !a_log || !dskip || !cb || !cw || !dtb)
+    if (!ln || !gn || !a_exp || !dskip || !cb || !cw || !dtb)
         return false;
 
     pb_rmsnorm(x, ln, m->w.norm, dm, PB_EPS_NORM);
@@ -75,19 +75,28 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
     raw = mix + inner;
     dt0 = mix + 2u * inner + 2u * n;
 
+    /* Ring buffer: the newest sample lands at position % d_conv, and the
+     * convolution reads oldest-to-newest from there. Same summation order as
+     * the old shift, so the result is bit-identical; no memmove. */
+    cpos = m->position % h->d_conv;
     for (d = 0; d < conv_dim; d++) {
         float acc = cb[d];
         float *row = conv_state + (size_t)d * h->d_conv;
-        memmove(row, row + 1, (h->d_conv - 1u) * sizeof(float));
-        row[h->d_conv - 1u] = raw[d];
-        for (j = 0; j < h->d_conv; j++)
-            acc += row[j] * cw[d * h->d_conv + j];
+        row[cpos] = raw[d];
+        rj = cpos + 1u;
+        if (rj == h->d_conv)
+            rj = 0;
+        for (j = 0; j < h->d_conv; j++) {
+            acc += row[rj] * cw[d * h->d_conv + j];
+            if (++rj == h->d_conv)
+                rj = 0;
+        }
         feat[d] = pb_silu(acc);
     }
 
     for (hh = 0; hh < heads; hh++) {
         float dt = pb_softplus(dt0[hh] + dtb[hh]);
-        float dA = expf(dt * -expf(a_log[hh]));
+        float dA = expf(dt * -a_exp[hh]);
         const float *B = feat + inner;
         const float *C = feat + inner + n;
         for (p = 0; p < hd; p++) {

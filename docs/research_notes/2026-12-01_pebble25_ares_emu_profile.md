@@ -1,8 +1,9 @@
 # Pebble-25M on N64: ares EMU profile (2026-12-01)
 
-Status: **EMU profile complete for the two runs that were captured**. Every number
-here is **EMU**: the ares CPU model with the T64 profiler, not the console. Use the
-shares and the ordering; do not read the absolute milliseconds as console timing.
+Status: **EMU profile complete for the runs captured** (base, chat, and the
+fix-3 base rerun). Every number here is **EMU**: the ares CPU model with the T64
+profiler, not the console. Use the shares and the ordering; do not read the
+absolute milliseconds as console timing.
 
 ## Provenance
 
@@ -14,11 +15,11 @@ shares and the ordering; do not read the absolute milliseconds as console timing
 | Analyzer | `scripts/analyze_pebble_emu.py` (this commit), imports `codesign/tick_e2e/analyze_cpu_profile.py` |
 | Source | main 7a59b7059 + db161e0c0 `main.c` (rom_copy PI mask fix) |
 | Build flags | `PEBBLE_EMU_LOG=1`, `PEBBLE_SAMPLING=0` (greedy), `PEBBLE_GEN` 20 (base) / 48 (chat) |
-| Base ROM | `rom-base/.../pebble25_demo.z64`, sha256 `2a1636923739e18353eccd18281a3f95749a69c1ce1cbd7ea579189a8d7e1a3b` |
+| Base ROM | before fix 3: `rom-base/.../pebble25_demo.before-fix3.z64`, sha256 `2a1636923739e18353eccd18281a3f95749a69c1ce1cbd7ea579189a8d7e1a3b`; after fix 3: `rom-base/.../pebble25_demo.z64`, sha256 `4fa61e04a9e0b9e1452a1dc15ebe3653f5c2387a120a4ac3bd6b6529a2fa7418` |
 | Chat ROM | `rom-chat/.../pebble25_demo.z64`, sha256 `5135697a261fb44b19f7ce8b4ffbcebf6bc369cb731b5950ba9c2117a34eebc4` |
 | Base pack | `pack.base.gptq.t64p`, 18,601,552 B, sha256 `9589ebb2…d509` |
 | Chat pack | `pack.chat25.gptq.t64p`, 18,601,552 B, sha256 `b78a4396…3d70` |
-| Run dirs | `~/T64-build/ares-emu-20261201/{run-base,run-chat}` |
+| Run dirs | `~/T64-build/ares-emu-20261201/{run-base,run-chat,run-base-fix3}` |
 
 Both runs were stopped early on the quota call; neither reached `PEBBLE_DONE`.
 The guest budget is 900 s of generated-token ticks, so a full run would be
@@ -123,16 +124,37 @@ Implemented in `benchmarks/n64/pebble25_demo/pebble_core.c` and
 
 Verification: host `host_demo` token ids match the pre-change build exactly
 (100/100 base, 384/384 chat, same text). The base ROM was rebuilt with the same
-toolchain and flags, then rerun through the same ares runner.
+toolchain and flags (`4fa61e04…`, old ROM kept as `pebble25_demo.before-fix3.z64`,
+`2a163692…`), then rerun through the same ares runner. The rerun reached
+`PEBBLE_DONE` with `budget=exhausted` after 90 tokens (5 prompts), so the after
+column has a larger sample than the before column (40 tokens, 2 prompts).
 
 | EMU, base ROM | before | after | delta |
 |---|---|---|---|
-| ms/token median | 10,058.733 | _pending_ | _pending_ |
-| `memmove` ms/step | 16.29 | _pending_ | _pending_ |
-| exp bucket ms/step | 51.25 | _pending_ | _pending_ |
-| GEMV ms/step | 8,037.39 | _pending_ | _pending_ |
+| ms/token median (p5–p95) | 10,058.733 (10,050.3–10,068.0) | **10,038.739** (10,029.7–10,047.9) | **−19.99 ms (−0.20 %)** |
+| ms/token mean ± stdev | 10,059.0 ± 5.6 | 10,038.75 ± 5.64 | −20.2 |
+| `memmove` ms/step | 16.29 | **0.00** (absent from profile) | −16.29 |
+| Mamba bucket ms/step | 674.6 | 664.3 | −10.3 |
+| exp bucket ms/step | 51.25 | 52.18 | +0.93 |
+| GEMV ms/step | 8,037.39 | 8,022.47 | −14.9 |
+| Attention ms/step | 37.2 | 40.8 | +3.6 |
+| PI ms/token (EMU PI rate) | 1,223.2 (14.32 MB/s) | 1,222.8 (14.32 MB/s) | unchanged |
+| Token ids match host C core | 40/40 | 90/90 prefix-equal | — |
 
-The after row is filled in the follow-up commit once the rerun completes.
+Reading the delta honestly:
+
+- The total saving is **20 ms/token, 0.20 %** — the predicted ~19 ms was right.
+  It is a cleanup, not a speed lever: GEMV still owns 79.8 % of the token.
+- `memmove` is gone from the profile. The Mamba bucket falls by only 10.3 ms/step,
+  not 16.3, because the ring-buffer index/branch costs ~6 ms/step across
+  `conv_dim × d_conv` elements. Net saving is still positive.
+- The exp bucket is **not** a clean before/after: the after run has a longer
+  context (90 vs 40 tokens), and attention-softmax `expf` calls scale with
+  context. That growth (+3.6 ms/step in the attention bucket) masks the ~1–3 ms
+  the `exp(a_log)` precompute removes. The precompute is kept for the removed
+  calls, not for a measurable bucket win.
+- GEMV's −14.9 ms/step is run-to-run noise; nothing in fix 3 touches it.
+- PI bytes and PI rate are unchanged, as expected: the pack stream is untouched.
 
 ## Reproduction
 
@@ -157,9 +179,10 @@ The runner needs an absolute outdir and a pty; it reads the ares path from
 - **EMU, not console.** ares models the CPU and the PI; it is not cycle-exact
   against hardware, and the console is faster than this CPU-only path. Use the
   shares, not the absolute milliseconds.
-- **Not a full run.** Both runs stopped early (40 and 48 tokens), so the
-  attention share is measured at short context and the prefill estimate rests
-  on one or two prompts.
+- **Not a full run.** The base and chat runs stopped early (40 and 48 tokens);
+  the fix-3 base rerun reached the 900 s budget at 90 tokens (`budget=exhausted`).
+  The attention share is measured at short context and the prefill estimate rests
+  on a few prompts.
 - **Prefill granularity.** The prefill figure is derived from snapshot cycle
   deltas; snapshot granularity is ~44 ms guest plus poll latency, so the
   per-prompt-token number is good to a few ms, not to 0.1 ms.

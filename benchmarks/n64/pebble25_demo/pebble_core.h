@@ -65,8 +65,9 @@ typedef struct {
     uint8_t *slab;          /* alias of w.slab, kept for call symmetry */
     uint64_t bytes_read;    /* quantized payload bytes streamed so far */
 
-    float *conv_state;      /* n_mamba * conv_dim * d_conv */
+    float *conv_state;      /* n_mamba * conv_dim * d_conv, ring buffer */
     float *ssm_state;       /* n_mamba * heads * headdim * d_state */
+    float *a_exp;           /* n_mamba * heads, exp(A_log) precomputed at init */
 #ifdef PB_KV_INT8
     int8_t *kvq;            /* n_attn * 2 * heads * ctx * head_dim codes */
     float *kvscale;         /* n_attn * 2 * heads * ctx, one scale per row */
