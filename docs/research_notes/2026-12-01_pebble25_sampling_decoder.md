@@ -41,7 +41,7 @@ coherence from 0/20 to 7/20 (`2026-11-26_n64_upsized_design.md:24-28`).
   - 18,989,056 B, SHA-256 `ffeb539fe7fc3cb4c6f00f42b1ca8b307b4e15fc59a56868466c5d15ccc6595c`.
   - Embedded pack SHA-256 `15c3419678c3f747fb58b3ccbcbc544617d1d55c30f13df70384f6cb2295cb30`.
   - The ELF calls `pb_sample` at 2 sites and `pb_argmax` directly at none.
-  - Superseded for the visit by the GPTQ-pack ROM `ac0d8908…` (`2026-12-01_pebble25_gptq_pack.md`).
+  - Superseded for the visit by the GPTQ-pack ROM `0d425a7e…` (`2026-12-01_pebble25_gptq_pack.md`).
 
 ## Result (HOST, 5 demo prompts × 48 generated tokens, mean per prompt)
 
