@@ -492,3 +492,121 @@ uint16_t pb_argmax(const float *logits, uint32_t n)
             best = i;
     return (uint16_t)best;
 }
+
+/* ---- deterministic sampler (see pebble_core.h) ---- */
+
+static uint32_t pb_xorshift32(uint32_t *x)
+{
+    uint32_t v = *x;
+    v ^= v << 13;
+    v ^= v >> 17;
+    v ^= v << 5;
+    *x = v;
+    return v;
+}
+
+/* exp(-i/16) in Q16 for i = 0..255, built by integer recurrence so every
+ * platform gets the same table: K = round(exp(-1/16) * 2^30). */
+#define PB_EXP_STEPS 256
+static uint32_t pb_exp_q16[PB_EXP_STEPS];
+static bool pb_exp_ready;
+
+static void pb_exp_init(void)
+{
+    uint64_t w = (uint64_t)1 << 30;
+    const uint64_t k = 1008690165ull;
+    uint32_t i;
+    for (i = 0; i < PB_EXP_STEPS; i++) {
+        pb_exp_q16[i] = (uint32_t)(w >> 14);
+        w = (w * k) >> 30;
+    }
+    pb_exp_ready = true;
+}
+
+void pb_sampler_init(pb_sampler *s, uint32_t seed, uint16_t top_k,
+                     uint16_t temp_q8, uint16_t rep_q8, uint16_t window)
+{
+    memset(s, 0, sizeof *s);
+    s->rng = seed ? seed : 0x2545F491u;
+    s->top_k = top_k > PB_SAMPLE_MAX_K ? PB_SAMPLE_MAX_K : top_k;
+    s->temp_q8 = temp_q8;
+    s->rep_q8 = rep_q8 ? rep_q8 : 256u;
+    s->window = window > PB_SAMPLE_WINDOW ? PB_SAMPLE_WINDOW : window;
+    if (!pb_exp_ready)
+        pb_exp_init();
+}
+
+void pb_sampler_clear(pb_sampler *s)
+{
+    s->n_recent = 0;
+    s->head = 0;
+}
+
+void pb_sampler_push(pb_sampler *s, uint16_t token)
+{
+    if (!s->window)
+        return;
+    s->recent[s->head] = token;
+    s->head = (uint16_t)((s->head + 1u) % s->window);
+    if (s->n_recent < s->window)
+        s->n_recent++;
+}
+
+uint16_t pb_sample(pb_sampler *s, float *logits, uint32_t n)
+{
+    uint32_t idx[PB_SAMPLE_MAX_K], wq[PB_SAMPLE_MAX_K];
+    float val[PB_SAMPLE_MAX_K];
+    uint32_t k, have = 0, i, j;
+
+    /* 1. repetition penalty, once per distinct recent token (CTRL rule). */
+    if (s->rep_q8 != 256u && s->n_recent) {
+        const float pen = (float)s->rep_q8 * (1.0f / 256.0f);
+        for (i = 0; i < s->n_recent; i++) {
+            uint16_t t = s->recent[i];
+            bool seen = false;
+            for (j = 0; j < i; j++)
+                if (s->recent[j] == t) { seen = true; break; }
+            if (seen || t >= n)
+                continue;
+            logits[t] = logits[t] > 0.0f ? logits[t] / pen : logits[t] * pen;
+        }
+    }
+    if (s->temp_q8 == 0u || s->top_k <= 1u)
+        return pb_argmax(logits, n);
+
+    /* 2. top-k by insertion, ties broken by lower index (stable, like argmax). */
+    k = s->top_k;
+    for (i = 0; i < n; i++) {
+        float v = logits[i];
+        if (have == k && !(v > val[have - 1u]))
+            continue;
+        j = have < k ? have++ : k - 1u;
+        while (j > 0 && v > val[j - 1u]) {
+            val[j] = val[j - 1u];
+            idx[j] = idx[j - 1u];
+            j--;
+        }
+        val[j] = v;
+        idx[j] = i;
+    }
+
+    /* 3. temperature + integer exp table: weight = exp(-(max - v)/T). */
+    {
+        const float inv_t = 256.0f / (float)s->temp_q8;
+        uint32_t total = 0, r;
+        for (j = 0; j < have; j++) {
+            float d = (val[0] - val[j]) * inv_t * 16.0f;   /* steps of 1/16 nat */
+            uint32_t q = d >= (float)(PB_EXP_STEPS - 1) ? PB_EXP_STEPS - 1u
+                                                       : (uint32_t)d;
+            wq[j] = pb_exp_q16[q];
+            total += wq[j];
+        }
+        r = pb_xorshift32(&s->rng) % total;
+        for (j = 0; j < have; j++) {
+            if (r < wq[j])
+                return (uint16_t)idx[j];
+            r -= wq[j];
+        }
+        return (uint16_t)idx[0];
+    }
+}

@@ -41,6 +41,43 @@
 #ifndef PEBBLE_MAX_CTX
 #define PEBBLE_MAX_CTX 128
 #endif
+/* Decoding (t64-lead 2026-12-01). PEBBLE_SAMPLING=0 keeps the original greedy
+ * argmax. =1 uses pb_sample(): repetition penalty over the last
+ * PEBBLE_REP_WINDOW fed tokens, top-k, temperature (Q8), xorshift32 seed. */
+#ifndef PEBBLE_SAMPLING
+#define PEBBLE_SAMPLING 0
+#endif
+#ifndef PEBBLE_TOP_K
+#define PEBBLE_TOP_K 40
+#endif
+#ifndef PEBBLE_TEMP_Q8
+#define PEBBLE_TEMP_Q8 179 /* 0.70 */
+#endif
+#ifndef PEBBLE_REP_Q8
+#define PEBBLE_REP_Q8 333 /* 1.30 */
+#endif
+#ifndef PEBBLE_REP_WINDOW
+#define PEBBLE_REP_WINDOW 64
+#endif
+#ifndef PEBBLE_SEED
+#define PEBBLE_SEED 0x54363434u
+#endif
+static pb_sampler g_sampler;
+
+static bool feed(pb_model *m, uint16_t token)
+{
+    pb_sampler_push(&g_sampler, token);
+    return pb_step(m, token);
+}
+
+static uint16_t pick_next(pb_model *m)
+{
+#if PEBBLE_SAMPLING
+    return pb_sample(&g_sampler, m->w.logits, m->h.vocab);
+#else
+    return pb_argmax(m->w.logits, m->h.vocab);
+#endif
+}
 #ifndef T64_BUILD_SHA
 #define T64_BUILD_SHA "unset"
 #endif
@@ -241,6 +278,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
         char phase[24];
 
         pb_reset(m);
+        pb_sampler_clear(&g_sampler);
         text_reset(pr->label);
         snprintf(phase, sizeof phase, "PREFILL %u/%u", (unsigned)(p + 1u),
                  (unsigned)n_prompts);
@@ -253,13 +291,13 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
         t64_status_update(status);
 
         for (i = 0; i < pr->n_ids; i++)
-            if (!pb_step(m, pr->ids[i])) {
+            if (!feed(m, pr->ids[i])) {
                 debugf("T64BENCH,PEBBLE_FAIL,stage=prefill,prompt=%u\n",
                        (unsigned)(p + 1u));
                 return 1;
             }
 
-        next = pb_argmax(m->w.logits, m->h.vocab);
+        next = pick_next(m);
         snprintf(phase, sizeof phase, "GEN %u/%u", (unsigned)(p + 1u),
                  (unsigned)n_prompts);
         status->phase = phase;
@@ -273,7 +311,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t t0 = TICKS_READ();
             uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
             uint64_t bytes0 = m->bytes_read;
-            bool ok = pb_step(m, next);
+            bool ok = feed(m, next);
             uint32_t t1 = TICKS_READ();
             uint32_t ticks = t1 - t0;
             uint32_t pi_ticks = g_pi_ticks - pi0;
@@ -291,7 +329,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             total_tokens++;
             made++;
             {
-                next = pb_argmax(m->w.logits, m->h.vocab);
+                next = pick_next(m);
                 text_append(token_text(vocab, vocab_count, in, scratch,
                                        sizeof scratch));
                 status->token = made;
@@ -472,6 +510,12 @@ int main(void)
         return fail("model_init", &status);
     report_mem(&model, "init");
 
+    pb_sampler_init(&g_sampler, PEBBLE_SEED, PEBBLE_TOP_K, PEBBLE_TEMP_Q8,
+                    PEBBLE_REP_Q8, PEBBLE_REP_WINDOW);
+    debugf("T64BENCH,PEBBLE_DECODE,sampling=%d,top_k=%u,temp_q8=%u,rep_q8=%u,"
+           "rep_window=%u,seed=0x%08" PRIx32 "\n", (int)PEBBLE_SAMPLING,
+           (unsigned)PEBBLE_TOP_K, (unsigned)PEBBLE_TEMP_Q8, (unsigned)PEBBLE_REP_Q8,
+           (unsigned)PEBBLE_REP_WINDOW, (uint32_t)PEBBLE_SEED);
     debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
            "pack=%" PRIu32 ",payload=%" PRIu32
            ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,"

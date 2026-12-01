@@ -13,12 +13,14 @@ PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64.t64p
 PEBBLE_PROMPTS ?= $(BUILD_DIR)/assets/prompts.bin
 PEBBLE_VOCAB ?= $(BUILD_DIR)/assets/vocab.bin
 PEBBLE_GEN ?= 20
+# 0 = greedy argmax (original); 1 = pb_sample (rep penalty + top-k + temperature)
+PEBBLE_SAMPLING ?= 0
 ROM_BUILD_ID ?= missing
 
 N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
-          -DT64_GUEST=1 -DPEBELLE_GEN_TOKENS=$(PEBBLE_GEN) \
+          -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 include $(N64_INST)/include/n64.mk

@@ -95,6 +95,31 @@ bool pb_step(pb_model *m, uint16_t token);
 void pb_reset(pb_model *m);
 uint16_t pb_argmax(const float *logits, uint32_t n);
 
+/* Deterministic sampler (t64-lead 2026-12-01). Repetition penalty over a window
+ * of recent tokens, then top-k, then temperature via an integer exp table, then
+ * a xorshift32 draw. No libm: for identical logits the host and guest pick the
+ * same token (IEEE single subtract/multiply/divide only; build the host with
+ * -ffp-contract=off). temp_q8 == 0 or top_k <= 1 degrades to greedy over the
+ * penalised logits. */
+#define PB_SAMPLE_WINDOW 64
+#define PB_SAMPLE_MAX_K 64
+typedef struct {
+    uint32_t rng;                 /* xorshift32 state, never 0 */
+    uint16_t top_k;               /* 0/1 -> greedy */
+    uint16_t temp_q8;             /* temperature * 256; 0 -> greedy */
+    uint16_t rep_q8;              /* repetition penalty * 256; 256 -> off */
+    uint16_t window;              /* recent tokens considered (<= PB_SAMPLE_WINDOW) */
+    uint16_t n_recent, head;
+    uint16_t recent[PB_SAMPLE_WINDOW];
+} pb_sampler;
+
+void pb_sampler_init(pb_sampler *s, uint32_t seed, uint16_t top_k,
+                     uint16_t temp_q8, uint16_t rep_q8, uint16_t window);
+void pb_sampler_clear(pb_sampler *s);              /* drop history, keep rng */
+void pb_sampler_push(pb_sampler *s, uint16_t token);
+/* Applies the penalty to `logits` in place, then picks the next token. */
+uint16_t pb_sample(pb_sampler *s, float *logits, uint32_t n);
+
 /* Decode one row of a quantized matrix into `out` (cols floats). */
 bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out);
 
