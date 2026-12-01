@@ -493,10 +493,15 @@ int main(void)
         for (k = 0; k < n_ids; k++)
             pr->ids[k] = rd16(prompts_raw + off + 2u * k);
         off += align4(n_ids * 2u);
-        if (label_len >= sizeof pr->label_buf)
-            label_len = sizeof pr->label_buf - 1u;
-        memcpy(pr->label_buf, prompts_raw + off, label_len);
-        pr->label_buf[label_len] = '\0';
+        {
+            /* Truncate only the displayed copy; advance by the stored length so
+             * labels >= 96 bytes do not desynchronise the following prompts. */
+            uint32_t shown = label_len;
+            if (shown >= sizeof pr->label_buf)
+                shown = sizeof pr->label_buf - 1u;
+            memcpy(pr->label_buf, prompts_raw + off, shown);
+            pr->label_buf[shown] = '\0';
+        }
         pr->label = pr->label_buf;
         off += align4(label_len);
     }
