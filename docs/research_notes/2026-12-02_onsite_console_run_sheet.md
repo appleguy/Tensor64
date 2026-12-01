@@ -36,6 +36,14 @@ ROM prints.
 **0. Before the visit (remote).** Stage H2 in direct mode and start the listener:
 `ssh mac.local 'cd /tmp/pebble-run && UPLOAD_ARGS=--direct nohup python3 arm-and-listen.py /tmp/t64hello/hello.z64 1800 T64HELLO,tick=5 > arm-hello-visit.log 2>&1 &'`
 
+**0b. Re-arm from the consolidated console-kit (remote; preferred after 2026-12-01).**
+The arm/listen tooling now also lives on the shared volume — copied 2026-12-01 into
+`/Volumes/NVM/Tensor64/work/console-kit/` (pebble-run without `.git`, plus t64hello; the copy's
+`arm-and-listen.py` `sys.path` is location-independent; `/tmp/pebble-run/.git` retired as
+`.git.retired-20261201`; `/tmp/t64hello/hello.z64` stays in place, SHA-256 `d3b56354…`).
+Use this to arm or re-arm H2 (e.g. after a power cycle or an expired listen window):
+`ssh mac.local 'cd /Volumes/NVM/Tensor64/work/console-kit/pebble-run && UPLOAD_ARGS=--direct nohup python3 arm-and-listen.py /tmp/t64hello/hello.z64 1800 T64HELLO,tick=5 > arm-hello-visit.log 2>&1 &'`
+
 **1. Reseat (on site, console OFF).** Remove and firmly reseat the Expansion Pak, then the SC64
 cart. Check both edge connectors for debris. Power ON.
 - Pass: `T64HELLO,tick=` lines in `arm-hello-visit.log` within 10 s. → go to 3.
