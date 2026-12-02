@@ -155,3 +155,16 @@ The 25M's low fluency score comes mostly from code-fence answers: 15 of its 20 o
 - GPU 2 peaks during the run: 223 W, 1680 MHz, 3.1 GB.
 - Rerun pending a fleet slot; the rerun will save every 1000 steps.
 - Raw outputs are under the session scratchpad and `wrx80:~/T64-build/pebble_quiz_20261201.json`.
+
+## 7. Addendum: can Pebble-25M grow into our recurrent / MoE / Engram shape? (answered to the owner, Dec 1 night)
+
+Yes, it's realistic, as zero-init grafts onto the Pebble-25M trunk: each new module starts as a no-op, so the model begins exactly where Pebble is. Order:
+1. **Engram** lookup table first.
+2. **Upcycled MoE**, only in the 2 attention-block FFNs. The Mamba blocks have no MLP to expand.
+3. **Retrofitted recurrence** (looped block) last, and only if the looped block stays resident in RDRAM.
+
+**Kept fixed:** the 2K vocabulary and d 608. No tokenizer swap.
+
+**Gate for each graft:** it must beat Pebble-25M + Ultra SFT on held-out BPB and on the convention panel, at the same N64 cost.
+
+The owner chose Pebble-25M trunk + Ultra SFT (intake 20261201-213122-1b03); the from-scratch 2K-vocab run stays as the challenger.
