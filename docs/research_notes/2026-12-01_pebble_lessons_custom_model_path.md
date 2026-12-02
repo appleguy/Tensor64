@@ -151,7 +151,7 @@ The 25M's low fluency score comes mostly from code-fence answers: 15 of its 20 o
 
 **Code-free SFT attempt:**
 - Setup: smol-smoltalk filtered of code (92,764 train rows), 30 M tokens, wrx80 GPU 2.
-- Ran 9:39–9:48 PM PST and reached step 3950/6103, loss about 1.4. Then WRX80 hard-hung and rebooted, and no checkpoint survived. Fleet attributes the freeze to an unrelated pip install that started at the same moment; it was the second freeze at that install step.
+- Ran 9:39–9:48 PM PST and reached step 3950/6103, loss about 1.4. Then WRX80 lost AC power and rebooted, and no checkpoint survived. Per ops-audit, the chassis reported "ac-failed" and the BMC lost power; the power log ends as a concurrent pip install stepped CPU draw from 147 to 186 W. The owner is checking the PSU/circuit.
 - GPU 2 peaks during the run: 223 W, 1680 MHz, 3.1 GB.
 - Rerun pending a fleet slot; the rerun will save every 1000 steps.
 - Raw outputs are under the session scratchpad and `wrx80:~/T64-build/pebble_quiz_20261201.json`.
