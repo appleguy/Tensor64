@@ -126,3 +126,32 @@ All of it applies directly to a Pebble-architecture model we train.
 - The direction itself: Pebble-25M as the trunk (fine-tune) versus from scratch first. Asked via intake, with Pebble-trunk as the default.
 - The GPU for Phase 1 and Phase 2: wrx80 GPU 2 (idle 3090, used for today's owner-approved repair) or Flux. Phase 2 needs about 1–2 days of one GPU.
 - Publishing repaired or Ultra weights to HF stays gated on a fresh owner OK (unchanged).
+
+## 6. Addendum (night of Dec 1): measured accuracy and coherence (HOST)
+
+The owner asked how accurate and coherent the repaired 25M really is. Both repaired models are FP32 checkpoints run with FP32 inference.
+
+**Quiz** (48 short questions: geography 12, science 12, math 8, language 4, history 4, retro 8; greedy decoding, repetition penalty 1.2, 48 tokens):
+
+| model | regex hits | actually correct | answers that open a code fence |
+|---|---:|---:|---:|
+| 10M repaired | 4/48 | 0/48 | 12/48 |
+| 25M repaired | 4/48 | about 1/48 (Paris) | 32/48 |
+
+**Blind grading** (20 open prompts, 80 tokens; Haiku grader, blind to which model wrote which answer, scores 0–2):
+
+| model | coherent | fluent (of 40) | on-topic (of 40) | correct (of 40) |
+|---|---:|---:|---:|---:|
+| 10M repaired | 1/20 | 17 | 21 | 3 |
+| 25M repaired | 2/20 | 7 | 10 | 5 |
+
+The 25M's low fluency score comes mostly from code-fence answers: 15 of its 20 open answers start with code.
+
+**Correction to §2:** "coherent: yes" holds only for short base-model prose continuations. As a question-answering chat model, the repaired 25M is *not* coherent or accurate. This strengthens L7 and L8: the next step is the code-free SFT plus the curated Ultra curriculum, not more general chat data.
+
+**Code-free SFT attempt:**
+- Setup: smol-smoltalk filtered of code (92,764 train rows), 30 M tokens, wrx80 GPU 2.
+- Ran 9:39–9:48 PM PST and reached step 3950/6103, loss about 1.4. Then WRX80 hard-hung and rebooted, and no checkpoint survived. Fleet attributes the freeze to an unrelated pip install that started at the same moment; it was the second freeze at that install step.
+- GPU 2 peaks during the run: 223 W, 1680 MHz, 3.1 GB.
+- Rerun pending a fleet slot; the rerun will save every 1000 steps.
+- Raw outputs are under the session scratchpad and `wrx80:~/T64-build/pebble_quiz_20261201.json`.
