@@ -123,6 +123,103 @@ static uint32_t g_dma_count;  /* PI transfers issued */
  * aligned staging buffer (only the odd-sized metadata reads need this). */
 static uint8_t g_bounce[512] __attribute__((aligned(16)));
 
+/* Double-buffered slab DMA (t64-pipeline, 2026-12-01). The pack stream is the
+ * per-token critical path: pb_matvec reads a slab (up to 32 rows of codes plus
+ * scales), computes it, then reads the next slab. Synchronous DMA leaves the CPU
+ * idle in dma_wait for the whole transfer (12.2% of EMU CPU; CP-SAT prices
+ * pipelining at -0.21 s/token). We hide that latency: after serving a read we
+ * kick an asynchronous PI DMA of the NEXT sequential slab into a private staging
+ * buffer, so it lands in RDRAM while the CPU computes the current slab. When the
+ * core asks for that slab we copy it out (a memcpy, not a dma_wait) and prefetch
+ * the one after.
+ *
+ * Cache rule (t64-lead 57fd2bd4f / e37068c3a): each staging buffer is its own
+ * memalign(16) allocation padded to a multiple of 16 bytes; we write back +
+ * invalidate it BEFORE dma_read_async and never invalidate after, and the CPU
+ * never touches a buffer while its DMA is in flight (it only reads a buffer
+ * after dma_wait has confirmed the transfer). The prefetch is a pure
+ * optimisation: it changes WHEN a slab's bytes arrive and whether we memcpy
+ * them, never WHAT arrives, so the decoded tokens are identical. PEBBLE_DBLBUF=0
+ * compiles the original synchronous reader. */
+#ifndef PEBBLE_DBLBUF
+#define PEBBLE_DBLBUF 1
+#endif
+#if PEBBLE_DBLBUF
+#define PEBBLE_STAGE_N  4
+#define PEBBLE_STAGE_SZ 0x20000u /* 128 KiB: >= any single slab read, multiple of 16 */
+typedef struct {
+    uint8_t *buf;   /* memalign(16) slab buffer, PEBBLE_STAGE_SZ bytes */
+    uint32_t off;   /* pack offset currently staged / in flight */
+    uint32_t sz;    /* byte count staged / in flight */
+    int      busy;  /* 1 = a DMA for (off,sz) occupies this slot */
+} stage_slot;
+static stage_slot g_stage[PEBBLE_STAGE_N];
+static int g_stage_ready;
+
+static void stage_init(void)
+{
+    for (int i = 0; i < PEBBLE_STAGE_N; i++) {
+        g_stage[i].buf = (uint8_t *)memalign(16, PEBBLE_STAGE_SZ);
+        g_stage[i].busy = 0;
+        g_stage[i].off = 0;
+        g_stage[i].sz = 0;
+        if (!g_stage[i].buf) {
+            for (int j = 0; j < i; j++)
+                free(g_stage[j].buf);
+            g_stage_ready = 0;
+            return;
+        }
+    }
+    g_stage_ready = 1;
+}
+
+/* Asynchronous PI DMA of pack[off..off+n) into buf, chunked at 64 KiB source
+ * boundaries like cart_dma, cache rule applied, NO dma_wait (the caller waits
+ * later, once the CPU has moved on to compute). */
+static void stage_async(uint8_t *buf, uint32_t off, uint32_t n)
+{
+    uint32_t src = g_pack.addr + off;
+    while (n) {
+        uint32_t here = g_pack.addr + off;
+        uint32_t chunk = 0x10000u - (here & 0xFFFFu);
+        if (chunk > n)
+            chunk = n;
+        data_cache_hit_writeback_invalidate(buf, chunk);
+        dma_read_async(buf, src, chunk);
+        buf += chunk;
+        src += chunk;
+        off += chunk;
+        n -= chunk;
+        g_dma_count++;
+    }
+}
+
+/* Queue an async prefetch of the next sequential slab pack[off..off+sz).
+ * No-op when it cannot help: ring full, out of range, oversized, or odd source
+ * address (which would need the synchronous bounce path). */
+static void stage_prefetch(uint32_t off, uint32_t sz)
+{
+    int i;
+    if (!g_stage_ready || sz == 0u || sz > PEBBLE_STAGE_SZ)
+        return;
+    if ((uint64_t)off + sz > g_pack.bytes)
+        return;
+    if (((uintptr_t)(g_pack.addr + off)) & 1u)
+        return;
+    for (i = 0; i < PEBBLE_STAGE_N; i++)
+        if (g_stage[i].busy && g_stage[i].off == off && g_stage[i].sz == sz)
+            return; /* already in flight */
+    for (i = 0; i < PEBBLE_STAGE_N; i++)
+        if (!g_stage[i].busy) {
+            g_stage[i].busy = 1;
+            g_stage[i].off = off;
+            g_stage[i].sz = sz;
+            stage_async(g_stage[i].buf, off, sz);
+            return;
+        }
+}
+#endif
+
 static void cart_dma(void *dst, uint32_t off, uint32_t n)
 {
     uint32_t src = g_pack.addr + off;
@@ -161,6 +258,25 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
 
     if (off > g_pack.bytes || bytes > g_pack.bytes - off)
         return false;
+#if PEBBLE_DBLBUF
+    uint32_t read_off = off, read_sz = bytes;
+    /* Ring hit: this exact slab was prefetched while the CPU computed the
+     * previous one. Finish its DMA, copy it out (a memcpy, not a dma_wait on
+     * the critical path), free the slot, prefetch the next sequential slab,
+     * and report zero PI time: the wait happened inside the last slab's
+     * compute window. */
+    for (int i = 0; i < PEBBLE_STAGE_N; i++) {
+        stage_slot *s = &g_stage[i];
+        if (s->busy && s->off == off && s->sz == bytes) {
+            dma_wait();
+            memcpy(d, s->buf, bytes);
+            s->busy = 0;
+            stage_prefetch(off + bytes, bytes);
+            g_pi_ticks += TICKS_READ() - start;
+            return true;
+        }
+    }
+#endif
     while (bytes) {
         uint32_t here = g_pack.addr + off;
         uint32_t chunk = 0x10000u - (here & 0xFFFFu); /* align to 64 KiB */
@@ -171,6 +287,11 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
         off += chunk;
         bytes -= chunk;
     }
+#if PEBBLE_DBLBUF
+    /* Miss: the original synchronous path served the read. Queue the next
+     * sequential slab so it overlaps the compute the core is about to run. */
+    stage_prefetch(read_off + read_sz, read_sz);
+#endif
     g_pi_ticks += TICKS_READ() - start;
     return true;
 }
@@ -474,6 +595,9 @@ int main(void)
     }
     if (!g_pack.addr || g_pack.bytes == 0)
         return fail("no_pack", &status);
+#if PEBBLE_DBLBUF
+    stage_init();
+#endif
     status.phase = "LOAD";
     t64_status_update(&status);
 
