@@ -19,11 +19,14 @@ Objective: minimise the steady-state period T (s/token).
 Every constant carries an evidence class and a source.  MEASURED-PHYS inputs
 are taken as given; ANALYTIC terms carry a (low, central, high) range and the
 script solves the central, low and high cost sets.  RSP GEMV cycles are
-SIM-PIPE-UNVALIDATED.  The schedule itself is SIM-CPSAT.
+SIM-PIPE-UNVALIDATED and priced per kernel: v1 (pebble_tile_gemv.S, T64TIL02,
+invalid RSP code, historical only) or v2 (pebble_tile_gemv_v2.S, T64TIL03,
+default).  The schedule itself is SIM-CPSAT.
 
 Usage (needs ortools):
   python3 scripts/pebble_cpsat_token_schedule.py --out result.json \
-      [--manifest pack.gptq.manifest.json] [--rsp-json rsp_gemv_prediction.real.json] \
+      [--kernel {v1,v2}] [--manifest pack.gptq.manifest.json] \
+      [--rsp-json rsp_gemv_prediction.real.json] \
       [--time-limit 120] [--workers 16] [--quick]
 """
 from __future__ import annotations
@@ -82,10 +85,24 @@ CODE_TOTAL, SCALE_TOTAL = 17_570_320, 791_400
 LEDGER_PIN = ["blocks.3.fc1.weight", "blocks.3.wo.weight", "blocks.4.mixer.out_proj.weight",
               "blocks.7.fc1.weight", "blocks.7.wo.weight"]
 
-# RSP GEMV cycles per 64-code row segment, SIM-PIPE-UNVALIDATED
-# source: mac.local ~/T64-build/pebble-real-20261201/out/rsp_gemv_prediction.real.json loops.*.cycles_per_row
-RSP_CYC_PER_ROWGROUP = {4: 76.875, 5: 101.875, 6: 100.875}
-RSP_GEMV_TOTAL_CYC = 39_936_068
+# RSP GEMV cycles, SIM-PIPE-UNVALIDATED.  Two kernels:
+#  v1  benchmarks/n64/rsp/pebble_tile_gemv.S, T64TIL02, one row loop per width.
+#      source: mac.local ~/T64-build/pebble-real-20261201/out/rsp_gemv_prediction.real.json
+#      NOTE: v1 is not valid RSP code (bad vector lane use, no horizontal sum);
+#      kept only to reproduce the superseded 2026-12-01 numbers.
+#  v2  benchmarks/n64/rsp/pebble_tile_gemv_v2.S, T64TIL03, one 8-row block per
+#      iteration.  source: scripts/predict_pebble_rsp_gemv.py --kernel v2
+#      (2026-12-01_pebble25_rsp_gemv_superopt.md, commit c5e8e15b4).
+RSP_KERNELS = {
+    "v1": {"layout": "T64TIL02", "row_block": 1,
+           "cyc_per_row": {4: 76.875, 5: 101.875, 6: 100.875},
+           "total_cyc": 39_936_068},
+    "v2": {"layout": "T64TIL03", "row_block": 8,
+           "cyc_per_row": {4: 14.6094, 5: 21.1094, 6: 20.1094},
+           "cyc_per_block": {4: 116.875, 5: 168.875, 6: 160.875},
+           "total_cyc": 8_095_872},
+}
+TIL03_PAD_TOTAL = 13_000        # short last blocks of in_proj padded to 8 rows
 
 # --------------------------------------------------------------------------
 # Cost terms: name -> dict(low, central, high, unit, evidence, source)
@@ -176,8 +193,27 @@ BUDGET_LEDGER = 8_388_608             # pebble25_128_roofline.py:20 RAM=8 MiB
 KV_B, CONV_B, EMBED_ROW_LEDGER = 311_296, 70_656, 480
 
 
-def tile_bytes(m):
-    return m[4] + m[5]
+def tile_bytes(m, kernel="v1"):
+    """Quantized tile bytes for the selected layout (T64TIL03 pads short blocks)."""
+    base = m[4] + m[5]
+    if kernel == "v1":
+        return base
+    rows, K, bits = m[1], m[2], m[3]
+    short = rows % 8
+    if not short:
+        return base
+    return base + math.ceil(K / 64) * (8 - short) * (8 * bits + 2)
+
+
+def gemv_cycles(m, kernel, scale=1.0):
+    """RSP GEMV cycles for one matrix under the selected kernel (before prologue)."""
+    k = RSP_KERNELS[kernel]
+    rows, K, bits = m[1], m[2], m[3]
+    groups = math.ceil(K / 64)
+    if kernel == "v1":
+        return rows * groups * k["cyc_per_row"][bits] * scale
+    blocks = groups * math.ceil(rows / 8)
+    return blocks * k["cyc_per_block"][bits] * scale
 
 
 def mat_index():
@@ -185,7 +221,7 @@ def mat_index():
 
 
 # --------------------------------------------------------------------------
-def costs(cs):
+def costs(cs, kernel="v1"):
     """Resolve the term set ('low' | 'central' | 'high') into durations in us."""
     v = {k: t[cs] for k, t in TERMS.items()}
     tick = lambda t: t / TICK_HZ * US
@@ -239,13 +275,13 @@ def costs(cs):
     c["chunk_B"] = int(v["pi_chunk_B"])
     # RSP GEMV per matrix: compute (us), SP DMA (us)
     g = []
-    for (name, rows, K, bits, cb, sb) in MATRICES:
-        groups = math.ceil(K / 64)
-        cyc_g = rows * groups * RSP_CYC_PER_ROWGROUP[bits] * v["gemv_scale"]
+    for m in MATRICES:
+        name, rows, K, bits, cb, sb = m
+        cyc_g = gemv_cycles(m, kernel, v["gemv_scale"])
         cyc_g += K * v["prologue_cyc"]
         comp = rcyc(cyc_g) + v["rspq_us"]
         dma = (cb + sb + rows * 4 + K * 2) / v["sp_dma_Bps"] * US * v["sp_dma_contention"]
-        g.append({"name": name, "gemv_us": comp, "spdma_us": dma, "tile_B": cb + sb, "rows": rows})
+        g.append({"name": name, "gemv_us": comp, "spdma_us": dma, "tile_B": tile_bytes(m, kernel), "rows": rows})
     c["gemv"] = g
     return c
 
@@ -300,7 +336,7 @@ def build_chain(c, cfg):
 def solve(cfg, time_limit=120.0, workers=16, log=False):
     from ortools.sat.python import cp_model
 
-    c = costs(cfg["costset"])
+    c = costs(cfg["costset"], cfg.get("kernel", "v1"))
     if cfg.get("chunk_B"):
         c["chunk_B"] = int(cfg["chunk_B"])
     chain = build_chain(c, cfg)
@@ -308,6 +344,10 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
     U = int(4.0 * US)          # horizon (us) for one token's relative times
     m = cp_model.CpModel()
     Tp = m.new_int_var(1, U, "T")
+    if cfg.get("max_t"):
+        m.add(Tp <= int(cfg["max_t"]))
+    if cfg.get("fixed_t"):
+        m.add(Tp == int(cfg["fixed_t"]))
     res = {"CPU": [], "RSP": [], "PI": [], "SPDMA": []}   # (start0, size, end0, presence or None)
     cum = []  # buffer (start0, end0, demand_KiB, presence)
     nM = len(MATRICES)
@@ -394,6 +434,11 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
             size = m.new_int_var(comp, U, st["name"] + ".size")
             m.add(e == s + size)
             m.add(s >= prev_end)
+            # A GEMV window can never exceed its own compute plus one full tile
+            # train plus one period of PI queueing: the last chunk lands by
+            # ps_first + train, ps_first >= -Tp, and s >= 0.  This is implied by
+            # the model but tightens the domain and the LP relaxation.
+            m.add(size <= comp + R(g["tile_B"] / c["pi_Bps"] * US) + Tp)
             iv("RSP", s, size, e)
             # SP DMA of the tile rows, inside the GEMV window (double buffer)
             ds, de = task(st["name"] + ".spdma")
@@ -569,7 +614,8 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
     for l, bmap in info.get("scan_choice", {}).items():
         for o, bv in bmap.items():
             state_terms.append(STATE_B[o] * bv)
-    ram = BASE_FIXED + sum(state_terms) + sum(tile_bytes(MATRICES[i]) * pin[i] for i in range(nM)) + buf * 1024
+    kern = cfg.get("kernel", "v1")
+    ram = BASE_FIXED + sum(state_terms) + sum(tile_bytes(MATRICES[i], kern) * pin[i] for i in range(nM)) + buf * 1024
     m.add(ram <= budget)
 
     # ---- resources across NT token copies (period Tp)
@@ -609,17 +655,34 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
                 terms.append(size * pres)
         if terms:
             m.add(sum(terms) <= Tp)
-    # ---- hints: heuristic decisions (no pins, max buffer, RSP placements when allowed)
+    # ---- hints: heuristic decisions (pins, scan/attn placement, GEMV windows)
+    # A loaded hint replaces every built-in hint (a variable may be hinted once).
     hint = cfg.get("hint") or {}
-    for i in range(nM):
-        m.add_hint(pin[i], 1 if MATRICES[i][0] in hint.get("pinned", []) else 0)
-    for l, bmap in info.get("scan_choice", {}).items():
-        want = hint.get("scan", {}).get(str(l)) or hint.get("scan", {}).get(l) or (
-            "rsp16" if cfg["allow_rsp_scan"] else "cpu16")
-        for o, bv in bmap.items():
-            m.add_hint(bv, 1 if o == want else 0)
-    for l, bv in info.get("attn_choice", {}).items():
-        m.add_hint(bv, 1 if cfg["allow_rsp_attn"] else 0)
+    if not cfg.get("load_hint"):
+        for i in range(nM):
+            m.add_hint(pin[i], 1 if MATRICES[i][0] in hint.get("pinned", []) else 0)
+        for l, bmap in info.get("scan_choice", {}).items():
+            want = hint.get("scan", {}).get(str(l)) or hint.get("scan", {}).get(l) or "cpu16"
+            for o, bv in bmap.items():
+                m.add_hint(bv, 1 if o == want else 0)
+        for l, bv in info.get("attn_choice", {}).items():
+            want = (hint.get("attn") or {}).get(str(l))
+            if want is None:
+                want = "rsp" if cfg["allow_rsp_attn"] else "cpu"
+            m.add_hint(bv, 1 if want == "rsp" else 0)
+        # a GEMV window that is just its compute is always feasible; hint it so the
+        # first solution does not have to discover the PI/GEMV coupling from scratch
+        for name, (gs, ge, gsize, gcomp) in gemv_vars.items():
+            m.add_hint(gsize, gcomp)
+        m.add_hint(Tp, U // 2)
+    if cfg.get("load_hint"):
+        hv = json.load(open(cfg["load_hint"]))
+        n = 0
+        for i, pv in enumerate(m.proto.variables):
+            if pv.name and pv.name in hv:
+                m.add_hint(m.get_int_var_from_proto_index(i), int(hv[pv.name]))
+                n += 1
+        print(f"loaded hint {cfg['load_hint']}: {n} vars", file=sys.stderr)
     m.minimize(Tp)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit
@@ -628,10 +691,18 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
     t_start = time.time()
     st = solver.solve(m)
     wall = time.time() - t_start
+    if st == cp_model.MODEL_INVALID:
+        print("MODEL_INVALID:", m.validate(), file=sys.stderr)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return {"status": solver.status_name(st), "cfg": cfg}
 
     V = solver.value
+    if cfg.get("dump_hint"):
+        names = [pv.name for pv in m.proto.variables]
+        dup = {n for n in names if n and names.count(n) > 1}
+        hv = {pv.name: V(m.get_int_var_from_proto_index(i))
+              for i, pv in enumerate(m.proto.variables) if pv.name and pv.name not in dup}
+        json.dump(hv, open(cfg["dump_hint"], "w"))
     out = {
         "cfg": cfg,
         "status": solver.status_name(st),
@@ -642,7 +713,7 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
         "gap_pct": 100.0 * (V(Tp) - solver.best_objective_bound) / V(Tp),
         "solve_wall_s": round(wall, 1),
         "pinned": [MATRICES[i][0] for i in range(nM) if V(pin[i])],
-        "pinned_tile_B": sum(tile_bytes(MATRICES[i]) for i in range(nM) if V(pin[i])),
+        "pinned_tile_B": sum(tile_bytes(MATRICES[i], kern) for i in range(nM) if V(pin[i])),
         "buffer_B": V(buf) * 1024,
         "buffer_chunks": V(buf) * 1024 / chunk_B,
         "chain_end_us": V(chain_end),
@@ -651,7 +722,7 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
     out["attn"] = {l: ("rsp" if V(bv) else "cpu") for l, bv in info.get("attn_choice", {}).items()}
     out["ram_B"] = (BASE_FIXED + sum(STATE_B[o] for o in out["scan"].values()) + out["pinned_tile_B"]
                     + out["buffer_B"])
-    streamed = sum(tile_bytes(mm) for mm in MATRICES) - out["pinned_tile_B"]
+    streamed = sum(tile_bytes(mm, kern) for mm in MATRICES) - out["pinned_tile_B"]
     out["pi_stream_B"] = streamed
     out["pi_busy_s"] = streamed / c["pi_Bps"]
     # timeline of the token-0 chain
@@ -693,9 +764,9 @@ def solve(cfg, time_limit=120.0, workers=16, log=False):
 
 
 # --------------------------------------------------------------------------
-def analytic(cs="central"):
-    c = costs(cs)
-    tot_tile = sum(tile_bytes(mm) for mm in MATRICES)
+def analytic(cs="central", kernel="v1"):
+    c = costs(cs, kernel)
+    tot_tile = sum(tile_bytes(mm, kernel) for mm in MATRICES)
     ledger_piB = CODE_TOTAL - 3_132_416 + KV_B + CONV_B + EMBED_ROW_LEDGER
     gemv = sum(g["gemv_us"] for g in c["gemv"])
     cpu_fixed = {
@@ -714,10 +785,13 @@ def analytic(cs="central"):
     }
     return {
         "costset": cs,
+        "kernel": kernel,
+        "layout": RSP_KERNELS[kernel]["layout"],
         "ledger_piB": ledger_piB,
         "ledger_s": ledger_piB / c["pi_Bps"],
         "all_tiles_PI_s": tot_tile / c["pi_Bps"],
         "rsp_gemv_s": gemv / US,
+        "rsp_gemv_cyc": sum(gemv_cycles(mm, kernel) for mm in MATRICES),
         "cpu_terms_ms": {k: v / 1000 for k, v in cpu_fixed.items()},
         "scan_cpu16_cyc_per_elt": c["scan_cpu16_per_elt_cyc"],
         "scan_cpu32_cyc_per_elt": c["scan_cpu32_per_elt_cyc"],
@@ -757,11 +831,14 @@ def variants(quick=False):
     return V
 
 
-def verify_inputs(manifest=None, rsp_json=None):
+def verify_inputs(kernel="v1", manifest=None, rsp_json=None):
     assert sum(mm[4] for mm in MATRICES) == CODE_TOTAL
     assert sum(mm[5] for mm in MATRICES) == SCALE_TOTAL
-    rg = sum(mm[1] * math.ceil(mm[2] / 64) * RSP_CYC_PER_ROWGROUP[mm[3]] for mm in MATRICES)
-    assert abs(rg - RSP_GEMV_TOTAL_CYC) < 2, rg
+    tot = sum(gemv_cycles(mm, kernel) for mm in MATRICES)
+    assert abs(tot - RSP_KERNELS[kernel]["total_cyc"]) < 1, (kernel, tot)
+    if kernel == "v2":
+        pad = sum(tile_bytes(mm, "v2") - tile_bytes(mm, "v1") for mm in MATRICES)
+        assert pad == TIL03_PAD_TOTAL, pad
     assert BASE_FIXED + 1_867_776 + LEDGER_STAGE + SCALE_TOTAL - 8_192 == 5_255_552
     if manifest:
         d = json.load(open(manifest))["tensors"]
@@ -771,7 +848,7 @@ def verify_inputs(manifest=None, rsp_json=None):
     if rsp_json:
         d = json.load(open(rsp_json))["loops"]
         for b in (4, 5, 6):
-            assert d[f"{b}b"]["cycles_per_row"] == RSP_CYC_PER_ROWGROUP[b]
+            assert d[f"{b}b"]["cycles_per_row"] == RSP_KERNELS["v1"]["cyc_per_row"][b]
     return True
 
 
@@ -780,23 +857,49 @@ def main():
     ap.add_argument("--out", default="pebble_cpsat_result.json")
     ap.add_argument("--manifest")
     ap.add_argument("--rsp-json")
+    ap.add_argument("--kernel", choices=("v1", "v2"), default="v2",
+                    help="RSP GEMV kernel: v1 = pebble_tile_gemv.S (T64TIL02, invalid RSP code, "
+                         "kept for the superseded 2026-12-01 numbers); v2 = pebble_tile_gemv_v2.S (T64TIL03)")
     ap.add_argument("--time-limit", type=float, default=120.0)
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--hint-from", help="previous result JSON to seed the hint from")
+    ap.add_argument("--hint-run", help="variant name inside --hint-from")
+    ap.add_argument("--log", action="store_true", help="CP-SAT search progress on stderr")
+    ap.add_argument("--max-t", type=int, help="upper bound on the period T, microseconds")
+    ap.add_argument("--fixed-t", type=int, help="fix the period T (feasibility probe), microseconds")
+    ap.add_argument("--dump-hint", help="write the solution as a variable->value hint JSON")
+    ap.add_argument("--load-hint", help="seed the search from a --dump-hint JSON")
     a = ap.parse_args()
-    verify_inputs(a.manifest, a.rsp_json)
+    verify_inputs(a.kernel, a.manifest, a.rsp_json)
     out = {"schema": "t64.pebble25.cpsat_token_schedule.v1",
            "evidence": "SIM-CPSAT over MEASURED-PHYS + ANALYTIC + SIM-PIPE inputs; no console run",
+           "kernel": a.kernel, "layout": RSP_KERNELS[a.kernel]["layout"],
            "terms": TERMS, "ram": dict(RAM, base_fixed=BASE_FIXED, budget_strict=BUDGET_STRICT,
                                        budget_ledger=BUDGET_LEDGER),
-           "analytic": {cs: analytic(cs) for cs in ("low", "central", "high")}, "runs": {}}
+           "analytic": {cs: analytic(cs, a.kernel) for cs in ("low", "central", "high")}, "runs": {}}
     print(json.dumps(out["analytic"]["central"], indent=1))
     vs = variants(a.quick)
     if a.only:
         vs = {k: v for k, v in vs.items() if k in a.only}
+    hint = None
+    if a.hint_from:
+        h = json.load(open(a.hint_from))["runs"][a.hint_run]
+        hint = {"pinned": h["pinned"], "scan": h["scan"], "attn": h["attn"]}
     for name, cfg in vs.items():
-        r = solve(cfg, a.time_limit, a.workers)
+        cfg = dict(cfg, kernel=a.kernel)
+        if a.max_t:
+            cfg["max_t"] = a.max_t
+        if a.fixed_t:
+            cfg["fixed_t"] = a.fixed_t
+        if a.dump_hint:
+            cfg["dump_hint"] = a.dump_hint
+        if a.load_hint:
+            cfg["load_hint"] = a.load_hint
+        if hint:
+            cfg["hint"] = hint
+        r = solve(cfg, a.time_limit, a.workers, log=a.log)
         out["runs"][name] = r
         if "T_us" in r:
             print(f"{name:28s} {r['status']:8s} T={r['s_per_token']:.4f} s ({r['tok_per_s']:.3f} tok/s) "
