@@ -30,10 +30,6 @@
 
 #include <rsp_queue.inc>
 
-/* TEMPORARY diagnostic: copy DMEM 0x200..0x420 to the caller's out base at the
- * end of the command so the test ROM can print where the kernel actually wrote. */
-/* #define PB_DIAG_DMEM 1 -- off: the dumps overflow raw_out (448 B) */
-
 #define PB_COEF     (%lo(PB_STATE)+0x000)
 #define PB_OUT      (%lo(PB_STATE)+0x0E0)
 #define PB_OUT0     (%lo(PB_STATE)+0x100)
@@ -71,20 +67,6 @@ PB_CMD:
 
     sll fp, s2, 5              /* nblocks * 32 B out per group */
 
-#ifdef PB_DIAG_DMEM
-    /* TEMP: magic at the tail of the coef buffer (0x2F0) proves this entry
-     * body executed; the entry dump also carries the overlay header (0x200). */
-    li t0, 0x2F0
-    li t1, 0xDEADBEEF
-    sw t1, 0(t0)
-
-    move s0, k1                /* s0 = RDRAM, s4 = DMEM (rsp_dma.inc) */
-    li s4, 0x200
-    li t0, 543
-    li t1, 0
-    jal DMAOut
-    nop
-#endif
 #if PB_BB == 272
     sll t0, s2, 8
     sll t1, s2, 4
@@ -172,16 +154,6 @@ PB_CMD:
     addiu s3, s3, -1
     bnez s3, .Lpb_group
     nop
-
-#ifdef PB_DIAG_DMEM
-    /* TEMP: dump DMEM 0x200..0x420 after the group loop to raw_out+544. */
-    addiu s0, k1, 544          /* s0 = RDRAM, s4 = DMEM */
-    li s4, 0x200
-    li t0, 543
-    li t1, 0
-    jal DMAOut
-    nop
-#endif
 
     jr s7
     nop

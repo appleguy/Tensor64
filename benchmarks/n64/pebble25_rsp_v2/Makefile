@@ -31,16 +31,8 @@ OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_v2.o \
        $(BUILD_DIR)/rsp_pebble_tile_v2_b4.o $(BUILD_DIR)/rsp_pebble_tile_v2_b5.o \
        $(BUILD_DIR)/rsp_pebble_tile_v2_b6.o
 
-.PHONY: all fixture host-check clean probe
+.PHONY: all fixture host-check clean
 all: pebble_v2_ares.z64
-
-probe: pebble_v2_probe.z64
-pebble_v2_probe.z64: $(BUILD_DIR)/pebble_v2_probe.elf
-$(BUILD_DIR)/pebble_v2_probe.elf: $(BUILD_DIR)/main_probe.o $(BUILD_DIR)/t64_stack_entry.o \
-    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
-$(BUILD_DIR)/main_probe.o: main_probe.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
 
 pebble_v2_ares.z64: $(BUILD_DIR)/pebble_v2_ares.elf
 $(BUILD_DIR)/pebble_v2_ares.elf: $(OBJS)

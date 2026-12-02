@@ -17,10 +17,7 @@ void pebble_v2_init(void);
 int pebble_v2_run(int bits, const uint8_t *blocks, uint32_t nblocks,
                   uint32_t ngroups, const int8_t *x, int32_t *out);
 
-/* TEMPORARY diagnostic (PB_DIAG_DMEM): the raw DMEM image the overlay copied
- * over the out buffer, 544 B starting at DMEM 0x200. */
-const uint8_t *pebble_v2_last_raw(void);
-uint32_t pebble_v2_overlay_id(int i);
-extern uint32_t dbg_words, dbg_cmd[8];
+/* Registered RSPQ overlay ids (index bits - 4), set by pebble_v2_init. */
+extern uint32_t overlay_id[3];
 
 #endif

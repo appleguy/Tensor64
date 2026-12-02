@@ -18,10 +18,9 @@ enum { CMD_TILE_GEMV_V2 = 0 };
 
 #define PHYS24(p) (((uint32_t)(uintptr_t)(p)) & 0x00FFFFFFu)
 
-static uint32_t overlay_id[3]; /* index bits - 4 */
+uint32_t overlay_id[3]; /* index bits - 4; read by the test ROM for T64PB,OVL */
 static uint8_t coef_buf[PEBBLE_V2_MAX_GROUPS * PEBBLE_V2_COEF_BYTES]
     __attribute__((aligned(16)));
-uint32_t dbg_words, dbg_cmd[8];
 static uint8_t raw_out[PEBBLE_V2_MAX_GROUPS * PEBBLE_V2_MAX_BLOCKS * 32]
     __attribute__((aligned(16)));
 
@@ -56,13 +55,9 @@ int pebble_v2_run(int bits, const uint8_t *blocks, uint32_t nblocks,
     data_cache_hit_writeback(coef_buf, PEBBLE_V2_COEF_BYTES * ngroups);
     data_cache_hit_writeback_invalidate(raw_out, raw_bytes);
 
-    extern volatile uint32_t *rspq_cur_pointer;
-    volatile uint32_t *p0 = rspq_cur_pointer;
     rspq_write(overlay_id[bits - 4], CMD_TILE_GEMV_V2,
                PHYS24(blocks), nblocks, ngroups,
                PHYS24(coef_buf), PHYS24(raw_out), (uint32_t)bits);
-    dbg_words = (uint32_t)(rspq_cur_pointer - p0);
-    for (int q = 0; q < 8; ++q) dbg_cmd[q] = p0[q];
     rspq_flush();
     rspq_wait();
     data_cache_hit_invalidate(raw_out, raw_bytes);
@@ -79,14 +74,4 @@ int pebble_v2_run(int bits, const uint8_t *blocks, uint32_t nblocks,
             }
         }
     return 0;
-}
-
-const uint8_t *pebble_v2_last_raw(void)
-{
-    return raw_out;
-}
-
-uint32_t pebble_v2_overlay_id(int i)
-{
-    return (i >= 0 && i < 3) ? overlay_id[i] : 0xFFFFFFFFu;
 }
