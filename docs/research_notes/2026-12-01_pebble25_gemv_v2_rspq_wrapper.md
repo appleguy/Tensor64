@@ -1,4 +1,31 @@
-# Pebble-25M RSP tile GEMV v2: RSPQ overlay + wrapper + Ares hash check (TASK A) — WIP
+# Pebble-25M RSP tile GEMV v2: RSPQ overlay + wrapper + Ares hash check (TASK A)
+
+## RESOLVED 2026-12-01 8:20 PM PST (t64-lead review): EMU hash match 3/3
+
+Ares (functional only, not timing), ROM sha256 `0c4f9f6c…3bfbc6` on
+`mac.local:~/T64-build/rspk-20261201/benchmarks/n64/pebble25_rsp_v2/pebble_v2_ares.z64`:
+4-bit `55038f67`, 5-bit `ebc141ba`, 6-bit `f6403bbe` all equal the host reference,
+mismatches 0/112 each, `T64PB,DONE,ok=1`. Dispatch was never broken. Two wrapper bugs:
+
+1. **DMAOut registers swapped.** libdragon `rsp_dma.inc` DMAExec does
+   `mtc0 s0, COP0_DMA_RAMADDR` / `mtc0 s4, COP0_DMA_SPADDR`: **s0 = RDRAM, s4 = DMEM**
+   (the q6 overlay does `move s0, a3; li s4, MP_OUT_LO`). Every DMAOut here had
+   `li s0, <dmem>; move s4, k1`, so results went to low RDRAM (0x300) and raw_out stayed
+   zero. The DMAIn calls were already correct.
+2. **Output slot offset and stale accumulators.** The kernel is software-pipelined: block k
+   is *added* onto `OUT0 + 32*k` (see its drain). The wrapper DMA'd from `PB_OUT` (the
+   scratch, one slot early; this is why out0..3 = 0) and zeroed only the scratch. Fixed:
+   zero scratch + nblocks slots per group, DMAOut from `PB_OUT0`.
+
+The "body never ran" reading below was a diagnostics artifact: the entry dump went to the
+same RDRAM base the group outputs overwrite, the post-loop dump went to `k1_end+544`
+(= raw_out+992) while the CPU read raw_out+544, and both overflowed the 448 B raw_out.
+`PB_DIAG_DMEM` is now off. The CPU-side diag prints in main_v2.c (which invalidate 1088 B,
+past the end of raw_out) still need removing before production use.
+
+---
+
+## Original WIP report (superseded diagnosis kept for the record)
 
 Status: **WIP / blocked on dispatch.** The wrapper builds, registers and submits one
 RSPQ command per matrix, the test ROM boots in Ares and runs all three matrices

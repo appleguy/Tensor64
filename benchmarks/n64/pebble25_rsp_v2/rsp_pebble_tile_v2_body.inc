@@ -32,7 +32,7 @@
 
 /* TEMPORARY diagnostic: copy DMEM 0x200..0x420 to the caller's out base at the
  * end of the command so the test ROM can print where the kernel actually wrote. */
-#define PB_DIAG_DMEM 1
+/* #define PB_DIAG_DMEM 1 -- off: the dumps overflow raw_out (448 B) */
 
 #define PB_COEF     (%lo(PB_STATE)+0x000)
 #define PB_OUT      (%lo(PB_STATE)+0x0E0)
@@ -78,8 +78,8 @@ PB_CMD:
     li t1, 0xDEADBEEF
     sw t1, 0(t0)
 
-    li s0, 0x200
-    move s4, k1
+    move s0, k1                /* s0 = RDRAM, s4 = DMEM (rsp_dma.inc) */
+    li s4, 0x200
     li t0, 543
     li t1, 0
     jal DMAOut
@@ -124,11 +124,18 @@ PB_CMD:
     nop
     addiu s5, s5, 224
 
-    /* zero the 32 B scratch that doubles as block 0's output slot */
+    /* zero the 32 B scratch AND the nblocks output slots: the kernel adds
+     * block k's result onto OUT0 + 32*k (pipelined, see its drain), so stale
+     * slots from the previous group/command would be accumulated. */
     vxor $v00, $v00, $v00
     li t0, PB_OUT
+    addiu t1, t0, 32
+    addu t1, t1, fp
+.Lpb_zero:
     sqv $v00, 0, 0, t0
-    sqv $v00, 0, 16, t0
+    addiu t0, t0, 16
+    bne t0, t1, .Lpb_zero
+    nop
 
     /* park loop state; the kernel owns s0-s7 */
     li t0, PB_VARS
@@ -153,8 +160,8 @@ PB_CMD:
     lw s3, 12(t0)
     lw s5, 16(t0)
 
-    li s0, PB_OUT
-    move s4, k1
+    move s0, k1                /* s0 = RDRAM, s4 = DMEM (rsp_dma.inc) */
+    li s4, PB_OUT0             /* block 0 lands at OUT0, not the scratch */
     move t0, fp
     addiu t0, -1
     li t1, 0
@@ -168,8 +175,8 @@ PB_CMD:
 
 #ifdef PB_DIAG_DMEM
     /* TEMP: dump DMEM 0x200..0x420 after the group loop to raw_out+544. */
-    li s0, 0x200
-    addiu s4, k1, 544
+    addiu s0, k1, 544          /* s0 = RDRAM, s4 = DMEM */
+    li s4, 0x200
     li t0, 543
     li t1, 0
     jal DMAOut
