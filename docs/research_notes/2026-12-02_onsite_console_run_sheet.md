@@ -20,7 +20,7 @@ programme is waiting for. Written 2026-12-01 before the visit. The fault is in
 | id | ROM | SHA-256 | what it answers |
 |---|---|---|---|
 | H2 | `/tmp/t64hello/hello.z64` (liveness, prints forever) | `d3b5635439da67d2aca387a6190d888080e7167a310e5d703342e9bcddfe74b9` | does any ROM reach `main()` |
-| PW6 | `/tmp/pebble-run/benchmarks/n64/pebble25_demo/pebble25_demo.z64` (W6 pack, greedy; the frozen "mode C" ROM) | `dafbd45f321c276a30eeff47a52b0b9a24a43954ceab3ec63cdb0cbdae656258` | first physical Pebble tokens; frozen prediction **0.969924 s/token** (PI-wall ledger) |
+| PW6 | `benchmarks/n64/pebble25_demo/pw6fix.z64` (repo; mac.local `~/T64-build/pebble-pw6fix-20261203/benchmarks/n64/pebble25_demo/pebble25_demo.z64`) — rebuilt 2026-12-03 as `9ecb044b2` + `57fd2bd4f` only (PI-DMA cache-align + crash-screen double-display_show fix; W6 pack byte-identical `65a59682…`, greedy "mode C") | ~~`dafbd45f321c276a30eeff47a52b0b9a24a43954ceab3ec63cdb0cbdae656258`~~ (frozen Nov 27 build; init-assert crash at step 3 on 2026-12-03) → `fc45231a18ddc589d3171921026acc0209cb1a93cc092a44f981b00ebf9cc24a` | first physical Pebble tokens; frozen prediction **0.969924 s/token** (PI-wall ledger) |
 | PR1 | `~/T64-build/pebble-visit-20261201/base/benchmarks/n64/pebble25_demo/pebble25_visit.z64` (λ=0.01 **GPTQ** pack `9589ebb2…`, greedy `PEBBLE_SAMPLING=0`, gen 20; rebuilt 2026-12-01 from main `7a6a34210`) | ~~`0d425a7e998b5d5f6d6290b101bfdca7c44b51d44b6e673602c6d15c274f694e`~~ → `2ba2846f9da40592e21f3c83ad31cf9cbcf5d6615af1138711ae197da3fb85a3` | adopted pack on hardware; ledger **0.761267 s/token** |
 | PC1 | mac.local `~/T64-build/pebble-visit-20261201/chat25/benchmarks/n64/pebble25_demo/pebble25_visit.z64` (**repaired Pebble-25M-Chat**, GPTQ λ=0.01 pack `b78a4396…`, 8 chat prompts `User: …\nAssistant: `, greedy `PEBBLE_SAMPLING=0`, 48 tokens; owner pick 2026-12-01: base + chat; rebuilt 2026-12-01 from main `7a6a34210`) | ~~`a3e83b914e024cc44e04c4ae1c14bf341028aeb3ac032005980102a5fe890445`~~ → `6004b7f814650e5cdf09da75cc2915f41a05e8f0e329ca8f72b260e0584546f9` | first chat-tuned Pebble on hardware; same code as PR1 (pack/prompts differ), so ledger **0.761267 s/token** |
 | Q6-C | mac.local `~/T64-build/q6-regate-20261201/benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64` (rebuilt 2026-12-01 from source commit `fae78c79b`; **not** the old anchor `c842454f…`, re-pin for P1) | `94cf9cc38164b7aae30eea14bc1d2fe2aec1ac43ae6cd26356f9d0677292232a` | Q6 P1 |
@@ -80,7 +80,7 @@ Power ON (H2 is still staged).
   staged ROM). Record it and stop.
 
 **3. Pebble mode C, W6 (PW6).** Remote:
-`python3 scripts/run_pebble_demo_physical.py --build <dir of PW6> --output <create-only evidence dir> --expected-sha dafbd45f…`.
+`python3 scripts/run_pebble_demo_physical.py --build <dir of PW6> --output <create-only evidence dir> --expected-sha fc45231a…`.
 Then one power cycle. Record `PEBBLE_START`, every `PEBBLE_TOKEN` (ms, pi_ms, pi_bytes) and
 `PEBBLE_DONE`. **This is the programme's first physical Pebble token rate.**
 
