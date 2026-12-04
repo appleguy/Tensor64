@@ -15,15 +15,22 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
+# Step 9 (STEP9_RUN_SHEET.md): sustained pack-scale PI stream.  STEP9=1 adds
+# the anchor + sustained + load matrix + chunk sweep after the row matrix and
+# appends a payload as large as the adopted 18,361,720 B pack.
+STEP9 ?= 0
+PAYLOAD_BYTES ?= 2097152
+
 UCODES = rsp_dma_loop rsp_compute_loop
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
-CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
+T64_BUILD_SHA ?= $(shell git rev-parse --short=8 HEAD 2>/dev/null || echo uncommitted)
+CFLAGS += -DT64_BUILD_SHA=\"$(T64_BUILD_SHA)\" -DSTEP9_SUSTAINED=$(STEP9)
 
 .PHONY: all clean ares test
 all: $(ROM)
 	printf 'NZL' | dd of=$(ROM) bs=1 seek=59 conv=notrunc 2>/dev/null
-	python3 append_payload.py $(ROM)
+	python3 append_payload.py $(ROM) $(PAYLOAD_BYTES)
 $(ROM): $(BUILD_DIR)/$(basename $(ROM)).elf
 $(BUILD_DIR)/$(basename $(ROM)).elf: $(OBJS)
 $(BUILD_DIR)/main.o: main.c

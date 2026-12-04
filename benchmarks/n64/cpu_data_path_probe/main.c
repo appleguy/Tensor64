@@ -26,6 +26,10 @@
 #define T64_BUILD_SHA "unknown"
 #endif
 
+#ifndef STEP9_SUSTAINED
+#define STEP9_SUSTAINED 0
+#endif
+
 DEFINE_RSP_UCODE(rsp_dma_loop);
 DEFINE_RSP_UCODE(rsp_compute_loop);
 
@@ -271,6 +275,147 @@ static int chk_dmem_sw(uint64_t r)
 }
 static int chk_cart(uint64_t r) { return r == sum_cart; }
 
+#if STEP9_SUSTAINED
+/* ------------------ step 9: sustained cart->RDRAM PI stream ----------------
+ * STEP9_RUN_SHEET.md (archive/paperclip-workspace/lead/pebble25-opt): the
+ * adopted 25M pack is 18,361,720 B and the ledger prices the PI term with
+ * 2.4078 COUNT ticks/B (19.468 MB/s) measured at 512 KiB.  This mode repeats
+ * that byte count as one timed sequence of sequential PI DMAs into a staging
+ * buffer (the pebble pack reader's access shape) with the sheet's anchor,
+ * load matrix and chunk sweep.  Read-only, no flash writes, no model work.
+ * Priority order per the sheet: anchor, sustained PI-only, load matrix, sweep.
+ */
+#ifndef STEP9_TOTAL_BYTES
+#define STEP9_TOTAL_BYTES 18361720u
+#endif
+#define S9_CHUNK_MAX (2u * 1024u * 1024u)
+#define S9_MAX_TRIALS 30u
+#define S9_ANCHOR_BYTES (512u * 1024u)
+static uint8_t s9buf[S9_CHUNK_MAX] __attribute__((aligned(16)));
+
+static void pi_issue_s9(uint32_t cart_off, uint32_t len)
+{
+    pi_wait_idle();
+    PI_STAT = 2u;
+    PI_DRAM = PhysicalAddr(s9buf);
+    PI_CARTA = PAYLOAD_CART + cart_off;
+    PI_WRLEN = len - 1u;
+}
+
+/* First, middle and last word of the last staged chunk (outside the window). */
+static int pi_data_ok_s9(uint32_t cart_off, uint32_t len)
+{
+    pi_wait_idle();
+    data_cache_hit_invalidate(s9buf, len);
+    const volatile uint32_t *w = (const volatile uint32_t *)UncachedAddr(s9buf);
+    const uint32_t n = len / 4u, k0 = cart_off / 4u;
+    if (w[0] != payload_word(k0)) return 0;
+    if (w[n / 2] != payload_word(k0 + n / 2)) return 0;
+    return w[n - 1] == payload_word(k0 + n - 1);
+}
+
+/* Concurrent CPU RDRAM reads while the DMA is in flight (invalidated each pass
+ * so every pass misses to RDRAM: the additive-cost case the ledger assumes). */
+static void s9_cpu_load(void)
+{
+    while (PI_STAT & 3u) { inval_src(); (void)ld_stream(srcbuf, STREAM / 8); }
+}
+
+/* One timed sequential PI stream of `total` bytes in `chunk`-sized DMAs.
+ * load: 0 = PI only, 1 = concurrent CPU RDRAM reads, 2 = concurrent SP DMA. */
+static int s9_once(uint32_t total, uint32_t chunk, int load,
+                   uint32_t *out_ticks, uint32_t *out_last_off, uint32_t *out_last_len)
+{
+    uint32_t off = 0, last_off = 0, last_len = 0;
+    if (chunk == 0u || chunk > total || chunk > S9_CHUNK_MAX) return 0;
+    if (load == 2) rsp_start(0);
+    dom1_fast();
+    pi_wait_idle();
+    disable_interrupts();
+    const uint32_t t0 = C0_COUNT();
+    while (total - off >= chunk) {
+        pi_issue_s9(off, chunk);
+        if (load == 1) s9_cpu_load(); else pi_wait_idle();
+        last_off = off; last_len = chunk;
+        off += chunk;
+    }
+    if (off < total) {
+        const uint32_t rest = total - off;
+        pi_issue_s9(off, rest);
+        if (load == 1) s9_cpu_load(); else pi_wait_idle();
+        last_off = off; last_len = rest;
+    }
+    const uint32_t t1 = C0_COUNT();
+    enable_interrupts();
+    if (load == 2) rsp_stop();
+    *out_ticks = t1 - t0;
+    *out_last_off = last_off;
+    *out_last_len = last_len;
+    return pi_data_ok_s9(last_off, last_len);
+}
+
+static uint32_t s9_mb100(uint32_t bytes, uint32_t ticks)
+{
+    return (uint32_t)(((uint64_t)bytes * 100ull * (uint64_t)TICKS_PER_SECOND) /
+                      ((uint64_t)ticks * 1000000ull));
+}
+
+static void s9_sort(uint32_t *a, unsigned n)
+{
+    for (unsigned i = 1; i < n; i++) {
+        uint32_t v = a[i]; unsigned j = i;
+        while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; }
+        a[j] = v;
+    }
+}
+
+static void s9_group(const char *group, uint32_t total, uint32_t chunk, int load, unsigned trials)
+{
+    static uint32_t ticks[S9_MAX_TRIALS];
+    static const char *const loadname[3] = {"none", "cpu_rdram", "sp_dma"};
+    unsigned good = 0, bad = 0;
+    for (unsigned r = 0; r < trials; r++) {
+        uint32_t t, lo, ll;
+        const int ok = s9_once(total, chunk, load, &t, &lo, &ll);
+        ticks[r] = t;
+        if (ok) good++; else bad++;
+        debugf("T64CPU,STEP9,group=%s,rep=%u,chunk=%" PRIu32 ",total=%" PRIu32 ",ticks=%" PRIu32
+               ",mb100=%" PRIu32 ",tpb1000=%" PRIu32 ",load=%s,ok=%u,last_off=%" PRIu32 "\n",
+               group, r, chunk, total, t, s9_mb100(total, t),
+               (uint32_t)(((uint64_t)t * 1000ull) / total), loadname[load], ok ? 1u : 0u, lo);
+        sc64aux_poll();
+    }
+    s9_sort(ticks, trials);
+    const uint32_t tmin = ticks[0], tmed = ticks[trials / 2], tmax = ticks[trials - 1];
+    debugf("T64CPU,STEP9_SUMMARY,group=%s,trials=%u,good=%u,bad=%u,chunk=%" PRIu32
+           ",total=%" PRIu32 ",load=%s,ticks_min=%" PRIu32 ",ticks_med=%" PRIu32
+           ",ticks_max=%" PRIu32 ",mb100_min=%" PRIu32 ",mb100_med=%" PRIu32
+           ",mb100_max=%" PRIu32 ",spread_ppm=%" PRIu32 "\n",
+           group, trials, good, bad, chunk, total, loadname[load],
+           tmin, tmed, tmax, s9_mb100(total, tmin), s9_mb100(total, tmed), s9_mb100(total, tmax),
+           (uint32_t)(((uint64_t)(tmax - tmin) * 1000000ull) / tmed));
+    t64_status_update(&(t64_status_data){.phase = group, .token = good, .tokens = trials});
+}
+
+static void step9_sustained(void)
+{
+    debugf("T64CPU,STEP9_START,total=%u,chunk_max=%u,anchor_bytes=%u,ticks_per_sec=%u\n",
+           (unsigned)STEP9_TOTAL_BYTES, (unsigned)S9_CHUNK_MAX, (unsigned)S9_ANCHOR_BYTES,
+           (unsigned)TICKS_PER_SECOND);
+    t64_status_update(&(t64_status_data){.phase = "step9 anchor", .token = 0, .tokens = 1});
+    s9_group("anchor512k", S9_ANCHOR_BYTES, S9_ANCHOR_BYTES, 0, 10);
+    s9_group("sustained_idle", STEP9_TOTAL_BYTES, 512u * 1024u, 0, 30);
+    s9_group("sustained_cpu", STEP9_TOTAL_BYTES, 512u * 1024u, 1, 10);
+    s9_group("sustained_spdma", STEP9_TOTAL_BYTES, 512u * 1024u, 2, 10);
+    s9_group("sweep_64k", STEP9_TOTAL_BYTES, 64u * 1024u, 0, 5);
+    s9_group("sweep_256k", STEP9_TOTAL_BYTES, 256u * 1024u, 0, 5);
+    s9_group("sweep_512k", STEP9_TOTAL_BYTES, 512u * 1024u, 0, 5);
+    s9_group("sweep_1m", STEP9_TOTAL_BYTES, 1024u * 1024u, 0, 5);
+    s9_group("sweep_2m", STEP9_TOTAL_BYTES, 2048u * 1024u, 0, 5);
+    debugf("T64CPU,STEP9_DONE\n");
+}
+#endif
+
 typedef struct {
     const char *name;
     uint32_t bytes;           /* payload bytes counted for MB/s */
@@ -459,5 +604,8 @@ int main(void)
     run_block(ROW_CART, C_PISP, 1);
     rsp_stop();
     debugf("T64CPU,DONE,ok=%d,fail=%u,conflict_bad=%u,expected_invalid=%u\n", g_fail == 0, g_fail, g_conflict_bad, g_expected_invalid);
+#if STEP9_SUSTAINED
+    step9_sustained();
+#endif
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
