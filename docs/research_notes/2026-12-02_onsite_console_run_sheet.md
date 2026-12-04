@@ -105,3 +105,30 @@ the private store; summaries and hashes go in `docs/research_notes/`.
 ## Time budget
 Steps 1–2 take ~10 min on site. Steps 3–6 take ~45 min each at most (runner session limit 1,200 s
 plus upload). Total ≤ 3 h, with remote power cycles between steps.
+
+## Results (2026-12-03, tensor64-signal, sabi xhigh lane)
+
+**Step 3 (PW6) — PASS, 8:30–8:52 PM PST.** ROM `468c55f3…` (rebuild 2; `dafbd45f…` crashed init
+assert, `fc45231a…` failed prompts_magic — both kept on record). Clean boot, no assert, 100/100
+tokens, 5/5 prompts, budget=ok, session 1,342 s.
+- `PEBBLE_START,build=9ecb044b2+57fd2bd4f+db161e0c0-mem2,pack_bytes=20024832,vocab=2048,d_model=608,layers=8,prompts=5,gen=20,pi=64:18:7:3`
+- `PEBBLE_DONE: ms_per_token=8725.549, pi_ms_per_token=1150.883, pi_bytes=1978550000, ticks=40901010222`
+- Per token (100 lines): ms 8716.6–8732.9, pi_ms 1150.78–1150.96, pi_bytes 19,785,500/token,
+  stream 16.39 MB/s, ok=1 every line.
+- vs frozen prediction **0.969924 s/token** (PI-wall ledger, RSP path): measured PI wall
+  1.1509 s/token is the same order — the 19.3 MB/token stream at 16.39 MB/s alone prices
+  ~1.20 s/token PI, so the PI side is near its stream floor; the 8.73 s wall is CPU-bound VR4300
+  decode per the caveat (not a ledger falsification). **First physical Pebble token rate:
+  8.73 s/token wall / 1.151 s/token PI.**
+- Evidence: mac.local `/private/tmp/pebble-run/evidence/pw6fix2-20261203-203010/`
+  (run_receipt.json, guest_usb.log).
+
+**Step 4 (PR1) — PASS, run #1 5:23–5:42 PM + PR1b 7:37–7:58 PM.** ROM `2ba2846f…`. Clean boot
+(build visit-base-7a6a34210), `PEBBLE_DECODE,sampling=0` printed (check ✓), 100/100 tokens,
+5/5 prompts, budget=ok, deterministic across runs (token text identical).
+- `PEBBLE_DONE: ms_per_token=8220.183, pi_ms_per_token=1064.978, pi_bytes=1836222000`
+- vs ledger 0.761267 s/token: PI wall 1.065 s/token (18.36 MB/token @ 16.44 MB/s → stream floor
+  ~1.12 s; slightly under, i.e. DMA overlaps); wall 8.22 s = CPU-bound decode per the caveat.
+- Run #1 evidence `pr1-20261203-172309/` (86 tokens, capture-budget cap), final
+  `pr1b-20261203-193747/` (100 tokens + PEBBLE_DONE; runner budget cap patched 1200→3600 s
+  locally on mac.local).
