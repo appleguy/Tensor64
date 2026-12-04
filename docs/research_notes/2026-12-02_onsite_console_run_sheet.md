@@ -145,3 +145,22 @@ ROM was staged via a symlink dir). `PEBBLE_DECODE,sampling=0` printed (check ✓
   drift and repetition — the documented repaired-25M behaviour, no new checkpoint finding.
 - Evidence: mac.local `/private/tmp/pebble-run/evidence/pc1-20261203-214305/`; screenshots
   BOOT / `GEN 1/8` / final on the TV.
+
+**Step 5 (PI rate at pack scale) — PASS/retired, 12:47–12:55 AM PST.** `cpu_data_path_probe`
+with the new `STEP9=1` sustained mode (repo `198fceeac`+`1cb878cd8`), ROM `ea7feb31…`
+(20,458,872 B = probe + 18,361,720 B deterministic cart payload = the adopted 25M pack size).
+Read-only: sequential PI DMAs into a staging buffer, 512 KiB chunks, 30 sustained trials,
+load matrix and chunk sweep. One crash on first attempt (16-byte assert on the 11,640 B
+tail invalidate) — fixed in `1cb878cd8`, rebuilt `ea7feb31…`.
+- **Anchor 512 KiB: 19.45–19.46 MB/s, 2.408 ticks/B** — reproduces the ledger's physical
+  reference 2.4078 COUNT ticks/B (19.468 MB/s) to 0.1%.
+- **Sustained 18,361,720 B, idle: 19.45 MB/s median (44,230,941 ticks = 0.9436 s), 38 ppm
+  spread over 30 trials.** Pre-committed prediction was 0.9432 s — measured within 0.04%.
+- Load matrix at pack scale: concurrent CPU RDRAM reads 18.93 MB/s; concurrent SP DMA
+  18.61 MB/s. Chunk sweep 64K/256K/512K/1M/2M: 19.44–19.45 MB/s, no chunk-size dependence.
+- **Decision rule outcome: 19.45 ≥ 18.4 MB/s → step 9 retires with no number changing.**
+  The 2.4078 ticks/B ledger term is confirmed at pack scale; every π-based s/token figure
+  stands. (The pebble demo's 16.4 MB/s per-token streams are the pack reader's access
+  shape under concurrent CPU decode, not the PI rate — consistent, not a discrepancy.)
+- Evidence: mac.local `/Volumes/NVM/Tensor64-Private/results/20261204T084702Z-step9-sustained-pi/`
+  (receipt.json: DONE ok=1, 595 samples; guest-0.log: all 9 STEP9 groups, 85/85 trials ok=1).

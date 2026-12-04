@@ -304,13 +304,18 @@ static void pi_issue_s9(uint32_t cart_off, uint32_t len)
     PI_WRLEN = len - 1u;
 }
 
-/* First, middle and last word of the last staged chunk (outside the window). */
+/* First, middle and last word of the last staged chunk (outside the window).
+ * data_cache_hit_invalidate needs a 16-byte multiple: round the length down
+ * (the 8-byte tail of the 11,640 B pack remainder) and validate within it.
+ * The payload is deterministic, so a line left un-invalidated still holds the
+ * same cart bytes the DMA just wrote. */
 static int pi_data_ok_s9(uint32_t cart_off, uint32_t len)
 {
     pi_wait_idle();
-    data_cache_hit_invalidate(s9buf, len);
+    const uint32_t ilen = (len / 16u) * 16u;
+    data_cache_hit_invalidate(s9buf, ilen);
     const volatile uint32_t *w = (const volatile uint32_t *)UncachedAddr(s9buf);
-    const uint32_t n = len / 4u, k0 = cart_off / 4u;
+    const uint32_t n = ilen / 4u, k0 = cart_off / 4u;
     if (w[0] != payload_word(k0)) return 0;
     if (w[n / 2] != payload_word(k0 + n / 2)) return 0;
     return w[n - 1] == payload_word(k0 + n - 1);
