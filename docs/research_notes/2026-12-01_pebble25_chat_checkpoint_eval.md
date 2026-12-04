@@ -110,3 +110,27 @@ Repaired weights (wrx80 `~/T64-build/repair-{25M,10M}-chat/`, copies on mac.loca
   style).
 
 Not done: a judged coherence score for the repaired models, and a ROM build with chat prompts.
+
+## Physical run on the SC64 (2026-12-03, step 4b; ROM build with chat prompts — the missing item)
+tensor64-signal (sabi xhigh lane) → continued as ds4 after the 11:50 PM lane move. ROM
+`6004b7f814650e5cdf09da75cc2915f41a05e8f0e329ca8f72b260e0584546f9` = canonical default chat25
+build (`pebble25_visit.z64`, rebuilt 2026-12-01 from main `7a6a34210`; the `pebble25_demo.z64`
+beside it was the ares twin `e5c59640…`, so the canonical ROM was staged from the visit file).
+Greedy: `PEBBLE_DECODE,sampling=0,top_k=40,temp_q8=179,rep_q8=333,rep_window=64,seed=0x54363434`.
+8 chat prompts, gen 48/prompt, ROM wall-clock budget 900 s (`PEBBLE_BUDGET_SECONDS`).
+- **Completed: `PEBBLE_DONE`, 110 tokens** (2 prompts × 48 + 14), `budget=exhausted` at the
+  900 s cap (session 1,483 s incl. init). `ms_per_token=8238.913, pi_ms_per_token=1065.188,
+  pi_bytes=2019844200` (18.36 MB/token @ 16.44 MB/s). Same code as PR1, so same CPU-bound
+  wall as the ledger caveat predicts.
+- Verbatim answers as printed (generated text after the 48-token cap; the mid-word endings are
+  the token cap, not a text-buffer cut):
+  - `User: What is the Nintendo 64? Assistant: ```pythonimport redef Nintendo_64(): """ Returns a Nintendo 64 Nintendo 64. R`
+  - `User: Why is the sky blue? Assistant: ```The sky blue is blue, and the sky blue is white. The sky blue is blue, and the sky blue is white. The sky blue is bl`
+  - `User: Give me three tips for staying focused while studying. Assistant: **Stay focused**: Stay focused on your go` (14 tokens, budget exhausted)
+- Reading: first physical chat-tuned Pebble output on the console. It shows the documented
+  repaired-25M behaviour — chat-styled markdown (`**Stay focused**`), smol-smoltalk code-block
+  drift, and repetition — i.e. a real chat register but not a usable assistant at this size.
+  Matches the HOST/GPTQ-coded-core samples above; no new checkpoint finding.
+- Evidence: mac.local `/private/tmp/pebble-run/evidence/pc1-20261203-214305/` (run_receipt.json,
+  guest_usb.log) + screenshots `screenshot-2612032143*` (BOOT), `…214922` (GEN 1/8),
+  `…220748` (final).

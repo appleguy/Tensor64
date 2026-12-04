@@ -132,3 +132,16 @@ tokens, 5/5 prompts, budget=ok, session 1,342 s.
 - Run #1 evidence `pr1-20261203-172309/` (86 tokens, capture-budget cap), final
   `pr1b-20261203-193747/` (100 tokens + PEBBLE_DONE; runner budget cap patched 1200→3600 s
   locally on mac.local).
+
+**Step 4b (PC1) — COMPLETE, 9:43–10:07 PM PST.** ROM `6004b7f8…` (canonical `pebble25_visit.z64`
+from the chat25 tree; the `pebble25_demo.z64` there was the ares twin `e5c59640…`, so the visit
+ROM was staged via a symlink dir). `PEBBLE_DECODE,sampling=0` printed (check ✓).
+- `PEBBLE_DONE: ms_per_token=8238.913, pi_ms_per_token=1065.188, pi_bytes=2019844200,
+  tokens=110, budget=exhausted` — the ROM's own 900 s wall cap (`PEBBLE_BUDGET_SECONDS`), hit
+  after 2 prompts × 48 + 14 tokens; the run is complete as designed (`PEBBLE_DONE` emitted).
+- Same code as PR1 (ledger 0.761267): PI wall 1.065 s/token, wall 8.24 s = CPU-bound per caveat.
+- Answers verbatim for the owner are recorded in
+  `2026-12-01_pebble25_chat_checkpoint_eval.md` (physical section): chat-styled markdown, code-block
+  drift and repetition — the documented repaired-25M behaviour, no new checkpoint finding.
+- Evidence: mac.local `/private/tmp/pebble-run/evidence/pc1-20261203-214305/`; screenshots
+  BOOT / `GEN 1/8` / final on the TV.
