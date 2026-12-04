@@ -291,6 +291,8 @@ static int chk_cart(uint64_t r) { return r == sum_cart; }
 #define S9_CHUNK_MAX (2u * 1024u * 1024u)
 #define S9_MAX_TRIALS 30u
 #define S9_ANCHOR_BYTES (512u * 1024u)
+static void rsp_start(int compute_only);   /* defined with the row driver below */
+static void rsp_stop(void);
 static uint8_t s9buf[S9_CHUNK_MAX] __attribute__((aligned(16)));
 
 static void pi_issue_s9(uint32_t cart_off, uint32_t len)
@@ -375,9 +377,10 @@ static void s9_group(const char *group, uint32_t total, uint32_t chunk, int load
     static const char *const loadname[3] = {"none", "cpu_rdram", "sp_dma"};
     unsigned good = 0, bad = 0;
     for (unsigned r = 0; r < trials; r++) {
-        uint32_t t, lo, ll;
+        uint32_t t = 0, lo = 0, ll = 0;
         const int ok = s9_once(total, chunk, load, &t, &lo, &ll);
         ticks[r] = t;
+        (void)ll;
         if (ok) good++; else bad++;
         debugf("T64CPU,STEP9,group=%s,rep=%u,chunk=%" PRIu32 ",total=%" PRIu32 ",ticks=%" PRIu32
                ",mb100=%" PRIu32 ",tpb1000=%" PRIu32 ",load=%s,ok=%u,last_off=%" PRIu32 "\n",

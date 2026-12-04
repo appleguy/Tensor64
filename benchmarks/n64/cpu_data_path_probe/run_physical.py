@@ -30,7 +30,8 @@ EXPECTED_SAMPLES = 16 * 5 * 7  # rows x conditions x reps (cart under PI runs la
 EXPECTED_INVALID_SAMPLES = 42  # DMEM rows under SP DMA and cart reads under PI
 
 
-def capture(live, port: str, rom: Path, out: Path, repeat: int, deadline_s: float) -> Path:
+def capture(live, port: str, rom: Path, out: Path, repeat: int, deadline_s: float,
+            step9: bool = False) -> Path:
     cp = live.deployer_cmd(port, ["upload", "--reboot", "--save-type", "sram", "--no-shadow", str(rom)], timeout=240)
     (out / f"upload-{repeat}.log").write_text(cp.stdout + cp.stderr)
     if cp.returncode:
@@ -59,7 +60,9 @@ def capture(live, port: str, rom: Path, out: Path, repeat: int, deadline_s: floa
                     line, pending = pending.split("\n", 1)
                     if "T64BENCH,CRASH," in line or "RSP CRASH" in line:
                         raise RuntimeError(line)
-                    if "T64CPU,DONE," in line:
+                    if "T64CPU,DONE," in line and not step9:
+                        done = True
+                    if step9 and "T64CPU,STEP9_DONE" in line:
                         done = True
     finally:
         live.terminate_child(proc)
@@ -75,6 +78,8 @@ def main() -> None:
     ap.add_argument("--port")
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--deadline", type=float, default=300.0, help="seconds per repeat")
+    ap.add_argument("--step9", action="store_true",
+                    help="wait for T64CPU,STEP9_DONE (STEP9=1 build) instead of stopping at T64CPU,DONE")
     a = ap.parse_args()
     import sc64_live as live
     from sc64_lock import sc64_session
@@ -98,7 +103,7 @@ def main() -> None:
         port = live.choose_port(a.port)
         receipt["port"] = port
         for repeat in range(a.repeats):
-            log_path = capture(live, port, rom, out, repeat, a.deadline)
+            log_path = capture(live, port, rom, out, repeat, a.deadline, a.step9)
             res = analyze(log_path, "PHYS", rom)
             (out / f"analysis-{repeat}.json").write_text(json.dumps(res, indent=2) + "\n")
             (out / f"analysis-{repeat}.md").write_text(markdown(res, "PHYS"))
