@@ -164,3 +164,27 @@ tail invalidate) — fixed in `1cb878cd8`, rebuilt `ea7feb31…`.
   shape under concurrent CPU decode, not the PI rate — consistent, not a discrepancy.)
 - Evidence: mac.local `/Volumes/NVM/Tensor64-Private/results/20261204T084702Z-step9-sustained-pi/`
   (receipt.json: DONE ok=1, 595 samples; guest-0.log: all 9 STEP9 groups, 85/85 trials ok=1).
+
+**Step 6 (Q6 P1 + P3) — PASS, 1:18–1:28 AM PST.** Runner `run_q6_phys.py` (repo
+`f10f97bf`): `upload --reboot --save-type sram --no-shadow` per boot, bounded capture to
+`T64MPQ,DONE`, full cart readback via `dump 0x0` — the guest updates a runtime status
+record inside its own ROM image (date/name/sha/PENDING→RUN), so the readback check accepts
+differences only in that one small window and requires it to report this ROM's sha-8 +
+`RUN` (all other bytes identical).
+- **P1 (candidate `94cf9cc3…`): PASS.** Two boots, each 128/128 SAMPLE lines, `errors=0`
+  everywhere, `DONE,ok=1,samples=128,mailbox=1`; every A/S/N hash equals the host int64-oracle
+  table `q6_expected_output_hashes.json` (256/256 matches across boots). This is the clean
+  independent review the October UNCLEAN runs lacked (test-plan P1).
+- **P3 (probe `9fdb3842…`): PASS.** Two boots, each 16/16 SAMPLE (2 fixtures × 4 m × A/S),
+  `DONE,ok=1,fixtures=2`; SAMPLE hashes equal the ROM-printed EXPECT lines, which equal the
+  build-gate doc: T7 all-8 fixture → all-zero A/S rows (rows 0–3 = 0, zero-family hashes);
+  T8 sums-zero fixture → output equals the raw dot (rows −12284/208/−37756/−1344).
+- Evidence: mac.local `/Volumes/NVM/Tensor64-Private/results/20261204T091805Z-q6-p1-candidate/`
+  and `…/20261204T092501Z-q6-p3-probe/` (receipts, guest logs, readbacks).
+
+**Step 7 (park + release) — DONE, ~1:31 AM PST.** `scripts/sc64_console_reset.py`: AUX reboot,
+console verified responsive (`SCv2`); park ROM in cart verified by cart dump (`T64 IDLE
+(PARKED)` header; park upload of the reset's own copy missed the dist deployer in that tree,
+fallback reboot booted the P3 teardown park `f4c28da4` already in the cart — parked state
+confirmed). Lease released: console free, no session held. Results in the private store
+(paths above); summaries and hashes in this sheet.
