@@ -16,7 +16,14 @@
 #define PB_EPS_NORM 1e-6f
 #define PB_EPS_GATE 1e-5f
 
-static float pb_silu(float v) { return v / (1.0f + expf(-v)); }
+static float pb_silu(float v)
+{
+    /* Below -ln(FLT_MAX), expf(-v) overflows, which traps on the VR4300.
+     * Return what IEEE v / (1 + inf) gives on the host: -0. */
+    if (v < -0x1.62e42ep6f)
+        return -0.0f;
+    return v / (1.0f + expf(-v));
+}
 
 static float pb_softplus(float v)
 {
