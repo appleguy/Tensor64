@@ -239,8 +239,7 @@ improve it: prompts 1, 2 and 5 still drop into code fragments. Evidence:
 Chat no-fence: same pack and sampling, plus `PEBBLE_NO_FENCES=1`, which bans the 4 token ids whose
 text contains a backtick. 160/160 tokens, `budget=ok`; all 160 token ids match the host C-core run.
 No code fences appear. The replies read as prose but mostly do not answer the question, and prompts
-2 and 3 start with `#` / `**`. Source is `6d5a8088c` plus a patch not yet committed (the demo files
-have another lane's uncommitted RSP work). No Ares boot for this ROM. Evidence:
+2 and 3 start with `#` / `**`. Source is `6d5a8088c` plus a patch, since committed as `fec10fb1d`. No Ares boot for this ROM. Evidence:
 `results/20261205T085842Z-sfmono-chat-nofence/`.
 
 Story with five new openings: 160/160 tokens, `budget=ok`, all 160 token ids match the host C-core
