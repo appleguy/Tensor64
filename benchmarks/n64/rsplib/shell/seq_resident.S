@@ -58,5 +58,7 @@ _start:
     break
     nop
 
+/* rsp_dma.inc defines these without .globl; drivers in a page need them. */
+    .globl DMAInAsync, DMAOutAsync, DMAWaitIdle
 #include <rsp_dma.inc>
     .balign 8

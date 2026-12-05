@@ -2,14 +2,16 @@
  "stub_bytes": 16,
  "resident_bytes": 288,
  "drivers": {
-  "tile_stream": 280
+  "tile_stream": 280,
+  "scan_stream": 480
  },
  "blocks": {
   "gemv_til03_drain": 32,
   "gemv_til03_head": 104,
   "gemv_til03_loop_i4": 868,
   "gemv_til03_loop_i5": 1124,
-  "gemv_til03_loop_i6": 1124
+  "gemv_til03_loop_i6": 1124,
+  "mamba_scan_v3": 812
  },
  "units": {
   "gemv_til03_i4": {
@@ -38,6 +40,13 @@
     "gemv_til03_loop_i6"
    ],
    "evidence": "SIM-PIPE-UNVALIDATED kernel"
+  },
+  "mamba_scan_v3": {
+   "driver": "scan_stream",
+   "blocks": [
+    "mamba_scan_v3"
+   ],
+   "evidence": "EMULATOR functional (rsplib/test); integer contract in kernels/mamba_scan_v3.inc"
   }
  },
  "seq_plans": {
@@ -52,6 +61,13 @@
      ],
      "bytes": 3584,
      "sha256": "ec67974c38500a43"
+    },
+    {
+     "units": [
+      "mamba_scan_v3"
+     ],
+     "bytes": 1312,
+     "sha256": "0e79c4621d041851"
     }
    ]
   },
@@ -72,6 +88,13 @@
      ],
      "bytes": 2440,
      "sha256": "4b7686d5475a5fe1"
+    },
+    {
+     "units": [
+      "mamba_scan_v3"
+     ],
+     "bytes": 1312,
+     "sha256": "0e79c4621d041851"
     }
    ]
   },
@@ -92,6 +115,13 @@
      ],
      "bytes": 2440,
      "sha256": "5bd5bfdf98c19a55"
+    },
+    {
+     "units": [
+      "mamba_scan_v3"
+     ],
+     "bytes": 1312,
+     "sha256": "0e79c4621d041851"
     }
    ]
   },
@@ -112,6 +142,13 @@
      ],
      "bytes": 2696,
      "sha256": "4f447a7207d9e31c"
+    },
+    {
+     "units": [
+      "mamba_scan_v3"
+     ],
+     "bytes": 1312,
+     "sha256": "0e79c4621d041851"
     }
    ]
   },
@@ -138,6 +175,13 @@
      ],
      "bytes": 1560,
      "sha256": "88722c0c6bd74976"
+    },
+    {
+     "units": [
+      "mamba_scan_v3"
+     ],
+     "bytes": 1312,
+     "sha256": "0e79c4621d041851"
     }
    ]
   }

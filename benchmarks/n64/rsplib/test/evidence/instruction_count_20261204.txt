@@ -1,0 +1,5 @@
+steps_including_prologue_and_break 679 static_words 209
+tile_body_issue 672
+per_layer_cycles 204288
+per_layer_ms_at_62.5MHz 3.269
+per_token_ms_6layers 19.612

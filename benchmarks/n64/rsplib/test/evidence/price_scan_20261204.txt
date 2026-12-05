@@ -1,0 +1,36 @@
+
+pebble25_mixed: 27 matvecs, 711 kernel calls per token; SIM page-load us/token
+  pages                        bytes              fits      loads persistent per-launch
+  i4+i5+i6+v3                  4888               -             0        0.0    10615.5
+  i4 | i5+i6+v3                1304/4008          -             2       17.7     8832.7
+  i4 | i5+i6 | v3              1304/2696/1312     seq,rspq     14       99.2     6312.1
+  i4+i5+i6 | v3                3584/1312          seq          12       99.5     8056.6
+  i5 | i4+i6+v3                1560/3752          seq          12      106.3     6629.9
+  i4 | i5 | i6+v3              1304/1560/2864     seq,rspq     14      106.4     5590.5
+  i4 | i6 | i5+v3              1304/1560/2864     seq,rspq     16      118.2     5257.1
+  i4 | i5 | i6 | v3            1304/1560/1560/1312 seq,rspq     21      118.7     4167.7
+  i4+i6 | i5+v3                2440/2864          seq,rspq     14      123.9     6234.1
+  i4+i5 | i6+v3                2440/2864          seq,rspq     14      123.9     6342.5
+  i5+i6 | i4+v3                2696/2608          seq,rspq     14      123.9     6372.2
+  i5 | i4+i6 | v3              1560/2440/1312     seq,rspq     19      124.4     5144.7
+  i4+i5 | i6 | v3              2440/1560/1312     seq,rspq     21      136.1     4919.7
+  i6 | i4+i5+v3                1560/3752          seq          16      141.7     6069.4
+  i5 | i6 | i4+v3              1560/1560/2608     seq,rspq     21      143.4     4227.8
+
+pebble25_w6: 27 matvecs, 711 kernel calls per token; SIM page-load us/token
+  pages                        bytes              fits      loads persistent per-launch
+  i4+i5 | i6+v3                2440/2864          seq,rspq      0        0.0     6701.2
+  i4 | i5 | i6+v3              1304/1560/2864     seq,rspq      0        0.0     6701.2
+  i5 | i4+i6+v3                1560/3752          seq           0        0.0     8418.5
+  i4 | i5+i6+v3                1304/4008          -             0        0.0     8913.6
+  i4+i5+i6+v3                  4888               -             0        0.0    10615.5
+  i4+i5 | i6 | v3              2440/1560/1312     seq,rspq     12       66.5     4175.3
+  i4 | i5 | i6 | v3            1304/1560/1560/1312 seq,rspq     12       66.5     4175.3
+  i5 | i4+i6 | v3              1560/2440/1312     seq,rspq     12       80.9     5862.8
+  i4 | i5+i6 | v3              1304/2696/1312     seq,rspq     12       85.0     6353.7
+  i5 | i6 | i4+v3              1560/1560/2608     seq,rspq     12       87.6     4196.5
+  i4 | i6 | i5+v3              1304/1560/2864     seq,rspq     12       91.8     4200.7
+  i4+i5+i6 | v3                3584/1312          seq          12       99.5     8056.6
+  i4+i6 | i5+v3                2440/2864          seq,rspq     12      106.2     5888.2
+  i5+i6 | i4+v3                2696/2608          seq,rspq     12      106.2     6374.9
+  i6 | i4+i5+v3                1560/3752          seq          12      106.3     4215.2

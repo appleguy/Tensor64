@@ -1,0 +1,12 @@
+{
+ "label": "EMULATOR (ares t64-rsp-profiler b21f5349, out-of-tree build; T64_CPU_PROFILE)",
+ "rom": "rsplib_test.z64",
+ "rom_sha256": "a99376421f0cdedac8e5ff991b34d5f9be6818850eb3f01f59b2eb7b9a479b55",
+ "result": "DONE",
+ "wall_s": 11.8,
+ "ares": "/Users/tech/T64-build/ares.app/Contents/MacOS/ares",
+ "ares_sha256": "3de4369428645101dcb81c4ad7af70603a532195528a83bad18042e5573d75ba",
+ "cpu_tsv": "92859a8efb79d186edc14defc958be6fe0e2048e22ed69c3d3aa833ab3c75374",
+ "guest_log": "51f26d87e03cc061bf23ea2c589c2c7cce4d013e3d7ff0f57fbc2eec3406bca8",
+ "snapshots": 0
+}

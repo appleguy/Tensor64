@@ -1,0 +1,6 @@
+resident 288 B; drivers {'tile_stream': 280, 'scan_stream': 480}; blocks {'gemv_til03_drain': 32, 'gemv_til03_head': 104, 'gemv_til03_loop_i4': 868, 'gemv_til03_loop_i5': 1124, 'gemv_til03_loop_i6': 1124, 'mamba_scan_v3': 812}
+  mono     [i4+i5+i6] 3584  [v3] 1312
+  i6_rest  [i6] 1560  [i4+i5] 2440  [v3] 1312
+  i5_rest  [i5] 1560  [i4+i6] 2440  [v3] 1312
+  i4_rest  [i4] 1304  [i5+i6] 2696  [v3] 1312
+  split    [i4] 1304  [i5] 1560  [i6] 1560  [v3] 1312

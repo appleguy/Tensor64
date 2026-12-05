@@ -1,0 +1,12 @@
+pebble25_mixed: 711 calls/token
+  mono     pages=['i4+i5+i6', 'v3'] bytes=[3584, 1312] fits=seq loads=12 persistent_us=99.5 per_launch_us=8056.6
+  i6_rest  pages=['i6', 'i4+i5', 'v3'] bytes=[1560, 2440, 1312] fits=seq,rspq loads=21 persistent_us=136.1 per_launch_us=4919.7
+  i5_rest  pages=['i5', 'i4+i6', 'v3'] bytes=[1560, 2440, 1312] fits=seq,rspq loads=19 persistent_us=124.4 per_launch_us=5144.7
+  i4_rest  pages=['i4', 'i5+i6', 'v3'] bytes=[1304, 2696, 1312] fits=seq,rspq loads=14 persistent_us=99.2 per_launch_us=6312.1
+  split    pages=['i4', 'i5', 'i6', 'v3'] bytes=[1304, 1560, 1560, 1312] fits=seq,rspq loads=21 persistent_us=118.7 per_launch_us=4167.7
+pebble25_w6: 711 calls/token
+  mono     pages=['i4+i5+i6', 'v3'] bytes=[3584, 1312] fits=seq loads=12 persistent_us=99.5 per_launch_us=8056.6
+  i6_rest  pages=['i6', 'i4+i5', 'v3'] bytes=[1560, 2440, 1312] fits=seq,rspq loads=12 persistent_us=66.5 per_launch_us=4175.3
+  i5_rest  pages=['i5', 'i4+i6', 'v3'] bytes=[1560, 2440, 1312] fits=seq,rspq loads=12 persistent_us=80.9 per_launch_us=5862.8
+  i4_rest  pages=['i4', 'i5+i6', 'v3'] bytes=[1304, 2696, 1312] fits=seq,rspq loads=12 persistent_us=85.0 per_launch_us=6353.7
+  split    pages=['i4', 'i5', 'i6', 'v3'] bytes=[1304, 1560, 1560, 1312] fits=seq,rspq loads=12 persistent_us=66.5 per_launch_us=4175.3

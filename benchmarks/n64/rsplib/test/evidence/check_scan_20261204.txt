@@ -1,0 +1,3 @@
+CHECK,fixture=layer,tiles=304,rows=1216,state_mismatches=0,dot_mismatches=0,words=209
+CHECK,fixture=edge,tiles=2,rows=8,state_mismatches=0,dot_mismatches=0,words=209
+CHECK,DONE,ok=1

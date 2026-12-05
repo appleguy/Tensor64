@@ -2,17 +2,17 @@
   "seq": {
     "resident_bytes": 320,
     "plans": {
-      "mono":    [["gemv_til03_i4", "gemv_til03_i5", "gemv_til03_i6"]],
-      "i6_rest": [["gemv_til03_i6"], ["gemv_til03_i4", "gemv_til03_i5"]],
-      "i5_rest": [["gemv_til03_i5"], ["gemv_til03_i4", "gemv_til03_i6"]],
-      "i4_rest": [["gemv_til03_i4"], ["gemv_til03_i5", "gemv_til03_i6"]],
-      "split":   [["gemv_til03_i4"], ["gemv_til03_i5"], ["gemv_til03_i6"]]
+      "mono":    [["gemv_til03_i4", "gemv_til03_i5", "gemv_til03_i6"], ["mamba_scan_v3"]],
+      "i6_rest": [["gemv_til03_i6"], ["gemv_til03_i4", "gemv_til03_i5"], ["mamba_scan_v3"]],
+      "i5_rest": [["gemv_til03_i5"], ["gemv_til03_i4", "gemv_til03_i6"], ["mamba_scan_v3"]],
+      "i4_rest": [["gemv_til03_i4"], ["gemv_til03_i5", "gemv_til03_i6"], ["mamba_scan_v3"]],
+      "split":   [["gemv_til03_i4"], ["gemv_til03_i5"], ["gemv_til03_i6"], ["mamba_scan_v3"]]
     }
   },
   "rspq": {
     "plans": {
-      "split":   [["gemv_til03_i4"], ["gemv_til03_i5"], ["gemv_til03_i6"]],
-      "i6_rest": [["gemv_til03_i6"], ["gemv_til03_i4", "gemv_til03_i5"]]
+      "split":   [["gemv_til03_i4"], ["gemv_til03_i5"], ["gemv_til03_i6"], ["mamba_scan_v3"]],
+      "i6_rest": [["gemv_til03_i6"], ["gemv_til03_i4", "gemv_til03_i5"], ["mamba_scan_v3"]]
     }
   }
 }

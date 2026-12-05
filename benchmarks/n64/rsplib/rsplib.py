@@ -59,7 +59,12 @@ def split_entries(src: str, spec: dict) -> dict:
     return blocks
 
 
-SLICERS = {"split_entries": split_entries}
+def whole_file(src: str, spec: dict) -> dict:
+    """One block written directly to the ABI (no slicing)."""
+    return {spec["name"]: (HERE / spec["file"]).read_text().splitlines()}
+
+
+SLICERS = {"split_entries": split_entries, "whole": whole_file}
 
 
 def make_blocks(reg: dict, out: Path) -> None:
