@@ -62,13 +62,13 @@
 #define PB3_CODE    384u   /* code bytes the RSP stages per record */
 #define PB3_MAXB    6u     /* records the overlay stages per DMEM chunk */
 #define PB3_X16     512u   /* 4 planes x 64 big-endian int16 */
-#define PB3_SLOTS   2u     /* overlap depth; 1 = strictly sequential */
+#define PB3_SLOTS   3u     /* read ahead, on the RSP, recombining; 1 = sequential */
 
 static uint8_t *s_grp[PB3_SLOTS];  /* one group's records, largest tensor */
 static uint8_t *s_out[PB3_SLOTS];  /* one group's dots: nblocks * 64 B */
 static uint8_t *s_x16[PB3_SLOTS];  /* 4 x 64 int16, big-endian */
 static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine */
-static uint32_t s_slots;           /* slots actually allocated (1 or 2) */
+static uint32_t s_slots;           /* slots actually allocated */
 static bool     s_ready;
 #endif
 static uint32_t s_commands, s_ticks;
@@ -227,6 +227,10 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
     if (!m->read(m->io, off, grp, grp_bytes))
         return false;
     m->bytes_read += grp_bytes;
+    /* With three slots the next buffer holds a finished group, so the next
+     * group can arrive in it while this one is quantized and recombined. */
+    if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP)
+        m->prefetch(m->io, off + grp_bytes, s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
 
     for (uint32_t c = 0; c < PB3_GROUP; c++) {
         const uint32_t col = base_col + c;
@@ -342,7 +346,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     s_commands++;
 
     for (uint32_t g = 1; g < groups; g++) {
-        const uint32_t slot = g & 1u, prev = (g - 1u) & 1u;
+        const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
         if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot])) {
             pb3_wait();
             return false;
@@ -357,7 +361,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         pb3_recombine(e, s_grp[prev], s_out[prev], s_inv_s[prev], y);
     }
 
-    const uint32_t last = (groups - 1u) & 1u;
+    const uint32_t last = (groups - 1u) % s_slots;
     const uint32_t t0 = TICKS_READ();
     pb3_wait();
     s_ticks += TICKS_READ() - t0;

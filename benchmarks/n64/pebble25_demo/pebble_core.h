@@ -35,6 +35,9 @@ typedef struct {
 
 /* Fill dst with `bytes` from pack offset `off`. Returns false on failure. */
 typedef bool (*pb_read_fn)(void *ctx, uint32_t off, void *dst, uint32_t bytes);
+/* Optional: start filling dst and return at once.  The next read with the same
+ * (off, dst, bytes) only waits for it; dst must not be touched before then. */
+typedef void (*pb_prefetch_fn)(void *ctx, uint32_t off, void *dst, uint32_t bytes);
 
 typedef struct {
     /* float arena, carved in pb_model_init */
@@ -53,6 +56,7 @@ typedef struct {
     int32_t idx_wte, idx_lnf;
     void *io;
     pb_read_fn read;
+    pb_prefetch_fn prefetch;   /* NULL = reads are synchronous */
     pb_workspace w;
 
     /* Resident (small) tensors, loaded once. Non-quantized data is 234 KB at 25M. */

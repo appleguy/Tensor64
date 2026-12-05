@@ -266,3 +266,19 @@ re-roll the pick on rounding-level logit differences; text from this build diffe
 sampled runs. Evidence, mac.local private store:
 `results/20261205T195400Z-sfmono-rsp-newdraw/` (guest_usb.log sha256 `8b4f90a5…`).
 
+
+## Cart read-ahead: copy ring vs zero-copy (2026-12-05, tensor64-lead)
+All PHYSICAL, `PEBBLE_RSP=1`, same five openings and sampling; every run 160/160 tokens and token
+ids equal to HOST CPU on all 160.
+
+| Reader | ms/token | PI ms/token | RSP ms/token | Evidence (mac.local private store) |
+|---|---|---|---|---|
+| synchronous in effect (old ring never hit) | 2689.4 | 1175.4 | 71.8 | `results/20261205T195400Z-sfmono-rsp-newdraw/` |
+| copy ring, fixed so it hits (71829 hits, 7487 misses) | 3242.6 | 1708.9 | 71.5 | `results/20261205T205647Z-sfmono-rsp-readahead/` |
+| zero-copy: next group DMAs into a third slot | 1959.3 | 431.5 | 75.7 | `results/20261205T211007Z-sfmono-rsp-zerocopy/` |
+
+The copy ring is removed: on the VR4300 its memcpy cost more than the transfer it hid. The zero-copy
+ROM is `9eb8e950…` (`sfmrsprz25-1205`, 1:11-1:18 PM PST), guest_usb.log sha256 `60b6cad0…`, SF Mono
+visible in the final capture. Only the RSP path reads ahead; the CPU path reads synchronously, as it
+did in effect before. `stream_mb_s` in token rows divides by time spent waiting, so with read-ahead
+it is no longer the cart rate.
