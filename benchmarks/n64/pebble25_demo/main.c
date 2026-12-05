@@ -25,6 +25,7 @@
 #include "../sc64aux.h"
 #include "../common/t64_status.h"
 #include "pebble_core.h"
+#include "pebble_rsp.h"
 
 #ifndef PEBBLE_GEN_TOKENS
 #define PEBBLE_GEN_TOKENS 20
@@ -441,11 +442,14 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             }
             uint32_t t0 = TICKS_READ();
             uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
+            uint32_t rsp0 = pb_rsp_ticks(), rspc0 = pb_rsp_commands();
             uint64_t bytes0 = m->bytes_read;
             bool ok = feed(m, next);
             uint32_t t1 = TICKS_READ();
             uint32_t ticks = t1 - t0;
             uint32_t pi_ticks = g_pi_ticks - pi0;
+            uint32_t rsp_ticks = pb_rsp_ticks() - rsp0;
+            uint32_t rsp_cmds = pb_rsp_commands() - rspc0;
             uint32_t dmas = g_dma_count - dma0;
             uint64_t bytes = m->bytes_read - bytes0;
 
@@ -474,11 +478,17 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                 debugf("T64BENCH,PEBBLE_TOKEN,prompt=%u,step=%u,in=%u,out=%u,"
                        "ticks=%" PRIu32 ",ms=%.3f,pi_ticks=%" PRIu32
                        ",pi_ms=%.3f,pi_bytes=%" PRIu64 ",pi_dma=%" PRIu32
-                       ",stream_mb_s=%.4f,ok=1\n",
+                       ",rsp_ticks=%" PRIu32 ",rsp_ms=%.3f,rsp_cmds=%" PRIu32
+                       ",cpu_ms=%.3f,stream_mb_s=%.4f,ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
                        (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
                        pi_ticks, (double)pi_ticks * 1000.0 / TPS,
                        bytes, dmas,
+                       rsp_ticks, (double)rsp_ticks * 1000.0 / TPS,
+                       rsp_cmds,
+                       ticks >= pi_ticks + rsp_ticks
+                           ? (double)(ticks - pi_ticks - rsp_ticks) * 1000.0 / TPS
+                           : 0.0,
                        pi_ticks ? (double)bytes * TPS / (1048576.0 * (double)pi_ticks)
                                 : 0.0);
             }
@@ -503,12 +513,16 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
     debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"
            "d_model=%u,layers=%u,prompts=%u,tokens=%u,gen_target=%u,"
            "ticks=%" PRIu64 ",ms_per_token=%.3f,pi_ms_per_token=%.3f,"
-           "pi_bytes=%" PRIu64 ",budget=%s,text=%s\n",
+           "rsp_ms_per_token=%.3f,rsp_cmds=%" PRIu32
+           ",pi_bytes=%" PRIu64 ",budget=%s,text=%s\n",
            T64_BUILD_SHA, g_pack.bytes, (unsigned)m->h.vocab,
            (unsigned)m->h.d_model, (unsigned)m->h.n_layers, (unsigned)n_prompts,
            (unsigned)total_tokens, (unsigned)gen_tokens, total_ticks,
            total_tokens ? (double)total_ticks * 1000.0 / (TPS * total_tokens) : 0.0,
            total_tokens ? (double)total_pi * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens
+               ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           pb_rsp_commands(),
            total_bytes, budget_hit ? "exhausted" : "ok", g_text);
     return 0;
 }
@@ -652,6 +666,7 @@ int main(void)
     t64_status_update(&status);
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
+    pb_rsp_init(); /* no-op unless built with PEBBLE_RSP=1 */
     report_mem(&model, "init");
 
     pb_sampler_init(&g_sampler, PEBBLE_SEED, PEBBLE_TOP_K, PEBBLE_TEMP_Q8,
@@ -662,14 +677,15 @@ int main(void)
            (unsigned)PEBBLE_REP_WINDOW, (uint32_t)PEBBLE_SEED);
     debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
            "pack=%" PRIu32 ",payload=%" PRIu32
-           ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,"
+           ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,rsp=%d,"
            "resident_f32=%" PRIu32 ",prompts=%u,gen=%u,pi=%u:%u:%u:%u\n",
            T64_BUILD_SHA, g_pack.addr, (unsigned)PIR_LAT, (unsigned)PIR_PWD,
            (unsigned)PIR_PGS, (unsigned)PIR_RLS, g_pack.bytes, pb_pack_bytes(&model),
            (unsigned)model.h.vocab, (unsigned)model.h.d_model,
            (unsigned)model.h.n_layers, (int)model.n_mamba, (int)model.n_attn,
-           (unsigned)model.h.group, model.r_const_words * 4u, (unsigned)n_prompts,
-           (unsigned)PEBBLE_GEN_TOKENS, (unsigned)boot_state[0],
+           (unsigned)model.h.group, (int)PEBBLE_RSP, model.r_const_words * 4u,
+           (unsigned)n_prompts, (unsigned)PEBBLE_GEN_TOKENS,
+           (unsigned)boot_state[0],
            (unsigned)boot_state[1], (unsigned)boot_state[2], (unsigned)boot_state[3]);
 
     if (run_demo(&model, prompts, n_prompts, vocab_raw, vocab_count,

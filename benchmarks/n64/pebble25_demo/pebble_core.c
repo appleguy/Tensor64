@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "pebble_internal.h"
+#include "pebble_rsp.h"
 
 #define PB_ENTRY_BYTES (PB_NAME_MAX + 44u)
 
@@ -410,6 +411,14 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 
     if (e->kind != 0u || e->bits == 0u || pad > PB_MAX_COLS)
         return false;
+#if PEBBLE_RSP
+    /* RSP tile GEMV v2: 4/5/6-bit group-64 tensors run on the RSP (or the
+     * identical CPU reference on host builds). Any other shape falls through
+     * to the CPU decode below. */
+    if (m->h.group == 64u &&
+        (e->bits == 4u || e->bits == 5u || e->bits == 6u))
+        return pb_rsp_matvec(m, e, x, y);
+#endif
     while (done < rows) {
         uint32_t r, n = rows - done;
         if (n > PB_SLAB_ROWS) n = PB_SLAB_ROWS;

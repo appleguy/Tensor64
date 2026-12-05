@@ -15,16 +15,25 @@ PEBBLE_VOCAB ?= $(BUILD_DIR)/assets/vocab.bin
 PEBBLE_GEN ?= 20
 # 0 = greedy argmax (original); 1 = pb_sample (rep penalty + top-k + temperature)
 PEBBLE_SAMPLING ?= 0
+# 0 = CPU decode (original); 1 = route 4/5/6-bit group-64 matvecs through the
+# validated RSP tile GEMV v2 overlays (benchmarks/n64/pebble25_rsp_v2).
+PEBBLE_RSP ?= 0
 # 1 = also log to the emulator ISViewer channel (ares runs); default builds unchanged
 PEBBLE_EMU_LOG ?= 0
 ROM_BUILD_ID ?= missing
 
 N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
+V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
-          -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) \
+          -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
+          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
+ifeq ($(PEBBLE_RSP),1)
+CFLAGS += -I$(V2_DIR)
+RSPASFLAGS += -I$(BUILD_DIR)/v2
+endif
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 # libdragon appends -ffast-math; the core's FP32 contract needs IEEE ordered ops.
@@ -33,8 +42,13 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 N64_ROM_TITLE = "T64 Pebble 25M demo"
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/pebble_core.o $(BUILD_DIR)/pebble_ops.o \
-       $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o \
+       $(BUILD_DIR)/pebble_rsp.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o \
        $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
+ifeq ($(PEBBLE_RSP),1)
+OBJS += $(BUILD_DIR)/v2/pebble_v2_wrap.o $(BUILD_DIR)/v2/pebble_v2_coef.o \
+        $(BUILD_DIR)/v2/pebble_v2_tile.o $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b4.o \
+        $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b5.o $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b6.o
+endif
 
 .PHONY: all assets
 all: pebble25_demo.z64
@@ -65,6 +79,78 @@ $(BUILD_DIR)/fsroot/vocab.bin: $(PEBBLE_VOCAB)
 $(BUILD_DIR)/hardware_telemetry.o: $(PROJECT_ROOT)/benchmarks/n64/hardware_telemetry.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/pebble_rsp.o: pebble_rsp.c pebble_rsp.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# RSP tile GEMV v2 (PEBBLE_RSP=1): wrapper + fixed-point math compiled for the
+# guest, and the one-overlay-per-bit-width RSPQ objects sliced from the
+# validated kernel (same pipeline as pebble25_rsp_v2's Makefile).
+$(BUILD_DIR)/v2/pebble_v2_wrap.o: $(V2_DIR)/pebble_v2_wrap.c $(V2_DIR)/pebble_v2_wrap.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/v2/pebble_v2_coef.o: $(V2_DIR)/pebble_v2_coef.c $(V2_DIR)/pebble_v2_coef.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/v2/pebble_v2_tile.o: $(V2_DIR)/pebble_v2_tile.c $(V2_DIR)/pebble_v2_tile.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/v2/pebble_tile_gemv_v2_b4_rspq.inc: $(V2_DIR)/../rsp/pebble_tile_gemv_v2.S $(V2_DIR)/extract_v2_slice.py
+	@mkdir -p $(dir $@)
+	python3 $(V2_DIR)/extract_v2_slice.py --kernel $< --entry .Lentry4v2 --out $@
+
+$(BUILD_DIR)/v2/pebble_tile_gemv_v2_b5_rspq.inc: $(V2_DIR)/../rsp/pebble_tile_gemv_v2.S $(V2_DIR)/extract_v2_slice.py
+	@mkdir -p $(dir $@)
+	python3 $(V2_DIR)/extract_v2_slice.py --kernel $< --entry .Lentry5v2 --out $@
+
+$(BUILD_DIR)/v2/pebble_tile_gemv_v2_b6_rspq.inc: $(V2_DIR)/../rsp/pebble_tile_gemv_v2.S $(V2_DIR)/extract_v2_slice.py
+	@mkdir -p $(dir $@)
+	python3 $(V2_DIR)/extract_v2_slice.py --kernel $< --entry .Lentry6v2 --out $@
+
+# n64.mk's RSP pattern keys the .S off $(SOURCE_DIR); our sources live in
+# pebble25_rsp_v2, so replicate its embedding pipeline with explicit recipes.
+define rsp_obj_recipe
+	@mkdir -p $(dir $@)
+	set -e; \
+	FILENAME="$(notdir $(basename $@))"; \
+	SYMPREFIX="$(subst .,_,$(subst /,_,$(basename $@)))"; \
+	TEXTSECTION="$(basename $@).text"; \
+	DATASECTION="$(basename $@).data"; \
+	BINARY="$(basename $@).elf"; \
+	echo "    [RSP] $<"; \
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/$(notdir $(basename $@)).map -o $@ $<; \
+	mv "$@" $$BINARY; \
+	$(N64_OBJCOPY) -O binary -j .text $$BINARY $$TEXTSECTION.bin; \
+	$(N64_OBJCOPY) -O binary -j .data $$BINARY $$DATASECTION.bin; \
+	$(N64_OBJCOPY) -I binary -O elf32-bigmips -B mips4300 \
+		--redefine-sym _binary_$${SYMPREFIX}_text_bin_start=$${FILENAME}_text_start \
+		--redefine-sym _binary_$${SYMPREFIX}_text_bin_end=$${FILENAME}_text_end \
+		--redefine-sym _binary_$${SYMPREFIX}_text_bin_size=$${FILENAME}_text_size \
+		--set-section-alignment .data=8 \
+		--rename-section .text=.data $$TEXTSECTION.bin $$TEXTSECTION.o; \
+	$(N64_OBJCOPY) -I binary -O elf32-bigmips -B mips4300 \
+		--redefine-sym _binary_$${SYMPREFIX}_data_bin_start=$${FILENAME}_data_start \
+		--redefine-sym _binary_$${SYMPREFIX}_data_bin_end=$${FILENAME}_data_end \
+		--redefine-sym _binary_$${SYMPREFIX}_data_bin_size=$${FILENAME}_data_size \
+		--set-section-alignment .data=8 \
+		--rename-section .text=.data $$DATASECTION.bin $$DATASECTION.o; \
+	$(N64_SIZE) -G $$BINARY; \
+	$(N64_LD) -relocatable $$TEXTSECTION.o $$DATASECTION.o -o $@; \
+	rm $$TEXTSECTION.bin $$DATASECTION.bin $$TEXTSECTION.o $$DATASECTION.o $$BINARY
+endef
+
+$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b4.o: $(V2_DIR)/rsp_pebble_tile_v2_b4.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b4_rspq.inc
+	$(rsp_obj_recipe)
+
+$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b5.o: $(V2_DIR)/rsp_pebble_tile_v2_b5.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b5_rspq.inc
+	$(rsp_obj_recipe)
+
+$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b6.o: $(V2_DIR)/rsp_pebble_tile_v2_b6.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b6_rspq.inc
+	$(rsp_obj_recipe)
 
 $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c
 	@mkdir -p $(dir $@)

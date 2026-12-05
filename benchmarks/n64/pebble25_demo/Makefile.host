@@ -5,12 +5,12 @@
 # `tilecheck` is the T64TIL02 tile-layout parity oracle: it decodes the same
 # tensors through the canonical row decoder and the tile decoder and requires
 # bit-identical output.
-.PHONY: all clean tilecheck decodebench kv8
+.PHONY: all clean tilecheck decodebench kv8 rsp
 .DEFAULT_GOAL := all
 
 BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
 BIN := $(BUILD_DIR)/pebble_host_demo
-SRC := main.c pebble_core.c pebble_ops.c host_demo.c
+SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
           -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -Ihost_libdragon -I.
 
@@ -22,13 +22,27 @@ BENCH_BIN := $(BUILD_DIR)/host_decodebench
 BENCH_SRC := host_decodebench.c pebble_tile.c pebble_core.c pebble_ops.c
 
 KV8_BIN := $(BUILD_DIR)/pebble_host_demo_kv8
-KV8_SRC := main.c pebble_core.c pebble_ops.c host_demo.c
+KV8_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
+
+# RSP-sim host build: same dispatch with the CPU fixed-point reference
+# (pebble_v2_ref_block) as executor. Parity gate: token ids must equal the
+# CPU build's.
+RSP_BIN := $(BUILD_DIR)/pebble_host_demo_rsp
+RSP_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c \
+           ../pebble25_rsp_v2/pebble_v2_tile.c
+RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -I../pebble25_rsp_v2
 
 all: $(BIN)
 
 $(BIN): $(SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(SRC) -lm -o $@
+
+rsp: $(RSP_BIN)
+
+$(RSP_BIN): $(RSP_SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h pebble_rsp.h ../pebble25_rsp_v2/pebble_v2_tile.c ../pebble25_rsp_v2/pebble_v2_tile.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(RSP_CFLAGS) $(RSP_SRC) -lm -o $@
 
 kv8: $(KV8_BIN)
 
@@ -49,4 +63,4 @@ $(BENCH_BIN): $(BENCH_SRC) pebble_core.h pebble_tile.h pebble_internal.h
 	$(CC) $(TILE_CFLAGS) $(BENCH_SRC) -lm -o $@
 
 clean:
-	rm -f $(BIN) $(TILE_BIN) $(BENCH_BIN) $(KV8_BIN)
+	rm -f $(BIN) $(TILE_BIN) $(BENCH_BIN) $(KV8_BIN) $(RSP_BIN)
