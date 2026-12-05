@@ -255,3 +255,14 @@ match the CPU run: prompts 1, 3 and 4 diverge (first at steps 20, 0 and 14). The
 built with `-ffp-contract=off` matches the console on prompts 2-5 and diverges in prompt 1 at step 20;
 cause of both differences not yet established. Evidence:
 `results/20261205T191112Z-sfmono-story2-rsp-v3/`.
+
+## RSP path with the proportional sampler draw (2026-12-05, tensor64-lead)
+PHYSICAL, 11:54 AM-12:04 PM PST. ROM `31deabaf…` (`sfmrsp3d25-1205`, HEAD `952f92a66`,
+`PEBBLE_RSP=1`), W6 TIL03 pack, same five openings, sampled. 160/160, `budget=ok`,
+2689.432 ms/token (PI 1175.401, RSP 71.848). **Console token ids equal the HOST CPU path on all
+160** (HOST CPU W6 vs HOST RSP-reference: also 160/160). SF Mono visible in the final capture.
+The earlier CPU/RSP split in sampled text came from the old draw (`rng % total`), which could
+re-roll the pick on rounding-level logit differences; text from this build differs from earlier
+sampled runs. Evidence, mac.local private store:
+`results/20261205T195400Z-sfmono-rsp-newdraw/` (guest_usb.log sha256 `8b4f90a5…`).
+
