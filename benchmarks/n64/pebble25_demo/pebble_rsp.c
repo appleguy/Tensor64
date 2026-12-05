@@ -65,6 +65,7 @@
 #define PB3_SLOTS   3u     /* read ahead, on the RSP, recombining; 1 = sequential */
 
 static uint8_t *s_grp[PB3_SLOTS];  /* one group's records, largest tensor */
+static const uint8_t *s_src[PB3_SLOTS]; /* group bytes submitted: s_grp or a resident tensor */
 static uint8_t *s_out[PB3_SLOTS];  /* one group's dots: nblocks * 64 B */
 static uint8_t *s_x16[PB3_SLOTS];  /* 4 x 64 int16, big-endian */
 static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine */
@@ -215,22 +216,37 @@ static void pb3_wait(void)
  * the group's own scale, so one large element does not coarsen the rest;
  * padding columns are exactly zero in every plane. */
 static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
-                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s)
+                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
+                      const uint8_t **src)
 {
     const uint32_t cols = e->cols;
     const uint32_t nblocks = (e->rows + 7u) / 8u;
     const uint32_t grp_bytes = nblocks * PB3_REC;
     const uint32_t base_col = g * PB3_GROUP;
     const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
+    const uint8_t *stage = grp;
+    bool resident = false;
     float max_abs = 0.0f, s;
 
-    if (!m->read(m->io, off, grp, grp_bytes))
-        return false;
-    m->bytes_read += grp_bytes;
-    /* With three slots the next buffer holds a finished group, so the next
-     * group can arrive in it while this one is quantized and recombined. */
-    if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP)
-        m->prefetch(m->io, off + grp_bytes, s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+    /* A resident tensor already holds every group in RDRAM: read it in place
+     * and skip both the DMA and the next-group prefetch. */
+    if (m->map) {
+        uint32_t whole = 0;
+        const uint8_t *base = m->map(m->io, e, &whole);
+        if (base && (uint64_t)g * grp_bytes + grp_bytes <= whole) {
+            stage = base + (size_t)g * grp_bytes;
+            resident = true;
+        }
+    }
+    if (!resident) {
+        if (!m->read(m->io, off, grp, grp_bytes))
+            return false;
+        m->bytes_read += grp_bytes;
+        /* With three slots the next buffer holds a finished group, so the next
+         * group can arrive in it while this one is quantized and recombined. */
+        if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP)
+            m->prefetch(m->io, off + grp_bytes, s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+    }
 
     for (uint32_t c = 0; c < PB3_GROUP; c++) {
         const uint32_t col = base_col + c;
@@ -254,9 +270,10 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         }
     }
 
-    data_cache_hit_writeback(grp, grp_bytes);
+    data_cache_hit_writeback((void *)stage, grp_bytes);
     data_cache_hit_writeback(x16, PB3_X16);
     *inv_s = 1.0f / s;
+    *src = stage;
     return true;
 }
 
@@ -323,31 +340,32 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 
     if (s_slots == 1u) {
         for (uint32_t g = 0; g < groups; g++) {
-            if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0]))
+            if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
                 return false;
-            if (pb3_submit(s_grp[0], nblocks, s_x16[0], s_out[0]) != 0)
+            if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
                 return false;
             const uint32_t t0 = TICKS_READ();
             pb3_wait();
             s_ticks += TICKS_READ() - t0;
             s_commands++;
             data_cache_hit_invalidate(s_out[0], out_bytes);
-            pb3_recombine(e, s_grp[0], s_out[0], s_inv_s[0], y);
+            pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
         }
         return true;
     }
 
     /* Overlapped: stage g+1 while the RSP runs g, then queue g+1 before
      * recombining g so the RSP also runs under the recombine. */
-    if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0]))
+    if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
         return false;
-    if (pb3_submit(s_grp[0], nblocks, s_x16[0], s_out[0]) != 0)
+    if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
         return false;
     s_commands++;
 
     for (uint32_t g = 1; g < groups; g++) {
         const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
-        if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot])) {
+        if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot],
+                       &s_src[slot])) {
             pb3_wait();
             return false;
         }
@@ -355,10 +373,10 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         pb3_wait();            /* group g-1 complete */
         s_ticks += TICKS_READ() - t0;
         data_cache_hit_invalidate(s_out[prev], out_bytes);
-        if (pb3_submit(s_grp[slot], nblocks, s_x16[slot], s_out[slot]) != 0)
+        if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) != 0)
             return false;
         s_commands++;
-        pb3_recombine(e, s_grp[prev], s_out[prev], s_inv_s[prev], y);
+        pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y);
     }
 
     const uint32_t last = (groups - 1u) % s_slots;
@@ -366,7 +384,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     pb3_wait();
     s_ticks += TICKS_READ() - t0;
     data_cache_hit_invalidate(s_out[last], out_bytes);
-    pb3_recombine(e, s_grp[last], s_out[last], s_inv_s[last], y);
+    pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
     return true;
 #else
     (void)m; (void)e; (void)x; (void)y;

@@ -230,6 +230,68 @@ static void cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     g_pi_ticks += TICKS_READ() - start;
 }
 
+/* Tensors kept whole in RDRAM for the run: the largest weights that fit the
+ * free heap.  The RSP path reads each group in place instead of the cart. */
+static const char *const k_resident[] = {
+    "blocks.6.mixer.in_proj.weight",
+    "blocks.7.wo.weight",
+};
+#define PB_RESIDENT_MAX (sizeof k_resident / sizeof k_resident[0])
+static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
+    g_resident[PB_RESIDENT_MAX];
+static uint32_t g_resident_n, g_resident_bytes;
+
+static const uint8_t *cart_map(void *ctx, const pb_entry *e, uint32_t *bytes)
+{
+    (void)ctx;
+    for (uint32_t i = 0; i < g_resident_n; i++)
+        if (g_resident[i].e == e) {
+            *bytes = g_resident[i].bytes;
+            return g_resident[i].base;
+        }
+    return NULL;
+}
+
+/* One cart read per tensor at init.  Any failure leaves the rest streaming. */
+static void resident_init(pb_model *m)
+{
+    for (uint32_t i = 0; i < PB_RESIDENT_MAX; i++) {
+        const pb_entry *e = NULL;
+        for (uint32_t t = 0; t < m->h.tensor_count; t++)
+            if (strcmp(m->tensors[t].name, k_resident[i]) == 0) {
+                e = &m->tensors[t];
+                break;
+            }
+        if (!e)
+            continue;
+        uint32_t bytes = e->code_bytes + e->scale_bytes;
+        uint8_t *p = memalign(16, ((size_t)bytes + 15u) & ~(size_t)15u);
+        if (!p)
+            break;
+        if (!cart_read(NULL, m->h.data_off + e->code_off, p, bytes)) {
+            free(p);
+            break;
+        }
+        data_cache_hit_writeback(p, bytes);
+        g_resident[g_resident_n].e = e;
+        g_resident[g_resident_n].base = p;
+        g_resident[g_resident_n].bytes = bytes;
+        g_resident_n++;
+        g_resident_bytes += bytes;
+    }
+    m->map = g_resident_n ? cart_map : NULL;
+#ifdef PB_HOST_PLATFORM
+    debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
+           ",free=0\n", g_resident_bytes, g_resident_n);
+#else
+    {
+        struct mallinfo mi = mallinfo();
+        debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
+               ",free=%d\n", g_resident_bytes, g_resident_n, mi.fordblks);
+    }
+#endif
+}
+
 /* ------------------------------------------------------------ demo assets */
 
 typedef struct {
@@ -627,6 +689,7 @@ int main(void)
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
     model.prefetch = cart_prefetch;
+    resident_init(&model);
     pb_rsp_init(); /* no-op unless built with PEBBLE_RSP=1 */
     report_mem(&model, "init");
 
