@@ -224,6 +224,7 @@ PHYSICAL. Top-k 40, temperature 0.70, repetition penalty 1.30 (window 64), seed 
 | chat sampled, 10:37-11:13 PM PST | `4af4ab11…` (`sfmchats25-1204`) | Pebble-25M-Chat `b78a4396…` | 8193.980 | 1064.621 | `b612abd1…` |
 | chat no-fence, 12:58-1:35 AM PST 12-05 | `5ef62434…` (`chatnofence25-1204`) | Pebble-25M-Chat `b78a4396…` | 8270.889 | 1065.268 | `12cf8e05…` |
 | story sampled, new openings, 4:28-5:03 AM PST 12-05 | `b567d11a…` (`sfmstorys25b-1205`) | W6 `65a59682…` | 8551.964 | 1145.918 | `699eb4e8…` |
+| story sampled, RSP v3 path, 11:11-11:22 AM PST 12-05 | `2296006f…` (`sfmrsp3s25-1205`) | W6 TIL03 `ba6327a9…` | 2689.219 | 1175.409 | `d9bd4dfd…` |
 
 Story: 160/160 tokens, `budget=ok`; all five printed texts match the host C-core prediction made
 before the run. The greedy story run's repetition loops are gone (grammar still imperfect). Last
@@ -247,3 +248,10 @@ run. The first attempt (`results/20261205T115556Z-sfmono-story2-sampled/`) crash
 with an FPU exception: `pb_silu` computed `expf(90.72)`, which overflows and traps on the VR4300
 while the host returns infinity. Fixed in `b625f1762`; this ROM was built from `fec10fb1d` plus that fix.
 No Ares boot for this ROM. Evidence: `results/20261205T122843Z-sfmono-story2b-sampled/`.
+
+RSP v3 path (`PEBBLE_RSP=1`, source `3b2cdfb9a`), same five openings and sampling: 160/160 tokens,
+`budget=ok`, RSP 71.854 ms/token, 3.18x faster than the CPU run above. Sampled token ids do NOT all
+match the CPU run: prompts 1, 3 and 4 diverge (first at steps 20, 0 and 14). The host RSP reference
+built with `-ffp-contract=off` matches the console on prompts 2-5 and diverges in prompt 1 at step 20;
+cause of both differences not yet established. Evidence:
+`results/20261205T191112Z-sfmono-story2-rsp-v3/`.

@@ -15,6 +15,7 @@ BIN := $(BUILD_DIR)/pebble_host_demo
 SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
           -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) \
+          -ffp-contract=off \
           -Ihost_libdragon -I.
 
 TILE_BIN := $(BUILD_DIR)/host_tilecheck
