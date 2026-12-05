@@ -168,3 +168,11 @@ Yes, it's realistic, as zero-init grafts onto the Pebble-25M trunk: each new mod
 **Gate for each graft:** it must beat Pebble-25M + Ultra SFT on held-out BPB and on the convention panel, at the same N64 cost.
 
 The owner chose Pebble-25M trunk + Ultra SFT (intake 20261201-213122-1b03); the from-scratch 2K-vocab run stays as the challenger.
+
+## 8. Read before resuming custom-model training: recurrent weights (owner, 2026-12-04)
+
+The owner asked that this be remembered:
+
+> "I heard that for recurrent models to train, they need to first be done as dense models and then fade in the recurrent weights' influence."
+
+Status: reported as something heard. Not checked against sources and not tested here. Check it, and consider a dense-first schedule that ramps the recurrent path in, before planning the retrofitted looped block (section 7, step 3) or any recurrent training run.
