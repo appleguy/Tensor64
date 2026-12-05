@@ -1,0 +1,145 @@
+{
+ "stub_bytes": 16,
+ "resident_bytes": 288,
+ "drivers": {
+  "tile_stream": 280
+ },
+ "blocks": {
+  "gemv_til03_drain": 32,
+  "gemv_til03_head": 104,
+  "gemv_til03_loop_i4": 868,
+  "gemv_til03_loop_i5": 1124,
+  "gemv_til03_loop_i6": 1124
+ },
+ "units": {
+  "gemv_til03_i4": {
+   "driver": "tile_stream",
+   "blocks": [
+    "gemv_til03_head",
+    "gemv_til03_drain",
+    "gemv_til03_loop_i4"
+   ],
+   "evidence": "SIM-PIPE-UNVALIDATED kernel"
+  },
+  "gemv_til03_i5": {
+   "driver": "tile_stream",
+   "blocks": [
+    "gemv_til03_head",
+    "gemv_til03_drain",
+    "gemv_til03_loop_i5"
+   ],
+   "evidence": "SIM-PIPE-UNVALIDATED kernel"
+  },
+  "gemv_til03_i6": {
+   "driver": "tile_stream",
+   "blocks": [
+    "gemv_til03_head",
+    "gemv_til03_drain",
+    "gemv_til03_loop_i6"
+   ],
+   "evidence": "SIM-PIPE-UNVALIDATED kernel"
+  }
+ },
+ "seq_plans": {
+  "mono": {
+   "window": 3776,
+   "pages": [
+    {
+     "units": [
+      "gemv_til03_i4",
+      "gemv_til03_i5",
+      "gemv_til03_i6"
+     ],
+     "bytes": 3584,
+     "sha256": "ec67974c38500a43"
+    }
+   ]
+  },
+  "i6_rest": {
+   "window": 3776,
+   "pages": [
+    {
+     "units": [
+      "gemv_til03_i6"
+     ],
+     "bytes": 1560,
+     "sha256": "88722c0c6bd74976"
+    },
+    {
+     "units": [
+      "gemv_til03_i4",
+      "gemv_til03_i5"
+     ],
+     "bytes": 2440,
+     "sha256": "4b7686d5475a5fe1"
+    }
+   ]
+  },
+  "i5_rest": {
+   "window": 3776,
+   "pages": [
+    {
+     "units": [
+      "gemv_til03_i5"
+     ],
+     "bytes": 1560,
+     "sha256": "0743564ff3d7a247"
+    },
+    {
+     "units": [
+      "gemv_til03_i4",
+      "gemv_til03_i6"
+     ],
+     "bytes": 2440,
+     "sha256": "5bd5bfdf98c19a55"
+    }
+   ]
+  },
+  "i4_rest": {
+   "window": 3776,
+   "pages": [
+    {
+     "units": [
+      "gemv_til03_i4"
+     ],
+     "bytes": 1304,
+     "sha256": "e850c78ad944ad82"
+    },
+    {
+     "units": [
+      "gemv_til03_i5",
+      "gemv_til03_i6"
+     ],
+     "bytes": 2696,
+     "sha256": "4f447a7207d9e31c"
+    }
+   ]
+  },
+  "split": {
+   "window": 3776,
+   "pages": [
+    {
+     "units": [
+      "gemv_til03_i4"
+     ],
+     "bytes": 1304,
+     "sha256": "e850c78ad944ad82"
+    },
+    {
+     "units": [
+      "gemv_til03_i5"
+     ],
+     "bytes": 1560,
+     "sha256": "0743564ff3d7a247"
+    },
+    {
+     "units": [
+      "gemv_til03_i6"
+     ],
+     "bytes": 1560,
+     "sha256": "88722c0c6bd74976"
+    }
+   ]
+  }
+ }
+}

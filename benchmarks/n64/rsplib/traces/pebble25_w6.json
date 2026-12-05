@@ -1,0 +1,113 @@
+{
+ "model": "pebble25_w6",
+ "widths_from": "PW6 story ROM pack w6g64: all 21 matrices 6-bit",
+ "order_from": "benchmarks/n64/pebble25_demo/pebble_ops.c pb_matvec call sites; layers 3 and 7 are attention",
+ "per_token": [
+  {
+   "tensor": "0.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "0.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "1.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "1.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "2.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "2.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "3.wqkv",
+   "unit": "gemv_til03_i6",
+   "calls": 33
+  },
+  {
+   "tensor": "3.wo",
+   "unit": "gemv_til03_i6",
+   "calls": 11
+  },
+  {
+   "tensor": "3.fc1",
+   "unit": "gemv_til03_i6",
+   "calls": 44
+  },
+  {
+   "tensor": "3.fc2",
+   "unit": "gemv_til03_i6",
+   "calls": 33
+  },
+  {
+   "tensor": "4.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "4.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "5.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "5.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "6.in_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 49
+  },
+  {
+   "tensor": "6.out_proj",
+   "unit": "gemv_til03_i6",
+   "calls": 22
+  },
+  {
+   "tensor": "7.wqkv",
+   "unit": "gemv_til03_i6",
+   "calls": 33
+  },
+  {
+   "tensor": "7.wo",
+   "unit": "gemv_til03_i6",
+   "calls": 11
+  },
+  {
+   "tensor": "7.fc1",
+   "unit": "gemv_til03_i6",
+   "calls": 44
+  },
+  {
+   "tensor": "7.fc2",
+   "unit": "gemv_til03_i6",
+   "calls": 33
+  },
+  {
+   "tensor": "wte",
+   "unit": "gemv_til03_i6",
+   "calls": 37
+  }
+ ],
+ "calls_from": "kernel calls per matvec at pebble_rsp.c granularity: 56 rows x up to 16 column groups"
+}

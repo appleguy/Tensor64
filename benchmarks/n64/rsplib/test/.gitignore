@@ -1,0 +1,5 @@
+obj/
+gen/
+pebble_v2_fixture.h
+*.z64
+*.log

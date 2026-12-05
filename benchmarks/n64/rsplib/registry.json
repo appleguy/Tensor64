@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "gemv_til03": {
+      "slicer": "split_entries",
+      "kernel": "../rsp/pebble_tile_gemv_v2.S",
+      "entries": {"i4": ".Lentry4v2", "i5": ".Lentry5v2", "i6": ".Lentry6v2"}
+    }
+  },
+  "drivers": {
+    "tile_stream": {"file": "drivers/tile_stream.inc", "label": "rsplib_drv_tile_stream"}
+  },
+  "units": {
+    "gemv_til03_i4": {"driver": "tile_stream", "blocks": ["gemv_til03_head", "gemv_til03_drain", "gemv_til03_loop_i4"],
+                      "stub": {"v0": 272, "a0": "gemv_til03_head", "v1": "gemv_til03_loop_i4"}, "evidence": "SIM-PIPE-UNVALIDATED kernel"},
+    "gemv_til03_i5": {"driver": "tile_stream", "blocks": ["gemv_til03_head", "gemv_til03_drain", "gemv_til03_loop_i5"],
+                      "stub": {"v0": 336, "a0": "gemv_til03_head", "v1": "gemv_til03_loop_i5"}, "evidence": "SIM-PIPE-UNVALIDATED kernel"},
+    "gemv_til03_i6": {"driver": "tile_stream", "blocks": ["gemv_til03_head", "gemv_til03_drain", "gemv_til03_loop_i6"],
+                      "stub": {"v0": 400, "a0": "gemv_til03_head", "v1": "gemv_til03_loop_i6"}, "evidence": "SIM-PIPE-UNVALIDATED kernel"}
+  }
+}
