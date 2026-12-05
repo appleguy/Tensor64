@@ -21,6 +21,8 @@
 #define PB_TIL03_CODE 384u  /* code bytes before the scale tail */
 
 void pb_rsp_init(void);
+bool pb_rsp_prealloc(pb_model *m);
+uint32_t pb_rsp_slots(void);
 bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y);
 uint32_t pb_rsp_commands(void);
 uint32_t pb_rsp_ticks(void);

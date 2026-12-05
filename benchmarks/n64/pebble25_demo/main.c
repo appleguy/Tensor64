@@ -201,10 +201,12 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
             g_pi_ticks += TICKS_READ() - start;
             return true;
         }
-    /* A read somewhere else means the next DMA no longer follows the queued
-     * destinations; drop them all so a later read cannot trust stale bytes. */
+    /* Reading into another buffer leaves queued transfers valid: their bytes
+     * are still what a later read of that (off, dst, bytes) expects.  Only a
+     * write into a queued destination makes its entry stale. */
     for (uint32_t i = 0; i < PB_AHEAD_MAX; i++)
-        g_ahead[i].valid = false;
+        if (g_ahead[i].valid && g_ahead[i].dst == dst)
+            g_ahead[i].valid = false;
     while (bytes) {
         uint32_t here = g_pack.addr + off;
         uint32_t chunk = 0x10000u - (here & 0xFFFFu); /* align to 64 KiB */
@@ -230,6 +232,10 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
         return false;
     if ((((uintptr_t)dst | bytes) & 15u) || ((g_pack.addr + off) & 1u))
         return false;
+    /* A new transfer into this buffer supersedes any queued entry for it. */
+    for (uint32_t i = 0; i < PB_AHEAD_MAX; i++)
+        if (g_ahead[i].valid && g_ahead[i].dst == dst)
+            g_ahead[i].valid = false;
     for (slot = 0; slot < PB_AHEAD_MAX; slot++)
         if (!g_ahead[slot].valid)
             break;
@@ -246,13 +252,11 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     return true;
 }
 
-/* Tensors kept whole in RDRAM for the run: the largest weights that fit the
- * free heap.  The RSP path reads each group in place instead of the cart. */
-static const char *const k_resident[] = {
-    "blocks.6.mixer.in_proj.weight",
-    "blocks.7.wo.weight",
-};
-#define PB_RESIDENT_MAX (sizeof k_resident / sizeof k_resident[0])
+/* Tensors kept whole in RDRAM for the run: the largest streamed tensors that
+ * fit what is left after the RSP staging slots.  The RSP path reads each group
+ * in place instead of the cart. */
+#define PB_RESIDENT_MAX 96u
+#define PB_RESIDENT_MARGIN 65536u  /* heap kept free for later allocations */
 static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
     g_resident[PB_RESIDENT_MAX];
 static uint32_t g_resident_n, g_resident_bytes;
@@ -271,22 +275,48 @@ static const uint8_t *cart_map(void *ctx, const pb_entry *e, uint32_t *bytes)
 /* One cart read per tensor at init.  Any failure leaves the rest streaming. */
 static void resident_init(pb_model *m)
 {
-    for (uint32_t i = 0; i < PB_RESIDENT_MAX; i++) {
-        const pb_entry *e = NULL;
-        for (uint32_t t = 0; t < m->h.tensor_count; t++)
-            if (strcmp(m->tensors[t].name, k_resident[i]) == 0) {
-                e = &m->tensors[t];
-                break;
-            }
-        if (!e)
+    int32_t order[PB_RESIDENT_MAX];
+    uint32_t n = 0, free_bytes;
+
+    if (pb_rsp_slots() == 0u)
+        return;                 /* CPU path: nothing streams through the map */
+#ifdef PB_HOST_PLATFORM
+    /* Mirror the guest budget (three slots already taken from ~1.9 MB). */
+    free_bytes = 1550000u;
+#else
+    free_bytes = (uint32_t)mallinfo().fordblks;
+#endif
+
+    /* Largest first, by payload bytes; only tensors the RSP stages. */
+    for (uint32_t t = 0; t < m->h.tensor_count && n < PB_RESIDENT_MAX; t++) {
+        const pb_entry *e = &m->tensors[t];
+        uint32_t bytes;
+        uint32_t k;
+        if (e->kind != 0u || e->bits != 6u)
             continue;
+        bytes = e->code_bytes + e->scale_bytes;
+        for (k = n; k > 0u; k--) {
+            const pb_entry *p = &m->tensors[(uint32_t)order[k - 1u]];
+            if (p->code_bytes + p->scale_bytes >= bytes)
+                break;
+            order[k] = order[k - 1u];
+        }
+        order[k] = (int32_t)t;
+        n++;
+    }
+
+    for (uint32_t i = 0; i < n; i++) {
+        const pb_entry *e = &m->tensors[(uint32_t)order[i]];
         uint32_t bytes = e->code_bytes + e->scale_bytes;
-        uint8_t *p = memalign(16, ((size_t)bytes + 15u) & ~(size_t)15u);
+        uint8_t *p;
+        if (bytes + PB_RESIDENT_MARGIN > free_bytes)
+            continue;           /* would eat the margin: keep it streaming */
+        p = memalign(16, ((size_t)bytes + 15u) & ~(size_t)15u);
         if (!p)
-            break;
+            continue;
         if (!cart_read(NULL, m->h.data_off + e->code_off, p, bytes)) {
             free(p);
-            break;
+            continue;
         }
         data_cache_hit_writeback(p, bytes);
         g_resident[g_resident_n].e = e;
@@ -294,16 +324,19 @@ static void resident_init(pb_model *m)
         g_resident[g_resident_n].bytes = bytes;
         g_resident_n++;
         g_resident_bytes += bytes;
+        free_bytes -= bytes + 64u;
     }
     m->map = g_resident_n ? cart_map : NULL;
 #ifdef PB_HOST_PLATFORM
     debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
-           ",free=0\n", g_resident_bytes, g_resident_n);
+           ",slots=%" PRIu32 ",free=0\n", g_resident_bytes, g_resident_n,
+           pb_rsp_slots());
 #else
     {
         struct mallinfo mi = mallinfo();
         debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
-               ",free=%d\n", g_resident_bytes, g_resident_n, mi.fordblks);
+               ",slots=%" PRIu32 ",free=%d\n", g_resident_bytes, g_resident_n,
+               pb_rsp_slots(), mi.fordblks);
     }
 #endif
 }
@@ -705,8 +738,9 @@ int main(void)
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
     model.prefetch = cart_prefetch;
-    resident_init(&model);
+    pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
     pb_rsp_init(); /* no-op unless built with PEBBLE_RSP=1 */
+    resident_init(&model);
     report_mem(&model, "init");
 
     pb_sampler_init(&g_sampler, PEBBLE_SEED, PEBBLE_TOP_K, PEBBLE_TEMP_Q8,

@@ -50,6 +50,9 @@
 #ifndef PEBBLE_RSP_OVERLAP
 #define PEBBLE_RSP_OVERLAP 1
 #endif
+#ifndef PEBBLE_RSP_AHEAD
+#define PEBBLE_RSP_AHEAD 1
+#endif
 
 #if PEBBLE_RSP
 #include <malloc.h>
@@ -323,6 +326,7 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
     return true;
 }
 
+#if PEBBLE_RSP_AHEAD
 /* Queue the successor's first groups into the slots that just went idle.  The
  * cart then streams through the CPU work before the next matvec (norm, conv,
  * scan, sampler) instead of idling until the next stage asks for group 0. */
@@ -358,6 +362,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
         s_pf_n = issued;
     }
 }
+#endif
 
 /* Recombine: each row carries its own FP32 scale (the CPU path's fp16
  * scale / 1024, written exactly as fp32 here). */
@@ -401,6 +406,30 @@ void pb_rsp_init(void)
 uint32_t pb_rsp_commands(void) { return s_commands; }
 uint32_t pb_rsp_ticks(void) { return s_ticks; }
 
+/* Called from main before the resident tensors, so the three staging slots
+ * are allocated first and residency is fitted into the space that is really
+ * left.  Without this the slots were allocated lazily at the first matvec,
+ * after residency had taken their room. */
+bool pb_rsp_prealloc(pb_model *m)
+{
+#if PEBBLE_RSP
+    pb_rsp_init();
+    return pb3_alloc(m);
+#else
+    (void)m;
+    return false;
+#endif
+}
+
+uint32_t pb_rsp_slots(void)
+{
+#if PEBBLE_RSP
+    return s_slots;
+#else
+    return 0u;
+#endif
+}
+
 bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 {
 #if PEBBLE_RSP
@@ -433,7 +462,9 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
             data_cache_hit_invalidate(s_out[0], out_bytes);
             pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
         }
+#if PEBBLE_RSP_AHEAD
         pb3_prefetch_next(m, e);
+#endif
         return true;
     }
 
@@ -468,7 +499,9 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     s_ticks += TICKS_READ() - t0;
     data_cache_hit_invalidate(s_out[last], out_bytes);
     pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
+#if PEBBLE_RSP_AHEAD
     pb3_prefetch_next(m, e);
+#endif
     return true;
 #else
     (void)m; (void)e; (void)x; (void)y;

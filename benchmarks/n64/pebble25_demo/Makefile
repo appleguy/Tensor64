@@ -16,6 +16,9 @@ PEBBLE_RSP ?= 1
 # previous one and read the one after from the cart (three group buffers);
 # 0 = strictly sequential pass (A/B timing).
 PEBBLE_RSP_OVERLAP ?= 1
+# 1 = at the end of a matvec, read the next tensor's first groups into the
+# idle slots (read ahead across matvec boundaries); 0 = start each tensor cold.
+PEBBLE_RSP_AHEAD ?= 1
 ifeq ($(PEBBLE_RSP),1)
 # The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
@@ -40,7 +43,7 @@ V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
-          -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) \
+          -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
