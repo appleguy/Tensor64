@@ -10,7 +10,7 @@ The current program is **not** primarily a Falcon-H1-90M optimization effort. Fa
 
 ## Mandatory N64 research skills for hardware and architecture audits
 
-For PI/RDRAM/RSP/SummerCart64 performance, co-design, memory or physical-measurement audits, load and follow `.agents/skills/{n64-reference-research,codesign-provenance,physical-evidence}/SKILL.md`, and use the corpus `~/NVM/workspaces/Tensor64/research/n64-research` (start at its `AGENTS.md` and `n64-reference/RESEARCH_MAP.md`). Record primary-source locators, keep physical, simulated, emulator and projected results distinct, and never copy private/restricted sources into this repo. Full skill list: `docs/AGENT_REFERENCE_DETAIL.md`.
+For PI/RDRAM/RSP/SummerCart64 performance, co-design, memory or physical-measurement audits, load and follow `.agents/skills/{n64-reference-research,codesign-provenance,physical-evidence}/SKILL.md`, and use the corpus `~/NVM/workspaces/Tensor64/research/n64-research` (start at its `AGENTS.md` and `n64-reference/RESEARCH_MAP.md`). For RSP kernels, microcode larger than IMEM, or overlay and code-swap planning, load `.agents/skills/n64-rsp-imem-paging/SKILL.md` first: paging code and a calibrated cost model already exist. Skill search: the `skillret` `search_skills` tool. Record primary-source locators, keep physical, simulated, emulator and projected results distinct, and never copy private/restricted sources into this repo. Full skill list: `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Pick a portfolio lane before starting
 
 Before taking an unassigned task, read [`docs/PORTFOLIO_LANES.md`](docs/PORTFOLIO_LANES.md) and choose one primary lane for the working session:
