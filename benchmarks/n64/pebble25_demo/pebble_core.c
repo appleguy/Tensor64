@@ -664,7 +664,10 @@ uint16_t pb_sample(pb_sampler *s, float *logits, uint32_t n)
             wq[j] = pb_exp_q16[q];
             total += wq[j];
         }
-        r = pb_xorshift32(&s->rng) % total;
+        /* Proportional draw (high word of rng * total): a tiny logit change
+         * moves r by a tiny amount. `rng % total` re-rolled the pick whenever
+         * total changed at all, so CPU and RSP text split on rounding. */
+        r = (uint32_t)(((uint64_t)pb_xorshift32(&s->rng) * total) >> 32);
         for (j = 0; j < have; j++) {
             if (r < wq[j])
                 return (uint16_t)idx[j];
