@@ -66,6 +66,9 @@
 
 static uint8_t *s_grp[PB3_SLOTS];  /* one group's records, largest tensor */
 static const uint8_t *s_src[PB3_SLOTS]; /* group bytes submitted: s_grp or a resident tensor */
+static const pb_entry *s_succ[96]; /* execution-order successor per tensor id */
+static const pb_entry *s_pf_e;     /* tensor whose group 0..n-1 are queued */
+static uint32_t s_pf_n;
 static uint8_t *s_out[PB3_SLOTS];  /* one group's dots: nblocks * 64 B */
 static uint8_t *s_x16[PB3_SLOTS];  /* 4 x 64 int16, big-endian */
 static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine */
@@ -98,6 +101,46 @@ static void wr_be16(uint8_t *p, int v)
 {
     p[0] = (uint8_t)((uint16_t)v >> 8);
     p[1] = (uint8_t)((uint16_t)v & 0xFFu);
+}
+
+/* The matvec order is fixed for a token, so every tensor has one successor:
+ * per layer, either wqkv -> wo -> fc1 -> fc2 (attention) or in -> out (mamba),
+ * then the next layer, after the last layer the lm head, and the lm head wraps
+ * to the first matrix of the next token.  Used to read the next tensor's first
+ * groups while the CPU does the work between two matvecs. */
+static void pb3_chain(pb_model *m)
+{
+    static const uint8_t attn[] = { PB_SLOT_WQKV, PB_SLOT_WO, PB_SLOT_FC1, PB_SLOT_FC2 };
+    static const uint8_t mamba[] = { PB_SLOT_IN, PB_SLOT_OUT };
+    const uint8_t *order;
+    uint32_t n;
+    int32_t prev = -1, first = -1;
+
+    memset(s_succ, 0, sizeof s_succ);
+    for (uint32_t l = 0; l < m->h.n_layers; l++) {
+        if (pb_layer_is_attn(&m->h, l)) {
+            order = attn;
+            n = sizeof attn / sizeof attn[0];
+        } else {
+            order = mamba;
+            n = sizeof mamba / sizeof mamba[0];
+        }
+        for (uint32_t k = 0; k < n; k++) {
+            int32_t id = m->idx[l][order[k]];
+            if (id < 0 || (uint32_t)id >= m->h.tensor_count)
+                continue;
+            if (first < 0)
+                first = id;
+            if (prev >= 0)
+                s_succ[prev] = &m->tensors[id];
+            prev = id;
+        }
+    }
+    if (prev >= 0 && m->idx_wte >= 0 && (uint32_t)m->idx_wte < m->h.tensor_count) {
+        s_succ[prev] = &m->tensors[m->idx_wte];
+        s_succ[m->idx_wte] = first >= 0 ? &m->tensors[first]
+                                        : &m->tensors[m->idx_wte];
+    }
 }
 
 /* One slot holds one group of the largest quantized tensor of this model:
@@ -142,6 +185,8 @@ static bool pb3_alloc(pb_model *m)
             s_slots = slot + 1u;
         else
             break;             /* keep the slots that fit, sequential if 1 */
+    if (s_slots != 0u)
+        pb3_chain(m);
     return s_slots != 0u;
 }
 
@@ -244,7 +289,8 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         m->bytes_read += grp_bytes;
         /* With three slots the next buffer holds a finished group, so the next
          * group can arrive in it while this one is quantized and recombined. */
-        if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP)
+        if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP &&
+            !(e == s_pf_e && g + 1u < s_pf_n))
             m->prefetch(m->io, off + grp_bytes, s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
     }
 
@@ -275,6 +321,42 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
     *inv_s = 1.0f / s;
     *src = stage;
     return true;
+}
+
+/* Queue the successor's first groups into the slots that just went idle.  The
+ * cart then streams through the CPU work before the next matvec (norm, conv,
+ * scan, sampler) instead of idling until the next stage asks for group 0. */
+static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
+{
+    const pb_entry *nx;
+    uint32_t id, nblocks, grp_bytes, groups, issued = 0;
+
+    s_pf_e = NULL;
+    s_pf_n = 0;
+    if (!m->prefetch || e < m->tensors || e >= m->tensors + m->h.tensor_count)
+        return;
+    id = (uint32_t)(e - m->tensors);
+    nx = s_succ[id];
+    if (!nx || nx->kind != 0u || nx->bits != 6u)
+        return;
+    if (m->map) {
+        uint32_t whole = 0;
+        if (m->map(m->io, nx, &whole))
+            return;                 /* resident: the bytes are already in RDRAM */
+    }
+    nblocks = (nx->rows + 7u) / 8u;
+    grp_bytes = nblocks * PB3_REC;
+    groups = nx->cols_padded / PB3_GROUP;
+    for (uint32_t g = 0; g < s_slots && g < groups; g++) {
+        if (!m->prefetch(m->io, m->h.data_off + nx->code_off + g * grp_bytes,
+                         s_grp[g], grp_bytes))
+            break;              /* queue full or unaligned: the rest waits */
+        issued++;
+    }
+    if (issued != 0u) {
+        s_pf_e = nx;
+        s_pf_n = issued;
+    }
 }
 
 /* Recombine: each row carries its own FP32 scale (the CPU path's fp16
@@ -351,6 +433,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
             data_cache_hit_invalidate(s_out[0], out_bytes);
             pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
         }
+        pb3_prefetch_next(m, e);
         return true;
     }
 
@@ -385,6 +468,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     s_ticks += TICKS_READ() - t0;
     data_cache_hit_invalidate(s_out[last], out_bytes);
     pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
+    pb3_prefetch_next(m, e);
     return true;
 #else
     (void)m; (void)e; (void)x; (void)y;

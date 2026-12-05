@@ -148,8 +148,12 @@ static uint8_t g_bounce[512] __attribute__((aligned(16)));
 /* Zero-copy read-ahead: the core names the buffer its next read will fill, the
  * PI DMAs straight into it while the CPU works, and that read only waits for the
  * remainder.  (An earlier staging ring copied every slab; on the VR4300 the
- * memcpy costs more than the transfer it hides.) */
-static struct { const void *dst; uint32_t off, bytes; } g_ahead;
+ * memcpy costs more than the transfer it hides.)
+ * Up to three transfers queue at a matvec boundary, so the cart keeps streaming
+ * through the CPU-only work between two matvecs. */
+#define PB_AHEAD_MAX 3
+static struct { const void *dst; uint32_t off, bytes; bool valid; }
+    g_ahead[PB_AHEAD_MAX];
 
 static void cart_dma(void *dst, uint32_t off, uint32_t n)
 {
@@ -189,13 +193,18 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
 
     if (off > g_pack.bytes || bytes > g_pack.bytes - off)
         return false;
-    if (g_ahead.dst == dst && g_ahead.off == off && g_ahead.bytes == bytes) {
-        dma_wait();
-        g_ahead.dst = NULL;
-        g_pi_ticks += TICKS_READ() - start;
-        return true;
-    }
-    g_ahead.dst = NULL;
+    for (uint32_t i = 0; i < PB_AHEAD_MAX; i++)
+        if (g_ahead[i].valid && g_ahead[i].dst == dst &&
+            g_ahead[i].off == off && g_ahead[i].bytes == bytes) {
+            dma_wait();
+            g_ahead[i].valid = false;
+            g_pi_ticks += TICKS_READ() - start;
+            return true;
+        }
+    /* A read somewhere else means the next DMA no longer follows the queued
+     * destinations; drop them all so a later read cannot trust stale bytes. */
+    for (uint32_t i = 0; i < PB_AHEAD_MAX; i++)
+        g_ahead[i].valid = false;
     while (bytes) {
         uint32_t here = g_pack.addr + off;
         uint32_t chunk = 0x10000u - (here & 0xFFFFu); /* align to 64 KiB */
@@ -210,24 +219,31 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     return true;
 }
 
-/* One DMA, returns at once.  Skipped (the read stays synchronous) unless dst
- * and bytes are whole cache lines and the PI address is even. */
-static void cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
+/* One queued DMA, returns at once.  Skipped (the read stays synchronous)
+ * unless dst and bytes are whole cache lines and the PI address is even. */
+static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
 {
-    uint32_t start = TICKS_READ();
+    uint32_t start = TICKS_READ(), slot;
     (void)ctx;
 
     if (off > g_pack.bytes || bytes == 0u || bytes > g_pack.bytes - off)
-        return;
+        return false;
     if ((((uintptr_t)dst | bytes) & 15u) || ((g_pack.addr + off) & 1u))
-        return;
+        return false;
+    for (slot = 0; slot < PB_AHEAD_MAX; slot++)
+        if (!g_ahead[slot].valid)
+            break;
+    if (slot == PB_AHEAD_MAX)
+        return false;           /* queue full: leave this group synchronous */
     data_cache_hit_writeback_invalidate(dst, bytes);
     dma_read_async(dst, g_pack.addr + off, bytes);
-    g_ahead.dst = dst;
-    g_ahead.off = off;
-    g_ahead.bytes = bytes;
+    g_ahead[slot].dst = dst;
+    g_ahead[slot].off = off;
+    g_ahead[slot].bytes = bytes;
+    g_ahead[slot].valid = true;
     g_dma_count++;
     g_pi_ticks += TICKS_READ() - start;
+    return true;
 }
 
 /* Tensors kept whole in RDRAM for the run: the largest weights that fit the

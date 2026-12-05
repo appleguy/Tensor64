@@ -36,8 +36,10 @@ typedef struct {
 /* Fill dst with `bytes` from pack offset `off`. Returns false on failure. */
 typedef bool (*pb_read_fn)(void *ctx, uint32_t off, void *dst, uint32_t bytes);
 /* Optional: start filling dst and return at once.  The next read with the same
- * (off, dst, bytes) only waits for it; dst must not be touched before then. */
-typedef void (*pb_prefetch_fn)(void *ctx, uint32_t off, void *dst, uint32_t bytes);
+ * (off, dst, bytes) only waits for it; dst must not be touched before then.
+ * Returns false when the transfer was not started (unmapped/aligned/queue full),
+ * so the caller knows the read will be synchronous. */
+typedef bool (*pb_prefetch_fn)(void *ctx, uint32_t off, void *dst, uint32_t bytes);
 /* Optional: the whole tensor, resident in RAM in pack order (code then scale
  * bytes).  Returns NULL to stream it.  `bytes` gets the resident length. */
 typedef const uint8_t *(*pb_map_fn)(void *ctx, const pb_entry *e, uint32_t *bytes);
