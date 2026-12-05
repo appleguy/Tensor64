@@ -135,6 +135,12 @@ void data_cache_hit_invalidate(void *p, unsigned len)
     (void)len;
 }
 
+void data_cache_hit_writeback(void *p, unsigned len)
+{
+    (void)p;
+    (void)len;
+}
+
 void data_cache_hit_writeback_invalidate(void *p, unsigned len)
 {
     (void)p;

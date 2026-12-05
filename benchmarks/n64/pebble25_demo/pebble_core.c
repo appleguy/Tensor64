@@ -381,6 +381,37 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
 
     if (e->kind != 0u || row >= e->rows || pad > PB_MAX_COLS)
         return false;
+    if ((m->h.flags & PB_FLAG_TIL03) != 0u && e->bits == 6u && group == 64u) {
+        /* T64TIL03 group-major record: this row lives in lane row & 7 of the
+         * record for its 8-row block, with its own FP32 scale in the tail. */
+        const uint32_t nblocks = (e->rows + 7u) / 8u;
+        const uint32_t lane = row & 7u;
+        for (g = 0; g < groups; g++) {
+            const uint8_t *rec = m->w.slab;
+            uint8_t u[64];
+            uint32_t base = g * group, i, take = cols - base;
+            memset(u, 0, sizeof u);
+            if (!m->read(m->io, m->h.data_off + e->code_off +
+                         (size_t)(g * nblocks + row / 8u) * PB_TIL03_REC,
+                         m->w.slab, PB_TIL03_REC))
+                return false;
+            m->bytes_read += PB_TIL03_REC;
+            if (take > group) take = group;
+            for (i = 0; i < 48u; i++) {
+                uint8_t v = rec[8u * i + lane];
+                u[i] = v & 0x3Fu;
+                u[48u + (i & 15u)] |=
+                    (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 4)));
+            }
+            {
+                const float scale = pb_f32_from_be(
+                    pb_be32(rec + PB_TIL03_CODE + 4u * lane)) * (1.0f / 1024.0f);
+                for (i = 0; i < take; i++)
+                    out[base + i] = (float)((int)u[i] - 32) * scale;
+            }
+        }
+        return true;
+    }
     if (!m->read(m->io, m->h.data_off + e->code_off + row * row_codes,
                  m->w.slab, row_codes))
         return false;
@@ -412,11 +443,11 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     if (e->kind != 0u || e->bits == 0u || pad > PB_MAX_COLS)
         return false;
 #if PEBBLE_RSP
-    /* RSP tile GEMV v2: 4/5/6-bit group-64 tensors run on the RSP (or the
-     * identical CPU reference on host builds). Any other shape falls through
-     * to the CPU decode below. */
-    if (m->h.group == 64u &&
-        (e->bits == 4u || e->bits == 5u || e->bits == 6u))
+    /* RSP tile GEMV v3: a T64TIL03 pack's 6-bit group-64 tensors run on the
+     * RSP (or the identical CPU reference on host builds). The CPU pack has
+     * no flag bit 3 and falls through to the CPU decode below. */
+    if (m->h.group == 64u && (m->h.flags & PB_FLAG_TIL03) != 0u &&
+        e->bits == 6u)
         return pb_rsp_matvec(m, e, x, y);
 #endif
     while (done < rows) {

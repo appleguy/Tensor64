@@ -168,7 +168,7 @@ static uint8_t g_bounce[512] __attribute__((aligned(16)));
 #endif
 #if PEBBLE_DBLBUF
 #define PEBBLE_STAGE_N  4
-#define PEBBLE_STAGE_SZ 0x20000u /* 128 KiB: >= any single slab read, multiple of 16 */
+#define PEBBLE_STAGE_SZ 0x24000u /* 144 KiB: >= the largest T64TIL03 group (339*416 = 141,024 B) */
 typedef struct {
     uint8_t *buf;   /* memalign(16) slab buffer, PEBBLE_STAGE_SZ bytes */
     uint32_t off;   /* pack offset currently staged / in flight */
@@ -291,9 +291,12 @@ static bool cart_read(void *ctx, uint32_t off, void *dst, uint32_t bytes)
         stage_slot *s = &g_stage[i];
         if (s->busy && s->off == off && s->sz == bytes) {
             dma_wait();
+            /* Queue the next slab while this slot is still pinned: with the
+             * copy first the next DMA would only start after it, and a
+             * 141 KB group copy would sit on the critical path every group. */
+            stage_prefetch(off + bytes, bytes);
             memcpy(d, s->buf, bytes);
             s->busy = 0;
-            stage_prefetch(off + bytes, bytes);
             g_pi_ticks += TICKS_READ() - start;
             return true;
         }

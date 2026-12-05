@@ -28,6 +28,7 @@ int dfs_rom_size(const char *path);
 void dma_read_async(void *ram, unsigned long pi, unsigned long len);
 void dma_wait(void);
 void data_cache_hit_invalidate(void *p, unsigned len);
+void data_cache_hit_writeback(void *p, unsigned len);
 void data_cache_hit_writeback_invalidate(void *p, unsigned len);
 
 unsigned get_memory_size(void);

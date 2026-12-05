@@ -9,7 +9,19 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/pebble25_demo
 
 # Cartridge pack and demo text, produced on the Mac by
 # scripts/build_pebble_pack.py and scripts/build_pebble_demo_assets.py.
+# 0 = CPU decode (original); 1 = route the 6-bit group-64 matvecs of a
+# T64TIL03 pack through the RSP tile GEMV v3 overlay
+# (benchmarks/n64/pebble25_rsp_v3).
+PEBBLE_RSP ?= 0
+# 1 = stage the next group and queue its command while the RSP runs the
+# previous one (two group buffers); 0 = strictly sequential pass (A/B timing).
+PEBBLE_RSP_OVERLAP ?= 1
+ifeq ($(PEBBLE_RSP),1)
+# The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
+PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
+else
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64.t64p
+endif
 PEBBLE_PROMPTS ?= $(BUILD_DIR)/assets/prompts.bin
 PEBBLE_VOCAB ?= $(BUILD_DIR)/assets/vocab.bin
 PEBBLE_GEN ?= 20
@@ -17,9 +29,6 @@ PEBBLE_GEN ?= 20
 PEBBLE_SAMPLING ?= 0
 # 1 = ban every vocab token whose text contains a backtick (code-fence tokens)
 PEBBLE_NO_FENCES ?= 0
-# 0 = CPU decode (original); 1 = route 4/5/6-bit group-64 matvecs through the
-# validated RSP tile GEMV v2 overlays (benchmarks/n64/pebble25_rsp_v2).
-PEBBLE_RSP ?= 0
 # 1 = also log to the emulator ISViewer channel (ares runs); default builds unchanged
 PEBBLE_EMU_LOG ?= 0
 ROM_BUILD_ID ?= missing
@@ -27,9 +36,11 @@ ROM_BUILD_ID ?= missing
 N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
+V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
+          -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
@@ -37,8 +48,8 @@ ifneq ($(PEBBLE_BUDGET_SECONDS),)
 CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
-CFLAGS += -I$(V2_DIR)
-RSPASFLAGS += -I$(BUILD_DIR)/v2
+CFLAGS += -I$(V3_DIR)
+RSPASFLAGS += -I$(V3_DIR) -I$(BUILD_DIR)/v3
 endif
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
@@ -51,9 +62,7 @@ OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/pebble_core.o $(BUILD_DIR)/pebble_ops.o 
        $(BUILD_DIR)/pebble_rsp.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o \
        $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
 ifeq ($(PEBBLE_RSP),1)
-OBJS += $(BUILD_DIR)/v2/pebble_v2_wrap.o $(BUILD_DIR)/v2/pebble_v2_coef.o \
-        $(BUILD_DIR)/v2/pebble_v2_tile.o $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b4.o \
-        $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b5.o $(BUILD_DIR)/v2/rsp_pebble_tile_v2_b6.o
+OBJS += $(BUILD_DIR)/v3/pebble_v3_wrap.o $(BUILD_DIR)/v3/rsp_pebble_tile_v3.o
 endif
 
 .PHONY: all assets
@@ -149,13 +158,11 @@ define rsp_obj_recipe
 	rm $$TEXTSECTION.bin $$DATASECTION.bin $$TEXTSECTION.o $$DATASECTION.o $$BINARY
 endef
 
-$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b4.o: $(V2_DIR)/rsp_pebble_tile_v2_b4.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b4_rspq.inc
-	$(rsp_obj_recipe)
+$(BUILD_DIR)/v3/pebble_v3_wrap.o: $(V3_DIR)/pebble_v3_wrap.c $(V3_DIR)/pebble_v3_wrap.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b5.o: $(V2_DIR)/rsp_pebble_tile_v2_b5.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b5_rspq.inc
-	$(rsp_obj_recipe)
-
-$(BUILD_DIR)/v2/rsp_pebble_tile_v2_b6.o: $(V2_DIR)/rsp_pebble_tile_v2_b6.S $(V2_DIR)/rsp_pebble_tile_v2_body.inc $(BUILD_DIR)/v2/pebble_tile_gemv_v2_b6_rspq.inc
+$(BUILD_DIR)/v3/rsp_pebble_tile_v3.o: $(V3_DIR)/rsp_pebble_tile_v3.S $(V3_DIR)/pb3_kernel.inc
 	$(rsp_obj_recipe)
 
 $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c

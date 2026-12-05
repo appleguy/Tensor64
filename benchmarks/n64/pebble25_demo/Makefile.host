@@ -9,10 +9,13 @@
 .DEFAULT_GOAL := all
 
 BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
+PEBBLE_GEN ?= 20
+PEBBLE_RSP_OVERLAP ?= 1
 BIN := $(BUILD_DIR)/pebble_host_demo
 SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
-          -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -Ihost_libdragon -I.
+          -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) \
+          -Ihost_libdragon -I.
 
 TILE_BIN := $(BUILD_DIR)/host_tilecheck
 TILE_SRC := host_tilecheck.c pebble_tile.c pebble_core.c pebble_ops.c
@@ -24,13 +27,12 @@ BENCH_SRC := host_decodebench.c pebble_tile.c pebble_core.c pebble_ops.c
 KV8_BIN := $(BUILD_DIR)/pebble_host_demo_kv8
 KV8_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 
-# RSP-sim host build: same dispatch with the CPU fixed-point reference
-# (pebble_v2_ref_block) as executor. Parity gate: token ids must equal the
-# CPU build's.
+# RSP-sim host build: same dispatch with the CPU reference of the v3 overlay's
+# dots (pb3_ref, inside pebble_rsp.c) as executor. Parity gate: token ids must
+# equal the CPU build's, with a T64TIL03 pack.
 RSP_BIN := $(BUILD_DIR)/pebble_host_demo_rsp
-RSP_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c \
-           ../pebble25_rsp_v2/pebble_v2_tile.c
-RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -I../pebble25_rsp_v2
+RSP_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
+RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -I../pebble25_rsp_v3
 
 all: $(BIN)
 
@@ -40,7 +42,7 @@ $(BIN): $(SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h
 
 rsp: $(RSP_BIN)
 
-$(RSP_BIN): $(RSP_SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h pebble_rsp.h ../pebble25_rsp_v2/pebble_v2_tile.c ../pebble25_rsp_v2/pebble_v2_tile.h
+$(RSP_BIN): $(RSP_SRC) host_libdragon/libdragon.h pebble_core.h pebble_internal.h pebble_rsp.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(RSP_CFLAGS) $(RSP_SRC) -lm -o $@
 
