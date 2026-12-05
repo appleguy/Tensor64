@@ -188,3 +188,11 @@ console verified responsive (`SCv2`); park ROM in cart verified by cart dump (`T
 fallback reboot booted the P3 teardown park `f4c28da4` already in the cart — parked state
 confirmed). Lease released: console free, no session held. Results in the private store
 (paths above); summaries and hashes in this sheet.
+
+## PW6 re-run (2026-12-04, 4:35-4:58 PM PST, tensor64-lead)
+PHYSICAL. Same ROM `468c55f3…`. 100/100 tokens, 5/5 prompts, budget=ok, session 1,342 s.
+`ms_per_token=8725.563` (12-03: 8725.549), `pi_ms_per_token=1150.878`, `pi_bytes=1978550000`.
+Final text matches 12-03. Framebuffer captures show anti-aliased SF Mono at BOOT, GEN and DONE.
+Parked `cf9851cd…` (upload+reboot reported OK, no readback); lease released.
+Runner session limit was patched to 3600 s in the mac.local copy only.
+Evidence: mac.local `/Volumes/NVM/Tensor64-Private/results/20261205T003556Z-pw6fix2-visible/`.
