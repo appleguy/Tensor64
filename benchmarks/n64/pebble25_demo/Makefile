@@ -9,12 +9,12 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/pebble25_demo
 
 # Cartridge pack and demo text, produced on the Mac by
 # scripts/build_pebble_pack.py and scripts/build_pebble_demo_assets.py.
-# 0 = CPU decode (original); 1 = route the 6-bit group-64 matvecs of a
-# T64TIL03 pack through the RSP tile GEMV v3 overlay
-# (benchmarks/n64/pebble25_rsp_v3).
-PEBBLE_RSP ?= 0
+# 1 (default) = route the 6-bit group-64 matvecs of a T64TIL03 pack through the
+# RSP tile GEMV v3 overlay (benchmarks/n64/pebble25_rsp_v3); 0 = CPU decode.
+PEBBLE_RSP ?= 1
 # 1 = stage the next group and queue its command while the RSP runs the
-# previous one (two group buffers); 0 = strictly sequential pass (A/B timing).
+# previous one and read the one after from the cart (three group buffers);
+# 0 = strictly sequential pass (A/B timing).
 PEBBLE_RSP_OVERLAP ?= 1
 ifeq ($(PEBBLE_RSP),1)
 # The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
