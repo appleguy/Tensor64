@@ -15,6 +15,8 @@ PEBBLE_VOCAB ?= $(BUILD_DIR)/assets/vocab.bin
 PEBBLE_GEN ?= 20
 # 0 = greedy argmax (original); 1 = pb_sample (rep penalty + top-k + temperature)
 PEBBLE_SAMPLING ?= 0
+# 1 = ban every vocab token whose text contains a backtick (code-fence tokens)
+PEBBLE_NO_FENCES ?= 0
 # 0 = CPU decode (original); 1 = route 4/5/6-bit group-64 matvecs through the
 # validated RSP tile GEMV v2 overlays (benchmarks/n64/pebble25_rsp_v2).
 PEBBLE_RSP ?= 0
@@ -27,9 +29,13 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
-          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) \
+          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
+# unset keeps main.c's 900 s demo budget
+ifneq ($(PEBBLE_BUDGET_SECONDS),)
+CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
+endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V2_DIR)
 RSPASFLAGS += -I$(BUILD_DIR)/v2

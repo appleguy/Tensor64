@@ -66,7 +66,20 @@
 #ifndef PEBBLE_SEED
 #define PEBBLE_SEED 0x54363434u
 #endif
+/* Opt-in decoder-side fence suppression (t64-lead 2026-12-04).
+ * PEBBLE_NO_FENCES=1 bans, before sampling or argmax, every vocab token whose
+ * text contains a backtick (0x60): the smol-smoltalk code-fence habit. Nothing
+ * is rewritten, no prompts are touched; the ban is in the logits, so a banned
+ * token can neither be sampled nor argmaxed. Default 0. */
+#ifndef PEBBLE_NO_FENCES
+#define PEBBLE_NO_FENCES 0
+#endif
 static pb_sampler g_sampler;
+#if PEBBLE_NO_FENCES
+static uint8_t *g_banned;
+static uint32_t g_banned_count;
+static uint32_t g_banned_n;
+#endif
 
 static bool feed(pb_model *m, uint16_t token)
 {
@@ -76,6 +89,14 @@ static bool feed(pb_model *m, uint16_t token)
 
 static uint16_t pick_next(pb_model *m)
 {
+#if PEBBLE_NO_FENCES
+    if (g_banned) {
+        uint32_t n = m->h.vocab < g_banned_n ? m->h.vocab : g_banned_n;
+        for (uint32_t i = 0; i < n; i++)
+            if (g_banned[i])
+                m->w.logits[i] = -1.0e30f;
+    }
+#endif
 #if PEBBLE_SAMPLING
     return pb_sample(&g_sampler, m->w.logits, m->h.vocab);
 #else
@@ -394,6 +415,33 @@ static const char *token_text(const uint8_t *vocab, uint32_t vocab_count,
     return scratch;
 }
 
+#if PEBBLE_NO_FENCES
+/* Build the ban mask over the vocab: a token whose text contains a backtick
+ * is marked. Cheap one-shot pass at model init, before any generation. Purely
+ * decoder-side suppression; the model, prompts and pack are untouched. */
+static void build_ban_mask(const uint8_t *vocab, uint32_t vocab_count)
+{
+    static char scratch[32];
+    uint32_t i, banned = 0;
+    g_banned_n = vocab_count;
+    g_banned = (uint8_t *)malloc(vocab_count ? vocab_count : 1u);
+    if (!g_banned) {
+        g_banned_count = 0;
+        return;
+    }
+    memset(g_banned, 0, vocab_count);
+    for (i = 0; i < vocab_count; i++) {
+        const char *text = token_text(vocab, vocab_count, i, scratch,
+                                      sizeof scratch);
+        if (strchr(text, (int)0x60) != NULL) {
+            g_banned[i] = 1;
+            banned++;
+        }
+    }
+    g_banned_count = banned;
+}
+#endif
+
 static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                     const uint8_t *vocab, uint32_t vocab_count, uint32_t gen_tokens,
                     t64_status_data *status)
@@ -662,6 +710,9 @@ int main(void)
     /* Fast cartridge timing used by every measured SC64 run in this repo. */
     PIR_LAT = 5u; PIR_PWD = 4u; PIR_PGS = 15u; PIR_RLS = 0u;
 
+#if PEBBLE_NO_FENCES
+    build_ban_mask(vocab_raw, vocab_count);
+#endif
     status.phase = "INIT";
     t64_status_update(&status);
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
@@ -672,9 +723,17 @@ int main(void)
     pb_sampler_init(&g_sampler, PEBBLE_SEED, PEBBLE_TOP_K, PEBBLE_TEMP_Q8,
                     PEBBLE_REP_Q8, PEBBLE_REP_WINDOW);
     debugf("T64BENCH,PEBBLE_DECODE,sampling=%d,top_k=%u,temp_q8=%u,rep_q8=%u,"
-           "rep_window=%u,seed=0x%08" PRIx32 "\n", (int)PEBBLE_SAMPLING,
+           "rep_window=%u,seed=0x%08" PRIx32
+#if PEBBLE_NO_FENCES
+           ",fences=1,banned=%u"
+#endif
+           "\n", (int)PEBBLE_SAMPLING,
            (unsigned)PEBBLE_TOP_K, (unsigned)PEBBLE_TEMP_Q8, (unsigned)PEBBLE_REP_Q8,
-           (unsigned)PEBBLE_REP_WINDOW, (uint32_t)PEBBLE_SEED);
+           (unsigned)PEBBLE_REP_WINDOW, (uint32_t)PEBBLE_SEED
+#if PEBBLE_NO_FENCES
+           , (unsigned)g_banned_count
+#endif
+    );
     debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
            "pack=%" PRIu32 ",payload=%" PRIu32
            ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,rsp=%d,"
