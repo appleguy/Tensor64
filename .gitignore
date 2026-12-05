@@ -45,6 +45,8 @@ experiments/t64_quality/go/decontam/decontam
 
 # T-62: installed agent bootstrap files and generated probe/claim state.
 /.claude/plugins/shared:openrig-core/
+/.beads/
+/.claude/
 /.openrig/
 /.mcp.json
 /CLAUDE.md
