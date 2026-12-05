@@ -196,3 +196,20 @@ Final text matches 12-03. Framebuffer captures show anti-aliased SF Mono at BOOT
 Parked `cf9851cd…` (upload+reboot reported OK, no readback); lease released.
 Runner session limit was patched to 3600 s in the mac.local copy only.
 Evidence: mac.local `/Volumes/NVM/Tensor64-Private/results/20261205T003556Z-pw6fix2-visible/`.
+
+## SF Mono story and chat runs (2026-12-04, tensor64-lead)
+PHYSICAL. Greedy, 5 prompts x 32 tokens, 160/160 tokens and `budget=ok` in both runs.
+Printed text matches the host C-core prediction made before the runs. SF Mono visible in
+framebuffer captures. The header's `00:00:00` is the unpatched deploy-stamp placeholder.
+
+| Run | ROM | Pack | ms/token | PI ms/token | Parked after |
+|---|---|---|---|---|---|
+| story, 6:23-7:01 PM PST | `b22fef9c…` (`sfmstory25-1204`) | W6 `65a59682…` | 8581.816 | 1145.263 | `2fd7c4d6…` |
+| chat, 7:02-7:39 PM PST | `4dd56a4b…` (`sfmchat25-1204`) | Pebble-25M-Chat `b78a4396…` | 8207.178 | 1064.169 | `35d10797…` |
+
+Chat text: prompts 2-4 read as chat replies (loosely); prompts 1 and 5 fall into the pack's
+known greedy code-block artifact. Story text repeats itself in places (greedy decode).
+The two runs and PW6 use different prompts (and the chat run another pack), so the ms/token
+differences are not a speed comparison. Runner session limit patched to 3600 s in the
+mac.local run copies only. Evidence, mac.local private store:
+`results/20261205T022354Z-sfmono-story/`, `results/20261205T030244Z-sfmono-chat/`.
