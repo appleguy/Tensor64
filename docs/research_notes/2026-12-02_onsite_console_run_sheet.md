@@ -221,8 +221,15 @@ PHYSICAL. Top-k 40, temperature 0.70, repetition penalty 1.30 (window 64), seed 
 | Run | ROM | Pack | ms/token | PI ms/token | Parked after |
 |---|---|---|---|---|---|
 | story sampled, 9:42-10:19 PM PST | `4a56d735…` (`sfmstorys25-1204`) | W6 `65a59682…` | 8568.729 | 1145.660 | `04912e71…` |
+| chat sampled, 10:37-11:13 PM PST | `4af4ab11…` (`sfmchats25-1204`) | Pebble-25M-Chat `b78a4396…` | 8193.980 | 1064.621 | `b612abd1…` |
 
 Story: 160/160 tokens, `budget=ok`; all five printed texts match the host C-core prediction made
 before the run. The greedy story run's repetition loops are gone (grammar still imperfect). Last
 prompt captured from the framebuffer in SF Mono. Evidence, mac.local private store:
 `results/20261205T054240Z-sfmono-story-sampled/`.
+
+Chat: 160/160 tokens, `budget=ok`; all five texts match the host prediction. Sampling did not
+improve it: prompts 1, 2 and 5 still drop into code fragments. Evidence:
+`results/20261205T063708Z-sfmono-chat-sampled/`. An earlier attempt
+(`results/20261205T062047Z-sfmono-chat-sampled/`, 61 tokens, prompt 1 complete) was cut off at
+10:34 PM PST by a mac.local reboot that stopped the host runner.
