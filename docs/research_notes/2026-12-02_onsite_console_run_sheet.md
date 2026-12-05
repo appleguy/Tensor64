@@ -213,3 +213,16 @@ The two runs and PW6 use different prompts (and the chat run another pack), so t
 differences are not a speed comparison. Runner session limit patched to 3600 s in the
 mac.local run copies only. Evidence, mac.local private store:
 `results/20261205T022354Z-sfmono-story/`, `results/20261205T030244Z-sfmono-chat/`.
+
+## SF Mono sampled runs (2026-12-04, tensor64-lead)
+PHYSICAL. Top-k 40, temperature 0.70, repetition penalty 1.30 (window 64), seed `0x54363434`;
+5 prompts x 32 tokens.
+
+| Run | ROM | Pack | ms/token | PI ms/token | Parked after |
+|---|---|---|---|---|---|
+| story sampled, 9:42-10:19 PM PST | `4a56d735…` (`sfmstorys25-1204`) | W6 `65a59682…` | 8568.729 | 1145.660 | `04912e71…` |
+
+Story: 160/160 tokens, `budget=ok`; all five printed texts match the host C-core prediction made
+before the run. The greedy story run's repetition loops are gone (grammar still imperfect). Last
+prompt captured from the framebuffer in SF Mono. Evidence, mac.local private store:
+`results/20261205T054240Z-sfmono-story-sampled/`.
