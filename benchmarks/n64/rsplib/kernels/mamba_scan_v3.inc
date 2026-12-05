@@ -8,8 +8,10 @@
  * the value stored is exactly sat16.  VMUDH/VMADH accumulate each 8-element
  * slice of the row as a 32-bit Q30 sum in ACC bits 16..47; VSAR MD/HI are that
  * sum's low and high halves, so sum(HI) + (sum(MD) >> 16) is floor(total>>16).
- * Bounds: one product <= 2^30, one 16-product lane sum must stay in signed
- * 32 bits (asserted by the fixture generator), one row's 8-lane sum <= 2^21.
+ * Bounds: one product <= 2^30.  Per lane, each 8-product half-row sum AND the
+ * 16-product total must stay in signed 32 bits (a half can wrap while the total
+ * fits); the fixture generator asserts both.  Sufficient for any state: the sum
+ * of |C[n]| over the 16 n with the same n mod 8 is <= 65535.
  *
  * Arguments (driver `scan_stream`):
  *   a0 state tile in DMEM (4 rows x 256 B, low 64 n then high 64 n)
@@ -105,7 +107,7 @@
  * separately and folding the MD carry once is exact:
  *   floor(sum_lanes lane / 2^16) = sum(HI) + (sum(MD) >> 16)
  * Bounds: 8 x 16-bit MD <= 2^19 and 8 x signed HI <= 2^18, so no GPR wrap.
- * Valid while every lane sum fits signed 32 bits (the generator asserts it). */
+ * Valid while every half-row and full lane sum fits signed 32 bits. */
 .macro SCAN_DOT out
     addu  t0, zero, zero
     mfc2  t1, $v24.e0

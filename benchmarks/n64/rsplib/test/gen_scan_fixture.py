@@ -61,10 +61,15 @@ def dot_of_lanes(lanes):
 def step_row(st, rc, B, C):
     r, c = rc
     out = [s16((st[n] * r + B[n] * c + 0x4000) >> 15) for n in range(D_STATE)]
-    for lane, acc in enumerate(_lane_q30(out, C)):
-        if not -0x80000000 <= acc < 0x80000000:
-            raise SystemExit(f"lane {lane} Q30 sum {acc} leaves signed 32 bits; "
-                             "VADD would saturate and the clean floor would not hold")
+    # Each 64-n half is read out of the ACC on its own before the two are
+    # combined, so a half can wrap even when the 16-product total fits.
+    half = D_STATE // 2
+    for name, lo, hi in (("half0", 0, half), ("half1", half, D_STATE), ("total", 0, D_STATE)):
+        for lane in range(8):
+            acc = sum(out[n] * C[n] for n in range(lo + lane, hi, 8))
+            if not -0x80000000 <= acc < 0x80000000:
+                raise SystemExit(f"lane {lane} {name} Q30 sum {acc} leaves signed 32 bits; "
+                                 "the kernel dot would differ from the reference")
     return out, dot_of_lanes(lane_sums(out, C))
 
 
@@ -168,9 +173,6 @@ def main() -> int:
         if rows % ROWS_PER_TILE:
             raise SystemExit(f"{name}: rows must be a multiple of {ROWS_PER_TILE}")
         body, dots = pack_fixture(state, rc, B, C)
-        lane_ok = all(
-            all(x < 0x80000000 for x in lane_sums(step_row(state[r], rc[r], B, C)[0], C))
-            for r in range(rows))
         # section offsets inside this fixture body
         n_state = rows * D_STATE * 2
         off_state = 0
@@ -183,7 +185,7 @@ def main() -> int:
             blob.append(0)
         base = len(blob)
         blob += body
-        entries.append({"name": name, "rows": rows, "lane_bound_ok": lane_ok, "base": base,
+        entries.append({"name": name, "rows": rows, "base": base,
                         "state": base + off_state, "rc": base + off_rc,
                         "b": base + off_b, "c": base + off_c,
                         "exp_state": base + off_exp_state, "exp_dots": base + off_exp_dots,
@@ -208,8 +210,7 @@ def main() -> int:
                "fixtures": [{"name": e["name"], "rows": e["rows"],
                              "dots_sha256": hashlib.sha256(
                                  b"".join(struct.pack(">i", d) for d in e["dots"])).hexdigest(),
-                             "dot_min": min(e["dots"]), "dot_max": max(e["dots"]),
-                             "lane_bound_ok": e["lane_bound_ok"]}
+                             "dot_min": min(e["dots"]), "dot_max": max(e["dots"])}
                             for e in entries]}
     (args.out / "scan_fixture.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps(summary, indent=1))
