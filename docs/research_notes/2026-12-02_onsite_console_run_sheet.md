@@ -222,6 +222,7 @@ PHYSICAL. Top-k 40, temperature 0.70, repetition penalty 1.30 (window 64), seed 
 |---|---|---|---|---|---|
 | story sampled, 9:42-10:19 PM PST | `4a56d735…` (`sfmstorys25-1204`) | W6 `65a59682…` | 8568.729 | 1145.660 | `04912e71…` |
 | chat sampled, 10:37-11:13 PM PST | `4af4ab11…` (`sfmchats25-1204`) | Pebble-25M-Chat `b78a4396…` | 8193.980 | 1064.621 | `b612abd1…` |
+| chat no-fence, 12:58-1:35 AM PST 12-05 | `5ef62434…` (`chatnofence25-1204`) | Pebble-25M-Chat `b78a4396…` | 8270.889 | 1065.268 | `12cf8e05…` |
 
 Story: 160/160 tokens, `budget=ok`; all five printed texts match the host C-core prediction made
 before the run. The greedy story run's repetition loops are gone (grammar still imperfect). Last
@@ -233,3 +234,10 @@ improve it: prompts 1, 2 and 5 still drop into code fragments. Evidence:
 `results/20261205T063708Z-sfmono-chat-sampled/`. An earlier attempt
 (`results/20261205T062047Z-sfmono-chat-sampled/`, 61 tokens, prompt 1 complete) was cut off at
 10:34 PM PST by a mac.local reboot that stopped the host runner.
+
+Chat no-fence: same pack and sampling, plus `PEBBLE_NO_FENCES=1`, which bans the 4 token ids whose
+text contains a backtick. 160/160 tokens, `budget=ok`; all 160 token ids match the host C-core run.
+No code fences appear. The replies read as prose but mostly do not answer the question, and prompts
+2 and 3 start with `#` / `**`. Source is `6d5a8088c` plus a patch not yet committed (the demo files
+have another lane's uncommitted RSP work). No Ares boot for this ROM. Evidence:
+`results/20261205T085842Z-sfmono-chat-nofence/`.
