@@ -49,6 +49,11 @@ const pb_entry *pb_rsp_first(const pb_model *m);
 /* Mamba2 scan ticks (state update + C dot), for the stages row. */
 uint64_t pb_scan_ticks(void);
 uint64_t pb_scan_prep_ticks(void);   /* scan CPU prep (quantize B/C, K) */
+uint64_t pb_scan_table_ticks(void);
+uint64_t pb_scan_k_ticks(void);
+uint64_t pb_scan_q_ticks(void);
+uint64_t pb_scan_wb_ticks(void);
+uint64_t pb_scan_inv_ticks(void);
 uint64_t pb_scan_kernel_ticks(void); /* scan state update + dot */
 float pb_scan_max_mb(void);          /* max |wx*max|B|| seen (K range) */
 uint32_t pb_scan_da_clamps(void);

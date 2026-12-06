@@ -50,6 +50,12 @@
 #define PB_SSM_KF  68719476736.0    /* 2^36 */
 
 static uint64_t s_scan_prep_ticks;  /* B/C quantize + K prep, CPU, per token */
+static uint64_t s_sp_table, s_sp_k, s_sp_q, s_sp_wb, s_sp_inv;
+uint64_t pb_scan_table_ticks(void) { return s_sp_table; }
+uint64_t pb_scan_k_ticks(void) { return s_sp_k; }
+uint64_t pb_scan_q_ticks(void) { return s_sp_q; }
+uint64_t pb_scan_wb_ticks(void) { return s_sp_wb; }
+uint64_t pb_scan_inv_ticks(void) { return s_sp_inv; }
 static uint64_t s_scan_kernel_ticks;/* state update + dot */
 uint64_t pb_scan_prep_ticks(void) { return s_scan_prep_ticks; }
 uint64_t pb_scan_kernel_ticks(void) { return s_scan_kernel_ticks; }
@@ -72,6 +78,22 @@ static int32_t pb_ssm_sat32(int64_t v)
     if (v < -2147483647LL - 1LL)
         return -2147483647LL - 1LL;
     return (int32_t)v;
+}
+
+/* Round to nearest (ties to even) in one FP convert: the guest's lrintf
+ * is an out-of-line call.  cvt.w.s uses the FPU's default rounding, the
+ * mode lrintf reads. */
+static inline int32_t scan_round(float v)
+{
+#if defined(T64_GUEST)
+    float t;
+    int32_t n;
+    __asm__("cvt.w.s %0,%1" : "=f"(t) : "f"(v));
+    __asm__("mfc1 %0,%1" : "=r"(n) : "f"(t));
+    return n;
+#else
+    return (int32_t)lrintf(v);
+#endif
 }
 
 static int16_t pb_ssm_i16(int32_t v)
@@ -99,6 +121,11 @@ uint64_t pb_scan_ticks(void) { return s_scan_ticks; }
 #if !PEBBLE_RSP_SCAN
 uint64_t pb_scan_prep_ticks(void) { return 0; }
 uint64_t pb_scan_kernel_ticks(void) { return s_scan_ticks; }
+uint64_t pb_scan_table_ticks(void) { return 0; }
+uint64_t pb_scan_k_ticks(void) { return 0; }
+uint64_t pb_scan_q_ticks(void) { return 0; }
+uint64_t pb_scan_wb_ticks(void) { return 0; }
+uint64_t pb_scan_inv_ticks(void) { return 0; }
 float pb_scan_max_mb(void) { return 0.0f; }
 uint32_t pb_scan_da_clamps(void) { return 0; }
 uint32_t pb_scan_state_sats(void) { return 0; }
@@ -201,6 +228,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
 #if PEBBLE_RSP_SCAN == 1 || PEBBLE_RSP_SCAN >= 3
     int32_t *st = (int32_t *)ssm;
     int16_t Bq[PB_SSM_MAX], Cq[PB_SSM_MAX];
+    float scan_base_f[128];
     int32_t Krow[PB_SSM_MAX];
     if (n > PB_SSM_MAX || hd > PB_SSM_MAX)
         return false;
@@ -336,6 +364,8 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         static int64_t verify_dot[PB_SCAN_ROWS];
         static uint32_t verify_heads, verify_state_bad, verify_dot_bad;
         static int32_t verify_max_state_diff;
+        static uint32_t verify_bq_bad, verify_bq_row, verify_bq_j;
+        static int32_t verify_bq_got, verify_bq_ref;
 #endif
         float mc = 0.0f, uc;
         int32_t dA15 = (int32_t)((double)dA * 32768.0 + 0.5);
@@ -373,54 +403,112 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                     cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / scan_uc));
             }
             uc = scan_uc;
-            for (p = 0; p < hd; p++) {
-                float xv = feat[hh * hd + p];
-                float wx = dt * xv;
-                float mb = 0.0f, ub;
-                float bval[128];
-                double ubq = 0.0;
-                int32_t K = 0;
-                int16_t *bqp = scan_bq + (size_t)p * n;
-                uint8_t *r = rc + (size_t)p * 8u;
-
-                {
-                    float *bv = bval;
-                    for (j = 0; j < n; j++) {
-                        float x = wx * B[j];
-                        float b = fabsf(x);
-                        bv[j] = x;
-                        if (b > mb) mb = b;
-                    }
+            {
+                static float scan_base_f[128];
+                uint32_t ts = TICKS_READ();
+                float maxB = 0.0f;
+                for (j = 0; j < n; j++) {
+                    float a = fabsf(B[j]);
+                    if (a > maxB) maxB = a;
                 }
-                if (mb > s_ssm_max_mb)
-                    s_ssm_max_mb = mb;
-                ub = mb > 0.0f ? mb / 32767.0f : 0.0f;
-                if (ub > 0.0f) {
-                    double kd = (double)ub * 34359738368.0;   /* 2^35 */
-                    if (kd > 1073741824.0) {
-                        kd = 1073741824.0;
-                        s_ssm_k_clamp++;
-                    }
-                    K = pb_ssm_k32(kd);
-                    ubq = (double)K / 34359738368.0;
-                }
-                if (ubq > 0.0) {
+                if (maxB > 0.0f) {
+                    const float imax = 1.0f / maxB;
                     for (j = 0; j < n; j++)
-                        bqp[j] = pb_ssm_i16((int32_t)lrintf(bval[j] / ubq));
+                        scan_base_f[j] = B[j] * imax * 32768.0f;
                 } else {
                     for (j = 0; j < n; j++)
-                        bqp[j] = 0;
+                        scan_base_f[j] = 0.0f;
                 }
-                r[0] = (uint8_t)(dA15 >> 8);
-                r[1] = (uint8_t)dA15;
-                r[2] = 0u;
-                r[3] = 0u;
-                r[4] = (uint8_t)((uint32_t)K >> 24);
-                r[5] = (uint8_t)((uint32_t)K >> 16);
-                r[6] = (uint8_t)((uint32_t)K >> 8);
-                r[7] = (uint8_t)(uint32_t)K;
+                s_sp_table += TICKS_READ() - ts;
+                for (p = 0; p < hd; p++) {
+                    float xv = feat[hh * hd + p];
+                    float wx = dt * xv;
+                    float mb, ub, lam = 0.0f;
+                    double ubq = 0.0;
+                    int32_t K = 0;
+                    int16_t *bqp = scan_bq + (size_t)p * n;
+                    uint8_t *r = rc + (size_t)p * 8u;
+                    uint32_t tk = TICKS_READ();
+
+                    mb = fabsf(wx) * maxB;
+                    if (mb > s_ssm_max_mb)
+                        s_ssm_max_mb = mb;
+                    ub = mb > 0.0f ? mb / 32767.0f : 0.0f;
+                    if (ub > 0.0f) {
+                        double kd = (double)ub * 34359738368.0;   /* 2^35 */
+                        if (kd > 1073741824.0) {
+                            kd = 1073741824.0;
+                            s_ssm_k_clamp++;
+                        }
+                        K = pb_ssm_k32(kd);
+                        ubq = (double)K / 34359738368.0;
+                        if (ubq > 0.0) {
+                            const double lm = (double)mb * 1048576.0 /
+                                              (double)K;
+                            lam = (float)(wx < 0.0f ? -lm : lm);
+                        }
+                    }
+                    s_sp_k += TICKS_READ() - tk;
+                    tk = TICKS_READ();
+                    if (ubq > 0.0) {
+                        for (j = 0; j < n; j += 4u) {
+                            float v0 = scan_base_f[j] * lam;
+                            float v1 = scan_base_f[j + 1u] * lam;
+                            float v2 = scan_base_f[j + 2u] * lam;
+                            float v3 = scan_base_f[j + 3u] * lam;
+                            bqp[j] = pb_ssm_i16(scan_round(v0));
+                            bqp[j + 1u] = pb_ssm_i16(scan_round(v1));
+                            bqp[j + 2u] = pb_ssm_i16(scan_round(v2));
+                            bqp[j + 3u] = pb_ssm_i16(scan_round(v3));
+                        }
+                    } else {
+                        for (j = 0; j < n; j++)
+                            bqp[j] = 0;
+                    }
+                    s_sp_q += TICKS_READ() - tk;
+                    r[0] = (uint8_t)(dA15 >> 8);
+                    r[1] = (uint8_t)dA15;
+                    r[2] = 0u;
+                    r[3] = 0u;
+                    r[4] = (uint8_t)(K >> 24);
+                    r[5] = (uint8_t)(K >> 16);
+                    r[6] = (uint8_t)(K >> 8);
+                    r[7] = (uint8_t)K;
+                }
             }
             s_scan_prep_ticks += TICKS_READ() - tp;
+#if PEBBLE_SCAN_VERIFY
+            if (verify_heads < PEBBLE_SCAN_VERIFY_HEADS) {
+                /* Every row's Bq against the reference expression, so a
+                 * shared-table slip shows up at its own (row, j). */
+                uint32_t vp, vj;
+                for (vp = 0; vp < PB_SCAN_ROWS; vp++) {
+                    const uint8_t *rr = rc + (size_t)vp * 8u;
+                    const int16_t *bc = scan_bq + (size_t)vp * n;
+                    int32_t kk = (int32_t)(((uint32_t)rr[4] << 24) |
+                                           ((uint32_t)rr[5] << 16) |
+                                           ((uint32_t)rr[6] << 8) |
+                                           (uint32_t)rr[7]);
+                    float wx = dt * feat[hh * hd + vp];
+                    double ubq = (double)kk / 34359738368.0;
+                    if (ubq <= 0.0)
+                        continue;
+                    for (vj = 0; vj < 128u; vj++) {
+                        int32_t ref = pb_ssm_i16((int32_t)lrintf(
+                            (wx * B[vj]) / ubq));
+                        if (ref != bc[vj]) {
+                            verify_bq_bad++;
+                            if (verify_bq_bad == 1u) {
+                                verify_bq_row = vp;
+                                verify_bq_j = vj;
+                                verify_bq_got = bc[vj];
+                                verify_bq_ref = ref;
+                            }
+                        }
+                    }
+                }
+            }
+#endif
 #if PEBBLE_SCAN_VERIFY
             if (verify_heads < PEBBLE_SCAN_VERIFY_HEADS) {
                 /* Ares A/B: the same rc/Bq/Cq/state through the host mode-3
@@ -462,9 +550,11 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                  * holds dirty lines for the state (pb_reset zeroed it) and for
                  * scan_aux (Cq/rc), and would read its own stale aux lines
                  * instead of the dots: flush before, invalidate after. */
+                uint32_t twb = TICKS_READ();
                 data_cache_hit_writeback(state_head, (size_t)hd * n * 4u);
                 data_cache_hit_writeback(scan_bq, sizeof scan_bq);
                 data_cache_hit_writeback(scan_aux, PB_SCAN_AUX_BYTES);
+                s_sp_wb += TICKS_READ() - twb;
                 fence = pebble_scan_submit_fenced(state_head, scan_bq,
                                                   scan_aux);
                 if (fence <= 0)
@@ -472,9 +562,11 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                 while (!pebble_scan_ready(fence))
                     pb_stream_pump();
                 pebble_scan_wait_fence(fence);
+                uint32_t tinv = TICKS_READ();
                 data_cache_hit_invalidate(state_head, (size_t)hd * n * 4u);
                 data_cache_hit_invalidate(scan_aux + PB_SCAN_DOT_OFF,
                                           PB_SCAN_ROWS * 8u);
+                s_sp_inv += TICKS_READ() - tinv;
                 s_scan_kernel_ticks += TICKS_READ() - tw;
             }
 #if PEBBLE_SCAN_VERIFY
@@ -505,12 +597,19 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                 verify_heads++;
                 if (verify_heads == PEBBLE_SCAN_VERIFY_HEADS) {
                     debugf("T64BENCH,SCAN_VERIFY,heads=%u,rows=%u,"
-                           "state_bad=%u,dot_bad=%u,max_state_diff=%d\n",
+                           "state_bad=%u,dot_bad=%u,max_state_diff=%d,"
+                           "bq_bad=%u,bq_row=%u,bq_j=%u,bq_got=%d,"
+                           "bq_ref=%d\n",
                            (unsigned)verify_heads,
                            (unsigned)(verify_heads * PB_SCAN_ROWS),
                            (unsigned)verify_state_bad,
                            (unsigned)verify_dot_bad,
-                           (int)verify_max_state_diff);
+                           (int)verify_max_state_diff,
+                           (unsigned)verify_bq_bad,
+                           (unsigned)verify_bq_row,
+                           (unsigned)verify_bq_j,
+                           (int)verify_bq_got,
+                           (int)verify_bq_ref);
                 }
             }
 #endif
@@ -547,21 +646,33 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         for (j = 0; j < n; j++)
             Cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / uc));
         s_scan_prep_ticks += TICKS_READ() - tp;
+        {
+            float maxB = 0.0f;
+            for (j = 0; j < n; j++) {
+                float a = fabsf(B[j]);
+                if (a > maxB) maxB = a;
+            }
+            if (maxB > 0.0f) {
+                const float imax = 1.0f / maxB;
+                for (j = 0; j < n; j++)
+                    scan_base_f[j] = B[j] * imax * 32768.0f;
+            } else {
+                for (j = 0; j < n; j++)
+                    scan_base_f[j] = 0.0f;
+            }
+        }
         for (p = 0; p < hd; p++) {
             float xv = feat[hh * hd + p];
             int32_t *sp = st + ((size_t)hh * hd + p) * n;
             float wx = dt * xv;
-            float mb = 0.0f, ub;
+            float mb, ub, lam = 0.0f;
             double ubq = 0.0;
             int32_t K = 0;
             int64_t dot = 0;
             int32_t dotq;
 
             tp = TICKS_READ();
-            for (j = 0; j < n; j++) {
-                float b = fabsf(wx * B[j]);
-                if (b > mb) mb = b;
-            }
+            mb = fabsf(wx) * maxB;
             if (mb > s_ssm_max_mb)
                 s_ssm_max_mb = mb;
             ub = mb > 0.0f ? mb / 32767.0f : 0.0f;
@@ -573,10 +684,22 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                 }
                 K = pb_ssm_k32(kd);
                 ubq = (double)K / 34359738368.0;
+                if (ubq > 0.0) {
+                    const double lm = (double)mb * 1048576.0 / (double)K;
+                    lam = (float)(wx < 0.0f ? -lm : lm);
+                }
             }
             if (ubq > 0.0) {
-                for (j = 0; j < n; j++)
-                    Bq[j] = pb_ssm_i16((int32_t)lrintf(wx * B[j] / ubq));
+                for (j = 0; j < n; j += 4u) {
+                    float v0 = scan_base_f[j] * lam;
+                    float v1 = scan_base_f[j + 1u] * lam;
+                    float v2 = scan_base_f[j + 2u] * lam;
+                    float v3 = scan_base_f[j + 3u] * lam;
+                    Bq[j] = pb_ssm_i16(scan_round(v0));
+                    Bq[j + 1u] = pb_ssm_i16(scan_round(v1));
+                    Bq[j + 2u] = pb_ssm_i16(scan_round(v2));
+                    Bq[j + 3u] = pb_ssm_i16(scan_round(v3));
+                }
             } else {
                 for (j = 0; j < n; j++)
                     Bq[j] = 0;

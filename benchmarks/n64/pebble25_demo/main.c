@@ -952,6 +952,9 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint64_t scan0 = pb_scan_ticks();
             uint64_t scanp0 = pb_scan_prep_ticks();
             uint64_t scank0 = pb_scan_kernel_ticks();
+            uint64_t spt0 = pb_scan_table_ticks(), spk0 = pb_scan_k_ticks();
+            uint64_t spq0 = pb_scan_q_ticks(), spw0 = pb_scan_wb_ticks();
+            uint64_t spi0 = pb_scan_inv_ticks();
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall0 = pb_stream_stall_ticks();
             uint64_t ringb0 = pb_stream_bytes_total();
@@ -968,6 +971,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint64_t scan_ticks = pb_scan_ticks() - scan0;
             uint64_t scan_prep = pb_scan_prep_ticks() - scanp0;
             uint64_t scan_kernel = pb_scan_kernel_ticks() - scank0;
+            uint64_t spt = pb_scan_table_ticks() - spt0;
+            uint64_t spk = pb_scan_k_ticks() - spk0;
+            uint64_t spq = pb_scan_q_ticks() - spq0;
+            uint64_t spw = pb_scan_wb_ticks() - spw0;
+            uint64_t spi = pb_scan_inv_ticks() - spi0;
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall_ticks = pb_stream_stall_ticks() - stall0;
             uint64_t ringb = pb_stream_bytes_total() - ringb0;
@@ -1024,6 +1032,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        (double)scan_kernel * 1000.0 / TPS,
                        (double)stall_ticks * 1000.0 / TPS, ringb,
                        (double)ringpi * 1000.0 / TPS);
+                debugf("T64BENCH,SCAN_SPLIT,table_ms=%.3f,k_ms=%.3f,q_ms=%.3f,"
+                       "wb_ms=%.3f,inv_ms=%.3f\n",
+                       (double)spt * 1000.0 / TPS, (double)spk * 1000.0 / TPS,
+                       (double)spq * 1000.0 / TPS, (double)spw * 1000.0 / TPS,
+                       (double)spi * 1000.0 / TPS);
             }
             if (next == 0) /* <|eos|> */
                 break;
