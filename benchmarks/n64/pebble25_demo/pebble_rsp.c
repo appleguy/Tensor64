@@ -374,65 +374,47 @@ static void pb3_wait(void)
 #endif
 }
 
+static const uint8_t *pb3_fallback(pb_model *m, const pb_entry *e,
+                                   uint32_t g, uint8_t *grp, uint32_t grp_bytes)
+{
+    const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
+    if (!m->read(m->io, off, grp, grp_bytes))
+        return NULL;
+    m->bytes_read += grp_bytes;
+    /* With three slots the next buffer holds a finished group. The
+     * read-ahead ring schedules this itself when configured. */
+    if (m->prefetch && s_slots == PB3_SLOTS &&
+        g + 1u < e->cols_padded / PB3_GROUP &&
+        !(e == s_pf_e && g + 1u < s_pf_n) &&
+        !(PEBBLE_RSP && PEBBLE_STREAM))
+        m->prefetch(m->io, off + grp_bytes,
+                    s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+    return grp;
+}
+
 static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
                                   uint8_t *grp, uint32_t grp_bytes, int *ring)
 {
-    const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
-    const uint8_t *stage = NULL;
-    bool resident = false;
-
     *ring = -1;
-    /* A resident tensor already holds every group in RDRAM: read it in place
-     * and skip both the DMA and the next-group prefetch. */
     if (m->map) {
         uint32_t whole = 0;
         const uint8_t *base = m->map(m->io, e, &whole);
-        if (base && (uint64_t)g * grp_bytes + grp_bytes <= whole) {
-            stage = base + (size_t)g * grp_bytes;
-            resident = true;
-        }
+        if (base && (uint64_t)g * grp_bytes + grp_bytes <= whole)
+            return base + (size_t)g * grp_bytes;
     }
-    if (!resident) {
-        stage = pb_stream_take(m, e, g, grp_bytes, ring);
-        if (!stage) {
-            stage = grp;
-            if (!m->read(m->io, off, grp, grp_bytes))
-                return NULL;
-            m->bytes_read += grp_bytes;
-            /* With three slots the next buffer holds a finished group, so the
-             * next group can arrive in it while this one is quantized and
-             * recombined.  The read-ahead ring does this itself. */
-            if (m->prefetch && s_slots == PB3_SLOTS &&
-                g + 1u < e->cols_padded / PB3_GROUP &&
-                !(e == s_pf_e && g + 1u < s_pf_n) &&
-                !(PEBBLE_RSP && PEBBLE_STREAM))
-                m->prefetch(m->io, off + grp_bytes,
-                            s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
-        }
-    }
-    return stage;
+    const uint8_t *stage = pb_stream_take(m, e, g, grp_bytes, ring);
+    return stage ? stage : pb3_fallback(m, e, g, grp, grp_bytes);
 }
 
-/* Read one group's records from the cart and build its activation packet. S is
- * the group's own scale, so one large element does not coarsen the rest;
+/* Build the selected activation packet. S is local to the 64 columns;
  * padding columns are exactly zero in every plane. */
-static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
-                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
-                      const uint8_t **src, int *ring)
+static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
+                        uint8_t *x16)
 {
     const uint32_t cols = e->cols;
-    const uint32_t nblocks = (e->rows + 7u) / 8u;
-    const uint32_t grp_bytes = nblocks * PB3_REC;
     const uint32_t base_col = g * PB3_GROUP;
-    const uint8_t *stage;
-
-    float max_abs = 0.0f, s;
-
-#if !PEBBLE_SCALE_DMA
-    stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
-    if (!stage)
-        return false;
-#endif
+    float max_abs = 0.0f;
+    float s;
 
     for (uint32_t c = 0; c < PB3_GROUP; c++) {
         const uint32_t col = base_col + c;
@@ -474,17 +456,29 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         }
     }
 
+    data_cache_hit_writeback(x16, PB3_X16);
+    return 1.0f / s;
+}
+
+static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
+                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
+                      const uint8_t **src, int *ring)
+{
+    const uint32_t grp_bytes = ((e->rows + 7u) / 8u) * PB3_REC;
 #if PEBBLE_SCALE_DMA
-    stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
+    *inv_s = pb3_pack_x(e, x, g, x16);
+#endif
+    const uint8_t *stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
     if (!stage)
         return false;
-    /* Ring buffers are PI-to-SP DMA only in this mode. Fallback and resident
-     * buffers may be backed by cached CPU writes from arbitrary callbacks. */
+#if PEBBLE_SCALE_DMA
+    /* Only DMA touches the ring, but fallback and resident buffers may be
+     * backed by cached CPU writes from arbitrary callbacks. */
     if (*ring < 0)
+#else
+    *inv_s = pb3_pack_x(e, x, g, x16);
 #endif
         data_cache_hit_writeback((void *)stage, grp_bytes);
-    data_cache_hit_writeback(x16, PB3_X16);
-    *inv_s = 1.0f / s;
     *src = stage;
     return true;
 }
@@ -586,6 +580,153 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
         }
     }
 }
+
+#if PEBBLE_STREAM && PEBBLE_PIPELINE
+#if !PEBBLE_SCALE_DMA
+#error The cooperative pipeline requires scale relay
+#endif
+static uint32_t s_early_jobs;
+static uint64_t s_early_ticks;
+
+uint32_t pb_rsp_early_jobs(void) { return s_early_jobs; }
+uint64_t pb_rsp_early_ticks(void) { return s_early_ticks; }
+
+static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks)
+{
+    uint32_t t0 = TICKS_READ();
+#ifdef T64_GUEST
+    int id = pebble_v3_submit_fenced(s_src[slot], nblocks, s_x16[slot], s_out[slot]);
+#else
+    int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) == 0 ? 1 : -1;
+#endif
+    s_submit_ticks += TICKS_READ() - t0;
+    if (id > 0)
+        s_commands++;
+    return id;
+}
+
+static bool pb3_pipe_ready(int fence)
+{
+#ifdef T64_GUEST
+    return pebble_v3_ready(fence);
+#else
+    (void)fence;
+    return true;
+#endif
+}
+
+static void pb3_pipe_wait(int fence)
+{
+#ifdef T64_GUEST
+    /* Same one syncpoint per group as rspq_wait(), but PI does not need to
+     * wait for the CPU to return. Retain libdragon's watchdog on a long wait. */
+    for (uint32_t polls = 0; !pb3_pipe_ready(fence); ++polls) {
+        pb_stream_pump();
+        if (polls == (1u << 17)) {
+            pebble_v3_wait_fence(fence);
+            break;
+        }
+    }
+#else
+    (void)fence;
+    pb3_wait();  /* materialize the synchronous CPU oracle's pending result */
+#endif
+}
+
+static void pb3_pipe_release(uint32_t slot)
+{
+    pb_stream_release(s_ring[slot]);
+    s_ring[slot] = -1;
+}
+
+static void pb3_pipe_recombine(const pb_entry *e, uint32_t slot,
+                                uint32_t out_bytes, float *y)
+{
+    data_cache_hit_invalidate(s_out[slot], out_bytes);
+    const uint32_t t0 = TICKS_READ();
+    pb3_recombine(e, NULL, s_out[slot], s_inv_s[slot], y);
+    s_recomb_ticks += TICKS_READ() - t0;
+}
+
+static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
+                          float *y, uint32_t groups, uint32_t nblocks)
+{
+    const uint32_t grp_bytes = nblocks * PB3_REC;
+    const uint32_t out_bytes = nblocks * PB3_OUT_REC;
+    uint32_t prev = 0u;
+    int fence = 0;
+    for (uint32_t g = 0; g < groups; g++) {
+        const uint32_t slot = g % s_slots;
+        uint32_t t0 = TICKS_READ();
+        s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot]);
+        bool waiting;
+        const uint8_t *src = pb_stream_try_take(e, g, grp_bytes,
+                                               &s_ring[slot], &waiting);
+        s_stage_ticks += TICKS_READ() - t0;
+        if (waiting) {
+            uint32_t stall = 0u;
+            t0 = TICKS_READ();
+            do {
+                if (fence > 0 && pb3_pipe_ready(fence)) {
+                    const uint32_t start = TICKS_READ();
+                    stall += start - t0;
+#ifndef T64_GUEST
+                    pb3_wait();
+#endif
+                    pb3_pipe_release(prev);
+                    pb3_pipe_recombine(e, prev, out_bytes, y);
+                    fence = 0;
+                    ++s_early_jobs;
+                    t0 = TICKS_READ();
+                    s_early_ticks += t0 - start;
+                }
+                src = pb_stream_try_take(e, g, grp_bytes, &s_ring[slot], &waiting);
+            } while (waiting);
+            stall += TICKS_READ() - t0;
+            pb_stream_note_stall(stall);
+            s_stage_ticks += stall;
+        }
+        if (!src) {
+            t0 = TICKS_READ();
+            src = pb3_fallback(m, e, g, s_grp[slot], grp_bytes);
+            if (!src) {
+                if (fence > 0) {
+                    pb3_pipe_wait(fence);
+                    pb3_pipe_release(prev);
+                }
+                return false;
+            }
+            data_cache_hit_writeback((void *)src, grp_bytes);
+            s_stage_ticks += TICKS_READ() - t0;
+        }
+        s_src[slot] = src;
+        const bool need_recombine = fence > 0;
+        if (need_recombine) {
+            t0 = TICKS_READ();
+            pb3_pipe_wait(fence);
+            s_ticks += TICKS_READ() - t0;
+            pb3_pipe_release(prev);
+        }
+        fence = pb3_pipe_submit(slot, nblocks);
+        if (fence < 0) {
+            pb3_pipe_release(slot);
+            return false;
+        }
+        if (need_recombine)
+            pb3_pipe_recombine(e, prev, out_bytes, y);
+        prev = slot;
+    }
+
+    const uint32_t t0 = TICKS_READ();
+    pb3_pipe_wait(fence);
+    s_ticks += TICKS_READ() - t0;
+    pb3_pipe_release(prev);
+    pb3_pipe_recombine(e, prev, out_bytes, y);
+    pb_stream_tensor_done(m, e);
+    return true;
+}
+#endif
+
 #endif
 
 void pb_rsp_init(void)
@@ -648,6 +789,11 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 
     for (uint32_t i = 0; i < rows; i++)
         y[i] = 0.0f;
+
+#if PEBBLE_STREAM && PEBBLE_PIPELINE
+    if (s_slots > 1u && groups != 0u && !m->map && pb_stream_enabled())
+        return pb3_pipelined(m, e, x, y, groups, nblocks);
+#endif
 
     if (s_slots == 1u) {
         for (uint32_t g = 0; g < groups; g++) {

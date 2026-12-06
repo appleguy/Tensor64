@@ -13,12 +13,18 @@
  *   big-endian FP32 scale tail, so output is 64 B/block.
  * Dots are unscaled and the CPU performs FP32 scaling and accumulation. */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void pebble_v3_init(void);
 int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
                      void *out);
 void pebble_v3_wait(void);
+/* Queue the completion fence before kicking the command. >0 ID or -1. */
+int pebble_v3_submit_fenced(const void *records, uint32_t nblocks,
+                            const void *x16, void *out);
+bool pebble_v3_ready(int fence);
+void pebble_v3_wait_fence(int fence);
 int pebble_v3_run(const void *records, uint32_t nblocks, const void *x16,
                   void *out);
 

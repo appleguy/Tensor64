@@ -33,6 +33,10 @@ uint32_t pb_rsp_ticks(void);
 uint64_t pb_rsp_stage_ticks(void);
 uint64_t pb_rsp_recomb_ticks(void);
 uint64_t pb_rsp_submit_ticks(void);
+#if PEBBLE_PIPELINE
+uint32_t pb_rsp_early_jobs(void);
+uint64_t pb_rsp_early_ticks(void);
+#endif
 
 /* Execution-order chain (same order the per-token matvecs run). */
 const pb_entry *pb_rsp_successor(const pb_entry *e);
@@ -53,12 +57,19 @@ int32_t pb_scan_max_dotq(void);      /* max |dot >> 20| */
 /* RDRAM read-ahead ring, implemented in main.c over the pack reader.  The
  * pump starts the next group's PI DMA only when the PI is idle, so it never
  * blocks; the matvec consumes groups in execution order and releases each
- * one after its recombine. */
+ * one after the last reader (RSP fence with scale relay, otherwise CPU). */
 void pb_stream_init(pb_model *m);
 void pb_stream_prime(pb_model *m);
 void pb_stream_pump(void);
 const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
                               uint32_t bytes, int *ring);
+#if PEBBLE_PIPELINE
+/* NULL with waiting=true means the group is queued but PI is not done yet.
+ * NULL with waiting=false means use the synchronous reader. */
+const uint8_t *pb_stream_try_take(const pb_entry *e, uint32_t g,
+                                  uint32_t bytes, int *ring, bool *waiting);
+void pb_stream_note_stall(uint32_t ticks);
+#endif
 void pb_stream_release(int ring);
 void pb_stream_tensor_done(pb_model *m, const pb_entry *e);
 bool pb_stream_enabled(void);

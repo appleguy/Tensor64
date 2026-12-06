@@ -18,16 +18,39 @@ void pebble_v3_init(void)
     overlay_id = rspq_overlay_register(&rsp_pebble_tile_v3);
 }
 
-int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
-                     void *out)
+static int submit(const void *records, uint32_t nblocks, const void *x16,
+                  void *out, bool fenced)
 {
     if (overlay_id == 0u || nblocks == 0u || nblocks > 0xFFFFu)
         return -1;
 
     rspq_write(overlay_id, CMD_TILE_GEMV_V3, PHYS24(records), nblocks,
                PHYS24(out), PHYS24(x16));
+    const int fence = fenced ? rspq_syncpoint_new() : 0;
     rspq_flush();
-    return 0;
+    return fence;
+}
+
+int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
+                     void *out)
+{
+    return submit(records, nblocks, x16, out, false);
+}
+
+int pebble_v3_submit_fenced(const void *records, uint32_t nblocks,
+                            const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, true);
+}
+
+bool pebble_v3_ready(int fence)
+{
+    return rspq_syncpoint_check(fence);
+}
+
+void pebble_v3_wait_fence(int fence)
+{
+    rspq_syncpoint_wait(fence);
 }
 
 void pebble_v3_wait(void)

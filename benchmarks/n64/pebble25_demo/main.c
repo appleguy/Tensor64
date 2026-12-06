@@ -455,6 +455,55 @@ void pb_stream_pump(void)
     g_str_g++;
 }
 
+#if PEBBLE_PIPELINE
+const uint8_t *pb_stream_try_take(const pb_entry *e, uint32_t g,
+                                  uint32_t bytes, int *ring, bool *waiting)
+{
+    *waiting = false;
+    *ring = -1;
+    if (!g_str_on)
+        return NULL;
+    pb_stream_pump();
+    if (g_str_qn != 0u) {
+        const uint32_t slot = g_str_q[g_str_qhead];
+        if (g_str_slot[slot].e == e && g_str_slot[slot].g == g &&
+            g_str_slot[slot].bytes == bytes) {
+            if (g_str_slot[slot].state != PB_CH_READY) {
+                *waiting = true;
+                return NULL;
+            }
+            g_str_qhead = (g_str_qhead + 1u) % PB_STREAM_MAX;
+            g_str_qn--;
+            g_str_slot[slot].state = PB_CH_USED;
+            *ring = (int)slot;
+            return g_str_slot[slot].buf;
+        }
+    }
+    g_str_misses++;
+    return NULL;
+}
+
+void pb_stream_note_stall(uint32_t ticks)
+{
+    g_str_stall += ticks;
+}
+
+const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
+                              uint32_t bytes, int *ring)
+{
+    bool waiting;
+    (void)m;
+    const uint8_t *src = pb_stream_try_take(e, g, bytes, ring, &waiting);
+    if (waiting) {
+        const uint32_t t0 = TICKS_READ();
+        do {
+            src = pb_stream_try_take(e, g, bytes, ring, &waiting);
+        } while (waiting);
+        pb_stream_note_stall(TICKS_READ() - t0);
+    }
+    return src;
+}
+#else
 const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
                               uint32_t bytes, int *ring)
 {
@@ -486,6 +535,7 @@ const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
     g_str_misses++;
     return NULL;
 }
+#endif
 
 void pb_stream_release(int ring)
 {
@@ -925,6 +975,12 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            pb_scan_max_state(), pb_scan_max_dotq()
 #endif
            );
+
+#if PEBBLE_RSP && PEBBLE_STREAM && PEBBLE_PIPELINE
+    debugf("T64BENCH,PEBBLE_PIPE,early_jobs=%" PRIu32 ",early_ms=%.3f\n",
+           pb_rsp_early_jobs(),
+           total_tokens ? (double)pb_rsp_early_ticks() * 1000.0 / (TPS * total_tokens) : 0.0);
+#endif
 
     debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"
            "d_model=%u,layers=%u,prompts=%u,tokens=%u,gen_target=%u,"
