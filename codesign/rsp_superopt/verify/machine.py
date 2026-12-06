@@ -26,6 +26,8 @@ def decode(w):
         if not w: return Decoded('nop')
         if rs: raise ValueError('reserved shift encoding')
         return Decoded({0:'sll', 2:'srl', 3:'sra'}[w & 63], rt=rt, rd=w >> 11 & 31, imm=w >> 6 & 31)
+    if code == 0 and w & 63 == 43 and (w >> 6 & 31) == 0:
+        return Decoded('sltu', rs, rt, rd=w >> 11 & 31)
     if code in (12, 37):
         return Decoded({12:'andi', 37:'lhu'}[code], rs, rt,
                        imm=(w & 65535) if code == 12 else sx(w, 16))
@@ -80,6 +82,7 @@ def execute(words, initial, max_steps=4096):
         elif op == 'ori': g[rt] = g[rs] | imm
         elif op == 'andi': g[rt] = g[rs] & imm
         elif op == 'addu': g[rd] = (g[rs]+g[rt]) & 0xffffffff
+        elif op == 'sltu': g[rd] = 1 if g[rs] < g[rt] else 0
         elif op == 'xor': g[rd] = g[rs] ^ g[rt]
         elif op in {'sll','srl','sra'}:
             g[rd] = ((g[rt] << imm) if op == 'sll' else
