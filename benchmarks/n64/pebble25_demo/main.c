@@ -790,6 +790,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t rsp0 = pb_rsp_ticks(), rspc0 = pb_rsp_commands();
             uint64_t bytes0 = m->bytes_read;
             uint64_t scan0 = pb_scan_ticks();
+            uint64_t scanp0 = pb_scan_prep_ticks();
+            uint64_t scank0 = pb_scan_kernel_ticks();
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall0 = pb_stream_stall_ticks();
             uint64_t ringb0 = pb_stream_bytes_total();
@@ -804,6 +806,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t dmas = g_dma_count - dma0;
             uint64_t bytes = m->bytes_read - bytes0;
             uint64_t scan_ticks = pb_scan_ticks() - scan0;
+            uint64_t scan_prep = pb_scan_prep_ticks() - scanp0;
+            uint64_t scan_kernel = pb_scan_kernel_ticks() - scank0;
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall_ticks = pb_stream_stall_ticks() - stall0;
             uint64_t ringb = pb_stream_bytes_total() - ringb0;
@@ -841,6 +845,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        ",pi_ms=%.3f,pi_bytes=%" PRIu64 ",pi_dma=%" PRIu32
                        ",rsp_ticks=%" PRIu32 ",rsp_ms=%.3f,rsp_cmds=%" PRIu32
                        ",cpu_ms=%.3f,stream_mb_s=%.4f,scan_ms=%.3f"
+                       ",scan_prep_ms=%.3f,scan_kernel_ms=%.3f"
                        ",stall_ms=%.3f,ring_bytes=%" PRIu64
                        ",ring_pi_ms=%.3f,ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
@@ -855,6 +860,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        pi_ticks ? (double)bytes * TPS / (1048576.0 * (double)pi_ticks)
                                 : 0.0,
                        (double)scan_ticks * 1000.0 / TPS,
+                       (double)scan_prep * 1000.0 / TPS,
+                       (double)scan_kernel * 1000.0 / TPS,
                        (double)stall_ticks * 1000.0 / TPS, ringb,
                        (double)ringpi * 1000.0 / TPS);
             }
@@ -883,6 +890,10 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            ",ring_slots=%" PRIu32 ",ring_bytes=%" PRIu64 ",ring_misses=%" PRIu32
            ",ring_pi_s=%.3f"
 #endif
+#if PEBBLE_RSP_SCAN
+           ",max_mb=%.5f,da_clamp=%" PRIu32 ",state_sat=%" PRIu32
+           ",k_clamp=%" PRIu32 ",max_state=%" PRId32 ",max_dotq=%" PRId32
+#endif
            "\n",
            total_tokens ? (double)pb_rsp_stage_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
            total_tokens ? (double)pb_rsp_recomb_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
@@ -900,6 +911,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 #if PEBBLE_RSP && PEBBLE_STREAM
            , pb_stream_slots(), pb_stream_bytes_total(), pb_stream_misses(),
            (double)pb_stream_pi_ticks() / TPS
+#endif
+#if PEBBLE_RSP_SCAN
+           , (double)pb_scan_max_mb(), pb_scan_da_clamps(),
+           pb_scan_state_sats(), pb_scan_k_clamps(),
+           pb_scan_max_state(), pb_scan_max_dotq()
 #endif
            );
 

@@ -40,6 +40,14 @@ const pb_entry *pb_rsp_first(const pb_model *m);
 
 /* Mamba2 scan ticks (state update + C dot), for the stages row. */
 uint64_t pb_scan_ticks(void);
+uint64_t pb_scan_prep_ticks(void);   /* scan CPU prep (quantize B/C, K) */
+uint64_t pb_scan_kernel_ticks(void); /* scan state update + dot */
+float pb_scan_max_mb(void);          /* max |wx*max|B|| seen (K range) */
+uint32_t pb_scan_da_clamps(void);
+uint32_t pb_scan_state_sats(void);
+uint32_t pb_scan_k_clamps(void);
+int32_t pb_scan_max_state(void);     /* max |state| before the +-2^23 clamp */
+int32_t pb_scan_max_dotq(void);      /* max |dot >> 20| */
 
 #if PEBBLE_RSP && PEBBLE_STREAM
 /* RDRAM read-ahead ring, implemented in main.c over the pack reader.  The

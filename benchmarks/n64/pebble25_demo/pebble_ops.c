@@ -18,9 +18,83 @@
 #define PB_EPS_NORM 1e-6f
 #define PB_EPS_GATE 1e-5f
 
+#ifndef PEBBLE_RSP_SCAN
+#define PEBBLE_RSP_SCAN 0
+#endif
+
+#if PEBBLE_RSP_SCAN
+/* Fixed-point Mamba2 scan, exact model of the RSP kernel.
+ *
+ * State is S11.20 int32 (2^-20 quantum) held in the ssm_state buffer.  Per
+ * head: dA is Q16 (u32, 65536 allowed for dA = 1); B and C are int16 block
+ * floats with one scale per row block:
+ *   Bq[j] = round(wx*B[j] / ub),  ub = max|wx*B[j]| / 32767
+ *   K     = round(ub * 2^36)                       (int32)
+ *   st'   = sat32((st*dA16 + Bq[j]*K + 2^15) >> 16)
+ *   dot   = sum st'*Cq[j]                          (int64, exact)
+ *   acc   = dot * 2^-20 * uc,  uc = max|C| / 32767
+ * One rounding per update, saturating never wrapping.  This is the guest
+ * kernel's arithmetic; the host runs it as C so token ids gate the kernel. */
+#define PB_SSM_MAX 256u
+#define PB_SSM_KF  68719476736.0    /* 2^36 */
+
+static uint64_t s_scan_prep_ticks;  /* B/C quantize + K prep, CPU, per token */
+static uint64_t s_scan_kernel_ticks;/* state update + dot */
+uint64_t pb_scan_prep_ticks(void) { return s_scan_prep_ticks; }
+uint64_t pb_scan_kernel_ticks(void) { return s_scan_kernel_ticks; }
+
+/* Range watch: the kernel's K saturates outside |wx*max|B|| <= 1024. */
+static float s_ssm_max_mb;
+static uint32_t s_ssm_da_clamp, s_ssm_state_sat, s_ssm_k_clamp;
+static int32_t s_ssm_max_state, s_ssm_max_dotq;
+float pb_scan_max_mb(void) { return s_ssm_max_mb; }
+uint32_t pb_scan_da_clamps(void) { return s_ssm_da_clamp; }
+uint32_t pb_scan_state_sats(void) { return s_ssm_state_sat; }
+uint32_t pb_scan_k_clamps(void) { return s_ssm_k_clamp; }
+int32_t pb_scan_max_state(void) { return s_ssm_max_state; }
+int32_t pb_scan_max_dotq(void) { return s_ssm_max_dotq; }
+
+static int32_t pb_ssm_sat32(int64_t v)
+{
+    if (v > 2147483647LL)
+        return 2147483647LL;
+    if (v < -2147483647LL - 1LL)
+        return -2147483647LL - 1LL;
+    return (int32_t)v;
+}
+
+static int16_t pb_ssm_i16(int32_t v)
+{
+    if (v > 32767)
+        return 32767;
+    if (v < -32768)
+        return -32768;
+    return (int16_t)v;
+}
+
+static int32_t pb_ssm_k32(double v)
+{
+    if (v > 2147483647.0)
+        return 2147483647;
+    if (v < -2147483648.0)
+        return -2147483648;
+    return (int32_t)lrint(v);
+}
+#endif
+
 /* Mamba2 scan time (state update + C dot), reported per token. */
 static uint64_t s_scan_ticks;
 uint64_t pb_scan_ticks(void) { return s_scan_ticks; }
+#if !PEBBLE_RSP_SCAN
+uint64_t pb_scan_prep_ticks(void) { return 0; }
+uint64_t pb_scan_kernel_ticks(void) { return s_scan_ticks; }
+float pb_scan_max_mb(void) { return 0.0f; }
+uint32_t pb_scan_da_clamps(void) { return 0; }
+uint32_t pb_scan_state_sats(void) { return 0; }
+uint32_t pb_scan_k_clamps(void) { return 0; }
+int32_t pb_scan_max_state(void) { return 0; }
+int32_t pb_scan_max_dotq(void) { return 0; }
+#endif
 
 static float pb_silu(float v)
 {
@@ -113,11 +187,220 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
 
     {
     const uint32_t scan_t0 = TICKS_READ();
+#if PEBBLE_RSP_SCAN == 1 || PEBBLE_RSP_SCAN >= 3
+    int32_t *st = (int32_t *)ssm;
+    int16_t Bq[PB_SSM_MAX], Cq[PB_SSM_MAX];
+    int32_t Krow[PB_SSM_MAX];
+    if (n > PB_SSM_MAX || hd > PB_SSM_MAX)
+        return false;
+#elif PEBBLE_RSP_SCAN == 2
+    if (n > PB_SSM_MAX)
+        return false;
+#endif
     for (hh = 0; hh < heads; hh++) {
         float dt = pb_softplus(dt0[hh] + dtb[hh]);
         float dA = expf(dt * -a_exp[hh]);
         const float *B = feat + inner;
         const float *C = feat + inner + n;
+#if PEBBLE_RSP_SCAN == 1
+        float mc = 0.0f, uc;
+        uint32_t dA16 = (uint32_t)((double)dA * 65536.0 + 0.5);
+        uint32_t tp;
+
+        if (dA16 > 65535u) {
+            dA16 = 65535u;      /* u16 decay; dA = 1 saturates */
+            s_ssm_da_clamp++;
+        }
+        tp = TICKS_READ();
+        for (j = 0; j < n; j++) {
+            float ac = fabsf(C[j]);
+            if (ac > mc) mc = ac;
+        }
+        uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
+        for (j = 0; j < n; j++)
+            Cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / uc));
+        s_scan_prep_ticks += TICKS_READ() - tp;
+        for (p = 0; p < hd; p++) {
+            float xv = feat[hh * hd + p];
+            int32_t *sp = st + ((size_t)hh * hd + p) * n;
+            float wx = dt * xv;
+            float mb = 0.0f, ub;
+            int64_t dot = 0;
+            int32_t K;
+
+            tp = TICKS_READ();
+            for (j = 0; j < n; j++) {
+                float b = fabsf(wx * B[j]);
+                if (b > mb) mb = b;
+            }
+            if (mb > s_ssm_max_mb)
+                s_ssm_max_mb = mb;
+            ub = mb > 0.0f ? mb / 32767.0f : 1.0f;
+            for (j = 0; j < n; j++)
+                Bq[j] = pb_ssm_i16((int32_t)lrintf(wx * B[j] / ub));
+            {
+                double kd = (double)ub * PB_SSM_KF;
+                if (kd > 2147483647.0 || kd < -2147483648.0)
+                    s_ssm_k_clamp++;
+                K = pb_ssm_k32(kd);
+            }
+            Krow[p] = K;
+            s_scan_prep_ticks += TICKS_READ() - tp;
+            {
+            const uint32_t tk = TICKS_READ();
+            for (j = 0; j < n; j++) {
+                int64_t s = (int64_t)sp[j] * (int64_t)dA16 +
+                            (int64_t)Bq[j] * (int64_t)K;
+                s = (s + 32768) >> 16;
+                if (s > 2147483647LL || s < -2147483648LL) {
+                    s_ssm_state_sat++;
+                    s = pb_ssm_sat32(s);
+                }
+                sp[j] = (int32_t)s;
+                dot += (int64_t)sp[j] * (int64_t)Cq[j];
+            }
+            {
+                float acc = (float)((double)dot / 1048576.0 * (double)uc);
+                y[hh * hd + p] = acc + dskip[hh] * xv;
+            }
+            s_scan_kernel_ticks += TICKS_READ() - tk;
+            }
+        }
+#elif PEBBLE_RSP_SCAN == 2
+        for (p = 0; p < hd; p++) {
+            float xv = feat[hh * hd + p];
+            float *sp = ssm + ((size_t)hh * hd + p) * n;
+            float wx = dt * xv;
+            float spold[PB_SSM_MAX];
+            float acc = 0.0f;
+            const uint32_t tk = TICKS_READ();
+
+            memcpy(spold, sp, n * sizeof(float));
+            for (j = 0; j < n; j++) {
+                sp[j] = sp[j] * dA + wx * B[j];
+                acc += sp[j] * C[j];
+            }
+            {
+                float mb = 0.0f, mc = 0.0f, ub, uc;
+                const double q = 1048576.0;
+                double a16 = floor((double)dA * 65536.0 + 0.5) / 65536.0;
+                long long dot = 0;
+                for (j = 0; j < n; j++) {
+                    float b = fabsf(wx * B[j]), c = fabsf(C[j]);
+                    if (b > mb) mb = b;
+                    if (c > mc) mc = c;
+                }
+                if (mb > s_ssm_max_mb)
+                    s_ssm_max_mb = mb;
+                ub = mb > 0.0f ? mb / 32767.0f : 1.0f;
+                uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
+                for (j = 0; j < n; j++) {
+                    double st = (double)spold[j] * a16
+                              + (double)lrintf(wx * B[j] / ub) * (double)ub;
+                    st = floor(st * q + 0.5);
+                    if (st > 2147483647.0) st = 2147483647.0;
+                    if (st < -2147483648.0) st = -2147483648.0;
+                    sp[j] = (float)(st / q);
+                    dot += (long long)st * (long long)lrintf(C[j] / uc);
+                }
+                acc = (float)((double)dot / q * (double)uc);
+            }
+            y[hh * hd + p] = acc + dskip[hh] * xv;
+            s_scan_kernel_ticks += TICKS_READ() - tk;
+        }
+#elif PEBBLE_RSP_SCAN == 3
+        /* Kernel model: dA Q15, K in 2^-35 units clamped to +-2^30, state
+         * clamped to +-2^23, dot emitted as floor(dot / 2^20).  This is
+         * exactly what the RSP block computes (see rsplib mamba_scan_v4). */
+        float mc = 0.0f, uc;
+        int32_t dA15 = (int32_t)((double)dA * 32768.0 + 0.5);
+        uint32_t tp;
+
+        if (dA15 > 32767) {
+            dA15 = 32767;
+            s_ssm_da_clamp++;
+        }
+        tp = TICKS_READ();
+        for (j = 0; j < n; j++) {
+            float ac = fabsf(C[j]);
+            if (ac > mc) mc = ac;
+        }
+        uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
+        for (j = 0; j < n; j++)
+            Cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / uc));
+        s_scan_prep_ticks += TICKS_READ() - tp;
+        for (p = 0; p < hd; p++) {
+            float xv = feat[hh * hd + p];
+            int32_t *sp = st + ((size_t)hh * hd + p) * n;
+            float wx = dt * xv;
+            float mb = 0.0f, ub;
+            double ubq = 0.0;
+            int32_t K = 0;
+            int64_t dot = 0;
+            int32_t dotq;
+
+            tp = TICKS_READ();
+            for (j = 0; j < n; j++) {
+                float b = fabsf(wx * B[j]);
+                if (b > mb) mb = b;
+            }
+            if (mb > s_ssm_max_mb)
+                s_ssm_max_mb = mb;
+            ub = mb > 0.0f ? mb / 32767.0f : 0.0f;
+            if (ub > 0.0f) {
+                double kd = (double)ub * 34359738368.0;   /* 2^35 */
+                if (kd > 1073741824.0) {
+                    kd = 1073741824.0;
+                    s_ssm_k_clamp++;
+                }
+                K = pb_ssm_k32(kd);
+                ubq = (double)K / 34359738368.0;
+            }
+            if (ubq > 0.0) {
+                for (j = 0; j < n; j++)
+                    Bq[j] = pb_ssm_i16((int32_t)lrintf(wx * B[j] / ubq));
+            } else {
+                for (j = 0; j < n; j++)
+                    Bq[j] = 0;
+            }
+            s_scan_prep_ticks += TICKS_READ() - tp;
+            {
+            const uint32_t tk = TICKS_READ();
+            for (j = 0; j < n; j++) {
+                int64_t s = (int64_t)sp[j] * (int64_t)dA15 +
+                            (int64_t)Bq[j] * (int64_t)K;
+                int32_t r;
+                s = (s + 16384) >> 15;
+                if (s > 1073741823LL) {
+                    s = 1073741823LL;
+                    s_ssm_state_sat++;
+                } else if (s < -1073741824LL) {
+                    s = -1073741824LL;
+                    s_ssm_state_sat++;
+                }
+                r = (int32_t)s;
+                {
+                    int32_t ar = r < 0 ? -r : r;
+                    if (ar > s_ssm_max_state)
+                        s_ssm_max_state = ar;
+                }
+                sp[j] = r;
+                dot += (int64_t)r * (int64_t)Cq[j];
+            }
+            dotq = (int32_t)(dot >> 20);
+            {
+                int32_t ad = dotq < 0 ? -dotq : dotq;
+                if (ad > s_ssm_max_dotq)
+                    s_ssm_max_dotq = ad;
+            }
+            {
+                float acc = (float)((double)dot / 1048576.0 * (double)uc);
+                y[hh * hd + p] = acc + dskip[hh] * xv;
+            }
+            s_scan_kernel_ticks += TICKS_READ() - tk;
+            }
+        }
+#else
         for (p = 0; p < hd; p++) {
             float xv = feat[hh * hd + p];
             float *sp = ssm + ((size_t)hh * hd + p) * n;
@@ -130,6 +413,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             }
             y[hh * hd + p] = acc + dskip[hh] * xv;
         }
+#endif
     }
     s_scan_ticks += TICKS_READ() - scan_t0;
     }

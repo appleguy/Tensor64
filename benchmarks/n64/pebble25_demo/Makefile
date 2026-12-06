@@ -23,6 +23,9 @@ PEBBLE_RSP_AHEAD ?= 1
 # order, pumped from the CPU-only stretches (conv, scan, norms, recombine);
 # static residency is skipped. 0 = the per-matvec cart path of step 0/1.
 PEBBLE_STREAM ?= 1
+# 1 = fixed-point Mamba2 scan model of the RSP kernel on the CPU (step C
+# host gate); 0 = the float scan.
+PEBBLE_RSP_SCAN ?= 0
 ifeq ($(PEBBLE_RSP),1)
 # The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
@@ -48,7 +51,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
-          -DPEBBLE_STREAM=$(PEBBLE_STREAM) \
+          -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
