@@ -21,6 +21,9 @@
 #ifndef PEBBLE_SCAN_VERIFY_HEADS
 #define PEBBLE_SCAN_VERIFY_HEADS 114
 #endif
+#ifndef PEBBLE_SCAN_RSP
+#define PEBBLE_SCAN_RSP 1   /* 0: same arithmetic on the CPU (A/B for DMA/RSP cost) */
+#endif
 
 #if defined(T64_GUEST) && PEBBLE_RSP && PEBBLE_RSP_SCAN == 3
 #include "pebble_scan_wrap.h"
@@ -642,6 +645,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
          * (Cq/rc), so flush before and invalidate after, or the dots read
          * back stale.  Head hh-1 is still in flight: drain it now, after
          * this head's prep, so the two overlap. */
+#if PEBBLE_SCAN_RSP
         pb_scan_drain(y, feat, dskip, uc, hd, n, ssm);
         {
             uint32_t twb = TICKS_READ();
@@ -659,6 +663,49 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         }
         if (hh + 1u == heads)
             pb_scan_drain(y, feat, dskip, uc, hd, n, ssm);
+#else
+        {
+            /* Same arithmetic as the RSP block, on the CPU, so the RSP keeps
+             * only the GEMV ring.  A/B for who owns the critical path. */
+            const uint32_t tk = TICKS_READ();
+            const int16_t *cq = (const int16_t *)(const void *)
+                (auxb + PB_SCAN_CQ_OFF);
+            int32_t *stb = (int32_t *)(void *)ssm;
+            for (p = 0; p < hd; p++) {
+                int32_t *sp = stb + ((size_t)hh * hd + p) * n;
+                const int16_t *bq = bqp + (size_t)p * n;
+                const uint8_t *r = rc + (size_t)p * 8u;
+                int32_t kk = (int32_t)(((uint32_t)r[4] << 24) |
+                                       ((uint32_t)r[5] << 16) |
+                                       ((uint32_t)r[6] << 8) |
+                                       (uint32_t)r[7]);
+                int64_t dot = 0;
+                if ((p & 7u) == 0u)
+                    pb_stream_pump();
+                for (j = 0; j < n; j++) {
+                    int64_t sv = (int64_t)sp[j] * (int64_t)dA15 +
+                                 (int64_t)bq[j] * (int64_t)kk;
+                    sv = (sv + 16384) >> 15;
+                    if (sv > 1073741824LL)
+                        sv = 1073741824LL;
+                    else if (sv < -1073741824LL)
+                        sv = -1073741824LL;
+                    sp[j] = (int32_t)sv;
+                    dot += sv * (int64_t)cq[j];
+                }
+                {
+                    int32_t dotq = (int32_t)(dot >> 20);
+                    int32_t ad = dotq < 0 ? -dotq : dotq;
+                    if (ad > s_ssm_max_dotq)
+                        s_ssm_max_dotq = ad;
+                }
+                y[hh * hd + p] = (float)((double)dot / 1048576.0 *
+                                         (double)uc) +
+                                 dskip[hh] * feat[hh * hd + p];
+            }
+            s_scan_kernel_ticks += TICKS_READ() - tk;
+        }
+#endif
 #else
         /* Kernel model: dA Q15, K in 2^-35 units clamped to +-2^30, state
          * clamped to +-2^23, dot emitted as floor(dot / 2^20).  This is
