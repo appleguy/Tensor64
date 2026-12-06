@@ -4,8 +4,8 @@
 /* Guest side of the Pebble-25M RSP tile GEMV v3 overlay
  * (benchmarks/n64/pebble25_rsp_v3/rsp_pebble_tile_v3.S).
  *
- * One call runs one 64-column group of 416-byte T64TIL03 records, six
- * records per DMEM batch. The x16/output ABI must match the overlay build:
+ * One call runs one 64-column group of 416-byte T64TIL03 (or, with
+ * PEBBLE_TIL04=1, 400-byte) records, six records per DMEM batch. The x16/output ABI must match the overlay build:
  * - Legacy: four 128-byte BE i16 activation planes, 64 B/block output.
  * - Wide: three 128-byte BE i16 planes, 32 B/block of eight signed high
  *   halfwords followed by eight unsigned low halfwords.

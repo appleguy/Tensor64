@@ -12,6 +12,10 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/pebble25_demo
 # 1 (default) = route the 6-bit group-64 matvecs of a T64TIL03 pack through the
 # RSP tile GEMV v3 overlay (benchmarks/n64/pebble25_rsp_v3); 0 = CPU decode.
 PEBBLE_RSP ?= 1
+# 1 = the pack uses T64TIL04 records (400 B: FP16 scale tail, header bit 4);
+# 0 = T64TIL03 (416 B: FP32 scale tail, header bit 3).  Compile-time because
+# the RSP overlay stages one fixed record width.
+PEBBLE_TIL04 ?= 0
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
@@ -41,8 +45,13 @@ PEBBLE_SCAN_VERIFY_HEADS ?= 114
 PEBBLE_SCAN_RSP ?= 1
 PEBBLE_RECOMB_SKIP ?= 0
 ifeq ($(PEBBLE_RSP),1)
-# The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
+ifeq ($(PEBBLE_TIL04),1)
+# T64TIL04 pack (header flag bit 4, 400-byte records with FP16 scales).
+PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til04.t64p
+else
+# T64TIL03 pack (header flag bit 3, 416-byte records with FP32 scales).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
+endif
 else
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64.t64p
 endif
@@ -69,6 +78,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
+          -DPEBBLE_TIL04=$(PEBBLE_TIL04) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
@@ -77,7 +87,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif

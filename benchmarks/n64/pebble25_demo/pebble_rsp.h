@@ -23,10 +23,35 @@
 #define PB_FLAG_TIL03 8u
 #define PB_TIL03_REC  416u  /* 384 B six-bit planes + 8 FP32 row scales */
 #define PB_TIL03_CODE 384u  /* code bytes before the scale tail */
+/* Flag bit 4: the same records with 8 big-endian FP16 row scales (400 B). */
+#define PB_FLAG_TIL04 16u
+#define PB_TIL04_REC  400u
+#define PB_TIL04_CODE 384u
+#define PB_TIL04_SCALE 16u
+
+/* Build switch: the pack's record layout is compile-time because the RSP
+ * overlay stages a fixed record width.  The pack header flag must match. */
+#ifndef PEBBLE_TIL04
+#define PEBBLE_TIL04 0
+#endif
+#if PEBBLE_TIL04
+#define PB_REC_STRIDE      PB_TIL04_REC
+#define PB_REC_FLAG        PB_FLAG_TIL04
+#define PB_REC_SCALE_BYTES PB_TIL04_SCALE
+#else
+#define PB_REC_STRIDE      PB_TIL03_REC
+#define PB_REC_FLAG        PB_FLAG_TIL03
+#define PB_REC_SCALE_BYTES 32u
+#endif
 
 #ifndef PEBBLE_STREAM
 #define PEBBLE_STREAM 0
 #endif
+
+/* PI idle attribution hook: 0 other, 1 recomb, 2 scan prep, 3 scan drain,
+ * 4 matvec wait, 5 token boundary. */
+void pb_pi_phase_set(int phase);
+int pb_pi_phase_get(void);
 
 void pb_rsp_init(void);
 bool pb_rsp_prealloc(pb_model *m);

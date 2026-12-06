@@ -381,9 +381,10 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
 
     if (e->kind != 0u || row >= e->rows || pad > PB_MAX_COLS)
         return false;
-    if ((m->h.flags & PB_FLAG_TIL03) != 0u && e->bits == 6u && group == 64u) {
-        /* T64TIL03 group-major record: this row lives in lane row & 7 of the
-         * record for its 8-row block, with its own FP32 scale in the tail. */
+    if ((m->h.flags & PB_REC_FLAG) != 0u && e->bits == 6u && group == 64u) {
+        /* Group-major record: this row lives in lane row & 7 of the record
+         * for its 8-row block, with its own scale in the tail (FP32 in
+         * TIL03, FP16 expanded exactly in TIL04). */
         const uint32_t nblocks = (e->rows + 7u) / 8u;
         const uint32_t lane = row & 7u;
         for (g = 0; g < groups; g++) {
@@ -392,10 +393,10 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
             uint32_t base = g * group, i, take = cols - base;
             memset(u, 0, sizeof u);
             if (!m->read(m->io, m->h.data_off + e->code_off +
-                         (size_t)(g * nblocks + row / 8u) * PB_TIL03_REC,
-                         m->w.slab, PB_TIL03_REC))
+                         (size_t)(g * nblocks + row / 8u) * PB_REC_STRIDE,
+                         m->w.slab, PB_REC_STRIDE))
                 return false;
-            m->bytes_read += PB_TIL03_REC;
+            m->bytes_read += PB_REC_STRIDE;
             if (take > group) take = group;
             for (i = 0; i < 48u; i++) {
                 uint8_t v = rec[8u * i + lane];
@@ -404,8 +405,13 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                     (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 4)));
             }
             {
+#if PEBBLE_TIL04
+                const float scale = pb_half_from_be(
+                    pb_be16(rec + PB_TIL04_CODE + 2u * lane)) * (1.0f / 1024.0f);
+#else
                 const float scale = pb_f32_from_be(
                     pb_be32(rec + PB_TIL03_CODE + 4u * lane)) * (1.0f / 1024.0f);
+#endif
                 for (i = 0; i < take; i++)
                     out[base + i] = (float)((int)u[i] - 32) * scale;
             }
@@ -443,10 +449,10 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     if (e->kind != 0u || e->bits == 0u || pad > PB_MAX_COLS)
         return false;
 #if PEBBLE_RSP
-    /* RSP tile GEMV v3: a T64TIL03 pack's 6-bit group-64 tensors run on the
-     * RSP (or the identical CPU reference on host builds). The CPU pack has
-     * no flag bit 3 and falls through to the CPU decode below. */
-    if (m->h.group == 64u && (m->h.flags & PB_FLAG_TIL03) != 0u &&
+    /* RSP tile GEMV v3: a TIL03/TIL04 pack's 6-bit group-64 tensors run on
+     * the RSP (or the identical CPU reference on host builds). The CPU pack
+     * has neither record flag and falls through to the CPU decode below. */
+    if (m->h.group == 64u && (m->h.flags & PB_REC_FLAG) != 0u &&
         e->bits == 6u)
         return pb_rsp_matvec(m, e, x, y);
 #endif

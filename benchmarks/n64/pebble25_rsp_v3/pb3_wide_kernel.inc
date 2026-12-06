@@ -141,9 +141,13 @@
     bnez  t0, .Lwide_done
     nop
     lqv   $v11, 0, 384, a0
+#if PEBBLE_TIL04
+    sqv   $v11, 0, 32, a3     /* 16 B of FP16 row scales */
+#else
     lqv   $v12, 0, 400, a0
     sqv   $v11, 0, 32, a3
     sqv   $v12, 0, 48, a3
+#endif
 .Lwide_done:
 #endif
     bne   a0, t9, .Lblk6wide

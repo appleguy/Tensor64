@@ -1,4 +1,5 @@
-# Pebble-25M RSP tile GEMV v3 overlay: T64TIL03 group-major records (6-bit).
+# Pebble-25M RSP tile GEMV v3 overlay: group-major six-bit records
+# (T64TIL03 416 B, or T64TIL04 400 B with PEBBLE_TIL04=1).
 #
 # One command runs one 64-column group, chunked at six records per DMEM batch.
 # Each plane is run on the current chunk. Wide builds use three wider planes
@@ -16,7 +17,7 @@
 # followed by eight unsigned low halfwords. See pb3_wide_kernel.inc.
 #
 # DMEM: x16 at 0x220, six records at 0x420. Staging width is 384
-# (dot only) or 416 (includes scale tails) with RDRAM pitch always 416.
+# (dot only) or the full record (scale tails) with the RDRAM pitch equal.
 # Maximum layout ends at 0xF60, after six 64-byte outputs at 0xDE0.
 #
 # Kernel contract: a0 first code block, t9 last code block, a1 x16 plane,
@@ -25,15 +26,22 @@
 
 #include <rsp_queue.inc>
 
+#ifndef PEBBLE_TIL04
+#define PEBBLE_TIL04 0
+#endif
 #define PB3_X16      0x220
 #define PB3_BLK      0x420
 #define PB3_MAXB     6
+#if PEBBLE_TIL04
+#define PB3_REC      400
+#else
 #define PB3_REC      416
+#endif
 #if PEBBLE_SCALE_DMA && !PEBBLE_WIDE
 #error Scale relay needs the wide output ABI
 #endif
 #if PEBBLE_SCALE_DMA
-#define PB3_STAGE_REC 416
+#define PB3_STAGE_REC PB3_REC
 #define PB3_OUT       0xDE0
 #else
 #define PB3_STAGE_REC 384
@@ -89,7 +97,7 @@ PB3_CMD:
     nop
     move k0, s3
 .Lpb3_have:
-    /* stage k0 records: width PB3_STAGE_REC, height k0, pitch 416 */
+    /* stage k0 records: width PB3_STAGE_REC, height k0, pitch PB3_REC */
     move s0, s1
     li   s4, PB3_BLK
     addiu t0, k0, -1
@@ -104,8 +112,12 @@ PB3_CMD:
     sll  t1, k0, 7
     addu t0, t0, t1           /* k0 * 384 */
 #if PEBBLE_SCALE_DMA
+#if PEBBLE_TIL04
+    sll  t1, k0, 4
+#else
     sll  t1, k0, 5
-    addu t0, t0, t1           /* k0 * 416 */
+#endif
+    addu t0, t0, t1           /* k0 * PB3_REC */
 #endif
     li   fp, PB3_BLK - PB3_STAGE_REC
     addu fp, fp, t0
@@ -173,8 +185,12 @@ PB3_CMD:
     sll  t0, k0, 8
     sll  t1, k0, 7
     addu t0, t0, t1
+#if PEBBLE_TIL04
+    sll  t1, k0, 4
+#else
     sll  t1, k0, 5
-    addu t0, t0, t1           /* k0 * 416 */
+#endif
+    addu t0, t0, t1           /* k0 * PB3_REC */
     addu s1, s1, t0
     sll  t0, k0, PB3_OUT_SH
     addu k1, k1, t0

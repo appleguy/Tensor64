@@ -252,10 +252,57 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     return true;
 }
 
+/* PI busy accounting.  Completion is only observable at a pump, so the true
+ * busy time of a DMA lies in [last pump seen busy, this pump]: report both. */
+static uint64_t g_pi_busy_hi, g_pi_busy_lo, g_pi_lag_max, g_pi_lag_sum, g_pi_obs;
+static uint32_t g_pi_seen_busy;
+/* PI idle attribution: a burst starts when a pump finds the engine clear and
+ * has nothing to issue, and ends at the next issue.  qfull = the producer is
+ * ahead (queue full), noent = nothing to produce, noslot = arena full. */
+#define PI_IDLE_NONE 0
+#define PI_IDLE_QFULL 1
+#define PI_IDLE_NOENT 2
+#define PI_IDLE_NOSLOT 3
+#define PI_IDLE_OTHER 4
+static uint32_t g_pi_idle_start, g_pi_idle_reason, g_pi_idle_phase;
+static uint64_t g_pi_idle_ticks[5], g_pi_idle_phase_ticks[8];
+static uint64_t g_pi_idle_max, g_pi_idle_n;
+static uint32_t g_pi_phase;
+int pb_pi_phase = 0;
+
+void pb_pi_phase_set(int phase) { pb_pi_phase = phase; }
+int pb_pi_phase_get(void) { return pb_pi_phase; }
+
+static void pi_idle_mark(int reason)
+{
+    if (g_pi_idle_start == 0u) {
+        g_pi_idle_start = TICKS_READ();
+        g_pi_idle_reason = (uint32_t)reason;
+        g_pi_idle_phase = (uint32_t)(pb_pi_phase & 7);
+    }
+}
+
+void pb_pi_idle_flush(void)
+{
+    if (g_pi_idle_start != 0u) {
+        uint32_t d = TICKS_READ() - g_pi_idle_start;
+        g_pi_idle_ticks[g_pi_idle_reason] += d;
+        g_pi_idle_phase_ticks[g_pi_idle_phase] += d;
+        if (d > g_pi_idle_max)
+            g_pi_idle_max = d;
+        g_pi_idle_n++;
+        g_pi_idle_start = 0u;
+    }
+}
+uint64_t pb_pi_idle_tick(int r) { return r >= 0 && r < 5 ? g_pi_idle_ticks[r] : 0; }
+uint64_t pb_pi_idle_phase_tick(int p) { return p >= 0 && p < 8 ? g_pi_idle_phase_ticks[p] : 0; }
+uint64_t pb_pi_idle_max_ticks(void) { return g_pi_idle_max; }
+uint64_t pb_pi_idle_count(void) { return g_pi_idle_n; }
+
 /* --------------------------------------------------------- read-ahead ring */
 #if PEBBLE_RSP && PEBBLE_STREAM
 #ifndef PB_RESIDENT_MARGIN
-#define PB_RESIDENT_MARGIN 65536u  /* heap kept free for later allocations */
+#define PB_RESIDENT_MARGIN 16384u  /* heap kept free for later allocations */
 #endif
 static uint32_t heap_avail(void);
 /* The token's matvec order is fixed, so the whole weight stream can be queued
@@ -294,6 +341,7 @@ static uint64_t g_str_stall, g_str_bytes;
 static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
 #endif
 static uint64_t g_str_pi_ticks;   /* issue-to-observed-completion, ring only */
+
 static uint32_t g_str_misses;
 
 #if PEBBLE_PACKED_RING
@@ -357,13 +405,13 @@ static void stream_pool_retire(void)
 
 static uint32_t stream_group_bytes(const pb_entry *e)
 {
-    return ((e->rows + 7u) / 8u) * PB_TIL03_REC;
+    return ((e->rows + 7u) / 8u) * PB_REC_STRIDE;
 }
 
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
     return e && e->kind == 0u && e->bits == 6u &&
-           (m->h.flags & PB_FLAG_TIL03) != 0u && m->h.group == 64u &&
+           (m->h.flags & PB_REC_FLAG) != 0u && m->h.group == 64u &&
            e->cols_padded % 64u == 0u && e->cols_padded != 0u;
 }
 
@@ -395,8 +443,13 @@ void pb_stream_init(pb_model *m)
      * path intact. */
     avail = heap_avail();
     n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
+#if PEBBLE_PACKED_RING
+    if (n > PB_STREAM_MAX)
+        n = PB_STREAM_MAX;
+#else
     if (n > PB_STREAM_LINEAR_MAX)
         n = PB_STREAM_LINEAR_MAX;
+#endif
 #if PEBBLE_PACKED_RING
     /* Same byte budget as the old fixed-slot ring. Four maximum-size
      * groups leave a contiguous allocation even across wrap when only one
@@ -494,31 +547,49 @@ void pb_stream_pump(void)
 #ifdef PB_HOST_PLATFORM
         /* Host dma_read_async copies synchronously. */
 #else
-        if (*(volatile uint32_t *)0xA4600010u & 3u)
+        if (*(volatile uint32_t *)0xA4600010u & 3u) {
+            g_pi_seen_busy = TICKS_READ();
             return;
-        g_str_pi_ticks += TICKS_READ() - g_str_pi_start;
+        }
+        {
+            uint32_t tnow = TICKS_READ();
+            uint32_t lag = tnow - g_pi_seen_busy;
+            g_str_pi_ticks += tnow - g_str_pi_start;
+            g_pi_busy_hi += tnow - g_str_pi_start;
+            g_pi_busy_lo += g_pi_seen_busy - g_str_pi_start;
+            g_pi_lag_sum += lag;
+            if (lag > g_pi_lag_max)
+                g_pi_lag_max = lag;
+            g_pi_obs++;
+        }
 #endif
         g_str_slot[g_str_busy].state = PB_CH_READY;
         g_str_busy = -1;
     }
 
     stream_advance();
-    if (!g_str_e || g_str_qn >= g_str_slots)
+    if (!g_str_e || g_str_qn >= g_str_slots) {
+        pi_idle_mark(g_str_e ? PI_IDLE_QFULL : PI_IDLE_NOENT);
         return;
+    }
     e = g_str_e;
     bytes = stream_group_bytes(e);
     off = g_str_m->h.data_off + e->code_off + g_str_g * bytes;
     if (bytes > g_str_group || off > g_pack.bytes ||
-        bytes > g_pack.bytes - off)
+        bytes > g_pack.bytes - off) {
+        pi_idle_mark(PI_IDLE_OTHER);
         return;
+    }
 
 #if PEBBLE_PACKED_RING
     slot = g_str_pool ? stream_pool_find(bytes, &pool_off) : stream_free_slot();
 #else
     slot = stream_free_slot();
 #endif
-    if (slot < 0)
+    if (slot < 0) {
+        pi_idle_mark(PI_IDLE_NOSLOT);
         return;
+    }
     {
 #ifndef PB_HOST_PLATFORM
         if (*(volatile uint32_t *)0xA4600010u & 3u)
@@ -533,8 +604,10 @@ void pb_stream_pump(void)
         data_cache_hit_writeback_invalidate(dst, bytes);
 #endif
 #ifndef PB_HOST_PLATFORM
+        pb_pi_idle_flush();
         dma_read_async(dst, g_pack.addr + off, bytes);
         g_str_pi_start = TICKS_READ();
+        g_pi_seen_busy = g_str_pi_start;
         g_str_slot[slot].state = PB_CH_DMA;
         g_str_busy = slot;
 #else
@@ -664,6 +737,11 @@ bool pb_stream_enabled(void) { return g_str_on; }
 uint64_t pb_stream_stall_ticks(void) { return g_str_stall; }
 uint64_t pb_stream_bytes_total(void) { return g_str_bytes; }
 uint64_t pb_stream_pi_ticks(void) { return g_str_pi_ticks; }
+uint64_t pb_pi_busy_hi(void) { return g_pi_busy_hi; }
+uint64_t pb_pi_busy_lo(void) { return g_pi_busy_lo; }
+uint64_t pb_pi_lag_max(void) { return g_pi_lag_max; }
+uint64_t pb_pi_lag_sum(void) { return g_pi_lag_sum; }
+uint64_t pb_pi_obs(void) { return g_pi_obs; }
 uint32_t pb_stream_slots(void) { return g_str_slots; }
 uint32_t pb_stream_misses(void) { return g_str_misses; }
 #endif /* PEBBLE_RSP && PEBBLE_STREAM */
@@ -904,6 +982,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                     t64_status_data *status)
 {
     uint64_t total_ticks = 0, total_pi = 0, total_bytes = 0;
+    uint64_t total_pi_bhi = 0, total_pi_blo = 0;
+    uint32_t total_pi_lag = 0;
     uint32_t total_tokens = 0, p, budget_hit = 0;
 
     status->prompts = n_prompts;
@@ -941,6 +1021,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 
         for (i = 0; i < gen_tokens; i++) {
             uint16_t in = next;
+            pb_pi_phase_set(0);
             if (total_ticks >= PEBBLE_BUDGET_TICKS) {
                 budget_hit = 1;
                 break;
@@ -959,9 +1040,26 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint64_t stall0 = pb_stream_stall_ticks();
             uint64_t ringb0 = pb_stream_bytes_total();
             uint64_t ringpi0 = pb_stream_pi_ticks();
+            uint64_t pibh0 = pb_pi_busy_hi(), pibl0 = pb_pi_busy_lo();
+            uint64_t pils0 = pb_pi_lag_sum(), pilm0 = pb_pi_lag_max(), pio0 = pb_pi_obs();
+            uint64_t pii0[5], piip0[6], pimax0, pin0;
+            uint32_t pir, piph;
+            for (pir = 0; pir < 5u; pir++)
+                pii0[pir] = pb_pi_idle_tick((int)pir);
+            for (piph = 0; piph < 6u; piph++)
+                piip0[piph] = pb_pi_idle_phase_tick((int)piph);
+            pimax0 = pb_pi_idle_max_ticks();
+            pin0 = pb_pi_idle_count();
+#else
+            uint64_t pibh0 = 0, pibl0 = 0, pils0 = 0, pilm0 = 0, pio0 = 0;
+            uint64_t pii0[5] = {0, 0, 0, 0, 0}, piip0[6] = {0, 0, 0, 0, 0, 0};
+            uint64_t pimax0 = 0, pin0 = 0;
+            uint64_t pii[5] = {0, 0, 0, 0, 0}, piip[6] = {0, 0, 0, 0, 0, 0};
+            uint64_t pimax = 0, pin = 0;
 #endif
             bool ok = feed(m, next);
             uint32_t t1 = TICKS_READ();
+            pb_pi_idle_flush();
             uint32_t ticks = t1 - t0;
             uint32_t pi_ticks = g_pi_ticks - pi0;
             uint32_t rsp_ticks = pb_rsp_ticks() - rsp0;
@@ -980,10 +1078,24 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint64_t stall_ticks = pb_stream_stall_ticks() - stall0;
             uint64_t ringb = pb_stream_bytes_total() - ringb0;
             uint64_t ringpi = pb_stream_pi_ticks() - ringpi0;
+            uint64_t pibh = pb_pi_busy_hi() - pibh0;
+            uint64_t pibl = pb_pi_busy_lo() - pibl0;
+            uint64_t pils = pb_pi_lag_sum() - pils0;
+            uint64_t pilm = pb_pi_lag_max() - pilm0;
+            uint64_t pio = pb_pi_obs() - pio0;
+            uint64_t pii[5], piip[6], pimax, pin;
+            for (pir = 0; pir < 5u; pir++)
+                pii[pir] = pb_pi_idle_tick((int)pir) - pii0[pir];
+            for (piph = 0; piph < 6u; piph++)
+                piip[piph] = pb_pi_idle_phase_tick((int)piph) - piip0[piph];
+            pimax = pb_pi_idle_max_ticks() - pimax0;
+            pin = pb_pi_idle_count() - pin0;
+            (void)pibh0; (void)pibl0; (void)pils0; (void)pilm0;
 #else
             uint64_t stall_ticks = 0;
             uint64_t ringb = 0;
             uint64_t ringpi = 0;
+            uint64_t pibh = 0, pibl = 0, pils = 0, pilm = 0, pio = 0;
 #endif
 
             if (!ok) {
@@ -993,6 +1105,10 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             }
             total_ticks += ticks;
             total_pi += pi_ticks;
+            total_pi_bhi += pibh;
+            total_pi_blo += pibl;
+            if (pilm > total_pi_lag)
+                total_pi_lag = (uint32_t)pilm;
             total_bytes += bytes;
             total_tokens++;
             made++;
@@ -1015,7 +1131,12 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        ",cpu_ms=%.3f,stream_mb_s=%.4f,scan_ms=%.3f"
                        ",scan_prep_ms=%.3f,scan_kernel_ms=%.3f"
                        ",stall_ms=%.3f,ring_bytes=%" PRIu64
-                       ",ring_pi_ms=%.3f,ok=1\n",
+                       ",ring_pi_ms=%.3f,pi_busy_hi_ms=%.3f"
+                       ",pi_busy_lo_ms=%.3f,pi_lag_max_ms=%.3f"
+                       ",pi_lag_avg_us=%.1f,pi_obs=%" PRIu64
+                       ",pi_idle_qfull_ms=%.3f,pi_idle_noent_ms=%.3f"
+                       ",pi_idle_noslot_ms=%.3f,pi_idle_other_ms=%.3f"
+                       ",pi_idle_max_ms=%.3f,pi_idle_n=%" PRIu64 ",ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
                        (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
                        pi_ticks, (double)pi_ticks * 1000.0 / TPS,
@@ -1031,7 +1152,27 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        (double)scan_prep * 1000.0 / TPS,
                        (double)scan_kernel * 1000.0 / TPS,
                        (double)stall_ticks * 1000.0 / TPS, ringb,
-                       (double)ringpi * 1000.0 / TPS);
+                       (double)ringpi * 1000.0 / TPS,
+                       (double)pibh * 1000.0 / TPS,
+                       (double)pibl * 1000.0 / TPS,
+                       (double)pilm * 1000.0 / TPS,
+                       pio ? (double)pils * 1000000.0 / (TPS * (double)pio) : 0.0,
+                       pio,
+                       (double)pii[PI_IDLE_QFULL] * 1000.0 / TPS,
+                       (double)pii[PI_IDLE_NOENT] * 1000.0 / TPS,
+                       (double)pii[PI_IDLE_NOSLOT] * 1000.0 / TPS,
+                       (double)pii[PI_IDLE_OTHER] * 1000.0 / TPS,
+                       (double)pimax * 1000.0 / TPS,
+                       pin);
+                debugf("T64BENCH,PI_PHASE,recomb_ms=%.3f,prep_ms=%.3f"
+                       ",drain_ms=%.3f,wait_ms=%.3f,boundary_ms=%.3f"
+                       ",other_ms=%.3f\n",
+                       (double)piip[1] * 1000.0 / TPS,
+                       (double)piip[2] * 1000.0 / TPS,
+                       (double)piip[3] * 1000.0 / TPS,
+                       (double)piip[4] * 1000.0 / TPS,
+                       (double)piip[5] * 1000.0 / TPS,
+                       (double)piip[0] * 1000.0 / TPS);
                 debugf("T64BENCH,SCAN_SPLIT,table_ms=%.3f,k_ms=%.3f,q_ms=%.3f,"
                        "wb_ms=%.3f,inv_ms=%.3f\n",
                        (double)spt * 1000.0 / TPS, (double)spk * 1000.0 / TPS,
@@ -1061,7 +1202,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            ",slots=%" PRIu32 ",resident=%" PRIu32
 #if PEBBLE_RSP && PEBBLE_STREAM
            ",ring_slots=%" PRIu32 ",ring_bytes=%" PRIu64 ",ring_misses=%" PRIu32
-           ",ring_pi_s=%.3f"
+           ",ring_pi_s=%.3f,pi_busy_hi_ms=%.3f,pi_busy_lo_ms=%.3f"
+           ",pi_lag_max_ms=%.3f"
 #endif
 #if PEBBLE_RSP_SCAN
            ",max_mb=%.5f,da_clamp=%" PRIu32 ",state_sat=%" PRIu32
@@ -1083,7 +1225,10 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            pb_rsp_slots(), g_resident_bytes
 #if PEBBLE_RSP && PEBBLE_STREAM
            , pb_stream_slots(), pb_stream_bytes_total(), pb_stream_misses(),
-           (double)pb_stream_pi_ticks() / TPS
+           (double)pb_stream_pi_ticks() / TPS,
+           total_tokens ? (double)total_pi_bhi * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)total_pi_blo * 1000.0 / (TPS * total_tokens) : 0.0,
+           (double)total_pi_lag * 1000.0 / TPS
 #endif
 #if PEBBLE_RSP_SCAN
            , (double)pb_scan_max_mb(), pb_scan_da_clamps(),
@@ -1261,10 +1406,13 @@ int main(void)
     if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
         return fail("model_init", &status);
     model.prefetch = cart_prefetch;
+    report_mem(&model, "model");
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
+    report_mem(&model, "slots");
 #if PEBBLE_RSP && PEBBLE_STREAM
     pb_stream_init(&model);    /* ring takes the room residency would have used */
     pb_stream_prime(&model);
+    report_mem(&model, "ring");
 #endif
     resident_init(&model);
     report_mem(&model, "init");

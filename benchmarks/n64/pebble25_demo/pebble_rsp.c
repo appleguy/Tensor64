@@ -6,6 +6,11 @@
  *
  *     record(g, b) at code_off + (g * nblocks + b) * 416, scales at +384
  *
+ * PEBBLE_TIL04=1 selects the T64TIL04 layout (header flag bit 4): the same
+ * 384 B of planes, but the tail is 16 B of big-endian FP16 scales and the
+ * record stride is 400.  The CPU expands each half to the exact FP32 the
+ * TIL03 pack held (the converter guarantees the round trip).
+ *
  * so the guest streams one monotonic address range per token: no per-slice
  * decode/re-encode (the old v2 path spent ~40 s/token doing exactly that).
  * One RSPQ command runs one group: the overlay stages six code blocks at a time
@@ -68,7 +73,11 @@
 #endif
 
 #define PB3_GROUP   64u    /* group columns (pack group) */
-#define PB3_REC     416u   /* T64TIL03 record: 384 B planes + 8 FP32 scales */
+#if PEBBLE_TIL04
+#define PB3_REC     PB_TIL04_REC  /* 384 B planes + 8 FP16 scales */
+#else
+#define PB3_REC     PB_TIL03_REC  /* 384 B planes + 8 FP32 scales */
+#endif
 #define PB3_CODE    384u   /* code bytes the RSP stages per record */
 #if PEBBLE_WIDE
 #define PB3_X16     384u   /* 3 x 64 BE i16 */
@@ -238,13 +247,26 @@ const pb_entry *pb_rsp_first(const pb_model *m)
 }
 
 /* One slot holds one group of the largest quantized tensor of this model:
- * in_proj is 2707 rows, so 339 records = 141,024 B and 21,696 B of dots. */
+ * in_proj is 2707 rows, so 339 records = 141,024 B and 21,696 B of dots.
+ * The stream ring reads groups in place, so only slot 0's staging copy is
+ * allocated up front; the fallback path allocates 1..2 on first use, which
+ * leaves their group bytes to the PI ring. */
+static uint32_t s_grp_rec;
+
+static uint8_t *pb3_grp(uint32_t slot)
+{
+    if (!s_grp[slot] && s_grp_rec != 0u)
+        s_grp[slot] = rsp_zalloc(s_grp_rec);
+    return s_grp[slot];
+}
+
 static bool pb3_alloc_slot(uint32_t slot, uint32_t rec, uint32_t out)
 {
-    s_grp[slot] = rsp_zalloc(rec);
+    s_grp_rec = rec;
+    s_grp[slot] = NULL;
     s_out[slot] = rsp_zalloc(out);
     s_x16[slot] = rsp_zalloc(PB3_X16);
-    if (s_grp[slot] && s_out[slot] && s_x16[slot]) {
+    if (s_out[slot] && s_x16[slot]) {
         /* RSP DMA owns these bytes until each fence. Discard the allocator's
          * initial zero-fill before it could be evicted over a DMA result. */
         data_cache_hit_writeback_invalidate(s_out[slot], out);
@@ -273,7 +295,7 @@ static bool pb3_alloc(pb_model *m)
     }
     if (max_rec == 0u)
         return false;
-    if (s_grp[0] != NULL)
+    if (s_slots != 0u)
         return true;
 
     want = PEBBLE_RSP_OVERLAP ? PB3_SLOTS : 1u;
@@ -325,7 +347,8 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
                     (int32_t)((uint32_t)acc & 0xFFFFu));
         }
 #if PEBBLE_SCALE_DMA
-        memcpy(out + PB3_OUT_REC * b + 32u, blk + PB3_CODE, 32u);
+        memcpy(out + PB3_OUT_REC * b + 32u, blk + PB3_CODE,
+               PB_REC_SCALE_BYTES);
 #endif
 #else
         for (uint32_t p = 0; p < 4u; p++) {
@@ -382,7 +405,7 @@ static const uint8_t *pb3_fallback(pb_model *m, const pb_entry *e,
                                    uint32_t g, uint8_t *grp, uint32_t grp_bytes)
 {
     const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
-    if (!m->read(m->io, off, grp, grp_bytes))
+    if (!grp || !m->read(m->io, off, grp, grp_bytes))
         return NULL;
     m->bytes_read += grp_bytes;
     /* With three slots the next buffer holds a finished group. The
@@ -390,9 +413,11 @@ static const uint8_t *pb3_fallback(pb_model *m, const pb_entry *e,
     if (m->prefetch && s_slots == PB3_SLOTS &&
         g + 1u < e->cols_padded / PB3_GROUP &&
         !(e == s_pf_e && g + 1u < s_pf_n) &&
-        !(PEBBLE_RSP && PEBBLE_STREAM))
-        m->prefetch(m->io, off + grp_bytes,
-                    s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+        !(PEBBLE_RSP && PEBBLE_STREAM)) {
+        uint8_t *nx_grp = pb3_grp((g + 1u) % PB3_SLOTS);
+        if (nx_grp)
+            m->prefetch(m->io, off + grp_bytes, nx_grp, grp_bytes);
+    }
     return grp;
 }
 
@@ -519,7 +544,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
     const uint32_t want = s_slots < PB3_PF_BOUNDARY ? s_slots : PB3_PF_BOUNDARY;
     for (uint32_t g = 0; g < want && g < groups; g++) {
         if (!m->prefetch(m->io, m->h.data_off + nx->code_off + g * grp_bytes,
-                         s_grp[g], grp_bytes))
+                         pb3_grp(g), grp_bytes))
             break;              /* queue full or unaligned: the rest waits */
         issued++;
     }
@@ -544,14 +569,21 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
                        + (int32_t)PB3_LD16((q) + 32u) * 32 \
                        + (int32_t)PB3_LD16((q) + 48u))
 #endif
+#if PEBBLE_TIL04
+#define PB3_SCALE_AT(sc, r) pb_half_from_be(pb_be16((sc) + 2u * (r)))
+#else
+#define PB3_SCALE_AT(sc, r) PB3_LDF32((sc) + 4u * (r))
+#endif
 #define PB3_RECOMB_ROW(r, row) do { \
     const int32_t I_ = PB3_INT_DOT(dp + 2u * (r)); \
-    y[(row)] += (float)I_ * c * PB3_LDF32(scales + 4u * (r)); \
+    y[(row)] += (float)I_ * c * PB3_SCALE_AT(scales, r); \
 } while (0)
 
 static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
                           const uint8_t *out, float inv_s, float *y)
 {
+    const int phase0 = pb_pi_phase_get();
+    pb_pi_phase_set(1);
     const uint32_t rows = e->rows;
     const uint32_t nblocks = (rows + 7u) / 8u;
     const float c = inv_s * (1.0f / 33554432.0f);   /* 2^-25 */
@@ -589,6 +621,7 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
                 PB3_RECOMB_ROW(r, row + r);
         }
     }
+    pb_pi_phase_set(phase0);
 }
 
 #if PEBBLE_STREAM && PEBBLE_PIPELINE
@@ -675,6 +708,8 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
         s_stage_ticks += TICKS_READ() - t0;
         if (waiting) {
             uint32_t stall = 0u;
+            const int phase0 = pb_pi_phase_get();
+            pb_pi_phase_set(4);
             t0 = TICKS_READ();
             do {
                 if (fence > 0 && pb3_pipe_ready(fence)) {
@@ -695,10 +730,11 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             stall += TICKS_READ() - t0;
             pb_stream_note_stall(stall);
             s_stage_ticks += stall;
+            pb_pi_phase_set(phase0);
         }
         if (!src) {
             t0 = TICKS_READ();
-            src = pb3_fallback(m, e, g, s_grp[slot], grp_bytes);
+            src = pb3_fallback(m, e, g, pb3_grp(slot), grp_bytes);
             if (!src) {
                 if (fence > 0) {
                     pb3_pipe_wait(fence);
@@ -792,7 +828,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     const uint32_t nblocks = (rows + 7u) / 8u;
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
 
-    if ((m->h.flags & PB_FLAG_TIL03) == 0u || m->h.group != PB3_GROUP ||
+    if ((m->h.flags & PB_REC_FLAG) == 0u || m->h.group != PB3_GROUP ||
         e->kind != 0u || e->bits != 6u || groups * PB3_GROUP != pad)
         return false;
     if (!s_ready)
@@ -811,7 +847,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     if (s_slots == 1u) {
         for (uint32_t g = 0; g < groups; g++) {
             uint32_t ts = TICKS_READ();
-            if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0],
+            if (!pb3_stage(m, e, x, g, pb3_grp(0), s_x16[0], &s_inv_s[0],
                            &s_src[0], &s_ring[0]))
                 return false;
             s_stage_ticks += TICKS_READ() - ts;
@@ -847,7 +883,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     /* Overlapped: stage g+1 while the RSP runs g, then queue g+1 before
      * recombining g so the RSP also runs under the recombine. */
     uint32_t ts = TICKS_READ();
-    if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0],
+    if (!pb3_stage(m, e, x, 0, pb3_grp(0), s_x16[0], &s_inv_s[0], &s_src[0],
                    &s_ring[0]))
         return false;
     s_stage_ticks += TICKS_READ() - ts;
@@ -860,7 +896,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     for (uint32_t g = 1; g < groups; g++) {
         const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
         ts = TICKS_READ();
-        if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot],
+        if (!pb3_stage(m, e, x, g, pb3_grp(slot), s_x16[slot], &s_inv_s[slot],
                        &s_src[slot], &s_ring[slot])) {
             pb3_wait();
             return false;

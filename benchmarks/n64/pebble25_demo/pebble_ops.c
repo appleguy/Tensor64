@@ -342,6 +342,9 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         return false;
 #endif
     for (hh = 0; hh < heads; hh++) {
+#if PEBBLE_RSP_SCAN == 1
+        pb_pi_phase_set(2);
+#endif
         float dt = pb_softplus(dt0[hh] + dtb[hh]);
         float dA = expf(dt * -a_exp[hh]);
         const float *B = feat + inner;
@@ -576,6 +579,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         }
         s_sp_q += TICKS_READ() - tp;
         s_scan_prep_ticks += TICKS_READ() - tp;
+        pb_pi_phase_set(3);
 #if PEBBLE_SCAN_VERIFY
         if (pb_scan_vheads < PEBBLE_SCAN_VERIFY_HEADS) {
             /* Every row's Bq against the reference expression, so a
@@ -663,6 +667,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         }
         if (hh + 1u == heads)
             pb_scan_drain(y, feat, dskip, uc, hd, n, ssm);
+        pb_pi_phase_set(0);
 #else
         {
             /* Same arithmetic as the RSP block, on the CPU, so the RSP keeps
