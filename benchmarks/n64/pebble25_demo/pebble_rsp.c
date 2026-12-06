@@ -75,6 +75,10 @@
 #else
 #define PB3_X16     512u   /* 4 planes x 64 big-endian int16 */
 #endif
+#ifndef PEBBLE_RECOMB_SKIP
+#define PEBBLE_RECOMB_SKIP 0
+#endif
+
 #if PEBBLE_WIDE && !PEBBLE_SCALE_DMA
 #define PB3_OUT_REC 32u    /* signed high vector, unsigned low vector */
 #else
@@ -557,6 +561,12 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
 
     for (uint32_t b = 0; b < nblocks; b++) {
         const uint8_t *dp = out + PB3_OUT_REC * b;
+#if PEBBLE_RECOMB_SKIP
+        /* Timing probe: keep the ring pump cadence, drop the integer work. */
+        if ((b & 15u) == 0u)
+            pb_stream_pump();
+        continue;
+#endif
 #if PEBBLE_SCALE_DMA
         const uint8_t *scales = dp + 32u;
 #else
