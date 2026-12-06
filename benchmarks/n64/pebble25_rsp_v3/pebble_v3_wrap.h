@@ -4,12 +4,14 @@
 /* Guest side of the Pebble-25M RSP tile GEMV v3 overlay
  * (benchmarks/n64/pebble25_rsp_v3/rsp_pebble_tile_v3.S).
  *
- * One call runs one 64-column group of T64TIL03 records: all four Q5
- * activation planes over every 8-row block, chunked inside the ucode at six
- * records.  The records stay in RDRAM (416 B each: 384 B of six-bit planes and
- * 32 B of per-row FP32 scales); the RSP reads only the 384-B code part with a
- * width-384 / pitch-416 DMA and writes nblocks * 64 B of big-endian int16 raw
- * dots.  The CPU applies the per-row scale. */
+ * One call runs one 64-column group of 416-byte T64TIL03 records, six
+ * records per DMEM batch. The x16/output ABI must match the overlay build:
+ * - Legacy: four 128-byte BE i16 activation planes, 64 B/block output.
+ * - Wide: three 128-byte BE i16 planes, 32 B/block of eight signed high
+ *   halfwords followed by eight unsigned low halfwords.
+ * - Wide with scale relay: same dots followed by the record's 32-byte
+ *   big-endian FP32 scale tail, so output is 64 B/block.
+ * Dots are unscaled and the CPU performs FP32 scaling and accumulation. */
 
 #include <stdint.h>
 

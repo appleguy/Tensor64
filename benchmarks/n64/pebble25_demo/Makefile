@@ -12,6 +12,10 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/pebble25_demo
 # 1 (default) = route the 6-bit group-64 matvecs of a T64TIL03 pack through the
 # RSP tile GEMV v3 overlay (benchmarks/n64/pebble25_rsp_v3); 0 = CPU decode.
 PEBBLE_RSP ?= 1
+# 1 = use exact wider activation digits and return fused 32-bit dots.
+PEBBLE_WIDE ?= 1
+# Forward the per-row FP32 scale tails with the wide dots.
+PEBBLE_SCALE_DMA ?= $(PEBBLE_WIDE)
 # 1 = stage the next group and queue its command while the RSP runs the
 # previous one and read the one after from the cart (three group buffers);
 # 0 = strictly sequential pass (A/B timing).
@@ -49,7 +53,7 @@ V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
 V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
-          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
+          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
@@ -60,7 +64,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 endif
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
@@ -173,7 +177,7 @@ $(BUILD_DIR)/v3/pebble_v3_wrap.o: $(V3_DIR)/pebble_v3_wrap.c $(V3_DIR)/pebble_v3
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/v3/rsp_pebble_tile_v3.o: $(V3_DIR)/rsp_pebble_tile_v3.S $(V3_DIR)/pb3_kernel.inc
+$(BUILD_DIR)/v3/rsp_pebble_tile_v3.o: $(V3_DIR)/rsp_pebble_tile_v3.S $(V3_DIR)/pb3_kernel.inc $(V3_DIR)/pb3_wide_kernel.inc
 	$(rsp_obj_recipe)
 
 $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c

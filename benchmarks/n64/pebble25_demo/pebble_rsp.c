@@ -9,8 +9,15 @@
  * so the guest streams one monotonic address range per token: no per-slice
  * decode/re-encode (the old v2 path spent ~40 s/token doing exactly that).
  * One RSPQ command runs one group: the overlay stages six code blocks at a time
- * (width 384, pitch 416, so the scale tails never enter DMEM), runs the v3
- * kernel once per Q5 activation plane, and returns exact int16 raw dots.
+ * (pitch 416), runs the v3 kernel on three wider digits and fuses them to
+ * one signed 32-bit dot per row. The default also relays the scale tails
+ * with the dots, keeping the weight ring DMA-only. PEBBLE_WIDE=0 retains
+ * the four-plane int16 path for A/B.
+ *
+ * The wide path preserves N = round(2^15*S*x) using
+ * N = h*8192 + m*64 + l, with h,m in [-64,64] and l in [-32,31].
+ * The FP32 scale and accumulation order are unchanged. The wide dot also
+ * handles the pathological +32768 legacy plane-dot wrap without truncation.
  *
  * Two stages are kept when memory allows: the next group is read from the cart
  * and quantized while the RSP still runs the previous one, and the command for
@@ -18,7 +25,7 @@
  * then hidden under the CPU's own work instead of adding to it (PEBBLE_RSP_
  * OVERLAP=0 restores the strictly sequential pass for A/B timing).
  *
- * Fixed-point contract (same decomposition as the Ares-validated v2 path):
+ * Legacy four-plane fixed-point contract:
  * with S = 16/max|x| over the group's 64 columns,
  *
  *   q1 = round(S*x),                r1 = x - q1/S
@@ -63,8 +70,19 @@
 #define PB3_GROUP   64u    /* group columns (pack group) */
 #define PB3_REC     416u   /* T64TIL03 record: 384 B planes + 8 FP32 scales */
 #define PB3_CODE    384u   /* code bytes the RSP stages per record */
-#define PB3_MAXB    6u     /* records the overlay stages per DMEM chunk */
+#if PEBBLE_WIDE
+#define PB3_X16     384u   /* 3 x 64 BE i16 */
+#else
 #define PB3_X16     512u   /* 4 planes x 64 big-endian int16 */
+#endif
+#if PEBBLE_WIDE && !PEBBLE_SCALE_DMA
+#define PB3_OUT_REC 32u    /* signed high vector, unsigned low vector */
+#else
+#define PB3_OUT_REC 64u    /* legacy dots, or wide dots + 32-byte scale tail */
+#endif
+#if PEBBLE_SCALE_DMA && !PEBBLE_WIDE
+#error Scale relay needs the wide output ABI
+#endif
 #define PB3_SLOTS   3u     /* read ahead, on the RSP, recombining; 1 = sequential */
 #define PB3_PF_BOUNDARY 1u /* groups of the next tensor queued at a matvec end */
 
@@ -75,7 +93,7 @@ static const pb_model *s_chain_model;
 static const pb_entry *s_pf_e;     /* tensor whose group 0..n-1 are queued   */
 static uint32_t s_pf_n;
 static uint8_t *s_out[PB3_SLOTS];  /* one group's dots: nblocks * 64 B */
-static uint8_t *s_x16[PB3_SLOTS];  /* 4 x 64 int16, big-endian */
+static uint8_t *s_x16[PB3_SLOTS];  /* activation packet, big-endian */
 static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine */
 static int      s_ring[PB3_SLOTS]; /* read-ahead ring slot feeding this stage */
 static uint32_t s_slots;           /* slots actually allocated */
@@ -106,15 +124,23 @@ static void *rsp_zalloc(size_t n)
     return p;
 }
 
+#ifndef T64_GUEST
 static uint16_t rd_be16(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
 
-static void wr_be16(uint8_t *p, int v)
+#endif
+
+static inline void wr_be16(uint8_t *p, int v)
 {
+#ifdef T64_GUEST
+    /* Every packet and lane is aligned. Avoid guest byte stores. */
+    *(int16_t *)p = (int16_t)v;
+#else
     p[0] = (uint8_t)((uint16_t)v >> 8);
     p[1] = (uint8_t)((uint16_t)v & 0xFFu);
+#endif
 }
 
 /* The RSP returns big-endian int16 dots; the scale tails are big-endian FP32.
@@ -214,8 +240,12 @@ static bool pb3_alloc_slot(uint32_t slot, uint32_t rec, uint32_t out)
     s_grp[slot] = rsp_zalloc(rec);
     s_out[slot] = rsp_zalloc(out);
     s_x16[slot] = rsp_zalloc(PB3_X16);
-    if (s_grp[slot] && s_out[slot] && s_x16[slot])
+    if (s_grp[slot] && s_out[slot] && s_x16[slot]) {
+        /* RSP DMA owns these bytes until each fence. Discard the allocator's
+         * initial zero-fill before it could be evicted over a DMA result. */
+        data_cache_hit_writeback_invalidate(s_out[slot], out);
         return true;
+    }
     free(s_grp[slot]);
     free(s_out[slot]);
     free(s_x16[slot]);
@@ -233,7 +263,7 @@ static bool pb3_alloc(pb_model *m)
             continue;
         nb = (e->rows + 7u) / 8u;
         rec = nb * PB3_REC;
-        out = nb * 64u;
+        out = nb * PB3_OUT_REC;
         if (rec > max_rec) max_rec = rec;
         if (out > max_out) max_out = out;
     }
@@ -274,6 +304,26 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
                 u[r][48u + (q & 15u)] |=
                     (uint8_t)(((v >> 6) & 3u) << (2u * (q >> 4)));
             }
+#if PEBBLE_WIDE
+        /* Independent oracle: reconstruct N before multiplying centered
+         * codes. Deliberately do not model the RSP's MAC/limb arithmetic. */
+        int32_t n[64];
+        for (uint32_t c = 0; c < 64u; c++)
+            n[c] = (int32_t)(int16_t)rd_be16(x16 + 2u * c) * 8192
+                 + (int32_t)(int16_t)rd_be16(x16 + 128u + 2u * c) * 64
+                 + (int32_t)(int16_t)rd_be16(x16 + 256u + 2u * c);
+        for (uint32_t r = 0; r < 8u; r++) {
+            int32_t acc = 0;
+            for (uint32_t c = 0; c < 64u; c++)
+                acc += ((int32_t)u[r][c] - 32) * n[c];
+            wr_be16(out + PB3_OUT_REC * b + 2u * r, acc >> 16);
+            wr_be16(out + PB3_OUT_REC * b + 16u + 2u * r,
+                    (int32_t)((uint32_t)acc & 0xFFFFu));
+        }
+#if PEBBLE_SCALE_DMA
+        memcpy(out + PB3_OUT_REC * b + 32u, blk + PB3_CODE, 32u);
+#endif
+#else
         for (uint32_t p = 0; p < 4u; p++) {
             const uint8_t *xp = x16 + 128u * p;
             for (uint32_t r = 0; r < 8u; r++) {
@@ -284,6 +334,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
                 wr_be16(out + 64u * b + 16u * p + 2u * r, (int)acc);
             }
         }
+#endif
     }
 }
 
@@ -323,22 +374,12 @@ static void pb3_wait(void)
 #endif
 }
 
-/* Read one group's records from the cart and build its four Q5 planes.  S is
- * the group's own scale, so one large element does not coarsen the rest;
- * padding columns are exactly zero in every plane. */
-static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
-                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
-                      const uint8_t **src, int *ring)
+static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
+                                  uint8_t *grp, uint32_t grp_bytes, int *ring)
 {
-    const uint32_t cols = e->cols;
-    const uint32_t nblocks = (e->rows + 7u) / 8u;
-    const uint32_t grp_bytes = nblocks * PB3_REC;
-    const uint32_t base_col = g * PB3_GROUP;
     const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
     const uint8_t *stage = NULL;
     bool resident = false;
-
-    float max_abs = 0.0f, s;
 
     *ring = -1;
     /* A resident tensor already holds every group in RDRAM: read it in place
@@ -356,7 +397,7 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         if (!stage) {
             stage = grp;
             if (!m->read(m->io, off, grp, grp_bytes))
-                return false;
+                return NULL;
             m->bytes_read += grp_bytes;
             /* With three slots the next buffer holds a finished group, so the
              * next group can arrive in it while this one is quantized and
@@ -369,6 +410,29 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
                             s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
         }
     }
+    return stage;
+}
+
+/* Read one group's records from the cart and build its activation packet. S is
+ * the group's own scale, so one large element does not coarsen the rest;
+ * padding columns are exactly zero in every plane. */
+static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
+                      uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
+                      const uint8_t **src, int *ring)
+{
+    const uint32_t cols = e->cols;
+    const uint32_t nblocks = (e->rows + 7u) / 8u;
+    const uint32_t grp_bytes = nblocks * PB3_REC;
+    const uint32_t base_col = g * PB3_GROUP;
+    const uint8_t *stage;
+
+    float max_abs = 0.0f, s;
+
+#if !PEBBLE_SCALE_DMA
+    stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
+    if (!stage)
+        return false;
+#endif
 
     for (uint32_t c = 0; c < PB3_GROUP; c++) {
         const uint32_t col = base_col + c;
@@ -381,14 +445,19 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
     s = max_abs > 0.0f ? 16.0f / max_abs : 16.0f;
     {
         const float gs = s * 32768.0f;
-        memset(x16, 0, PB3_X16);
         for (uint32_t c = 0; c < PB3_GROUP; c++) {
             const uint32_t col = base_col + c;
             const float xv = col < cols ? x[col] : 0.0f;
-            /* N holds S*x in 2^-15 units; the four planes fall out of integer
-             * shifts, so one convert replaces four lrintf calls and their
-             * residual divides.  Each digit stays in [-16, 16] by construction. */
+            /* Preserve the legacy N and convert once in either mode. */
             const int32_t N = pb3_round(xv * gs);
+#if PEBBLE_WIDE
+            const int32_t hi = (N + 4096) >> 13;
+            const int32_t rem = N - hi * 8192;
+            const int32_t mid = (rem + 32) >> 6;
+            wr_be16(x16 + 2u * c, hi);
+            wr_be16(x16 + 128u + 2u * c, mid);
+            wr_be16(x16 + 256u + 2u * c, rem - mid * 64);
+#else
             const int32_t q1 = (N + 16384) >> 15;
             int32_t rem = N - q1 * 32768;
             const int32_t q2 = (rem + 512) >> 10;
@@ -399,12 +468,21 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
             wr_be16(x16 + 128u + 2u * c, q2);
             wr_be16(x16 + 256u + 2u * c, q3);
             wr_be16(x16 + 384u + 2u * c, q4);
+#endif
             if ((c & 15u) == 15u)
                 pb_stream_pump();
         }
     }
 
-    data_cache_hit_writeback((void *)stage, grp_bytes);
+#if PEBBLE_SCALE_DMA
+    stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
+    if (!stage)
+        return false;
+    /* Ring buffers are PI-to-SP DMA only in this mode. Fallback and resident
+     * buffers may be backed by cached CPU writes from arbitrary callbacks. */
+    if (*ring < 0)
+#endif
+        data_cache_hit_writeback((void *)stage, grp_bytes);
     data_cache_hit_writeback(x16, PB3_X16);
     *inv_s = 1.0f / s;
     *src = stage;
@@ -457,14 +535,20 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
 /* Recombine: each row carries its own FP32 scale (the CPU path's fp16
  * scale / 1024, written exactly as fp32 here).  The four returned planes are
  * the digits of one fixed-point value: I = d1*2^15 + d2*2^10 + d3*2^5 + d4,
- * so I * 2^-25 * scale * inv_s is the row's contribution. */
+ * (or pre-fused on the RSP in wide mode). I * 2^-25 * scale * inv_s
+ * is the row's contribution. */
+#if PEBBLE_WIDE
+#define PB3_INT_DOT(q) ((int32_t)PB3_LD16(q) * 65536 \
+                       + (int32_t)(uint16_t)PB3_LD16((q) + 16u))
+#else
+#define PB3_INT_DOT(q) ((int32_t)PB3_LD16(q) * 32768 \
+                       + (int32_t)PB3_LD16((q) + 16u) * 1024 \
+                       + (int32_t)PB3_LD16((q) + 32u) * 32 \
+                       + (int32_t)PB3_LD16((q) + 48u))
+#endif
 #define PB3_RECOMB_ROW(r, row) do { \
-    const uint8_t *q_ = dp + 2u * (r); \
-    const int32_t I_ = (int32_t)PB3_LD16(q_) * 32768 \
-                     + (int32_t)PB3_LD16(q_ + 16u) * 1024 \
-                     + (int32_t)PB3_LD16(q_ + 32u) * 32 \
-                     + (int32_t)PB3_LD16(q_ + 48u); \
-    y[(row)] += (float)I_ * c * PB3_LDF32(rec + PB3_CODE + 4u * (r)); \
+    const int32_t I_ = PB3_INT_DOT(dp + 2u * (r)); \
+    y[(row)] += (float)I_ * c * PB3_LDF32(scales + 4u * (r)); \
 } while (0)
 
 static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
@@ -473,10 +557,17 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
     const uint32_t rows = e->rows;
     const uint32_t nblocks = (rows + 7u) / 8u;
     const float c = inv_s * (1.0f / 33554432.0f);   /* 2^-25 */
+#if PEBBLE_SCALE_DMA
+    (void)grp;
+#endif
 
     for (uint32_t b = 0; b < nblocks; b++) {
-        const uint8_t *rec = grp + (size_t)b * PB3_REC;
-        const uint8_t *dp = out + 64u * b;
+        const uint8_t *dp = out + PB3_OUT_REC * b;
+#if PEBBLE_SCALE_DMA
+        const uint8_t *scales = dp + 32u;
+#else
+        const uint8_t *scales = grp + (size_t)b * PB3_REC + PB3_CODE;
+#endif
         const uint32_t row = 8u * b;
         if ((b & 15u) == 0u)
             pb_stream_pump();
@@ -545,7 +636,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     const uint32_t rows = e->rows, pad = e->cols_padded;
     const uint32_t groups = pad / PB3_GROUP;
     const uint32_t nblocks = (rows + 7u) / 8u;
-    const uint32_t out_bytes = nblocks * 64u;
+    const uint32_t out_bytes = nblocks * PB3_OUT_REC;
 
     if ((m->h.flags & PB_FLAG_TIL03) == 0u || m->h.group != PB3_GROUP ||
         e->kind != 0u || e->bits != 6u || groups * PB3_GROUP != pad)
@@ -573,12 +664,18 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
             pb3_wait();
             s_ticks += TICKS_READ() - t0;
             s_commands++;
+#if PEBBLE_SCALE_DMA
+            pb_stream_release(s_ring[0]);
+            s_ring[0] = -1;
+#endif
             data_cache_hit_invalidate(s_out[0], out_bytes);
             ts = TICKS_READ();
             pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
             s_recomb_ticks += TICKS_READ() - ts;
+#if !PEBBLE_SCALE_DMA
             pb_stream_release(s_ring[0]);
             s_ring[0] = -1;
+#endif
         }
 #if PEBBLE_RSP && PEBBLE_STREAM
         pb_stream_tensor_done(m, e);
@@ -613,6 +710,10 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         const uint32_t t0 = TICKS_READ();
         pb3_wait();            /* group g-1 complete */
         s_ticks += TICKS_READ() - t0;
+#if PEBBLE_SCALE_DMA
+        pb_stream_release(s_ring[prev]);
+        s_ring[prev] = -1;
+#endif
         data_cache_hit_invalidate(s_out[prev], out_bytes);
         ts = TICKS_READ();
         if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) != 0)
@@ -622,20 +723,28 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         ts = TICKS_READ();
         pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y);
         s_recomb_ticks += TICKS_READ() - ts;
+#if !PEBBLE_SCALE_DMA
         pb_stream_release(s_ring[prev]);
         s_ring[prev] = -1;
+#endif
     }
 
     const uint32_t last = (groups - 1u) % s_slots;
     const uint32_t t0 = TICKS_READ();
     pb3_wait();
     s_ticks += TICKS_READ() - t0;
+#if PEBBLE_SCALE_DMA
+    pb_stream_release(s_ring[last]);
+    s_ring[last] = -1;
+#endif
     data_cache_hit_invalidate(s_out[last], out_bytes);
     ts = TICKS_READ();
     pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
     s_recomb_ticks += TICKS_READ() - ts;
+#if !PEBBLE_SCALE_DMA
     pb_stream_release(s_ring[last]);
     s_ring[last] = -1;
+#endif
 #if PEBBLE_RSP && PEBBLE_STREAM
     pb_stream_tensor_done(m, e);
 #elif PEBBLE_RSP_AHEAD

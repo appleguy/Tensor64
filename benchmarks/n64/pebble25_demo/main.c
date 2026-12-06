@@ -336,6 +336,11 @@ void pb_stream_init(pb_model *m)
         g_str_slot[i].buf = memalign(16, g_str_group);
         if (!g_str_slot[i].buf)
             break;
+#if PEBBLE_SCALE_DMA
+        /* Only PI/SP DMA will access this aligned buffer after allocation.
+         * Remove any old cached data once, not before every PI transfer. */
+        data_cache_hit_writeback_invalidate(g_str_slot[i].buf, g_str_group);
+#endif
         g_str_slot[i].state = PB_CH_FREE;
         g_str_slot[i].e = NULL;
         g_str_slots = i + 1u;
@@ -423,7 +428,9 @@ void pb_stream_pump(void)
 
     {
         uint8_t *dst = g_str_slot[slot].buf;
+#if !PEBBLE_SCALE_DMA
         data_cache_hit_writeback_invalidate(dst, bytes);
+#endif
 #ifndef PB_HOST_PLATFORM
         if (*(volatile uint32_t *)0xA4600010u & 3u)
             return;
