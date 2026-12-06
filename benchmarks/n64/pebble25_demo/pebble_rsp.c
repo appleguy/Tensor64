@@ -65,6 +65,9 @@
 #ifndef PEBBLE_RSP_AHEAD
 #define PEBBLE_RSP_AHEAD 1
 #endif
+#ifndef PEBBLE_TIMELINE
+#define PEBBLE_TIMELINE 0
+#endif
 
 #if PEBBLE_RSP
 #include <malloc.h>
@@ -634,6 +637,39 @@ static uint64_t s_early_ticks;
 uint32_t pb_rsp_early_jobs(void) { return s_early_jobs; }
 uint64_t pb_rsp_early_ticks(void) { return s_early_ticks; }
 
+#if PEBBLE_TIMELINE
+/* Per-group tick timeline.  Every submit opens an RSP fence window [sub,
+ * ready]; every recombine opens a CPU window [rs, re].  When a fence is
+ * waited on at R, its window closes and whatever part of the recombine
+ * window that ran inside it is overlap: the recombine hid under the RSP. */
+static uint64_t s_tl_rsp_busy;   /* SUM(ready_k - submit_k)             */
+static uint64_t s_tl_recomb_in_rsp; /* SUM overlap(fence k, recomb k-1) */
+static uint64_t s_tl_submits;
+static uint32_t s_tl_sub;        /* tick of the newest submit          */
+static uint32_t s_tl_rs, s_tl_re; /* the newest recombine window        */
+static int s_tl_open;
+
+static void pb3_tl_close(uint32_t r)
+{
+    s_tl_rsp_busy += r - s_tl_sub;
+    if (s_tl_open) {
+        uint32_t a = s_tl_sub > s_tl_rs ? s_tl_sub : s_tl_rs;
+        uint32_t b = r < s_tl_re ? r : s_tl_re;
+        if (b > a)
+            s_tl_recomb_in_rsp += b - a;
+        s_tl_open = 0;
+    }
+}
+
+uint64_t pb_tl_rsp_busy(void) { return s_tl_rsp_busy; }
+uint64_t pb_tl_recomb_in_rsp(void) { return s_tl_recomb_in_rsp; }
+uint64_t pb_tl_submits(void) { return s_tl_submits; }
+#else
+uint64_t pb_tl_rsp_busy(void) { return 0; }
+uint64_t pb_tl_recomb_in_rsp(void) { return 0; }
+uint64_t pb_tl_submits(void) { return 0; }
+#endif
+
 static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks)
 {
     uint32_t t0 = TICKS_READ();
@@ -643,8 +679,13 @@ static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks)
     int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) == 0 ? 1 : -1;
 #endif
     s_submit_ticks += TICKS_READ() - t0;
-    if (id > 0)
+    if (id > 0) {
         s_commands++;
+#if PEBBLE_TIMELINE
+        s_tl_sub = TICKS_READ();
+        s_tl_submits++;
+#endif
+    }
     return id;
 }
 
@@ -674,6 +715,9 @@ static void pb3_pipe_wait(int fence)
     (void)fence;
     pb3_wait();  /* materialize the synchronous CPU oracle's pending result */
 #endif
+#if PEBBLE_TIMELINE
+    pb3_tl_close(TICKS_READ());
+#endif
 }
 
 static void pb3_pipe_release(uint32_t slot)
@@ -689,6 +733,11 @@ static void pb3_pipe_recombine(const pb_entry *e, uint32_t slot,
     const uint32_t t0 = TICKS_READ();
     pb3_recombine(e, NULL, s_out[slot], s_inv_s[slot], y);
     s_recomb_ticks += TICKS_READ() - t0;
+#if PEBBLE_TIMELINE
+    s_tl_rs = t0;
+    s_tl_re = TICKS_READ();
+    s_tl_open = 1;
+#endif
 }
 
 static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
@@ -719,6 +768,9 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
                     pb3_wait();
 #endif
                     pb3_pipe_release(prev);
+#if PEBBLE_TIMELINE
+                    pb3_tl_close(TICKS_READ());
+#endif
                     pb3_pipe_recombine(e, prev, out_bytes, y);
                     fence = 0;
                     ++s_early_jobs;

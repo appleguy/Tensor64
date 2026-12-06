@@ -1243,6 +1243,14 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            total_tokens ? (double)pb_rsp_early_ticks() * 1000.0 / (TPS * total_tokens) : 0.0);
 #endif
 
+#if PEBBLE_TIMELINE && PEBBLE_PIPELINE
+    debugf("T64BENCH,PEBBLE_TL,submits=%" PRIu64 ",rsp_busy_ms=%.3f,"
+           "recomb_in_rsp_ms=%.3f\n",
+           pb_tl_submits(),
+           total_tokens ? (double)pb_tl_rsp_busy() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_tl_recomb_in_rsp() * 1000.0 / (TPS * total_tokens) : 0.0);
+#endif
+
 #if PEBBLE_RSP && PEBBLE_STREAM && PEBBLE_PACKED_RING
     if (g_str_pool)
         debugf("T64BENCH,PEBBLE_ARENA,cap=%" PRIu32 ",peak=%" PRIu32

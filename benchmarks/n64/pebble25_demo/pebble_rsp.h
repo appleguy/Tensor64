@@ -65,6 +65,10 @@ uint64_t pb_rsp_submit_ticks(void);
 #if PEBBLE_PIPELINE
 uint32_t pb_rsp_early_jobs(void);
 uint64_t pb_rsp_early_ticks(void);
+/* PEBBLE_TIMELINE=1: RSP fence windows vs CPU recombine windows. */
+uint64_t pb_tl_rsp_busy(void);
+uint64_t pb_tl_recomb_in_rsp(void);
+uint64_t pb_tl_submits(void);
 #endif
 
 /* Execution-order chain (same order the per-token matvecs run). */

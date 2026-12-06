@@ -44,6 +44,9 @@ PEBBLE_SCAN_VERIFY ?= 0
 PEBBLE_SCAN_VERIFY_HEADS ?= 114
 PEBBLE_SCAN_RSP ?= 1
 PEBBLE_RECOMB_SKIP ?= 0
+# 1 = per-group tick timeline: RSP fence windows vs CPU recombine windows,
+# with the overlap of each recombine under an in-flight RSP fence.
+PEBBLE_TIMELINE ?= 0
 ifeq ($(PEBBLE_RSP),1)
 ifeq ($(PEBBLE_TIL04),1)
 # T64TIL04 pack (header flag bit 4, 400-byte records with FP16 scales).
@@ -78,6 +81,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
+          -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
