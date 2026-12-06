@@ -15,6 +15,13 @@
 #include "pebble_internal.h"
 #include "pebble_rsp.h"
 
+#ifndef PEBBLE_SCAN_VERIFY
+#define PEBBLE_SCAN_VERIFY 0
+#endif
+#ifndef PEBBLE_SCAN_VERIFY_HEADS
+#define PEBBLE_SCAN_VERIFY_HEADS 114
+#endif
+
 #if defined(T64_GUEST) && PEBBLE_RSP && PEBBLE_RSP_SCAN == 3
 #include "pebble_scan_wrap.h"
 #endif
@@ -320,9 +327,16 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
          * pump feeds the weight ring while we wait.  Arithmetic, clamps and
          * rounding are those of the host model below (bit-exact contract is
          * rsplib/test/check_scan_v4.py). */
-        static int16_t scan_bq[PB_SCAN_ROWS * 128u];
-        static uint8_t scan_aux[PB_SCAN_AUX_BYTES];
+        static int16_t scan_bq[PB_SCAN_ROWS * 128u] __attribute__((aligned(16)));
+        static uint8_t scan_aux[PB_SCAN_AUX_BYTES] __attribute__((aligned(16)));
         static bool scan_aux_ready;
+        static float scan_uc;      /* C is shared: quantize it once per layer */
+#if PEBBLE_SCAN_VERIFY
+        static int32_t verify_st[PB_SCAN_ROWS * 128u];
+        static int64_t verify_dot[PB_SCAN_ROWS];
+        static uint32_t verify_heads, verify_state_bad, verify_dot_bad;
+        static int32_t verify_max_state_diff;
+#endif
         float mc = 0.0f, uc;
         int32_t dA15 = (int32_t)((double)dA * 32768.0 + 0.5);
         uint32_t tp;
@@ -348,26 +362,35 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             uint8_t *state_head = (uint8_t *)ssm + (size_t)hh * hd * n * 4u;
 
             tp = TICKS_READ();
-            mc = 0.0f;
-            for (j = 0; j < n; j++) {
-                float ac = fabsf(C[j]);
-                if (ac > mc) mc = ac;
+            if (hh == 0u) {
+                mc = 0.0f;
+                for (j = 0; j < n; j++) {
+                    float ac = fabsf(C[j]);
+                    if (ac > mc) mc = ac;
+                }
+                scan_uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
+                for (j = 0; j < n; j++)
+                    cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / scan_uc));
             }
-            uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
-            for (j = 0; j < n; j++)
-                cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / uc));
+            uc = scan_uc;
             for (p = 0; p < hd; p++) {
                 float xv = feat[hh * hd + p];
                 float wx = dt * xv;
                 float mb = 0.0f, ub;
+                float bval[128];
                 double ubq = 0.0;
                 int32_t K = 0;
                 int16_t *bqp = scan_bq + (size_t)p * n;
                 uint8_t *r = rc + (size_t)p * 8u;
 
-                for (j = 0; j < n; j++) {
-                    float b = fabsf(wx * B[j]);
-                    if (b > mb) mb = b;
+                {
+                    float *bv = bval;
+                    for (j = 0; j < n; j++) {
+                        float x = wx * B[j];
+                        float b = fabsf(x);
+                        bv[j] = x;
+                        if (b > mb) mb = b;
+                    }
                 }
                 if (mb > s_ssm_max_mb)
                     s_ssm_max_mb = mb;
@@ -383,7 +406,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                 }
                 if (ubq > 0.0) {
                     for (j = 0; j < n; j++)
-                        bqp[j] = pb_ssm_i16((int32_t)lrintf(wx * B[j] / ubq));
+                        bqp[j] = pb_ssm_i16((int32_t)lrintf(bval[j] / ubq));
                 } else {
                     for (j = 0; j < n; j++)
                         bqp[j] = 0;
@@ -398,17 +421,99 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                 r[7] = (uint8_t)(uint32_t)K;
             }
             s_scan_prep_ticks += TICKS_READ() - tp;
+#if PEBBLE_SCAN_VERIFY
+            if (verify_heads < PEBBLE_SCAN_VERIFY_HEADS) {
+                /* Ares A/B: the same rc/Bq/Cq/state through the host mode-3
+                 * row model, kept for comparison with the RSP result. */
+                uint32_t vp, vj;
+                for (vp = 0; vp < PB_SCAN_ROWS; vp++) {
+                    const uint16_t *lo = (const uint16_t *)(const void *)
+                        (state_head + (size_t)vp * 512u);
+                    const uint16_t *hi = (const uint16_t *)(const void *)
+                        (state_head + (size_t)vp * 512u + 256u);
+                    const int16_t *bc = scan_bq + (size_t)vp * n;
+                    const uint8_t *rr = rc + (size_t)vp * 8u;
+                    int32_t kk = (int32_t)(((uint32_t)rr[4] << 24) |
+                                           ((uint32_t)rr[5] << 16) |
+                                           ((uint32_t)rr[6] << 8) |
+                                           (uint32_t)rr[7]);
+                    int64_t vdot = 0;
+                    for (vj = 0; vj < 128u; vj++) {
+                        int32_t st0 = (int32_t)(((uint32_t)hi[vj] << 16) |
+                                                (uint32_t)lo[vj]);
+                        int64_t s64 = (int64_t)st0 * (int64_t)dA15 +
+                                      (int64_t)bc[vj] * (int64_t)kk;
+                        s64 = (s64 + 16384) >> 15;
+                        if (s64 > 1073741824LL)
+                            s64 = 1073741824LL;
+                        else if (s64 < -1073741824LL)
+                            s64 = -1073741824LL;
+                        verify_st[vp * 128u + vj] = (int32_t)s64;
+                        vdot += s64 * (int64_t)cq[vj];
+                    }
+                    verify_dot[vp] = vdot;
+                }
+            }
+#endif
             {
                 const uint32_t tw = TICKS_READ();
-                int fence = pebble_scan_submit_fenced(state_head, scan_bq,
-                                                      scan_aux);
+                int fence;
+                /* The RSP DMAs state, Bq and aux in and the dots back. The CPU
+                 * holds dirty lines for the state (pb_reset zeroed it) and for
+                 * scan_aux (Cq/rc), and would read its own stale aux lines
+                 * instead of the dots: flush before, invalidate after. */
+                data_cache_hit_writeback(state_head, (size_t)hd * n * 4u);
+                data_cache_hit_writeback(scan_bq, sizeof scan_bq);
+                data_cache_hit_writeback(scan_aux, PB_SCAN_AUX_BYTES);
+                fence = pebble_scan_submit_fenced(state_head, scan_bq,
+                                                  scan_aux);
                 if (fence <= 0)
                     return false;
                 while (!pebble_scan_ready(fence))
                     pb_stream_pump();
                 pebble_scan_wait_fence(fence);
+                data_cache_hit_invalidate(state_head, (size_t)hd * n * 4u);
+                data_cache_hit_invalidate(scan_aux + PB_SCAN_DOT_OFF,
+                                          PB_SCAN_ROWS * 8u);
                 s_scan_kernel_ticks += TICKS_READ() - tw;
             }
+#if PEBBLE_SCAN_VERIFY
+            if (verify_heads < PEBBLE_SCAN_VERIFY_HEADS) {
+                uint32_t vp, vj;
+                for (vp = 0; vp < PB_SCAN_ROWS; vp++) {
+                    const uint16_t *lo = (const uint16_t *)(const void *)
+                        (state_head + (size_t)vp * 512u);
+                    const uint16_t *hi = (const uint16_t *)(const void *)
+                        (state_head + (size_t)vp * 512u + 256u);
+                    int64_t rsp_dot = ((const int64_t *)(const void *)
+                                       (scan_aux + PB_SCAN_DOT_OFF))[vp];
+                    if (rsp_dot != verify_dot[vp])
+                        verify_dot_bad++;
+                    for (vj = 0; vj < 128u; vj++) {
+                        int32_t st_rsp = (int32_t)(((uint32_t)hi[vj] << 16) |
+                                                   (uint32_t)lo[vj]);
+                        int32_t st_cpu = verify_st[vp * 128u + vj];
+                        if (st_rsp != st_cpu) {
+                            int32_t d = st_rsp - st_cpu;
+                            if (d < 0) d = -d;
+                            if (d > verify_max_state_diff)
+                                verify_max_state_diff = d;
+                            verify_state_bad++;
+                        }
+                    }
+                }
+                verify_heads++;
+                if (verify_heads == PEBBLE_SCAN_VERIFY_HEADS) {
+                    debugf("T64BENCH,SCAN_VERIFY,heads=%u,rows=%u,"
+                           "state_bad=%u,dot_bad=%u,max_state_diff=%d\n",
+                           (unsigned)verify_heads,
+                           (unsigned)(verify_heads * PB_SCAN_ROWS),
+                           (unsigned)verify_state_bad,
+                           (unsigned)verify_dot_bad,
+                           (int)verify_max_state_diff);
+                }
+            }
+#endif
             for (p = 0; p < hd; p++) {
                 float xv = feat[hh * hd + p];
                 int64_t dot = ((const int64_t *)(const void *)
@@ -484,8 +589,8 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                             (int64_t)Bq[j] * (int64_t)K;
                 int32_t r;
                 s = (s + 16384) >> 15;
-                if (s > 1073741823LL) {
-                    s = 1073741823LL;
+                if (s > 1073741824LL) {
+                    s = 1073741824LL;   /* +2^30, the v4 kernel's edge */
                     s_ssm_state_sat++;
                 } else if (s < -1073741824LL) {
                     s = -1073741824LL;

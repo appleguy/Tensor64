@@ -14,6 +14,8 @@ PEBBLE_RSP_OVERLAP ?= 1
 PEBBLE_STREAM ?= 1
 # 1 = fixed-point Mamba2 scan model of the RSP kernel; 0 = the float scan.
 PEBBLE_RSP_SCAN ?= 0
+PEBBLE_SCAN_VERIFY ?= 0
+PEBBLE_SCAN_VERIFY_HEADS ?= 114
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
@@ -27,6 +29,7 @@ SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
           -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) \
           -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
+          -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -ffp-contract=off \
           -Ihost_libdragon -I.
 
@@ -45,7 +48,7 @@ KV8_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 # equal the CPU build's, with a T64TIL03 pack.
 RSP_BIN := $(BUILD_DIR)/pebble_host_demo_rsp
 RSP_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
-RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) -I../pebble25_rsp_v3
+RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) -I../pebble25_rsp_v3
 
 all: $(BIN)
 

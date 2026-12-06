@@ -34,6 +34,10 @@ PEBBLE_STREAM ?= 1
 # 1 = fixed-point Mamba2 scan model of the RSP kernel on the CPU (step C
 # host gate); 0 = the float scan.
 PEBBLE_RSP_SCAN ?= 0
+# 1 = Ares A/B: also run the host mode-3 row model on the same rc/Bq/Cq/state
+# and log state/dot mismatches against the RSP result (guest mode 3 only).
+PEBBLE_SCAN_VERIFY ?= 0
+PEBBLE_SCAN_VERIFY_HEADS ?= 114
 ifeq ($(PEBBLE_RSP),1)
 # The RSP path needs a T64TIL03 pack (header flag bit 3, 416-byte records).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
@@ -61,6 +65,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
+          -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
