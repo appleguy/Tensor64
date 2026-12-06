@@ -284,6 +284,10 @@ static uint32_t g_str_g;
 static pb_model *g_str_m;
 static bool g_str_on;
 static uint64_t g_str_stall, g_str_bytes;
+#ifndef PB_HOST_PLATFORM
+static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
+#endif
+static uint64_t g_str_pi_ticks;   /* issue-to-observed-completion, ring only */
 static uint32_t g_str_misses;
 
 static uint32_t stream_group_bytes(const pb_entry *e)
@@ -398,6 +402,7 @@ void pb_stream_pump(void)
 #else
         if (*(volatile uint32_t *)0xA4600010u & 3u)
             return;
+        g_str_pi_ticks += TICKS_READ() - g_str_pi_start;
 #endif
         g_str_slot[g_str_busy].state = PB_CH_READY;
         g_str_busy = -1;
@@ -423,6 +428,7 @@ void pb_stream_pump(void)
         if (*(volatile uint32_t *)0xA4600010u & 3u)
             return;
         dma_read_async(dst, g_pack.addr + off, bytes);
+        g_str_pi_start = TICKS_READ();
         g_str_slot[slot].state = PB_CH_DMA;
         g_str_busy = slot;
 #else
@@ -430,6 +436,7 @@ void pb_stream_pump(void)
         dma_wait();
         g_str_slot[slot].state = PB_CH_READY;
 #endif
+        g_dma_count++;
     }
     g_str_slot[slot].e = e;
     g_str_slot[slot].g = g_str_g;
@@ -496,6 +503,7 @@ void pb_stream_tensor_done(pb_model *m, const pb_entry *e)
 bool pb_stream_enabled(void) { return g_str_on; }
 uint64_t pb_stream_stall_ticks(void) { return g_str_stall; }
 uint64_t pb_stream_bytes_total(void) { return g_str_bytes; }
+uint64_t pb_stream_pi_ticks(void) { return g_str_pi_ticks; }
 uint32_t pb_stream_slots(void) { return g_str_slots; }
 uint32_t pb_stream_misses(void) { return g_str_misses; }
 #endif /* PEBBLE_RSP && PEBBLE_STREAM */
@@ -785,6 +793,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall0 = pb_stream_stall_ticks();
             uint64_t ringb0 = pb_stream_bytes_total();
+            uint64_t ringpi0 = pb_stream_pi_ticks();
 #endif
             bool ok = feed(m, next);
             uint32_t t1 = TICKS_READ();
@@ -798,9 +807,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 #if PEBBLE_RSP && PEBBLE_STREAM
             uint64_t stall_ticks = pb_stream_stall_ticks() - stall0;
             uint64_t ringb = pb_stream_bytes_total() - ringb0;
+            uint64_t ringpi = pb_stream_pi_ticks() - ringpi0;
 #else
             uint64_t stall_ticks = 0;
             uint64_t ringb = 0;
+            uint64_t ringpi = 0;
 #endif
 
             if (!ok) {
@@ -830,7 +841,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        ",pi_ms=%.3f,pi_bytes=%" PRIu64 ",pi_dma=%" PRIu32
                        ",rsp_ticks=%" PRIu32 ",rsp_ms=%.3f,rsp_cmds=%" PRIu32
                        ",cpu_ms=%.3f,stream_mb_s=%.4f,scan_ms=%.3f"
-                       ",stall_ms=%.3f,ring_bytes=%" PRIu64 ",ok=1\n",
+                       ",stall_ms=%.3f,ring_bytes=%" PRIu64
+                       ",ring_pi_ms=%.3f,ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
                        (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
                        pi_ticks, (double)pi_ticks * 1000.0 / TPS,
@@ -843,7 +855,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        pi_ticks ? (double)bytes * TPS / (1048576.0 * (double)pi_ticks)
                                 : 0.0,
                        (double)scan_ticks * 1000.0 / TPS,
-                       (double)stall_ticks * 1000.0 / TPS, ringb);
+                       (double)stall_ticks * 1000.0 / TPS, ringb,
+                       (double)ringpi * 1000.0 / TPS);
             }
             if (next == 0) /* <|eos|> */
                 break;
@@ -868,6 +881,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            ",slots=%" PRIu32 ",resident=%" PRIu32
 #if PEBBLE_RSP && PEBBLE_STREAM
            ",ring_slots=%" PRIu32 ",ring_bytes=%" PRIu64 ",ring_misses=%" PRIu32
+           ",ring_pi_s=%.3f"
 #endif
            "\n",
            total_tokens ? (double)pb_rsp_stage_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
@@ -884,7 +898,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
            ) * 1000.0 / (TPS * total_tokens) : 0.0,
            pb_rsp_slots(), g_resident_bytes
 #if PEBBLE_RSP && PEBBLE_STREAM
-           , pb_stream_slots(), pb_stream_bytes_total(), pb_stream_misses()
+           , pb_stream_slots(), pb_stream_bytes_total(), pb_stream_misses(),
+           (double)pb_stream_pi_ticks() / TPS
 #endif
            );
 

@@ -56,6 +56,7 @@ void pb_stream_tensor_done(pb_model *m, const pb_entry *e);
 bool pb_stream_enabled(void);
 uint64_t pb_stream_stall_ticks(void);
 uint64_t pb_stream_bytes_total(void);
+uint64_t pb_stream_pi_ticks(void);
 uint32_t pb_stream_slots(void);
 uint32_t pb_stream_misses(void);
 #else
