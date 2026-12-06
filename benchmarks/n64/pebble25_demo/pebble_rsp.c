@@ -66,6 +66,7 @@
 #define PB3_MAXB    6u     /* records the overlay stages per DMEM chunk */
 #define PB3_X16     512u   /* 4 planes x 64 big-endian int16 */
 #define PB3_SLOTS   3u     /* read ahead, on the RSP, recombining; 1 = sequential */
+#define PB3_PF_BOUNDARY 1u /* groups of the next tensor queued at a matvec end */
 
 static uint8_t *s_grp[PB3_SLOTS];  /* one group's records, largest tensor */
 static const uint8_t *s_src[PB3_SLOTS]; /* group bytes submitted: s_grp or a resident tensor */
@@ -79,6 +80,7 @@ static uint32_t s_slots;           /* slots actually allocated */
 static bool     s_ready;
 #endif
 static uint32_t s_commands, s_ticks;
+static uint64_t s_stage_ticks, s_recomb_ticks, s_submit_ticks;
 
 #if PEBBLE_RSP
 static void *rsp_zalloc(size_t n)
@@ -351,7 +353,12 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
     nblocks = (nx->rows + 7u) / 8u;
     grp_bytes = nblocks * PB3_REC;
     groups = nx->cols_padded / PB3_GROUP;
-    for (uint32_t g = 0; g < s_slots && g < groups; g++) {
+    /* Only the group the next matvec needs first.  cart_read()'s hit path
+     * waits for the whole PI queue, so filling all three slots here would
+     * hold the RSP idle until the last one lands; the in-matvec prefetch
+     * fills the rest while the RSP works. */
+    const uint32_t want = s_slots < PB3_PF_BOUNDARY ? s_slots : PB3_PF_BOUNDARY;
+    for (uint32_t g = 0; g < want && g < groups; g++) {
         if (!m->prefetch(m->io, m->h.data_off + nx->code_off + g * grp_bytes,
                          s_grp[g], grp_bytes))
             break;              /* queue full or unaligned: the rest waits */
@@ -405,6 +412,9 @@ void pb_rsp_init(void)
 
 uint32_t pb_rsp_commands(void) { return s_commands; }
 uint32_t pb_rsp_ticks(void) { return s_ticks; }
+uint64_t pb_rsp_stage_ticks(void) { return s_stage_ticks; }
+uint64_t pb_rsp_recomb_ticks(void) { return s_recomb_ticks; }
+uint64_t pb_rsp_submit_ticks(void) { return s_submit_ticks; }
 
 /* Called from main before the resident tensors, so the three staging slots
  * are allocated first and residency is fitted into the space that is really
@@ -451,16 +461,22 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 
     if (s_slots == 1u) {
         for (uint32_t g = 0; g < groups; g++) {
+            uint32_t ts = TICKS_READ();
             if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
                 return false;
+            s_stage_ticks += TICKS_READ() - ts;
+            ts = TICKS_READ();
             if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
                 return false;
+            s_submit_ticks += TICKS_READ() - ts;
             const uint32_t t0 = TICKS_READ();
             pb3_wait();
             s_ticks += TICKS_READ() - t0;
             s_commands++;
             data_cache_hit_invalidate(s_out[0], out_bytes);
+            ts = TICKS_READ();
             pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
+            s_recomb_ticks += TICKS_READ() - ts;
         }
 #if PEBBLE_RSP_AHEAD
         pb3_prefetch_next(m, e);
@@ -470,27 +486,37 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 
     /* Overlapped: stage g+1 while the RSP runs g, then queue g+1 before
      * recombining g so the RSP also runs under the recombine. */
+    uint32_t ts = TICKS_READ();
     if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
         return false;
+    s_stage_ticks += TICKS_READ() - ts;
+    ts = TICKS_READ();
     if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
         return false;
+    s_submit_ticks += TICKS_READ() - ts;
     s_commands++;
 
     for (uint32_t g = 1; g < groups; g++) {
         const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
+        ts = TICKS_READ();
         if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot],
                        &s_src[slot])) {
             pb3_wait();
             return false;
         }
+        s_stage_ticks += TICKS_READ() - ts;
         const uint32_t t0 = TICKS_READ();
         pb3_wait();            /* group g-1 complete */
         s_ticks += TICKS_READ() - t0;
         data_cache_hit_invalidate(s_out[prev], out_bytes);
+        ts = TICKS_READ();
         if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) != 0)
             return false;
+        s_submit_ticks += TICKS_READ() - ts;
         s_commands++;
+        ts = TICKS_READ();
         pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y);
+        s_recomb_ticks += TICKS_READ() - ts;
     }
 
     const uint32_t last = (groups - 1u) % s_slots;
@@ -498,7 +524,9 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     pb3_wait();
     s_ticks += TICKS_READ() - t0;
     data_cache_hit_invalidate(s_out[last], out_bytes);
+    ts = TICKS_READ();
     pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
+    s_recomb_ticks += TICKS_READ() - ts;
 #if PEBBLE_RSP_AHEAD
     pb3_prefetch_next(m, e);
 #endif

@@ -261,6 +261,26 @@ static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
     g_resident[PB_RESIDENT_MAX];
 static uint32_t g_resident_n, g_resident_bytes;
 
+/* Bytes the allocator can still hand out: free chunks in the current arena
+ * plus the RDRAM between the sbrk break and the heap top libdragon enforces
+ * (main sets __heap_top).  mallinfo().fordblks is only the first part; the
+ * step-1 build sized residency from it and, once the three slots were taken
+ * first, saw 11,520 B and kept nothing. */
+static uint32_t heap_avail(void)
+{
+#ifdef PB_HOST_PLATFORM
+    /* Harness mirror of the guest budget after the three slots. */
+    return 1550000u - g_resident_bytes;
+#else
+    extern char *__heap_top;
+    extern void *sbrk(int);
+    struct mallinfo mi = mallinfo();
+    uintptr_t top = (uintptr_t)__heap_top;
+    uintptr_t brk = (uintptr_t)sbrk(0);
+    return (top > brk ? (uint32_t)(top - brk) : 0u) + (uint32_t)mi.fordblks;
+#endif
+}
+
 static const uint8_t *cart_map(void *ctx, const pb_entry *e, uint32_t *bytes)
 {
     (void)ctx;
@@ -276,16 +296,11 @@ static const uint8_t *cart_map(void *ctx, const pb_entry *e, uint32_t *bytes)
 static void resident_init(pb_model *m)
 {
     int32_t order[PB_RESIDENT_MAX];
-    uint32_t n = 0, free_bytes;
+    uint32_t n = 0, avail;
 
     if (pb_rsp_slots() == 0u)
         return;                 /* CPU path: nothing streams through the map */
-#ifdef PB_HOST_PLATFORM
-    /* Mirror the guest budget (three slots already taken from ~1.9 MB). */
-    free_bytes = 1550000u;
-#else
-    free_bytes = (uint32_t)mallinfo().fordblks;
-#endif
+    avail = heap_avail();
 
     /* Largest first, by payload bytes; only tensors the RSP stages. */
     for (uint32_t t = 0; t < m->h.tensor_count && n < PB_RESIDENT_MAX; t++) {
@@ -309,7 +324,7 @@ static void resident_init(pb_model *m)
         const pb_entry *e = &m->tensors[(uint32_t)order[i]];
         uint32_t bytes = e->code_bytes + e->scale_bytes;
         uint8_t *p;
-        if (bytes + PB_RESIDENT_MARGIN > free_bytes)
+        if (bytes + PB_RESIDENT_MARGIN > avail)
             continue;           /* would eat the margin: keep it streaming */
         p = memalign(16, ((size_t)bytes + 15u) & ~(size_t)15u);
         if (!p)
@@ -324,21 +339,12 @@ static void resident_init(pb_model *m)
         g_resident[g_resident_n].bytes = bytes;
         g_resident_n++;
         g_resident_bytes += bytes;
-        free_bytes -= bytes + 64u;
+        avail = heap_avail();
     }
     m->map = g_resident_n ? cart_map : NULL;
-#ifdef PB_HOST_PLATFORM
     debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
-           ",slots=%" PRIu32 ",free=0\n", g_resident_bytes, g_resident_n,
-           pb_rsp_slots());
-#else
-    {
-        struct mallinfo mi = mallinfo();
-        debugf("T64BENCH,PEBBLE_RESIDENT,bytes=%" PRIu32 ",tensors=%" PRIu32
-               ",slots=%" PRIu32 ",free=%d\n", g_resident_bytes, g_resident_n,
-               pb_rsp_slots(), mi.fordblks);
-    }
-#endif
+           ",slots=%" PRIu32 ",free=%" PRIu32 "\n", g_resident_bytes,
+           g_resident_n, pb_rsp_slots(), heap_avail());
 }
 
 /* ------------------------------------------------------------ demo assets */
@@ -595,6 +601,14 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
            pb_rsp_commands(),
            total_bytes, budget_hit ? "exhausted" : "ok", g_text);
+    debugf("T64BENCH,PEBBLE_STAGES,stage_ms=%.3f,recomb_ms=%.3f,"
+           "submit_ms=%.3f,wait_ms=%.3f,slots=%" PRIu32
+           ",resident=%" PRIu32 "\n",
+           total_tokens ? (double)pb_rsp_stage_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_recomb_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_submit_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           pb_rsp_slots(), g_resident_bytes);
     return 0;
 }
 
@@ -739,7 +753,6 @@ int main(void)
         return fail("model_init", &status);
     model.prefetch = cart_prefetch;
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
-    pb_rsp_init(); /* no-op unless built with PEBBLE_RSP=1 */
     resident_init(&model);
     report_mem(&model, "init");
 

@@ -26,5 +26,8 @@ uint32_t pb_rsp_slots(void);
 bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y);
 uint32_t pb_rsp_commands(void);
 uint32_t pb_rsp_ticks(void);
+uint64_t pb_rsp_stage_ticks(void);
+uint64_t pb_rsp_recomb_ticks(void);
+uint64_t pb_rsp_submit_ticks(void);
 
 #endif
