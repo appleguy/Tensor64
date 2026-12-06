@@ -15,6 +15,10 @@
 #define PEBBLE_RSP 0
 #endif
 
+#if defined(T64_GUEST) && PEBBLE_RSP && PEBBLE_RSP_SCAN == 3
+#include "pebble_scan_wrap.h"
+#endif
+
 /* T64PBL01 header flag bit 3: group-major T64TIL03 records (416 B each). */
 #define PB_FLAG_TIL03 8u
 #define PB_TIL03_REC  416u  /* 384 B six-bit planes + 8 FP32 row scales */

@@ -55,6 +55,7 @@ N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
 V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
+SCAN_DIR := $(SOURCE_DIR)/../pebble25_rsp_scan
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
@@ -69,6 +70,9 @@ endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
 RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+ifeq ($(PEBBLE_RSP_SCAN),3)
+CFLAGS += -I$(SCAN_DIR)
+endif
 endif
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
@@ -82,6 +86,9 @@ OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/pebble_core.o $(BUILD_DIR)/pebble_ops.o 
        $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o
 ifeq ($(PEBBLE_RSP),1)
 OBJS += $(BUILD_DIR)/v3/pebble_v3_wrap.o $(BUILD_DIR)/v3/rsp_pebble_tile_v3.o
+ifeq ($(PEBBLE_RSP_SCAN),3)
+OBJS += $(BUILD_DIR)/scan/pebble_scan_wrap.o $(BUILD_DIR)/scan/rsp_mamba_scan_v4.o
+endif
 endif
 
 .PHONY: all assets
@@ -182,6 +189,13 @@ $(BUILD_DIR)/v3/pebble_v3_wrap.o: $(V3_DIR)/pebble_v3_wrap.c $(V3_DIR)/pebble_v3
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/v3/rsp_pebble_tile_v3.o: $(V3_DIR)/rsp_pebble_tile_v3.S $(V3_DIR)/pb3_kernel.inc $(V3_DIR)/pb3_wide_kernel.inc
+	$(rsp_obj_recipe)
+
+$(BUILD_DIR)/scan/pebble_scan_wrap.o: $(SCAN_DIR)/pebble_scan_wrap.c $(SCAN_DIR)/pebble_scan_wrap.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/scan/rsp_mamba_scan_v4.o: $(SCAN_DIR)/rsp_mamba_scan_v4.S $(PROJECT_ROOT)/benchmarks/n64/rsplib/kernels/mamba_scan_v4.inc
 	$(rsp_obj_recipe)
 
 $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c

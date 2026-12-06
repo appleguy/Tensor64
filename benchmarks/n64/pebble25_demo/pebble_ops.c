@@ -15,6 +15,10 @@
 #include "pebble_internal.h"
 #include "pebble_rsp.h"
 
+#if defined(T64_GUEST) && PEBBLE_RSP && PEBBLE_RSP_SCAN == 3
+#include "pebble_scan_wrap.h"
+#endif
+
 #define PB_EPS_NORM 1e-6f
 #define PB_EPS_GATE 1e-5f
 
@@ -309,6 +313,115 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             s_scan_kernel_ticks += TICKS_READ() - tk;
         }
 #elif PEBBLE_RSP_SCAN == 3
+#if defined(T64_GUEST) && PEBBLE_RSP
+        /* Guest: the rsplib mamba_scan_v4 RSP block updates the planar state
+         * and returns exact dots.  CPU keeps only the float prep (C/B
+         * quantize, K); the per-row update+dot runs on the RSP and the PI
+         * pump feeds the weight ring while we wait.  Arithmetic, clamps and
+         * rounding are those of the host model below (bit-exact contract is
+         * rsplib/test/check_scan_v4.py). */
+        static int16_t scan_bq[PB_SCAN_ROWS * 128u];
+        static uint8_t scan_aux[PB_SCAN_AUX_BYTES];
+        static bool scan_aux_ready;
+        float mc = 0.0f, uc;
+        int32_t dA15 = (int32_t)((double)dA * 32768.0 + 0.5);
+        uint32_t tp;
+
+        if (n != 128u || hd != PB_SCAN_ROWS)
+            return false;
+        if (dA15 > 32767) {
+            dA15 = 32767;
+            s_ssm_da_clamp++;
+        }
+        if (!scan_aux_ready) {
+            uint16_t *k = (uint16_t *)(void *)(scan_aux + PB_SCAN_K_OFF);
+            static const uint16_t cst[4] = { 0x0001u, 0x4000u, 0x3FFFu, 0xC000u };
+            uint32_t ci, cj;
+            for (ci = 0; ci < 4u; ci++)
+                for (cj = 0; cj < 8u; cj++)
+                    k[8u * ci + cj] = cst[ci];
+            scan_aux_ready = true;
+        }
+        {
+            int16_t *cq = (int16_t *)(void *)(scan_aux + PB_SCAN_CQ_OFF);
+            uint8_t *rc = scan_aux + PB_SCAN_RC_OFF;
+            uint8_t *state_head = (uint8_t *)ssm + (size_t)hh * hd * n * 4u;
+
+            tp = TICKS_READ();
+            mc = 0.0f;
+            for (j = 0; j < n; j++) {
+                float ac = fabsf(C[j]);
+                if (ac > mc) mc = ac;
+            }
+            uc = mc > 0.0f ? mc / 32767.0f : 1.0f;
+            for (j = 0; j < n; j++)
+                cq[j] = pb_ssm_i16((int32_t)lrintf(C[j] / uc));
+            for (p = 0; p < hd; p++) {
+                float xv = feat[hh * hd + p];
+                float wx = dt * xv;
+                float mb = 0.0f, ub;
+                double ubq = 0.0;
+                int32_t K = 0;
+                int16_t *bqp = scan_bq + (size_t)p * n;
+                uint8_t *r = rc + (size_t)p * 8u;
+
+                for (j = 0; j < n; j++) {
+                    float b = fabsf(wx * B[j]);
+                    if (b > mb) mb = b;
+                }
+                if (mb > s_ssm_max_mb)
+                    s_ssm_max_mb = mb;
+                ub = mb > 0.0f ? mb / 32767.0f : 0.0f;
+                if (ub > 0.0f) {
+                    double kd = (double)ub * 34359738368.0;   /* 2^35 */
+                    if (kd > 1073741824.0) {
+                        kd = 1073741824.0;
+                        s_ssm_k_clamp++;
+                    }
+                    K = pb_ssm_k32(kd);
+                    ubq = (double)K / 34359738368.0;
+                }
+                if (ubq > 0.0) {
+                    for (j = 0; j < n; j++)
+                        bqp[j] = pb_ssm_i16((int32_t)lrintf(wx * B[j] / ubq));
+                } else {
+                    for (j = 0; j < n; j++)
+                        bqp[j] = 0;
+                }
+                r[0] = (uint8_t)(dA15 >> 8);
+                r[1] = (uint8_t)dA15;
+                r[2] = 0u;
+                r[3] = 0u;
+                r[4] = (uint8_t)((uint32_t)K >> 24);
+                r[5] = (uint8_t)((uint32_t)K >> 16);
+                r[6] = (uint8_t)((uint32_t)K >> 8);
+                r[7] = (uint8_t)(uint32_t)K;
+            }
+            s_scan_prep_ticks += TICKS_READ() - tp;
+            {
+                const uint32_t tw = TICKS_READ();
+                int fence = pebble_scan_submit_fenced(state_head, scan_bq,
+                                                      scan_aux);
+                if (fence <= 0)
+                    return false;
+                while (!pebble_scan_ready(fence))
+                    pb_stream_pump();
+                pebble_scan_wait_fence(fence);
+                s_scan_kernel_ticks += TICKS_READ() - tw;
+            }
+            for (p = 0; p < hd; p++) {
+                float xv = feat[hh * hd + p];
+                int64_t dot = ((const int64_t *)(const void *)
+                               (scan_aux + PB_SCAN_DOT_OFF))[p];
+                int32_t dotq = (int32_t)(dot >> 20);
+                int32_t ad = dotq < 0 ? -dotq : dotq;
+                if (ad > s_ssm_max_dotq)
+                    s_ssm_max_dotq = ad;
+                y[hh * hd + p] = (float)((double)dot / 1048576.0 *
+                                         (double)uc) + dskip[hh] * xv;
+            }
+        }
+#else
         /* Kernel model: dA Q15, K in 2^-35 units clamped to +-2^30, state
          * clamped to +-2^23, dot emitted as floor(dot / 2^20).  This is
          * exactly what the RSP block computes (see rsplib mamba_scan_v4). */
@@ -400,6 +513,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             s_scan_kernel_ticks += TICKS_READ() - tk;
             }
         }
+#endif /* T64_GUEST RSP scan */
 #else
         for (p = 0; p < hd; p++) {
             float xv = feat[hh * hd + p];

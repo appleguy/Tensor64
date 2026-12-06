@@ -737,6 +737,9 @@ void pb_rsp_init(void)
     s_ready = true;
 #ifdef T64_GUEST
     pebble_v3_init();
+#if PEBBLE_RSP_SCAN == 3
+    pebble_scan_init();
+#endif
 #endif
 #endif
 }
