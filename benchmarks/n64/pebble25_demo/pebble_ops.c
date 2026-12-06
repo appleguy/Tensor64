@@ -8,13 +8,19 @@
  *     softmax, then residual, then a separate pre-norm GELU(exact) MLP block.
  *   - final: rmsnorm(x, lnf, eps=1e-6) @ wte^T  (head is tied to wte) */
 
+#include <libdragon.h>
 #include <math.h>
 #include <string.h>
 
 #include "pebble_internal.h"
+#include "pebble_rsp.h"
 
 #define PB_EPS_NORM 1e-6f
 #define PB_EPS_GATE 1e-5f
+
+/* Mamba2 scan time (state update + C dot), reported per token. */
+static uint64_t s_scan_ticks;
+uint64_t pb_scan_ticks(void) { return s_scan_ticks; }
 
 static float pb_silu(float v)
 {
@@ -41,8 +47,11 @@ void pb_rmsnorm(const float *x, const float *w, float *out,
 {
     float ss = 0.0f, inv;
     uint32_t i;
-    for (i = 0; i < n; i++)
+    for (i = 0; i < n; i++) {
         ss += x[i] * x[i];
+        if ((i & 63u) == 63u)
+            pb_stream_pump();
+    }
     inv = 1.0f / sqrtf(ss / (float)n + eps);
     for (i = 0; i < n; i++)
         out[i] = x[i] * inv * w[i];
@@ -89,6 +98,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
     for (d = 0; d < conv_dim; d++) {
         float acc = cb[d];
         float *row = conv_state + (size_t)d * h->d_conv;
+        pb_stream_pump();
         row[cpos] = raw[d];
         rj = cpos + 1u;
         if (rj == h->d_conv)
@@ -101,6 +111,8 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         feat[d] = pb_silu(acc);
     }
 
+    {
+    const uint32_t scan_t0 = TICKS_READ();
     for (hh = 0; hh < heads; hh++) {
         float dt = pb_softplus(dt0[hh] + dtb[hh]);
         float dA = expf(dt * -a_exp[hh]);
@@ -111,6 +123,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             float *sp = ssm + ((size_t)hh * hd + p) * n;
             float wx = dt * xv;
             float acc = 0.0f;
+            pb_stream_pump();
             for (j = 0; j < n; j++) {
                 sp[j] = sp[j] * dA + wx * B[j];
                 acc += sp[j] * C[j];
@@ -118,9 +131,14 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             y[hh * hd + p] = acc + dskip[hh] * xv;
         }
     }
+    s_scan_ticks += TICKS_READ() - scan_t0;
+    }
 
-    for (j = 0; j < inner; j++)
+    for (j = 0; j < inner; j++) {
         z[j] = y[j] * pb_silu(z[j]);
+        if ((j & 63u) == 63u)
+            pb_stream_pump();
+    }
     pb_rmsnorm(z, gn, m->w.gate, inner, PB_EPS_GATE);
 
     if (!pb_matvec(m, &m->tensors[m->idx[layer][PB_SLOT_OUT]], m->w.gate,
@@ -244,6 +262,7 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
             w[t] = acc * scale;
 #endif
             if (w[t] > maxv) maxv = w[t];
+            pb_stream_pump();
         }
         for (t = 0; t <= len; t++) {
             w[t] = expf(w[t] - maxv);
@@ -254,6 +273,7 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
             w[t] *= sum;
         for (p = 0; p < hd; p++) {
             float acc = 0.0f;
+            pb_stream_pump();
 #ifdef PB_KV_INT8
             for (t = 0; t <= len; t++)
                 acc += w[t] * vsb[t] * (float)vbase[(size_t)t * hd + p];
@@ -276,8 +296,11 @@ bool pb_attn_step(pb_model *m, uint32_t layer, uint32_t ai)
     if (!pb_matvec(m, &m->tensors[m->idx[layer][PB_SLOT_FC1]], m->w.norm,
                    m->w.mlp))
         return false;
-    for (i = 0; i < h->mlp_hidden; i++)
+    for (i = 0; i < h->mlp_hidden; i++) {
         m->w.mlp[i] = pb_gelu_exact(m->w.mlp[i]);
+        if ((i & 63u) == 63u)
+            pb_stream_pump();
+    }
     if (!pb_matvec(m, &m->tensors[m->idx[layer][PB_SLOT_FC2]], m->w.mlp, mix))
         return false;
     for (i = 0; i < dm; i++)

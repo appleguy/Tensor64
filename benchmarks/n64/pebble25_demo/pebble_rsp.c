@@ -71,13 +71,22 @@
 static uint8_t *s_grp[PB3_SLOTS];  /* one group's records, largest tensor */
 static const uint8_t *s_src[PB3_SLOTS]; /* group bytes submitted: s_grp or a resident tensor */
 static const pb_entry *s_succ[96]; /* execution-order successor per tensor id */
-static const pb_entry *s_pf_e;     /* tensor whose group 0..n-1 are queued */
+static const pb_model *s_chain_model;
+static const pb_entry *s_pf_e;     /* tensor whose group 0..n-1 are queued   */
 static uint32_t s_pf_n;
 static uint8_t *s_out[PB3_SLOTS];  /* one group's dots: nblocks * 64 B */
 static uint8_t *s_x16[PB3_SLOTS];  /* 4 x 64 int16, big-endian */
 static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine */
+static int      s_ring[PB3_SLOTS]; /* read-ahead ring slot feeding this stage */
 static uint32_t s_slots;           /* slots actually allocated */
 static bool     s_ready;
+
+#if !(PEBBLE_RSP && PEBBLE_STREAM)
+#define pb_stream_take(m, e, g, b, r) \
+    ((void)(m), (void)(e), (void)(g), (void)(b), *(r) = -1, (const uint8_t *)NULL)
+#define pb_stream_release(r) ((void)(r))
+#define pb_stream_tensor_done(m, e) ((void)(m), (void)(e))
+#endif
 #endif
 static uint32_t s_commands, s_ticks;
 static uint64_t s_stage_ticks, s_recomb_ticks, s_submit_ticks;
@@ -148,6 +157,7 @@ static void pb3_chain(pb_model *m)
     int32_t prev = -1, first = -1;
 
     memset(s_succ, 0, sizeof s_succ);
+    s_chain_model = m;
     for (uint32_t l = 0; l < m->h.n_layers; l++) {
         if (pb_layer_is_attn(&m->h, l)) {
             order = attn;
@@ -172,6 +182,29 @@ static void pb3_chain(pb_model *m)
         s_succ[m->idx_wte] = first >= 0 ? &m->tensors[first]
                                         : &m->tensors[m->idx_wte];
     }
+}
+
+const pb_entry *pb_rsp_successor(const pb_entry *e)
+{
+    if (!s_chain_model || !e || e < s_chain_model->tensors ||
+        e >= s_chain_model->tensors + s_chain_model->h.tensor_count)
+        return NULL;
+    return s_succ[e - s_chain_model->tensors];
+}
+
+/* The first matvec of a token: the first layer's input projection. */
+const pb_entry *pb_rsp_first(const pb_model *m)
+{
+    for (uint32_t l = 0; l < m->h.n_layers; l++) {
+        int32_t id;
+        if (pb_layer_is_attn(&m->h, l))
+            id = m->idx[l][PB_SLOT_WQKV];
+        else
+            id = m->idx[l][PB_SLOT_IN];
+        if (id >= 0 && (uint32_t)id < m->h.tensor_count)
+            return &m->tensors[id];
+    }
+    return NULL;
 }
 
 /* One slot holds one group of the largest quantized tensor of this model:
@@ -218,6 +251,8 @@ static bool pb3_alloc(pb_model *m)
             break;             /* keep the slots that fit, sequential if 1 */
     if (s_slots != 0u)
         pb3_chain(m);
+    for (uint32_t i = 0; i < PB3_SLOTS; i++)
+        s_ring[i] = -1;
     return s_slots != 0u;
 }
 
@@ -293,17 +328,19 @@ static void pb3_wait(void)
  * padding columns are exactly zero in every plane. */
 static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
                       uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
-                      const uint8_t **src)
+                      const uint8_t **src, int *ring)
 {
     const uint32_t cols = e->cols;
     const uint32_t nblocks = (e->rows + 7u) / 8u;
     const uint32_t grp_bytes = nblocks * PB3_REC;
     const uint32_t base_col = g * PB3_GROUP;
     const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
-    const uint8_t *stage = grp;
+    const uint8_t *stage = NULL;
     bool resident = false;
+
     float max_abs = 0.0f, s;
 
+    *ring = -1;
     /* A resident tensor already holds every group in RDRAM: read it in place
      * and skip both the DMA and the next-group prefetch. */
     if (m->map) {
@@ -315,14 +352,22 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         }
     }
     if (!resident) {
-        if (!m->read(m->io, off, grp, grp_bytes))
-            return false;
-        m->bytes_read += grp_bytes;
-        /* With three slots the next buffer holds a finished group, so the next
-         * group can arrive in it while this one is quantized and recombined. */
-        if (m->prefetch && s_slots == PB3_SLOTS && g + 1u < e->cols_padded / PB3_GROUP &&
-            !(e == s_pf_e && g + 1u < s_pf_n))
-            m->prefetch(m->io, off + grp_bytes, s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+        stage = pb_stream_take(m, e, g, grp_bytes, ring);
+        if (!stage) {
+            stage = grp;
+            if (!m->read(m->io, off, grp, grp_bytes))
+                return false;
+            m->bytes_read += grp_bytes;
+            /* With three slots the next buffer holds a finished group, so the
+             * next group can arrive in it while this one is quantized and
+             * recombined.  The read-ahead ring does this itself. */
+            if (m->prefetch && s_slots == PB3_SLOTS &&
+                g + 1u < e->cols_padded / PB3_GROUP &&
+                !(e == s_pf_e && g + 1u < s_pf_n) &&
+                !(PEBBLE_RSP && PEBBLE_STREAM))
+                m->prefetch(m->io, off + grp_bytes,
+                            s_grp[(g + 1u) % PB3_SLOTS], grp_bytes);
+        }
     }
 
     for (uint32_t c = 0; c < PB3_GROUP; c++) {
@@ -330,6 +375,8 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
         const float a = col < cols ? fabsf(x[col]) : 0.0f;
         if (a > max_abs)
             max_abs = a;
+        if ((c & 15u) == 15u)
+            pb_stream_pump();
     }
     s = max_abs > 0.0f ? 16.0f / max_abs : 16.0f;
     {
@@ -352,6 +399,8 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
             wr_be16(x16 + 128u + 2u * c, q2);
             wr_be16(x16 + 256u + 2u * c, q3);
             wr_be16(x16 + 384u + 2u * c, q4);
+            if ((c & 15u) == 15u)
+                pb_stream_pump();
         }
     }
 
@@ -362,7 +411,7 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
     return true;
 }
 
-#if PEBBLE_RSP_AHEAD
+#if PEBBLE_RSP_AHEAD && !(PEBBLE_RSP && PEBBLE_STREAM)
 /* Queue the successor's first groups into the slots that just went idle.  The
  * cart then streams through the CPU work before the next matvec (norm, conv,
  * scan, sampler) instead of idling until the next stage asks for group 0. */
@@ -429,6 +478,8 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
         const uint8_t *rec = grp + (size_t)b * PB3_REC;
         const uint8_t *dp = out + 64u * b;
         const uint32_t row = 8u * b;
+        if ((b & 15u) == 0u)
+            pb_stream_pump();
         if (row + 8u <= rows) {
             PB3_RECOMB_ROW(0u, row + 0u);
             PB3_RECOMB_ROW(1u, row + 1u);
@@ -510,7 +561,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     if (s_slots == 1u) {
         for (uint32_t g = 0; g < groups; g++) {
             uint32_t ts = TICKS_READ();
-            if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
+            if (!pb3_stage(m, e, x, g, s_grp[0], s_x16[0], &s_inv_s[0],
+                           &s_src[0], &s_ring[0]))
                 return false;
             s_stage_ticks += TICKS_READ() - ts;
             ts = TICKS_READ();
@@ -525,8 +577,12 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
             ts = TICKS_READ();
             pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
             s_recomb_ticks += TICKS_READ() - ts;
+            pb_stream_release(s_ring[0]);
+            s_ring[0] = -1;
         }
-#if PEBBLE_RSP_AHEAD
+#if PEBBLE_RSP && PEBBLE_STREAM
+        pb_stream_tensor_done(m, e);
+#elif PEBBLE_RSP_AHEAD
         pb3_prefetch_next(m, e);
 #endif
         return true;
@@ -535,7 +591,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     /* Overlapped: stage g+1 while the RSP runs g, then queue g+1 before
      * recombining g so the RSP also runs under the recombine. */
     uint32_t ts = TICKS_READ();
-    if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0]))
+    if (!pb3_stage(m, e, x, 0, s_grp[0], s_x16[0], &s_inv_s[0], &s_src[0],
+                   &s_ring[0]))
         return false;
     s_stage_ticks += TICKS_READ() - ts;
     ts = TICKS_READ();
@@ -548,7 +605,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
         ts = TICKS_READ();
         if (!pb3_stage(m, e, x, g, s_grp[slot], s_x16[slot], &s_inv_s[slot],
-                       &s_src[slot])) {
+                       &s_src[slot], &s_ring[slot])) {
             pb3_wait();
             return false;
         }
@@ -565,6 +622,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         ts = TICKS_READ();
         pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y);
         s_recomb_ticks += TICKS_READ() - ts;
+        pb_stream_release(s_ring[prev]);
+        s_ring[prev] = -1;
     }
 
     const uint32_t last = (groups - 1u) % s_slots;
@@ -575,7 +634,11 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     ts = TICKS_READ();
     pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
     s_recomb_ticks += TICKS_READ() - ts;
-#if PEBBLE_RSP_AHEAD
+    pb_stream_release(s_ring[last]);
+    s_ring[last] = -1;
+#if PEBBLE_RSP && PEBBLE_STREAM
+    pb_stream_tensor_done(m, e);
+#elif PEBBLE_RSP_AHEAD
     pb3_prefetch_next(m, e);
 #endif
     return true;

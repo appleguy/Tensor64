@@ -20,6 +20,10 @@
 #define PB_TIL03_REC  416u  /* 384 B six-bit planes + 8 FP32 row scales */
 #define PB_TIL03_CODE 384u  /* code bytes before the scale tail */
 
+#ifndef PEBBLE_STREAM
+#define PEBBLE_STREAM 0
+#endif
+
 void pb_rsp_init(void);
 bool pb_rsp_prealloc(pb_model *m);
 uint32_t pb_rsp_slots(void);
@@ -29,5 +33,33 @@ uint32_t pb_rsp_ticks(void);
 uint64_t pb_rsp_stage_ticks(void);
 uint64_t pb_rsp_recomb_ticks(void);
 uint64_t pb_rsp_submit_ticks(void);
+
+/* Execution-order chain (same order the per-token matvecs run). */
+const pb_entry *pb_rsp_successor(const pb_entry *e);
+const pb_entry *pb_rsp_first(const pb_model *m);
+
+/* Mamba2 scan ticks (state update + C dot), for the stages row. */
+uint64_t pb_scan_ticks(void);
+
+#if PEBBLE_RSP && PEBBLE_STREAM
+/* RDRAM read-ahead ring, implemented in main.c over the pack reader.  The
+ * pump starts the next group's PI DMA only when the PI is idle, so it never
+ * blocks; the matvec consumes groups in execution order and releases each
+ * one after its recombine. */
+void pb_stream_init(pb_model *m);
+void pb_stream_prime(pb_model *m);
+void pb_stream_pump(void);
+const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
+                              uint32_t bytes, int *ring);
+void pb_stream_release(int ring);
+void pb_stream_tensor_done(pb_model *m, const pb_entry *e);
+bool pb_stream_enabled(void);
+uint64_t pb_stream_stall_ticks(void);
+uint64_t pb_stream_bytes_total(void);
+uint32_t pb_stream_slots(void);
+uint32_t pb_stream_misses(void);
+#else
+static inline void pb_stream_pump(void) {}
+#endif
 
 #endif

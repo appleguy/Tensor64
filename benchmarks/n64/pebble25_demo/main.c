@@ -252,11 +252,261 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     return true;
 }
 
+/* --------------------------------------------------------- read-ahead ring */
+#if PEBBLE_RSP && PEBBLE_STREAM
+#ifndef PB_RESIDENT_MARGIN
+#define PB_RESIDENT_MARGIN 65536u  /* heap kept free for later allocations */
+#endif
+static uint32_t heap_avail(void);
+/* The token's matvec order is fixed, so the whole weight stream can be queued
+ * before the CPU asks for it.  One group-sized slot per ring entry; the pump
+ * starts the next slot's PI DMA only when the PI is idle, so it is safe to
+ * call from any CPU loop and never blocks.  The matvec consumes slots in
+ * execution order (zero copy: the RSP reads the ring directly) and releases
+ * each one after its recombine.  Static residency is skipped in this mode;
+ * the ring replaces it with the rooms between matvecs. */
+#define PB_STREAM_MAX 12u
+enum { PB_CH_FREE = 0, PB_CH_DMA, PB_CH_READY, PB_CH_USED };
+
+static struct {
+    uint8_t *buf;
+    const pb_entry *e;
+    uint32_t g;
+    uint32_t bytes;
+    uint8_t state;
+} g_str_slot[PB_STREAM_MAX];
+static uint8_t g_str_q[PB_STREAM_MAX];  /* slot ids, FIFO = execution order */
+static uint32_t g_str_qhead, g_str_qn;
+static int g_str_busy;                  /* slot whose DMA is in flight */
+static uint32_t g_str_slots, g_str_group;
+static const pb_entry *g_str_e;         /* next group to enqueue */
+static uint32_t g_str_g;
+static pb_model *g_str_m;
+static bool g_str_on;
+static uint64_t g_str_stall, g_str_bytes;
+static uint32_t g_str_misses;
+
+static uint32_t stream_group_bytes(const pb_entry *e)
+{
+    return ((e->rows + 7u) / 8u) * PB_TIL03_REC;
+}
+
+static bool stream_ok(const pb_model *m, const pb_entry *e)
+{
+    return e && e->kind == 0u && e->bits == 6u &&
+           (m->h.flags & PB_FLAG_TIL03) != 0u && m->h.group == 64u &&
+           e->cols_padded % 64u == 0u && e->cols_padded != 0u;
+}
+
+void pb_stream_init(pb_model *m)
+{
+    uint32_t avail, n, i;
+
+    g_str_m = m;
+    g_str_e = NULL;
+    g_str_g = 0;
+    g_str_qhead = g_str_qn = 0;
+    g_str_busy = -1;
+    g_str_slots = g_str_group = 0;
+    g_str_on = false;
+    if (pb_rsp_slots() == 0u)
+        return;
+
+    for (i = 0; i < m->h.tensor_count; i++)
+        if (stream_ok(m, &m->tensors[i])) {
+            uint32_t b = stream_group_bytes(&m->tensors[i]);
+            if (b > g_str_group)
+                g_str_group = b;
+        }
+    if (g_str_group == 0u)
+        return;
+
+    /* s_grp/s_out/s_x16 are already allocated; fit the ring in what is left
+     * with the same margin residency used, so a failed ring leaves the old
+     * path intact. */
+    avail = heap_avail();
+    n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
+    if (n > PB_STREAM_MAX)
+        n = PB_STREAM_MAX;
+    for (i = 0; i < n; i++) {
+        g_str_slot[i].buf = memalign(16, g_str_group);
+        if (!g_str_slot[i].buf)
+            break;
+        g_str_slot[i].state = PB_CH_FREE;
+        g_str_slot[i].e = NULL;
+        g_str_slots = i + 1u;
+    }
+    g_str_on = g_str_slots >= 2u;
+    if (!g_str_on) {
+        for (i = 0; i < g_str_slots; i++)
+            free(g_str_slot[i].buf);
+        g_str_slots = 0;
+    }
+    debugf("T64BENCH,PEBBLE_STREAM,slots=%" PRIu32 ",bytes=%" PRIu32
+           ",group=%" PRIu32 ",avail=%" PRIu32 ",on=%d\n",
+           g_str_slots, g_str_slots * g_str_group, g_str_group, avail,
+           (int)g_str_on);
+}
+
+void pb_stream_prime(pb_model *m)
+{
+    if (!g_str_on)
+        return;
+    if (!g_str_e) {
+        g_str_e = pb_rsp_first(m);
+        g_str_g = 0;
+    }
+    pb_stream_pump();
+}
+
+static void stream_advance(void)
+{
+    uint32_t guard = 0;
+    while (g_str_e && guard++ < 4096u) {
+        if (!stream_ok(g_str_m, g_str_e)) {
+            g_str_e = pb_rsp_successor(g_str_e);
+            g_str_g = 0;
+            continue;
+        }
+        if (g_str_g < g_str_e->cols_padded / 64u)
+            return;
+        g_str_e = pb_rsp_successor(g_str_e);
+        g_str_g = 0;
+    }
+}
+
+static int stream_free_slot(void)
+{
+    for (uint32_t i = 0; i < g_str_slots; i++)
+        if (g_str_slot[i].state == PB_CH_FREE)
+            return (int)i;
+    return -1;
+}
+
+void pb_stream_pump(void)
+{
+    int slot;
+    const pb_entry *e;
+    uint32_t bytes, off;
+
+    if (!g_str_on)
+        return;
+
+    if (g_str_busy >= 0) {
+#ifdef PB_HOST_PLATFORM
+        /* Host dma_read_async copies synchronously. */
+#else
+        if (*(volatile uint32_t *)0xA4600010u & 3u)
+            return;
+#endif
+        g_str_slot[g_str_busy].state = PB_CH_READY;
+        g_str_busy = -1;
+    }
+
+    stream_advance();
+    if (!g_str_e || g_str_qn >= g_str_slots)
+        return;
+    slot = stream_free_slot();
+    if (slot < 0)
+        return;
+    e = g_str_e;
+    bytes = stream_group_bytes(e);
+    off = g_str_m->h.data_off + e->code_off + g_str_g * bytes;
+    if (bytes > g_str_group || off > g_pack.bytes ||
+        bytes > g_pack.bytes - off)
+        return;
+
+    {
+        uint8_t *dst = g_str_slot[slot].buf;
+        data_cache_hit_writeback_invalidate(dst, bytes);
+#ifndef PB_HOST_PLATFORM
+        if (*(volatile uint32_t *)0xA4600010u & 3u)
+            return;
+        dma_read_async(dst, g_pack.addr + off, bytes);
+        g_str_slot[slot].state = PB_CH_DMA;
+        g_str_busy = slot;
+#else
+        dma_read_async(dst, g_pack.addr + off, bytes);
+        dma_wait();
+        g_str_slot[slot].state = PB_CH_READY;
+#endif
+    }
+    g_str_slot[slot].e = e;
+    g_str_slot[slot].g = g_str_g;
+    g_str_slot[slot].bytes = bytes;
+    g_str_q[(g_str_qhead + g_str_qn) % PB_STREAM_MAX] = (uint8_t)slot;
+    g_str_qn++;
+    g_str_m->bytes_read += bytes;
+    g_str_bytes += bytes;
+    g_str_g++;
+}
+
+const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
+                              uint32_t bytes, int *ring)
+{
+    *ring = -1;
+    if (!g_str_on)
+        return NULL;
+
+    pb_stream_pump();
+    if (g_str_qn != 0u) {
+        uint32_t slot = g_str_q[g_str_qhead];
+        if (g_str_slot[slot].e == e && g_str_slot[slot].g == g &&
+            g_str_slot[slot].bytes == bytes) {
+            if (g_str_slot[slot].state != PB_CH_READY) {
+                uint32_t t0 = TICKS_READ();
+                while (g_str_slot[slot].state != PB_CH_READY)
+                    pb_stream_pump();
+                g_str_stall += TICKS_READ() - t0;
+            }
+            g_str_qhead = (g_str_qhead + 1u) % PB_STREAM_MAX;
+            g_str_qn--;
+            g_str_slot[slot].state = PB_CH_USED;
+            *ring = (int)slot;
+            return g_str_slot[slot].buf;
+        }
+    }
+    /* Not queued at the head (first group of a run, or the pump had no room):
+     * the caller reads synchronously into its own staging buffer. */
+    (void)m;
+    g_str_misses++;
+    return NULL;
+}
+
+void pb_stream_release(int ring)
+{
+    if (g_str_on && ring >= 0 && (uint32_t)ring < g_str_slots &&
+        g_str_slot[ring].state == PB_CH_USED) {
+        g_str_slot[ring].state = PB_CH_FREE;
+        g_str_slot[ring].e = NULL;
+    }
+}
+
+void pb_stream_tensor_done(pb_model *m, const pb_entry *e)
+{
+    if (!g_str_on)
+        return;
+    if (g_str_e == e) {
+        g_str_e = pb_rsp_successor(e);
+        g_str_g = 0;
+    }
+    (void)m;
+}
+
+bool pb_stream_enabled(void) { return g_str_on; }
+uint64_t pb_stream_stall_ticks(void) { return g_str_stall; }
+uint64_t pb_stream_bytes_total(void) { return g_str_bytes; }
+uint32_t pb_stream_slots(void) { return g_str_slots; }
+uint32_t pb_stream_misses(void) { return g_str_misses; }
+#endif /* PEBBLE_RSP && PEBBLE_STREAM */
+
 /* Tensors kept whole in RDRAM for the run: the largest streamed tensors that
  * fit what is left after the RSP staging slots.  The RSP path reads each group
  * in place instead of the cart. */
 #define PB_RESIDENT_MAX 96u
+#ifndef PB_RESIDENT_MARGIN
 #define PB_RESIDENT_MARGIN 65536u  /* heap kept free for later allocations */
+#endif
 static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
     g_resident[PB_RESIDENT_MAX];
 static uint32_t g_resident_n, g_resident_bytes;
@@ -298,6 +548,16 @@ static void resident_init(pb_model *m)
     int32_t order[PB_RESIDENT_MAX];
     uint32_t n = 0, avail;
 
+#if PEBBLE_RSP && PEBBLE_STREAM
+    /* The read-ahead ring already holds the execution-order stream; keeping
+     * whole tensors here would only take the ring's room. */
+    if (pb_stream_enabled()) {
+        m->map = NULL;
+        debugf("T64BENCH,PEBBLE_RESIDENT,bytes=0,tensors=0,slots=%" PRIu32
+               ",free=%" PRIu32 "\n", pb_rsp_slots(), heap_avail());
+        return;
+    }
+#endif
     if (pb_rsp_slots() == 0u)
         return;                 /* CPU path: nothing streams through the map */
     avail = heap_avail();
@@ -521,6 +781,11 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
             uint32_t rsp0 = pb_rsp_ticks(), rspc0 = pb_rsp_commands();
             uint64_t bytes0 = m->bytes_read;
+            uint64_t scan0 = pb_scan_ticks();
+#if PEBBLE_RSP && PEBBLE_STREAM
+            uint64_t stall0 = pb_stream_stall_ticks();
+            uint64_t ringb0 = pb_stream_bytes_total();
+#endif
             bool ok = feed(m, next);
             uint32_t t1 = TICKS_READ();
             uint32_t ticks = t1 - t0;
@@ -529,6 +794,14 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t rsp_cmds = pb_rsp_commands() - rspc0;
             uint32_t dmas = g_dma_count - dma0;
             uint64_t bytes = m->bytes_read - bytes0;
+            uint64_t scan_ticks = pb_scan_ticks() - scan0;
+#if PEBBLE_RSP && PEBBLE_STREAM
+            uint64_t stall_ticks = pb_stream_stall_ticks() - stall0;
+            uint64_t ringb = pb_stream_bytes_total() - ringb0;
+#else
+            uint64_t stall_ticks = 0;
+            uint64_t ringb = 0;
+#endif
 
             if (!ok) {
                 debugf("T64BENCH,PEBBLE_FAIL,stage=step,prompt=%u,step=%u\n",
@@ -556,7 +829,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        "ticks=%" PRIu32 ",ms=%.3f,pi_ticks=%" PRIu32
                        ",pi_ms=%.3f,pi_bytes=%" PRIu64 ",pi_dma=%" PRIu32
                        ",rsp_ticks=%" PRIu32 ",rsp_ms=%.3f,rsp_cmds=%" PRIu32
-                       ",cpu_ms=%.3f,stream_mb_s=%.4f,ok=1\n",
+                       ",cpu_ms=%.3f,stream_mb_s=%.4f,scan_ms=%.3f"
+                       ",stall_ms=%.3f,ring_bytes=%" PRIu64 ",ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
                        (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
                        pi_ticks, (double)pi_ticks * 1000.0 / TPS,
@@ -567,7 +841,9 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                            ? (double)(ticks - pi_ticks - rsp_ticks) * 1000.0 / TPS
                            : 0.0,
                        pi_ticks ? (double)bytes * TPS / (1048576.0 * (double)pi_ticks)
-                                : 0.0);
+                                : 0.0,
+                       (double)scan_ticks * 1000.0 / TPS,
+                       (double)stall_ticks * 1000.0 / TPS, ringb);
             }
             if (next == 0) /* <|eos|> */
                 break;
@@ -587,6 +863,31 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
     status->verification = "PASS";
     t64_status_update(status);
 
+    debugf("T64BENCH,PEBBLE_STAGES,stage_ms=%.3f,recomb_ms=%.3f,"
+           "submit_ms=%.3f,wait_ms=%.3f,scan_ms=%.3f,stall_ms=%.3f"
+           ",slots=%" PRIu32 ",resident=%" PRIu32
+#if PEBBLE_RSP && PEBBLE_STREAM
+           ",ring_slots=%" PRIu32 ",ring_bytes=%" PRIu64 ",ring_misses=%" PRIu32
+#endif
+           "\n",
+           total_tokens ? (double)pb_rsp_stage_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_recomb_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_submit_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)pb_scan_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
+           total_tokens ? (double)(
+#if PEBBLE_RSP && PEBBLE_STREAM
+               pb_stream_stall_ticks()
+#else
+               (uint64_t)0
+#endif
+           ) * 1000.0 / (TPS * total_tokens) : 0.0,
+           pb_rsp_slots(), g_resident_bytes
+#if PEBBLE_RSP && PEBBLE_STREAM
+           , pb_stream_slots(), pb_stream_bytes_total(), pb_stream_misses()
+#endif
+           );
+
     debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"
            "d_model=%u,layers=%u,prompts=%u,tokens=%u,gen_target=%u,"
            "ticks=%" PRIu64 ",ms_per_token=%.3f,pi_ms_per_token=%.3f,"
@@ -601,14 +902,6 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
            pb_rsp_commands(),
            total_bytes, budget_hit ? "exhausted" : "ok", g_text);
-    debugf("T64BENCH,PEBBLE_STAGES,stage_ms=%.3f,recomb_ms=%.3f,"
-           "submit_ms=%.3f,wait_ms=%.3f,slots=%" PRIu32
-           ",resident=%" PRIu32 "\n",
-           total_tokens ? (double)pb_rsp_stage_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
-           total_tokens ? (double)pb_rsp_recomb_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
-           total_tokens ? (double)pb_rsp_submit_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
-           total_tokens ? (double)pb_rsp_ticks() * 1000.0 / (TPS * total_tokens) : 0.0,
-           pb_rsp_slots(), g_resident_bytes);
     return 0;
 }
 
@@ -753,6 +1046,10 @@ int main(void)
         return fail("model_init", &status);
     model.prefetch = cart_prefetch;
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
+#if PEBBLE_RSP && PEBBLE_STREAM
+    pb_stream_init(&model);    /* ring takes the room residency would have used */
+    pb_stream_prime(&model);
+#endif
     resident_init(&model);
     report_mem(&model, "init");
 
