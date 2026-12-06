@@ -259,13 +259,19 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
 #endif
 static uint32_t heap_avail(void);
 /* The token's matvec order is fixed, so the whole weight stream can be queued
- * before the CPU asks for it.  One group-sized slot per ring entry; the pump
- * starts the next slot's PI DMA only when the PI is idle, so it is safe to
- * call from any CPU loop and never blocks.  The matvec consumes slots in
- * execution order (zero copy: the RSP reads the ring directly) and releases
- * each one after its recombine.  Static residency is skipped in this mode;
- * the ring replaces it with the rooms between matvecs. */
-#define PB_STREAM_MAX 12u
+ * before the CPU asks for it. The pump starts one PI DMA only when PI is
+ * idle and never blocks. The RSP reads the ring directly. With scale relay
+ * the CPU never reads or writes the weight bytes at all; the RSP fence is
+ * the last reader. Static residency is skipped in streaming mode. */
+#define PB_STREAM_LINEAR_MAX 12u
+#if PEBBLE_PACKED_RING
+#if !PEBBLE_SCALE_DMA
+#error The packed PI arena requires scale relay
+#endif
+#define PB_STREAM_MAX 64u
+#else
+#define PB_STREAM_MAX PB_STREAM_LINEAR_MAX
+#endif
 enum { PB_CH_FREE = 0, PB_CH_DMA, PB_CH_READY, PB_CH_USED };
 
 static struct {
@@ -289,6 +295,65 @@ static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
 #endif
 static uint64_t g_str_pi_ticks;   /* issue-to-observed-completion, ring only */
 static uint32_t g_str_misses;
+
+#if PEBBLE_PACKED_RING
+/* Descriptor allocation and consumption are FIFO. A taken slice still
+ * occupies bytes until its last reader releases it; if releases arrive
+ * out of order, only the free prefix can be reclaimed. */
+static uint8_t *g_str_pool;
+static uint32_t g_pool_cap, g_pool_wr, g_pool_head, g_pool_n;
+static uint32_t g_pool_live, g_pool_high, g_pool_wraps;
+
+static int stream_pool_find(uint32_t bytes, uint32_t *off)
+{
+    if (g_pool_n == PB_STREAM_MAX)
+        return -1;
+    const uint32_t wr = g_pool_wr;
+    if (g_pool_n == 0u) {
+        *off = 0u;
+    } else {
+        const uint32_t rd = (uint32_t)(g_str_slot[g_pool_head].buf - g_str_pool);
+        if (wr == rd)
+            return -1;
+        if (wr < rd) {
+            if (bytes > rd - wr)
+                return -1;
+            *off = wr;
+        } else if (bytes <= g_pool_cap - wr) {
+            *off = wr;
+        } else {
+            if (bytes > rd)
+                return -1;
+            *off = 0u;
+        }
+    }
+    return (int)((g_pool_head + g_pool_n) % PB_STREAM_MAX);
+}
+
+static void stream_pool_commit(int slot, uint32_t off, uint32_t bytes)
+{
+    g_str_slot[slot].buf = g_str_pool + off;
+    if (off < g_pool_wr || off + bytes == g_pool_cap)
+        ++g_pool_wraps;
+    g_pool_wr = (off + bytes == g_pool_cap) ? 0u : off + bytes;
+    ++g_pool_n;
+    g_pool_live += bytes;
+    if (g_pool_live > g_pool_high)
+        g_pool_high = g_pool_live;
+}
+
+static void stream_pool_retire(void)
+{
+    while (g_pool_n != 0u && g_str_slot[g_pool_head].state == PB_CH_FREE) {
+        g_pool_live -= g_str_slot[g_pool_head].bytes;
+        g_pool_head = (g_pool_head + 1u) % PB_STREAM_MAX;
+        --g_pool_n;
+    }
+    if (g_pool_n == 0u)
+        g_pool_wr = 0u;
+}
+#endif
+
 
 static uint32_t stream_group_bytes(const pb_entry *e)
 {
@@ -330,8 +395,29 @@ void pb_stream_init(pb_model *m)
      * path intact. */
     avail = heap_avail();
     n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
-    if (n > PB_STREAM_MAX)
-        n = PB_STREAM_MAX;
+    if (n > PB_STREAM_LINEAR_MAX)
+        n = PB_STREAM_LINEAR_MAX;
+#if PEBBLE_PACKED_RING
+    /* Same byte budget as the old fixed-slot ring. Four maximum-size
+     * groups leave a contiguous allocation even across wrap when only one
+     * RSP group is held. If allocation fails keep the fixed-slot path. */
+    if (n >= 4u) {
+        g_pool_cap = n * g_str_group;
+        g_str_pool = memalign(16, g_pool_cap);
+        if (g_str_pool) {
+            memset(g_str_slot, 0, sizeof(g_str_slot));
+            g_pool_wr = g_pool_head = g_pool_n = 0u;
+            g_pool_live = g_pool_high = g_pool_wraps = 0u;
+            data_cache_hit_writeback_invalidate(g_str_pool, g_pool_cap);
+            g_str_slots = PB_STREAM_MAX;
+            g_str_on = true;
+            debugf("T64BENCH,PEBBLE_STREAM,slots=%u,bytes=%" PRIu32
+                   ",group=%" PRIu32 ",avail=%" PRIu32 ",on=1,packed=1,linear_slots=%" PRIu32 "\n",
+                   PB_STREAM_MAX, g_pool_cap, g_str_group, avail, n);
+            return;
+        }
+    }
+#endif
     for (i = 0; i < n; i++) {
         g_str_slot[i].buf = memalign(16, g_str_group);
         if (!g_str_slot[i].buf)
@@ -397,6 +483,9 @@ void pb_stream_pump(void)
     int slot;
     const pb_entry *e;
     uint32_t bytes, off;
+#if PEBBLE_PACKED_RING
+    uint32_t pool_off = 0u;
+#endif
 
     if (!g_str_on)
         return;
@@ -416,9 +505,6 @@ void pb_stream_pump(void)
     stream_advance();
     if (!g_str_e || g_str_qn >= g_str_slots)
         return;
-    slot = stream_free_slot();
-    if (slot < 0)
-        return;
     e = g_str_e;
     bytes = stream_group_bytes(e);
     off = g_str_m->h.data_off + e->code_off + g_str_g * bytes;
@@ -426,14 +512,27 @@ void pb_stream_pump(void)
         bytes > g_pack.bytes - off)
         return;
 
+#if PEBBLE_PACKED_RING
+    slot = g_str_pool ? stream_pool_find(bytes, &pool_off) : stream_free_slot();
+#else
+    slot = stream_free_slot();
+#endif
+    if (slot < 0)
+        return;
     {
+#ifndef PB_HOST_PLATFORM
+        if (*(volatile uint32_t *)0xA4600010u & 3u)
+            return;
+#endif
+#if PEBBLE_PACKED_RING
+        if (g_str_pool)
+            stream_pool_commit(slot, pool_off, bytes);
+#endif
         uint8_t *dst = g_str_slot[slot].buf;
 #if !PEBBLE_SCALE_DMA
         data_cache_hit_writeback_invalidate(dst, bytes);
 #endif
 #ifndef PB_HOST_PLATFORM
-        if (*(volatile uint32_t *)0xA4600010u & 3u)
-            return;
         dma_read_async(dst, g_pack.addr + off, bytes);
         g_str_pi_start = TICKS_READ();
         g_str_slot[slot].state = PB_CH_DMA;
@@ -543,6 +642,10 @@ void pb_stream_release(int ring)
         g_str_slot[ring].state == PB_CH_USED) {
         g_str_slot[ring].state = PB_CH_FREE;
         g_str_slot[ring].e = NULL;
+#if PEBBLE_PACKED_RING
+        if (g_str_pool)
+            stream_pool_retire();
+#endif
     }
 }
 
@@ -980,6 +1083,12 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
     debugf("T64BENCH,PEBBLE_PIPE,early_jobs=%" PRIu32 ",early_ms=%.3f\n",
            pb_rsp_early_jobs(),
            total_tokens ? (double)pb_rsp_early_ticks() * 1000.0 / (TPS * total_tokens) : 0.0);
+#endif
+
+#if PEBBLE_RSP && PEBBLE_STREAM && PEBBLE_PACKED_RING
+    if (g_str_pool)
+        debugf("T64BENCH,PEBBLE_ARENA,cap=%" PRIu32 ",peak=%" PRIu32
+               ",wraps=%" PRIu32 "\n", g_pool_cap, g_pool_high, g_pool_wraps);
 #endif
 
     debugf("T64BENCH,PEBBLE_DONE,build=%s,pack_bytes=%" PRIu32 ",vocab=%u,"

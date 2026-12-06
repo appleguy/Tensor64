@@ -20,6 +20,8 @@ PEBBLE_WIDE ?= 1
 PEBBLE_SCALE_DMA ?= $(PEBBLE_WIDE)
 # Schedule completed recombine work while waiting on the next weight group.
 PEBBLE_PIPELINE ?= $(PEBBLE_SCALE_DMA)
+# Pack variable-sized weight groups into the same byte budget.
+PEBBLE_PACKED_RING ?= $(PEBBLE_SCALE_DMA)
 BIN := $(BUILD_DIR)/pebble_host_demo
 SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion \
@@ -43,7 +45,7 @@ KV8_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
 # equal the CPU build's, with a T64TIL03 pack.
 RSP_BIN := $(BUILD_DIR)/pebble_host_demo_rsp
 RSP_SRC := main.c pebble_core.c pebble_ops.c pebble_rsp.c host_demo.c
-RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) -I../pebble25_rsp_v3
+RSP_CFLAGS := $(CFLAGS) -DPEBBLE_RSP=1 -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) -I../pebble25_rsp_v3
 
 all: $(BIN)
 

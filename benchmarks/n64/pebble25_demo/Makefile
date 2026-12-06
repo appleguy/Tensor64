@@ -18,6 +18,8 @@ PEBBLE_WIDE ?= 1
 PEBBLE_SCALE_DMA ?= $(PEBBLE_WIDE)
 # Schedule completed recombine work while waiting on the next weight group.
 PEBBLE_PIPELINE ?= $(PEBBLE_SCALE_DMA)
+# Pack variable-sized weight groups into the same byte budget.
+PEBBLE_PACKED_RING ?= $(PEBBLE_SCALE_DMA)
 # 1 = stage the next group and queue its command while the RSP runs the
 # previous one and read the one after from the cart (three group buffers);
 # 0 = strictly sequential pass (A/B timing).
@@ -55,7 +57,7 @@ V2_DIR := $(SOURCE_DIR)/../pebble25_rsp_v2
 V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
-          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
+          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
