@@ -108,6 +108,32 @@ static void wr_be16(uint8_t *p, int v)
     p[1] = (uint8_t)((uint16_t)v & 0xFFu);
 }
 
+/* The RSP returns big-endian int16 dots; the scale tails are big-endian FP32.
+ * The guest is big-endian, so native halfword and float loads are exact and
+ * one instruction each; the little-endian host keeps the byte readers. */
+#ifdef T64_GUEST
+#define PB3_LD16(p)  (*(const int16_t *)(p))
+#define PB3_LDF32(p) (*(const float *)(p))
+#else
+#define PB3_LD16(p)  ((int16_t)rd_be16(p))
+#define PB3_LDF32(p) pb_f32_from_be(pb_be32(p))
+#endif
+
+/* Round to nearest (ties to even) in one FP convert.  The guest's libm
+ * lrintf is an out-of-line call; cvt.w.s uses the FPU's default rounding. */
+static inline int32_t pb3_round(float v)
+{
+#ifdef T64_GUEST
+    float t;
+    int32_t n;
+    __asm__("cvt.w.s %0,%1" : "=f"(t) : "f"(v));
+    __asm__("mfc1 %0,%1" : "=r"(n) : "f"(t));
+    return n;
+#else
+    return (int32_t)lrintf(v);
+#endif
+}
+
 /* The matvec order is fixed for a token, so every tensor has one successor:
  * per layer, either wqkv -> wo -> fc1 -> fc2 (attention) or in -> out (mamba),
  * then the next layer, after the last layer the lm head, and the lm head wraps
@@ -306,18 +332,26 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
             max_abs = a;
     }
     s = max_abs > 0.0f ? 16.0f / max_abs : 16.0f;
-    memset(x16, 0, PB3_X16);
-    for (uint32_t c = 0; c < PB3_GROUP; c++) {
-        const uint32_t col = base_col + c;
-        float r = col < cols ? x[col] : 0.0f;
-        float step = s;
-        for (int k = 0; k < 4; k++) {
-            int q = (int)lrintf(r * step);
-            if (q > 16) q = 16;
-            else if (q < -16) q = -16;
-            wr_be16(x16 + 128u * (uint32_t)k + 2u * c, q);
-            r -= (float)q / step;
-            step *= 32.0f;
+    {
+        const float gs = s * 32768.0f;
+        memset(x16, 0, PB3_X16);
+        for (uint32_t c = 0; c < PB3_GROUP; c++) {
+            const uint32_t col = base_col + c;
+            const float xv = col < cols ? x[col] : 0.0f;
+            /* N holds S*x in 2^-15 units; the four planes fall out of integer
+             * shifts, so one convert replaces four lrintf calls and their
+             * residual divides.  Each digit stays in [-16, 16] by construction. */
+            const int32_t N = pb3_round(xv * gs);
+            const int32_t q1 = (N + 16384) >> 15;
+            int32_t rem = N - q1 * 32768;
+            const int32_t q2 = (rem + 512) >> 10;
+            rem -= q2 * 1024;
+            const int32_t q3 = (rem + 16) >> 5;
+            const int32_t q4 = rem - q3 * 32;
+            wr_be16(x16 + 2u * c, q1);
+            wr_be16(x16 + 128u + 2u * c, q2);
+            wr_be16(x16 + 256u + 2u * c, q3);
+            wr_be16(x16 + 384u + 2u * c, q4);
         }
     }
 
@@ -372,27 +406,41 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
 #endif
 
 /* Recombine: each row carries its own FP32 scale (the CPU path's fp16
- * scale / 1024, written exactly as fp32 here). */
+ * scale / 1024, written exactly as fp32 here).  The four returned planes are
+ * the digits of one fixed-point value: I = d1*2^15 + d2*2^10 + d3*2^5 + d4,
+ * so I * 2^-25 * scale * inv_s is the row's contribution. */
+#define PB3_RECOMB_ROW(r, row) do { \
+    const uint8_t *q_ = dp + 2u * (r); \
+    const int32_t I_ = (int32_t)PB3_LD16(q_) * 32768 \
+                     + (int32_t)PB3_LD16(q_ + 16u) * 1024 \
+                     + (int32_t)PB3_LD16(q_ + 32u) * 32 \
+                     + (int32_t)PB3_LD16(q_ + 48u); \
+    y[(row)] += (float)I_ * c * PB3_LDF32(rec + PB3_CODE + 4u * (r)); \
+} while (0)
+
 static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
                           const uint8_t *out, float inv_s, float *y)
 {
     const uint32_t rows = e->rows;
     const uint32_t nblocks = (rows + 7u) / 8u;
+    const float c = inv_s * (1.0f / 33554432.0f);   /* 2^-25 */
 
     for (uint32_t b = 0; b < nblocks; b++) {
         const uint8_t *rec = grp + (size_t)b * PB3_REC;
         const uint8_t *dp = out + 64u * b;
-        for (uint32_t r = 0; r < 8u; r++) {
-            const uint32_t row = 8u * b + r;
-            const float scale = pb_f32_from_be(pb_be32(rec + PB3_CODE + 4u * r));
-            const float dot =
-                (float)(int16_t)rd_be16(dp + 2u * r)
-                + (float)(int16_t)rd_be16(dp + 16u + 2u * r) * (1.0f / 32.0f)
-                + (float)(int16_t)rd_be16(dp + 32u + 2u * r) * (1.0f / 1024.0f)
-                + (float)(int16_t)rd_be16(dp + 48u + 2u * r) * (1.0f / 32768.0f);
-            if (row >= rows)
-                break;
-            y[row] += dot * inv_s * (scale * (1.0f / 1024.0f));
+        const uint32_t row = 8u * b;
+        if (row + 8u <= rows) {
+            PB3_RECOMB_ROW(0u, row + 0u);
+            PB3_RECOMB_ROW(1u, row + 1u);
+            PB3_RECOMB_ROW(2u, row + 2u);
+            PB3_RECOMB_ROW(3u, row + 3u);
+            PB3_RECOMB_ROW(4u, row + 4u);
+            PB3_RECOMB_ROW(5u, row + 5u);
+            PB3_RECOMB_ROW(6u, row + 6u);
+            PB3_RECOMB_ROW(7u, row + 7u);
+        } else {
+            for (uint32_t r = 0; row + r < rows; r++)
+                PB3_RECOMB_ROW(r, row + r);
         }
     }
 }
