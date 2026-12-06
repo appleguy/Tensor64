@@ -102,3 +102,20 @@ exactly once in both builds.
 - Default build (`PEBBLE_DBLBUF` unset) compiles the pipelined reader (=1): the
   committed ROM behaviour is the new one — decode output unchanged (parity
   evidence above), DMA schedule and timing changed as measured.
+
+## Status addendum (re-verified 2026-12-05, on resume)
+
+Re-checked the gates against the archived artifacts on mac.local, all still hold:
+`lane_before.toks` vs `lane_after.toks` (HOST, 100 tokens each) are byte-identical;
+EMU `run-dblbuf-before` (90 tokens) and `run-dbluf-after` (91) are prefix-equal to
+the HOST stream, including the first 16 tokens. ROM shas on disk still match the
+table above (`4b501150…83f8c8` / `762ad5e8…7aedc31`).
+
+**This ring is no longer the shipped reader.** It was replaced by 21ef4b2b5
+("pebble25: zero-copy cart read-ahead for the RSP path", 2026-12-05), which
+DMA's the next group's records straight into a third slot instead of staging
+through a copy: the ring's slots filled without hitting, and the memcpy made a
+hit slower than the transfer it saved. That change measured 2689 → 1959
+ms/token PHYSICAL with 160/160 token ids equal to the host path. Read this note
+as the record of what the offset-keyed staging ring was worth (−0.80 % EMU),
+not as the current design.
