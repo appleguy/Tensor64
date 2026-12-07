@@ -14,6 +14,9 @@ PEBBLE_RSP_OVERLAP ?= 1
 PEBBLE_STREAM ?= 1
 # 1 (default) = T64TIL04 pack layout (400-B records, FP16 scale tail); 0 = T64TIL03.
 PEBBLE_TIL04 ?= 1
+# Heap bytes kept for whole-weight residency instead of the PI ring (see the
+# guest Makefile); 0 mirrors the ring-only build.
+PEBBLE_RESIDENT_BYTES ?= 0
 # 1 = per-group tick timeline (RSP fence vs CPU recombine overlap).
 PEBBLE_TIMELINE ?= 0
 # 1 = fixed-point Mamba2 scan model of the RSP kernel; 0 = the float scan.
@@ -35,6 +38,7 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversi
           -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
+          -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -ffp-contract=off \
           -Ihost_libdragon -I.
 

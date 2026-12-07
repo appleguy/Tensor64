@@ -752,8 +752,14 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
         uint32_t t0 = TICKS_READ();
         s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot]);
         bool waiting;
-        const uint8_t *src = pb_stream_try_take(e, g, grp_bytes,
-                                               &s_ring[slot], &waiting);
+        const uint8_t *src = pb_stream_resident(e);
+        if (src) {
+            src += (size_t)g * grp_bytes;   /* whole tensor in RDRAM */
+            s_ring[slot] = -1;
+            waiting = false;
+        } else {
+            src = pb_stream_try_take(e, g, grp_bytes, &s_ring[slot], &waiting);
+        }
         s_stage_ticks += TICKS_READ() - t0;
         if (waiting) {
             uint32_t stall = 0u;
@@ -892,7 +898,9 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         y[i] = 0.0f;
 
 #if PEBBLE_STREAM && PEBBLE_PIPELINE
-    if (s_slots > 1u && groups != 0u && !m->map && pb_stream_enabled())
+    /* The pipeline handles streamed and resident groups alike; residency no
+     * longer implies "no stream" (hybrid builds keep the ring for the rest). */
+    if (s_slots > 1u && groups != 0u && pb_stream_enabled())
         return pb3_pipelined(m, e, x, y, groups, nblocks);
 #endif
 

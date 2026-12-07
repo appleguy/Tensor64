@@ -17,6 +17,10 @@ PEBBLE_RSP ?= 1
 # because the RSP overlay stages one fixed record width.  TIL04 is the console
 # default: PHYSICAL 1090.7 ms/token vs 1108.5 on TIL03 (same 160/160 ids).
 PEBBLE_TIL04 ?= 1
+# Heap bytes kept for whole-weight residency instead of the PI ring: those
+# tensors are read once at boot and the per-token stream skips them.  0 = the
+# ring owns all spare heap (pre-residency behaviour).
+PEBBLE_RESIDENT_BYTES ?= 0
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
@@ -84,6 +88,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) \
+          -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget

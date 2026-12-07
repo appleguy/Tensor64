@@ -99,6 +99,9 @@ int32_t pb_scan_max_dotq(void);      /* max |dot >> 20| */
 void pb_stream_init(pb_model *m);
 void pb_stream_prime(pb_model *m);
 void pb_stream_pump(void);
+/* Non-NULL when this tensor is held whole in RDRAM: the group's records are
+ * at base + g * group_bytes and no PI read is needed. */
+const uint8_t *pb_stream_resident(const pb_entry *e);
 const uint8_t *pb_stream_take(pb_model *m, const pb_entry *e, uint32_t g,
                               uint32_t bytes, int *ring);
 #if PEBBLE_PIPELINE
