@@ -1,5 +1,5 @@
-Incomplete: b-5fbif.5 CPU data-path ROM awaits promo builder mail that its source is on main.
-Slice 1: note 13696f63 records 7 kernels; four W4 max_err failures mailed; ROM END and all IRQ handoffs returned; no kernel edits.
-Queue: b-5fbif.6 awaits its builder notice; b-5fbif.4 later; Monad still held for explicit lead go; slice 3 later.
-Test: make test && make PASS; offline capture parse PASS; runner parser fix ee9ff599.
-Next-difficulty: 3.0 — queued console probes await source-on-main notices; later 32-token comparison remains.
+Complete: pebble25 on-console decode is at 1080.965 ms/token (PHYSICAL, ids 160/160 vs cpu.ids, s3y5 = per-DMA batching, 4 groups/DMA, ring 14, TIL04 400-B records, RSP scan on RSP) on main at f760ccd11; main.c reverts to s3y5 in 6acb0494e (exact-fit s3y7 1090.384 and s3y8 1081.896 did not beat it); capture reports/s3y5-capture.png.
+Slice 1: ladder s3y0 1355.6 -> s3y1 1108.5 -> s3y5 1080.965 ms/token; the 12-05 zero-copy read-ahead best was 1959 ms/token (-45%); PI-only roofline ROM (476798f9, PHYSICAL) shows the PI floor for the 19.8 MB/token stream is ~990-1010 ms at 0.0516 ms/KB, so s3y5 is within ~70-90 ms of it (docs/PEBBLE_PI_SC64_ANSWER_2026-12-07.md).
+Queue: PEBBLE_EXACT_FIT (drop the 672,432 B column-padding tail, est -34.7 ms) on the kernel lane tensor64.pebble.kernel-lane-2; then per-layer mixed activation digit planes; CPU-only/RSP-only calibration burns for the CPU-absorbable share.
+Test: host 160/160 ids vs cpu.ids; pi_busy_hi/ring_pi_s are issue-to-completion brackets, not service time; build needs PEBBLE_RSP_SCAN=3 PEBBLE_TIMELINE=1 and a clean obj/fsroot (stale pack.t64p/prompts.bin embed old data).
+Next-difficulty: 3.0 -- remaining gains must cut bytes per token (record format, exact-fit, quantization); RSP and overlap are no longer the limit.
