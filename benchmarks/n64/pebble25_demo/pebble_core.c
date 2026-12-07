@@ -73,6 +73,13 @@ static bool read_header(pb_model *m)
     h->group = pb_be32(raw + 64);
     h->flags = pb_be32(raw + 68);
 
+#if !PEBBLE_EXACT_FIT
+    /* The exact-fit tail is 208 B/record; a build without the tail decode
+     * would read it as a 400-byte T64TIL04 record. Refuse it up front. */
+    if ((h->flags & PB_FLAG_EXACT_FIT) != 0u)
+        return false;
+#endif
+
     return h->n_layers > 0u && h->n_layers <= PB_MAX_LAYERS &&
            h->tensor_count > 0u && h->tensor_count <= 96u &&
            h->group > 0u && h->d_model > 0u && h->attn_heads > 0u &&
@@ -384,30 +391,44 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
     if ((m->h.flags & PB_REC_FLAG) != 0u && e->bits == 6u && group == 64u) {
         /* Group-major record: this row lives in lane row & 7 of the record
          * for its 8-row block, with its own scale in the tail (FP32 in
-         * TIL03, FP16 expanded exactly in TIL04). */
+         * TIL03, FP16 expanded exactly in TIL04).  An exact-fit pack's last
+         * group is 208 B and carries only the 32 real columns. */
         const uint32_t nblocks = (e->rows + 7u) / 8u;
         const uint32_t lane = row & 7u;
         for (g = 0; g < groups; g++) {
             const uint8_t *rec = m->w.slab;
             uint8_t u[64];
             uint32_t base = g * group, i, take = cols - base;
+            const bool tail = pb_exact_tail_group(m, e, g);
+            const uint32_t rec_bytes = tail ? PB_TIL04_TAIL_REC : PB_REC_STRIDE;
             memset(u, 0, sizeof u);
             if (!m->read(m->io, m->h.data_off + e->code_off +
-                         (size_t)(g * nblocks + row / 8u) * PB_REC_STRIDE,
-                         m->w.slab, PB_REC_STRIDE))
+                         (size_t)g * nblocks * PB_REC_STRIDE +
+                         (size_t)(row / 8u) * rec_bytes,
+                         m->w.slab, rec_bytes))
                 return false;
-            m->bytes_read += PB_REC_STRIDE;
+            m->bytes_read += rec_bytes;
             if (take > group) take = group;
-            for (i = 0; i < 48u; i++) {
-                uint8_t v = rec[8u * i + lane];
-                u[i] = v & 0x3Fu;
-                u[48u + (i & 15u)] |=
-                    (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 4)));
+            if (tail) {
+                for (i = 0; i < 24u; i++) {
+                    uint8_t v = rec[8u * i + lane];
+                    u[i] = v & 0x3Fu;
+                    u[24u + (i & 7u)] |=
+                        (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 3)));
+                }
+            } else {
+                for (i = 0; i < 48u; i++) {
+                    uint8_t v = rec[8u * i + lane];
+                    u[i] = v & 0x3Fu;
+                    u[48u + (i & 15u)] |=
+                        (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 4)));
+                }
             }
             {
 #if PEBBLE_TIL04
                 const float scale = pb_half_from_be(
-                    pb_be16(rec + PB_TIL04_CODE + 2u * lane)) * (1.0f / 1024.0f);
+                    pb_be16(rec + (tail ? PB_TIL04_TAIL_CODE : PB_TIL04_CODE) +
+                            2u * lane)) * (1.0f / 1024.0f);
 #else
                 const float scale = pb_f32_from_be(
                     pb_be32(rec + PB_TIL03_CODE + 4u * lane)) * (1.0f / 1024.0f);

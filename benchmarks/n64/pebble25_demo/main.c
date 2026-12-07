@@ -48,6 +48,10 @@
 #ifndef PEBBLE_EMU_LOG
 #define PEBBLE_EMU_LOG 0
 #endif
+/* 1 = PI-only roofline replay before the demo (t64-lead 12-07). */
+#ifndef PEBBLE_PI_ROOFLINE
+#define PEBBLE_PI_ROOFLINE 0
+#endif
 #ifndef PEBBLE_SAMPLING
 #define PEBBLE_SAMPLING 0
 #endif
@@ -137,6 +141,9 @@ typedef struct {
 static cart_pack g_pack;
 static uint32_t g_pi_ticks;   /* ticks spent inside the pack reader */
 static uint32_t g_dma_count;  /* PI transfers issued */
+/* PI bytes outside the weight stream (metadata, norms, conv weights, ...):
+ * the activation/stage traffic the weight-only 19.8 MB figure omits. */
+static uint64_t g_other_pi_bytes;
 
 /* ---------------------------------------------------------------- pack reader */
 
@@ -175,6 +182,7 @@ static void cart_dma(void *dst, uint32_t off, uint32_t n)
             dst = (uint8_t *)dst + take;
             src += take;
             n -= take;
+            g_other_pi_bytes += take;
             g_dma_count++;
         }
         return;
@@ -182,6 +190,7 @@ static void cart_dma(void *dst, uint32_t off, uint32_t n)
     data_cache_hit_writeback_invalidate(dst, n);
     dma_read_async(dst, src, n);
     dma_wait();
+    g_other_pi_bytes += n;
     g_dma_count++;
 }
 
@@ -247,6 +256,7 @@ static bool cart_prefetch(void *ctx, uint32_t off, void *dst, uint32_t bytes)
     g_ahead[slot].off = off;
     g_ahead[slot].bytes = bytes;
     g_ahead[slot].valid = true;
+    g_other_pi_bytes += bytes;
     g_dma_count++;
     g_pi_ticks += TICKS_READ() - start;
     return true;
@@ -424,9 +434,14 @@ static void stream_pool_retire(void)
 #endif
 
 
-static uint32_t stream_group_bytes(const pb_entry *e)
+/* Bytes one group of this tensor occupies in the pack.  With an exact-fit
+ * pack the short last group holds 24 planes (208 B/record) instead of 48. */
+static uint32_t stream_group_bytes(const pb_model *m, const pb_entry *e,
+                                   uint32_t g)
 {
-    return ((e->rows + 7u) / 8u) * PB_REC_STRIDE;
+    const uint32_t rec = pb_exact_tail_group(m, e, g)
+        ? PB_TIL04_TAIL_REC : PB_REC_STRIDE;
+    return ((e->rows + 7u) / 8u) * rec;
 }
 
 /* Tensors held whole in RDRAM (defined with the residency block below). */
@@ -482,7 +497,7 @@ void pb_stream_init(pb_model *m)
 
     for (i = 0; i < m->h.tensor_count; i++)
         if (stream_ok(m, &m->tensors[i])) {
-            uint32_t b = stream_group_bytes(&m->tensors[i]);
+            uint32_t b = stream_group_bytes(m, &m->tensors[i], 0u);
             if (b > g_str_group)
                 g_str_group = b;
         }
@@ -635,17 +650,27 @@ void pb_stream_pump(void)
         return;
     }
     e = g_str_e;
-    bytes = stream_group_bytes(e);
+    bytes = stream_group_bytes(g_str_m, e, g_str_g);
 #if PEBBLE_PACKED_RING
     if (g_str_pool && g_dma_batch > 1u) {
         uint32_t ng = e->cols_padded / 64u;
         k = ng > g_str_g ? ng - g_str_g : 1u;
         if (k > g_dma_batch)
             k = g_dma_batch;
+        /* The exact-fit tail is smaller than the other groups; give it its
+         * own transfer so a batch keeps one record pitch. */
+        if (pb_exact_tail_group(g_str_m, e, g_str_g + k - 1u)) {
+            k = ng > g_str_g ? (ng - 1u) - g_str_g : 0u;
+            if (k == 0u) {
+                k = 1u;
+                bytes = stream_group_bytes(g_str_m, e, g_str_g);
+            }
+        }
     }
 #endif
     run = bytes * k;
-    off = g_str_m->h.data_off + e->code_off + g_str_g * bytes;
+    off = g_str_m->h.data_off + e->code_off +
+          g_str_g * (((e->rows + 7u) / 8u) * PB_REC_STRIDE);
     if (bytes > g_str_group || off > g_pack.bytes ||
         run > g_pack.bytes - off) {
         pi_idle_mark(PI_IDLE_OTHER);
@@ -847,6 +872,164 @@ uint64_t pb_pi_lag_sum(void) { return g_pi_lag_sum; }
 uint64_t pb_pi_obs(void) { return g_pi_obs; }
 uint32_t pb_stream_slots(void) { return g_str_slots; }
 uint32_t pb_stream_misses(void) { return g_str_misses; }
+
+#if PEBBLE_PI_ROOFLINE
+/* PI-only roofline (t64-lead 12-07): replay the real group list the demo
+ * streams, back to back, through the ring pump with no RSP work and no CPU
+ * decode, and report the PI service time that list actually costs.  Three
+ * passes one group per DMA (per-size rows) and three with the k<=4 batching
+ * the demo issues.  Compile-time opt-in; the default build is unchanged. */
+#define PIR_MAX_GROUPS 400u
+#define PIR_MAX_SIZES  8u
+static const pb_entry *g_pir_e[PIR_MAX_GROUPS];
+static uint16_t g_pir_g[PIR_MAX_GROUPS];
+static uint32_t g_pir_b[PIR_MAX_GROUPS];
+static uint32_t g_pir_n;
+static uint32_t g_pir_size[PIR_MAX_SIZES];
+static uint32_t g_pir_sizes;
+
+static uint32_t pir_size_bin(uint32_t bytes)
+{
+    for (uint32_t i = 0; i < g_pir_sizes; i++)
+        if (g_pir_size[i] == bytes)
+            return i;
+    if (g_pir_sizes == PIR_MAX_SIZES)
+        return PIR_MAX_SIZES - 1u;
+    g_pir_size[g_pir_sizes] = bytes;
+    return g_pir_sizes++;
+}
+
+static void pir_build(pb_model *m)
+{
+    const pb_entry *first = pb_rsp_first(m);
+    const pb_entry *e = first;
+    g_pir_n = 0;
+    g_pir_sizes = 0;
+    while (e) {
+        if (stream_ok(m, e)) {
+            const uint32_t ng = e->cols_padded / 64u;
+            for (uint32_t g = 0; g < ng && g_pir_n < PIR_MAX_GROUPS; g++) {
+                const uint32_t bytes = stream_group_bytes(m, e, g);
+                g_pir_e[g_pir_n] = e;
+                g_pir_g[g_pir_n] = (uint16_t)g;
+                g_pir_b[g_pir_n] = bytes;
+                (void)pir_size_bin(bytes);
+                g_pir_n++;
+            }
+        }
+        e = pb_rsp_successor(e);
+        if (e == first)
+            break;
+    }
+}
+
+static void pir_replay(uint32_t batch, uint32_t passes)
+{
+    const char *mode = batch > 1u ? "batch" : "group";
+    uint64_t sum_ticks = 0, sum_bytes = 0;
+    uint32_t p;
+
+    if (!g_str_on || g_pir_n == 0u) {
+        debugf("T64BENCH,PI_ROOFLINE,mode=%s,groups=%" PRIu32 ",on=%d\n",
+               mode, g_pir_n, (int)g_str_on);
+        return;
+    }
+    g_dma_batch = batch;
+    for (p = 0; p < passes; p++) {
+        uint64_t bt[PIR_MAX_SIZES], bn[PIR_MAX_SIZES], bb[PIR_MAX_SIZES];
+        uint32_t dma0 = g_dma_count, miss0 = g_str_misses, i, spins = 0;
+        uint64_t t0 = TICKS_READ(), acc = 0, bytes = 0;
+        int held[4];
+        uint32_t nh = 0;
+
+        for (i = 0; i < PIR_MAX_SIZES; i++)
+            bt[i] = bn[i] = bb[i] = 0u;
+        for (i = 0; i < g_pir_n; i++) {
+            const uint32_t b = g_pir_b[i], bi = pir_size_bin(b);
+            const uint8_t *src;
+            int ring = -1;
+            uint32_t ts, dt;
+            /* Release the slot from `batch` groups back, as the pipeline's
+             * recombine does: holding a whole batch in the pool is what lets
+             * the pump issue the next DMA as one run (the demo's 105/token),
+             * instead of one group at a time. */
+            if (nh == batch) {
+                pb_stream_release(held[0]);
+                for (uint32_t h = 1; h < nh; h++)
+                    held[h - 1u] = held[h];
+                nh--;
+            }
+            ts = TICKS_READ();
+            do {
+                src = pb_stream_take(g_str_m, g_pir_e[i], g_pir_g[i], b, &ring);
+            } while (!src && ++spins < 1000000u);
+            if (!src)
+                break;
+            dt = TICKS_READ() - ts;
+            held[nh++] = ring;
+            acc += dt;
+            bytes += b;
+            bt[bi] += dt;
+            bn[bi]++;
+            bb[bi] += b;
+        }
+        while (nh)
+            pb_stream_release(held[--nh]);
+        {
+            uint64_t wall = TICKS_READ() - t0;
+            debugf("T64BENCH,PI_ROOFLINE,pass=%" PRIu32 ",mode=%s,batch=%" PRIu32
+                   ",groups=%" PRIu32 ",dmas=%" PRIu32 ",bytes=%" PRIu64
+                   ",ticks=%" PRIu64 ",total_ms=%.3f,ms_per_kb=%.4f"
+                   ",mb_s=%.3f,misses=%" PRIu32 "\n",
+                   p + 1u, mode, batch, i, g_dma_count - dma0, bytes, wall,
+                   (double)wall * 1000.0 / TPS,
+                   bytes ? (double)wall * 1000.0 * 1024.0 / (TPS * (double)bytes) : 0.0,
+                   wall ? (double)bytes * TPS / (1048576.0 * (double)wall) : 0.0,
+                   g_str_misses - miss0);
+            (void)acc;
+            sum_ticks += wall;
+            sum_bytes += bytes;
+            if (batch == 1u)
+                for (i = 0; i < g_pir_sizes; i++)
+                    if (bn[i])
+                        debugf("T64BENCH,PI_ROOFLINE_SIZE,pass=%" PRIu32
+                               ",size=%" PRIu32 ",n=%" PRIu64 ",bytes=%" PRIu64
+                               ",total_ms=%.3f,ms_per_kb=%.4f\n",
+                               p + 1u, g_pir_size[i], bn[i], bb[i],
+                               (double)bt[i] * 1000.0 / TPS,
+                               bb[i] ? (double)bt[i] * 1000.0 * 1024.0 /
+                                           (TPS * (double)bb[i]) : 0.0);
+            if (batch > 1u)
+                debugf("T64BENCH,PI_ROOFLINE_BATCH,pass=%" PRIu32 ",batch=%" PRIu32
+                       ",groups=%" PRIu32 ",dmas=%" PRIu32 ",bytes=%" PRIu64
+                       ",total_ms=%.3f,ms_per_kb=%.4f,dmas_per_group=%.3f\n",
+                       p + 1u, batch, i, g_dma_count - dma0, bytes,
+                       (double)wall * 1000.0 / TPS,
+                       bytes ? (double)wall * 1000.0 * 1024.0 / (TPS * (double)bytes) : 0.0,
+                       i ? (double)(g_dma_count - dma0) / (double)i : 0.0);
+        }
+    }
+    debugf("T64BENCH,PI_ROOFLINE_SUM,mode=%s,passes=%" PRIu32 ",bytes=%" PRIu64
+           ",total_ms=%.3f,ms_per_kb=%.4f,mb_s=%.3f\n",
+           mode, passes, sum_bytes, (double)sum_ticks * 1000.0 / TPS,
+           sum_bytes ? (double)sum_ticks * 1000.0 * 1024.0 /
+                           (TPS * (double)sum_bytes) : 0.0,
+           sum_ticks ? (double)sum_bytes * TPS /
+                           (1048576.0 * (double)sum_ticks) : 0.0);
+}
+
+static void pi_roofline(pb_model *m)
+{
+    debugf("T64BENCH,PI_ROOFLINE_START,pi_set=%u:%u:%u:%u,group_max=%" PRIu32 "\n",
+           (unsigned)PIR_LAT, (unsigned)PIR_PWD, (unsigned)PIR_PGS,
+           (unsigned)PIR_RLS, g_str_group);
+    pir_build(m);
+    pir_replay(1u, 3u);
+    pir_replay(4u, 3u);
+}
+#else
+static void pi_roofline(pb_model *m) { (void)m; }
+#endif
 #endif /* PEBBLE_RSP && PEBBLE_STREAM */
 
 /* Tensors kept whole in RDRAM for the run: the largest streamed tensors that
@@ -1169,6 +1352,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t pi0 = g_pi_ticks, dma0 = g_dma_count;
             uint32_t rsp0 = pb_rsp_ticks(), rspc0 = pb_rsp_commands();
             uint64_t bytes0 = m->bytes_read;
+            uint64_t other0 = g_other_pi_bytes;
             uint64_t scan0 = pb_scan_ticks();
             uint64_t scanp0 = pb_scan_prep_ticks();
             uint64_t scank0 = pb_scan_kernel_ticks();
@@ -1205,6 +1389,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint32_t rsp_cmds = pb_rsp_commands() - rspc0;
             uint32_t dmas = g_dma_count - dma0;
             uint64_t bytes = m->bytes_read - bytes0;
+            uint64_t other_bytes = g_other_pi_bytes - other0;
             uint64_t scan_ticks = pb_scan_ticks() - scan0;
             uint64_t scan_prep = pb_scan_prep_ticks() - scanp0;
             uint64_t scan_kernel = pb_scan_kernel_ticks() - scank0;
@@ -1275,7 +1460,8 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        ",pi_lag_avg_us=%.1f,pi_obs=%" PRIu64
                        ",pi_idle_qfull_ms=%.3f,pi_idle_noent_ms=%.3f"
                        ",pi_idle_noslot_ms=%.3f,pi_idle_other_ms=%.3f"
-                       ",pi_idle_max_ms=%.3f,pi_idle_n=%" PRIu64 ",ok=1\n",
+                       ",pi_idle_max_ms=%.3f,pi_idle_n=%" PRIu64
+                       ",other_pi_bytes=%" PRIu64 ",ok=1\n",
                        (unsigned)(p + 1u), (unsigned)i, (unsigned)in,
                        (unsigned)next, ticks, (double)ticks * 1000.0 / TPS,
                        pi_ticks, (double)pi_ticks * 1000.0 / TPS,
@@ -1302,7 +1488,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
                        (double)pii[PI_IDLE_NOSLOT] * 1000.0 / TPS,
                        (double)pii[PI_IDLE_OTHER] * 1000.0 / TPS,
                        (double)pimax * 1000.0 / TPS,
-                       pin);
+                       pin, other_bytes);
                 debugf("T64BENCH,PI_PHASE,recomb_ms=%.3f,prep_ms=%.3f"
                        ",drain_ms=%.3f,wait_ms=%.3f,boundary_ms=%.3f"
                        ",other_ms=%.3f\n",
@@ -1612,6 +1798,12 @@ int main(void)
            (unsigned)n_prompts, (unsigned)PEBBLE_GEN_TOKENS,
            (unsigned)boot_state[0],
            (unsigned)boot_state[1], (unsigned)boot_state[2], (unsigned)boot_state[3]);
+
+#if PEBBLE_RSP && PEBBLE_STREAM && PEBBLE_PI_ROOFLINE
+    /* ROOF-2: after PEBBLE_START and after the pack/ring are live, so the
+     * group list is the one the demo will stream. */
+    pi_roofline(&model);       /* no-op unless PEBBLE_PI_ROOFLINE=1 */
+#endif
 
     if (run_demo(&model, prompts, n_prompts, vocab_raw, vocab_count,
                  PEBBLE_GEN_TOKENS, &status) != 0)

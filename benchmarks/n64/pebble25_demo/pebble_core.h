@@ -89,6 +89,33 @@ typedef struct {
     uint32_t position;
 } pb_model;
 
+/* T64TIL04 exact-fit tail (header flag bit 5).  A 6-bit tensor whose column
+ * count is not a multiple of 64 has a short last group; with this flag its
+ * last-group records hold 24 byte planes (32 columns) + 16 B FP16 scales
+ * (208 B) instead of the normal 48 planes + scales (400 B).  Every earlier
+ * group keeps the 400-byte stride.  Compile-time opt-in: without
+ * PEBBLE_EXACT_FIT the pack must not carry the flag. */
+#define PB_FLAG_EXACT_FIT 32u
+#define PB_TIL04_TAIL_REC 208u
+#define PB_TIL04_TAIL_CODE 192u
+#ifndef PEBBLE_EXACT_FIT
+#define PEBBLE_EXACT_FIT 0
+#endif
+
+static inline bool pb_exact_tail_group(const pb_model *m, const pb_entry *e,
+                                       uint32_t g)
+{
+#if PEBBLE_EXACT_FIT
+    return (m->h.flags & PB_FLAG_EXACT_FIT) != 0u && e->kind == 0u &&
+           e->bits == 6u && e->cols_padded > e->cols &&
+           e->cols_padded % 64u == 0u &&
+           g == e->cols_padded / 64u - 1u;
+#else
+    (void)m; (void)e; (void)g;
+    return false;
+#endif
+}
+
 uint32_t pb_conv_dim(const pb_header *h);      /* d_inner + 2*d_state */
 uint32_t pb_in_proj_rows(const pb_header *h);  /* 2*d_inner + 2*d_state + heads */
 uint32_t pb_mamba_heads(const pb_header *h);   /* d_inner / mamba_headdim */

@@ -29,6 +29,9 @@
 #ifndef PEBBLE_TIL04
 #define PEBBLE_TIL04 0
 #endif
+#ifndef PEBBLE_EXACT_FIT
+#define PEBBLE_EXACT_FIT 0
+#endif
 #define PB3_X16      0x220
 #define PB3_BLK      0x420
 #define PB3_MAXB     6
@@ -60,10 +63,27 @@
 #define PB3_OUT_REC   (1 << PB3_OUT_SH)
 #define PB3_CMD_SIZE 16
 #define PB3_CMD      Pebble_Tile_GEMV_V3
+#if PEBBLE_EXACT_FIT
+/* 24-plane tail record: 192 B code + 16 B scales. */
+#define PB3_TAIL_REC   208
+#define PB3_TAIL_CODE  192
+#if PEBBLE_SCALE_DMA
+#define PB3_TAIL_STAGE_REC PB3_TAIL_REC
+#else
+#define PB3_TAIL_STAGE_REC PB3_TAIL_CODE
+#endif
+#if !PEBBLE_WIDE
+#error Exact-fit tail needs the wide output ABI
+#endif
+#define PB3_TAIL_CMD Pebble_Tile_GEMV_V3_TAIL
+#endif
 
 .data
 RSPQ_BeginOverlayHeader
  RSPQ_DefineCommand PB3_CMD, PB3_CMD_SIZE
+#if PEBBLE_EXACT_FIT
+ RSPQ_DefineCommand PB3_TAIL_CMD, PB3_CMD_SIZE
+#endif
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
@@ -199,6 +219,97 @@ PB3_CMD:
     nop
     jr   s7
     nop
+
+#if PEBBLE_EXACT_FIT
+/* Exact-fit tail group: same dispatch as PB3_CMD with 208-byte records
+ * (24 planes + FP16 scales) and the tail kernel entry. */
+PB3_TAIL_CMD:
+    move s7, ra
+    sll  s1, a0, 8
+    srl  s1, s1, 8            /* record base (low 24 bits of the header) */
+    move s3, a1               /* records left */
+    move k1, a2               /* out base (RDRAM) */
+    move s5, a3               /* x16 base (RDRAM) */
+
+    move s0, s5
+    li   s4, PB3_X16
+    li   t0, PB3_X_BYTES-1
+    li   t1, 0
+    jal  DMAIn
+    nop
+
+.Lpb3_tail_chunk:
+    li   k0, PB3_MAXB
+    sltu t0, s3, k0
+    beqz t0, .Lpb3_tail_have
+    nop
+    move k0, s3
+.Lpb3_tail_have:
+    /* stage k0 tail records: width PB3_TAIL_STAGE_REC, pitch 208 */
+    move s0, s1
+    li   s4, PB3_BLK
+    addiu t0, k0, -1
+    sll  t0, t0, 12
+    ori  t0, t0, PB3_TAIL_STAGE_REC-1
+    li   t1, PB3_TAIL_REC
+    jal  DMAIn
+    nop
+
+    /* fp = DMEM address of this chunk's last tail record.  DMEM rows are
+     * linear at the staging width; the 208 pitch only applies in RDRAM. */
+    sll  t0, k0, 7
+    sll  t1, k0, 6
+    addu t0, t0, t1           /* k0 * 192 */
+#if PEBBLE_SCALE_DMA
+    sll  t1, k0, 4
+    addu t0, t0, t1           /* k0 * 208 */
+#endif
+    li   fp, PB3_BLK - PB3_TAIL_STAGE_REC
+    addu fp, fp, t0
+
+    li   a0, PB3_BLK
+    li   a1, PB3_X16
+    li   a2, 0
+    move t9, fp
+    jal  .Lentry6wide_tail
+    li   a3, PB3_OUT - PB3_OUT_REC
+
+    li   a0, PB3_BLK
+    li   a1, PB3_X16 + 128
+    li   a2, 1
+    move t9, fp
+    jal  .Lentry6wide_tail
+    li   a3, PB3_OUT - PB3_OUT_REC
+
+    li   a0, PB3_BLK
+    li   a1, PB3_X16 + 256
+    li   a2, 2
+    move t9, fp
+    jal  .Lentry6wide_tail
+    li   a3, PB3_OUT - PB3_OUT_REC
+
+    move s0, k1
+    li   s4, PB3_OUT
+    sll  t0, k0, PB3_OUT_SH
+    addiu t0, t0, -1
+    li   t1, 0
+    jal  DMAOut
+    nop
+
+    sll  t0, k0, 7
+    sll  t1, k0, 6
+    addu t0, t0, t1
+    sll  t1, k0, 4
+    addu t0, t0, t1           /* k0 * 208: RDRAM source pitch */
+    addu s1, s1, t0
+    sll  t0, k0, PB3_OUT_SH
+    addu k1, k1, t0
+    subu s3, s3, k0
+    bnez s3, .Lpb3_tail_chunk
+    nop
+    jr   s7
+    nop
+#endif
 
 #if PEBBLE_WIDE
 #include "pb3_wide_kernel.inc"

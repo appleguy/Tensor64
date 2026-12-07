@@ -96,6 +96,9 @@
 #else
 #define PB3_OUT_REC 64u    /* legacy dots, or wide dots + 32-byte scale tail */
 #endif
+#if PEBBLE_EXACT_FIT && !PEBBLE_TIL04
+#error PEBBLE_EXACT_FIT requires the T64TIL04 record layout
+#endif
 #if PEBBLE_SCALE_DMA && !PEBBLE_WIDE
 #error Scale relay needs the wide output ABI
 #endif
@@ -320,19 +323,33 @@ static bool pb3_alloc(pb_model *m)
  * records and the same x16 planes (plane byte layout: 48 byte planes, lane =
  * row; byte b = u[b] | 2 bits of u[48 + (b & 15)] at bit 2*(b >> 4)). */
 static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                    uint8_t *out)
+                    uint8_t *out, bool tail)
 {
+    const uint32_t rec = tail ? PB_TIL04_TAIL_REC : PB3_REC;
+    const uint32_t code_off = tail ? PB_TIL04_TAIL_CODE : PB3_CODE;
     for (uint32_t b = 0; b < nblocks; b++) {
-        const uint8_t *blk = grp + (size_t)b * PB3_REC;
+        const uint8_t *blk = grp + (size_t)b * rec;
         uint8_t u[8][64];
         memset(u, 0, sizeof u);
-        for (uint32_t q = 0; q < 48u; q++)
-            for (uint32_t r = 0; r < 8u; r++) {
-                uint8_t v = blk[8u * q + r];
-                u[r][q] = v & 0x3Fu;
-                u[r][48u + (q & 15u)] |=
-                    (uint8_t)(((v >> 6) & 3u) << (2u * (q >> 4)));
-            }
+        if (tail) {
+            /* 24 planes: columns 0..23 in the low six bits; columns 24..31
+             * as the three 2-bit fields of the same planes. */
+            for (uint32_t q = 0; q < 24u; q++)
+                for (uint32_t r = 0; r < 8u; r++) {
+                    uint8_t v = blk[8u * q + r];
+                    u[r][q] = v & 0x3Fu;
+                    u[r][24u + (q & 7u)] |=
+                        (uint8_t)(((v >> 6) & 3u) << (2u * (q >> 3)));
+                }
+        } else {
+            for (uint32_t q = 0; q < 48u; q++)
+                for (uint32_t r = 0; r < 8u; r++) {
+                    uint8_t v = blk[8u * q + r];
+                    u[r][q] = v & 0x3Fu;
+                    u[r][48u + (q & 15u)] |=
+                        (uint8_t)(((v >> 6) & 3u) << (2u * (q >> 4)));
+                }
+        }
 #if PEBBLE_WIDE
         /* Independent oracle: reconstruct N before multiplying centered
          * codes. Deliberately do not model the RSP's MAC/limb arithmetic. */
@@ -350,7 +367,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
                     (int32_t)((uint32_t)acc & 0xFFFFu));
         }
 #if PEBBLE_SCALE_DMA
-        memcpy(out + PB3_OUT_REC * b + 32u, blk + PB3_CODE,
+        memcpy(out + PB3_OUT_REC * b + 32u, blk + code_off,
                PB_REC_SCALE_BYTES);
 #endif
 #else
@@ -374,19 +391,22 @@ static const uint8_t *h_grp;
 static const uint8_t *h_x16;
 static uint8_t *h_out;
 static uint32_t h_nblocks;
+static bool h_tail;
 static bool h_pending;
 #endif
 
 static int pb3_submit(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                      uint8_t *out)
+                      uint8_t *out, bool tail)
 {
 #ifdef T64_GUEST
-    return pebble_v3_submit(grp, nblocks, x16, out);
+    return tail ? pebble_v3_submit_tail(grp, nblocks, x16, out)
+                : pebble_v3_submit(grp, nblocks, x16, out);
 #else
     h_grp = grp;
     h_x16 = x16;
     h_out = out;
     h_nblocks = nblocks;
+    h_tail = tail;
     h_pending = true;
     return 0;
 #endif
@@ -398,7 +418,7 @@ static void pb3_wait(void)
     pebble_v3_wait();
 #else
     if (h_pending) {
-        pb3_ref(h_grp, h_nblocks, h_x16, h_out);
+        pb3_ref(h_grp, h_nblocks, h_x16, h_out, h_tail);
         h_pending = false;
     }
 #endif
@@ -407,7 +427,8 @@ static void pb3_wait(void)
 static const uint8_t *pb3_fallback(pb_model *m, const pb_entry *e,
                                    uint32_t g, uint8_t *grp, uint32_t grp_bytes)
 {
-    const uint32_t off = m->h.data_off + e->code_off + g * grp_bytes;
+    const uint32_t full = ((e->rows + 7u) / 8u) * PB3_REC;
+    const uint32_t off = m->h.data_off + e->code_off + g * full;
     if (!grp || !m->read(m->io, off, grp, grp_bytes))
         return NULL;
     m->bytes_read += grp_bytes;
@@ -431,8 +452,9 @@ static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
     if (m->map) {
         uint32_t whole = 0;
         const uint8_t *base = m->map(m->io, e, &whole);
-        if (base && (uint64_t)g * grp_bytes + grp_bytes <= whole)
-            return base + (size_t)g * grp_bytes;
+        const uint32_t rel = g * (((e->rows + 7u) / 8u) * PB3_REC);
+        if (base && (uint64_t)rel + grp_bytes <= whole)
+            return base + (size_t)rel;
     }
     const uint8_t *stage = pb_stream_take(m, e, g, grp_bytes, ring);
     return stage ? stage : pb3_fallback(m, e, g, grp, grp_bytes);
@@ -496,7 +518,9 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
                       uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
                       const uint8_t **src, int *ring)
 {
-    const uint32_t grp_bytes = ((e->rows + 7u) / 8u) * PB3_REC;
+    const bool tail = pb_exact_tail_group(m, e, g);
+    const uint32_t grp_bytes = ((e->rows + 7u) / 8u) *
+        (tail ? PB_TIL04_TAIL_REC : PB3_REC);
 #if PEBBLE_SCALE_DMA
     *inv_s = pb3_pack_x(e, x, g, x16);
 #endif
@@ -546,8 +570,10 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
      * fills the rest while the RSP works. */
     const uint32_t want = s_slots < PB3_PF_BOUNDARY ? s_slots : PB3_PF_BOUNDARY;
     for (uint32_t g = 0; g < want && g < groups; g++) {
-        if (!m->prefetch(m->io, m->h.data_off + nx->code_off + g * grp_bytes,
-                         pb3_grp(g), grp_bytes))
+        const uint32_t bytes = nblocks *
+            (pb_exact_tail_group(m, nx, g) ? PB_TIL04_TAIL_REC : PB3_REC);
+        if (!m->prefetch(m->io, m->h.data_off + nx->code_off +
+                         g * grp_bytes, pb3_grp(g), bytes))
             break;              /* queue full or unaligned: the rest waits */
         issued++;
     }
@@ -583,7 +609,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
 } while (0)
 
 static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
-                          const uint8_t *out, float inv_s, float *y)
+                          const uint8_t *out, float inv_s, float *y, bool tail)
 {
     const int phase0 = pb_pi_phase_get();
     pb_pi_phase_set(1);
@@ -592,6 +618,7 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
     const float c = inv_s * (1.0f / 33554432.0f);   /* 2^-25 */
 #if PEBBLE_SCALE_DMA
     (void)grp;
+    (void)tail;
 #endif
 
     for (uint32_t b = 0; b < nblocks; b++) {
@@ -605,7 +632,9 @@ static void pb3_recombine(const pb_entry *e, const uint8_t *grp,
 #if PEBBLE_SCALE_DMA
         const uint8_t *scales = dp + 32u;
 #else
-        const uint8_t *scales = grp + (size_t)b * PB3_REC + PB3_CODE;
+        const uint8_t *scales = grp +
+            (size_t)b * (tail ? PB_TIL04_TAIL_REC : PB3_REC) +
+            (tail ? PB_TIL04_TAIL_CODE : PB3_CODE);
 #endif
         const uint32_t row = 8u * b;
         if ((b & 15u) == 0u)
@@ -670,13 +699,16 @@ uint64_t pb_tl_recomb_in_rsp(void) { return 0; }
 uint64_t pb_tl_submits(void) { return 0; }
 #endif
 
-static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks)
+static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks, bool tail)
 {
     uint32_t t0 = TICKS_READ();
 #ifdef T64_GUEST
-    int id = pebble_v3_submit_fenced(s_src[slot], nblocks, s_x16[slot], s_out[slot]);
+    int id = tail ? pebble_v3_submit_fenced_tail(s_src[slot], nblocks,
+                                                 s_x16[slot], s_out[slot])
+                  : pebble_v3_submit_fenced(s_src[slot], nblocks,
+                                            s_x16[slot], s_out[slot]);
 #else
-    int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) == 0 ? 1 : -1;
+    int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot], tail) == 0 ? 1 : -1;
 #endif
     s_submit_ticks += TICKS_READ() - t0;
     if (id > 0) {
@@ -727,11 +759,11 @@ static void pb3_pipe_release(uint32_t slot)
 }
 
 static void pb3_pipe_recombine(const pb_entry *e, uint32_t slot,
-                                uint32_t out_bytes, float *y)
+                                uint32_t out_bytes, float *y, bool tail)
 {
     data_cache_hit_invalidate(s_out[slot], out_bytes);
     const uint32_t t0 = TICKS_READ();
-    pb3_recombine(e, NULL, s_out[slot], s_inv_s[slot], y);
+    pb3_recombine(e, NULL, s_out[slot], s_inv_s[slot], y, tail);
     s_recomb_ticks += TICKS_READ() - t0;
 #if PEBBLE_TIMELINE
     s_tl_rs = t0;
@@ -743,18 +775,21 @@ static void pb3_pipe_recombine(const pb_entry *e, uint32_t slot,
 static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
                           float *y, uint32_t groups, uint32_t nblocks)
 {
-    const uint32_t grp_bytes = nblocks * PB3_REC;
+    const uint32_t full_bytes = nblocks * PB3_REC;
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
     uint32_t prev = 0u;
     int fence = 0;
     for (uint32_t g = 0; g < groups; g++) {
         const uint32_t slot = g % s_slots;
+        const bool tail = pb_exact_tail_group(m, e, g);
+        const uint32_t grp_bytes = nblocks *
+            (tail ? PB_TIL04_TAIL_REC : PB3_REC);
         uint32_t t0 = TICKS_READ();
         s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot]);
         bool waiting;
         const uint8_t *src = pb_stream_resident(e);
         if (src) {
-            src += (size_t)g * grp_bytes;   /* whole tensor in RDRAM */
+            src += (size_t)g * full_bytes;   /* whole tensor in RDRAM */
             s_ring[slot] = -1;
             waiting = false;
         } else {
@@ -777,7 +812,8 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
 #if PEBBLE_TIMELINE
                     pb3_tl_close(TICKS_READ());
 #endif
-                    pb3_pipe_recombine(e, prev, out_bytes, y);
+                    pb3_pipe_recombine(e, prev, out_bytes, y,
+                                       pb_exact_tail_group(m, e, g - 1u));
                     fence = 0;
                     ++s_early_jobs;
                     t0 = TICKS_READ();
@@ -811,13 +847,14 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             s_ticks += TICKS_READ() - t0;
             pb3_pipe_release(prev);
         }
-        fence = pb3_pipe_submit(slot, nblocks);
+        fence = pb3_pipe_submit(slot, nblocks, tail);
         if (fence < 0) {
             pb3_pipe_release(slot);
             return false;
         }
         if (need_recombine)
-            pb3_pipe_recombine(e, prev, out_bytes, y);
+            pb3_pipe_recombine(e, prev, out_bytes, y,
+                               pb_exact_tail_group(m, e, g - 1u));
         prev = slot;
     }
 
@@ -825,7 +862,8 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
     pb3_pipe_wait(fence);
     s_ticks += TICKS_READ() - t0;
     pb3_pipe_release(prev);
-    pb3_pipe_recombine(e, prev, out_bytes, y);
+    pb3_pipe_recombine(e, prev, out_bytes, y,
+                       pb_exact_tail_group(m, e, groups - 1u));
     pb_stream_tensor_done(m, e);
     return true;
 }
@@ -912,7 +950,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
                 return false;
             s_stage_ticks += TICKS_READ() - ts;
             ts = TICKS_READ();
-            if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
+            if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
+                           pb_exact_tail_group(m, e, g)) != 0)
                 return false;
             s_submit_ticks += TICKS_READ() - ts;
             const uint32_t t0 = TICKS_READ();
@@ -925,7 +964,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 #endif
             data_cache_hit_invalidate(s_out[0], out_bytes);
             ts = TICKS_READ();
-            pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y);
+            pb3_recombine(e, s_src[0], s_out[0], s_inv_s[0], y,
+                          pb_exact_tail_group(m, e, g));
             s_recomb_ticks += TICKS_READ() - ts;
 #if !PEBBLE_SCALE_DMA
             pb_stream_release(s_ring[0]);
@@ -948,7 +988,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         return false;
     s_stage_ticks += TICKS_READ() - ts;
     ts = TICKS_READ();
-    if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0]) != 0)
+    if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
+                   pb_exact_tail_group(m, e, 0)) != 0)
         return false;
     s_submit_ticks += TICKS_READ() - ts;
     s_commands++;
@@ -971,12 +1012,14 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 #endif
         data_cache_hit_invalidate(s_out[prev], out_bytes);
         ts = TICKS_READ();
-        if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot]) != 0)
+        if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
+                       pb_exact_tail_group(m, e, g)) != 0)
             return false;
         s_submit_ticks += TICKS_READ() - ts;
         s_commands++;
         ts = TICKS_READ();
-        pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y);
+        pb3_recombine(e, s_src[prev], s_out[prev], s_inv_s[prev], y,
+                      pb_exact_tail_group(m, e, g - 1u));
         s_recomb_ticks += TICKS_READ() - ts;
 #if !PEBBLE_SCALE_DMA
         pb_stream_release(s_ring[prev]);
@@ -994,7 +1037,8 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
 #endif
     data_cache_hit_invalidate(s_out[last], out_bytes);
     ts = TICKS_READ();
-    pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y);
+    pb3_recombine(e, s_src[last], s_out[last], s_inv_s[last], y,
+                  pb_exact_tail_group(m, e, groups - 1u));
     s_recomb_ticks += TICKS_READ() - ts;
 #if !PEBBLE_SCALE_DMA
     pb_stream_release(s_ring[last]);

@@ -6,7 +6,7 @@
 /* One overlay, one validated kernel entry: the T64TIL03 group command. */
 DEFINE_RSP_UCODE(rsp_pebble_tile_v3);
 
-enum { CMD_TILE_GEMV_V3 = 0 };
+enum { CMD_TILE_GEMV_V3 = 0, CMD_TILE_GEMV_V3_TAIL = 1 };
 
 #define PHYS24(p) (((uint32_t)(uintptr_t)(p)) & 0x00FFFFFFu)
 
@@ -19,13 +19,13 @@ void pebble_v3_init(void)
 }
 
 static int submit(const void *records, uint32_t nblocks, const void *x16,
-                  void *out, bool fenced)
+                  void *out, bool fenced, bool tail)
 {
     if (overlay_id == 0u || nblocks == 0u || nblocks > 0xFFFFu)
         return -1;
 
-    rspq_write(overlay_id, CMD_TILE_GEMV_V3, PHYS24(records), nblocks,
-               PHYS24(out), PHYS24(x16));
+    rspq_write(overlay_id, tail ? CMD_TILE_GEMV_V3_TAIL : CMD_TILE_GEMV_V3,
+               PHYS24(records), nblocks, PHYS24(out), PHYS24(x16));
     const int fence = fenced ? rspq_syncpoint_new() : 0;
     rspq_flush();
     return fence;
@@ -34,13 +34,25 @@ static int submit(const void *records, uint32_t nblocks, const void *x16,
 int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
                      void *out)
 {
-    return submit(records, nblocks, x16, out, false);
+    return submit(records, nblocks, x16, out, false, false);
+}
+
+int pebble_v3_submit_tail(const void *records, uint32_t nblocks,
+                          const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, false, true);
 }
 
 int pebble_v3_submit_fenced(const void *records, uint32_t nblocks,
                             const void *x16, void *out)
 {
-    return submit(records, nblocks, x16, out, true);
+    return submit(records, nblocks, x16, out, true, false);
+}
+
+int pebble_v3_submit_fenced_tail(const void *records, uint32_t nblocks,
+                                 const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, true, true);
 }
 
 bool pebble_v3_ready(int fence)

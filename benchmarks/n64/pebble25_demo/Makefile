@@ -17,6 +17,8 @@ PEBBLE_RSP ?= 1
 # because the RSP overlay stages one fixed record width.  TIL04 is the console
 # default: PHYSICAL 1090.7 ms/token vs 1108.5 on TIL03 (same 160/160 ids).
 PEBBLE_TIL04 ?= 1
+# 1 = pack carries exact-fit 208-byte short tail records (T64TIL04 flag 32).
+PEBBLE_EXACT_FIT ?= 0
 # Heap bytes kept for whole-weight residency instead of the PI ring: those
 # tensors are read once at boot and the per-token stream skips them.  0 = the
 # ring owns all spare heap (pre-residency behaviour).
@@ -52,10 +54,18 @@ PEBBLE_RECOMB_SKIP ?= 0
 # 1 = per-group tick timeline: RSP fence windows vs CPU recombine windows,
 # with the overlap of each recombine under an in-flight RSP fence.
 PEBBLE_TIMELINE ?= 0
+# 1 = PI-only roofline replay of the real group list before the demo
+# (t64-lead 12-07); 0 = the normal demo only.
+PEBBLE_ROOFLINE ?= 0
 ifeq ($(PEBBLE_RSP),1)
 ifeq ($(PEBBLE_TIL04),1)
+ifeq ($(PEBBLE_EXACT_FIT),1)
+# T64TIL04 + exact-fit short tail (208-byte records, flag bit 5).
+PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til04_ef.t64p
+else
 # T64TIL04 pack (header flag bit 4, 400-byte records with FP16 scales).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til04.t64p
+endif
 else
 # T64TIL03 pack (header flag bit 3, 416-byte records with FP32 scales).
 PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
@@ -87,7 +97,8 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
-          -DPEBBLE_TIL04=$(PEBBLE_TIL04) \
+          -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
+          -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
@@ -97,7 +108,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif
