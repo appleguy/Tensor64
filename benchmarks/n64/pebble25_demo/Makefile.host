@@ -8,7 +8,10 @@
 .PHONY: all clean tilecheck decodebench kv8 rsp
 .DEFAULT_GOAL := all
 
-BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
+# Object/bin directory, overridable with BUILD_DIR=<dir>.  Repo-relative so a
+# Studio host build writes its objects in-tree, not over the Mac-Pro SMB share
+# (/Volumes/NVM/AI_Agent_Runtime/tmp/opencode) the build used before.
+BUILD_DIR ?= obj_host
 PEBBLE_GEN ?= 20
 PEBBLE_RSP_OVERLAP ?= 1
 PEBBLE_STREAM ?= 1

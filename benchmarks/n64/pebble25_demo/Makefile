@@ -57,21 +57,41 @@ PEBBLE_TIMELINE ?= 0
 # 1 = PI-only roofline replay of the real group list before the demo
 # (t64-lead 12-07); 0 = the normal demo only.
 PEBBLE_ROOFLINE ?= 0
+# Pack filename selected by the record-layout flags above.  The directory is
+# resolved below from the first location that actually holds that file, so a
+# clean Studio checkout (no Mac-Pro share) builds once the pack is generated.
 ifeq ($(PEBBLE_RSP),1)
 ifeq ($(PEBBLE_TIL04),1)
 ifeq ($(PEBBLE_EXACT_FIT),1)
 # T64TIL04 + exact-fit short tail (208-byte records, flag bit 5).
-PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til04_ef.t64p
+PEBBLE_PACK_FILE := w6g64_til04_ef.t64p
 else
 # T64TIL04 pack (header flag bit 4, 400-byte records with FP16 scales).
-PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til04.t64p
+PEBBLE_PACK_FILE := w6g64_til04.t64p
 endif
 else
 # T64TIL03 pack (header flag bit 3, 416-byte records with FP32 scales).
-PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64_til03.t64p
+PEBBLE_PACK_FILE := w6g64_til03.t64p
 endif
 else
-PEBBLE_PACK ?= /Volumes/NVM/Tensor64-Private/working/pebble25-pack/w6g64.t64p
+PEBBLE_PACK_FILE := w6g64.t64p
+endif
+# Directories searched for $(PEBBLE_PACK_FILE); the first that exists wins.
+# An explicit PEBBLE_PACK_DIR (command line or environment) goes first, then a
+# repo-relative packs/ tree (run scripts/build_pebble_pack.py --out to fill
+# it), then the Mac-Pro share path this build used before.  $(wildcard) is a
+# make function expanded at parse time: no shell, no side effects.
+PEBBLE_PACK_DIR ?=
+PEBBLE_PACK_SEARCH := $(PEBBLE_PACK_DIR) \
+	$(dir $(lastword $(MAKEFILE_LIST)))packs \
+	$(SOURCE_DIR)/packs \
+	$(PROJECT_ROOT)/packs \
+	/Volumes/NVM/Tensor64-Private/working/pebble25-pack
+# An explicit PEBBLE_PACK (command line or environment) is kept as-is; with
+# none set, use the first search directory that actually has the pack.
+PEBBLE_PACK ?= $(firstword $(foreach d,$(PEBBLE_PACK_SEARCH),$(wildcard $(d)/$(PEBBLE_PACK_FILE))))
+ifeq ($(strip $(PEBBLE_PACK)),)
+$(error No $(PEBBLE_PACK_FILE) found in: $(PEBBLE_PACK_SEARCH). Regenerate it with "python3 scripts/build_pebble_pack.py --out <dir>/$(PEBBLE_PACK_FILE)" or set PEBBLE_PACK=<path> / PEBBLE_PACK_DIR=<dir>)
 endif
 PEBBLE_PROMPTS ?= $(BUILD_DIR)/assets/prompts.bin
 PEBBLE_VOCAB ?= $(BUILD_DIR)/assets/vocab.bin
