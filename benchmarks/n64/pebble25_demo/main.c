@@ -357,10 +357,7 @@ static const uint32_t g_ring_depth_cycle[5] = { 14u, 10u, 8u, 6u, 4u };
 /* s3y5: groups per PI DMA.  1 is the s3y4 one-group transfer; one value per
  * prompt so the per-DMA cost is measured on the console in a single run. */
 static uint32_t g_dma_batch = 1u;
-static const uint32_t g_dma_batch_cycle[5] = { 8u, 8u, 8u, 8u, 8u };
-/* Largest single PI transfer: four 135,600-B groups.  Small groups use the
- * same byte budget, so a 30,400-B tensor batches 8 groups per DMA. */
-#define PB_DMA_MAX_BYTES 542400u
+static const uint32_t g_dma_batch_cycle[5] = { 4u, 4u, 4u, 4u, 4u };
 #ifndef PB_HOST_PLATFORM
 static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
 #endif
@@ -642,31 +639,9 @@ void pb_stream_pump(void)
 #if PEBBLE_PACKED_RING
     if (g_str_pool && g_dma_batch > 1u) {
         uint32_t ng = e->cols_padded / 64u;
-        uint32_t rem = ng > g_str_g ? ng - g_str_g : 1u;
-        uint32_t free_run = g_pool_cap;
-        if (g_pool_n != 0u) {
-            /* The pool is one contiguous used region: oldest slot at rd, write
-             * pointer at wr.  Free space is [wr,cap)+[0,rd) when wr>rd, or
-             * [wr,rd) when wr<rd.  Batch what actually fits; do not halve. */
-            uint32_t rd = (uint32_t)(g_str_slot[g_pool_head].buf - g_str_pool);
-            if (g_pool_wr < rd) {
-                free_run = rd - g_pool_wr;
-            } else if (g_pool_wr > rd) {
-                uint32_t tail = g_pool_cap - g_pool_wr;
-                free_run = tail > rd ? tail : rd;
-            } else {
-                free_run = 0u;
-            }
-        }
-        k = free_run / bytes;
-        if (k > rem)
-            k = rem;
+        k = ng > g_str_g ? ng - g_str_g : 1u;
         if (k > g_dma_batch)
             k = g_dma_batch;
-        if (k > PB_DMA_MAX_BYTES / bytes)
-            k = PB_DMA_MAX_BYTES / bytes;
-        if (k < 1u)
-            k = 1u;
     }
 #endif
     run = bytes * k;
@@ -680,8 +655,15 @@ void pb_stream_pump(void)
 #if PEBBLE_PACKED_RING
     if (g_str_pool) {
         slot = -1;
-        if (g_pool_n + k <= PB_STREAM_MAX)
-            slot = stream_pool_find(run, &pool_off);
+        while (k > 1u) {
+            if (g_pool_n + k <= PB_STREAM_MAX) {
+                slot = stream_pool_find(run, &pool_off);
+                if (slot >= 0)
+                    break;
+            }
+            k >>= 1;
+            run = bytes * k;
+        }
         if (slot < 0) {
             k = 1u;
             run = bytes;
