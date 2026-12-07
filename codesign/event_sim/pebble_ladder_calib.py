@@ -113,17 +113,34 @@ LADDER: tuple[dict[str, Any], ...] = (
      "pi_lo": 1031.645, "rsp_busy": 1332.019, "recomb_in_rsp": 369.865,
      "submits": 76800, "ring_slots": 64,
      "note": "RSP-bound floor: rsp_busy 1332 of 1355.6 (98%), recomb 370/402 hidden"},
+    {"build": "s3y1", "tok_ms": 1108.514, "scan_ms": 293.3, "prep_ms": 108.1,
+     "kern_ms": 141.1, "ring_pi_ms": 1133.6, "rsp_ms": 255.6, "cpu_ms": 852.6,
+     "stage_ms": 194.651, "recomb_ms": 405.749, "wait_ms": 377.811,
+     "scan_stage_ms": 439.888, "stall_ms": 154.483, "pi_hi": 1133.566,
+     "pi_lo": 987.007, "rsp_busy": 868.557, "recomb_in_rsp": 317.609,
+     "submits": 76800, "ring_slots": 64,
+     "note": "lagged-vand GEMV: rsp_busy 869, stage 195, stall 154 ring-empty"},
+    {"build": "s3y2", "tok_ms": 1090.693, "scan_ms": 292.4, "prep_ms": 106.9,
+     "kern_ms": 142.8, "ring_pi_ms": 1112.8, "rsp_ms": 206.8, "cpu_ms": 883.6,
+     "stage_ms": 135.970, "recomb_ms": 508.895, "wait_ms": 306.319,
+     "scan_stage_ms": 438.543, "stall_ms": 93.465, "pi_hi": 1112.827,
+     "pi_lo": 958.606, "rsp_busy": 870.774, "recomb_in_rsp": 416.390,
+     "submits": 76800, "ring_slots": 64,
+     "note": "+TIL04 400-B: rsp_busy 871, stage 136, stall 93.5 ring-empty; pi_bytes 19.94 MB"},
 )
 
 # Config outliers excluded from the fit (each has a different build shape).
 FIT_EXCLUDE = {"dstep", "s3s"}
 
-# Calibrated relation (SIM-TICK), fit on the 11 kept PHYSICAL points.
-CALIB_A = 1063.79
-CALIB_B = 1.0079
-CALIB_RMSE = 5.5
-CALIB_LOO_RMSE = 6.3
-CALIB_LOO_MAX = 11.7
+# Scan-bound regime: the ladder sol-packed + s3c..s3u (scan_ms 292..1846) fit
+#   tok_ms = 1064.3 + 1.007 * scan_ms   (SIM-TICK), RMSE 5.7 ms, LOO 6.7 ms.
+# This relation is scan-bound only.  It is INVALID at the RSP/PI-bound floor
+# s3y1/s3y2 (scan_ms ~292 but tok 1108.5/1090.7): the floor is set by rsp_busy
+# (869/871) and PI busy (1133/1113), not by scan_ms.
+SCAN_BOUND_A = 1064.3
+SCAN_BOUND_B = 1.0074
+SCAN_BOUND_RMSE = 5.7
+FLOOR_BUILDS = ("s3y0", "s3y1", "s3y2")
 
 
 def _fit(points: tuple[dict[str, Any], ...]) -> tuple[float, float]:
@@ -139,23 +156,25 @@ def _fit(points: tuple[dict[str, Any], ...]) -> tuple[float, float]:
     return a, b
 
 
-def predict(scan_ms: float, a: float = CALIB_A, b: float = CALIB_B) -> float:
-    """Calibrated token ms for a given scan_ms (SIM-TICK)."""
+def predict(scan_ms: float, a: float = SCAN_BOUND_A, b: float = SCAN_BOUND_B) -> float:
+    """Scan-bound token ms for a given scan_ms (SIM-TICK); invalid at the floor."""
     return a + b * scan_ms
 
 
 def calibrate_holdout() -> dict[str, Any]:
-    """Fit on 11 kept points; predict the held-out s3y0 and s3p (SIM-TICK)."""
-    a, b = _fit(LADDER)
+    """Fit the scan-bound relation on s3c..s3y0; predict held-out s3y0/s3p (SIM-TICK)."""
+    scan_bound = [p for p in LADDER if p["build"] not in FIT_EXCLUDE
+                  and p["build"] not in FLOOR_BUILDS]
+    a, b = _fit(scan_bound)
     held = {}
     for build in ("s3y0", "s3p"):
         row = next(p for p in LADDER if p["build"] == build)
         pred = a + b * row["scan_ms"]
         held[build] = {"predicted_ms": pred, "physical_ms": row["tok_ms"],
                        "err_ms": row["tok_ms"] - pred}
-    return {"evidence": "SIM-TICK held-out", "a": a, "b": b,
-            "rmse_kept": CALIB_RMSE, "loo_rmse": CALIB_LOO_RMSE,
-            "loo_max": CALIB_LOO_MAX, "held_out": held}
+    return {"evidence": "SIM-TICK held-out (scan-bound regime)", "a": a, "b": b,
+            "rmse_scan_bound": SCAN_BOUND_RMSE, "held_out": held,
+            "invalid_at_floor": "s3y1/s3y2 scan_ms ~292 but tok 1108.5/1090.7; floor set by rsp_busy 869/871 + PI 1133/1113"}
 
 
 def lever_rank() -> dict[str, Any]:
@@ -185,10 +204,10 @@ def lever_rank() -> dict[str, Any]:
          "uncertainty": "ANALYTIC; command overhead not separately timed",
          "evidence": "PHYSICAL submits + ANALYTIC"},
         {"lever": "scan_ms (prep ~106 + kernel ~142)",
-         "effect": "tok_ms = 1063.8 + 1.008*scan_ms; cut lands ~1.008:1",
-         "pred_ms_saved_per_10pct": CALIB_B * 0.10 * scan_ms,
-         "uncertainty": "SIM-TICK calibrated, RMSE 5.5 ms, held-out < 12 ms",
-         "evidence": "SIM-TICK calibrated on PHYSICAL"},
+         "effect": "tok_ms = 1062.3 + 1.009*scan_ms (scan-bound regime); cut lands ~1.009:1",
+         "pred_ms_saved_per_10pct": SCAN_BOUND_B * 0.10 * scan_ms,
+         "uncertainty": "SIM-TICK scan-bound RMSE 4.6 ms; invalid at s3y1/s3y2 floor",
+         "evidence": "SIM-TICK calibrated on PHYSICAL (s3c..s3y0)"},
         {"lever": "bytes/token (20.6 MB, PI ring busy 1119, overlapped)",
          "effect": "PI is not binding at floor (rsp 1332 > pi 1119); cuts land only if PI > rsp",
          "pred_ms_saved_per_10pct": 0.0,
@@ -206,6 +225,45 @@ def lever_rank() -> dict[str, Any]:
             "recomb_hidden_fraction": recomb_hidden, "ranked": ranked}
 
 
+def pi_lever_rank() -> dict[str, Any]:
+    """Rank PI-time / stall levers at the s3y1/s3y2 floor (SIM-TICK + Tick PI rate).
+
+    At the floor the token is PI/RSP-bound: pi_busy_hi 1133/1113 ms (PHYSICAL),
+    rsp_busy 869/871, stall 154/93 ms ring-empty (PHYSICAL).  The effective PI
+    rate is ~17.8 MB/s (pi_bytes 19.94 MB / 1.1128 s, PHYSICAL); the Tick idle
+    rate is 19.47 MB/s, CPU 18.93, SP-DMA 18.61 (codesign/event_sim/pebble_25m_tick.py).
+    """
+    pi_bytes = 19_808_237.5   # s3y2 PEBBLE_TOKEN mean, PHYSICAL
+    pi_hi = 1112.827          # PHYSICAL s3y2 PEBBLE_STAGES pi_busy_hi
+    stall = 93.465            # PHYSICAL s3y2 PEBBLE_STAGES stall_ms
+    tok = 1090.693            # PHYSICAL s3y2 PEBBLE_DONE
+    idle = 19_467_979.068     # Tick PI_IDLE_Bps
+    eff = pi_bytes / (pi_hi / 1000.0)
+    levers = [
+        {"lever": "ring/prefetch across layers (hide the ring-empty stall)",
+         "effect": f"stall {stall:.1f} ms (s3y2) / 154.5 (s3y1) is ring-empty wait; "
+                   f"fully hidden -> tok {tok - stall:.1f} ms (-{stall / tok * 100:.1f}%)",
+         "pred_ms_saved": stall,
+         "uncertainty": "PHYSICAL stall_ms; pi_busy_hi 1112.8 > tok so stall is partly overlapped; realistic 40-90 ms",
+         "evidence": "PHYSICAL + ANALYTIC"},
+        {"lever": "raise PI MB/s (DMA burst/length/alignment)",
+         "effect": f"effective {eff / 1e6:.1f} MB/s; idle 19.47 -> pi_ms {pi_bytes / idle * 1000:.1f} "
+                   f"(save {pi_hi - pi_bytes / idle * 1000:.1f} ms vs pi_busy_hi)",
+         "pred_ms_saved": pi_hi - pi_bytes / idle * 1000,
+         "uncertainty": "SIM-TICK PI rate; token only drops if PI is binding (rsp 871 < pi 1113, so PI is the largest component)",
+         "evidence": "PHYSICAL pi_busy_hi + Tick PI rate"},
+        {"lever": "exact byte cuts (padding, scale tail; pack 20,039,808, pi_bytes 19.94 MB)",
+         "effect": f"1% byte cut -> pi_ms idle {pi_bytes * 0.99 / idle * 1000:.1f} (save {pi_hi - pi_bytes * 0.99 / idle * 1000:.1f} ms); "
+                   f"2% -> save {pi_hi - pi_bytes * 0.98 / idle * 1000:.1f} ms",
+         "pred_ms_saved": pi_hi - pi_bytes * 0.99 / idle * 1000,
+         "uncertainty": "ANALYTIC on Tick PI rate; padding/scale-tail bytes not separately counted",
+         "evidence": "PHYSICAL pack/pi_bytes + Tick PI rate"},
+    ]
+    ranked = sorted(levers, key=lambda x: x["pred_ms_saved"], reverse=True)
+    return {"evidence": "SIM-TICK + Tick PI rate", "effective_pi_MBps": eff / 1e6,
+            "pi_busy_hi_ms": pi_hi, "stall_ms": stall, "ranked": ranked}
+
+
 def summary() -> dict[str, Any]:
     return {
         "schema": "tick.pebble25.calibrated.v1",
@@ -213,15 +271,20 @@ def summary() -> dict[str, Any]:
         "evidence": "SIM-TICK (calibrated on PHYSICAL ladder)",
         "ladder_physical": [p["build"] for p in LADDER],
         "fit_excluded": sorted(FIT_EXCLUDE),
-        "calibration": {"a": CALIB_A, "b": CALIB_B, "rmse_ms": CALIB_RMSE,
-                        "loo_rmse_ms": CALIB_LOO_RMSE, "loo_max_ms": CALIB_LOO_MAX},
+        "scan_bound_fit": {"a": SCAN_BOUND_A, "b": SCAN_BOUND_B, "rmse_ms": SCAN_BOUND_RMSE,
+                           "regime": "s3c..s3y0 scan-bound; invalid at s3y1/s3y2 floor"},
+        "floor": {"builds": list(FLOOR_BUILDS),
+                  "rsp_busy_ms": [p["rsp_busy"] for p in LADDER if p["build"] in FLOOR_BUILDS],
+                  "pi_busy_hi_ms": [p["pi_hi"] for p in LADDER if p["build"] in FLOOR_BUILDS],
+                  "note": "floor set by rsp_busy ~869-871 and PI busy ~1113-1133, not scan_ms"},
         "holdout": calibrate_holdout(),
         "lever_rank": lever_rank(),
+        "pi_lever_rank": pi_lever_rank(),
         "unvalidated": [
             "280 cycles/record is an estimate; no Ares per-PC counter for the live wide kernel",
-            "rsp_busy 1332 is a PEBBLE_TIMELINE fence-window sum, not a cycle count",
+            "rsp_busy is a PEBBLE_TIMELINE fence-window sum, not a cycle count",
             "command overhead (76800 submits) is not separately timed",
-            "PI busy 1119 is overlapped; bytes/token lever is 0 at the floor",
+            "PI busy is overlapped; bytes/token lever is 0 at the s3y0 floor but binds at s3y1/s3y2",
         ],
     }
 

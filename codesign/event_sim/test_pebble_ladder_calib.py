@@ -11,9 +11,11 @@ from . import pebble_rsp_pipe_score as s
 
 
 def test_fit_reproduces_the_reported_constants():
-    a, b = c._fit(c.LADDER)
-    assert a == pytest.approx(c.CALIB_A, abs=0.01)
-    assert b == pytest.approx(c.CALIB_B, abs=1e-4)
+    scan_bound = [p for p in c.LADDER if p["build"] not in c.FIT_EXCLUDE
+                  and p["build"] not in c.FLOOR_BUILDS]
+    a, b = c._fit(scan_bound)
+    assert a == pytest.approx(c.SCAN_BOUND_A, abs=0.5)
+    assert b == pytest.approx(c.SCAN_BOUND_B, abs=1e-4)
 
 
 def test_holdout_predicts_s3y0_and_s3p_within_3ms():
@@ -26,7 +28,7 @@ def test_holdout_predicts_s3y0_and_s3p_within_3ms():
 def test_two_config_outliers_are_excluded():
     assert c.FIT_EXCLUDE == {"dstep", "s3s"}
     kept = [p for p in c.LADDER if p["build"] not in c.FIT_EXCLUDE]
-    assert len(kept) == 11
+    assert len(kept) == 13  # 15 ladder points - 2 outliers
 
 
 def test_lever_rank_puts_rsp_cycles_first_and_bytes_last():

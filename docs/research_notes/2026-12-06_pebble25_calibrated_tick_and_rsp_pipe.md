@@ -29,32 +29,51 @@ PEBBLE_TOKEN means):
 | s3t | 1361.2 | 292.0 | PI busy 1106 |
 | s3u | 1356.0 | 292.4 | PI busy 1107 |
 | s3y0 | 1355.6 | 291.9 | RSP-bound floor: rsp_busy 1332 of 1355.6 (98%) |
+| s3y1 | 1108.5 | 293.3 | lagged-vand GEMV: rsp_busy 869, stage 195, stall 154 |
+| s3y2 | 1090.7 | 292.4 | +TIL04 400-B: rsp_busy 871, stage 136, stall 93.5; pi_bytes 19.94 MB |
 
-Two config outliers excluded from the fit: dstep (ring_slots=10) and s3s
-(recomb skip). The remaining 11 points fit
+**Two regimes.** The scan-bound ladder (sol-packed + s3c..s3u; scan_ms 292..1846)
+fits `tok_ms = 1064.3 + 1.007 * scan_ms` (SIM-TICK), RMSE 5.7 ms, LOO 6.7 ms;
+holding out s3y0 predicts 1358.4 vs 1355.6 (scan-bound, +2.8 ms), holding out s3p
+1361.4 vs 1360.0 (+1.4 ms). This relation is **invalid at the s3y1/s3y2 floor**:
+scan_ms is unchanged (~292) but tok drops to 1108.5/1090.7 because rsp_busy fell
+to 869/871 (lagged-vand + TIL04) and stage to 195/136. The floor is set by
+rsp_busy ~869-871 and PI busy ~1113-1133, not by scan_ms. Two config outliers
+excluded: dstep (ring_slots=10) and s3s (recomb skip).
 
-    tok_ms = 1063.8 + 1.008 * scan_ms     (SIM-TICK), RMSE 5.5 ms.
-
-Held-out validation (leave-one-out on the 11 kept): RMSE 6.3 ms, max 11.7 ms;
-holding out s3y0 predicts 1358.0 vs 1355.6 (-2.4 ms); holding out s3p predicts
-1361.0 vs 1360.0 (-1.1 ms). The model is calibrated and validated; the two
-outliers are reported, not fit.
+**PI floor really is:** pi_busy_hi 1133/1113 ms (PHYSICAL s3y1/s3y2), pi_busy_lo
+987/959, effective PI rate ~17.8 MB/s (pi_bytes 19.94 MB / 1.1128 s); the ring is
+64 slots with 0 misses and a 93.5 ms (s3y2) / 154.5 ms (s3y1) ring-empty stall.
 
 ## 2. Lever ranking (SIM-TICK + ANALYTIC, with uncertainty)
 
-At the floor the token is RSP-bound: rsp_busy 1332 of 1355.6 ms (PHYSICAL
-PEBBLE_TL s3y0), PI busy 1119 (PHYSICAL, overlapped), recomb 370/402 already
-inside RSP fence windows (PHYSICAL). Ranked by predicted ms saved per 10% cut:
+At the s3y0 floor the token was RSP-bound (rsp_busy 1332 of 1355.6, PHYSICAL);
+at the s3y1/s3y2 floor it is PI/RSP-bound (rsp_busy 869/871, pi_busy_hi 1133/1113,
+stall 93.5/154.5 ring-empty, PHYSICAL). Ranked by predicted ms saved per 10% cut
+(s3y0 floor):
 
 1. **RSP GEMV cycles/record** (3 signed digit planes, ~280 cyc/record estimate):
    ~133 ms saved per 10% (rsp_busy 98% of token, lands ~1:1). Uncertainty:
    SIM-PIPE-UNVALIDATED; 280 cyc/record is an estimate, no Ares per-PC counter.
-2. **scan_ms** (prep ~106 + kernel ~142): ~3 ms saved per 10% (b=1.008). Calibrated,
-   RMSE 5.5 ms, held-out < 12 ms.
+2. **scan_ms** (prep ~106 + kernel ~142): ~3 ms saved per 10% (scan-bound b=1.007).
+   Calibrated, RMSE 5.7 ms, held-out < 12 ms; invalid at the s3y1/s3y2 floor.
 3. **RSP command count** (76800 submits/token): ~2.7 ms per 10%; command overhead
    not separately timed (ANALYTIC).
-4. **bytes/token** (20.6 MB, PI busy 1119 overlapped): 0 at floor (rsp 1332 > pi 1119).
-5. **overlap order** (recomb 370/402 hidden): ~0; little left to hide.
+4. **bytes/token** (20.6 MB, PI busy 1119 overlapped at s3y0): 0 at s3y0 floor
+   (rsp 1332 > pi 1119); binds at s3y1/s3y2 (pi 1113 > rsp 871).
+5. **overlap order** (recomb 370/402 hidden at s3y0; 416/509 at s3y2): ~0; little
+   left to hide.
+
+**PI / stall levers at the s3y1/s3y2 floor** (Tick PI rate; pi_bytes 19.94 MB,
+effective 17.8 MB/s, idle 19.47 MB/s):
+
+1. exact byte cuts (padding, scale tail): 1% -> save ~105 ms, 2% -> ~116 ms
+   (ANALYTIC on Tick PI rate; padding/scale-tail bytes not separately counted).
+2. raise PI MB/s (DMA burst/length/alignment): idle 19.47 -> pi_ms 1017.5
+   (save ~95 ms vs pi_busy_hi 1112.8).
+3. ring/prefetch across layers (hide the ring-empty stall): stall 93.5 ms (s3y2)
+   / 154.5 (s3y1); fully hidden -> tok 997.2 (-8.6%); realistic 40-90 ms because
+   pi_busy_hi 1112.8 > tok so the stall is partly overlapped.
 
 ## 3. RSP dual-issue / pipeline / hazard score (SIM-PIPE-UNVALIDATED)
 
@@ -80,12 +99,13 @@ in the repo, so all rsp_pipe numbers stay SIM-PIPE-UNVALIDATED.
 
 ## 4. Next physical probe
 
-The calibrated model says the floor is RSP-bound (rsp_busy 1332 of 1355.6). The
-next console probe should be a single RSP-time cut with PEBBLE_TIMELINE on, built
-from main HEAD with the s3u prompt/pack flags (step 0 must print in=1064,out=75):
-the cheapest exact RSP-time cut (2-plane GEMV where host proves exactness, or
-fewer commands per matvec / batched fence windows), host 160/160 + SCAN_VERIFY,
-hand path + sha256 to lead. Ranked patches handed to ds4
+The s3y1/s3y2 floor is PI/RSP-bound (rsp_busy 869/871, pi_busy_hi 1133/1113,
+stall 93.5/154.5 ring-empty). The next console probe should be a single PI/stall
+cut with PEBBLE_TIMELINE on, built from main HEAD with the s3u prompt/pack flags
+(step 0 must print in=1064,out=75): the cheapest exact PI cut (cross-layer
+prefetch to hide the ring-empty stall, or a DMA burst/length/alignment raise of
+the ~17.8 MB/s effective rate, or a padding/scale-tail byte cut), host 160/160 +
+SCAN_VERIFY, hand path + sha256 to lead. Ranked patches handed to ds4
 (ses_dba58ad35ffeUjTPmykhyMpvSl).
 
 ## Reproduce
