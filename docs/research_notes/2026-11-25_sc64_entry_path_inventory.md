@@ -138,7 +138,8 @@ No change proposed (correctly gated).
 ## 7. Runner & `--dry-run` canary
 
 - `ops/sabi-sc64/cmd/sc64-run` (deployed copy lives outside the repo under
-  `/Volumes/NVM/Tensor64-Private/working/sabi-sc64-bin/`, launched by `org.tensor64.sabi-sc64.plist`).
+  `/Volumes/NVM/Tensor64-Private/working/sabi-sc64-bin/`, launched by `org.tensor64.sabi-sc64.plist` —
+  retired 2026-12-06; plist archived, service no longer launches).
   - `--dry-run` :277 → `run_dry_run()` :244 — HTTP canary service checks + `sc64_run_g3_pilot.py --check-build`.
     **OFF** (no upload, no console lock). ✓ correctly offline.
   - `preflight()` :182 — HTTP + lock + park-ROM-exists. **OFF**. ✓
