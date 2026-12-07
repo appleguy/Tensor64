@@ -108,6 +108,49 @@ the ~17.8 MB/s effective rate, or a padding/scale-tail byte cut), host 160/160 +
 SCAN_VERIFY, hand path + sha256 to lead. Ranked patches handed to ds4
 (ses_dba58ad35ffeUjTPmykhyMpvSl).
 
+## 5. Ring-depth queue curve (SIM-TICK, calibrated on PHYSICAL s3y2/s3y3)
+
+PHYSICAL anchors: s3y2 (ring 14 groups, 1,898,400 B pool, stall 93.5 ms, tok
+1090.7) and s3y3 (ring 4 groups, 542,400 B pool, resident 1,216,000 B, stall
+494.885 ms, tok 1291.861, rsp_busy 861.192, pi_busy_hi 1047.197). Group size
+135,600 B; stream ~137-146 groups/token. Fit `stall = a + b/N` (N ring groups)
+on the two PHYSICAL points: a = -67.10, b = 2247.95 (SIM-TICK, 2-point, no holdout
+available — both points consumed by the fit).
+
+(a) stall vs ring groups/bytes (SIM-TICK from the fit):
+
+| N groups | ring bytes | stall ms |
+|---:|---:|---:|
+| 2 | 271,200 | 1056.9 |
+| 4 | 542,400 | 494.9 (PHYSICAL s3y3 494.885) |
+| 6 | 813,600 | 307.6 |
+| 8 | 1,084,800 | 213.9 |
+| 9 | 1,220,400 | 182.7 |
+| 10 | 1,356,000 | 157.7 |
+| 12 | 1,627,200 | 120.2 |
+| 14 | 1,898,400 | 93.5 (PHYSICAL s3y2 93.5) |
+| 16 | 2,169,600 | 73.4 |
+| 20 | 2,712,000 | 45.3 |
+
+(b) FIFO out-of-order reclaim cliff 4 vs 14 (SIM-TICK): stall 494.9 (N=4) vs
+93.5 (N=14), delta 401.4 ms. The 4-group ring cannot cover the ~137-146
+group/token stream, so reclaim stalls dominate; 14 groups cover it with 0 misses
+(PHYSICAL s3y2 ring_misses=0).
+
+(c) residency vs all-1.9 MB ring (PHYSICAL + ANALYTIC): going 14->4 groups saves
+1,356,000 B (1.356 MB) of resident pool (1,898,400 -> 542,400 B); s3y3 resident
+1,216,000 B includes the 577,600-B out_proj plus ~9-10 ring groups worth of
+residency. Keeping out_proj resident + ~9-10 ring groups costs ~0.6-0.9 MB extra
+heap vs the all-1.9 MB ring, and the SIM-TICK stall at N=9-10 is 182.7/157.7 ms
+(vs 93.5 at N=14). Estimated tok if stall were cut to the N=14 floor at s3y3:
+1291.861 - 494.885 + 93.5 = 890.5 (SIM-TICK est; invalid to read as PHYSICAL).
+
+**Recommendation (one ROM):** resident out_proj + 10 ring groups (1,356,000 B
+pool), not 4 and not all-14. N=10 keeps the stall at SIM-TICK 157.7 ms (well
+below the 494.9 ms at N=4) while staying ~0.54 MB under the all-1.9 MB ring; the
+extra heap is bounded (~0.6-0.9 MB) and ring_misses stays 0. Hand the ROM path +
+sha256 to lead; do not run console/sc64deployer here.
+
 ## Reproduce
 
     python3 -c "from codesign.event_sim.pebble_ladder_calib import summary; print(summary())"
