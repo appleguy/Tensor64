@@ -95,7 +95,8 @@ Result on 2026-12-07: individually safe slots were 0,2,3,4,6,7,8,9,10,12,13,
         ROM_BUILD_ID=s3y10-d2 make
 
 ROM: `~/T64-build/scan32-v4/benchmarks/n64/pebble25_demo/pebble25_demo.z64`,
-sha256 `b16efd264f088207ca5a1a1bb49787c52df32ef3fa5a2f879c20efd24b3415a1`,
-19,824,640 B. RSP overlay still fits: text 0xC90 B in IMEM, data 0x420 B in
-DMEM (the two-digit commands reuse the s3y9 bodies and only test the command
-id). With `PEBBLE_D2=0` the build is the s3y9 ROM above.
+sha256 `211ab4bfc016657ac73beb132d6939c9fa0e5b21e19df920d5b28978fecc38a4`,
+19,824,640 B. RSP overlay: text 0xCC0 B in IMEM, data 0x420 B in DMEM (the
+two-digit commands reuse the s3y9 bodies, test the command id, and copy the
+FP16 scales on pass 1 because pass 2 is the pass that normally writes them).
+With `PEBBLE_D2=0` the build is the s3y9 ROM above.
