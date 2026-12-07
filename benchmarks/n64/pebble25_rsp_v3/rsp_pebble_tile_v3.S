@@ -32,6 +32,9 @@
 #ifndef PEBBLE_EXACT_FIT
 #define PEBBLE_EXACT_FIT 0
 #endif
+#if PEBBLE_D2 && !PEBBLE_EXACT_FIT
+#error The two-digit commands follow the exact-fit command ids
+#endif
 #define PB3_X16      0x220
 #define PB3_BLK      0x420
 #define PB3_MAXB     6
@@ -77,12 +80,24 @@
 #endif
 #define PB3_TAIL_CMD Pebble_Tile_GEMV_V3_TAIL
 #endif
+#if PEBBLE_D2
+/* Two-digit commands: same staging, the final activation pass is skipped.
+ * N = h*8192 + m*64 for the tensors the CPU selected. */
+#define PB3_2D_CMD      Pebble_Tile_GEMV_V3_2D
+#define PB3_TAIL_2D_CMD Pebble_Tile_GEMV_V3_TAIL_2D
+#endif
 
 .data
 RSPQ_BeginOverlayHeader
  RSPQ_DefineCommand PB3_CMD, PB3_CMD_SIZE
 #if PEBBLE_EXACT_FIT
  RSPQ_DefineCommand PB3_TAIL_CMD, PB3_CMD_SIZE
+#endif
+#if PEBBLE_D2
+ RSPQ_DefineCommand PB3_2D_CMD, PB3_CMD_SIZE
+#if PEBBLE_EXACT_FIT
+ RSPQ_DefineCommand PB3_TAIL_2D_CMD, PB3_CMD_SIZE
+#endif
 #endif
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
@@ -95,6 +110,10 @@ RSPQ_EndSavedState
     veVectorElements          /* define VE_0..VE_7 for the e() element syntax */
 
 PB3_CMD:
+#if PEBBLE_D2
+    li   s6, 3
+.Lpb3_full_body:
+#endif
     move s7, ra
     sll  s1, a0, 8
     srl  s1, s1, 8            /* record base (low 24 bits of the header) */
@@ -157,12 +176,20 @@ PB3_CMD:
     jal  .Lentry6wide
     li   a3, PB3_OUT - PB3_OUT_REC
 
+#if PEBBLE_D2
+    addiu t0, s6, -2
+    beqz t0, .Lpb3_full_dots
+    nop
+#endif
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 256
     li   a2, 2                /* final digit, no shift */
     move t9, fp
     jal  .Lentry6wide
     li   a3, PB3_OUT - PB3_OUT_REC
+#if PEBBLE_D2
+.Lpb3_full_dots:
+#endif
 #else
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 0
@@ -220,10 +247,21 @@ PB3_CMD:
     jr   s7
     nop
 
+#if PEBBLE_D2
+PB3_2D_CMD:
+    li   s6, 2
+    j    .Lpb3_full_body
+    nop
+#endif
+
 #if PEBBLE_EXACT_FIT
 /* Exact-fit tail group: same dispatch as PB3_CMD with 208-byte records
  * (24 planes + FP16 scales) and the tail kernel entry. */
 PB3_TAIL_CMD:
+#if PEBBLE_D2
+    li   s6, 3
+.Lpb3_tail_body:
+#endif
     move s7, ra
     sll  s1, a0, 8
     srl  s1, s1, 8            /* record base (low 24 bits of the header) */
@@ -281,12 +319,20 @@ PB3_TAIL_CMD:
     jal  .Lentry6wide_tail
     li   a3, PB3_OUT - PB3_OUT_REC
 
+#if PEBBLE_D2
+    addiu t0, s6, -2
+    beqz t0, .Lpb3_tail_dots
+    nop
+#endif
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 256
     li   a2, 2
     move t9, fp
     jal  .Lentry6wide_tail
     li   a3, PB3_OUT - PB3_OUT_REC
+#if PEBBLE_D2
+.Lpb3_tail_dots:
+#endif
 
     move s0, k1
     li   s4, PB3_OUT
@@ -309,6 +355,13 @@ PB3_TAIL_CMD:
     nop
     jr   s7
     nop
+
+#if PEBBLE_D2
+PB3_TAIL_2D_CMD:
+    li   s6, 2
+    j    .Lpb3_tail_body
+    nop
+#endif
 #endif
 
 #if PEBBLE_WIDE

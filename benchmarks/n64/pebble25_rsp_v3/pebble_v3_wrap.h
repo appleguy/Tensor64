@@ -21,12 +21,21 @@ int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
                      void *out);
 int pebble_v3_submit_tail(const void *records, uint32_t nblocks,
                           const void *x16, void *out);
+/* Per-layer mixed digits: two activation planes, N = h*8192 + m*64. */
+int pebble_v3_submit_2d(const void *records, uint32_t nblocks,
+                        const void *x16, void *out);
+int pebble_v3_submit_tail_2d(const void *records, uint32_t nblocks,
+                             const void *x16, void *out);
 void pebble_v3_wait(void);
 /* Queue the completion fence before kicking the command. >0 ID or -1. */
 int pebble_v3_submit_fenced(const void *records, uint32_t nblocks,
                             const void *x16, void *out);
 int pebble_v3_submit_fenced_tail(const void *records, uint32_t nblocks,
                                  const void *x16, void *out);
+int pebble_v3_submit_fenced_2d(const void *records, uint32_t nblocks,
+                               const void *x16, void *out);
+int pebble_v3_submit_fenced_tail_2d(const void *records, uint32_t nblocks,
+                                    const void *x16, void *out);
 bool pebble_v3_ready(int fence);
 void pebble_v3_wait_fence(int fence);
 int pebble_v3_run(const void *records, uint32_t nblocks, const void *x16,

@@ -19,6 +19,11 @@ PEBBLE_RSP ?= 1
 PEBBLE_TIL04 ?= 1
 # 1 = pack carries exact-fit 208-byte short tail records (T64TIL04 flag 32).
 PEBBLE_EXACT_FIT ?= 0
+# 1 = per-layer mixed activation digits: tensors selected in PEBBLE_D2_MASK
+# run the wide GEMV on two planes (N = h*8192 + m*64) and the RSP skips the
+# final pass.  0 = the exact three-digit path (default, bit-identical).
+PEBBLE_D2 ?= 0
+PEBBLE_D2_MASK ?= 0
 # Heap bytes kept for whole-weight residency instead of the PI ring: those
 # tensors are read once at boot and the per-token stream skips them.  0 = the
 # ring owns all spare heap (pre-residency behaviour).
@@ -119,6 +124,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \
+          -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
@@ -128,7 +134,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif

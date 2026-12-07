@@ -6,7 +6,8 @@
 /* One overlay, one validated kernel entry: the T64TIL03 group command. */
 DEFINE_RSP_UCODE(rsp_pebble_tile_v3);
 
-enum { CMD_TILE_GEMV_V3 = 0, CMD_TILE_GEMV_V3_TAIL = 1 };
+enum { CMD_TILE_GEMV_V3 = 0, CMD_TILE_GEMV_V3_TAIL = 1,
+       CMD_TILE_GEMV_V3_2D = 2, CMD_TILE_GEMV_V3_TAIL_2D = 3 };
 
 #define PHYS24(p) (((uint32_t)(uintptr_t)(p)) & 0x00FFFFFFu)
 
@@ -19,12 +20,15 @@ void pebble_v3_init(void)
 }
 
 static int submit(const void *records, uint32_t nblocks, const void *x16,
-                  void *out, bool fenced, bool tail)
+                  void *out, bool fenced, bool tail, bool two)
 {
     if (overlay_id == 0u || nblocks == 0u || nblocks > 0xFFFFu)
         return -1;
 
-    rspq_write(overlay_id, tail ? CMD_TILE_GEMV_V3_TAIL : CMD_TILE_GEMV_V3,
+    const int cmd = tail ? (two ? CMD_TILE_GEMV_V3_TAIL_2D
+                                : CMD_TILE_GEMV_V3_TAIL)
+                         : (two ? CMD_TILE_GEMV_V3_2D : CMD_TILE_GEMV_V3);
+    rspq_write(overlay_id, cmd,
                PHYS24(records), nblocks, PHYS24(out), PHYS24(x16));
     const int fence = fenced ? rspq_syncpoint_new() : 0;
     rspq_flush();
@@ -34,25 +38,49 @@ static int submit(const void *records, uint32_t nblocks, const void *x16,
 int pebble_v3_submit(const void *records, uint32_t nblocks, const void *x16,
                      void *out)
 {
-    return submit(records, nblocks, x16, out, false, false);
+    return submit(records, nblocks, x16, out, false, false, false);
 }
 
 int pebble_v3_submit_tail(const void *records, uint32_t nblocks,
                           const void *x16, void *out)
 {
-    return submit(records, nblocks, x16, out, false, true);
+    return submit(records, nblocks, x16, out, false, true, false);
+}
+
+int pebble_v3_submit_2d(const void *records, uint32_t nblocks,
+                        const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, false, false, true);
+}
+
+int pebble_v3_submit_tail_2d(const void *records, uint32_t nblocks,
+                             const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, false, true, true);
 }
 
 int pebble_v3_submit_fenced(const void *records, uint32_t nblocks,
                             const void *x16, void *out)
 {
-    return submit(records, nblocks, x16, out, true, false);
+    return submit(records, nblocks, x16, out, true, false, false);
 }
 
 int pebble_v3_submit_fenced_tail(const void *records, uint32_t nblocks,
                                  const void *x16, void *out)
 {
-    return submit(records, nblocks, x16, out, true, true);
+    return submit(records, nblocks, x16, out, true, true, false);
+}
+
+int pebble_v3_submit_fenced_2d(const void *records, uint32_t nblocks,
+                               const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, true, false, true);
+}
+
+int pebble_v3_submit_fenced_tail_2d(const void *records, uint32_t nblocks,
+                                    const void *x16, void *out)
+{
+    return submit(records, nblocks, x16, out, true, true, true);
 }
 
 bool pebble_v3_ready(int fence)

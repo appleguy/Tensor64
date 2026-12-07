@@ -102,6 +102,17 @@
 #if PEBBLE_SCALE_DMA && !PEBBLE_WIDE
 #error Scale relay needs the wide output ABI
 #endif
+/* Per-layer mixed activation digits: with PEBBLE_D2=1 a tensor selected in
+ * PEBBLE_D2_MASK runs the wide GEMV on two digits, N = h*8192 + m*64 (the low
+ * digit is dropped), and the RSP command skips the final pass.  The mask bit
+ * order is pb3_d2_names below; a pack reorder cannot move the cut. */
+#ifndef PEBBLE_D2
+#define PEBBLE_D2 0
+#endif
+#ifndef PEBBLE_D2_MASK
+#define PEBBLE_D2_MASK 0u
+#endif
+#define PB3_D2_TENSORS 21u
 #define PB3_SLOTS   3u     /* read ahead, on the RSP, recombining; 1 = sequential */
 #define PB3_PF_BOUNDARY 1u /* groups of the next tensor queued at a matvec end */
 
@@ -117,6 +128,53 @@ static float    s_inv_s[PB3_SLOTS];/* per-group activation scale, for recombine 
 static int      s_ring[PB3_SLOTS]; /* read-ahead ring slot feeding this stage */
 static uint32_t s_slots;           /* slots actually allocated */
 static bool     s_ready;
+
+/* Mask bit i selects pb3_d2_names[i]: 12 Mamba in/out projections (blocks
+ * 0,1,2,4,5,6), 8 attention matvecs (blocks 3,7), then the tied wte/lm_head. */
+static const char *const pb3_d2_names[PB3_D2_TENSORS] = {
+    "blocks.0.mixer.in_proj.weight",  "blocks.0.mixer.out_proj.weight",
+    "blocks.1.mixer.in_proj.weight",  "blocks.1.mixer.out_proj.weight",
+    "blocks.2.mixer.in_proj.weight",  "blocks.2.mixer.out_proj.weight",
+    "blocks.3.fc1.weight", "blocks.3.fc2.weight",
+    "blocks.3.wqkv.weight", "blocks.3.wo.weight",
+    "blocks.4.mixer.in_proj.weight",  "blocks.4.mixer.out_proj.weight",
+    "blocks.5.mixer.in_proj.weight",  "blocks.5.mixer.out_proj.weight",
+    "blocks.6.mixer.in_proj.weight",  "blocks.6.mixer.out_proj.weight",
+    "blocks.7.fc1.weight", "blocks.7.fc2.weight",
+    "blocks.7.wqkv.weight", "blocks.7.wo.weight",
+    "wte.weight",
+};
+
+static uint32_t pb3_d2_mask(void)
+{
+#if PEBBLE_D2 && !defined(T64_GUEST)
+    /* Host search: PB_D2_MASK lets one binary cover every candidate mask. */
+    static uint32_t cached;
+    static bool read_env;
+    if (!read_env) {
+        const char *s = getenv("PB_D2_MASK");
+        cached = s ? (uint32_t)strtoul(s, NULL, 16) : (uint32_t)PEBBLE_D2_MASK;
+        read_env = true;
+    }
+    return cached;
+#else
+    return (uint32_t)PEBBLE_D2_MASK;
+#endif
+}
+
+static bool pb3_two_digits(const pb_entry *e)
+{
+    uint32_t mask;
+    if (!PEBBLE_D2)
+        return false;
+    mask = pb3_d2_mask();
+    if (mask == 0u)
+        return false;
+    for (uint32_t i = 0; i < PB3_D2_TENSORS; i++)
+        if ((mask & (1u << i)) != 0u && strcmp(e->name, pb3_d2_names[i]) == 0)
+            return true;
+    return false;
+}
 
 #if !(PEBBLE_RSP && PEBBLE_STREAM)
 #define pb_stream_take(m, e, g, b, r) \
@@ -323,7 +381,7 @@ static bool pb3_alloc(pb_model *m)
  * records and the same x16 planes (plane byte layout: 48 byte planes, lane =
  * row; byte b = u[b] | 2 bits of u[48 + (b & 15)] at bit 2*(b >> 4)). */
 static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                    uint8_t *out, bool tail)
+                    uint8_t *out, bool tail, bool two)
 {
     const uint32_t rec = tail ? PB_TIL04_TAIL_REC : PB3_REC;
     const uint32_t code_off = tail ? PB_TIL04_TAIL_CODE : PB3_CODE;
@@ -357,7 +415,8 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
         for (uint32_t c = 0; c < 64u; c++)
             n[c] = (int32_t)(int16_t)rd_be16(x16 + 2u * c) * 8192
                  + (int32_t)(int16_t)rd_be16(x16 + 128u + 2u * c) * 64
-                 + (int32_t)(int16_t)rd_be16(x16 + 256u + 2u * c);
+                 + (two ? 0
+                        : (int32_t)(int16_t)rd_be16(x16 + 256u + 2u * c));
         for (uint32_t r = 0; r < 8u; r++) {
             int32_t acc = 0;
             for (uint32_t c = 0; c < 64u; c++)
@@ -392,21 +451,26 @@ static const uint8_t *h_x16;
 static uint8_t *h_out;
 static uint32_t h_nblocks;
 static bool h_tail;
+static bool h_two;
 static bool h_pending;
 #endif
 
 static int pb3_submit(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                      uint8_t *out, bool tail)
+                      uint8_t *out, bool tail, bool two)
 {
 #ifdef T64_GUEST
-    return tail ? pebble_v3_submit_tail(grp, nblocks, x16, out)
-                : pebble_v3_submit(grp, nblocks, x16, out);
+    if (tail)
+        return two ? pebble_v3_submit_tail_2d(grp, nblocks, x16, out)
+                   : pebble_v3_submit_tail(grp, nblocks, x16, out);
+    return two ? pebble_v3_submit_2d(grp, nblocks, x16, out)
+               : pebble_v3_submit(grp, nblocks, x16, out);
 #else
     h_grp = grp;
     h_x16 = x16;
     h_out = out;
     h_nblocks = nblocks;
     h_tail = tail;
+    h_two = two;
     h_pending = true;
     return 0;
 #endif
@@ -418,7 +482,7 @@ static void pb3_wait(void)
     pebble_v3_wait();
 #else
     if (h_pending) {
-        pb3_ref(h_grp, h_nblocks, h_x16, h_out, h_tail);
+        pb3_ref(h_grp, h_nblocks, h_x16, h_out, h_tail, h_two);
         h_pending = false;
     }
 #endif
@@ -463,7 +527,7 @@ static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
 /* Build the selected activation packet. S is local to the 64 columns;
  * padding columns are exactly zero in every plane. */
 static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
-                        uint8_t *x16)
+                        uint8_t *x16, bool two)
 {
     const uint32_t cols = e->cols;
     const uint32_t base_col = g * PB3_GROUP;
@@ -492,7 +556,8 @@ static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
             const int32_t mid = (rem + 32) >> 6;
             wr_be16(x16 + 2u * c, hi);
             wr_be16(x16 + 128u + 2u * c, mid);
-            wr_be16(x16 + 256u + 2u * c, rem - mid * 64);
+            if (!two)
+                wr_be16(x16 + 256u + 2u * c, rem - mid * 64);
 #else
             const int32_t q1 = (N + 16384) >> 15;
             int32_t rem = N - q1 * 32768;
@@ -516,13 +581,13 @@ static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
 
 static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
                       uint32_t g, uint8_t *grp, uint8_t *x16, float *inv_s,
-                      const uint8_t **src, int *ring)
+                      const uint8_t **src, int *ring, bool two)
 {
     const bool tail = pb_exact_tail_group(m, e, g);
     const uint32_t grp_bytes = ((e->rows + 7u) / 8u) *
         (tail ? PB_TIL04_TAIL_REC : PB3_REC);
 #if PEBBLE_SCALE_DMA
-    *inv_s = pb3_pack_x(e, x, g, x16);
+    *inv_s = pb3_pack_x(e, x, g, x16, two);
 #endif
     const uint8_t *stage = pb3_weights(m, e, g, grp, grp_bytes, ring);
     if (!stage)
@@ -532,7 +597,7 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
      * backed by cached CPU writes from arbitrary callbacks. */
     if (*ring < 0)
 #else
-    *inv_s = pb3_pack_x(e, x, g, x16);
+    *inv_s = pb3_pack_x(e, x, g, x16, two);
 #endif
         data_cache_hit_writeback((void *)stage, grp_bytes);
     *src = stage;
@@ -699,16 +764,25 @@ uint64_t pb_tl_recomb_in_rsp(void) { return 0; }
 uint64_t pb_tl_submits(void) { return 0; }
 #endif
 
-static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks, bool tail)
+static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks, bool tail,
+                           bool two)
 {
     uint32_t t0 = TICKS_READ();
 #ifdef T64_GUEST
-    int id = tail ? pebble_v3_submit_fenced_tail(s_src[slot], nblocks,
-                                                 s_x16[slot], s_out[slot])
-                  : pebble_v3_submit_fenced(s_src[slot], nblocks,
-                                            s_x16[slot], s_out[slot]);
+    int id;
+    if (tail)
+        id = two ? pebble_v3_submit_fenced_tail_2d(s_src[slot], nblocks,
+                                                   s_x16[slot], s_out[slot])
+                 : pebble_v3_submit_fenced_tail(s_src[slot], nblocks,
+                                                s_x16[slot], s_out[slot]);
+    else
+        id = two ? pebble_v3_submit_fenced_2d(s_src[slot], nblocks,
+                                              s_x16[slot], s_out[slot])
+                 : pebble_v3_submit_fenced(s_src[slot], nblocks,
+                                           s_x16[slot], s_out[slot]);
 #else
-    int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot], tail) == 0 ? 1 : -1;
+    int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
+                        tail, two) == 0 ? 1 : -1;
 #endif
     s_submit_ticks += TICKS_READ() - t0;
     if (id > 0) {
@@ -777,6 +851,7 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
 {
     const uint32_t full_bytes = nblocks * PB3_REC;
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
+    const bool two = pb3_two_digits(e);
     uint32_t prev = 0u;
     int fence = 0;
     for (uint32_t g = 0; g < groups; g++) {
@@ -785,7 +860,7 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
         const uint32_t grp_bytes = nblocks *
             (tail ? PB_TIL04_TAIL_REC : PB3_REC);
         uint32_t t0 = TICKS_READ();
-        s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot]);
+        s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot], two);
         bool waiting;
         const uint8_t *src = pb_stream_resident(e);
         if (src) {
@@ -847,7 +922,7 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             s_ticks += TICKS_READ() - t0;
             pb3_pipe_release(prev);
         }
-        fence = pb3_pipe_submit(slot, nblocks, tail);
+        fence = pb3_pipe_submit(slot, nblocks, tail, two);
         if (fence < 0) {
             pb3_pipe_release(slot);
             return false;
@@ -931,6 +1006,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         pb_rsp_init();
     if (!pb3_alloc(m))
         return false;
+    const bool two = pb3_two_digits(e);
 
     for (uint32_t i = 0; i < rows; i++)
         y[i] = 0.0f;
@@ -946,12 +1022,12 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         for (uint32_t g = 0; g < groups; g++) {
             uint32_t ts = TICKS_READ();
             if (!pb3_stage(m, e, x, g, pb3_grp(0), s_x16[0], &s_inv_s[0],
-                           &s_src[0], &s_ring[0]))
+                           &s_src[0], &s_ring[0], two))
                 return false;
             s_stage_ticks += TICKS_READ() - ts;
             ts = TICKS_READ();
             if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
-                           pb_exact_tail_group(m, e, g)) != 0)
+                           pb_exact_tail_group(m, e, g), two) != 0)
                 return false;
             s_submit_ticks += TICKS_READ() - ts;
             const uint32_t t0 = TICKS_READ();
@@ -984,12 +1060,12 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
      * recombining g so the RSP also runs under the recombine. */
     uint32_t ts = TICKS_READ();
     if (!pb3_stage(m, e, x, 0, pb3_grp(0), s_x16[0], &s_inv_s[0], &s_src[0],
-                   &s_ring[0]))
+                   &s_ring[0], two))
         return false;
     s_stage_ticks += TICKS_READ() - ts;
     ts = TICKS_READ();
     if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
-                   pb_exact_tail_group(m, e, 0)) != 0)
+                   pb_exact_tail_group(m, e, 0), two) != 0)
         return false;
     s_submit_ticks += TICKS_READ() - ts;
     s_commands++;
@@ -998,7 +1074,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         const uint32_t slot = g % s_slots, prev = (g - 1u) % s_slots;
         ts = TICKS_READ();
         if (!pb3_stage(m, e, x, g, pb3_grp(slot), s_x16[slot], &s_inv_s[slot],
-                       &s_src[slot], &s_ring[slot])) {
+                       &s_src[slot], &s_ring[slot], two)) {
             pb3_wait();
             return false;
         }
@@ -1013,7 +1089,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         data_cache_hit_invalidate(s_out[prev], out_bytes);
         ts = TICKS_READ();
         if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
-                       pb_exact_tail_group(m, e, g)) != 0)
+                       pb_exact_tail_group(m, e, g), two) != 0)
             return false;
         s_submit_ticks += TICKS_READ() - ts;
         s_commands++;
