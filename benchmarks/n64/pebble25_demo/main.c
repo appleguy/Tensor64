@@ -304,6 +304,13 @@ uint64_t pb_pi_idle_count(void) { return g_pi_idle_n; }
 #ifndef PB_RESIDENT_MARGIN
 #define PB_RESIDENT_MARGIN 16384u  /* heap kept free for later allocations */
 #endif
+/* Heap bytes kept for whole-weight residency instead of the PI ring.  A byte
+ * held here is one cart byte not re-read per token; the stream skips those
+ * tensors and the RSP reads their groups in place.  0 = the ring owns it all
+ * (the pre-residency behaviour). */
+#ifndef PEBBLE_RESIDENT_BYTES
+#define PEBBLE_RESIDENT_BYTES 0u
+#endif
 static uint32_t heap_avail(void);
 /* The token's matvec order is fixed, so the whole weight stream can be queued
  * before the CPU asks for it. The pump starts one PI DMA only when PI is
@@ -337,6 +344,10 @@ static uint32_t g_str_g;
 static pb_model *g_str_m;
 static bool g_str_on;
 static uint64_t g_str_stall, g_str_bytes;
+/* s3y4 ring-depth sweep: 0 keeps the full-heap depth, otherwise the packed
+ * pool is allocated at exactly that many groups for the whole prompt. */
+static uint32_t g_ring_groups_cap;
+static const uint32_t g_ring_depth_cycle[5] = { 14u, 10u, 8u, 6u, 4u };
 #ifndef PB_HOST_PLATFORM
 static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
 #endif
@@ -408,11 +419,39 @@ static uint32_t stream_group_bytes(const pb_entry *e)
     return ((e->rows + 7u) / 8u) * PB_REC_STRIDE;
 }
 
+/* Tensors held whole in RDRAM (defined with the residency block below). */
+static const uint8_t *resident_ptr(const pb_entry *e);
+
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
-    return e && e->kind == 0u && e->bits == 6u &&
+    return e && e->kind == 0u && e->bits == 6u && !resident_ptr(e) &&
            (m->h.flags & PB_REC_FLAG) != 0u && m->h.group == 64u &&
            e->cols_padded % 64u == 0u && e->cols_padded != 0u;
+}
+
+void pb_stream_shutdown(pb_model *m)
+{
+    (void)m;
+#if PEBBLE_PACKED_RING
+    if (g_str_pool) {
+        free(g_str_pool);
+        g_str_pool = NULL;
+    }
+#else
+    for (uint32_t i = 0; i < g_str_slots; i++)
+        if (g_str_slot[i].buf)
+            free(g_str_slot[i].buf);
+#endif
+    g_str_slots = g_str_group = 0;
+    g_str_on = false;
+    g_str_busy = -1;
+    g_str_e = NULL;
+    g_str_g = 0;
+    g_str_qhead = g_str_qn = 0;
+#if PEBBLE_PACKED_RING
+    g_pool_cap = g_pool_wr = g_pool_head = g_pool_n = 0;
+    g_pool_live = g_pool_high = g_pool_wraps = 0;
+#endif
 }
 
 void pb_stream_init(pb_model *m)
@@ -442,6 +481,12 @@ void pb_stream_init(pb_model *m)
      * with the same margin residency used, so a failed ring leaves the old
      * path intact. */
     avail = heap_avail();
+#if PEBBLE_RESIDENT_BYTES > 0u
+    /* Split the heap explicitly: the residency budget is reserved before the
+     * ring sizes itself, so the stream never eats the resident tensors. */
+    avail = avail > PEBBLE_RESIDENT_BYTES + PB_RESIDENT_MARGIN
+        ? avail - PEBBLE_RESIDENT_BYTES : 0u;
+#endif
     n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
 #if PEBBLE_PACKED_RING
     if (n > PB_STREAM_MAX)
@@ -450,6 +495,8 @@ void pb_stream_init(pb_model *m)
     if (n > PB_STREAM_LINEAR_MAX)
         n = PB_STREAM_LINEAR_MAX;
 #endif
+    if (g_ring_groups_cap != 0u && n > g_ring_groups_cap)
+        n = g_ring_groups_cap;
 #if PEBBLE_PACKED_RING
     /* Same byte budget as the old fixed-slot ring. Four maximum-size
      * groups leave a contiguous allocation even across wrap when only one
@@ -757,6 +804,17 @@ static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
     g_resident[PB_RESIDENT_MAX];
 static uint32_t g_resident_n, g_resident_bytes;
 
+static const uint8_t *resident_ptr(const pb_entry *e)
+{
+    for (uint32_t i = 0; i < g_resident_n; i++)
+        if (g_resident[i].e == e)
+            return g_resident[i].base;
+    return NULL;
+}
+
+/* Stream hook: non-NULL means this tensor's groups live in RDRAM. */
+const uint8_t *pb_stream_resident(const pb_entry *e) { return resident_ptr(e); }
+
 /* Bytes the allocator can still hand out: free chunks in the current arena
  * plus the RDRAM between the sbrk break and the heap top libdragon enforces
  * (main sets __heap_top).  mallinfo().fordblks is only the first part; the
@@ -765,8 +823,9 @@ static uint32_t g_resident_n, g_resident_bytes;
 static uint32_t heap_avail(void)
 {
 #ifdef PB_HOST_PLATFORM
-    /* Harness mirror of the guest budget after the three slots. */
-    return 1550000u - g_resident_bytes;
+    /* Harness mirror of the guest budget after the three staging slots:
+     * measured avail at pb_stream_init on the s3y2 console run. */
+    return 1921336u - g_resident_bytes;
 #else
     extern char *__heap_top;
     extern void *sbrk(int);
@@ -795,9 +854,9 @@ static void resident_init(pb_model *m)
     uint32_t n = 0, avail;
 
 #if PEBBLE_RSP && PEBBLE_STREAM
-    /* The read-ahead ring already holds the execution-order stream; keeping
-     * whole tensors here would only take the ring's room. */
-    if (pb_stream_enabled()) {
+    /* With the read-ahead ring on, only an explicit residency budget takes
+     * heap from it; otherwise the ring owns the room and nothing is kept. */
+    if (pb_stream_enabled() && PEBBLE_RESIDENT_BYTES == 0u) {
         m->map = NULL;
         debugf("T64BENCH,PEBBLE_RESIDENT,bytes=0,tensors=0,slots=%" PRIu32
                ",free=%" PRIu32 "\n", pb_rsp_slots(), heap_avail());
@@ -830,6 +889,10 @@ static void resident_init(pb_model *m)
         const pb_entry *e = &m->tensors[(uint32_t)order[i]];
         uint32_t bytes = e->code_bytes + e->scale_bytes;
         uint8_t *p;
+#if PEBBLE_RESIDENT_BYTES > 0u
+        if (g_resident_bytes + bytes > PEBBLE_RESIDENT_BYTES)
+            continue;           /* over the residency budget: try a smaller one */
+#endif
         if (bytes + PB_RESIDENT_MARGIN > avail)
             continue;           /* would eat the margin: keep it streaming */
         p = memalign(16, ((size_t)bytes + 15u) & ~(size_t)15u);
@@ -996,6 +1059,19 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
 
         pb_reset(m);
         pb_sampler_clear(&g_sampler);
+#if PEBBLE_RSP && PEBBLE_STREAM
+        /* s3y4: prompt p runs at depth g_ring_depth_cycle[p].  p=0 keeps the
+         * boot ring (full heap); later prompts free and resize the pool. */
+        if (p != 0u) {
+            g_ring_groups_cap = g_ring_depth_cycle[p % 5u];
+            pb_stream_shutdown(m);
+            pb_stream_init(m);
+            pb_stream_prime(m);
+        }
+        debugf("T64BENCH,PEBBLE_DEPTH,prompt=%u,depth=%u\n",
+               (unsigned)(p + 1u),
+               (unsigned)(p != 0u ? g_ring_depth_cycle[p % 5u] : 14u));
+#endif
         text_reset(pr->label);
         snprintf(phase, sizeof phase, "PREFILL %u/%u", (unsigned)(p + 1u),
                  (unsigned)n_prompts);
@@ -1296,6 +1372,20 @@ static void report_mem(const pb_model *m, const char *phase)
 #endif
 }
 
+
+static void mem_row(const char *phase)
+{
+#ifdef PB_HOST_PLATFORM
+    debugf("T64BENCH,PEBBLE_MEM,phase=%s,arena=0,uordblks=0,fordblks=0,"
+           "keepcost=0,resident_f32=0\n", phase);
+#else
+    struct mallinfo mi = mallinfo();
+    debugf("T64BENCH,PEBBLE_MEM,phase=%s,arena=%d,uordblks=%d,fordblks=%d,"
+           "keepcost=%d,resident_f32=0\n", phase, mi.arena, mi.uordblks,
+           mi.fordblks, mi.keepcost);
+#endif
+}
+
 static int fail(const char *stage, t64_status_data *status)
 {
     debugf("T64BENCH,PEBBLE_FAIL,stage=%s\n", stage);
@@ -1320,7 +1410,9 @@ int main(void)
     uint32_t boot_state[4];
 
     t64_crash_recovery_install();
+    mem_row("boot");
     t64_status_init("pebble25 demo", T64_BUILD_SHA);
+    mem_row("status");
     /* Diagnostic boot row: proves the console is executing this ROM and reports
      * the installed RDRAM before any asset or model work. The short wait lets
      * the host's debug listener attach after upload. */
@@ -1334,12 +1426,14 @@ int main(void)
 
     __heap_top = (char *)PEBBLE_HEAP_TOP;
     debug_init_usblog();
+    mem_row("usb");
 #if PEBBLE_EMU_LOG
     /* EMU builds only (Makefile PEBBLE_EMU_LOG=1): also log to the emulator
      * ISViewer channel so ares captures T64BENCH lines. Never physical evidence. */
     debug_init_emulog();
 #endif
     sc64aux_init(NULL);
+    mem_row("aux");
 
     boot_state[0] = PIR_LAT;
     boot_state[1] = PIR_PWD;
@@ -1348,6 +1442,7 @@ int main(void)
 
     if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS)
         return fail("dfs_init", &status);
+    mem_row("dfs");
 
     {
         int pack_size = dfs_rom_size("pack.t64p");
@@ -1363,6 +1458,7 @@ int main(void)
     vocab_raw = rom_copy("vocab.bin", &vocab_bytes);
     if (!prompts_raw || !vocab_raw)
         return fail("assets", &status);
+    mem_row("assets");
     if (prompts_bytes < 8u || rd32(prompts_raw) != PROMPTS_MAGIC)
         return fail("prompts_magic", &status);
     if (vocab_bytes < 8u || rd32(vocab_raw) != VOCAB_MAGIC)
@@ -1418,12 +1514,14 @@ int main(void)
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
     report_mem(&model, "slots");
 #if PEBBLE_RSP && PEBBLE_STREAM
-    pb_stream_init(&model);    /* ring takes the room residency would have used */
-    pb_stream_prime(&model);
+    pb_stream_init(&model);    /* ring takes the heap left by the residency budget */
     report_mem(&model, "ring");
 #endif
     resident_init(&model);
     report_mem(&model, "init");
+#if PEBBLE_RSP && PEBBLE_STREAM
+    pb_stream_prime(&model);   /* first requests only after residency is known */
+#endif
 
     pb_sampler_init(&g_sampler, PEBBLE_SEED, PEBBLE_TOP_K, PEBBLE_TEMP_Q8,
                     PEBBLE_REP_Q8, PEBBLE_REP_WINDOW);
