@@ -142,9 +142,21 @@
     sqv   $v13, 0, 0, a3
     sqv   $v08, 0, 16, a3
 #if PEBBLE_SCALE_DMA
+#if PEBBLE_D2
+    /* Two-digit commands stop after pass 1, so that is where the CPU's
+     * recombine needs the FP16 scales (pass 2 would have copied them). */
+    addiu t0, s6, -2
+    bnez  t0, .Lwide_scale_p2
+    nop
+    addiu t0, a2, -1
+    beqz  t0, .Lwide_scale_copy
+    nop
+.Lwide_scale_p2:
+#endif
     addiu t0, a2, -2
     bnez  t0, .Lwide_done
     nop
+.Lwide_scale_copy:
     lqv   $v11, 0, 384, a0
 #if PEBBLE_TIL04
     sqv   $v11, 0, 32, a3     /* 16 B of FP16 row scales */
@@ -258,9 +270,20 @@
     sqv   $v13, 0, 0, a3
     sqv   $v08, 0, 16, a3
 #if PEBBLE_SCALE_DMA
+#if PEBBLE_D2
+    /* Two-digit commands stop after pass 1 (see the full-record kernel). */
+    addiu t0, s6, -2
+    bnez  t0, .Lwide_tail_scale_p2
+    nop
+    addiu t0, a2, -1
+    beqz  t0, .Lwide_tail_scale_copy
+    nop
+.Lwide_tail_scale_p2:
+#endif
     addiu t0, a2, -2
     bnez  t0, .Lwide_tail_done
     nop
+.Lwide_tail_scale_copy:
     lqv   $v11, 0, PB3_TAIL_CODE, a0
     sqv   $v11, 0, 32, a3
 .Lwide_tail_done:
