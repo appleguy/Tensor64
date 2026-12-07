@@ -12,8 +12,8 @@ BUILD_DIR ?= /Volumes/NVM/AI_Agent_Runtime/tmp/opencode
 PEBBLE_GEN ?= 20
 PEBBLE_RSP_OVERLAP ?= 1
 PEBBLE_STREAM ?= 1
-# 1 = T64TIL04 pack layout (400-B records, FP16 scale tail); 0 = T64TIL03.
-PEBBLE_TIL04 ?= 0
+# 1 (default) = T64TIL04 pack layout (400-B records, FP16 scale tail); 0 = T64TIL03.
+PEBBLE_TIL04 ?= 1
 # 1 = per-group tick timeline (RSP fence vs CPU recombine overlap).
 PEBBLE_TIMELINE ?= 0
 # 1 = fixed-point Mamba2 scan model of the RSP kernel; 0 = the float scan.

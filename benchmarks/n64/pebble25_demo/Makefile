@@ -12,10 +12,11 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/pebble25_demo
 # 1 (default) = route the 6-bit group-64 matvecs of a T64TIL03 pack through the
 # RSP tile GEMV v3 overlay (benchmarks/n64/pebble25_rsp_v3); 0 = CPU decode.
 PEBBLE_RSP ?= 1
-# 1 = the pack uses T64TIL04 records (400 B: FP16 scale tail, header bit 4);
-# 0 = T64TIL03 (416 B: FP32 scale tail, header bit 3).  Compile-time because
-# the RSP overlay stages one fixed record width.
-PEBBLE_TIL04 ?= 0
+# 1 (default) = the pack uses T64TIL04 records (400 B: FP16 scale tail, header
+# bit 4); 0 = T64TIL03 (416 B: FP32 scale tail, header bit 3).  Compile-time
+# because the RSP overlay stages one fixed record width.  TIL04 is the console
+# default: PHYSICAL 1090.7 ms/token vs 1108.5 on TIL03 (same 160/160 ids).
+PEBBLE_TIL04 ?= 1
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
