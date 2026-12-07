@@ -10,26 +10,31 @@
 # a3 = output minus stride, signed hi vector then unsigned lo vector.
 # v28 e0 = code mask, e1 = 2^13 or 2^6 for shifted digits, e7 = 32.
 
-# Keep the legacy four-slot load/MAC schedule. Refill each pair after
-# consuming it, four weights ahead, so LPV results are not used immediately.
-.macro pb3_wide_slot pos, e, code, hi, coefflo, coeffhi
+# Four-slot load/MAC schedule with the shift-and-refill vand lagged by one
+# slot: the pair loaded in the previous slot is masked at the end of this one,
+# four instructions after its LPV, so neither the load result nor the vand
+# result is read back immediately (both were 1-instruction dependencies and
+# cost ~130 issue slots per record on the RSP pipe model).
+.macro pb3_wide_slot pos, e, code, hi, coefflo, coeffhi, pcode, phi
     vmadn $v08, \code, \coefflo, VE_\e
     vmadn $v08, \hi,   \coeffhi, VE_\e
     .if \pos < 352
     lpv   \code, 0, (\pos+32), a0
-    vand  \hi, \code, $v28, e(0)
+    .endif
+    .if \pos < 360
+    vand  \phi, \pcode, $v28, e(0)
     .endif
 .endm
 
 .macro pb3_wide_bytes base, coefflo, coeffhi
-    pb3_wide_slot (\base+0), 0, $v00, $v01, \coefflo, \coeffhi
-    pb3_wide_slot (\base+8), 1, $v02, $v03, \coefflo, \coeffhi
-    pb3_wide_slot (\base+16), 2, $v04, $v05, \coefflo, \coeffhi
-    pb3_wide_slot (\base+24), 3, $v06, $v07, \coefflo, \coeffhi
-    pb3_wide_slot (\base+32), 4, $v00, $v01, \coefflo, \coeffhi
-    pb3_wide_slot (\base+40), 5, $v02, $v03, \coefflo, \coeffhi
-    pb3_wide_slot (\base+48), 6, $v04, $v05, \coefflo, \coeffhi
-    pb3_wide_slot (\base+56), 7, $v06, $v07, \coefflo, \coeffhi
+    pb3_wide_slot (\base+0), 0, $v00, $v01, \coefflo, \coeffhi, $v06, $v07
+    pb3_wide_slot (\base+8), 1, $v02, $v03, \coefflo, \coeffhi, $v00, $v01
+    pb3_wide_slot (\base+16), 2, $v04, $v05, \coefflo, \coeffhi, $v02, $v03
+    pb3_wide_slot (\base+24), 3, $v06, $v07, \coefflo, \coeffhi, $v04, $v05
+    pb3_wide_slot (\base+32), 4, $v00, $v01, \coefflo, \coeffhi, $v06, $v07
+    pb3_wide_slot (\base+40), 5, $v02, $v03, \coefflo, \coeffhi, $v00, $v01
+    pb3_wide_slot (\base+48), 6, $v04, $v05, \coefflo, \coeffhi, $v02, $v03
+    pb3_wide_slot (\base+56), 7, $v06, $v07, \coefflo, \coeffhi, $v04, $v05
 .endm
 
 .Lentry6wide:
