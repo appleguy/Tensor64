@@ -106,3 +106,11 @@ per layer. RDRAM/PI contention and CPU cache state both have to be in the accoun
 PHYSICAL = measured on console. SIM = rsp_pipe model. HOST = host build
 `Makefile.host`. ESTIMATE = arithmetic from a model constant. No figure above is
 a physical measurement unless marked so.
+
+## Addendum: PI-only roofline measured on the console (PHYSICAL, 12-07 6:00 AM PST)
+ROM ROOF-2 sha 476798f9 (PEBBLE_ROOFLINE=1, DOM1 5:4:15:0, read-only replay of the real 320-group TIL04 list, no RSP work). Result dir: Tensor64-Private/results/20261207T135623Z-roof2.
+- group mode (1 group per DMA, 320 DMAs): 19,800,000 B in 1012.18 ms = 0.0523 ms/KB = 18.656 MB/s, identical on 3 passes (misses 0).
+- batch mode (4 groups per DMA, 89-90 DMAs): 989.9-1010.8 ms = 0.0512-0.0523 ms/KB = 19.07 MB/s best.
+- Per-size cost is flat (0.0518-0.0528 ms/KB for 30.4 KB .. 135.6 KB groups): no size-dependent penalty; bytes are the cost.
+- Demo token in the same ROM: 1093.7 ms (ids differ from cpu.ids in this diagnostic build, so not a candidate) vs s3y5 1080.965.
+Conclusion: PI service floor for the current stream is about 990-1010 ms; s3y5 (1081 ms) is only ~70-90 ms (7-8%) above it. Byte cuts pay ~1:1 at 0.0516 ms/KB: exact-fit (-672,432 B) is worth about 34.7 ms; compute/RSP work is no longer the lever. Any further large win needs fewer bytes per token (record format / quantization), not more overlap.
