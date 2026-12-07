@@ -337,7 +337,8 @@ static struct {
 } g_str_slot[PB_STREAM_MAX];
 static uint8_t g_str_q[PB_STREAM_MAX];  /* slot ids, FIFO = execution order */
 static uint32_t g_str_qhead, g_str_qn;
-static int g_str_busy;                  /* slot whose DMA is in flight */
+static int g_str_busy;                  /* first slot whose DMA is in flight */
+static uint32_t g_str_busy_n = 1u;      /* slots covered by that DMA */
 static uint32_t g_str_slots, g_str_group;
 static const pb_entry *g_str_e;         /* next group to enqueue */
 static uint32_t g_str_g;
@@ -346,8 +347,17 @@ static bool g_str_on;
 static uint64_t g_str_stall, g_str_bytes;
 /* s3y4 ring-depth sweep: 0 keeps the full-heap depth, otherwise the packed
  * pool is allocated at exactly that many groups for the whole prompt. */
+#ifndef PEBBLE_DEPTH_SWEEP
+#define PEBBLE_DEPTH_SWEEP 0
+#endif
 static uint32_t g_ring_groups_cap;
+#if PEBBLE_DEPTH_SWEEP
 static const uint32_t g_ring_depth_cycle[5] = { 14u, 10u, 8u, 6u, 4u };
+#endif
+/* s3y5: groups per PI DMA.  1 is the s3y4 one-group transfer; one value per
+ * prompt so the per-DMA cost is measured on the console in a single run. */
+static uint32_t g_dma_batch = 1u;
+static const uint32_t g_dma_batch_cycle[5] = { 4u, 4u, 4u, 4u, 4u };
 #ifndef PB_HOST_PLATFORM
 static uint32_t g_str_pi_start;   /* TICKS_READ at ring DMA issue */
 #endif
@@ -448,6 +458,7 @@ void pb_stream_shutdown(pb_model *m)
     g_str_e = NULL;
     g_str_g = 0;
     g_str_qhead = g_str_qn = 0;
+    g_str_busy_n = 1u;
 #if PEBBLE_PACKED_RING
     g_pool_cap = g_pool_wr = g_pool_head = g_pool_n = 0;
     g_pool_live = g_pool_high = g_pool_wraps = 0;
@@ -465,6 +476,7 @@ void pb_stream_init(pb_model *m)
     g_str_busy = -1;
     g_str_slots = g_str_group = 0;
     g_str_on = false;
+    g_str_busy_n = 1u;
     if (pb_rsp_slots() == 0u)
         return;
 
@@ -582,7 +594,7 @@ void pb_stream_pump(void)
 {
     int slot;
     const pb_entry *e;
-    uint32_t bytes, off;
+    uint32_t bytes, off, k = 1u, run;
 #if PEBBLE_PACKED_RING
     uint32_t pool_off = 0u;
 #endif
@@ -610,8 +622,11 @@ void pb_stream_pump(void)
             g_pi_obs++;
         }
 #endif
-        g_str_slot[g_str_busy].state = PB_CH_READY;
+        for (uint32_t b = 0; b < g_str_busy_n; b++)
+            g_str_slot[(uint32_t)(g_str_busy + (int)b) % PB_STREAM_MAX].state =
+                PB_CH_READY;
         g_str_busy = -1;
+        g_str_busy_n = 1u;
     }
 
     stream_advance();
@@ -621,16 +636,47 @@ void pb_stream_pump(void)
     }
     e = g_str_e;
     bytes = stream_group_bytes(e);
+#if PEBBLE_PACKED_RING
+    if (g_str_pool && g_dma_batch > 1u) {
+        uint32_t ng = e->cols_padded / 64u;
+        k = ng > g_str_g ? ng - g_str_g : 1u;
+        if (k > g_dma_batch)
+            k = g_dma_batch;
+    }
+#endif
+    run = bytes * k;
     off = g_str_m->h.data_off + e->code_off + g_str_g * bytes;
     if (bytes > g_str_group || off > g_pack.bytes ||
-        bytes > g_pack.bytes - off) {
+        run > g_pack.bytes - off) {
         pi_idle_mark(PI_IDLE_OTHER);
         return;
     }
 
 #if PEBBLE_PACKED_RING
-    slot = g_str_pool ? stream_pool_find(bytes, &pool_off) : stream_free_slot();
+    if (g_str_pool) {
+        slot = -1;
+        while (k > 1u) {
+            if (g_pool_n + k <= PB_STREAM_MAX) {
+                slot = stream_pool_find(run, &pool_off);
+                if (slot >= 0)
+                    break;
+            }
+            k >>= 1;
+            run = bytes * k;
+        }
+        if (slot < 0) {
+            k = 1u;
+            run = bytes;
+            slot = stream_pool_find(bytes, &pool_off);
+        }
+    } else {
+        k = 1u;
+        run = bytes;
+        slot = stream_free_slot();
+    }
 #else
+    k = 1u;
+    run = bytes;
     slot = stream_free_slot();
 #endif
     if (slot < 0) {
@@ -644,34 +690,44 @@ void pb_stream_pump(void)
 #endif
 #if PEBBLE_PACKED_RING
         if (g_str_pool)
-            stream_pool_commit(slot, pool_off, bytes);
+            for (uint32_t b = 0; b < k; b++)
+                stream_pool_commit((uint32_t)(slot + (int)b) % PB_STREAM_MAX,
+                                   pool_off + b * bytes, bytes);
 #endif
         uint8_t *dst = g_str_slot[slot].buf;
 #if !PEBBLE_SCALE_DMA
-        data_cache_hit_writeback_invalidate(dst, bytes);
+        data_cache_hit_writeback_invalidate(dst, run);
 #endif
 #ifndef PB_HOST_PLATFORM
         pb_pi_idle_flush();
-        dma_read_async(dst, g_pack.addr + off, bytes);
+        dma_read_async(dst, g_pack.addr + off, run);
         g_str_pi_start = TICKS_READ();
         g_pi_seen_busy = g_str_pi_start;
-        g_str_slot[slot].state = PB_CH_DMA;
+        for (uint32_t b = 0; b < k; b++)
+            g_str_slot[(uint32_t)(slot + (int)b) % PB_STREAM_MAX].state =
+                PB_CH_DMA;
         g_str_busy = slot;
+        g_str_busy_n = k;
 #else
-        dma_read_async(dst, g_pack.addr + off, bytes);
+        dma_read_async(dst, g_pack.addr + off, run);
         dma_wait();
-        g_str_slot[slot].state = PB_CH_READY;
+        for (uint32_t b = 0; b < k; b++)
+            g_str_slot[(uint32_t)(slot + (int)b) % PB_STREAM_MAX].state =
+                PB_CH_READY;
 #endif
         g_dma_count++;
     }
-    g_str_slot[slot].e = e;
-    g_str_slot[slot].g = g_str_g;
-    g_str_slot[slot].bytes = bytes;
-    g_str_q[(g_str_qhead + g_str_qn) % PB_STREAM_MAX] = (uint8_t)slot;
-    g_str_qn++;
-    g_str_m->bytes_read += bytes;
-    g_str_bytes += bytes;
-    g_str_g++;
+    for (uint32_t b = 0; b < k; b++) {
+        uint32_t s = (uint32_t)(slot + (int)b) % PB_STREAM_MAX;
+        g_str_slot[s].e = e;
+        g_str_slot[s].g = g_str_g + b;
+        g_str_slot[s].bytes = bytes;
+        g_str_q[(g_str_qhead + g_str_qn + b) % PB_STREAM_MAX] = (uint8_t)s;
+    }
+    g_str_qn += k;
+    g_str_m->bytes_read += run;
+    g_str_bytes += run;
+    g_str_g += k;
 }
 
 #if PEBBLE_PIPELINE
@@ -1060,6 +1116,7 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
         pb_reset(m);
         pb_sampler_clear(&g_sampler);
 #if PEBBLE_RSP && PEBBLE_STREAM
+#if PEBBLE_DEPTH_SWEEP
         /* s3y4: prompt p runs at depth g_ring_depth_cycle[p].  p=0 keeps the
          * boot ring (full heap); later prompts free and resize the pool. */
         if (p != 0u) {
@@ -1071,6 +1128,12 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
         debugf("T64BENCH,PEBBLE_DEPTH,prompt=%u,depth=%u\n",
                (unsigned)(p + 1u),
                (unsigned)(p != 0u ? g_ring_depth_cycle[p % 5u] : 14u));
+#endif
+        /* s3y5: groups per PI DMA, one value per prompt; the ring keeps the
+         * full-depth s3y2 layout (PEBBLE_DEPTH_SWEEP=0). */
+        g_dma_batch = g_dma_batch_cycle[p % 5u];
+        debugf("T64BENCH,PEBBLE_DMA,prompt=%u,batch=%u\n",
+               (unsigned)(p + 1u), (unsigned)g_dma_batch);
 #endif
         text_reset(pr->label);
         snprintf(phase, sizeof phase, "PREFILL %u/%u", (unsigned)(p + 1u),
