@@ -70,3 +70,9 @@ experiments/t64_quality/go/decontam/decontam
 # APM-generated local Claude context and its pre-change backups (CLAUDE.md is
 # already ignored above)
 /CLAUDE.md.before-*
+# pebble25_demo build output directories (objects, elf, map, dfs)
+/benchmarks/n64/pebble25_demo/obj_c3/
+/benchmarks/n64/pebble25_demo/obj_v/
+
+# scratch cycle-counting harness at repo root
+/wk_cyc.py
