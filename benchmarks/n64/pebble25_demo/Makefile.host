@@ -25,6 +25,12 @@ PEBBLE_D2_MASK ?= 0
 # Heap bytes kept for whole-weight residency instead of the PI ring (see the
 # guest Makefile); 0 mirrors the ring-only build.
 PEBBLE_RESIDENT_BYTES ?= 0
+# 1 = size the attention KV cache to the longest demo sequence (see the guest
+# Makefile); the host binary runs the same main.c and must see the same flags.
+PEBBLE_CTX_FIT ?= 0
+# 0 = greedy argmax; 1 = top-k + temperature + repeat penalty. The id gates use
+# the same value as the guest build (1) or the host tokens are not comparable.
+PEBBLE_SAMPLING ?= 0
 # 1 = per-group tick timeline (RSP fence vs CPU recombine overlap).
 PEBBLE_TIMELINE ?= 0
 # 1 = PI-only roofline replay of the real group list before the demo.
@@ -51,6 +57,8 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversi
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
+          -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) \
+          -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
           -ffp-contract=off \
           -Ihost_libdragon -I.
 

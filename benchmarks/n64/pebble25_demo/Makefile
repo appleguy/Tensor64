@@ -28,6 +28,9 @@ PEBBLE_D2_MASK ?= 0
 # tensors are read once at boot and the per-token stream skips them.  0 = the
 # ring owns all spare heap (pre-residency behaviour).
 PEBBLE_RESIDENT_BYTES ?= 0
+# 1 = size the attention KV cache to the longest sequence the demo runs and
+# give the freed heap to the PI ring (numerically identical; 0 = PEBBLE_MAX_CTX).
+PEBBLE_CTX_FIT ?= 0
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
@@ -126,6 +129,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
+          -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget

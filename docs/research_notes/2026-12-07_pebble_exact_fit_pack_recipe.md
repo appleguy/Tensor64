@@ -121,3 +121,47 @@ commands reuse the s3y9 bodies, test the command id, and copy the FP16 scales
 on pass 1 because pass 2 is the pass that normally writes them). Host gate on
 the same tree: 160/160, 15.744 ms/token. With `PEBBLE_D2=0` the build is the
 s3y9 ROM above.
+
+## 4. Run-context KV and the ring it buys (`PEBBLE_CTX_FIT`, s3y10-d3)
+
+The token is PI-bound: 19,130,656 B/token at the stock-gateware optimum
+19.46 MB/s is a 982.9 ms floor, and d2c measured 1003.6 ms, so only ~21 ms of
+stall is exposed. Bytes cannot shrink (every weight is read exactly once and
+all 21 int6 tensors use all 64 codes) and the PI rate cannot rise without new
+gateware (`2026-10-24_fast_pi_headroom_v1.md`). What is left is the read-ahead
+ring, and the ring is limited by heap the model takes before it.
+
+On the console d2c log, `phase=model` holds 5,634,280 B: `ssm_state`
+3,735,552 B plus attention KV 1,245,184 B at `ctx=128`, leaving 1,915,384 B for
+the ring. The three `s_grp` fallback staging buffers are *not* part of that
+(the console `avail` already excludes nothing: `pb3_grp()` allocates lazily and
+the ring never misses), so the KV is the only sizeable block that is bigger
+than the demo needs.
+
+The demo's five prompts are 15-17 ids and it generates 32 tokens, so the
+longest sequence is 49. `PEBBLE_CTX_FIT=1` (default 0) computes
+`ctx = max_prompt + PEBBLE_GEN + 1` after the prompts are parsed and passes it
+to `pb_model_init`. Attention only bounds the position with `len >= ctx`
+(`pebble_ops.c`), so a shorter cache is numerically identical for every
+sequence that fits:
+
+- KV 1,245,184 -> 486,400 B; `heap_avail` 1,915,384 -> 2,674,168 B.
+- Ring 14 -> 19 groups (2,576,400 B). Calibrated stall `-67.10 + 2247.95/N`
+  predicts 93.5 -> 51.2 ms; the wall band is 965-985 ms from 1003.6.
+- `heap_avail()`'s host mirror adds the same KV delta so the host ring depth
+  tracks the console; the ROM logs `PEBBLE_CTX,fit=1,ctx=…` and `ctx=` in
+  `PEBBLE_START` as proof.
+
+Build (same recipe as section 2 plus the two flags):
+
+    ... PEBBLE_EXACT_FIT=1 PEBBLE_D2=1 PEBBLE_D2_MASK=0x17F7FD \
+        PEBBLE_CTX_FIT=1 ROM_BUILD_ID=s3y10-d3 make
+
+ROM: `~/T64-build/scan32-v4/benchmarks/n64/pebble25_demo/pebble25_demo.z64`,
+sha256 `f312a13984865fc4b14a31f7bc86b8452e92c94a3316f63d60398367150df31b`,
+19,824,640 B (build id at 281,352, pack at 426,352). Host gate 160/160.
+
+**Host id gates must pass `PEBBLE_SAMPLING=1`.** `Makefile.host` grew the flag
+because it never forwarded `PEBBLE_SAMPLING`: its id gates were comparing a
+greedy host decode against a `sampling=1` reference and silently scored 0/160
+on this pack. Same flags as the guest build, or the tokens are not comparable.

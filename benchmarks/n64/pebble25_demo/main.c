@@ -42,6 +42,15 @@
 #ifndef PEBBLE_MAX_CTX
 #define PEBBLE_MAX_CTX 128
 #endif
+/* 0 = allocate the attention KV cache for PEBBLE_MAX_CTX (default builds).
+ * 1 = size it to the longest sequence this demo actually runs (longest prompt
+ * plus the generation tail) and hand the freed heap to the read-ahead ring.
+ * The attention kernel only bounds `len` by ctx, so a shorter ctx is
+ * numerically identical for every sequence that stays under it; the ring
+ * feeds the same bytes in the same order. */
+#ifndef PEBBLE_CTX_FIT
+#define PEBBLE_CTX_FIT 0
+#endif
 /* Decoding (t64-lead 2026-12-01). PEBBLE_SAMPLING=0 keeps the original greedy
  * argmax. =1 uses pb_sample(): repetition penalty over the last
  * PEBBLE_REP_WINDOW fed tokens, top-k, temperature (Q8), xorshift32 seed. */
@@ -1042,6 +1051,10 @@ static void pi_roofline(pb_model *m) { (void)m; }
 static struct { const pb_entry *e; const uint8_t *base; uint32_t bytes; }
     g_resident[PB_RESIDENT_MAX];
 static uint32_t g_resident_n, g_resident_bytes;
+#ifdef PB_HOST_PLATFORM
+/* KV bytes a PEBBLE_CTX_FIT build frees for the ring (harness mirror only). */
+static uint32_t g_ctx_heap;
+#endif
 
 static const uint8_t *resident_ptr(const pb_entry *e)
 {
@@ -1063,8 +1076,10 @@ static uint32_t heap_avail(void)
 {
 #ifdef PB_HOST_PLATFORM
     /* Harness mirror of the guest budget after the three staging slots:
-     * measured avail at pb_stream_init on the s3y2 console run. */
-    return 1921336u - g_resident_bytes;
+     * measured avail at pb_stream_init on the s3y2 console run.  A
+     * PEBBLE_CTX_FIT build never allocates the KV beyond its run context and
+     * adds those bytes back here (see g_ctx_heap in main). */
+    return 1921336u + g_ctx_heap - g_resident_bytes;
 #else
     extern char *__heap_top;
     extern void *sbrk(int);
@@ -1656,6 +1671,7 @@ int main(void)
     uint32_t prompts_bytes = 0, vocab_bytes = 0;
     demo_prompt prompts[16];
     uint32_t n_prompts = 0, vocab_count = 0, off, p;
+    uint32_t ctx_run;
     uint32_t boot_state[4];
 
     t64_crash_recovery_install();
@@ -1756,8 +1772,33 @@ int main(void)
 #endif
     status.phase = "INIT";
     t64_status_update(&status);
-    if (!pb_model_init(&model, NULL, cart_read, PEBBLE_MAX_CTX))
+    ctx_run = PEBBLE_MAX_CTX;
+#if PEBBLE_CTX_FIT
+    {
+        uint32_t need = 0, max_prompt = 0;
+        for (p = 0; p < n_prompts; p++)
+            if (prompts[p].n_ids > max_prompt)
+                max_prompt = prompts[p].n_ids;
+        need = max_prompt + (uint32_t)PEBBLE_GEN_TOKENS + 1u; /* gen tail + last slot */
+        if (need < 8u)
+            need = 8u;
+        if (need < PEBBLE_MAX_CTX)
+            ctx_run = need;
+        debugf("T64BENCH,PEBBLE_CTX,fit=1,ctx=%" PRIu32 ",max_prompt=%" PRIu32
+               ",gen=%u,max_ctx=%u\n", ctx_run, max_prompt,
+               (unsigned)PEBBLE_GEN_TOKENS, (unsigned)PEBBLE_MAX_CTX);
+    }
+#endif
+    if (!pb_model_init(&model, NULL, cart_read, ctx_run))
         return fail("model_init", &status);
+#if defined(PB_HOST_PLATFORM) && PEBBLE_CTX_FIT
+    /* The harness mirror of the guest heap below is a fixed measurement from a
+     * PEBBLE_MAX_CTX build; add back the KV bytes this build never allocates so
+     * the host ring depth tracks the console one. Values only, no numerics. */
+    g_ctx_heap = (uint32_t)((size_t)(PEBBLE_MAX_CTX - ctx_run) *
+                            (size_t)model.n_attn * 2u * model.h.attn_heads *
+                            pb_head_dim(&model.h) * sizeof(float));
+#endif
     model.prefetch = cart_prefetch;
     report_mem(&model, "model");
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
@@ -1789,13 +1830,13 @@ int main(void)
     debugf("T64BENCH,PEBBLE_START,build=%s,pack_addr=0x%" PRIx32 ",pi_set=%u:%u:%u:%u,"
            "pack=%" PRIu32 ",payload=%" PRIu32
            ",vocab=%u,d_model=%u,layers=%u,mamba=%d,attn=%d,group=%u,rsp=%d,"
-           "resident_f32=%" PRIu32 ",prompts=%u,gen=%u,pi=%u:%u:%u:%u\n",
+           "resident_f32=%" PRIu32 ",prompts=%u,gen=%u,ctx=%u,pi=%u:%u:%u:%u\n",
            T64_BUILD_SHA, g_pack.addr, (unsigned)PIR_LAT, (unsigned)PIR_PWD,
            (unsigned)PIR_PGS, (unsigned)PIR_RLS, g_pack.bytes, pb_pack_bytes(&model),
            (unsigned)model.h.vocab, (unsigned)model.h.d_model,
            (unsigned)model.h.n_layers, (int)model.n_mamba, (int)model.n_attn,
            (unsigned)model.h.group, (int)PEBBLE_RSP, model.r_const_words * 4u,
-           (unsigned)n_prompts, (unsigned)PEBBLE_GEN_TOKENS,
+           (unsigned)n_prompts, (unsigned)PEBBLE_GEN_TOKENS, (unsigned)model.ctx,
            (unsigned)boot_state[0],
            (unsigned)boot_state[1], (unsigned)boot_state[2], (unsigned)boot_state[3]);
 
