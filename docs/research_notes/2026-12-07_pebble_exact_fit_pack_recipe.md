@@ -159,7 +159,8 @@ Build (same recipe as section 2 plus the two flags):
 
 ROM: `~/T64-build/scan32-v4/benchmarks/n64/pebble25_demo/pebble25_demo.z64`,
 sha256 `f312a13984865fc4b14a31f7bc86b8452e92c94a3316f63d60398367150df31b`,
-19,824,640 B (build id at 281,352, pack at 426,352). Host gate 160/160.
+19,824,640 B (build id at 281,352, pack at 426,352). Host gate 160/160 and
+ares gate 160/160 (EMU twin with `PEBBLE_EMU_LOG=1`, same pack/prompts/vocab).
 
 **Host id gates must pass `PEBBLE_SAMPLING=1`.** `Makefile.host` grew the flag
 because it never forwarded `PEBBLE_SAMPLING`: its id gates were comparing a
