@@ -19,6 +19,9 @@ PEBBLE_STREAM ?= 1
 PEBBLE_TIL04 ?= 1
 # 1 = exact-fit 208-byte short tail records (pack flag bit 5).
 PEBBLE_EXACT_FIT ?= 0
+# 1 = pack keeps the FP16 scales outside the records (flag bit 6); the guest
+# preloads them once and streams code only.
+PEBBLE_SCALES_RESIDENT ?= 0
 # 1 = per-layer mixed activation digits (two wide planes) on PEBBLE_D2_MASK.
 PEBBLE_D2 ?= 0
 PEBBLE_D2_MASK ?= 0
@@ -53,7 +56,7 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversi
           -DPB_HOST_PLATFORM=1 -Dmain=pebble_guest_main -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) \
           -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
-          -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
+          -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \

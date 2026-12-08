@@ -25,7 +25,11 @@
 #define PB_TIL03_CODE 384u  /* code bytes before the scale tail */
 /* Flag bit 4: the same records with 8 big-endian FP16 row scales (400 B). */
 #define PB_FLAG_TIL04 16u
+#if PEBBLE_SCALES_RESIDENT
+#define PB_TIL04_REC  384u  /* code-only record; scales preloaded separately */
+#else
 #define PB_TIL04_REC  400u
+#endif
 #define PB_TIL04_CODE 384u
 #define PB_TIL04_SCALE 16u
 
@@ -37,7 +41,11 @@
 #if PEBBLE_TIL04
 #define PB_REC_STRIDE      PB_TIL04_REC
 #define PB_REC_FLAG        PB_FLAG_TIL04
+#if PEBBLE_SCALES_RESIDENT
+#define PB_REC_SCALE_BYTES 0u
+#else
 #define PB_REC_SCALE_BYTES PB_TIL04_SCALE
+#endif
 #else
 #define PB_REC_STRIDE      PB_TIL03_REC
 #define PB_REC_FLAG        PB_FLAG_TIL03

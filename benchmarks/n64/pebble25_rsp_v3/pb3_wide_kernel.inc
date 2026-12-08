@@ -141,7 +141,7 @@
 .Lwide_store:
     sqv   $v13, 0, 0, a3
     sqv   $v08, 0, 16, a3
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
 #if PEBBLE_D2
     /* Two-digit commands stop after pass 1, so that is where the CPU's
      * recombine needs the FP16 scales (pass 2 would have copied them). */
@@ -269,7 +269,7 @@
 .Lwide_tail_store:
     sqv   $v13, 0, 0, a3
     sqv   $v08, 0, 16, a3
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
 #if PEBBLE_D2
     /* Two-digit commands stop after pass 1 (see the full-record kernel). */
     addiu t0, s6, -2

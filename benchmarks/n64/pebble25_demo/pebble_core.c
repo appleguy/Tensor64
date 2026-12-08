@@ -79,6 +79,15 @@ static bool read_header(pb_model *m)
     if ((h->flags & PB_FLAG_EXACT_FIT) != 0u)
         return false;
 #endif
+#if PEBBLE_SCALES_RESIDENT
+    /* The scales live in a separate array this build preloads; a pack with
+     * them interleaved would be read with the wrong record stride. */
+    if ((h->flags & PB_FLAG_SCALES_RESIDENT) == 0u)
+        return false;
+#else
+    if ((h->flags & PB_FLAG_SCALES_RESIDENT) != 0u)
+        return false;
+#endif
 
     return h->n_layers > 0u && h->n_layers <= PB_MAX_LAYERS &&
            h->tensor_count > 0u && h->tensor_count <= 96u &&
@@ -226,6 +235,44 @@ const float *pb_resident(const pb_model *m, int32_t id)
     return m->r_const + m->r_off[id];
 }
 
+#if PEBBLE_SCALES_RESIDENT
+/* Record scale arrays are identical on every token, so read them once and let
+ * the recombine index them in RDRAM; the per-token stream is code only.  One
+ * buffer covers the pack's whole scale section (16 B per record, 792 KB at
+ * 25M), and each tensor's view is its pack scale_off minus the section base. */
+static bool preload_scales(pb_model *m)
+{
+    uint32_t base = 0xFFFFFFFFu, end = 0;
+    for (uint32_t i = 0; i < m->h.tensor_count; i++) {
+        const pb_entry *e = &m->tensors[i];
+        if (e->scale_bytes == 0u)
+            continue;
+        if (e->scale_off < base)
+            base = e->scale_off;
+        if (e->scale_off + e->scale_bytes > end)
+            end = e->scale_off + e->scale_bytes;
+    }
+    if (end == 0u)
+        return true;
+    m->scale_res_base = base;
+    m->scale_res_bytes = end - base;
+    m->scale_res = pb_zalloc(m->scale_res_bytes);
+    if (!m->scale_res)
+        return false;
+    for (uint32_t i = 0; i < m->h.tensor_count; i++) {
+        const pb_entry *e = &m->tensors[i];
+        if (e->scale_bytes == 0u)
+            continue;
+        if (!m->read(m->io, m->h.data_off + e->scale_off,
+                     m->scale_res + (e->scale_off - base), e->scale_bytes))
+            return false;
+    }
+    return true;
+}
+#else
+static bool preload_scales(pb_model *m) { (void)m; return true; }
+#endif
+
 uint32_t pb_pack_bytes(const pb_model *m)
 {
     uint32_t sum = 0;
@@ -244,7 +291,8 @@ bool pb_model_init(pb_model *m, void *io, pb_read_fn read, uint32_t ctx)
     memset(m, 0, sizeof *m);
     m->io = io;
     m->read = read;
-    if (!read_header(m) || !read_table(m) || !resolve(m) || !preload_resident(m))
+    if (!read_header(m) || !read_table(m) || !resolve(m) || !preload_resident(m) ||
+        !preload_scales(m))
         return false;
     h = &m->h;
     m->ctx = ctx ? ctx : 128u;
@@ -425,7 +473,14 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                 }
             }
             {
-#if PEBBLE_TIL04
+#if PEBBLE_SCALES_RESIDENT
+                /* Scales sit in the preloaded array, 8 words per record. */
+                const uint8_t *srec = m->scale_res +
+                    (e->scale_off - m->scale_res_base) +
+                    ((size_t)g * nblocks + row / 8u) * 16u;
+                const float scale = pb_half_from_be(pb_be16(srec + 2u * lane)) *
+                                    (1.0f / 1024.0f);
+#elif PEBBLE_TIL04
                 const float scale = pb_half_from_be(
                     pb_be16(rec + (tail ? PB_TIL04_TAIL_CODE : PB_TIL04_CODE) +
                             2u * lane)) * (1.0f / 1024.0f);

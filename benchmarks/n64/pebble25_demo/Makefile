@@ -19,6 +19,10 @@ PEBBLE_RSP ?= 1
 PEBBLE_TIL04 ?= 1
 # 1 = pack carries exact-fit 208-byte short tail records (T64TIL04 flag 32).
 PEBBLE_EXACT_FIT ?= 0
+# 1 = pack carries the scale arrays outside the records (flag bit 6): the
+# guest preloads 16 B/record into RDRAM once and the per-token P1 stream is
+# code-only.  Requires an *_ef_sr pack; build with PEBBLE_EXACT_FIT=1.
+PEBBLE_SCALES_RESIDENT ?= 0
 # 1 = per-layer mixed activation digits: tensors selected in PEBBLE_D2_MASK
 # run the wide GEMV on two planes (N = h*8192 + m*64) and the RSP skips the
 # final pass.  0 = the exact three-digit path (default, bit-identical).
@@ -71,8 +75,13 @@ PEBBLE_ROOFLINE ?= 0
 ifeq ($(PEBBLE_RSP),1)
 ifeq ($(PEBBLE_TIL04),1)
 ifeq ($(PEBBLE_EXACT_FIT),1)
+ifeq ($(PEBBLE_SCALES_RESIDENT),1)
+# T64TIL04 + exact-fit + resident scales (code-only records, flag bit 6).
+PEBBLE_PACK_FILE := w6g64_til04_ef_sr.t64p
+else
 # T64TIL04 + exact-fit short tail (208-byte records, flag bit 5).
 PEBBLE_PACK_FILE := w6g64_til04_ef.t64p
+endif
 else
 # T64TIL04 pack (header flag bit 4, 400-byte records with FP16 scales).
 PEBBLE_PACK_FILE := w6g64_til04.t64p
@@ -128,6 +137,7 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
+          -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
@@ -138,7 +148,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif

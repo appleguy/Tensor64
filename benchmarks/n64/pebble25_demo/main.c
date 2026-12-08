@@ -1054,6 +1054,8 @@ static uint32_t g_resident_n, g_resident_bytes;
 #ifdef PB_HOST_PLATFORM
 /* KV bytes a PEBBLE_CTX_FIT build frees for the ring (harness mirror only). */
 static uint32_t g_ctx_heap;
+/* Scale bytes the model preloaded before the ring sizes itself (mirror). */
+static uint32_t g_scale_heap;
 #endif
 
 static const uint8_t *resident_ptr(const pb_entry *e)
@@ -1079,7 +1081,7 @@ static uint32_t heap_avail(void)
      * measured avail at pb_stream_init on the s3y2 console run.  A
      * PEBBLE_CTX_FIT build never allocates the KV beyond its run context and
      * adds those bytes back here (see g_ctx_heap in main). */
-    return 1921336u + g_ctx_heap - g_resident_bytes;
+    return 1921336u + g_ctx_heap - g_resident_bytes - g_scale_heap;
 #else
     extern char *__heap_top;
     extern void *sbrk(int);
@@ -1791,6 +1793,9 @@ int main(void)
 #endif
     if (!pb_model_init(&model, NULL, cart_read, ctx_run))
         return fail("model_init", &status);
+#ifdef PB_HOST_PLATFORM
+    g_scale_heap = model.scale_res_bytes;
+#endif
 #if defined(PB_HOST_PLATFORM) && PEBBLE_CTX_FIT
     /* The harness mirror of the guest heap below is a fixed measurement from a
      * PEBBLE_MAX_CTX build; add back the KV bytes this build never allocates so

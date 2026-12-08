@@ -463,6 +463,12 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
      */
     const resolution_t res = {screen_w, screen_h, false};
     display_init(res, DEPTH_16_BPP, 1, GAMMA_NONE, FILTERS_RESAMPLE);
+    /* libdragon's RSP init calls console_init(), which does
+     * display_close() + display_init(640x240, 2 buffers) - 614 KB of heap, and
+     * leaves the console rendering every printf into the display.  Take the
+     * console off the display: a printf during the run must not re-init it
+     * (that allocation no longer fits once the model owns the heap). */
+    console_set_render_mode(RENDER_MANUAL);
 #ifndef T64_STATUS_SMALL
     if (!is_park) vi_band_1to1(screen_h);
 #endif
@@ -752,6 +758,9 @@ void t64_status_crash(const char *kind, int code, uint32_t epc) {
         surface_t *fresh = display_try_get();
         if (!fresh) { crash_busy = 0; return; }
         screen = fresh;
+        /* display_try_get() hands back the next (unallocated) slot when the
+         * only buffer is still being scanned out; drawing into it faults. */
+        if (!screen->buffer) { crash_busy = 0; return; }
     }
     snprintf(phase_str, sizeof(phase_str), "CRASH");
     int margin_x = 26;

@@ -69,6 +69,10 @@ typedef struct {
     float *r_const;         /* arena for every F32 payload in the pack */
     uint32_t r_const_words;
     int32_t r_off[96];      /* r_const offset per tensor id, -1 when not resident */
+    /* Resident FP16 scale arrays (PB_FLAG_SCALES_RESIDENT packs): the views
+     * are the pack's scale_off minus scale_res_base.  792 KB at 25M. */
+    uint8_t *scale_res;
+    uint32_t scale_res_base, scale_res_bytes;
 
     int32_t n_mamba, n_attn, heads;
 
@@ -95,8 +99,21 @@ typedef struct {
  * (208 B) instead of the normal 48 planes + scales (400 B).  Every earlier
  * group keeps the 400-byte stride.  Compile-time opt-in: without
  * PEBBLE_EXACT_FIT the pack must not carry the flag. */
+/* Header flag bit 6: the FP16 scales are not interleaved with the code
+ * records.  Each record tensor carries a separate 16-B-per-record scale array
+ * in pack order; the guest preloads those arrays into RDRAM once, so the
+ * per-token PI stream carries code planes only.  Compile-time opt-in: the
+ * build's record stride must match the pack (PEBBLE_SCALES_RESIDENT). */
 #define PB_FLAG_EXACT_FIT 32u
+#define PB_FLAG_SCALES_RESIDENT 64u
+#ifndef PEBBLE_SCALES_RESIDENT
+#define PEBBLE_SCALES_RESIDENT 0
+#endif
+#if PEBBLE_SCALES_RESIDENT
+#define PB_TIL04_TAIL_REC 192u   /* code-only short tail record */
+#else
 #define PB_TIL04_TAIL_REC 208u
+#endif
 #define PB_TIL04_TAIL_CODE 192u
 #ifndef PEBBLE_EXACT_FIT
 #define PEBBLE_EXACT_FIT 0

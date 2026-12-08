@@ -32,13 +32,18 @@
 #ifndef PEBBLE_EXACT_FIT
 #define PEBBLE_EXACT_FIT 0
 #endif
+#ifndef PEBBLE_SCALES_RESIDENT
+#define PEBBLE_SCALES_RESIDENT 0
+#endif
 #if PEBBLE_D2 && !PEBBLE_EXACT_FIT
 #error The two-digit commands follow the exact-fit command ids
 #endif
 #define PB3_X16      0x220
 #define PB3_BLK      0x420
 #define PB3_MAXB     6
-#if PEBBLE_TIL04
+#if PEBBLE_SCALES_RESIDENT
+#define PB3_REC      384   /* code-only record; scales live in RDRAM */
+#elif PEBBLE_TIL04
 #define PB3_REC      400
 #else
 #define PB3_REC      416
@@ -46,7 +51,10 @@
 #if PEBBLE_SCALE_DMA && !PEBBLE_WIDE
 #error Scale relay needs the wide output ABI
 #endif
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALES_RESIDENT
+#define PB3_STAGE_REC PB3_REC
+#define PB3_OUT       0xD20
+#elif PEBBLE_SCALE_DMA
 #define PB3_STAGE_REC PB3_REC
 #define PB3_OUT       0xDE0
 #else
@@ -58,7 +66,7 @@
 #else
 #define PB3_X_BYTES   512
 #endif
-#if PEBBLE_WIDE && !PEBBLE_SCALE_DMA
+#if PEBBLE_WIDE && (!PEBBLE_SCALE_DMA || PEBBLE_SCALES_RESIDENT)
 #define PB3_OUT_SH    5
 #else
 #define PB3_OUT_SH    6
@@ -67,10 +75,14 @@
 #define PB3_CMD_SIZE 16
 #define PB3_CMD      Pebble_Tile_GEMV_V3
 #if PEBBLE_EXACT_FIT
-/* 24-plane tail record: 192 B code + 16 B scales. */
+/* 24-plane tail record: 192 B code + 16 B scales (code-only with residency). */
+#if PEBBLE_SCALES_RESIDENT
+#define PB3_TAIL_REC   192
+#else
 #define PB3_TAIL_REC   208
+#endif
 #define PB3_TAIL_CODE  192
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
 #define PB3_TAIL_STAGE_REC PB3_TAIL_REC
 #else
 #define PB3_TAIL_STAGE_REC PB3_TAIL_CODE
@@ -150,7 +162,7 @@ PB3_CMD:
     sll  t0, k0, 8
     sll  t1, k0, 7
     addu t0, t0, t1           /* k0 * 384 */
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
 #if PEBBLE_TIL04
     sll  t1, k0, 4
 #else
@@ -232,12 +244,14 @@ PB3_CMD:
     sll  t0, k0, 8
     sll  t1, k0, 7
     addu t0, t0, t1
+#if !PEBBLE_SCALES_RESIDENT
 #if PEBBLE_TIL04
     sll  t1, k0, 4
 #else
     sll  t1, k0, 5
 #endif
     addu t0, t0, t1           /* k0 * PB3_REC */
+#endif
     addu s1, s1, t0
     sll  t0, k0, PB3_OUT_SH
     addu k1, k1, t0
@@ -298,7 +312,7 @@ PB3_TAIL_CMD:
     sll  t0, k0, 7
     sll  t1, k0, 6
     addu t0, t0, t1           /* k0 * 192 */
-#if PEBBLE_SCALE_DMA
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
     sll  t1, k0, 4
     addu t0, t0, t1           /* k0 * 208 */
 #endif
@@ -345,8 +359,10 @@ PB3_TAIL_CMD:
     sll  t0, k0, 7
     sll  t1, k0, 6
     addu t0, t0, t1
+#if !PEBBLE_SCALES_RESIDENT
     sll  t1, k0, 4
     addu t0, t0, t1           /* k0 * 208: RDRAM source pitch */
+#endif
     addu s1, s1, t0
     sll  t0, k0, PB3_OUT_SH
     addu k1, k1, t0
