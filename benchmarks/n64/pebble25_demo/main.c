@@ -121,6 +121,9 @@ static uint16_t pick_next(pb_model *m)
 #endif
 
 #define TPS 46875000.0
+#ifndef PEBBLE_PI_PWD
+#define PEBBLE_PI_PWD 4u
+#endif
 #ifdef PB_HOST_PLATFORM
 /* Host harness (host_demo.c) substitutes plain variables for the PI registers. */
 extern uint32_t g_pir[4];
@@ -1767,7 +1770,7 @@ int main(void)
     }
 
     /* Fast cartridge timing used by every measured SC64 run in this repo. */
-    PIR_LAT = 5u; PIR_PWD = 4u; PIR_PGS = 15u; PIR_RLS = 0u;
+    PIR_LAT = 5u; PIR_PWD = PEBBLE_PI_PWD; PIR_PGS = 15u; PIR_RLS = 0u;
 
 #if PEBBLE_NO_FENCES
     build_ban_mask(vocab_raw, vocab_count);
