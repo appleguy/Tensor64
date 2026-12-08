@@ -1,0 +1,32 @@
+--- /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/stock/fw/rtl/n64/n64_pi.sv	2026-12-08 03:47:29
++++ /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/early_e3/fw/rtl/n64/n64_pi.sv	2026-12-08 05:41:27
+@@ -118,9 +118,28 @@
+ 
+     assign n64_pi_ad = n64_pi_ad_oe ? n64_pi_ad_out : 16'hZZZZ;
+ 
++    // Variant E3: early output with fenced select logic. The kept terms stop
++    // Synplify merging the new consumers into the read_port decode that feeds
++    // n64_scb.pi_flash_active / pi_sdram_active (stock: 6 logic levels).
++    (* keep *) logic read_port_mem_early;
++    (* keep *) logic read_port_reg_early;
++    (* keep *) logic read_early_data_valid;
++
++    assign read_port_mem_early = (read_port == PORT_MEM);
++    assign read_port_reg_early = (read_port == PORT_REG);
++    assign read_early_data_valid = !read_fifo_empty && (read_op || read_fifo_wait);
++
+     always_ff @(posedge clk) begin
+         n64_pi_ad_oe <= pi_reset && (pi_mode == PI_MODE_VALID) && !last_read && (read_port != PORT_NONE);
+-        n64_pi_ad_out <= n64_pi_dq_out;
++        // Variant E: forward FIFO data into the existing output register
++        // in the same cycle that n64_pi_dq_out is updated.
++        if (read_port_mem_early && read_early_data_valid) begin
++            n64_pi_ad_out <= read_fifo_rdata;
++        end else if (read_port_reg_early && read_op) begin
++            n64_pi_ad_out <= reg_bus.rdata;
++        end else begin
++            n64_pi_ad_out <= n64_pi_dq_out;
++        end
+         n64_pi_dq_in <= n64_pi_ad;
+     end
+ 

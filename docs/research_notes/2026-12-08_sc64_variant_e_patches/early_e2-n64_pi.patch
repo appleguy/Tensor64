@@ -1,0 +1,45 @@
+--- /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/stock/fw/rtl/n64/n64_pi.sv	2026-12-08 03:47:29
++++ /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/early_e2/fw/rtl/n64/n64_pi.sv	2026-12-08 05:09:35
+@@ -120,7 +120,6 @@
+ 
+     always_ff @(posedge clk) begin
+         n64_pi_ad_oe <= pi_reset && (pi_mode == PI_MODE_VALID) && !last_read && (read_port != PORT_NONE);
+-        n64_pi_ad_out <= n64_pi_dq_out;
+         n64_pi_dq_in <= n64_pi_ad;
+     end
+ 
+@@ -316,6 +315,11 @@
+     );
+ 
+     always_ff @(posedge clk) begin
++        // Variant E2: early output. Default is the stock one-cycle pipeline;
++        // when the FIFO controller loads dq_out with new data, ad_out loads the
++        // same data on the same edge, saving one clock on the PI read path.
++        // Single process reuses the read_port/read_op decode (no new terms).
++        n64_pi_ad_out <= n64_pi_dq_out;
+         read_fifo_read <= 1'b0;
+ 
+         if (!pi_reset) begin
+@@ -337,6 +341,7 @@
+                 end else begin
+                     read_fifo_read <= 1'b1;
+                     n64_pi_dq_out <= read_fifo_rdata;
++                    n64_pi_ad_out <= read_fifo_rdata;
+                 end
+             end
+ 
+@@ -344,12 +349,14 @@
+                 read_fifo_read <= 1'b1;
+                 read_fifo_wait <= 1'b0;
+                 n64_pi_dq_out <= read_fifo_rdata;
++                n64_pi_ad_out <= read_fifo_rdata;
+             end
+         end
+ 
+         if (read_port == PORT_REG) begin
+             if (read_op) begin
+                 n64_pi_dq_out <= reg_bus.rdata;
++                n64_pi_ad_out <= reg_bus.rdata;
+             end
+         end
+     end

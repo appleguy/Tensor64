@@ -1,0 +1,21 @@
+--- /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/stock/fw/rtl/n64/n64_pi.sv	2026-12-08 03:47:29
++++ /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/gateware-pi5-20261208/early_e/fw/rtl/n64/n64_pi.sv	2026-12-08 03:51:13
+@@ -120,7 +120,17 @@
+ 
+     always_ff @(posedge clk) begin
+         n64_pi_ad_oe <= pi_reset && (pi_mode == PI_MODE_VALID) && !last_read && (read_port != PORT_NONE);
+-        n64_pi_ad_out <= n64_pi_dq_out;
++        // Variant E: forward FIFO data into the existing output register
++        // in the same cycle that n64_pi_dq_out is updated.
++        if (read_port == PORT_MEM &&
++            ((read_op && !read_fifo_empty) ||
++             (read_fifo_wait && !read_fifo_empty))) begin
++            n64_pi_ad_out <= read_fifo_rdata;
++        end else if (read_port == PORT_REG && read_op) begin
++            n64_pi_ad_out <= reg_bus.rdata;
++        end else begin
++            n64_pi_ad_out <= n64_pi_dq_out;
++        end
+         n64_pi_dq_in <= n64_pi_ad;
+     end
+ 
