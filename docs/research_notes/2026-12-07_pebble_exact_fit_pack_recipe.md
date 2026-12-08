@@ -69,8 +69,7 @@ bit is set in `PEBBLE_D2_MASK` (a 21-bit name mask, not a pack index):
 
 The low plane is dropped (N = h*8192 + m*64, rounded to 64) and the RSP skips
 the final activation pass for that tensor. The CPU pack layout, output ABI and
-recombine are unchanged; `pb3_ref` in `pebble_rsp.c` models exactly the
-two-digit sum, so `PEBBLE_D2=1` host runs can be checked id-for-id.
+recombine are unchanged.
 
 Slot order (`pb3_d2_names`): blk0..blk7 in_proj/out_proj, blk3/7 fc1/fc2/wqkv/wo,
 and `wte` (tied lm_head), 21 entries.
@@ -83,20 +82,42 @@ Host search (one binary, mask per run):
         obj/assets/prompts.bin obj/assets/vocab.bin
 
 Compare each run's `T64BENCH,PEBBLE_TOKEN,prompt=N,step=N,in=N,out=N` lines to
-the 160-line reference `cpu.ids`. Keep a mask only when all 160 match.
+the 160-line reference `cpu.ids`.
 
-Result on 2026-12-07: individually safe slots were 0,2,3,4,6,7,8,9,10,12,13,
-15,17,18. Greedy union (each host run gates the next addition) reaches
-`PEBBLE_D2_MASK=0x1ffffd`: every tensor except slot 1
-(`blocks.0.mixer.out_proj`) runs two-digit, 160/160 ids match, host
-14.767 ms/token. Bake that mask into the guest build:
+**The host oracle is not the RSP.** `pb3_ref` reconstructs N and multiplies
+centred codes in exact integer arithmetic; it deliberately does not model the
+RSP wide-kernel MAC/limb path. On three-digit activations the low plane hides
+the difference, but with D2 the sampler can see it. On 2026-12-07 the physical
+console and ares both scored the host-searched mask `0x1FFFFD` at 134/160
+(first divergence prompt 4 step 6, out=469 vs ref 280) while the host scored
+160/160. The host also errs the other way on other masks (`0x1FFDFD`: host 154,
+ares 103). Gate D2 masks on the console or on ares (below), not the host alone;
+keep the host run as a second opinion only.
 
-    ... PEBBLE_EXACT_FIT=1 PEBBLE_D2=1 PEBBLE_D2_MASK=0x1FFFFD \
-        ROM_BUILD_ID=s3y10-d2 make
+Ares gate (reproduces the console bit-for-bit on the tested ROM; same pack,
+prompts and vocab as the handoff ROM):
+
+    ~/T64-build/ares-t64/desktop-ui/ares.app/Contents/MacOS/ares \
+        --system "Nintendo 64" --no-file-prompt <emu-log ROM> > ares.log
+
+Build the gated ROM with `PEBBLE_EMU_LOG=1` (extra ISViewer log channel only;
+numerics unchanged) and compare its 160 `PEBBLE_TOKEN` lines to `cpu.ids`.
+
+Result: the full single-drop sweep around `0x1FFFFD` left only three 19-tensor
+masks passing ares (drop slot 2, 3 or 7) and all three fail the host
+(133/158/156). The final mask is `PEBBLE_D2_MASK=0x17F7FD`: 18 of 21 tensors
+two-digit, the three-digit ones are slot 1 (`blocks.0.mixer.out_proj`), slot 11
+(`blocks.4.mixer.out_proj`) and slot 19 (`blocks.7.wo`). It is 160/160 in
+**both** ares and the host. Bake it into the guest build:
+
+    ... PEBBLE_EXACT_FIT=1 PEBBLE_D2=1 PEBBLE_D2_MASK=0x17F7FD \
+        ROM_BUILD_ID=s3y10-d2c make
 
 ROM: `~/T64-build/scan32-v4/benchmarks/n64/pebble25_demo/pebble25_demo.z64`,
-sha256 `211ab4bfc016657ac73beb132d6939c9fa0e5b21e19df920d5b28978fecc38a4`,
-19,824,640 B. RSP overlay: text 0xCC0 B in IMEM, data 0x420 B in DMEM (the
-two-digit commands reuse the s3y9 bodies, test the command id, and copy the
-FP16 scales on pass 1 because pass 2 is the pass that normally writes them).
-With `PEBBLE_D2=0` the build is the s3y9 ROM above.
+sha256 `b2566c240cf37a00a0fb7304cb9213243c13aa15da96be4124a2ed4332e46ba5`,
+19,824,640 B (embedded id `s3y10-d2c` at 281,192; pack at 426,080).
+RSP overlay: text 0xCC0 B in IMEM, data 0x420 B in DMEM (the two-digit
+commands reuse the s3y9 bodies, test the command id, and copy the FP16 scales
+on pass 1 because pass 2 is the pass that normally writes them). Host gate on
+the same tree: 160/160, 15.744 ms/token. With `PEBBLE_D2=0` the build is the
+s3y9 ROM above.
