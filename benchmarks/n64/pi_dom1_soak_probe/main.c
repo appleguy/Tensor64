@@ -97,6 +97,21 @@ static const soak_config_t g_configs[] = {
     TIM(5, 5, 15, 0, 65536, 0), TIM(5, 5, 15, 1, 65536, 0), TIM(5, 5, 15, 2, 65536, 0), TIM(5, 5, 15, 3, 65536, 0),
     CTL(65536, 0),
 };
+#elif defined(T64_SOAK_PWD2)
+#define SET_NAME "P"
+/* PWD floor search: 64 KiB DMAs, +0, no load. PWD 2 (4 cycles / 48 ns per
+ * word) bracketed by the PWD 3 candidate and controls; one small size, one
+ * large size and one shifted start to catch alignment effects at the new
+ * minimum. */
+static const soak_config_t g_configs[] = {
+    CTL(65536, 0),
+    TIM(5, 3, 15, 0, 65536, 0), CTL(65536, 0),
+    TIM(5, 2, 15, 0, 65536, 0), CTL(65536, 0),
+    TIM(5, 2, 15, 0, 4096, 0), CTL(4096, 0),
+    TIM(5, 2, 15, 0, 262144, 0), CTL(262144, 0),
+    TIM(5, 2, 15, 0, 65536, 2), CTL(65536, 2),
+    CTL(65536, 0),
+};
 #else
 #define SET_NAME "S"
 /* Candidate variants, each followed by a control at the same size/alignment. */

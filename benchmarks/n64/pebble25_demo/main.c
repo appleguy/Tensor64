@@ -122,7 +122,7 @@ static uint16_t pick_next(pb_model *m)
 
 #define TPS 46875000.0
 #ifndef PEBBLE_PI_PWD
-#define PEBBLE_PI_PWD 4u
+#define PEBBLE_PI_PWD 3u
 #endif
 #ifdef PB_HOST_PLATFORM
 /* Host harness (host_demo.c) substitutes plain variables for the PI registers. */

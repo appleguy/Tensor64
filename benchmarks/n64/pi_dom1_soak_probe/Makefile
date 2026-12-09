@@ -23,6 +23,10 @@ ifeq ($(SWEEP_SET),R)
 CFLAGS += -DT64_SOAK_RLS=1
 endif
 
+ifeq ($(SWEEP_SET),P)
+CFLAGS += -DT64_SOAK_PWD2=1
+endif
+
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the native libdragon installation prefix)
