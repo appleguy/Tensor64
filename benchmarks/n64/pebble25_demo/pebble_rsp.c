@@ -590,6 +590,13 @@ static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
 static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
                         uint8_t *x16, bool two)
 {
+#if PEBBLE_CPU_WORK_SKIP
+    /* Calibration probe: keep the ring pump cadence, drop the float work. */
+    (void)e; (void)g; (void)x16; (void)two;
+    for (uint32_t c = 0; c < PB3_GROUP; c += 16u)
+        pb_stream_pump();
+    return 1.0f;
+#else
     const uint32_t cols = e->cols;
     const uint32_t base_col = g * PB3_GROUP;
     float max_abs = 0.0f;
@@ -638,6 +645,7 @@ static float pb3_pack_x(const pb_entry *e, const float *x, uint32_t g,
 
     data_cache_hit_writeback(x16, PB3_X16);
     return 1.0f / s;
+#endif /* PEBBLE_CPU_WORK_SKIP */
 }
 
 static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
@@ -846,7 +854,7 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
 
     for (uint32_t b = 0; b < nblocks; b++) {
         const uint8_t *dp = out + PB3_OUT_REC * b;
-#if PEBBLE_RECOMB_SKIP
+#if PEBBLE_RECOMB_SKIP || PEBBLE_CPU_WORK_SKIP
         /* Timing probe: keep the ring pump cadence, drop the integer work. */
         if ((b & 15u) == 0u)
             pb_stream_pump();

@@ -535,6 +535,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
         }
         uc = pb_scan_uc;
         tp = TICKS_READ();
+#if !PEBBLE_CPU_WORK_SKIP
         for (p = 0; p < hd; p++) {
             float xv = feat[hh * hd + p];
             float wx = dt * xv;
@@ -577,6 +578,7 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
             r[6] = (uint8_t)(K >> 8);
             r[7] = (uint8_t)K;
         }
+#endif /* !PEBBLE_CPU_WORK_SKIP */
         s_sp_q += TICKS_READ() - tp;
         s_scan_prep_ticks += TICKS_READ() - tp;
         pb_pi_phase_set(3);

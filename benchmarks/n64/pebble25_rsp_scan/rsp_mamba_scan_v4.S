@@ -48,6 +48,10 @@ RSPQ_EndSavedState
 .text
 .set noreorder
 SCAN_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
     move s7, ra
     sll  s1, a0, 8
     srl  s1, s1, 8            /* state base (low 24 bits of the header) */

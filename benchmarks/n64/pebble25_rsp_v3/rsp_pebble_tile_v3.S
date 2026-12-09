@@ -157,6 +157,10 @@ RSPQ_EndSavedState
     veVectorElements          /* define VE_0..VE_7 for the e() element syntax */
 
 PB3_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
 #if PEBBLE_TIL06
     la   t9, PB3_WIDE_ENTRY
     li   s2, PB3_REC
@@ -353,6 +357,10 @@ PB3_CMD:
 
 #if PEBBLE_D2
 PB3_2D_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
 #if PEBBLE_TIL06
     la   t9, PB3_WIDE_ENTRY
     li   s2, PB3_REC
@@ -378,6 +386,10 @@ PB3_TAIL_2D_CMD:
 /* Exact-fit tail group: same dispatch as PB3_CMD with 208-byte records
  * (24 planes + FP16 scales) and the tail kernel entry. */
 PB3_TAIL_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
 #if PEBBLE_D2
     li   s6, 3
 #endif
@@ -519,6 +531,10 @@ PB3_TAIL_CMD:
 
 #if PEBBLE_D2
 PB3_TAIL_2D_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
     li   s6, 2
     j    .Lpb3_tail_body
     nop
@@ -535,6 +551,10 @@ PB3_TAIL_2D_CMD:
  * t9 (kept by the DMA helpers and the kernels, which compare the last block
  * against fp) and the pitch in s2 (free in this overlay). */
 PB3_4_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
 #if PEBBLE_D2
     li   s6, 3
 #endif
@@ -545,6 +565,10 @@ PB3_4_CMD:
 
 #if PEBBLE_D2
 PB3_4_2D_CMD:
+#if PEBBLE_RSP_WORK_SKIP
+    jr   ra
+    nop
+#endif
     la   t9, .Lentry4wide
     li   s2, PB3_REC4
     li   s6, 2
