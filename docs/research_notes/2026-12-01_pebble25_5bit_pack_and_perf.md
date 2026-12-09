@@ -368,7 +368,18 @@ Two RSP-path changes on top of the W5 pack, both numerics-preserving:
 |---|---:|---:|---:|---:|---:|---|
 | W5 depth 1 (`53bef43e`) | 902.222 | 455.640 | 94.262 | 291.528 | 718.725 | 160/160 |
 | W5 depth 2 (`ef412ca9`) | 893.613 / 893.548 | 458.396 | 79.126 | 389.0 | 719.8 | 160/160 (run 1 had an excursion at token 89) |
-| **W5 depth 2 + native (`4553f490`)** | **888.893** | **424.087** | **109.740** | **389.383** | **722.792** | **160/160** |
+| W5 depth 2 + native (`4553f490`) | 888.893 | 424.087 | 109.740 | 389.383 | 722.792 | 160/160 |
+| **W5 depth 2 + native, reorder fix (`43c60e26`)** | **881.062** | **426.096** | **106.346** | **388.075** | **722.042** | **160/160** |
+
+The reorder that puts `resident_init` before `pb_stream_init` (so the ring is
+sized on the heap residency leaves) broke the default budget: the zero-budget
+early return tested `pb_stream_enabled()`, which is false before the ring
+exists, so a build with `PEBBLE_RESIDENT_BYTES=0` still loaded 1.83 MB of
+residents and starved the ring to 0 slots (`PEBBLE_RESIDENT,bytes=1827840`,
+`PEBBLE_STREAM,slots=0`), then failed at prefill. The fix keys that return on
+the compile-time budget. Host gate 160/160 with `resident=0`, ring 64 slots
+(17 linear); the console run above reproduces the best boot plan and is the
+new best wall. `4553f490` predates the reorder, which is why it was clean.
 | recomb-skip twin (`0d5f9c1d`) | 820.004 | 11.300 | 606.668 | — | 708.1 | PI-bound floor |
 
 The one depth-2 excursion (out=287 vs 1234 at token 89, ids 91-96 differed,

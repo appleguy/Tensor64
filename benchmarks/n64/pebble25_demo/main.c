@@ -1123,9 +1123,11 @@ static void resident_init(pb_model *m)
     uint32_t n = 0, avail;
 
 #if PEBBLE_RSP && PEBBLE_STREAM
-    /* With the read-ahead ring on, only an explicit residency budget takes
-     * heap from it; otherwise the ring owns the room and nothing is kept. */
-    if (pb_stream_enabled() && PEBBLE_RESIDENT_BYTES == 0u) {
+    /* resident_init runs before pb_stream_init so the ring is sized on the
+     * heap residency leaves, so the compile-time budget decides here, not
+     * pb_stream_enabled() (false until the ring exists): no budget = the ring
+     * owns the whole heap. */
+    if (PEBBLE_RESIDENT_BYTES == 0u) {
         m->map = NULL;
         debugf("T64BENCH,PEBBLE_RESIDENT,bytes=0,tensors=0,slots=%" PRIu32
                ",free=%" PRIu32 "\n", pb_rsp_slots(), heap_avail());
