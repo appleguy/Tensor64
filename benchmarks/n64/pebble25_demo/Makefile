@@ -23,6 +23,18 @@ PEBBLE_EXACT_FIT ?= 0
 # guest preloads 16 B/record into RDRAM once and the per-token P1 stream is
 # code-only.  Requires an *_ef_sr pack; build with PEBBLE_EXACT_FIT=1.
 PEBBLE_SCALES_RESIDENT ?= 0
+# 1 = five-bit T64TIL05 records (320 B full / 192 B exact-fit tail, scales
+# resident): the RSP five-bit kernel and the guest five-bit record decode.
+# Requires PEBBLE_RSP=1; implies TIL04 + EXACT_FIT + SCALES_RESIDENT.
+PEBBLE_W5 ?= 0
+ifeq ($(PEBBLE_W5),1)
+ifeq ($(PEBBLE_RSP),0)
+$(error PEBBLE_W5 needs PEBBLE_RSP=1)
+endif
+PEBBLE_TIL04 := 1
+PEBBLE_EXACT_FIT := 1
+PEBBLE_SCALES_RESIDENT := 1
+endif
 # 1 = per-layer mixed activation digits: tensors selected in PEBBLE_D2_MASK
 # run the wide GEMV on two planes (N = h*8192 + m*64) and the RSP skips the
 # final pass.  0 = the exact three-digit path (default, bit-identical).
@@ -75,6 +87,9 @@ PEBBLE_RECOMB_NOSCALE ?= 0
 PEBBLE_RECOMB_FIXED ?= 0
 # 1 = branchless binary16 scale conversion in recombine (normal halves only).
 PEBBLE_RECOMB_FASTSCALE ?= 0
+# 1 = pack x planes once per pipeline slot and reuse (wrong numerics;
+# timing probe for the per-group pack cost).
+PEBBLE_PACK_PROBE ?= 0
 # 1 = per-group tick timeline: RSP fence windows vs CPU recombine windows,
 # with the overlap of each recombine under an in-flight RSP fence.
 PEBBLE_TIMELINE ?= 0
@@ -85,6 +100,10 @@ PEBBLE_ROOFLINE ?= 0
 # resolved below from the first location that actually holds that file, so a
 # clean Studio checkout (no Mac-Pro share) builds once the pack is generated.
 ifeq ($(PEBBLE_RSP),1)
+ifeq ($(PEBBLE_W5),1)
+# T64TIL05 five-bit 40-plane records, exact-fit tail, resident scales.
+PEBBLE_PACK_FILE := w5g64_til05_sr.t64p
+else
 ifeq ($(PEBBLE_TIL04),1)
 ifeq ($(PEBBLE_EXACT_FIT),1)
 ifeq ($(PEBBLE_SCALES_RESIDENT),1)
@@ -101,6 +120,7 @@ endif
 else
 # T64TIL03 pack (header flag bit 3, 416-byte records with FP32 scales).
 PEBBLE_PACK_FILE := w6g64_til03.t64p
+endif
 endif
 else
 PEBBLE_PACK_FILE := w6g64.t64p
@@ -148,12 +168,14 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_RECOMB_NOSCALE=$(PEBBLE_RECOMB_NOSCALE) \
           -DPEBBLE_RECOMB_FIXED=$(PEBBLE_RECOMB_FIXED) \
           -DPEBBLE_RECOMB_FASTSCALE=$(PEBBLE_RECOMB_FASTSCALE) \
+          -DPEBBLE_PACK_PROBE=$(PEBBLE_PACK_PROBE) \
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_PI_PWD=$(PEBBLE_PI_PWD) \
           -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) \
+          -DPEBBLE_W5=$(PEBBLE_W5) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
           -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
@@ -164,7 +186,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_W5=$(PEBBLE_W5) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif

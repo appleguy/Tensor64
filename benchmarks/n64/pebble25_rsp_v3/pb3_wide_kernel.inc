@@ -10,11 +10,315 @@
 # a3 = output minus stride, signed hi vector then unsigned lo vector.
 # v28 e0 = code mask, e1 = 2^13 or 2^6 for shifted digits, e7 = 32.
 
-# Four-slot load/MAC schedule with the shift-and-refill vand lagged by one
-# slot: the pair loaded in the previous slot is masked at the end of this one,
-# four instructions after its LPV, so neither the load result nor the vand
-# result is read back immediately (both were 1-instruction dependencies and
-# cost ~130 issue slots per record on the RSP pipe model).
+#if PEBBLE_W5
+# Five-bit T64TIL05 records: a full record is 40 byte planes (320 B), the
+# exact-fit tail 24 planes (192 B).  Plane p (0..39) carries column p's u
+# (0..31) in bits 0..4.  Columns 40..63 are split u = d0 + 8*d1 (d0 = u&7,
+# d1 = u>>3): d0 of column 40+p in plane p bits 5..7 (planes 0..23); d1 of
+# columns 40..55 in planes 24..39 bits 5..6; the columns 56..63 d1 bits 0/1
+# in bit 7 of planes 24..31 / 32..39.  Tail: columns 0..23 low five bits,
+# column 24+j d0 in plane j bits 5..7 and d1 in plane 8+j bits 5..6.
+#
+# Same widened MAC and per-digit shift as the six-bit kernel; the field
+# weights become 8 (d0), 64 (d1), 16/32 (the split bit-7 fields), and the
+# stored code is u = code + 16, so the zero point is 16.  One plane can need
+# two masked fields (d1 and bit 7), so the second field ring lives in
+# v11/v12/v13/v10, the output add loads move to v14/v15 and ACC_HI to v09.
+# v28 e0/e1/e2 = 0xE000/0x6000/0x8000, e3 = digit shift, e7 = 16.
+
+# Field-mask selection follows the plane being refilled (pos/8 + 3): planes
+# 0..23 use e0; planes 24..39 use e1 (d1) and e2 (bit 7, into the second
+# ring).  The mask written now is consumed three slots later by the MAC.
+.macro pb3_wide5_slot pos, e, code, hi, g, clo, chi, cg, pcode, phi, pg, b
+    vmadn $v08, \code, \clo, VE_\e
+    vmadn $v08, \hi,   \chi, VE_\e
+    .if \b
+    vmadn $v08, \g, \cg, VE_\e
+    .endif
+    .if \pos < 288
+    lpv   \code, 0, (\pos+32), a0
+    .endif
+    .if \pos < 168
+    vand  \phi, \pcode, $v28, e(0)
+    .elseif \pos < 296
+    vand  \phi, \pcode, $v28, e(1)
+    vand  \pg,  \pcode, $v28, e(2)
+    .endif
+.endm
+
+.macro pb3_wide5_bytes base, clo, chi, cg, b
+    pb3_wide5_slot (\base+0),  0, $v00, $v01, $v11, \clo, \chi, \cg, $v06, $v07, $v10, \b
+    pb3_wide5_slot (\base+8),  1, $v02, $v03, $v12, \clo, \chi, \cg, $v00, $v01, $v11, \b
+    pb3_wide5_slot (\base+16), 2, $v04, $v05, $v13, \clo, \chi, \cg, $v02, $v03, $v12, \b
+    pb3_wide5_slot (\base+24), 3, $v06, $v07, $v10, \clo, \chi, \cg, $v04, $v05, $v13, \b
+    pb3_wide5_slot (\base+32), 4, $v00, $v01, $v11, \clo, \chi, \cg, $v06, $v07, $v10, \b
+    pb3_wide5_slot (\base+40), 5, $v02, $v03, $v12, \clo, \chi, \cg, $v00, $v01, $v11, \b
+    pb3_wide5_slot (\base+48), 6, $v04, $v05, $v13, \clo, \chi, \cg, $v02, $v03, $v12, \b
+    pb3_wide5_slot (\base+56), 7, $v06, $v07, $v10, \clo, \chi, \cg, $v04, $v05, $v13, \b
+.endm
+
+.Lentry5wide:
+    lqv   $v00, 0, 0, a1
+    lqv   $v01, 0, 16, a1
+    lqv   $v02, 0, 32, a1
+    lqv   $v03, 0, 48, a1
+    lqv   $v04, 0, 64, a1
+    lqv   $v05, 0, 80, a1
+    lqv   $v06, 0, 96, a1
+    lqv   $v07, 0, 112, a1
+
+    li    t0, 8
+    mtc2  t0, $v30.e0
+    li    t0, 16
+    mtc2  t0, $v30.e1
+    li    t0, 32
+    mtc2  t0, $v30.e2
+    li    t0, 64
+    mtc2  t0, $v30.e3
+    li    t0, 256
+    mtc2  t0, $v30.e4
+    li    t0, 1
+    mtc2  t0, $v30.e5
+
+    # Zero-point correction, -16*sum(x). Per-lane and total sums fit int16.
+    vmudn $v10, $v00, $v30, e(5)
+    .irp reg,$v01,$v02,$v03,$v04,$v05,$v06,$v07
+    vmadn $v10, \reg, $v30, e(5)
+    .endr
+    vsar  $v10, COP2_ACC_LO
+    mfc2  t0, $v10.e0
+    .irp ix,1,2,3,4,5,6,7
+    mfc2  t1, $v10.e\ix
+    addu  t0, t0, t1
+    .endr
+    negu  t0, t0
+    mtc2  t0, $v29.e0
+    vxor  $v15, $v15, $v15
+    vor   $v29, $v15, $v29, e(0)
+
+    # Coefficients, all from this digit plane: 256*x for the low five bits,
+    # 8*x40/48/56 - 256*x_lo for d0, 64*x40/48 - 256*x_lo for d1, and
+    # 16*x56 / 32*x56 - 256*x_lo for the two split bit-7 fields.
+    vmudn $v16, $v00, $v30, e(4)
+    vmudn $v17, $v05, $v30, e(0)
+    vsub  $v17, $v17, $v16
+    vmudn $v18, $v01, $v30, e(4)
+    vmudn $v19, $v06, $v30, e(0)
+    vsub  $v19, $v19, $v18
+    vmudn $v20, $v02, $v30, e(4)
+    vmudn $v21, $v07, $v30, e(0)
+    vsub  $v21, $v21, $v20
+    vmudn $v22, $v03, $v30, e(4)
+    vmudn $v23, $v05, $v30, e(3)
+    vsub  $v23, $v23, $v22
+    vmudn $v24, $v07, $v30, e(1)
+    vsub  $v24, $v24, $v22
+    vmudn $v25, $v04, $v30, e(4)
+    vmudn $v26, $v06, $v30, e(3)
+    vsub  $v26, $v26, $v25
+    vmudn $v27, $v07, $v30, e(2)
+    vsub  $v27, $v27, $v25
+
+    li    t0, 0xe000
+    mtc2  t0, $v28.e0
+    li    t0, 0x6000
+    mtc2  t0, $v28.e1
+    li    t0, 0x8000
+    mtc2  t0, $v28.e2
+    li    t0, 16
+    mtc2  t0, $v28.e7
+    bnez  a2, .Lwide5_shift_set
+    li    t0, 64
+    li    t0, 8192
+.Lwide5_shift_set:
+    mtc2  t0, $v28.e3
+
+.Lblk5wide:
+    addiu a3, a3, PB3_OUT_REC
+    vmudh $v09, $v29, $v28, e(7)
+    lpv   $v00, 0, 0, a0
+    lpv   $v02, 0, 8, a0
+    lpv   $v04, 0, 16, a0
+    lpv   $v06, 0, 24, a0
+    vand  $v01, $v00, $v28, e(0)
+    vand  $v03, $v02, $v28, e(0)
+    vand  $v05, $v04, $v28, e(0)
+    vand  $v07, $v06, $v28, e(0)
+    pb3_wide5_bytes 0,   $v16, $v17, $v17, 0
+    pb3_wide5_bytes 64,  $v18, $v19, $v19, 0
+    pb3_wide5_bytes 128, $v20, $v21, $v21, 0
+    pb3_wide5_bytes 192, $v22, $v23, $v24, 1
+    pb3_wide5_bytes 256, $v25, $v26, $v27, 1
+
+    vsar  $v08, COP2_ACC_MD
+    vsar  $v09, COP2_ACC_HI
+    addiu t0, a2, -2
+    beqz  t0, .Lwide5_add
+    nop
+    vmudl $v14, $v08, $v28, e(3)
+    vmudn $v08, $v08, $v28, e(3)
+    vmudn $v09, $v09, $v28, e(3)
+    vor   $v09, $v09, $v14
+    beqz  a2, .Lwide5_store
+    nop
+.Lwide5_add:
+    lqv   $v14, 0, 16, a3
+    lqv   $v15, 0, 0, a3
+    vaddc $v08, $v08, $v14
+    vadd  $v09, $v09, $v15
+.Lwide5_store:
+    sqv   $v09, 0, 0, a3
+    sqv   $v08, 0, 16, a3
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
+    addiu t0, a2, -2
+    bnez  t0, .Lwide5_done
+    nop
+    lqv   $v11, 0, 320, a0
+    sqv   $v11, 0, 32, a3
+.Lwide5_done:
+#endif
+    bne   a0, t9, .Lblk5wide
+    addiu a0, a0, PB3_STAGE_REC
+    jr    ra
+    nop
+
+# Exact-fit five-bit tail: 24 planes, 32 real columns.  Columns 24..31 carry
+# d0 in planes 0..7 bits 5..7 and d1 in planes 8..15 bits 5..6; planes 16..23
+# are the low five bits of columns 16..23.  Two masked calls, then one
+# unmasked call for planes 16..23.
+.macro pb3_wide5_tail_slot pos, e, code, hi, clo, chi, pcode, phi
+    vmadn $v08, \code, \clo, VE_\e
+    .if \pos < 128
+    vmadn $v08, \hi, \chi, VE_\e
+    .endif
+    .if \pos < 160
+    lpv   \code, 0, (\pos+32), a0
+    .endif
+    .if \pos < 40
+    vand  \phi, \pcode, $v28, e(0)
+    .elseif \pos < 104
+    vand  \phi, \pcode, $v28, e(1)
+    .endif
+.endm
+
+.macro pb3_wide5_tail_bytes base, clo, chi
+    pb3_wide5_tail_slot (\base+0),  0, $v00, $v01, \clo, \chi, $v06, $v07
+    pb3_wide5_tail_slot (\base+8),  1, $v02, $v03, \clo, \chi, $v00, $v01
+    pb3_wide5_tail_slot (\base+16), 2, $v04, $v05, \clo, \chi, $v02, $v03
+    pb3_wide5_tail_slot (\base+24), 3, $v06, $v07, \clo, \chi, $v04, $v05
+    pb3_wide5_tail_slot (\base+32), 4, $v00, $v01, \clo, \chi, $v06, $v07
+    pb3_wide5_tail_slot (\base+40), 5, $v02, $v03, \clo, \chi, $v00, $v01
+    pb3_wide5_tail_slot (\base+48), 6, $v04, $v05, \clo, \chi, $v02, $v03
+    pb3_wide5_tail_slot (\base+56), 7, $v06, $v07, \clo, \chi, $v04, $v05
+.endm
+
+.Lentry5wide_tail:
+    lqv   $v00, 0, 0, a1
+    lqv   $v01, 0, 16, a1
+    lqv   $v02, 0, 32, a1
+    lqv   $v03, 0, 48, a1
+    lqv   $v04, 0, 64, a1
+    lqv   $v05, 0, 80, a1
+    lqv   $v06, 0, 96, a1
+    lqv   $v07, 0, 112, a1
+
+    li    t0, 8
+    mtc2  t0, $v30.e0
+    li    t0, 64
+    mtc2  t0, $v30.e3
+    li    t0, 256
+    mtc2  t0, $v30.e4
+    li    t0, 1
+    mtc2  t0, $v30.e5
+
+    # Zero-point correction, -16*sum(x); columns 32..63 are zero.
+    vmudn $v10, $v00, $v30, e(5)
+    .irp reg,$v01,$v02,$v03,$v04,$v05,$v06,$v07
+    vmadn $v10, \reg, $v30, e(5)
+    .endr
+    vsar  $v10, COP2_ACC_LO
+    mfc2  t0, $v10.e0
+    .irp ix,1,2,3,4,5,6,7
+    mfc2  t1, $v10.e\ix
+    addu  t0, t0, t1
+    .endr
+    negu  t0, t0
+    mtc2  t0, $v29.e0
+    vxor  $v15, $v15, $v15
+    vor   $v29, $v15, $v29, e(0)
+
+    vmudn $v16, $v00, $v30, e(4)
+    vmudn $v17, $v03, $v30, e(0)
+    vsub  $v17, $v17, $v16
+    vmudn $v18, $v01, $v30, e(4)
+    vmudn $v19, $v03, $v30, e(3)
+    vsub  $v19, $v19, $v18
+    vmudn $v20, $v02, $v30, e(4)
+
+    li    t0, 0xe000
+    mtc2  t0, $v28.e0
+    li    t0, 0x6000
+    mtc2  t0, $v28.e1
+    li    t0, 16
+    mtc2  t0, $v28.e7
+    bnez  a2, .Lwide5_tail_shift_set
+    li    t0, 64
+    li    t0, 8192
+.Lwide5_tail_shift_set:
+    mtc2  t0, $v28.e3
+
+.Lblk5wide_tail:
+    addiu a3, a3, PB3_OUT_REC
+    vmudh $v09, $v29, $v28, e(7)
+    lpv   $v00, 0, 0, a0
+    lpv   $v02, 0, 8, a0
+    lpv   $v04, 0, 16, a0
+    lpv   $v06, 0, 24, a0
+    vand  $v01, $v00, $v28, e(0)
+    vand  $v03, $v02, $v28, e(0)
+    vand  $v05, $v04, $v28, e(0)
+    vand  $v07, $v06, $v28, e(0)
+    pb3_wide5_tail_bytes 0,   $v16, $v17
+    pb3_wide5_tail_bytes 64,  $v18, $v19
+    pb3_wide5_tail_bytes 128, $v20, $v21
+
+    vsar  $v08, COP2_ACC_MD
+    vsar  $v09, COP2_ACC_HI
+    addiu t0, a2, -2
+    beqz  t0, .Lwide5_tail_add
+    nop
+    vmudl $v14, $v08, $v28, e(3)
+    vmudn $v08, $v08, $v28, e(3)
+    vmudn $v09, $v09, $v28, e(3)
+    vor   $v09, $v09, $v14
+    beqz  a2, .Lwide5_tail_store
+    nop
+.Lwide5_tail_add:
+    lqv   $v14, 0, 16, a3
+    lqv   $v15, 0, 0, a3
+    vaddc $v08, $v08, $v14
+    vadd  $v09, $v09, $v15
+.Lwide5_tail_store:
+    sqv   $v09, 0, 0, a3
+    sqv   $v08, 0, 16, a3
+#if PEBBLE_SCALE_DMA && !PEBBLE_SCALES_RESIDENT
+    addiu t0, a2, -2
+    bnez  t0, .Lwide5_tail_done
+    nop
+    lqv   $v11, 0, PB3_TAIL_CODE, a0
+    sqv   $v11, 0, 32, a3
+.Lwide5_tail_done:
+#endif
+    bne   a0, t9, .Lblk5wide_tail
+    addiu a0, a0, PB3_TAIL_STAGE_REC
+    jr    ra
+    nop
+
+.purgem pb3_wide5_bytes
+.purgem pb3_wide5_slot
+.purgem pb3_wide5_tail_bytes
+.purgem pb3_wide5_tail_slot
+#else
 .macro pb3_wide_slot pos, e, code, hi, coefflo, coeffhi, pcode, phi
     vmadn $v08, \code, \coefflo, VE_\e
     vmadn $v08, \hi,   \coeffhi, VE_\e
@@ -296,3 +600,4 @@
 
 .purgem pb3_wide_bytes
 .purgem pb3_wide_slot
+#endif

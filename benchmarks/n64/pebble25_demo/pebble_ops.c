@@ -696,6 +696,11 @@ bool pb_mamba_step(pb_model *m, uint32_t layer, uint32_t mi)
                     else if (sv < -1073741824LL)
                         sv = -1073741824LL;
                     sp[j] = (int32_t)sv;
+                    {
+                        int64_t ar = sv < 0 ? -sv : sv;
+                        if (ar > s_ssm_max_state)
+                            s_ssm_max_state = ar;
+                    }
                     dot += sv * (int64_t)cq[j];
                 }
                 {

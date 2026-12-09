@@ -76,12 +76,19 @@
 #endif
 
 #define PB3_GROUP   64u    /* group columns (pack group) */
-#if PEBBLE_TIL04
+#if PEBBLE_W5
+#define PB3_REC     PB_TIL05_REC  /* 320 B five-bit planes, scales resident */
+#define PB3_CODE    320u   /* code bytes the RSP stages per record */
+#elif PEBBLE_TIL04
 #define PB3_REC     PB_TIL04_REC  /* 384 B planes + 8 FP16 scales */
+#define PB3_CODE    384u
 #else
 #define PB3_REC     PB_TIL03_REC  /* 384 B planes + 8 FP32 scales */
+#define PB3_CODE    384u
 #endif
-#define PB3_CODE    384u   /* code bytes the RSP stages per record */
+#if PEBBLE_W5 && !PEBBLE_SCALES_RESIDENT
+#error PEBBLE_W5 packs preload the scales (set PEBBLE_SCALES_RESIDENT=1)
+#endif
 #if PEBBLE_WIDE
 #define PB3_X16     384u   /* 3 x 64 BE i16 */
 #else
@@ -389,6 +396,42 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
         const uint8_t *blk = grp + (size_t)b * rec;
         uint8_t u[8][64];
         memset(u, 0, sizeof u);
+#if PEBBLE_W5
+        if (tail) {
+            /* 24 planes: columns 0..23 in the low five bits; column 24+j as
+             * d0 in plane j bits 5..7 and d1 in plane 8+j bits 5..6
+             * (u = d0 + 8*d1). */
+            for (uint32_t q = 0; q < 24u; q++)
+                for (uint32_t r = 0; r < 8u; r++)
+                    u[r][q] = blk[8u * q + r] & 0x1Fu;
+            for (uint32_t q = 0; q < 8u; q++)
+                for (uint32_t r = 0; r < 8u; r++)
+                    u[r][24u + q] =
+                        (uint8_t)((blk[8u * q + r] >> 5) & 7u) |
+                        (uint8_t)(((blk[8u * (8u + q) + r] >> 5) & 3u) << 3);
+        } else {
+            /* 40 planes: columns 0..39 in the low five bits; columns 40..63
+             * as d0 (planes 0..23 bits 5..7) + 8*d1 (planes 24..39 bits 5..6,
+             * with the columns 56..63 d1 bits in bit 7 of planes 24..39). */
+            for (uint32_t q = 0; q < 40u; q++)
+                for (uint32_t r = 0; r < 8u; r++)
+                    u[r][q] = blk[8u * q + r] & 0x1Fu;
+            for (uint32_t j = 0; j < 24u; j++) {
+                for (uint32_t r = 0; r < 8u; r++) {
+                    const uint8_t d0 = (blk[8u * j + r] >> 5) & 7u;
+                    uint8_t d1;
+                    if (j < 8u)
+                        d1 = (blk[8u * (24u + j) + r] >> 5) & 3u;
+                    else if (j < 16u)
+                        d1 = (blk[8u * (32u + j - 8u) + r] >> 5) & 3u;
+                    else
+                        d1 = (uint8_t)((blk[8u * (24u + j - 16u) + r] >> 7) & 1u)
+                           | (uint8_t)(((blk[8u * (32u + j - 16u) + r] >> 7) & 1u) << 1);
+                    u[r][40u + j] = (uint8_t)(d0 | (d1 << 3));
+                }
+            }
+        }
+#else
         if (tail) {
             /* 24 planes: columns 0..23 in the low six bits; columns 24..31
              * as the three 2-bit fields of the same planes. */
@@ -408,6 +451,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
                         (uint8_t)(((v >> 6) & 3u) << (2u * (q >> 4)));
                 }
         }
+#endif
 #if PEBBLE_WIDE
         /* Independent oracle: reconstruct N before multiplying centered
          * codes. Deliberately do not model the RSP's MAC/limb arithmetic. */
@@ -420,7 +464,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
         for (uint32_t r = 0; r < 8u; r++) {
             int32_t acc = 0;
             for (uint32_t c = 0; c < 64u; c++)
-                acc += ((int32_t)u[r][c] - 32) * n[c];
+                acc += ((int32_t)u[r][c] - PB_REC_BIAS) * n[c];
             wr_be16(out + PB3_OUT_REC * b + 2u * r, acc >> 16);
             wr_be16(out + PB3_OUT_REC * b + 16u + 2u * r,
                     (int32_t)((uint32_t)acc & 0xFFFFu));
@@ -435,7 +479,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
             for (uint32_t r = 0; r < 8u; r++) {
                 int32_t acc = 0;
                 for (uint32_t c = 0; c < 64u; c++)
-                    acc += ((int32_t)u[r][c] - 32) *
+                    acc += ((int32_t)u[r][c] - PB_REC_BIAS) *
                            (int32_t)(int16_t)rd_be16(xp + 2u * c);
                 wr_be16(out + 64u * b + 16u * p + 2u * r, (int)acc);
             }
@@ -619,7 +663,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
         return;
     id = (uint32_t)(e - m->tensors);
     nx = s_succ[id];
-    if (!nx || nx->kind != 0u || nx->bits != 6u)
+    if (!nx || nx->kind != 0u || nx->bits != PB_REC_BITS)
         return;
     if (m->map) {
         uint32_t whole = 0;
@@ -662,6 +706,9 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
                        + (int32_t)PB3_LD16((q) + 16u) * 1024 \
                        + (int32_t)PB3_LD16((q) + 32u) * 32 \
                        + (int32_t)PB3_LD16((q) + 48u))
+#endif
+#ifndef PEBBLE_PACK_PROBE
+#define PEBBLE_PACK_PROBE 0
 #endif
 #ifndef PEBBLE_RECOMB_NOSCALE
 #define PEBBLE_RECOMB_NOSCALE 0
@@ -962,6 +1009,12 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
         const uint32_t grp_bytes = nblocks *
             (tail ? PB_TIL04_TAIL_REC : PB3_REC);
         uint32_t t0 = TICKS_READ();
+#if PEBBLE_PACK_PROBE
+        /* Timing probe only: pack the first s_slots groups, then reuse the
+         * planes.  Wrong numerics after the first slots; measures how much of
+         * the per-group x pack is exposed outside the stream/RSP overlap. */
+        if (g < s_slots)
+#endif
         s_inv_s[slot] = pb3_pack_x(e, x, g, s_x16[slot], two);
         bool waiting;
         const uint8_t *src = pb_stream_resident(e);
@@ -1102,7 +1155,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
 
     if ((m->h.flags & PB_REC_FLAG) == 0u || m->h.group != PB3_GROUP ||
-        e->kind != 0u || e->bits != 6u || groups * PB3_GROUP != pad)
+        e->kind != 0u || e->bits != PB_REC_BITS || groups * PB3_GROUP != pad)
         return false;
     if (!s_ready)
         pb_rsp_init();

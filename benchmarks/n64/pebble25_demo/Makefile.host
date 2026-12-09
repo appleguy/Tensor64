@@ -22,6 +22,9 @@ PEBBLE_EXACT_FIT ?= 0
 # 1 = pack keeps the FP16 scales outside the records (flag bit 6); the guest
 # preloads them once and streams code only.
 PEBBLE_SCALES_RESIDENT ?= 0
+# 1 = five-bit T64TIL05 records (320-B planes, bias 16); needs PEBBLE_EXACT_FIT
+# and PEBBLE_SCALES_RESIDENT to match the guest W5 pack.
+PEBBLE_W5 ?= 0
 # 1 = per-layer mixed activation digits (two wide planes) on PEBBLE_D2_MASK.
 PEBBLE_D2 ?= 0
 PEBBLE_D2_MASK ?= 0
@@ -57,6 +60,7 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversi
           -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
+          -DPEBBLE_W5=$(PEBBLE_W5) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \

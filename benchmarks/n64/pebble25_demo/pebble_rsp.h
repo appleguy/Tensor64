@@ -39,12 +39,18 @@
 #define PEBBLE_TIL04 0
 #endif
 #if PEBBLE_TIL04
+#if PEBBLE_W5
+#define PB_REC_STRIDE      PB_TIL05_REC
+#define PB_REC_FLAG        PB_FLAG_TIL04
+#define PB_REC_SCALE_BYTES 0u
+#else
 #define PB_REC_STRIDE      PB_TIL04_REC
 #define PB_REC_FLAG        PB_FLAG_TIL04
 #if PEBBLE_SCALES_RESIDENT
 #define PB_REC_SCALE_BYTES 0u
 #else
 #define PB_REC_SCALE_BYTES PB_TIL04_SCALE
+#endif
 #endif
 #else
 #define PB_REC_STRIDE      PB_TIL03_REC

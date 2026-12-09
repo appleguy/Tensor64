@@ -306,3 +306,49 @@ python3 scripts/pebble_tile_repack.py \
 The NumPy steps need a Python with NumPy; this Studio used
 `/Users/tech/NVM/Runtime/Hindsight/venv/bin/python` (NumPy 2.5.5). The system
 `/usr/bin/python3` has no NumPy.
+
+## 6. Result (2026-12-09): five-bit records on the console
+
+**MEASURED-PHYS.** The T64TIL05 repack, the 5-bit RSP kernel and the CPU
+decode are all implemented; the console run is `s3y10-w5` ROM `53bef43e`
+(17 MB EMU_LOG-free build) on E3fix gateware `ceea59df`, pack
+`w5g64_til05_sr.t64p` (16,423,040 B, sha256
+`9c67441e6db4aca0853437dd3623a3e694c1ab9b278a42e96f46b8e62f3a9638`,
+45,994 full 320-B records + 3,506 tail 192-B records, code 15,391,232 B,
+scales 792,000 B in one contiguous region after all code).
+
+| per token | 6-bit (`b8bf8fb7`) | 5-bit (`53bef43e`) | delta |
+|---|---|---|---|
+| ms/token | 924.597 | **902.222** | **-22.375** |
+| PI bytes | 18,338,496 | 15,402,768 | -2,935,728 |
+| PI busy hi | 840.683 | 718.725 | -121.958 |
+| RSP busy | 621.117 | 559.832 | -61.285 |
+| recomb_in_rsp | 465.548 | 418.915 | -46.633 |
+| cpu_ms (row) | 857.005 | 831.111 | -25.894 |
+| rsp_ms (row) | 66.918 | 70.852 | +3.934 |
+| exposed RSP wait | 100.705 | 94.262 | -6.443 |
+| scan_ms | 292.828 | 291.528 | -1.300 |
+| stage_ms | 81.941 | 36.683 | -45.258 |
+| recomb_ms | 515.789 | 455.640 | -60.149 |
+| stall_ms | 39.395 | 0.132 | -39.263 |
+
+The byte cut behaves as predicted on the bus (-122 ms of PI busy, 15.40 MB at
+the measured 22.86 MB/s), but only -22 ms reaches wall time because the CPU is
+now the wall: scan + recombine is 831.1 ms of the 902.2 ms token, and the
+exposed per-tensor RSP drain is 94.3 ms. As PI shrinks below CPU busy the
+overlap that hid CPU work disappears, so further byte cuts are worth less than
+1:1 until CPU work or the drain is cut.
+
+**Functional gate.** Console `out=` ids match 160/160 against all three
+independent references: the ares RSP run (`w5rsp.z64`, same kernel), the host
+fixed-point model of the kernel (`make -f Makefile.host rsp` with
+`PEBBLE_W5=1 PEBBLE_EXACT_FIT=1 PEBBLE_SCALES_RESIDENT=1` plus the guest's
+demo flags, `pb3_ref`), and the
+plain host CPU float decode of the canonical pack `w5g64.t64p`. The quality
+gate is unchanged from section 3: KL 0.053529, argmax 171/192, PASS at
+tau* = 0.54917.
+
+**Repack gotcha.** The first TIL05 pack interleaved scales per tensor; the
+guest preloads one `[min scale_off, max scale_off)` span, so every tensor
+after the first hit `model_init` (`PBINIT,fail=pre_sc`). `pebble_til05_pack.py`
+now emits all code streams first and all scale arrays contiguously after them.

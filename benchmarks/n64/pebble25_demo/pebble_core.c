@@ -436,7 +436,8 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
 
     if (e->kind != 0u || row >= e->rows || pad > PB_MAX_COLS)
         return false;
-    if ((m->h.flags & PB_REC_FLAG) != 0u && e->bits == 6u && group == 64u) {
+    if ((m->h.flags & PB_REC_FLAG) != 0u && e->bits == PB_REC_BITS &&
+        group == 64u) {
         /* Group-major record: this row lives in lane row & 7 of the record
          * for its 8-row block, with its own scale in the tail (FP32 in
          * TIL03, FP16 expanded exactly in TIL04).  An exact-fit pack's last
@@ -457,6 +458,31 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                 return false;
             m->bytes_read += rec_bytes;
             if (take > group) take = group;
+#if PEBBLE_W5
+            if (tail) {
+                for (i = 0; i < 24u; i++)
+                    u[i] = rec[8u * i + lane] & 0x1Fu;
+                for (i = 0; i < 8u; i++)
+                    u[24u + i] =
+                        (uint8_t)((rec[8u * i + lane] >> 5) & 7u) |
+                        (uint8_t)(((rec[8u * (8u + i) + lane] >> 5) & 3u) << 3);
+            } else {
+                for (i = 0; i < 40u; i++)
+                    u[i] = rec[8u * i + lane] & 0x1Fu;
+                for (i = 0; i < 24u; i++) {
+                    const uint8_t d0 = (rec[8u * i + lane] >> 5) & 7u;
+                    uint8_t d1;
+                    if (i < 8u)
+                        d1 = (rec[8u * (24u + i) + lane] >> 5) & 3u;
+                    else if (i < 16u)
+                        d1 = (rec[8u * (32u + i - 8u) + lane] >> 5) & 3u;
+                    else
+                        d1 = (uint8_t)((rec[8u * (24u + i - 16u) + lane] >> 7) & 1u)
+                           | (uint8_t)(((rec[8u * (32u + i - 16u) + lane] >> 7) & 1u) << 1);
+                    u[40u + i] = (uint8_t)(d0 | (d1 << 3));
+                }
+            }
+#else
             if (tail) {
                 for (i = 0; i < 24u; i++) {
                     uint8_t v = rec[8u * i + lane];
@@ -472,6 +498,7 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                         (uint8_t)(((v >> 6) & 3u) << (2u * (i >> 4)));
                 }
             }
+#endif
             {
 #if PEBBLE_SCALES_RESIDENT
                 /* Scales sit in the preloaded array, 8 words per record. */
@@ -489,7 +516,7 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                     pb_be32(rec + PB_TIL03_CODE + 4u * lane)) * (1.0f / 1024.0f);
 #endif
                 for (i = 0; i < take; i++)
-                    out[base + i] = (float)((int)u[i] - 32) * scale;
+                    out[base + i] = (float)((int)u[i] - PB_REC_BIAS) * scale;
             }
         }
         return true;
@@ -529,7 +556,7 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
      * the RSP (or the identical CPU reference on host builds). The CPU pack
      * has neither record flag and falls through to the CPU decode below. */
     if (m->h.group == 64u && (m->h.flags & PB_REC_FLAG) != 0u &&
-        e->bits == 6u)
+        e->bits == PB_REC_BITS)
         return pb_rsp_matvec(m, e, x, y);
 #endif
     while (done < rows) {

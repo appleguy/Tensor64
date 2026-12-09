@@ -461,7 +461,7 @@ static const uint8_t *resident_ptr(const pb_entry *e);
 
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
-    return e && e->kind == 0u && e->bits == 6u && !resident_ptr(e) &&
+    return e && e->kind == 0u && e->bits == PB_REC_BITS && !resident_ptr(e) &&
            (m->h.flags & PB_REC_FLAG) != 0u && m->h.group == 64u &&
            e->cols_padded % 64u == 0u && e->cols_padded != 0u;
 }
@@ -1131,7 +1131,7 @@ static void resident_init(pb_model *m)
         const pb_entry *e = &m->tensors[t];
         uint32_t bytes;
         uint32_t k;
-        if (e->kind != 0u || e->bits != 6u)
+        if (e->kind != 0u || e->bits != PB_REC_BITS)
             continue;
         bytes = e->code_bytes + e->scale_bytes;
         for (k = n; k > 0u; k--) {

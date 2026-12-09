@@ -35,13 +35,25 @@
 #ifndef PEBBLE_SCALES_RESIDENT
 #define PEBBLE_SCALES_RESIDENT 0
 #endif
+#ifndef PEBBLE_W5
+#define PEBBLE_W5 0
+#endif
+#if PEBBLE_W5
+#define PB3_WIDE_ENTRY      .Lentry5wide
+#define PB3_WIDE_TAIL_ENTRY .Lentry5wide_tail
+#else
+#define PB3_WIDE_ENTRY      .Lentry6wide
+#define PB3_WIDE_TAIL_ENTRY .Lentry6wide_tail
+#endif
 #if PEBBLE_D2 && !PEBBLE_EXACT_FIT
 #error The two-digit commands follow the exact-fit command ids
 #endif
 #define PB3_X16      0x220
 #define PB3_BLK      0x420
 #define PB3_MAXB     6
-#if PEBBLE_SCALES_RESIDENT
+#if PEBBLE_W5
+#define PB3_REC      320   /* five-bit code-only record; scales in RDRAM */
+#elif PEBBLE_SCALES_RESIDENT
 #define PB3_REC      384   /* code-only record; scales live in RDRAM */
 #elif PEBBLE_TIL04
 #define PB3_REC      400
@@ -159,6 +171,11 @@ PB3_CMD:
     nop
 
     /* fp = DMEM address of this chunk's last code block */
+#if PEBBLE_W5
+    sll  t0, k0, 8
+    sll  t1, k0, 6
+    addu t0, t0, t1           /* k0 * 320 */
+#else
     sll  t0, k0, 8
     sll  t1, k0, 7
     addu t0, t0, t1           /* k0 * 384 */
@@ -170,6 +187,7 @@ PB3_CMD:
 #endif
     addu t0, t0, t1           /* k0 * PB3_REC */
 #endif
+#endif
     li   fp, PB3_BLK - PB3_STAGE_REC
     addu fp, fp, t0
 
@@ -178,14 +196,14 @@ PB3_CMD:
     li   a1, PB3_X16
     li   a2, 0                /* first digit, shift 13 */
     move t9, fp
-    jal  .Lentry6wide
+    jal  PB3_WIDE_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 128
     li   a2, 1                /* second digit, shift 6 */
     move t9, fp
-    jal  .Lentry6wide
+    jal  PB3_WIDE_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 
 #if PEBBLE_D2
@@ -197,7 +215,7 @@ PB3_CMD:
     li   a1, PB3_X16 + 256
     li   a2, 2                /* final digit, no shift */
     move t9, fp
-    jal  .Lentry6wide
+    jal  PB3_WIDE_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 #if PEBBLE_D2
 .Lpb3_full_dots:
@@ -241,6 +259,11 @@ PB3_CMD:
     jal  DMAOut
     nop
 
+#if PEBBLE_W5
+    sll  t0, k0, 8
+    sll  t1, k0, 6
+    addu t0, t0, t1           /* k0 * 320 */
+#else
     sll  t0, k0, 8
     sll  t1, k0, 7
     addu t0, t0, t1
@@ -251,6 +274,7 @@ PB3_CMD:
     sll  t1, k0, 5
 #endif
     addu t0, t0, t1           /* k0 * PB3_REC */
+#endif
 #endif
     addu s1, s1, t0
     sll  t0, k0, PB3_OUT_SH
@@ -323,14 +347,14 @@ PB3_TAIL_CMD:
     li   a1, PB3_X16
     li   a2, 0
     move t9, fp
-    jal  .Lentry6wide_tail
+    jal  PB3_WIDE_TAIL_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 128
     li   a2, 1
     move t9, fp
-    jal  .Lentry6wide_tail
+    jal  PB3_WIDE_TAIL_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 
 #if PEBBLE_D2
@@ -342,7 +366,7 @@ PB3_TAIL_CMD:
     li   a1, PB3_X16 + 256
     li   a2, 2
     move t9, fp
-    jal  .Lentry6wide_tail
+    jal  PB3_WIDE_TAIL_ENTRY
     li   a3, PB3_OUT - PB3_OUT_REC
 #if PEBBLE_D2
 .Lpb3_tail_dots:

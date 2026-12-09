@@ -109,6 +109,22 @@ typedef struct {
 #ifndef PEBBLE_SCALES_RESIDENT
 #define PEBBLE_SCALES_RESIDENT 0
 #endif
+/* Five-bit T64TIL05 records (PEBBLE_W5): 40 byte planes per full record,
+ * 24 per exact-fit tail; same container flags as TIL04. */
+#ifndef PEBBLE_W5
+#define PEBBLE_W5 0
+#endif
+#if PEBBLE_W5
+#define PB_TIL05_REC 320u
+#define PB_TIL05_CODE 320u
+/* Record code bias: five-bit stores u = code + 16, six-bit code + 32. */
+#define PB_REC_BIAS 16
+/* Bits per code in a T64TIL04/T64TIL05 record. */
+#define PB_REC_BITS 5u
+#else
+#define PB_REC_BIAS 32
+#define PB_REC_BITS 6u
+#endif
 #if PEBBLE_SCALES_RESIDENT
 #define PB_TIL04_TAIL_REC 192u   /* code-only short tail record */
 #else
@@ -124,7 +140,8 @@ static inline bool pb_exact_tail_group(const pb_model *m, const pb_entry *e,
 {
 #if PEBBLE_EXACT_FIT
     return (m->h.flags & PB_FLAG_EXACT_FIT) != 0u && e->kind == 0u &&
-           e->bits == 6u && e->cols_padded > e->cols &&
+           e->bits == PB_REC_BITS &&
+           e->cols_padded > e->cols &&
            e->cols_padded % 64u == 0u &&
            g == e->cols_padded / 64u - 1u;
 #else
