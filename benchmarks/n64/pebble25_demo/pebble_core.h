@@ -106,6 +106,15 @@ typedef struct {
  * build's record stride must match the pack (PEBBLE_SCALES_RESIDENT). */
 #define PB_FLAG_EXACT_FIT 32u
 #define PB_FLAG_SCALES_RESIDENT 64u
+/* Header flag bit 7: T64TIL06 mixed 4/5-bit records.  Every code tensor
+ * carries its own width in the table (4 or 5); the 4-bit records are 256 B
+ * full and 128 B in the exact-fit tail, the 5-bit ones keep the TIL05
+ * 320/192 B.  Compile-time opt-in: the RSP overlay selects its entry from
+ * the width, so the build must match the pack. */
+#define PB_FLAG_TIL06 128u
+#ifndef PEBBLE_TIL06
+#define PEBBLE_TIL06 0
+#endif
 #ifndef PEBBLE_SCALES_RESIDENT
 #define PEBBLE_SCALES_RESIDENT 0
 #endif
@@ -135,12 +144,29 @@ typedef struct {
 #define PEBBLE_EXACT_FIT 0
 #endif
 
+/* Code widths this build stages.  A T64TIL05 build stages five-bit records
+ * only; a T64TIL06 build stages both widths, chosen per tensor from the pack
+ * table. */
+static inline bool pb_rec_width_ok(const pb_entry *e)
+{
+#if PEBBLE_TIL06
+    return e->bits == 4u || e->bits == PB_REC_BITS;
+#else
+    return e->bits == PB_REC_BITS;
+#endif
+}
+
 static inline bool pb_exact_tail_group(const pb_model *m, const pb_entry *e,
                                        uint32_t g)
 {
-#if PEBBLE_EXACT_FIT
+#if PEBBLE_TIL06
+    /* TIL06 packs store every group at the full record width; the last group
+     * of a short tensor carries zero-code columns instead of a short tail. */
+    (void)m; (void)e; (void)g;
+    return false;
+#elif PEBBLE_EXACT_FIT
     return (m->h.flags & PB_FLAG_EXACT_FIT) != 0u && e->kind == 0u &&
-           e->bits == PB_REC_BITS &&
+           pb_rec_width_ok(e) &&
            e->cols_padded > e->cols &&
            e->cols_padded % 64u == 0u &&
            g == e->cols_padded / 64u - 1u;

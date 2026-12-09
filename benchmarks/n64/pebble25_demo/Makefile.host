@@ -25,6 +25,9 @@ PEBBLE_SCALES_RESIDENT ?= 0
 # 1 = five-bit T64TIL05 records (320-B planes, bias 16); needs PEBBLE_EXACT_FIT
 # and PEBBLE_SCALES_RESIDENT to match the guest W5 pack.
 PEBBLE_W5 ?= 0
+# 1 = mixed 4/5-bit T64TIL06 records (flag bit 7); the host reference picks
+# the record width from each tensor's table entry.
+PEBBLE_TIL06 ?= 0
 # 1 = per-layer mixed activation digits (two wide planes) on PEBBLE_D2_MASK.
 PEBBLE_D2 ?= 0
 PEBBLE_D2_MASK ?= 0
@@ -62,7 +65,7 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversi
           -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
-          -DPEBBLE_W5=$(PEBBLE_W5) \
+          -DPEBBLE_W5=$(PEBBLE_W5) -DPEBBLE_TIL06=$(PEBBLE_TIL06) \
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_RECOMB_NATIVE=$(PEBBLE_RECOMB_NATIVE) \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \

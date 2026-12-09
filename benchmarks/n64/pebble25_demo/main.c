@@ -102,6 +102,27 @@ static bool feed(pb_model *m, uint16_t token)
 
 static uint16_t pick_next(pb_model *m)
 {
+#ifdef PB_HOST_PLATFORM
+    {
+        /* Host-only diagnostics: the top-2 logit gap that decides the step.
+         * A cross-build token flip on a near-tie is a sampler basin change,
+         * not a kernel error; PB_MARGIN is set only by host gates. */
+        static int on = -1;
+        if (on < 0)
+            on = getenv("PEBBLE_MARGIN") != NULL;
+        if (on) {
+            uint32_t i, i1 = 0, i2 = 0;
+            float v1 = -1.0e30f, v2 = -1.0e30f;
+            for (i = 0; i < m->h.vocab; i++) {
+                const float v = m->w.logits[i];
+                if (v > v1) { v2 = v1; i2 = i1; v1 = v; i1 = i; }
+                else if (v > v2) { v2 = v; i2 = i; }
+            }
+            debugf("T64BENCH,PEBBLE_MARGIN,t1=%u,t2=%u,v1=%.6f,v2=%.6f,"
+                   "gap=%.6f\n", i1, i2, v1, v2, v1 - v2);
+        }
+    }
+#endif
 #if PEBBLE_NO_FENCES
     if (g_banned) {
         uint32_t n = m->h.vocab < g_banned_n ? m->h.vocab : g_banned_n;
@@ -343,6 +364,12 @@ static uint32_t pb_resident_payload(const pb_entry *e)
 #ifndef PB_RESIDENT_MARGIN
 #define PB_RESIDENT_MARGIN 16384u  /* heap kept free for later allocations */
 #endif
+/* Diagnostic only: heap bytes the ring must leave free so libdragon's RSP
+ * crash screen can console_init() (it dies in display_init otherwise) and
+ * reach the register dump.  0 = normal runs. */
+#ifndef PEBBLE_CRASH_RESERVE
+#define PEBBLE_CRASH_RESERVE 0u
+#endif
 /* Heap bytes kept for whole-weight residency instead of the PI ring.  A byte
  * held here is one cart byte not re-read per token; the stream skips those
  * tensors and the RSP reads their groups in place.  0 = the ring owns it all
@@ -464,12 +491,12 @@ static void stream_pool_retire(void)
 
 
 /* Bytes one group of this tensor occupies in the pack.  With an exact-fit
- * pack the short last group holds 24 planes (208 B/record) instead of 48. */
+ * pack the short last group holds 24 planes (208 B/record) instead of 48;
+ * a T64TIL06 pack's 4-bit tensors use 256/128 B records. */
 static uint32_t stream_group_bytes(const pb_model *m, const pb_entry *e,
                                    uint32_t g)
 {
-    const uint32_t rec = pb_exact_tail_group(m, e, g)
-        ? PB_TIL04_TAIL_REC : PB_REC_STRIDE;
+    const uint32_t rec = pb_rec_bytes(e, pb_exact_tail_group(m, e, g));
     return ((e->rows + 7u) / 8u) * rec;
 }
 
@@ -478,7 +505,7 @@ static const uint8_t *resident_ptr(const pb_entry *e);
 
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
-    return e && e->kind == 0u && e->bits == PB_REC_BITS && !resident_ptr(e) &&
+    return e && e->kind == 0u && pb_rec_width_ok(e) && !resident_ptr(e) &&
            (m->h.flags & PB_REC_FLAG) != 0u && m->h.group == 64u &&
            e->cols_padded % 64u == 0u && e->cols_padded != 0u;
 }
@@ -541,6 +568,9 @@ void pb_stream_init(pb_model *m)
      * largest *streamed* group, so a resident 108 KB group no longer forces
      * every ring slot to that size. */
     avail = heap_avail();
+#if PEBBLE_CRASH_RESERVE
+    avail = avail > PEBBLE_CRASH_RESERVE ? avail - PEBBLE_CRASH_RESERVE : 0u;
+#endif
     n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
 #if PEBBLE_PACKED_RING
     if (n > PB_STREAM_MAX)
@@ -697,7 +727,7 @@ void pb_stream_pump(void)
 #endif
     run = bytes * k;
     off = g_str_m->h.data_off + e->code_off +
-          g_str_g * (((e->rows + 7u) / 8u) * PB_REC_STRIDE);
+          g_str_g * (((e->rows + 7u) / 8u) * pb_rec_bytes(e, false));
     if (bytes > g_str_group || off > g_pack.bytes ||
         run > g_pack.bytes - off) {
         pi_idle_mark(PI_IDLE_OTHER);
@@ -1148,7 +1178,7 @@ static void resident_init(pb_model *m)
         const pb_entry *e = &m->tensors[t];
         uint32_t bytes;
         uint32_t k;
-        if (e->kind != 0u || e->bits != PB_REC_BITS)
+        if (e->kind != 0u || !pb_rec_width_ok(e))
             continue;
         bytes = pb_resident_payload(e);
         for (k = n; k > 0u; k--) {
@@ -1418,6 +1448,15 @@ static int run_demo(pb_model *m, const demo_prompt *prompts, uint32_t n_prompts,
             uint64_t pimax = 0, pin = 0;
 #endif
             bool ok = feed(m, next);
+#if !defined(T64_GUEST)
+            {
+                static int idlog = -1;
+                if (idlog < 0) idlog = getenv("PEBBLE_IDLOG") != NULL;
+                if (idlog)
+                    debugf("T64BENCH,PEBBLE_ID,prompt=%u,step=%u,id=%u\n",
+                           (unsigned)(p + 1u), (unsigned)i, (unsigned)next);
+            }
+#endif
             uint32_t t1 = TICKS_READ();
             pb_pi_idle_flush();
             uint32_t ticks = t1 - t0;

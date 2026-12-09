@@ -35,6 +35,16 @@ PEBBLE_TIL04 := 1
 PEBBLE_EXACT_FIT := 1
 PEBBLE_SCALES_RESIDENT := 1
 endif
+# 1 = mixed 4/5-bit T64TIL06 records (flag bit 7): the pack table gives each
+# tensor its width; 4-bit records are 256 B full / 128 B exact-fit tail, the
+# 5-bit ones keep the TIL05 320/192 B.  Scales are always resident.  The RSP
+# overlay selects its entry from the width, so requires PEBBLE_W5=1.
+PEBBLE_TIL06 ?= 0
+ifeq ($(PEBBLE_TIL06),1)
+ifeq ($(PEBBLE_W5),0)
+$(error PEBBLE_TIL06 needs PEBBLE_W5=1)
+endif
+endif
 # 1 = per-layer mixed activation digits: tensors selected in PEBBLE_D2_MASK
 # run the wide GEMV on two planes (N = h*8192 + m*64) and the RSP skips the
 # final pass.  0 = the exact three-digit path (default, bit-identical).
@@ -51,6 +61,7 @@ PEBBLE_RESIDENT_BYTES ?= 0
 # 1 = size the attention KV cache to the longest sequence the demo runs and
 # give the freed heap to the PI ring (numerically identical; 0 = PEBBLE_MAX_CTX).
 PEBBLE_CTX_FIT ?= 0
+PEBBLE_CRASH_RESERVE ?= 0
 # 1 = use exact wider activation digits and return fused 32-bit dots.
 PEBBLE_WIDE ?= 1
 # Forward the per-row FP32 scale tails with the wide dots.
@@ -111,8 +122,13 @@ PEBBLE_ROOFLINE ?= 0
 # clean Studio checkout (no Mac-Pro share) builds once the pack is generated.
 ifeq ($(PEBBLE_RSP),1)
 ifeq ($(PEBBLE_W5),1)
+ifeq ($(PEBBLE_TIL06),1)
+# T64TIL06 mixed 4/5-bit records (set PEBBLE_PACK to the packer's output).
+PEBBLE_PACK_FILE := mix45g64_til06_sr.t64p
+else
 # T64TIL05 five-bit 40-plane records, exact-fit tail, resident scales.
 PEBBLE_PACK_FILE := w5g64_til05_sr.t64p
+endif
 else
 ifeq ($(PEBBLE_TIL04),1)
 ifeq ($(PEBBLE_EXACT_FIT),1)
@@ -186,9 +202,9 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_D2_MASK=$(PEBBLE_D2_MASK)u \
           -DPEBBLE_PI_PWD=$(PEBBLE_PI_PWD) \
           -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) \
-          -DPEBBLE_W5=$(PEBBLE_W5) \
+          -DPEBBLE_W5=$(PEBBLE_W5) -DPEBBLE_TIL06=$(PEBBLE_TIL06) \
           -DPEBBLE_RESIDENT_BYTES=$(PEBBLE_RESIDENT_BYTES) \
-          -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) \
+          -DPEBBLE_CTX_FIT=$(PEBBLE_CTX_FIT) -DPEBBLE_CRASH_RESERVE=$(PEBBLE_CRASH_RESERVE) \
           -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 \
           -DT64_FALCON_STATUS_INDICATOR=0 -DT64_BUILD_SHA='"$(ROM_BUILD_ID)"'
 # unset keeps main.c's 900 s demo budget
@@ -197,7 +213,7 @@ CFLAGS += -DPEBBLE_BUDGET_SECONDS=$(PEBBLE_BUDGET_SECONDS)
 endif
 ifeq ($(PEBBLE_RSP),1)
 CFLAGS += -I$(V3_DIR)
-RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_W5=$(PEBBLE_W5) -I$(V3_DIR) -I$(BUILD_DIR)/v3
+RSPASFLAGS += -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) -DPEBBLE_D2=$(PEBBLE_D2) -DPEBBLE_SCALES_RESIDENT=$(PEBBLE_SCALES_RESIDENT) -DPEBBLE_W5=$(PEBBLE_W5) -DPEBBLE_TIL06=$(PEBBLE_TIL06) -I$(V3_DIR) -I$(BUILD_DIR)/v3
 ifeq ($(PEBBLE_RSP_SCAN),3)
 CFLAGS += -I$(SCAN_DIR)
 endif

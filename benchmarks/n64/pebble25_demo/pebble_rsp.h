@@ -58,6 +58,32 @@
 #define PB_REC_SCALE_BYTES 32u
 #endif
 
+/* A T64TIL06 pack keeps the TIL05 five-bit records and adds 4-bit ones at
+ * 256 B full / 128 B tail.  Both widths need the exact-fit tail and a
+ * preloaded scale array, so the pack is always a W5 exact-fit build. */
+#if PEBBLE_TIL06
+#if !PEBBLE_W5 || !PEBBLE_EXACT_FIT || !PEBBLE_SCALES_RESIDENT
+#error PEBBLE_TIL06 needs PEBBLE_W5, PEBBLE_EXACT_FIT and PEBBLE_SCALES_RESIDENT
+#endif
+#define PB_TIL06_REC      256u
+#define PB_TIL06_TAIL_REC 128u
+/* The mixed pack is its own record container: it clears the TIL03/TIL04
+ * bits, so the group-major record paths key on flag bit 7. */
+#undef PB_REC_FLAG
+#define PB_REC_FLAG       PB_FLAG_TIL06
+#endif
+
+/* Bytes one record of this tensor occupies in the pack (code only: the
+ * TIL05/TIL06 scale arrays live in their own region). */
+static inline uint32_t pb_rec_bytes(const pb_entry *e, bool tail)
+{
+#if PEBBLE_TIL06
+    if (e->bits == 4u)
+        return tail ? PB_TIL06_TAIL_REC : PB_TIL06_REC;
+#endif
+    return tail ? PB_TIL04_TAIL_REC : PB_REC_STRIDE;
+}
+
 #ifndef PEBBLE_STREAM
 #define PEBBLE_STREAM 0
 #endif

@@ -359,7 +359,7 @@ static bool pb3_alloc(pb_model *m)
         if (e->kind != 0u)
             continue;
         nb = (e->rows + 7u) / 8u;
-        rec = nb * PB3_REC;
+        rec = nb * pb_rec_bytes(e, false);
         out = nb * PB3_OUT_REC;
         if (rec > max_rec) max_rec = rec;
         if (out > max_out) max_out = out;
@@ -388,14 +388,29 @@ static bool pb3_alloc(pb_model *m)
  * records and the same x16 planes (plane byte layout: 48 byte planes, lane =
  * row; byte b = u[b] | 2 bits of u[48 + (b & 15)] at bit 2*(b >> 4)). */
 static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                    uint8_t *out, bool tail, bool two)
+                    uint8_t *out, bool tail, bool two, uint32_t bits)
 {
-    const uint32_t rec = tail ? PB_TIL04_TAIL_REC : PB3_REC;
+    const uint32_t rec = bits == 4u
+        ? (tail ? 128u : 256u) : (tail ? PB_TIL04_TAIL_REC : PB3_REC);
     const uint32_t code_off = tail ? PB_TIL04_TAIL_CODE : PB3_CODE;
+    const int bias = bits == 4u ? 8 : PB_REC_BIAS;
     for (uint32_t b = 0; b < nblocks; b++) {
         const uint8_t *blk = grp + (size_t)b * rec;
         uint8_t u[8][64];
         memset(u, 0, sizeof u);
+#if PEBBLE_TIL06
+        if (bits == 4u) {
+            /* 32 planes (16 in the tail): low nibble column p, high nibble
+             * p+32 (tail: p+16), stored u = code + 8. */
+            const uint32_t planes = tail ? 16u : 32u;
+            for (uint32_t q = 0; q < planes; q++)
+                for (uint32_t r = 0; r < 8u; r++) {
+                    const uint8_t v = blk[8u * q + r];
+                    u[r][q] = v & 0x0Fu;
+                    u[r][q + planes] = v >> 4;
+                }
+        } else
+#endif
 #if PEBBLE_W5
         if (tail) {
             /* 24 planes: columns 0..23 in the low five bits; column 24+j as
@@ -464,7 +479,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
         for (uint32_t r = 0; r < 8u; r++) {
             int32_t acc = 0;
             for (uint32_t c = 0; c < 64u; c++)
-                acc += ((int32_t)u[r][c] - PB_REC_BIAS) * n[c];
+                acc += ((int32_t)u[r][c] - bias) * n[c];
             wr_be16(out + PB3_OUT_REC * b + 2u * r, acc >> 16);
             wr_be16(out + PB3_OUT_REC * b + 16u + 2u * r,
                     (int32_t)((uint32_t)acc & 0xFFFFu));
@@ -479,7 +494,7 @@ static void pb3_ref(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
             for (uint32_t r = 0; r < 8u; r++) {
                 int32_t acc = 0;
                 for (uint32_t c = 0; c < 64u; c++)
-                    acc += ((int32_t)u[r][c] - PB_REC_BIAS) *
+                    acc += ((int32_t)u[r][c] - bias) *
                            (int32_t)(int16_t)rd_be16(xp + 2u * c);
                 wr_be16(out + 64u * b + 16u * p + 2u * r, (int)acc);
             }
@@ -496,18 +511,19 @@ static uint8_t *h_out;
 static uint32_t h_nblocks;
 static bool h_tail;
 static bool h_two;
+static uint32_t h_bits;
 static bool h_pending;
 #endif
 
 static int pb3_submit(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
-                      uint8_t *out, bool tail, bool two)
+                      uint8_t *out, bool tail, bool two, uint32_t bits)
 {
 #ifdef T64_GUEST
     if (tail)
-        return two ? pebble_v3_submit_tail_2d(grp, nblocks, x16, out)
-                   : pebble_v3_submit_tail(grp, nblocks, x16, out);
-    return two ? pebble_v3_submit_2d(grp, nblocks, x16, out)
-               : pebble_v3_submit(grp, nblocks, x16, out);
+        return two ? pebble_v3_submit_tail_2d(grp, nblocks, x16, out, bits)
+                   : pebble_v3_submit_tail(grp, nblocks, x16, out, bits);
+    return two ? pebble_v3_submit_2d(grp, nblocks, x16, out, bits)
+               : pebble_v3_submit(grp, nblocks, x16, out, bits);
 #else
     h_grp = grp;
     h_x16 = x16;
@@ -515,6 +531,7 @@ static int pb3_submit(const uint8_t *grp, uint32_t nblocks, const uint8_t *x16,
     h_nblocks = nblocks;
     h_tail = tail;
     h_two = two;
+    h_bits = bits;
     h_pending = true;
     return 0;
 #endif
@@ -526,7 +543,7 @@ static void pb3_wait(void)
     pebble_v3_wait();
 #else
     if (h_pending) {
-        pb3_ref(h_grp, h_nblocks, h_x16, h_out, h_tail, h_two);
+        pb3_ref(h_grp, h_nblocks, h_x16, h_out, h_tail, h_two, h_bits);
         h_pending = false;
     }
 #endif
@@ -535,7 +552,7 @@ static void pb3_wait(void)
 static const uint8_t *pb3_fallback(pb_model *m, const pb_entry *e,
                                    uint32_t g, uint8_t *grp, uint32_t grp_bytes)
 {
-    const uint32_t full = ((e->rows + 7u) / 8u) * PB3_REC;
+    const uint32_t full = ((e->rows + 7u) / 8u) * pb_rec_bytes(e, false);
     const uint32_t off = m->h.data_off + e->code_off + g * full;
     if (!grp || !m->read(m->io, off, grp, grp_bytes))
         return NULL;
@@ -560,7 +577,7 @@ static const uint8_t *pb3_weights(pb_model *m, const pb_entry *e, uint32_t g,
     if (m->map) {
         uint32_t whole = 0;
         const uint8_t *base = m->map(m->io, e, &whole);
-        const uint32_t rel = g * (((e->rows + 7u) / 8u) * PB3_REC);
+        const uint32_t rel = g * (((e->rows + 7u) / 8u) * pb_rec_bytes(e, false));
         if (base && (uint64_t)rel + grp_bytes <= whole)
             return base + (size_t)rel;
     }
@@ -628,8 +645,7 @@ static bool pb3_stage(pb_model *m, const pb_entry *e, const float *x,
                       const uint8_t **src, int *ring, bool two)
 {
     const bool tail = pb_exact_tail_group(m, e, g);
-    const uint32_t grp_bytes = ((e->rows + 7u) / 8u) *
-        (tail ? PB_TIL04_TAIL_REC : PB3_REC);
+    const uint32_t grp_bytes = ((e->rows + 7u) / 8u) * pb_rec_bytes(e, tail);
 #if PEBBLE_SCALE_DMA
     *inv_s = pb3_pack_x(e, x, g, x16, two);
 #endif
@@ -663,7 +679,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
         return;
     id = (uint32_t)(e - m->tensors);
     nx = s_succ[id];
-    if (!nx || nx->kind != 0u || nx->bits != PB_REC_BITS)
+    if (!nx || nx->kind != 0u || !pb_rec_width_ok(nx))
         return;
     if (m->map) {
         uint32_t whole = 0;
@@ -671,7 +687,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
             return;                 /* resident: the bytes are already in RDRAM */
     }
     nblocks = (nx->rows + 7u) / 8u;
-    grp_bytes = nblocks * PB3_REC;
+    grp_bytes = nblocks * pb_rec_bytes(nx, false);
     groups = nx->cols_padded / PB3_GROUP;
     /* Only the group the next matvec needs first.  cart_read()'s hit path
      * waits for the whole PI queue, so filling all three slots here would
@@ -680,7 +696,7 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
     const uint32_t want = s_slots < PB3_PF_BOUNDARY ? s_slots : PB3_PF_BOUNDARY;
     for (uint32_t g = 0; g < want && g < groups; g++) {
         const uint32_t bytes = nblocks *
-            (pb_exact_tail_group(m, nx, g) ? PB_TIL04_TAIL_REC : PB3_REC);
+            pb_rec_bytes(nx, pb_exact_tail_group(m, nx, g));
         if (!m->prefetch(m->io, m->h.data_off + nx->code_off +
                          g * grp_bytes, pb3_grp(g), bytes))
             break;              /* queue full or unaligned: the rest waits */
@@ -802,6 +818,16 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
                           const uint8_t *grp, const uint8_t *out, float inv_s,
                           float *y, bool tail)
 {
+#if !defined(T64_GUEST)
+    {
+        static int gt = -1;
+        if (gt < 0) gt = getenv("PEBBLE_GRPTRACE") != NULL;
+        if (gt && strcmp(e->name, "blocks.0.mixer.in_proj.weight") == 0 &&
+            g < 12u)
+            debugf("T64GRP,g=%u,tail=%d,inv_s=%.9f,b0=%.6f,b1=%.6f\n",
+                   g, (int)tail, (double)inv_s, (double)y[0], (double)y[1]);
+    }
+#endif
     const int phase0 = pb_pi_phase_get();
     pb_pi_phase_set(1);
     const uint32_t rows = e->rows;
@@ -835,7 +861,7 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
         const uint8_t *scales = dp + 32u;
 #else
         const uint8_t *scales = grp +
-            (size_t)b * (tail ? PB_TIL04_TAIL_REC : PB3_REC) +
+            (size_t)b * pb_rec_bytes(e, tail) +
             (tail ? PB_TIL04_TAIL_CODE : PB3_CODE);
 #endif
         const uint32_t row = 8u * b;
@@ -932,28 +958,32 @@ uint64_t pb_tl_submits(void) { return 0; }
 #endif
 
 static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks, bool tail,
-                           bool two)
+                           bool two, uint32_t bits)
 {
     uint32_t t0 = TICKS_READ();
 #ifdef T64_GUEST
     int id;
     if (tail)
         id = two ? pebble_v3_submit_fenced_tail_2d(s_src[slot], nblocks,
-                                                   s_x16[slot], s_out[slot])
+                                                   s_x16[slot], s_out[slot],
+                                                   bits)
                  : pebble_v3_submit_fenced_tail(s_src[slot], nblocks,
-                                                s_x16[slot], s_out[slot]);
+                                                s_x16[slot], s_out[slot],
+                                                bits);
     else
         id = two ? pebble_v3_submit_fenced_2d(s_src[slot], nblocks,
-                                              s_x16[slot], s_out[slot])
+                                              s_x16[slot], s_out[slot],
+                                              bits)
                  : pebble_v3_submit_fenced(s_src[slot], nblocks,
-                                           s_x16[slot], s_out[slot]);
+                                           s_x16[slot], s_out[slot],
+                                           bits);
 #else
     /* The host oracle defers the dots to pb3_wait().  Hold only one pending
      * job per submit: with a deeper fence FIFO a later submit would overwrite
      * the pending pointers before they ran.  Running it here keeps the
      * numerics identical to the one-at-a-time wait. */
     int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
-                        tail, two) == 0 ? 1 : -1;
+                        tail, two, bits) == 0 ? 1 : -1;
     pb3_wait();
 #endif
     s_submit_ticks += TICKS_READ() - t0;
@@ -1029,7 +1059,7 @@ static void pb3_pipe_recombine(pb_model *m, const pb_entry *e, uint32_t g,
 static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
                           float *y, uint32_t groups, uint32_t nblocks)
 {
-    const uint32_t full_bytes = nblocks * PB3_REC;
+    const uint32_t full_bytes = nblocks * pb_rec_bytes(e, false);
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
     const bool two = pb3_two_digits(e);
     /* Fence FIFO.  Depth 1 is the historical schedule (wait for g-1, submit
@@ -1045,8 +1075,7 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
     for (uint32_t g = 0; g < groups; g++) {
         const uint32_t slot = g % s_slots;
         const bool tail = pb_exact_tail_group(m, e, g);
-        const uint32_t grp_bytes = nblocks *
-            (tail ? PB_TIL04_TAIL_REC : PB3_REC);
+        const uint32_t grp_bytes = nblocks * pb_rec_bytes(e, tail);
         uint32_t t0 = TICKS_READ();
 #if PEBBLE_PACK_PROBE
         /* Timing probe only: pack the first s_slots groups, then reuse the
@@ -1121,7 +1150,7 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             s_ticks += TICKS_READ() - t0;
             pb3_pipe_release(pslot[0]);
         }
-        fence = pb3_pipe_submit(slot, nblocks, tail, two);
+        fence = pb3_pipe_submit(slot, nblocks, tail, two, e->bits);
         if (fence < 0) {
             pb3_pipe_release(slot);
             return false;
@@ -1217,7 +1246,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
 
     if ((m->h.flags & PB_REC_FLAG) == 0u || m->h.group != PB3_GROUP ||
-        e->kind != 0u || e->bits != PB_REC_BITS || groups * PB3_GROUP != pad)
+        e->kind != 0u || !pb_rec_width_ok(e) || groups * PB3_GROUP != pad)
         return false;
     if (!s_ready)
         pb_rsp_init();
@@ -1244,7 +1273,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
             s_stage_ticks += TICKS_READ() - ts;
             ts = TICKS_READ();
             if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
-                           pb_exact_tail_group(m, e, g), two) != 0)
+                           pb_exact_tail_group(m, e, g), two, e->bits) != 0)
                 return false;
             s_submit_ticks += TICKS_READ() - ts;
             const uint32_t t0 = TICKS_READ();
@@ -1282,7 +1311,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
     s_stage_ticks += TICKS_READ() - ts;
     ts = TICKS_READ();
     if (pb3_submit(s_src[0], nblocks, s_x16[0], s_out[0],
-                   pb_exact_tail_group(m, e, 0), two) != 0)
+                   pb_exact_tail_group(m, e, 0), two, e->bits) != 0)
         return false;
     s_submit_ticks += TICKS_READ() - ts;
     s_commands++;
@@ -1306,7 +1335,7 @@ bool pb_rsp_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         data_cache_hit_invalidate(s_out[prev], out_bytes);
         ts = TICKS_READ();
         if (pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
-                       pb_exact_tail_group(m, e, g), two) != 0)
+                       pb_exact_tail_group(m, e, g), two, e->bits) != 0)
             return false;
         s_submit_ticks += TICKS_READ() - ts;
         s_commands++;

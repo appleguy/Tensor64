@@ -110,6 +110,21 @@
 #define PB3_2D_CMD      Pebble_Tile_GEMV_V3_2D
 #define PB3_TAIL_2D_CMD Pebble_Tile_GEMV_V3_TAIL_2D
 #endif
+#if PEBBLE_TIL06
+/* Mixed 4/5-bit pack: the 4-bit records are 32 planes (256 B) full and 16
+ * planes (128 B) in the exact-fit tail.  Scales are always resident. */
+#define PB3_REC4        256
+#define PB3_TAIL_REC4   128
+#if !PEBBLE_W5 || !PEBBLE_EXACT_FIT || !PEBBLE_SCALES_RESIDENT
+#error PEBBLE_TIL06 needs the W5 exact-fit scales-resident overlay
+#endif
+#define PB3_4_CMD       Pebble_Tile_GEMV_V3_4
+#define PB3_TAIL_4_CMD  Pebble_Tile_GEMV_V3_TAIL_4
+#if PEBBLE_D2
+#define PB3_4_2D_CMD    Pebble_Tile_GEMV_V3_2D_4
+#define PB3_TAIL_4_2D_CMD Pebble_Tile_GEMV_V3_TAIL_2D_4
+#endif
+#endif
 
 .data
 RSPQ_BeginOverlayHeader
@@ -123,6 +138,14 @@ RSPQ_BeginOverlayHeader
  RSPQ_DefineCommand PB3_TAIL_2D_CMD, PB3_CMD_SIZE
 #endif
 #endif
+#if PEBBLE_TIL06
+ RSPQ_DefineCommand PB3_4_CMD, PB3_CMD_SIZE
+ RSPQ_DefineCommand PB3_TAIL_4_CMD, PB3_CMD_SIZE
+#if PEBBLE_D2
+ RSPQ_DefineCommand PB3_4_2D_CMD, PB3_CMD_SIZE
+ RSPQ_DefineCommand PB3_TAIL_4_2D_CMD, PB3_CMD_SIZE
+#endif
+#endif
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
@@ -134,10 +157,14 @@ RSPQ_EndSavedState
     veVectorElements          /* define VE_0..VE_7 for the e() element syntax */
 
 PB3_CMD:
+#if PEBBLE_TIL06
+    la   t9, PB3_WIDE_ENTRY
+    li   s2, PB3_REC
+#endif
 #if PEBBLE_D2
     li   s6, 3
-.Lpb3_full_body:
 #endif
+.Lpb3_full_body:
     move s7, ra
     sll  s1, a0, 8
     srl  s1, s1, 8            /* record base (low 24 bits of the header) */
@@ -165,16 +192,36 @@ PB3_CMD:
     li   s4, PB3_BLK
     addiu t0, k0, -1
     sll  t0, t0, 12
+#if PEBBLE_TIL06
+    addiu t1, s2, -1           /* stage width = record pitch (scales resident) */
+    or   t0, t0, t1
+    move t1, s2                /* RDRAM pitch */
+#else
     ori  t0, t0, PB3_STAGE_REC-1
     li   t1, PB3_REC
+#endif
     jal  DMAIn
     nop
 
     /* fp = DMEM address of this chunk's last code block */
-#if PEBBLE_W5
+#if PEBBLE_TIL06
+    /* k0 * pitch: 256 or 320, i.e. k0<<8 plus k0*64 when the 5-bit pitch
+     * is selected (s2 = pitch byte).  No integer multiply on the RSP. */
+    sll  t0, k0, 8
+    addiu t1, s2, -256
+    beqz t1, 1f
+    sll  t1, k0, 6
+    addu t0, t0, t1
+1:
+    li   fp, PB3_BLK
+    subu fp, fp, s2
+    addu fp, fp, t0
+#elif PEBBLE_W5
     sll  t0, k0, 8
     sll  t1, k0, 6
     addu t0, t0, t1           /* k0 * 320 */
+    li   fp, PB3_BLK - PB3_STAGE_REC
+    addu fp, fp, t0
 #else
     sll  t0, k0, 8
     sll  t1, k0, 7
@@ -187,23 +234,31 @@ PB3_CMD:
 #endif
     addu t0, t0, t1           /* k0 * PB3_REC */
 #endif
-#endif
     li   fp, PB3_BLK - PB3_STAGE_REC
     addu fp, fp, t0
+#endif
 
 #if PEBBLE_WIDE
     li   a0, PB3_BLK
     li   a1, PB3_X16
     li   a2, 0                /* first digit, shift 13 */
+#if PEBBLE_TIL06
+    jalr t9                   /* entry and pitch chosen by the command stub */
+#else
     move t9, fp
     jal  PB3_WIDE_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 128
     li   a2, 1                /* second digit, shift 6 */
+#if PEBBLE_TIL06
+    jalr t9
+#else
     move t9, fp
     jal  PB3_WIDE_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 
 #if PEBBLE_D2
@@ -214,8 +269,12 @@ PB3_CMD:
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 256
     li   a2, 2                /* final digit, no shift */
+#if PEBBLE_TIL06
+    jalr t9
+#else
     move t9, fp
     jal  PB3_WIDE_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 #if PEBBLE_D2
 .Lpb3_full_dots:
@@ -259,7 +318,14 @@ PB3_CMD:
     jal  DMAOut
     nop
 
-#if PEBBLE_W5
+#if PEBBLE_TIL06
+    sll  t0, k0, 8            /* k0 * record pitch (256 or 320) */
+    addiu t1, s2, -256
+    beqz t1, 2f
+    sll  t1, k0, 6
+    addu t0, t0, t1
+2:
+#elif PEBBLE_W5
     sll  t0, k0, 8
     sll  t1, k0, 6
     addu t0, t0, t1           /* k0 * 320 */
@@ -287,19 +353,35 @@ PB3_CMD:
 
 #if PEBBLE_D2
 PB3_2D_CMD:
+#if PEBBLE_TIL06
+    la   t9, PB3_WIDE_ENTRY
+    li   s2, PB3_REC
+#endif
     li   s6, 2
     j    .Lpb3_full_body
     nop
 #endif
 
 #if PEBBLE_EXACT_FIT
+#if PEBBLE_TIL06
+/* TIL06 packs have no short tail records: route the tail ids to the full
+ * body, which already selects the width from the pack table. */
+PB3_TAIL_CMD:
+    j    PB3_CMD
+    nop
+#if PEBBLE_D2
+PB3_TAIL_2D_CMD:
+    j    PB3_2D_CMD
+    nop
+#endif
+#else
 /* Exact-fit tail group: same dispatch as PB3_CMD with 208-byte records
  * (24 planes + FP16 scales) and the tail kernel entry. */
 PB3_TAIL_CMD:
 #if PEBBLE_D2
     li   s6, 3
-.Lpb3_tail_body:
 #endif
+.Lpb3_tail_body:
     move s7, ra
     sll  s1, a0, 8
     srl  s1, s1, 8            /* record base (low 24 bits of the header) */
@@ -326,13 +408,30 @@ PB3_TAIL_CMD:
     li   s4, PB3_BLK
     addiu t0, k0, -1
     sll  t0, t0, 12
+#if PEBBLE_TIL06
+    addiu t1, s2, -1
+    or   t0, t0, t1
+    move t1, s2
+#else
     ori  t0, t0, PB3_TAIL_STAGE_REC-1
     li   t1, PB3_TAIL_REC
+#endif
     jal  DMAIn
     nop
 
     /* fp = DMEM address of this chunk's last tail record.  DMEM rows are
      * linear at the staging width; the 208 pitch only applies in RDRAM. */
+#if PEBBLE_TIL06
+    sll  t0, k0, 7            /* k0 * 128, + k0*64 for the 192 pitch */
+    addiu t1, s2, -128
+    beqz t1, 1f
+    sll  t1, k0, 6
+    addu t0, t0, t1
+1:
+    li   fp, PB3_BLK
+    subu fp, fp, s2
+    addu fp, fp, t0
+#else
     sll  t0, k0, 7
     sll  t1, k0, 6
     addu t0, t0, t1           /* k0 * 192 */
@@ -342,19 +441,28 @@ PB3_TAIL_CMD:
 #endif
     li   fp, PB3_BLK - PB3_TAIL_STAGE_REC
     addu fp, fp, t0
+#endif
 
     li   a0, PB3_BLK
     li   a1, PB3_X16
     li   a2, 0
+#if PEBBLE_TIL06
+    jalr t9
+#else
     move t9, fp
     jal  PB3_WIDE_TAIL_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 128
     li   a2, 1
+#if PEBBLE_TIL06
+    jalr t9
+#else
     move t9, fp
     jal  PB3_WIDE_TAIL_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 
 #if PEBBLE_D2
@@ -365,8 +473,12 @@ PB3_TAIL_CMD:
     li   a0, PB3_BLK
     li   a1, PB3_X16 + 256
     li   a2, 2
+#if PEBBLE_TIL06
+    jalr t9
+#else
     move t9, fp
     jal  PB3_WIDE_TAIL_ENTRY
+#endif
     li   a3, PB3_OUT - PB3_OUT_REC
 #if PEBBLE_D2
 .Lpb3_tail_dots:
@@ -380,12 +492,21 @@ PB3_TAIL_CMD:
     jal  DMAOut
     nop
 
+#if PEBBLE_TIL06
+    sll  t0, k0, 7            /* k0 * record pitch (128 or 192) */
+    addiu t1, s2, -128
+    beqz t1, 2f
+    sll  t1, k0, 6
+    addu t0, t0, t1
+2:
+#else
     sll  t0, k0, 7
     sll  t1, k0, 6
     addu t0, t0, t1
 #if !PEBBLE_SCALES_RESIDENT
     sll  t1, k0, 4
     addu t0, t0, t1           /* k0 * 208: RDRAM source pitch */
+#endif
 #endif
     addu s1, s1, t0
     sll  t0, k0, PB3_OUT_SH
@@ -402,7 +523,45 @@ PB3_TAIL_2D_CMD:
     j    .Lpb3_tail_body
     nop
 #endif
+#endif /* PEBBLE_TIL06 */
 #endif
+
+#if PEBBLE_TIL06
+/* Mixed 4/5-bit pack: the 4-bit records are 32 byte planes (256 B) full and
+ * 16 planes (128 B) in the exact-fit tail, scales resident.  Same activation
+ * packet, same output ABI, same digit passes as the 5-bit entries; only the
+ * record pitch and the kernel entry differ, so each command is a stub that
+ * selects both and jumps into the shared body.  The entry address travels in
+ * t9 (kept by the DMA helpers and the kernels, which compare the last block
+ * against fp) and the pitch in s2 (free in this overlay). */
+PB3_4_CMD:
+#if PEBBLE_D2
+    li   s6, 3
+#endif
+    la   t9, .Lentry4wide
+    li   s2, PB3_REC4
+    j    .Lpb3_full_body
+    nop
+
+#if PEBBLE_D2
+PB3_4_2D_CMD:
+    la   t9, .Lentry4wide
+    li   s2, PB3_REC4
+    li   s6, 2
+    j    .Lpb3_full_body
+    nop
+#endif
+
+PB3_TAIL_4_CMD:
+    j    PB3_4_CMD
+    nop
+
+#if PEBBLE_D2
+PB3_TAIL_4_2D_CMD:
+    j    PB3_4_2D_CMD
+    nop
+#endif
+#endif /* PEBBLE_TIL06 */
 
 #if PEBBLE_WIDE
 #include "pb3_wide_kernel.inc"

@@ -93,6 +93,15 @@ static bool read_header(pb_model *m)
     if ((h->flags & PB_FLAG_EXACT_FIT) != 0u)
         return false;
 #endif
+#if PEBBLE_TIL06
+    /* Mixed-width records carry their width per tensor; the build's RSP
+     * overlay has a matching entry for both widths. */
+    if ((h->flags & PB_FLAG_TIL06) == 0u)
+        return false;
+#else
+    if ((h->flags & PB_FLAG_TIL06) != 0u)
+        return false;
+#endif
 #if PEBBLE_SCALES_RESIDENT
     /* The scales live in a separate array this build preloads; a pack with
      * them interleaved would be read with the wrong record stride. */
@@ -469,7 +478,7 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
 
     if (e->kind != 0u || row >= e->rows || pad > PB_MAX_COLS)
         return false;
-    if ((m->h.flags & PB_REC_FLAG) != 0u && e->bits == PB_REC_BITS &&
+    if ((m->h.flags & PB_REC_FLAG) != 0u && pb_rec_width_ok(e) &&
         group == 64u) {
         /* Group-major record: this row lives in lane row & 7 of the record
          * for its 8-row block, with its own scale in the tail (FP32 in
@@ -477,22 +486,33 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
          * group is 208 B and carries only the 32 real columns. */
         const uint32_t nblocks = (e->rows + 7u) / 8u;
         const uint32_t lane = row & 7u;
+        const int bias = e->bits == 4u ? 8 : PB_REC_BIAS;
         for (g = 0; g < groups; g++) {
             const uint8_t *rec = m->w.slab;
             uint8_t u[64];
             uint32_t base = g * group, i, take = cols - base;
             const bool tail = pb_exact_tail_group(m, e, g);
-            const uint32_t rec_bytes = tail ? PB_TIL04_TAIL_REC : PB_REC_STRIDE;
+            const uint32_t rec_bytes = pb_rec_bytes(e, tail);
             memset(u, 0, sizeof u);
             if (!m->read(m->io, m->h.data_off + e->code_off +
-                         (size_t)g * nblocks * PB_REC_STRIDE +
+                         (size_t)g * nblocks * pb_rec_bytes(e, false) +
                          (size_t)(row / 8u) * rec_bytes,
                          m->w.slab, rec_bytes))
                 return false;
             m->bytes_read += rec_bytes;
             if (take > group) take = group;
+            if (e->bits == 4u) {
+                /* Nibble pairs: low nibble column p, high nibble p+32
+                 * (p+16 in the 16-plane tail).  Stored u = code + 8. */
+                const uint32_t planes = tail ? 16u : 32u;
+                for (i = 0; i < planes; i++) {
+                    const uint8_t v = rec[8u * i + lane];
+                    u[i] = v & 0x0Fu;
+                    u[i + planes] = v >> 4;
+                }
+            }
 #if PEBBLE_W5
-            if (tail) {
+            else if (tail) {
                 for (i = 0; i < 24u; i++)
                     u[i] = rec[8u * i + lane] & 0x1Fu;
                 for (i = 0; i < 8u; i++)
@@ -516,7 +536,7 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                 }
             }
 #else
-            if (tail) {
+            else if (tail) {
                 for (i = 0; i < 24u; i++) {
                     uint8_t v = rec[8u * i + lane];
                     u[i] = v & 0x3Fu;
@@ -549,7 +569,7 @@ bool pb_row_decode(pb_model *m, const pb_entry *e, uint32_t row, float *out)
                     pb_be32(rec + PB_TIL03_CODE + 4u * lane)) * (1.0f / 1024.0f);
 #endif
                 for (i = 0; i < take; i++)
-                    out[base + i] = (float)((int)u[i] - PB_REC_BIAS) * scale;
+                    out[base + i] = (float)((int)u[i] - bias) * scale;
             }
         }
         return true;
@@ -589,8 +609,25 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
      * the RSP (or the identical CPU reference on host builds). The CPU pack
      * has neither record flag and falls through to the CPU decode below. */
     if (m->h.group == 64u && (m->h.flags & PB_REC_FLAG) != 0u &&
-        e->bits == PB_REC_BITS)
-        return pb_rsp_matvec(m, e, x, y);
+        pb_rec_width_ok(e)) {
+        bool okr = pb_rsp_matvec(m, e, x, y);
+#if !defined(T64_GUEST)
+        {
+            static int tr = -1;
+            if (tr < 0) tr = getenv("PEBBLE_MVTRACE") != NULL;
+            if (tr) {
+                double n2 = 0.0;
+                uint32_t q;
+                for (q = 0; q < rows; q++) n2 += (double)y[q] * y[q];
+                debugf("T64TRACE,name=%s,bits=%u,rows=%u,ok=%d,y0=%.6f,"
+                       "y1=%.6f,y2=%.6f,norm=%.6f\n", e->name, e->bits,
+                       rows, (int)okr, (double)y[0], (double)y[1],
+                       (double)y[2], n2);
+            }
+        }
+#endif
+        return okr;
+    }
 #endif
     while (done < rows) {
         uint32_t r, n = rows - done;
@@ -686,6 +723,20 @@ bool pb_matvec(pb_model *m, const pb_entry *e, const float *x, float *y)
         }
         done += n;
     }
+#if !defined(T64_GUEST)
+    {
+        static int tr = -1;
+        if (tr < 0) tr = getenv("PEBBLE_MVTRACE") != NULL;
+        if (tr) {
+            double n2 = 0.0;
+            uint32_t q;
+            for (q = 0; q < rows; q++) n2 += (double)y[q] * y[q];
+            debugf("T64TRACE,name=%s,bits=%u,rows=%u,ok=1,y0=%.6f,"
+                   "y1=%.6f,y2=%.6f,norm=%.6f\n", e->name, e->bits,
+                   rows, (double)y[0], (double)y[1], (double)y[2], n2);
+        }
+    }
+#endif
     return true;
 }
 
