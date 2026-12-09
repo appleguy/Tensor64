@@ -44,6 +44,32 @@ The mixed policy is 4-bit on 16 low/medium-sensitivity tensors (all except
 uniform W5 GPTQ (0.148 vs 0.054) but **better than the deployed RTN W5 pack on
 both metrics** (0.148 vs 0.410 KL, 162 vs 139 argmax).
 
+## Margin gate (owner criterion)
+
+`scripts/pebble_mixed45_gate_192.py` adds the owner gate from
+`pebble25_gate_eval.py`: a violation is a top-1 flip at a position whose FP32
+margin is m; a policy passes at tau iff tau > max(m). tau* is derived from the
+run's W5 control.
+
+| policy | report half (96) | report KL | report worst viol | pass at tau* | full (192) worst viol |
+|---|---|---:|---:|---|---:|
+| W5 GPTQ (control) | 89/96 | 0.042861 | 0.5491728782653809 | defines tau* | 1.586 |
+| **mixed 4/5 GPTQ** | 83/96 | 0.098359 | **0.5491728782653809** | **PASS** | 1.586 |
+| mixed 4/5 RTN pack | 68/96 | 0.280121 | 1.6513891220092773 | fail | 1.830 |
+
+The mixed GPTQ policy flips more positions than W5 GPTQ (13 vs 7 on the
+report half) but its worst violation margin is identical, so it passes the
+same gate. The RTN version has a confident flip at margin 1.65 and fails.
+
+**Free uniform win.** The same 5-bit pack rebuilt from GPTQ codes
+(`w5gptq.t64p`, sha `1fe988d6…`, codes `codes_w5u_gptq.npz`; TIL05 repack
+`w5gptq_til05_sr.t64p`, sha `2d2d73ed…`) has exactly the deployed pack's size
+(16,619,400 B quantized, 45,994 full + 3,506 tail records, code 15,391,232 B)
+and scores KL 0.053566 / 171 (pack-vs-policy ratio 1.0), against the deployed
+RTN pack's 0.409694 / 139. Host RSP model vs float decode of that pack:
+160/160. No kernel or timing change; this is the pack to ship.
+
+
 ## Bytes
 
 TIL05 code is 15,391,232 B (45,994 full 320-B records + 3,506 tail 192-B
@@ -71,3 +97,30 @@ repack and the 4-bit RSP entry.
 Artifacts on mac.local: `~/T64-build/pebble-work-20261201/RESULT_w5u_192.json`,
 `RESULT_mix45safe_192.json`, `policy_w5u.json`, `policy_mix45_safe.json`,
 `~/T64-build/packs-sr/{w5g64,mix45safe}.t64p`.
+
+## Console determinism and RSP bit-exactness
+
+Two production runs of the identical ROM gave byte-identical token streams
+(880.439 / 880.426 ms per token), and a `PEBBLE_SCAN_VERIFY=1` build
+(`a460f5a5`) that recomputes every scan row in C inside the same ROM reported
+`heads=114, rows=7296, state_bad=0, dot_bad=0, max_state_diff=0, bq_bad=0`:
+the RSP block, its driver and the guest prep are bit-exact against the mode-3
+model.  The verify ROM also reproduces the production token stream exactly
+(`VERIFY_IDS_EQ_PROD`), so verification did not perturb the run.
+
+The 19-token difference from the host gate (tokens 78..96) is therefore a
+platform float difference, not a kernel error.  The same `pebble_ops.c` model
+compiled for the guest (libdragon/newlib libm, `cvt.w.s`) and for the host
+(macOS libm) lands on opposite sides of the same chaotic attractor, and which
+side it lands on does not track the scan formulation: the host
+`PEBBLE_RSP_SCAN=1` model reproduces the console `RSP_SCAN=3` stream exactly,
+while the console `RSP_SCAN=1` build reproduces the host `RSP_SCAN=3` stream.
+Both streams are valid outputs of the pack, and host `float` vs host `RSP`
+parity for the pack path is 160/160.
+
+Adoption: the W5 GPTQ pack (`2d2d73ed…`) is the shipping pack.  Its quality
+is judged by the 192-panel gate (KL 0.053566, argmax 171/192, worst violation
+margin 0.5491728782653809 = the W5 tau*), not by demo-text parity between
+platforms.  Per-position FP32 margins for the five demo prompts are in
+`scripts/pebble_margin_console_prompts.py` (HOST evidence) for future
+excursion triage.

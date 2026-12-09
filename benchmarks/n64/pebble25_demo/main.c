@@ -321,6 +321,23 @@ uint64_t pb_pi_idle_phase_tick(int p) { return p >= 0 && p < 8 ? g_pi_idle_phase
 uint64_t pb_pi_idle_max_ticks(void) { return g_pi_idle_max; }
 uint64_t pb_pi_idle_count(void) { return g_pi_idle_n; }
 
+/* Tensors held whole in RDRAM (defined with the residency block below). */
+static const uint8_t *resident_ptr(const pb_entry *e);
+
+/* Bytes a resident tensor keeps in RDRAM: the code stream is read in place by
+ * the RSP; with the scale arrays preloaded the per-tensor scales stay in
+ * m->scale_res, so only the code is copied.  Kept outside the
+ * PEBBLE_RSP&&PEBBLE_STREAM block because resident_init compiles on the CPU
+ * path too. */
+static uint32_t pb_resident_payload(const pb_entry *e)
+{
+#if PEBBLE_SCALES_RESIDENT || PEBBLE_SCALE_DMA
+    return e->code_bytes;
+#else
+    return e->code_bytes + e->scale_bytes;
+#endif
+}
+
 /* --------------------------------------------------------- read-ahead ring */
 #if PEBBLE_RSP && PEBBLE_STREAM
 #ifndef PB_RESIDENT_MARGIN
@@ -458,18 +475,6 @@ static uint32_t stream_group_bytes(const pb_model *m, const pb_entry *e,
 
 /* Tensors held whole in RDRAM (defined with the residency block below). */
 static const uint8_t *resident_ptr(const pb_entry *e);
-
-/* Bytes a resident tensor keeps in RDRAM: the code stream is read in place by
- * the RSP; with the scale arrays preloaded the per-tensor scales stay in
- * m->scale_res, so only the code is copied. */
-static uint32_t pb_resident_payload(const pb_entry *e)
-{
-#if PEBBLE_SCALES_RESIDENT || PEBBLE_SCALE_DMA
-    return e->code_bytes;
-#else
-    return e->code_bytes + e->scale_bytes;
-#endif
-}
 
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
