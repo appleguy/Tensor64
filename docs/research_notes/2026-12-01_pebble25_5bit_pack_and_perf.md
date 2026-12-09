@@ -352,3 +352,44 @@ tau* = 0.54917.
 guest preloads one `[min scale_off, max scale_off)` span, so every tensor
 after the first hit `model_init` (`PBINIT,fail=pre_sc`). `pebble_til05_pack.py`
 now emits all code streams first and all scale arrays contiguously after them.
+
+## 7. Depth-2 pipeline and native scale read (2026-12-09)
+
+Two RSP-path changes on top of the W5 pack, both numerics-preserving:
+
+- `PEBBLE_PIPE_DEPTH=2`: one more group in flight, so the CPU recombines g-2
+  while g-1 and g run. Host oracle 160/160 vs depth 1, Ares 160/160, console
+  160/160 on the repeat run.
+- `PEBBLE_RECOMB_NATIVE`: read the FP16 scale straight out of the out record
+  instead of rebuilding it through a float multiply path; bit-identical for
+  exponent 1..30. (`PEBBLE_RECOMB_FIXED3` had no implementation and is gone.)
+
+| console run | ms/token | recomb | wait | scan | pi_busy | ids |
+|---|---:|---:|---:|---:|---:|---|
+| W5 depth 1 (`53bef43e`) | 902.222 | 455.640 | 94.262 | 291.528 | 718.725 | 160/160 |
+| W5 depth 2 (`ef412ca9`) | 893.613 / 893.548 | 458.396 | 79.126 | 389.0 | 719.8 | 160/160 (run 1 had an excursion at token 89) |
+| **W5 depth 2 + native (`4553f490`)** | **888.893** | **424.087** | **109.740** | **389.383** | **722.792** | **160/160** |
+| recomb-skip twin (`0d5f9c1d`) | 820.004 | 11.300 | 606.668 | — | 708.1 | PI-bound floor |
+
+The one depth-2 excursion (out=287 vs 1234 at token 89, ids 91-96 differed,
+re-merged at 97) did not reproduce in two later runs; treat depth 2 as
+carrying a rare nondeterministic race and keep the host/Ares/console id gate.
+
+**Residency is measured and rejected.** The ring and whole-tensor residency
+compete for the same heap. Allocating residency before the ring (so the ring
+sees only the *streamed* groups) and copying only the code stream when the
+scales are preloaded still loses:
+
+| resident B | ring slots | ms/token | pi_busy | stage | ids |
+|---:|---:|---:|---:|---:|---|
+| 0 | 17 | 888.893 | 722.792 | 35.385 | 160/160 |
+| 462,080 | 13 | 893.594 | 691.150 | 39.864 | 160/160 |
+| 1,041,408 | 8 | 935.261 | 668.226 | 89.356 | 160/160 |
+
+PI busy falls by exactly the bytes removed (~21.5 MB/s), but the ring
+lookahead loss costs more: at 8 slots the per-tensor tail wait reappears as
+stage/stall. The RDRAM that residency would need is the Mamba state: the
+init-time `PEBBLE_ALLOC` line shows `ssm_state` 3,735,552 B of the 5,671,608 B
+model phase (r_const 233,944, scales 792,000, KV 447,488, conv 141,312,
+arena 69,740, slab 77,888). Freeing it means changing the state's precision,
+which the scan kernel owns.
