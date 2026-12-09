@@ -117,9 +117,28 @@ The pack is built from the exact-width row pack with
 - W5 baseline: `~/T64-build/scan32-v4/evidence/20261209T050339Z-w5gptq/`.
 - Pack: `mac.local:~/T64-build/packs-sr/mix45safe.til06full.t64p`.
 
+## CPU floor (recomb-skip twin)
+
+`til06k` (same recipe + `PEBBLE_RECOMB_SKIP=1`, sha `0f854d60…`) drops the
+integer recombine to measure the CPU floor. Compared on the same first 82
+tokens (the garbage-logit run hits EOS early, as the W5 skip twin did):
+
+| first 82 tokens | til06j | til06k skip |
+|---|---:|---:|
+| ms | 843.328 | **733.077** |
+| cpu_ms | 806.363 | 450.593 |
+| rsp wait (rsp_ms row) | 36.733 | 281.815 |
+| PI busy hi | 635.767 | 624.321 |
+| scan_ms | 292.186 | 291.410 |
+
+Removing ~356 ms of CPU recombine buys only 110 ms of wall: the exposed RSP
+drain rises by 245 ms and becomes the wall. So the recombine cannot simply
+be deleted; the next lever is either cheaper recombine or fewer/cheaper RSP
+drains, not another code-byte cut alone. Evidence: `…164811Z-til06skip/`.
+
 ## Next
 
-- Depth-2 recomb-skip twin on the fixed tree for the CPU floor reference.
+- Cheaper recombine or fewer RSP drains, given the 733 ms skip floor above.
 - The TIL06 byte cut now reaches the wall (−36.7 ms for −1.97 MB/token,
   ~18.6 ms/MB at the margin). The remaining wall is scan+recombine
   (821 ms of 844); further byte cuts stay useful only while PI busy
