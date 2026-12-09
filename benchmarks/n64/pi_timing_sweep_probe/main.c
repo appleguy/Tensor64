@@ -62,12 +62,14 @@
 #define SET_C 3
 #define SET_D 4
 #define SET_E 5
+#define SET_F 6
 
 #define A SET_A
 #define B SET_B
 #define C SET_C
 #define D SET_D
 #define E SET_E
+#define F SET_F
 
 #ifndef T64_PI_SWEEP_SET
 #define T64_PI_SWEEP_SET SET_A
@@ -157,8 +159,27 @@ static const sweep_config_t g_configs[] = {
     {5, 4, 15, 0, false},
     {5, 5, 15, 1, true},
 };
+#elif T64_PI_SWEEP_SET == SET_F
+/* Finer grid around the clean best (5,3,15,0): LAT down, PGS down, RLS0 vs 1.
+ * PWD2 was all-bad at LAT5 in C and at LAT5/RLS0 later; retry it with LAT 7/9
+ * in case the data phase, not the pulse, is the limit. */
+static const char *g_sweep_set_name = "F";
+static const sweep_config_t g_configs[] = {
+    {5, 5, 15, 1, true},
+    {5, 3, 15, 0, false},
+    {4, 3, 15, 0, false},
+    {3, 3, 15, 0, false},
+    {5, 3, 14, 0, false},
+    {5, 3, 15, 1, false},
+    {5, 2, 15, 1, false},
+    {5, 2, 15, 0, false},
+    {7, 2, 15, 0, false},
+    {9, 2, 15, 0, false},
+    {5, 3, 15, 0, false},
+    {5, 5, 15, 1, true},
+};
 #else
-#error "Unknown T64_PI_SWEEP_SET: must be A, B, C, D or E"
+#error "Unknown T64_PI_SWEEP_SET: must be A, B, C, D, E or F"
 #endif
 
 #define NUM_CONFIGS (sizeof(g_configs) / sizeof(g_configs[0]))
@@ -251,6 +272,13 @@ static bool run_sweep(uint32_t payload_cart_base)
         int32_t first_bad_word = -1;
         uint32_t bad_bits_or = 0;
         uint32_t shift_like = 0;
+        uint32_t bad_even = 0;
+        uint32_t bad_odd = 0;
+        uint32_t stride2_like = 0;
+        uint32_t got_zero = 0;
+        uint32_t got_ffff = 0;
+        uint32_t bad_samples = 0;
+        uint32_t bad_sample[8][5];
 
         uint32_t dma_idx = 0;
 
@@ -317,6 +345,29 @@ static bool run_sweep(uint32_t payload_cart_base)
                             (w + 1 < CHUNK_WORDS && got == expected_buf[w + 1])) {
                             shift_like++;
                         }
+                        if (w & 1u) {
+                            bad_odd++;
+                        } else {
+                            bad_even++;
+                        }
+                        if ((w > 1 && got == expected_buf[w - 2]) ||
+                            (w + 2 < CHUNK_WORDS && got == expected_buf[w + 2])) {
+                            stride2_like++;
+                        }
+                        if (got == 0) {
+                            got_zero++;
+                        }
+                        if (got == 0xFFFFFFFFu) {
+                            got_ffff++;
+                        }
+                        if (bad_samples < 8) {
+                            bad_sample[bad_samples][0] = (uint32_t)cfg_idx;
+                            bad_sample[bad_samples][1] = c;
+                            bad_sample[bad_samples][2] = w;
+                            bad_sample[bad_samples][3] = got;
+                            bad_sample[bad_samples][4] = exp;
+                            bad_samples++;
+                        }
                     }
                 }
                 if (chunk_has_bad) {
@@ -327,6 +378,13 @@ static bool run_sweep(uint32_t payload_cart_base)
 
         /* 3. ALWAYS restore DOM1 to control (5,5,15,1) before any print or access */
         dom1_restore_control();
+
+        for (uint32_t s_i = 0; s_i < bad_samples; s_i++) {
+            debugf("T64BENCH,PI_SWEEP_BAD,cfg=%u,chunk=%u,w=%u,got=0x%08X,exp=0x%08X\n",
+                   (unsigned)bad_sample[s_i][0], (unsigned)bad_sample[s_i][1],
+                   (unsigned)bad_sample[s_i][2], (unsigned)bad_sample[s_i][3],
+                   (unsigned)bad_sample[s_i][4]);
+        }
 
         /* Compute timing percentiles */
         sort_u32(dma_ticks, TOTAL_DMAS);
@@ -339,12 +397,15 @@ static bool run_sweep(uint32_t payload_cart_base)
                ",readback_ok=%u,dmas=%u,timeouts=%u,ticks_total=%llu"
                ",ticks_min=%lu,ticks_med=%lu,ticks_max=%lu,bytes=%u"
                ",bad_words=%u,bad_chunks=%u,first_bad_chunk=%d,first_bad_word=%d"
-               ",bad_bits_or=0x%08X,shift_like=%u\n",
+               ",bad_bits_or=0x%08X,shift_like=%u"
+               ",bad_even=%u,bad_odd=%u,stride2=%u,zero=%u,ffff=%u\n",
                (unsigned)cfg_idx, (unsigned)cfg.lat, (unsigned)cfg.pwd, (unsigned)cfg.pgs, (unsigned)cfg.rls,
                (unsigned)readback_ok, (unsigned)TOTAL_DMAS, (unsigned)timeouts, (unsigned long long)ticks_total,
                (unsigned long)ticks_min, (unsigned long)ticks_med, (unsigned long)ticks_max, (unsigned)TOTAL_BYTES,
                (unsigned)bad_words, (unsigned)bad_chunks, (int)first_bad_chunk, (int)first_bad_word,
-               (unsigned)bad_bits_or, (unsigned)shift_like);
+               (unsigned)bad_bits_or, (unsigned)shift_like,
+               (unsigned)bad_even, (unsigned)bad_odd, (unsigned)stride2_like,
+               (unsigned)got_zero, (unsigned)got_ffff);
 
         /* Check control config pass status */
         if (cfg.is_control) {

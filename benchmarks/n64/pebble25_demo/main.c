@@ -996,6 +996,7 @@ static void pir_replay(uint32_t batch, uint32_t passes)
         uint64_t bt[PIR_MAX_SIZES], bn[PIR_MAX_SIZES], bb[PIR_MAX_SIZES];
         uint32_t dma0 = g_dma_count, miss0 = g_str_misses, i, spins = 0;
         uint64_t t0 = TICKS_READ(), acc = 0, bytes = 0;
+        uint64_t pibh0 = pb_pi_busy_hi(), pibl0 = pb_pi_busy_lo();
         int held[4];
         uint32_t nh = 0;
 
@@ -1037,12 +1038,15 @@ static void pir_replay(uint32_t batch, uint32_t passes)
             debugf("T64BENCH,PI_ROOFLINE,pass=%" PRIu32 ",mode=%s,batch=%" PRIu32
                    ",groups=%" PRIu32 ",dmas=%" PRIu32 ",bytes=%" PRIu64
                    ",ticks=%" PRIu64 ",total_ms=%.3f,ms_per_kb=%.4f"
-                   ",mb_s=%.3f,misses=%" PRIu32 "\n",
+                   ",mb_s=%.3f,misses=%" PRIu32
+                   ",pi_busy_hi_ms=%.3f,pi_busy_lo_ms=%.3f\n",
                    p + 1u, mode, batch, i, g_dma_count - dma0, bytes, wall,
                    (double)wall * 1000.0 / TPS,
                    bytes ? (double)wall * 1000.0 * 1024.0 / (TPS * (double)bytes) : 0.0,
                    wall ? (double)bytes * TPS / (1048576.0 * (double)wall) : 0.0,
-                   g_str_misses - miss0);
+                   g_str_misses - miss0,
+                   (double)(pb_pi_busy_hi() - pibh0) * 1000.0 / TPS,
+                   (double)(pb_pi_busy_lo() - pibl0) * 1000.0 / TPS);
             (void)acc;
             sum_ticks += wall;
             sum_bytes += bytes;
