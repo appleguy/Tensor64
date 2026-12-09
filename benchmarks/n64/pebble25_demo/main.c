@@ -459,6 +459,18 @@ static uint32_t stream_group_bytes(const pb_model *m, const pb_entry *e,
 /* Tensors held whole in RDRAM (defined with the residency block below). */
 static const uint8_t *resident_ptr(const pb_entry *e);
 
+/* Bytes a resident tensor keeps in RDRAM: the code stream is read in place by
+ * the RSP; with the scale arrays preloaded the per-tensor scales stay in
+ * m->scale_res, so only the code is copied. */
+static uint32_t pb_resident_payload(const pb_entry *e)
+{
+#if PEBBLE_SCALES_RESIDENT || PEBBLE_SCALE_DMA
+    return e->code_bytes;
+#else
+    return e->code_bytes + e->scale_bytes;
+#endif
+}
+
 static bool stream_ok(const pb_model *m, const pb_entry *e)
 {
     return e && e->kind == 0u && e->bits == PB_REC_BITS && !resident_ptr(e) &&
@@ -519,13 +531,11 @@ void pb_stream_init(pb_model *m)
     /* s_grp/s_out/s_x16 are already allocated; fit the ring in what is left
      * with the same margin residency used, so a failed ring leaves the old
      * path intact. */
+    /* Residency is already allocated when this runs, so the free bytes below
+     * exclude it and the ring can use all of them.  g_str_group is also the
+     * largest *streamed* group, so a resident 108 KB group no longer forces
+     * every ring slot to that size. */
     avail = heap_avail();
-#if PEBBLE_RESIDENT_BYTES > 0u
-    /* Split the heap explicitly: the residency budget is reserved before the
-     * ring sizes itself, so the stream never eats the resident tensors. */
-    avail = avail > PEBBLE_RESIDENT_BYTES + PB_RESIDENT_MARGIN
-        ? avail - PEBBLE_RESIDENT_BYTES : 0u;
-#endif
     n = avail > PB_RESIDENT_MARGIN ? (avail - PB_RESIDENT_MARGIN) / g_str_group : 0u;
 #if PEBBLE_PACKED_RING
     if (n > PB_STREAM_MAX)
@@ -1133,10 +1143,10 @@ static void resident_init(pb_model *m)
         uint32_t k;
         if (e->kind != 0u || e->bits != PB_REC_BITS)
             continue;
-        bytes = e->code_bytes + e->scale_bytes;
+        bytes = pb_resident_payload(e);
         for (k = n; k > 0u; k--) {
             const pb_entry *p = &m->tensors[(uint32_t)order[k - 1u]];
-            if (p->code_bytes + p->scale_bytes >= bytes)
+            if (pb_resident_payload(p) >= bytes)
                 break;
             order[k] = order[k - 1u];
         }
@@ -1146,7 +1156,7 @@ static void resident_init(pb_model *m)
 
     for (uint32_t i = 0; i < n; i++) {
         const pb_entry *e = &m->tensors[(uint32_t)order[i]];
-        uint32_t bytes = e->code_bytes + e->scale_bytes;
+        uint32_t bytes = pb_resident_payload(e);
         uint8_t *p;
 #if PEBBLE_RESIDENT_BYTES > 0u
         if (g_resident_bytes + bytes > PEBBLE_RESIDENT_BYTES)
@@ -1811,11 +1821,13 @@ int main(void)
     report_mem(&model, "model");
     pb_rsp_prealloc(&model);   /* slots first: residency is sized after them */
     report_mem(&model, "slots");
+    /* Residency before the ring: the ring then sizes its slots from the
+     * largest *streamed* group and takes whatever heap is left. */
+    resident_init(&model);
 #if PEBBLE_RSP && PEBBLE_STREAM
     pb_stream_init(&model);    /* ring takes the heap left by the residency budget */
     report_mem(&model, "ring");
 #endif
-    resident_init(&model);
     report_mem(&model, "init");
 #if PEBBLE_RSP && PEBBLE_STREAM
     pb_stream_prime(&model);   /* first requests only after residency is known */

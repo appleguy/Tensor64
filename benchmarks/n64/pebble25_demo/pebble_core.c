@@ -6,6 +6,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef T64_GUEST
+#include <libdragon.h>
+#else
+/* Host harness: same printf alias host_libdragon/libdragon.h provides. */
+#include <stdarg.h>
+static void debugf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+}
+#endif
+
 #include "pebble_internal.h"
 #include "pebble_rsp.h"
 
@@ -382,6 +396,25 @@ bool pb_model_init(pb_model *m, void *io, pb_read_fn read, uint32_t ctx)
     }
     m->position = 0;
     m->bytes_read = 0;
+    {
+        uint32_t kvd = (uint32_t)((size_t)m->n_attn * 2u * h->attn_heads *
+                                  m->ctx * pb_head_dim(h));
+#ifdef PB_KV_INT8
+        uint32_t kvb = kvd;
+#else
+        uint32_t kvb = kvd * (uint32_t)sizeof(float);
+#endif
+        debugf("T64BENCH,PEBBLE_ALLOC,r_const=%u,scale=%u,arena=%u,kv=%u,"
+               "ssm=%u,conv=%u,slab=%u\n",
+               (unsigned)(m->r_const_words * 4u),
+               (unsigned)m->scale_res_bytes,
+               (unsigned)((n_floats + 8u) * sizeof(float)), (unsigned)kvb,
+               (unsigned)((size_t)(m->n_mamba ? m->n_mamba : 1u) *
+                          (size_t)m->heads * h->mamba_headdim * h->d_state * 4u),
+               (unsigned)((size_t)(m->n_mamba ? m->n_mamba : 1u) * conv_dim *
+                          h->d_conv * 4u),
+               (unsigned)((size_t)PB_SLAB_ROWS * max_pad + 64u));
+    }
     return true;
 }
 

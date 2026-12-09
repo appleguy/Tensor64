@@ -733,6 +733,25 @@ static inline float pb_half_fast_be(uint16_t h)
     return v.f;
 }
 #define PB3_SCALE_AT(sc, r) pb_half_fast_be(pb_be16((sc) + 2u * (r)))
+#elif defined(PEBBLE_RECOMB_NATIVE) && PEBBLE_RECOMB_NATIVE
+/* One halfword load plus the branchless convert: the guest is big-endian, so
+ * the scale word is already the FP16 payload.  Bit-identical to
+ * pb_half_from_be for exp 1..30, and every row scale in the packs is exp
+ * 14..25. */
+static inline float pb_half_fast16(uint16_t h)
+{
+    union { uint32_t u; float f; } v;
+    v.u = ((uint32_t)(h & 0x8000u) << 16)
+        | (((((uint32_t)h >> 10) & 0x1Fu) + 112u) << 23)
+        | (((uint32_t)h & 0x3FFu) << 13);
+    return v.f;
+}
+#ifdef T64_GUEST
+#define PB3_HALF_AT(p) (*(const uint16_t *)(p))
+#else
+#define PB3_HALF_AT(p) pb_be16(p)
+#endif
+#define PB3_SCALE_AT(sc, r) pb_half_fast16(PB3_HALF_AT((sc) + 2u * (r)))
 #elif PEBBLE_TIL04
 #define PB3_SCALE_AT(sc, r) pb_half_from_be(pb_be16((sc) + 2u * (r)))
 #else
@@ -929,8 +948,13 @@ static int pb3_pipe_submit(uint32_t slot, uint32_t nblocks, bool tail,
                  : pebble_v3_submit_fenced(s_src[slot], nblocks,
                                            s_x16[slot], s_out[slot]);
 #else
+    /* The host oracle defers the dots to pb3_wait().  Hold only one pending
+     * job per submit: with a deeper fence FIFO a later submit would overwrite
+     * the pending pointers before they ran.  Running it here keeps the
+     * numerics identical to the one-at-a-time wait. */
     int id = pb3_submit(s_src[slot], nblocks, s_x16[slot], s_out[slot],
                         tail, two) == 0 ? 1 : -1;
+    pb3_wait();
 #endif
     s_submit_ticks += TICKS_READ() - t0;
     if (id > 0) {
@@ -995,13 +1019,28 @@ static void pb3_pipe_recombine(pb_model *m, const pb_entry *e, uint32_t g,
 #endif
 }
 
+#ifndef PEBBLE_PIPE_DEPTH
+#define PEBBLE_PIPE_DEPTH 1
+#endif
+#if PEBBLE_PIPE_DEPTH < 1 || PEBBLE_PIPE_DEPTH > (PB3_SLOTS - 1)
+#error PEBBLE_PIPE_DEPTH must leave one staging slot for the group being recombined
+#endif
+
 static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
                           float *y, uint32_t groups, uint32_t nblocks)
 {
     const uint32_t full_bytes = nblocks * PB3_REC;
     const uint32_t out_bytes = nblocks * PB3_OUT_REC;
     const bool two = pb3_two_digits(e);
-    uint32_t prev = 0u;
+    /* Fence FIFO.  Depth 1 is the historical schedule (wait for g-1, submit
+     * g, recombine g-1).  Depth 2 keeps the RSP a group further ahead: the
+     * CPU recombines g-2 while g-1 and g run, so the per-group fence wait
+     * disappears whenever recombine is the shorter side.  Three staging slots
+     * are enough because g and g-2 never share one. */
+    int pfence[PEBBLE_PIPE_DEPTH] = {0};
+    uint32_t pslot[PEBBLE_PIPE_DEPTH] = {0};
+    uint32_t pgrp[PEBBLE_PIPE_DEPTH] = {0};
+    uint32_t npend = 0u;
     int fence = 0;
     for (uint32_t g = 0; g < groups; g++) {
         const uint32_t slot = g % s_slots;
@@ -1032,19 +1071,24 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             pb_pi_phase_set(4);
             t0 = TICKS_READ();
             do {
-                if (fence > 0 && pb3_pipe_ready(fence)) {
+                if (npend > 0u && pb3_pipe_ready(pfence[0])) {
                     const uint32_t start = TICKS_READ();
                     stall += start - t0;
 #ifndef T64_GUEST
                     pb3_wait();
 #endif
-                    pb3_pipe_release(prev);
+                    pb3_pipe_release(pslot[0]);
 #if PEBBLE_TIMELINE
                     pb3_tl_close(TICKS_READ());
 #endif
-                    pb3_pipe_recombine(m, e, g - 1u, prev, out_bytes, y,
-                                       pb_exact_tail_group(m, e, g - 1u));
-                    fence = 0;
+                    pb3_pipe_recombine(m, e, pgrp[0], pslot[0], out_bytes, y,
+                                       pb_exact_tail_group(m, e, pgrp[0]));
+                    for (uint32_t i = 1u; i < npend; i++) {
+                        pfence[i - 1u] = pfence[i];
+                        pslot[i - 1u] = pslot[i];
+                        pgrp[i - 1u] = pgrp[i];
+                    }
+                    --npend;
                     ++s_early_jobs;
                     t0 = TICKS_READ();
                     s_early_ticks += t0 - start;
@@ -1060,9 +1104,9 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             t0 = TICKS_READ();
             src = pb3_fallback(m, e, g, pb3_grp(slot), grp_bytes);
             if (!src) {
-                if (fence > 0) {
-                    pb3_pipe_wait(fence);
-                    pb3_pipe_release(prev);
+                if (npend > 0u) {
+                    pb3_pipe_wait(pfence[0]);
+                    pb3_pipe_release(pslot[0]);
                 }
                 return false;
             }
@@ -1070,30 +1114,48 @@ static bool pb3_pipelined(pb_model *m, const pb_entry *e, const float *x,
             s_stage_ticks += TICKS_READ() - t0;
         }
         s_src[slot] = src;
-        const bool need_recombine = fence > 0;
-        if (need_recombine) {
+        const bool retire = npend == PEBBLE_PIPE_DEPTH;
+        if (retire) {
             t0 = TICKS_READ();
-            pb3_pipe_wait(fence);
+            pb3_pipe_wait(pfence[0]);
             s_ticks += TICKS_READ() - t0;
-            pb3_pipe_release(prev);
+            pb3_pipe_release(pslot[0]);
         }
         fence = pb3_pipe_submit(slot, nblocks, tail, two);
         if (fence < 0) {
             pb3_pipe_release(slot);
             return false;
         }
-        if (need_recombine)
-            pb3_pipe_recombine(m, e, g - 1u, prev, out_bytes, y,
-                               pb_exact_tail_group(m, e, g - 1u));
-        prev = slot;
+        if (retire) {
+            pb3_pipe_recombine(m, e, pgrp[0], pslot[0], out_bytes, y,
+                               pb_exact_tail_group(m, e, pgrp[0]));
+            for (uint32_t i = 1u; i < npend; i++) {
+                pfence[i - 1u] = pfence[i];
+                pslot[i - 1u] = pslot[i];
+                pgrp[i - 1u] = pgrp[i];
+            }
+            --npend;
+        }
+        pfence[npend] = fence;
+        pslot[npend] = slot;
+        pgrp[npend] = g;
+        ++npend;
     }
 
-    const uint32_t t0 = TICKS_READ();
-    pb3_pipe_wait(fence);
-    s_ticks += TICKS_READ() - t0;
-    pb3_pipe_release(prev);
-    pb3_pipe_recombine(m, e, groups - 1u, prev, out_bytes, y,
-                       pb_exact_tail_group(m, e, groups - 1u));
+    while (npend > 0u) {
+        const uint32_t t0 = TICKS_READ();
+        pb3_pipe_wait(pfence[0]);
+        s_ticks += TICKS_READ() - t0;
+        pb3_pipe_release(pslot[0]);
+        pb3_pipe_recombine(m, e, pgrp[0], pslot[0], out_bytes, y,
+                           pb_exact_tail_group(m, e, pgrp[0]));
+        for (uint32_t i = 1u; i < npend; i++) {
+            pfence[i - 1u] = pfence[i];
+            pslot[i - 1u] = pslot[i];
+            pgrp[i - 1u] = pgrp[i];
+        }
+        --npend;
+    }
     pb_stream_tensor_done(m, e);
     return true;
 }

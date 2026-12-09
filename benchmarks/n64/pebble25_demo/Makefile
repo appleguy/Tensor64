@@ -57,6 +57,12 @@ PEBBLE_WIDE ?= 1
 PEBBLE_SCALE_DMA ?= $(PEBBLE_WIDE)
 # Schedule completed recombine work while waiting on the next weight group.
 PEBBLE_PIPELINE ?= $(PEBBLE_SCALE_DMA)
+# Fence depth of the cooperative group pipeline.  1 = wait for group g-1,
+# submit g, recombine g-1 (historical).  2 = keep two groups in flight so the
+# CPU recombines g-2 while the RSP runs g-1 and g; removes the per-group fence
+# wait when recombine is the shorter side.  Numerics are unchanged (the
+# recombine order is still g ascending).
+PEBBLE_PIPE_DEPTH ?= 1
 # Pack variable-sized weight groups into the same byte budget.
 PEBBLE_PACKED_RING ?= $(PEBBLE_SCALE_DMA)
 # 1 = stage the next group and queue its command while the RSP runs the
@@ -85,6 +91,10 @@ PEBBLE_RECOMB_NOSCALE ?= 0
 # 1 = exact fixed-point recombine: Q28 integer scale conversion, int64
 # dot accumulation across the tensor, one float multiply per row.
 PEBBLE_RECOMB_FIXED ?= 0
+# 1 = native one-load binary16 scale read + branchless convert (guest:
+# lhu; host: the byte reader for portability).  Bit-identical to the
+# portable path for exp 1..30, which is every row scale in the packs.
+PEBBLE_RECOMB_NATIVE ?= 0
 # 1 = branchless binary16 scale conversion in recombine (normal halves only).
 PEBBLE_RECOMB_FASTSCALE ?= 0
 # 1 = pack x planes once per pipeline slot and reuse (wrong numerics;
@@ -160,13 +170,14 @@ V3_DIR := $(SOURCE_DIR)/../pebble25_rsp_v3
 SCAN_DIR := $(SOURCE_DIR)/../pebble25_rsp_scan
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off \
           -DT64_GUEST=1 -DPEBBLE_GEN_TOKENS=$(PEBBLE_GEN) -DPEBBLE_SAMPLING=$(PEBBLE_SAMPLING) \
-          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
+          -DPEBBLE_RSP=$(PEBBLE_RSP) -DPEBBLE_WIDE=$(PEBBLE_WIDE) -DPEBBLE_SCALE_DMA=$(PEBBLE_SCALE_DMA) -DPEBBLE_PIPELINE=$(PEBBLE_PIPELINE) -DPEBBLE_PIPE_DEPTH=$(PEBBLE_PIPE_DEPTH) -DPEBBLE_PACKED_RING=$(PEBBLE_PACKED_RING) -DPEBBLE_EMU_LOG=$(PEBBLE_EMU_LOG) -DPEBBLE_NO_FENCES=$(PEBBLE_NO_FENCES) \
           -DPEBBLE_RSP_OVERLAP=$(PEBBLE_RSP_OVERLAP) -DPEBBLE_RSP_AHEAD=$(PEBBLE_RSP_AHEAD) \
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
           -DPEBBLE_RECOMB_NOSCALE=$(PEBBLE_RECOMB_NOSCALE) \
           -DPEBBLE_RECOMB_FIXED=$(PEBBLE_RECOMB_FIXED) \
+          -DPEBBLE_RECOMB_NATIVE=$(PEBBLE_RECOMB_NATIVE) \
           -DPEBBLE_RECOMB_FASTSCALE=$(PEBBLE_RECOMB_FASTSCALE) \
           -DPEBBLE_PACK_PROBE=$(PEBBLE_PACK_PROBE) \
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
