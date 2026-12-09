@@ -67,6 +67,14 @@ PEBBLE_SCAN_VERIFY ?= 0
 PEBBLE_SCAN_VERIFY_HEADS ?= 114
 PEBBLE_SCAN_RSP ?= 1
 PEBBLE_RECOMB_SKIP ?= 0
+# Timing probe: 1 = recombine with scale 1.0 (drops the FP16 load/convert
+# and one multiply). Wrong numerics; timings only.
+PEBBLE_RECOMB_NOSCALE ?= 0
+# 1 = exact fixed-point recombine: Q28 integer scale conversion, int64
+# dot accumulation across the tensor, one float multiply per row.
+PEBBLE_RECOMB_FIXED ?= 0
+# 1 = branchless binary16 scale conversion in recombine (normal halves only).
+PEBBLE_RECOMB_FASTSCALE ?= 0
 # 1 = per-group tick timeline: RSP fence windows vs CPU recombine windows,
 # with the overlap of each recombine under an in-flight RSP fence.
 PEBBLE_TIMELINE ?= 0
@@ -137,6 +145,9 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
           -DPEBBLE_STREAM=$(PEBBLE_STREAM) -DPEBBLE_RSP_SCAN=$(PEBBLE_RSP_SCAN) \
           -DPEBBLE_SCAN_VERIFY=$(PEBBLE_SCAN_VERIFY) -DPEBBLE_SCAN_VERIFY_HEADS=$(PEBBLE_SCAN_VERIFY_HEADS) \
           -DPEBBLE_SCAN_RSP=$(PEBBLE_SCAN_RSP) -DPEBBLE_RECOMB_SKIP=$(PEBBLE_RECOMB_SKIP) \
+          -DPEBBLE_RECOMB_NOSCALE=$(PEBBLE_RECOMB_NOSCALE) \
+          -DPEBBLE_RECOMB_FIXED=$(PEBBLE_RECOMB_FIXED) \
+          -DPEBBLE_RECOMB_FASTSCALE=$(PEBBLE_RECOMB_FASTSCALE) \
           -DPEBBLE_TIMELINE=$(PEBBLE_TIMELINE) \
           -DPEBBLE_PI_ROOFLINE=$(PEBBLE_ROOFLINE) \
           -DPEBBLE_TIL04=$(PEBBLE_TIL04) -DPEBBLE_EXACT_FIT=$(PEBBLE_EXACT_FIT) \

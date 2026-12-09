@@ -237,12 +237,18 @@ Measured on E3fix (`ceea59df`):
   recipe with the PI-latency knob at 3. Adopting `(5,3,15,0)` as the shipping
   default needs the E3 gateware: on stock the same config shows 42,817 bad
   words in soak H and PWD3 dies at `model_init`.
-- PWD floor: `(5,2,15,0)` (4 cycles, 48 ns per word) fails on E3fix — 83 bad
-  words in 32 MiB at 64 KiB DMAs, 8 bad at 256 KiB, 838,860 bad at 4 KiB, same
-  with a shifted start; `(5,3,15,0)` stays 0 bad in the same run. PWD 3 is the
-  minimum the cart reads correctly. Capture `20261209T051124Z_S` (set P; the
+- PWD floor: `(5,2,15,0)` fails on E3fix, and it fails *completely*: every word
+  of the 32 MiB readback is wrong (8,388,608 of 8,388,608) at 64 KiB, 4 KiB and
+  256 KiB DMAs and with a shifted start (+2 words), while `(5,3,15,0)` stays 0
+  bad in the same run. That is a structural timing violation, not a marginal
+  sample window — one pulse cycle less than PWD 3 changes the read into
+  garbage, so no latency/RLS tweak recovers it. PWD 3 is the minimum the cart
+  reads correctly (22.86 MB/s, ~98% of the `lat+pwd` pulse limit: measured 4.1
+  PI clocks/word vs 4.0 theoretical). Capture `20261209T051124Z_S` (set P; the
   runner verifier says "unexpected set P" only because its expected-config
-  table predates the new set).
+  table predates the new set). Correction: the first pass read truncated log
+  fields as "83 / 8 / 838,860" bad words; those were the leading digits of
+  8,388,608.
 - PWD-3 soak re-run on the adopted flash before the production build: capture
   `20261209T050710Z_S`, PASS, `(5,3,15,0)` 0 bad at 22.86 MB/s, all 21 configs
   clean.

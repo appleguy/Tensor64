@@ -663,7 +663,30 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
                        + (int32_t)PB3_LD16((q) + 32u) * 32 \
                        + (int32_t)PB3_LD16((q) + 48u))
 #endif
-#if PEBBLE_TIL04
+#ifndef PEBBLE_RECOMB_NOSCALE
+#define PEBBLE_RECOMB_NOSCALE 0
+#endif
+#if PEBBLE_RECOMB_NOSCALE
+/* Timing probe only: drop the per-row scale load/convert so the run shows how
+ * much of recombine is FP-scale math versus out/scales/y memory traffic.
+ * Numerics are wrong by design; use the timings only. */
+#define PB3_SCALE_AT(sc, r) 1.0f
+#elif defined(PEBBLE_RECOMB_FASTSCALE) && PEBBLE_RECOMB_FASTSCALE
+/* Branchless IEEE binary16 -> float for normal halves (1 <= exp <= 30).
+ * Every real row scale in the current packs is in exp 14..25, so the
+ * subnormal/zero/inf branches of pb_half_from_be never fire; dropping them
+ * removes the per-row branch chain from the recombine inner loop.  Bit
+ * identical to pb_half_from_be for every input this pack uses. */
+static inline float pb_half_fast_be(uint16_t h)
+{
+    union { uint32_t u; float f; } v;
+    v.u = ((uint32_t)(h & 0x8000u) << 16)
+        | (((((uint32_t)h >> 10) & 0x1Fu) + 112u) << 23)
+        | (((uint32_t)h & 0x3FFu) << 13);
+    return v.f;
+}
+#define PB3_SCALE_AT(sc, r) pb_half_fast_be(pb_be16((sc) + 2u * (r)))
+#elif PEBBLE_TIL04
 #define PB3_SCALE_AT(sc, r) pb_half_from_be(pb_be16((sc) + 2u * (r)))
 #else
 #define PB3_SCALE_AT(sc, r) PB3_LDF32((sc) + 4u * (r))
@@ -672,6 +695,42 @@ static void pb3_prefetch_next(pb_model *m, const pb_entry *e)
     const int32_t I_ = PB3_INT_DOT(dp + 2u * (r)); \
     y[(row)] += (float)I_ * c * PB3_SCALE_AT(scales, r); \
 } while (0)
+
+#ifndef PEBBLE_RECOMB_FIXED
+#define PEBBLE_RECOMB_FIXED 0
+#endif
+#if PEBBLE_RECOMB_FIXED
+/* Exact fixed-point recombine.  The FP16 record scale becomes Q28 with
+ * integer shifts only ((1024+mantissa) << (exp+3)), which carries the
+ * scale's full 11-bit mantissa, so the conversion is exact for every normal
+ * half.  The dots then accumulate in int64 across the tensor's groups
+ * (exact: both factors are integers) and the single float multiply per row
+ * happens when the last group is recombined.  No FPU op runs per row inside
+ * the group loop; the NOSCALE probe measured that path at ~38% of recombine,
+ * and the remaining float multiply per row is hoisted out of the loop. */
+#define PB_RECOMB_MAX_ROWS 2816u
+static int64_t s_yi[PB_RECOMB_MAX_ROWS];
+
+static inline int64_t pb_scale_q28(uint16_t h)
+{
+    /* h = sign | exp(5) | mant(10).  scale * 2^28 is an exact integer for
+     * every normal half ((1024+mant) << (exp+3), exp <= 30 => <= 2^44) and
+     * for subnormals (mant << 4).  exp 31 is inf/nan; no used row of the
+     * current packs contains it, so map it to 0 rather than trap. */
+    const uint32_t e = (uint32_t)(h >> 10) & 0x1Fu;
+    const uint32_t m = (uint32_t)h & 0x3FFu;
+    int64_t q;
+    if (e == 31u)
+        return 0;
+    q = (int64_t)(e == 0u ? m : m + 1024u);
+    q <<= (e == 0u ? 4u : e + 3u);
+    return (h & 0x8000u) ? -q : q;
+}
+#define PB3_RECOMB_ROW_FIXED(r, row) do { \
+    const int32_t I_ = PB3_INT_DOT(dp + 2u * (r)); \
+    s_yi[(row)] += (int64_t)I_ * pb_scale_q28(pb_be16(scales + 2u * (r))); \
+} while (0)
+#endif
 
 static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
                           const uint8_t *grp, const uint8_t *out, float inv_s,
@@ -685,6 +744,12 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
 #if PEBBLE_SCALES_RESIDENT || PEBBLE_SCALE_DMA
     (void)grp;
     (void)tail;
+#endif
+#if PEBBLE_RECOMB_FIXED
+    if (rows > PB_RECOMB_MAX_ROWS)
+        return;
+    if (g == 0u)
+        memset(s_yi, 0, (size_t)rows * sizeof s_yi[0]);
 #endif
 
     for (uint32_t b = 0; b < nblocks; b++) {
@@ -710,6 +775,21 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
         const uint32_t row = 8u * b;
         if ((b & 15u) == 0u)
             pb_stream_pump();
+#if PEBBLE_RECOMB_FIXED
+        if (row + 8u <= rows) {
+            PB3_RECOMB_ROW_FIXED(0u, row + 0u);
+            PB3_RECOMB_ROW_FIXED(1u, row + 1u);
+            PB3_RECOMB_ROW_FIXED(2u, row + 2u);
+            PB3_RECOMB_ROW_FIXED(3u, row + 3u);
+            PB3_RECOMB_ROW_FIXED(4u, row + 4u);
+            PB3_RECOMB_ROW_FIXED(5u, row + 5u);
+            PB3_RECOMB_ROW_FIXED(6u, row + 6u);
+            PB3_RECOMB_ROW_FIXED(7u, row + 7u);
+        } else {
+            for (uint32_t r = 0; row + r < rows; r++)
+                PB3_RECOMB_ROW_FIXED(r, row + r);
+        }
+#else
         if (row + 8u <= rows) {
             PB3_RECOMB_ROW(0u, row + 0u);
             PB3_RECOMB_ROW(1u, row + 1u);
@@ -723,7 +803,22 @@ static void pb3_recombine(pb_model *m, const pb_entry *e, uint32_t g,
             for (uint32_t r = 0; row + r < rows; r++)
                 PB3_RECOMB_ROW(r, row + r);
         }
+#endif
     }
+#if PEBBLE_RECOMB_FIXED
+    if (g + 1u == e->cols_padded / PB3_GROUP) {
+        const float cq = c * (1.0f / 268435456.0f);   /* undo Q28 */
+        for (uint32_t r = 0; r < rows; r++) {
+            const int64_t v = s_yi[r];
+            /* Split to hi/lo 32-bit words so the int64 -> float conversion
+             * stays hardware cvt.s.w instead of a libgcc softcall. */
+            const int32_t hi = (int32_t)(v >> 32);
+            const int32_t lo = (int32_t)v;
+            const float f = (float)hi * 4294967296.0f + (float)lo;
+            y[r] += f * cq;
+        }
+    }
+#endif
     pb_pi_phase_set(phase0);
 }
 
