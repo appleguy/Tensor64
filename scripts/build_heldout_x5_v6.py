@@ -387,7 +387,8 @@ def patch_d_model(header: str, core: str, d: int) -> tuple[str, str]:
 
 
 def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False,
-                  wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, str]:
+                  wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128,
+                  cdb3: bool = False) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     if wcheck:  # check kernel = production SOL5 text + lane-sum signature + 48 B signature DMA out; staged only for --wcheck
         kernel = source / CORE / "rsp_scaled_i4.S"
@@ -413,7 +414,7 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
-    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e in A2_E, router_defer=router_defer)
+    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e in A2_E, router_defer=router_defer, cdb3=cdb3)
     if vocab != 8192 or ctx != 128:
         header = patch_ctx_vocab(header)
     if ffn_state_gap_after_gate_bytes:
@@ -438,6 +439,11 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         target = source / CORE / name
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
         hashes[OWN + name] = w7.sha256(data)
+    if cdb3:  # staged only for the learned CDB3 bindings, so default build ids are unchanged
+        for name in ("x5v6_cdb3.h", "host_cdb3.c"):
+            data = (ROOT / OWN / name).read_bytes()
+            (source / CORE / name).write_bytes(data)
+            hashes[OWN + name] = w7.sha256(data)
     if router_defer:  # staged only for the opt-in P3 build, so default build ids are unchanged
         data = (ROOT / OWN / "x5v6_router_defer.h").read_bytes()
         (source / CORE / "x5v6_router_defer.h").write_bytes(data)

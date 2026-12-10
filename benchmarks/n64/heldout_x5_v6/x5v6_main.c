@@ -5,6 +5,9 @@
  * per token under POL_SD_DEFERRED and POL_SD_HOLD policies, an Engram stand-in compute after layer-pass 0,
  * and a full event trace covering the timed decode window(s). FFN width comes from E_F_CFG (1024 or 1344).
  * Logits stay bit-exact: Engram output never feeds the model. See docs/research_notes/2026-10-20_heldout_x5_v6_build_receipt_v1.md. */
+#if X5V6_CDB3
+#define X5V6_CDB3_IMPL 1
+#endif
 #include <libcart/cart.h>
 #include "x5v6_common.h"
 #include "../kernels/t64_kernels.h"
@@ -42,6 +45,9 @@ static volatile uint32_t *const x5v6_vi_ctrl = (volatile uint32_t *)(uintptr_t)0
 #endif
 #ifndef X5V6_FFN_DATA_PAD
 #define X5V6_FFN_DATA_PAD 0
+#endif
+#ifndef X5V6_CDB3_CONFIG_SHA
+#define X5V6_CDB3_CONFIG_SHA "unbound"
 #endif
 #if X5V6_FFN_DATA_PAD < 0 || (X5V6_FFN_DATA_PAD & 63)
 #error "X5V6_FFN_DATA_PAD must be a nonnegative multiple of 64"
@@ -281,6 +287,17 @@ static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BE
 #endif
 static inline uint16_t rsp_arg(unsigned kind) { return (uint16_t)((kind << 12) | (rsp_cnt[kind]++ & 0xfffu)); }
 
+#if X5V6_CDB3
+static uint32_t cdb3_rsp_wait;
+static inline void profiled_rsp_wait(void) {
+    uint32_t t = TICKS_READ();
+    rspq_wait();
+    cdb3_rsp_wait += TICKS_READ() - t;
+}
+#else
+#define profiled_rsp_wait rspq_wait
+#endif
+
 static void x5_progress(const char *name, unsigned rep, unsigned pass) {
     debugf("X5P,case=%s,rep=%u,pass=%u,ticks=%u,pi_wait_ticks=%llu,pi_bytes=%llu\n", name, rep, pass,
            (unsigned)TICKS_READ(), (unsigned long long)stream.pi_wait_ticks, (unsigned long long)stream.pi_bytes);
@@ -321,7 +338,7 @@ wc_retry:
                w7_phys24(m->scales), w7_phys24(q->sums), m->cols / 64, 0);
     uint16_t id = rsp_arg(rsp_kind_next); rsp_kind_next = 0;
     x5t(EV_RSP_SUBMIT, id);
-    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); profiled_rsp_wait(); x5t(EV_RSP_WAIT_END, id);
 /* X5V6_WCHECK_BLOCK_BEGIN */
     if (wc_idx >= 0) {
         if (!wc_try) wc_cnt.cmds++;
@@ -375,7 +392,7 @@ static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
         rspq_write(kv_overlay, 0, w7_phys24(state.kc[l][h / 4]), w7_phys24(qc + h * E_HD),
                    w7_phys24(raw + h * E_CTX * 2), E_CTX);
     uint16_t id = rsp_arg(1); x5t(EV_RSP_SUBMIT, id);
-    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); profiled_rsp_wait(); x5t(EV_RSP_WAIT_END, id);
     kernel_cache_inv(raw, E_NH * E_CTX * 4u);
     for (unsigned h = 0; h < E_NH; h++) unpack_dots(raw + h * E_CTX * 2, E_CTX, dots + h * E_CTX);
     return true;
@@ -386,7 +403,7 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
         rspq_write(kv_overlay, 1, w7_phys24(state.vc[l][h / 4]), w7_phys24(wc + h * E_CTX),
                    w7_phys24(raw + h * E_HD * 2), E_CTX);
     uint16_t id = rsp_arg(2); x5t(EV_RSP_SUBMIT, id);
-    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); profiled_rsp_wait(); x5t(EV_RSP_WAIT_END, id);
     kernel_cache_inv(raw, E_NH * E_HD * 4u);
     for (unsigned h = 0; h < E_NH; h++) unpack_dots(raw + h * E_HD * 2, E_HD, dots + h * E_HD);
     return true;
@@ -473,8 +490,10 @@ static bool read_resident_x5(e_model *m, const uint8_t *b, size_t n) {
             return false;
         }
     }
+    /* The export may carry a longer rope table (trained max_seq_len 512); the
+     * runtime uses the first E_CTX rows. */
     if (sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256 ||
-        sz[2] != E_D * 4 || sz[3] != E_CTX * 32 * 4 || sz[4] != E_CTX * 32 * 4) {
+        sz[2] != E_D * 4 || sz[3] < E_CTX * 32 * 4 || sz[4] < E_CTX * 32 * 4) {
         X5_STEP_FAIL("resident_sizes", "s0=%u,s1=%u,s2=%u,s3=%u,s4=%u", (unsigned)sz[0], (unsigned)sz[1],
                      (unsigned)sz[2], (unsigned)sz[3], (unsigned)sz[4]);
         return false;
@@ -816,7 +835,12 @@ static bool sd_bringup(void) {
     /* The card must cover the highest LBA this build reads: ROWS12 tables end at X5R_LAST_LBA (847055), past X5E_LBA_MAX + 256.
      * Default builds keep the old constant (X5R_LAST_LBA is smaller there), so their code is unchanged. */
     enum { X5V6_SD_GUARD_LAST = (X5R_LAST_LBA > X5E_LBA_MAX + 256u) ? X5R_LAST_LBA : X5E_LBA_MAX + 256u };
+#if X5V6_CDB3
+    if (!t64_sd_geometry_from_sector0(sd_buf2[0], CDB3_SD_BASE_LBA,
+                                     CDB3_SD_BASE_LBA + CDB3_SD_SECTORS - 1, &g)) {
+#else
     if (!t64_sd_geometry_from_sector0(sd_buf2[0], X5E_START_LBA, X5V6_SD_GUARD_LAST, &g)) {
+#endif
         X5_STEP_FAIL("sd_geometry", "range_not_covered=1"); goto out;
     }
     w7_log("T64BENCH,SD_GEOMETRY,layout=%u,first_lba=%u,last_lba=%u,declared_sectors=%u,read_only=1\n", g.layout,
@@ -1465,6 +1489,126 @@ static void sector_dump(const char *name) {
 }
 
 typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;
+#if X5V6_CDB3
+/* The emulated sector provider is a sparse, read-only replay of original SD
+ * sectors, keyed by guest-computed LBA. Ares does not emulate SummerCart SD.
+ * Missing sectors fail closed. Physical builds use the same LBA/row decoder
+ * but read exactly one sector at a time from the flashed table image. */
+typedef struct { unsigned reads; uint32_t io_ticks; } cdb3_sd_stats;
+#if defined(X5V6_EMU) && X5V6_EMU
+#define cdb3_log(...) do { w7_log(__VA_ARGS__); debugf(__VA_ARGS__); } while (0)
+static const uint8_t *cdb3_sector_index;
+static unsigned cdb3_sector_count;
+static uint32_t cdb3_sector_rom;
+
+static bool cdb3_open_sectors(void) {
+    void *index = NULL;
+    size_t n = 0;
+    if (!load_asset("cdb3_sd_index.bin", &index, &n) || !n || n % 4) return false;
+    int slot = dfs_open("cdb3_sd_sectors.bin");
+    cdb3_sector_rom = dfs_rom_addr("cdb3_sd_sectors.bin") & 0x1fffffffu;
+    int size = slot >= 0 ? dfs_size(slot) : -1;
+    if (slot >= 0) dfs_close(slot);
+    if (!cdb3_sector_rom || size < 0 || (size_t)size != n * 128u) return false;
+    cdb3_sector_index = index;
+    cdb3_sector_count = n / 4;
+    return true;
+}
+#else
+#define cdb3_log w7_log
+#endif
+
+static bool cdb3_guest_sector(void *opaque, uint32_t lba, uint8_t *dst) {
+    cdb3_sd_stats *stat = opaque;
+    if (lba >= CDB3_SD_SECTORS) return false;
+#if defined(X5V6_EMU) && X5V6_EMU
+    unsigned lo = 0, hi = cdb3_sector_count;
+    while (lo < hi) {
+        unsigned mid = lo + (hi - lo) / 2;
+        if (rd32be(cdb3_sector_index + 4 * mid) < lba) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo == cdb3_sector_count || rd32be(cdb3_sector_index + 4 * lo) != lba) return false;
+#endif
+    data_cache_hit_writeback_invalidate(dst, 512);
+    uint32_t t = TICKS_READ();
+#if defined(X5V6_EMU) && X5V6_EMU
+    dma_read(dst, cdb3_sector_rom + 512 * lo, 512);
+#else
+    if (cart_card_rd_dram(dst, CDB3_SD_BASE_LBA + lba, 1) != 0) return false;
+#endif
+    stat->io_ticks += TICKS_READ() - t;
+    stat->reads++;
+    data_cache_hit_invalidate(dst, 512);
+    return true;
+}
+
+typedef struct {
+    unsigned pos, input, token, reads, bytes, transfers;
+    uint32_t logit_crc, mem_crc, wall, pi_wait, sd_io, rsp_wait;
+} cdb3_tok;
+
+static bool cdb3_generate(const uint8_t *ids, unsigned prefix) {
+    cdb3_tok rec[CDB3_DECODE_TOKENS];
+    x5v6_cdb3_history hist = {E_VOCAB, E_VOCAB};
+    unsigned next = 0, n = 0;
+    for (unsigned i = 0; i < prefix + CDB3_DECODE_TOKENS - 1; ++i) {
+        unsigned input = i < prefix ? ((unsigned)ids[2*i] << 8) | ids[2*i+1] : next;
+        unsigned bytes = (unsigned)stream.pi_bytes, transfers = (unsigned)stream.transfers;
+        unsigned pi_wait = (unsigned)stream.pi_wait_ticks;
+        cdb3_sd_stats sd = {0, 0};
+        uint32_t t = TICKS_READ();
+        if (!chain_quiesce()) return false;
+        uint32_t pi_drain = TICKS_READ() - t;
+        set_PI_interrupt(0);
+        bool ok = input < E_VOCAB &&
+            x5v6_cdb3_read_rows(&hist, input, state.engram_mem, cdb3_guest_sector, &sd);
+        PI_REG_STATUS = 2u;
+        set_PI_interrupt(1);
+        if (!ok || sd.reads != 8) {
+            X5_STEP_FAIL("cdb3_rows", "pos=%u,input=%u,reads=%u", i, input, sd.reads);
+            return false;
+        }
+        chain_resume();
+        stream.model_pass_index = i;
+        stream.tok_pass = 0;
+        cdb3_rsp_wait = 0;
+        bool logits = i + 1 >= prefix;
+        int token = e_step(&model, &state, &rsp_backend, input, logits);
+        uint32_t wall = TICKS_READ() - t;
+        if (token < 0) {
+            X5_STEP_FAIL("cdb3_step", "pos=%u,input=%u", i, input);
+            return false;
+        }
+        next = (unsigned)token;
+        if (logits) {
+            cdb3_tok *r = &rec[n++];
+            *r = (cdb3_tok){i, input, next, sd.reads, (unsigned)stream.pi_bytes - bytes,
+                 (unsigned)stream.transfers - transfers,
+                 e_crc32_be_floats(state.logits, E_VOCAB), e_crc32_be_floats(state.engram_mem, E_D),
+                 wall, (unsigned)stream.pi_wait_ticks - pi_wait + pi_drain, sd.io_ticks, cdb3_rsp_wait};
+        }
+    }
+    if (!chain_quiesce() || n != CDB3_DECODE_TOKENS || !guards_ok() ||
+        stream.transfers != stream.total_loads * 2u) return false;
+    sample_heap();
+    if (rdram_peak > X5V6_RDRAM_LIMIT) return false;
+    for (unsigned i = 0; i < n; ++i) {
+        cdb3_tok *r = &rec[i];
+        cdb3_log("T64BENCH,CDB3_TOK,pos=%u,in=%u,id=%u,crc=%08x,mem=%08x,reads=%u,wall=%u,pi_wait=%u,sd_io=%u,rsp_wait=%u,pi_bytes=%u,pi_transfers=%u\n",
+               r->pos, r->input, r->token, (unsigned)r->logit_crc, (unsigned)r->mem_crc, r->reads,
+               (unsigned)r->wall, (unsigned)r->pi_wait, (unsigned)r->sd_io,
+               (unsigned)r->rsp_wait, r->bytes, r->transfers);
+    }
+    cdb3_log("T64BENCH,CDB3_MAP,peak=%u,ring=%u,kv=%u,state=%u,model=%u,heap=%u,transfers=%llu,pi_bytes=%llu,tokens=%u,hz=%u\n",
+           (unsigned)rdram_peak, (unsigned)RING_TOTAL_BYTES, (unsigned)(sizeof(state.kc) + sizeof(state.vc) +
+           sizeof(state.ks) + sizeof(state.vs)), (unsigned)sizeof(state), (unsigned)sizeof(model),
+           (unsigned)heap_peak, (unsigned long long)stream.transfers, (unsigned long long)stream.pi_bytes,
+           (unsigned)state.pos, (unsigned)TICKS_PER_SECOND);
+    return true;
+}
+#endif
+
 static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len) {
     const char *name = cfg->name;
     bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
@@ -1483,7 +1627,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         return CASE_FAIL;
     }
 #endif
+#if X5V6_CDB3
+    stream.total_loads = (uint64_t)LOADS_PER_STEP * (prompt_len + CDB3_DECODE_TOKENS - 1);
+#else
     stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
+#endif
 #if X5V6_MOE_E
     stream.route_ready[0] = 1; /* fixed default for position 0 */
 #if X5V6_A2_ROUTER_DEFER
@@ -1568,7 +1716,26 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         disable_interrupts(); p5_active = true; set_PI_interrupt(1); enable_interrupts();
     }
     e_state_reset(&state); state.clock = clock_read;
+#if X5V6_CDB3
+    if (!x5v6_cdb3_default_routes(state.moe_next, state.moe_gate_next)) {
+        X5_STEP_FAIL("cdb3_default_routes", "case=%s", name);
+        goto fail;
+    }
+    memcpy(state.moe_current, state.moe_next, E_LAYERS);
+    memcpy(state.moe_gate, state.moe_gate_next, E_LAYERS * sizeof(float));
+    memcpy(stream.routes[0], state.moe_next, LOADS_PER_STEP);
+    stream.route_ready[0] = 1;
+#endif
     kernel_cache_wb(state.kc, sizeof(state.kc)); kernel_cache_wb(state.vc, sizeof(state.vc));
+#if X5V6_CDB3
+    x5_screen.phase = "DECODE";
+    x5_screen.tokens = CDB3_DECODE_TOKENS;
+    t64_status_update(&x5_screen);
+    if (!cdb3_generate(prompt_ids, prompt_len)) goto fail;
+    p5_stop();
+    free_case_memory(&resident);
+    return CASE_OK;
+#endif
     x5_screen.phase="PREFILL"; x5_screen.token=0; x5_screen.tokens=prompt_len; t64_status_update(&x5_screen);
     unsigned traffic_steps = 0;
     unsigned prefill_limit = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
@@ -1979,9 +2146,33 @@ int main(void) {
     if (!load_asset("prompts.bin", &prompts, &prompts_n) || prompts_n < 24 || memcmp(prompts, "T64PRM01", 8) ||
         rd32be((uint8_t *)prompts + 8) != 1 || rd32be((uint8_t *)prompts + 12) != 1) goto failed;
     uint8_t *pb = prompts; unsigned prompt_len = rd32be(pb + 16);
+#if X5V6_CDB3
+    if (!prompt_len || prompt_len > E_CTX - (CDB3_DECODE_TOKENS - 1) ||
+        prompts_n != 20 + 2 * prompt_len) goto failed;
+#else
     if (prompt_len != 128 || prompts_n < 20 + 2 * prompt_len) goto failed;
+#endif
     const uint8_t *ids = pb + 20;
     sd_ids = pb + 20;
+#if X5V6_CDB3
+    {
+        void *cdb3_aux = NULL; size_t cdb3_n = 0;
+        if (!load_asset("x5_aux.bin", &cdb3_aux, &cdb3_n) || !x5v6_cdb3_bind(cdb3_aux, cdb3_n)) {
+            X5_STEP_FAIL("cdb3_aux", "bytes=%u", (unsigned)cdb3_n); goto failed;
+        }
+        w7_log("T64BENCH,X5V6_CDB3,aux_bytes=%u,routers=%u,default_h=%u,early_norm=%u,eps=1e-6,vocab=%u,ctx=%u,config_sha=%s\n",
+               (unsigned)cdb3_n, (unsigned)(X5V6_CDB3_LAYERS * X5V6_CDB3_EXPERTS), 2048u, 2048u,
+               (unsigned)E_VOCAB, (unsigned)E_CTX, X5V6_CDB3_CONFIG_SHA);
+    }
+#if defined(X5V6_EMU) && X5V6_EMU
+    if (!cdb3_open_sectors()) { X5_STEP_FAIL("cdb3_sector_index", "invalid replay assets"); goto failed; }
+    cdb3_log("T64BENCH,CDB3_SD,provider=rom_sector_replay\n");
+#else
+    if (!sd_bringup()) goto failed;
+    sd_init_done = true;
+    w7_log("T64BENCH,CDB3_SD,provider=summer_cart_sd\n");
+#endif
+#else
     size_t proj_n = 0;
 #if X5V6_ENGRAM_REAL
     if (!load_asset("engram_kv_fused.bin", (void **)&engram_proj, &proj_n) || proj_n != X5R_KV_BYTES) {
@@ -2001,6 +2192,7 @@ int main(void) {
     }
     engram_mat = (e_mat){512, 512, engram_proj, engram_proj + ENGRAM_PROJ_CODES};
 #endif
+#endif
     trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
     if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
     memset(trace_mem, 0, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
@@ -2015,6 +2207,9 @@ int main(void) {
     wait_ms(5000); sample_heap();
     for (unsigned rep = 0; rep < T64_X5V6_REPS; ++rep) for (unsigned c = 0; c < N_CASES; ++c) {
         const case_cfg *cfg = &CASES[c];
+#if X5V6_CDB3
+        if (cfg->policy != POL_P5 || rep) continue;   /* one greedy run */
+#endif
 #if X5V6_EMU
         if (cfg->policy != POL_P5 || rep) continue;   /* no SD card in ares */
 #endif

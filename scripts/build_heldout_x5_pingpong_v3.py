@@ -325,6 +325,7 @@ def stage_sources(source: Path, ref: str) -> dict[str, str]:
         OWN + "x5_ring_sched.h": ROOT / OWN / "x5_ring_sched.h",
         N64 + "common/t64_status.c": ROOT / N64 / "common/t64_status.c",
         N64 + "common/t64_status.h": ROOT / N64 / "common/t64_status.h",
+        N64 + "t64_rec.h": ROOT / N64 / "t64_rec.h",
         CORE + "sol5_video.h": ROOT / "benchmarks/n64/sol5_pipeline_v1/sol5_video.h",
     }
     for rel, path in own_map.items():

@@ -80,7 +80,7 @@ def cdb3_config(*, rows=(17, 29), max_seq_len=128) -> T64CSConfig:
 
 
 def validate_config(cfg: T64CSConfig) -> dict:
-    required = dict(vocab_size=8192, d_model=512, n_heads=8, n_kv_heads=2,
+    required = dict(d_model=512, n_heads=8, n_kv_heads=2,
                     head_dim=64, n_groups=5, n_physical_layers=2, loops=2,
                     shared_ffn_hidden=704, num_experts=10, expert_ffn_hidden=640,
                     top_k=1, route_mode="per_layer", use_moe=True,
@@ -89,6 +89,8 @@ def validate_config(cfg: T64CSConfig) -> dict:
                     head_rank=None, head_tied_input=False, loop_inject=False,
                     attn_headwise_gate=False, mask_padding_in_routing=False,
                     engram_after_step=0)
+    if cfg.vocab_size not in (2048, 8192):
+        raise ValueError(f"unsupported CDB3 vocab_size={cfg.vocab_size!r}; expected 2048 or 8192")
     for key, value in required.items():
         if getattr(cfg, key) != value:
             raise ValueError(f"unsupported CDB3 config {key}={getattr(cfg, key)!r}; expected {value!r}")
@@ -111,7 +113,7 @@ def validate_config(cfg: T64CSConfig) -> dict:
 
 def tensor_shapes(cfg: T64CSConfig) -> dict[str, tuple[int, ...]]:
     spec = validate_config(cfg)
-    shapes = {"embedding.weight": (8192, 512), "step_embed.weight": (20, 512),
+    shapes = {"embedding.weight": (cfg.vocab_size, 512), "step_embed.weight": (20, 512),
               "final_norm.weight": (512,), "lookahead.default_h": (512,),
               "lookahead.early_norm.weight": (512,)}
     for layer in range(10):
@@ -136,7 +138,7 @@ def record_specs(cfg: T64CSConfig) -> dict[str, dict]:
     def add(name, kind, key, shape, **extra):
         result[name] = dict(kind=kind, source_key=key, shape=list(shape), **extra)
 
-    add("emb", "int4_q15", "embedding.weight", (8192, 512), expert=None, part=None)
+    add("emb", "int4_q15", "embedding.weight", (cfg.vocab_size, 512), expert=None, part=None)
     add("final_norm", "f32be", "final_norm.weight", (512,))
     for n in ("rope_cos", "rope_sin"):
         add(n, "f32be", "@derived", (cfg.max_seq_len, 32))
@@ -597,7 +599,16 @@ class HostDecoder:
                         F.linear(x, self.w[prefix + ".wu"]), self.w[prefix + ".wd"])
 
     def memory(self, token):
-        history = ([8192] * 2 + self.history + [token])[-3:]
+        sentinel = self.cfg.vocab_size
+        history = ([sentinel] * 2 + self.history + [token])[-3:]
+        # C2K training packs documents with ID 0 as the next document's BOS.
+        # This is the Engram history mask, not an attention-cache reset.
+        # Keep the older 8K export's lookup semantics unchanged.
+        if sentinel == 2048:
+            if token == 0:
+                history[:2] = [sentinel, sentinel]
+            elif history[1] == 0:
+                history[0] = sentinel
         rows = []
         for i in range(8):
             d = self.manifest["records"][f"engram.tables.{i}"]
@@ -613,7 +624,7 @@ class HostDecoder:
 
     @torch.inference_mode()
     def step(self, token: int):
-        if not 0 <= token < 8192 or self.pos >= self.cfg.max_seq_len:
+        if not 0 <= token < self.cfg.vocab_size or self.pos >= self.cfg.max_seq_len:
             raise ValueError("token/context outside exported geometry")
         logits = F.linear(self.early, self.routers.reshape(100, 512)).reshape(10, 10)
         probs = logits.softmax(-1)

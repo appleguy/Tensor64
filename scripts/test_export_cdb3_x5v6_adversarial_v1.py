@@ -244,7 +244,7 @@ class ExportAdversarialTests(unittest.TestCase):
     def test_engram_order_head_prime_tail_and_history(self):
         blob = (self.out / "engram_tables.bin").read_bytes()
         decoder = ex.HostDecoder.__new__(ex.HostDecoder)
-        decoder.manifest, decoder.w = self.manifest, {}
+        decoder.cfg, decoder.manifest, decoder.w = self.cfg, self.manifest, {}
         for i in range(8):
             name = f"engram.tables.{i}"
             d = self.manifest["records"][name]
@@ -263,6 +263,27 @@ class ExportAdversarialTests(unittest.TestCase):
                                       for o in range(2) for h in range(4)])
                 self.assertTrue(torch.equal(decoder.memory(token), expected))
                 decoder.history = (decoder.history + [token])[-2:]
+
+    def test_c2k_vocab_and_engram_document_boundary(self):
+        cfg = replace(self.cfg, vocab_size=2048)
+        self.assertEqual(ex.record_specs(cfg)["emb"]["shape"], [2048, 512])
+        with self.assertRaisesRegex(ValueError, "vocab_size"):
+            ex.validate_config(replace(cfg, vocab_size=4096))
+        decoder = ex.HostDecoder.__new__(ex.HostDecoder)
+        decoder.cfg, decoder.manifest = cfg, self.manifest
+        decoder.w = {
+            f"engram.tables.{i}": torch.arange(17 if i < 4 else 29)[:, None].expand(-1, 64)
+            for i in range(8)
+        }
+        tokens = torch.tensor([[3, 0, 2047, 3]])
+        left = torch.tensor([[5, 7]])
+        indices = engram_v2_indices(tokens, (2, 3), 4, (17, 29), 2048, left_ctx=left, doc_bos=0)
+        decoder.history = left[0].tolist()
+        for pos, token in enumerate(tokens[0].tolist()):
+            expected = torch.cat([decoder.w[f"engram.tables.{o * 4 + h}"][indices[o][h][0, pos]]
+                                  for o in range(2) for h in range(4)])
+            self.assertTrue(torch.equal(decoder.memory(token), expected))
+            decoder.history = (decoder.history + [token])[-2:]
 
     def test_resident_directory_step_order_and_shared_704_tails(self):
         records = self.manifest["records"]

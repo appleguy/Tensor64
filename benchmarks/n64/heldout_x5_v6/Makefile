@@ -16,6 +16,8 @@ X5V6_SD_BRAM ?= 0
 X5V6_CTX ?= 128
 X5V6_VOCAB ?= 8192
 X5V6_FFN_DATA_PAD ?= 0
+X5V6_CDB3 ?= 0
+X5V6_CDB3_CONFIG_SHA ?= unbound
 # Opt-in verification scratch reuse for physical comparison; default unchanged.
 ifeq ($(X5V6_SD_VERIFY_REUSE),1)
 CFLAGS += -DX5V6_SD_VERIFY_REUSE=1
@@ -69,6 +71,10 @@ endif
 ifneq ($(X5V6_VOCAB),8192)
 CFLAGS += -DX5V6_VOCAB=$(X5V6_VOCAB)
 endif
+# Opt-in learned CDB3 bindings (routers, early state, raw top-1 gate).
+ifeq ($(X5V6_CDB3),1)
+CFLAGS += -DX5V6_CDB3=1 -DX5V6_CDB3_CONFIG_SHA='"$(X5V6_CDB3_CONFIG_SHA)"'
+endif
 # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
 X5V6_OPT ?=
 .DEFAULT_GOAL := all
@@ -101,6 +107,12 @@ X5V6_TITLE_TAG = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),R,)$(if $(filter-out 0,$(X
 N64_ROM_TITLE = "T64 X5v6$(X5V6_TITLE_TAG) F$(X5V6_F) G$(X5V6_G)R$(X5V6_R)"
 X5V6_ENGRAM_FILES = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),engram_kv_fused.bin engram_norms.bin,engram_proj.bin)
 DFS_FILES = x5_resident.bin $(foreach g,$(shell seq 0 $(shell expr $(X5V6_G) - 1)),x5v6_core_$(g).bin) $(X5V6_ENGRAM_FILES) prompts.bin
+ifeq ($(X5V6_CDB3),1)
+DFS_FILES := $(filter-out $(X5V6_ENGRAM_FILES),$(DFS_FILES)) x5_aux.bin
+ifeq ($(X5V6_EMU),1)
+DFS_FILES += cdb3_sd_index.bin cdb3_sd_sectors.bin
+endif
+endif
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
 # Opt-in I-cache layout pad (x5v6_text_pad.c), linked right after main.o. No change to legacy builds.
 ifneq ($(X5V6_TEXT_PAD),)
