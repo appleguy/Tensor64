@@ -102,6 +102,23 @@ def _window_hits(idx: torch.Tensor, m: int) -> torch.Tensor:
     return hit
 
 
+def sticky_routing(probs: torch.Tensor, idx: torch.Tensor, pairs: torch.Tensor):
+    """NLL of current probability mass on last token's hard top-k set.
+
+    Targets are discrete and causal. Each adjacent pair contributes once per
+    router (not once per tied loop), with no transitions across batch rows.
+    Also report hard-set reuse, which the differentiable loss only proxies.
+    """
+    previous = idx[:, :-1].detach()
+    mass = probs[:, 1:].gather(-1, previous).sum(-1)
+    denom = pairs.sum().clamp_min(1)
+    loss = (-mass.clamp_min(1e-9).log() * pairs).sum() / denom
+    with torch.no_grad():
+        overlap = (idx[:, 1:, :, None] == previous[:, :, None, :]).any(-1).float().mean(-1)
+        reuse = (overlap * pairs).sum() / denom
+    return loss, reuse
+
+
 @torch.no_grad()
 def route_telemetry(idx_steps: Sequence[torch.Tensor], b: int, s: int, num_experts: int, top_k: int,
                     capacity_factor: float, expert_bytes: int, cache_slots=(0, 1, 2)) -> Dict[str, object]:

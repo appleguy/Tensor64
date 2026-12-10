@@ -514,10 +514,14 @@ def vectorized_engram_v2_indices(
     Caches multiplier and modulus buffers per device; computes all heads of each order in parallel.
     """
     from experiments.t64_quality.engram_v2 import engram_v2_indices, hash_multipliers
-    if input_ids.device.type == "mps":
-        # Preserve exact CPU fallback for MPS 64-bit integer wraparound
+    exact = getattr(eng, "exact_bigram", False)
+    doc_bos = getattr(eng, "doc_bos", None)
+    if input_ids.device.type == "mps" or exact or doc_bos is not None or not isinstance(eng.heads, int):
+        # The fused hash is the uniform, unsegmented case. Preserve the
+        # reference's integer, exact-order and document-boundary contracts.
         result = engram_v2_indices(
-            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed, with_fp=with_fp
+            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed,
+            with_fp=with_fp, doc_bos=doc_bos, exact_bigram=exact,
         )
         def stack(nested):
             return torch.stack([t for per in nested for t in per], dim=0)
@@ -611,7 +615,8 @@ def engram_v2_forward_fast(
         idx_all, fp = result if with_fp else (result, None)
     else:
         result = engram_v2_indices(
-            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed, with_fp=with_fp
+            input_ids, eng.orders, eng.heads, eng.rows, eng.sentinel, left_ctx, eng.seed,
+            with_fp=with_fp, doc_bos=getattr(eng, "doc_bos", None), exact_bigram=getattr(eng, "exact_bigram", False),
         )
         rows, fingerprints = result if with_fp else (result, None)
         idx_all = torch.stack([t for per in rows for t in per], dim=0)

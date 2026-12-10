@@ -504,6 +504,8 @@ class T64CSHybrid(nn.Module):
         self._eval_head_fp16_weights = None
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
+        self.moe_sticky_aux_weight = 0.0  # training-only; absent from checkpoint/config ABI
+        self.measure_moe_reuse = False
         self._init_weights()
         if cfg.engram_v2 is not None:
             self.engram.reset_parameters()  # zero-init value projection must survive the generic init
@@ -556,7 +558,8 @@ class T64CSHybrid(nn.Module):
             )
 
     def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True,
-               valid: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
+               valid: Optional[torch.Tensor] = None, *, sticky=None
+               ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
         with no_autocast(h.device):
             shared_router = getattr(self, "_shared_c_router", None)
             if shared_router is None:
@@ -569,6 +572,12 @@ class T64CSHybrid(nn.Module):
         else:
             idx = logits.argmax(dim=-1, keepdim=True)
             w = probs.gather(-1, idx)
+        if sticky is not None:
+            pairs, losses, overlaps = sticky
+            shape = (*pairs.shape[:1], pairs.shape[1] + 1, -1)
+            loss, overlap = mla.sticky_routing(probs.reshape(shape), idx.reshape(shape), pairs)
+            losses.append(loss)
+            overlaps.append(overlap)
         if valid is not None:
             ptop = w.detach().float()[valid].mean() if collect_stats else None
         else:
@@ -681,7 +690,7 @@ class T64CSHybrid(nn.Module):
             # The document mask must also cut Engram n-gram history at BOS, or packed documents leak in.
             if getattr(self, "attn_doc_bos", None) is not None and isinstance(self.engram, HashedEngram):
                 raise NotImplementedError("attn_doc_bos with legacy HashedEngram: use Engram V2")
-            self.engram.doc_bos = getattr(self, "attn_doc_bos", None)
+            self.engram.doc_bos = getattr(self, "engram_doc_bos", getattr(self, "attn_doc_bos", None))
 
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
@@ -692,6 +701,17 @@ class T64CSHybrid(nn.Module):
         # Flag off passes no extra kwarg: call signatures stay byte-identical to legacy
         # (monkeypatch wrappers that forward fixed signatures keep working).
         extra = {"valid": valid} if valid is not None else {}
+        route_extra = extra
+        sticky_losses, sticky_overlaps = [], []
+        if cfg.use_moe and (self.moe_sticky_aux_weight or self.measure_moe_reuse):
+            pairs = torch.ones_like(input_ids[:, 1:], dtype=torch.bool)
+            if valid is not None:
+                valid2d = valid.view(b, s)
+                pairs = pairs & valid2d[:, :-1] & valid2d[:, 1:]
+            bos = getattr(self, "engram_doc_bos", getattr(self, "attn_doc_bos", None))
+            if bos is not None:
+                pairs = pairs & (input_ids[:, 1:] != bos)
+            route_extra = {**extra, "sticky": (pairs, sticky_losses, sticky_overlaps)}
         capacity = max(1, math.ceil(cfg.capacity_factor * n_route * cfg.top_k / cfg.num_experts)) if self.training else n
         stats_enabled = not self.s2_no_sync or self.collect_stats
         drops, balances, zs, reuse, ptops, rmss = [], [], [], [], [], []
@@ -729,11 +749,11 @@ class T64CSHybrid(nn.Module):
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
                             if la is None:
-                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled, **extra)
+                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled, **route_extra)
                             elif la.mode == "prev_token":
-                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled, **extra)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled, **route_extra)
                             elif rctx.source is not None:
-                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **extra)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **route_extra)
                             else:  # early_layer, step 0: route after the first resident pass below
                                 deferred = True
                             if not deferred:
@@ -760,7 +780,7 @@ class T64CSHybrid(nn.Module):
                     if deferred:
                         la.set_source(rctx, x + ffn)
                         ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **extra)
+                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **route_extra)
                         balances.append(balance)
                         if stats_enabled and pt is not None:
                             ptops.append(pt)
@@ -837,6 +857,13 @@ class T64CSHybrid(nn.Module):
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
             aux = balance + 0.1 * zloss
+            if sticky_losses:
+                if self.training:
+                    aux = aux + self.moe_sticky_aux_weight * torch.stack(sticky_losses).mean()
+                self.last_stats.update(
+                    router_sticky_loss=torch.stack(sticky_losses).mean().detach(),
+                    router_adjacent_reuse=torch.stack(sticky_overlaps).mean(),
+                )
             if self.collect_stats:
                 self.last_stats.update({
                     "router_balance": balance.detach(),
@@ -967,7 +994,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     v2_rep = None
     if cfg.engram_v2 is not None:
         from experiments.t64_quality.engram_v2 import byte_report
-        v2_rep = byte_report(cfg.engram_v2, d_model=d)
+        v2_rep = byte_report(cfg.engram_v2, d_model=d, vocab_size=cfg.vocab_size)
 
     return {
         "config": asdict(cfg),

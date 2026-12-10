@@ -1,0 +1,40 @@
+{
+  "training": {
+    "tokens": 524288000,
+    "batch": 1,
+    "accum": 32,
+    "ctx": 512,
+    "warmup": 500,
+    "val_batch": 1,
+    "eval_every": 131072000,
+    "save_every_tokens": 131072000,
+    "ckpt_every_tokens": 262144000,
+    "cuda_cap_mib": 2464,
+    "offload_saved": true
+  },
+  "arms": {
+    "baseline": {},
+    "engram": {
+      "arch": {
+        "engram_v2": {
+          "orders": [2, 3, 4],
+          "heads": [1, 1, 1],
+          "rows": [4196352, 4194304, 4194304],
+          "exact_bigram": true,
+          "table_bits": 8
+        }
+      },
+      "training": {"observe_engram_every": 500}
+    },
+    "top2-e20-f320": {
+      "arch": {"num_experts": 20, "expert_ffn_hidden": 320, "top_k": 2, "moe_top1_raw_gate": false}
+    },
+    "sticky": {"training": {"sticky_weight": 0.02}},
+    "loops-22223": {"arch": {"loops_per_group": [2, 2, 2, 2, 3], "shared_ffn_hidden": 448}},
+    "loops-12223": {"arch": {"loops_per_group": [1, 2, 2, 2, 3]}},
+    "loops-11223": {"arch": {"loops_per_group": [1, 1, 2, 2, 3]}},
+    "groups-6x2": {"arch": {"n_groups": 6, "loops_per_group": [2, 2, 2, 2, 2, 2],
+                            "shared_ffn_hidden": 728, "expert_ffn_hidden": 512}},
+    "control-f448": {"arch": {"shared_ffn_hidden": 448}}
+  }
+}

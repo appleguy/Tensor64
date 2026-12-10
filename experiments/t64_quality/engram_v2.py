@@ -63,9 +63,42 @@ def hash_multipliers(order: int, head: int, seed: int = 0) -> Tuple[int, ...]:
     return tuple(out)
 
 
-def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int, rows: Sequence[int],
+def order_heads(heads: int | Sequence[int], orders: Sequence[int]) -> tuple[int, ...]:
+    counts = (heads,) * len(orders) if isinstance(heads, int) else tuple(heads)
+    if len(counts) != len(orders) or any(type(k) is not int or k < 1 for k in counts):
+        raise ValueError("heads must be a positive int or one positive int per order")
+    return counts
+
+
+def engram_v2_layout(spec: Dict, vocab_size: Optional[int] = None):
+    """Return (orders, heads per order, realized rows per order), in table order.
+
+    Hash tables round up to primes. A dense exact bigram table addresses all
+    V*V real pairs plus V sentinel/current pairs. Current tokens are never padding.
+    """
+    orders = tuple(spec.get("orders", (2, 3)))
+    if not orders or len(set(orders)) != len(orders) or any(type(n) is not int or n < 2 for n in orders):
+        raise ValueError("orders must be distinct integers >= 2")
+    counts = order_heads(spec.get("heads", 4), orders)
+    rows = spec.get("rows", 131071)
+    rows = tuple(rows) if isinstance(rows, (tuple, list)) else (rows,) * len(orders)
+    if len(rows) != len(orders) or any(type(r) is not int or r < 2 for r in rows):
+        raise ValueError("rows must be an int or one int >= 2 per order")
+    realized = [next_prime(r) for r in rows]
+    if spec.get("exact_bigram", False):
+        if not vocab_size or 2 not in orders:
+            raise ValueError("exact_bigram requires vocabulary size and order 2")
+        i = orders.index(2)
+        if counts[i] != 1 or rows[i] != vocab_size * (vocab_size + 1):
+            raise ValueError("exact_bigram requires one head and V*(V+1) rows")
+        realized[i] = rows[i]
+    return orders, counts, tuple(realized)
+
+
+def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int | Sequence[int], rows: Sequence[int],
                       sentinel: int, left_ctx: Optional[torch.Tensor] = None, seed: int = 0,
-                      with_fp: bool = False, doc_bos: Optional[int] = None):
+                      with_fp: bool = False, doc_bos: Optional[int] = None, *,
+                      exact_bigram: bool = False, with_keys: bool = False):
     """idx[o][k]: (b, s) int64 row ids for order orders[o], head k. Pure function of token ids.
 
     with_fp=True additionally returns fp[o][k]: (b, s) int64 15-bit fingerprint of the pre-modulo hash
@@ -75,16 +108,27 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
     doc_bos: for packed documents (training with a document mask). History tokens that belong to an earlier
     document than the current position (a doc_bos token lies after them, up to and including the current
     position) are replaced by the sentinel, so a document's n-grams equal those of the same document run
-    alone with sentinel left context. None keeps the original behaviour bit for bit."""
+    alone with sentinel left context. None keeps the original behaviour bit for bit.
+    ``with_keys`` appends one collision-free radix key tensor per order for sampled
+    telemetry. Keys fit signed int64 for C2K orders 2–4. This can be used without
+    fingerprints, returning (idx, keys), or with both, returning (idx, fp, keys).
+    """
+    counts = order_heads(heads, orders)
+    if exact_bigram and (2 not in orders or counts[orders.index(2)] != 1
+                         or rows[orders.index(2)] != sentinel * (sentinel + 1)):
+        raise ValueError("exact bigram index layout does not match vocabulary")
+    if with_keys and (sentinel + 1) ** max(orders) > 2**63:
+        raise ValueError("radix n-gram key exceeds int64")
     if input_ids.device.type == "mps":
         with torch.no_grad():
             r = engram_v2_indices(input_ids.detach().cpu(), orders, heads, rows, sentinel,
-                                  None if left_ctx is None else left_ctx.detach().cpu(), seed, with_fp, doc_bos)
-        if with_fp:
-            idx, fp = r
-            return ([[t.to(input_ids.device) for t in per] for per in idx],
-                    [[t.to(input_ids.device) for t in per] for per in fp])
-        return [[t.to(input_ids.device) for t in per] for per in r]
+                                  None if left_ctx is None else left_ctx.detach().cpu(), seed, with_fp, doc_bos,
+                                  exact_bigram=exact_bigram, with_keys=with_keys)
+        def transfer(value):
+            if isinstance(value, torch.Tensor):
+                return value.to(input_ids.device)
+            return type(value)(transfer(v) for v in value)
+        return transfer(r)
     b, _ = input_ids.shape
     maxn = max(orders)
     pad = maxn - 1
@@ -99,17 +143,32 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
     doc = None
     if doc_bos is not None:
         doc = (full == doc_bos).long().cumsum(dim=1)   # document index per position (BOS opens a new one)
-    out, out_fp = [], []
+    out, out_fp, keys = [], [], []
     for oi, n in enumerate(orders):
         per, per_fp = [], []
-        for k in range(heads):
+        tokens = []
+        for j in range(n):  # j = 0 oldest token of the n-gram
+            pos = pad - (n - 1) + j
+            tok = full[:, pos:pos + s]
+            if doc is not None and j < n - 1:
+                same = doc[:, pos:pos + s] == doc[:, pad:]
+                tok = torch.where(same, tok, torch.full_like(tok, sentinel))
+            tokens.append(tok)
+        if with_keys:
+            key = tokens[0]
+            for tok in tokens[1:]:
+                key = key * (sentinel + 1) + tok
+            keys.append(key)
+        if n == 2 and exact_bigram:
+            ix = tokens[0] * sentinel + tokens[1]
+            out.append([ix])
+            if with_fp:
+                out_fp.append([torch.zeros_like(ix)])  # no aliases to disambiguate
+            continue
+        for k in range(counts[oi]):
             mult = hash_multipliers(n, k, seed)
             h = torch.zeros(b, s, dtype=torch.long, device=input_ids.device)
-            for j in range(n):  # j = 0 oldest token of the n-gram
-                tok = full[:, pad - (n - 1) + j: pad - (n - 1) + j + s]
-                if doc is not None and j < n - 1:
-                    same = doc[:, pad - (n - 1) + j: pad - (n - 1) + j + s] == doc[:, pad:]
-                    tok = torch.where(same, tok, torch.full_like(tok, sentinel))
+            for j, tok in enumerate(tokens):
                 h = h ^ ((tok * mult[j]) & _U32)
             h = (h ^ (h >> 15)) & _U32
             h = (h * mult[n]) & _U32
@@ -120,6 +179,8 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
         out.append(per)
         if with_fp:
             out_fp.append(per_fp)
+    if with_keys:
+        return (out, out_fp, keys) if with_fp else (out, keys)
     return (out, out_fp) if with_fp else out
 
 
@@ -141,24 +202,26 @@ class EngramV2(nn.Module):
 
     def __init__(self, d_model: int, vocab_size: int, spec: Dict, rms_eps: float = 1e-6):
         super().__init__()
-        self.orders = tuple(spec.get("orders", (2, 3)))
-        self.heads = int(spec.get("heads", 4))
+        self.orders, self.head_counts, rows = engram_v2_layout(spec, vocab_size)
+        self.heads = spec.get("heads", 4)
+        self.exact_bigram = spec.get("exact_bigram", False)
+        self.table_slices = []
+        offset = 0
+        for count in self.head_counts:
+            self.table_slices.append(range(offset, offset + count))
+            offset += count
         self.d_head = int(spec.get("d_head", 64))
-        rows = spec.get("rows", 131071)
-        rows = list(rows) if isinstance(rows, (list, tuple)) else [rows] * len(self.orders)
-        if len(rows) != len(self.orders):
-            raise ValueError("rows must be an int or one int per order")
-        self.rows = [next_prime(r) for r in rows]
+        self.rows = list(rows)
         self.table_bits = int(spec.get("table_bits", 8))  # deployed/QAT row precision
         if self.table_bits not in (4, 8, 16):
             raise ValueError("table_bits must be 4, 8 or 16")
         self.seed = int(spec.get("seed", 0))
         self.sentinel = vocab_size
-        self.d_mem = len(self.orders) * self.heads * self.d_head
+        self.d_mem = sum(self.head_counts) * self.d_head
         self.init_std = float(spec.get("init_std", 0.02))
         self.tables = nn.ParameterList(
             [nn.Parameter(torch.empty(self.rows[o], self.d_head))
-             for o in range(len(self.orders)) for _ in range(self.heads)])
+             for o, count in enumerate(self.head_counts) for _ in range(count)])
         self.k_proj = nn.Linear(self.d_mem, d_model, bias=False)
         self.v_proj = nn.Linear(self.d_mem, d_model, bias=False)
         self.h_norm = _RMS(d_model, rms_eps)
@@ -195,17 +258,17 @@ class EngramV2(nn.Module):
         if stats_fp:
             idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
                                         left_ctx, self.seed, with_fp=True,
-                                        doc_bos=getattr(self, "doc_bos", None))
+                                        doc_bos=getattr(self, "doc_bos", None), exact_bigram=self.exact_bigram)
         else:
             idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
                                         left_ctx, self.seed,
-                                        doc_bos=getattr(self, "doc_bos", None)), None
+                                        doc_bos=getattr(self, "doc_bos", None), exact_bigram=self.exact_bigram), None
         rows = []
         flat = []
-        for o in range(len(self.orders)):
-            for k in range(self.heads):
+        for o, table_range in enumerate(self.table_slices):
+            for k, i in enumerate(table_range):
                 flat.append(idx[o][k])
-                r = F.embedding(idx[o][k], self.tables[o * self.heads + k])
+                r = F.embedding(idx[o][k], self.tables[i])
                 if qat and self.table_bits < 16:
                     r = fake_quant_rows(r, self.table_bits, stored_scale=getattr(self, "qat_scale", "fp32") == "q15")
                 elif qat and self.table_bits == 16 and getattr(self, "qat_scale", "fp32") == "q15":
@@ -243,10 +306,9 @@ class EngramV2(nn.Module):
                 getattr(self, f"window_touched{i}").copy_(getattr(self, f"touched{i}"))
             self._window_primed = True
         if fingerprints is not None:
-            for oi in range(len(self.orders)):
+            for oi, table_range in enumerate(self.table_slices):
                 all_mask = None
-                for k in range(self.heads):
-                    i = oi * self.heads + k
+                for i in table_range:
                     flat_ix = rows[i].reshape(-1)
                     f = fingerprints[i].reshape(-1).to(torch.int16)
                     fp_buf = getattr(self, f"fp{i}")
@@ -291,16 +353,15 @@ class EngramV2(nn.Module):
         st: Dict[str, float] = {"engram_v2_gate_mean": vec[-1]}
         for b, hv in enumerate(vec[:_GATE_BINS]):
             st[f"engram_v2_gate_hist{b}"] = hv
-        lookup_counts = torch.stack((self._win_lookups, self._win_collisions)).reshape(
-            2, len(self.orders), self.heads).sum(dim=-1)
+        lookup_counts = torch.stack((self._win_lookups, self._win_collisions))
+        lookup_counts = torch.stack([part.sum(-1) for part in lookup_counts.split(self.head_counts, dim=-1)], dim=-1)
         sampled_look, head_coll, sampled_pos, all_coll = torch.cat(
             (lookup_counts, self._win_positions[None], self._win_collisions_all[None])
         ).cpu().tolist()
         total_new = total_rows = total_occ = 0
         for oi, n in enumerate(self.orders):
             f_win, f_cum, rows_o = [], [], 0
-            for k in range(self.heads):
-                i = oi * self.heads + k
+            for i in self.table_slices[oi]:
                 touched = getattr(self, f"touched{i}")
                 window = getattr(self, f"window_touched{i}")
                 m_rows = int(touched.numel())
@@ -349,19 +410,15 @@ def _fq4(w: torch.Tensor) -> torch.Tensor:
     return fake_quantize_tile_int4(w)
 
 
-def byte_report(spec: Dict, d_model: int = 512) -> Dict[str, float]:
+def byte_report(spec: Dict, d_model: int = 512, vocab_size: Optional[int] = None) -> Dict[str, float]:
     """ANALYTIC byte/size accounting. Per-row fp16 scale (2 B) included for INT4/INT8."""
-    orders = tuple(spec.get("orders", (2, 3)))
-    K = int(spec.get("heads", 4))
+    _, counts, rows = engram_v2_layout(spec, vocab_size)
     dh = int(spec.get("d_head", 64))
     bits = int(spec.get("table_bits", 8))
-    rows = spec.get("rows", 131071)
-    rows = list(rows) if isinstance(rows, (list, tuple)) else [rows] * len(orders)
-    rows = [next_prime(r) for r in rows]
     scale_b = 0 if bits == 16 else 2
     row_b = dh * bits / 8 + scale_b
-    lookups = len(orders) * K
-    total_rows = sum(r * K for r in rows)
+    lookups = sum(counts)
+    total_rows = sum(r * k for r, k in zip(rows, counts))
     return {
         "lookups_per_token": lookups,
         "bytes_row": row_b,
@@ -370,6 +427,6 @@ def byte_report(spec: Dict, d_model: int = 512) -> Dict[str, float]:
         "table_params": total_rows * dh,
         "table_bytes_deployed": total_rows * row_b,
         "table_bytes_fp32_ckpt": total_rows * dh * 4,
-        "proj_params": 2 * len(orders) * K * dh * d_model,
-        "d_mem": len(orders) * K * dh,
+        "proj_params": 2 * lookups * dh * d_model,
+        "d_mem": lookups * dh,
     }
