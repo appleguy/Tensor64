@@ -63,6 +63,51 @@ def ri_records() -> list[str]:
     return rows
 
 
+def chip2_records() -> list[str]:
+    rows = [
+        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=chip2_tight,usb_log=1,artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|no_throughput_claim|no_independent_review",
+        "T64LADDER,META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,candidate=1/1/1/1,selector=2,coupled=2,check_words=131072,count_hz=46875000,dwell_ms=0,reps=7,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent",
+        "T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00060000,stack=001ffff0,text_end=00020000,data_end=00030000,bss_end=00040000",
+        "T64LADDER,CANARY,stage=before,code_crc=12345678,code_match=1,stack_pass=1,island_pass=1",
+        "T64LADDER,TRY,profile=chip2_tight,selector=2,ras=10101010",
+        "T64LADDER,CANDIDATE_READBACK,pass=1,readbacks=040a1c10:10101010:040a1c10:040a1c10",
+        "T64LADDER,RESTORE,profile=chip2_tight,attempted=1,pass=1,readbacks=040a1c10:040a1c10:040a1c10:040a1c10",
+        "T64LADDER,CANARY,stage=after_restore,code_crc=12345678,code_match=1,stack_pass=1,island_pass=1",
+    ]
+    for chip in (0, 2, 4, 6):
+        rows.append(f"T64LADDER,BOOT,chip={chip},raw=040a1c10,expected=040a1c10,match=1")
+        rows.append(f"T64LADDER,FINAL,chip={chip},raw=040a1c10,boot=040a1c10,match=1")
+    for stage in ("boot", "pre_candidate", "candidate", "restored"):
+        for chip in (0, 2, 4, 6):
+            rows.append(f"T64LADDER,INTEGRITY,stage={stage},chip={chip},pass=1,wrong=0")
+        rows.append(f"T64LADDER,CANARY,stage={stage},code_crc=12345678,code_match=1,stack_pass=1,island_pass=1")
+    for condition in ("boot", "candidate", "restored"):
+        for metric in ("row_hit", "row_miss", "sequential_fill", "pi64k", "sp64k", "pi_sp_concurrent"):
+            for rep in range(1, 8):
+                rows.append(f"T64LADDER,SAMPLE,condition={condition},chip=2,metric={metric},rep={rep},ticks=10000")
+    return rows
+
+
+class Chip2StrictStopTests(unittest.TestCase):
+    def test_chip2_fixture_passes(self) -> None:
+        self.assertTrue(verify_bytes(capture(chip2_records()), "chip2_tight")["passed"])
+
+    def test_wrong_chip2_candidate_readback_fails(self) -> None:
+        rows = [row.replace("10101010:040a1c10", "040a1c10:040a1c10")
+                if row.startswith("T64LADDER,CANDIDATE_READBACK") else row
+                for row in chip2_records()]
+        result = verify_bytes(capture(rows), "chip2_tight")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("candidate selector 2" in error for error in result["errors"]))
+
+    def test_missing_chip2_restored_samples_fails(self) -> None:
+        rows = [row for row in chip2_records()
+                if not row.startswith("T64LADDER,SAMPLE,condition=restored")]
+        result = verify_bytes(capture(rows), "chip2_tight")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("sample set incomplete" in error for error in result["errors"]))
+
+
 class PakStrictStopTests(unittest.TestCase):
     def assert_rejected(self, rows: list[str], reason: str = "") -> None:
         result = verify_bytes(capture(rows), "pak_slow_control")

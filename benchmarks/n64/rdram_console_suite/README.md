@@ -128,6 +128,12 @@ alternates candidate and stock-control rounds.
 | Pak confirmation | `1/2/2/2` (`0x01020202`) | re-confirm the strict-bound Pak frontier |
 | Pak positive control | `1/8/10/4` (`0x080a1c10`) | one field slower (sense 7→8), written on selector 4 only |
 
+The chip-2 confirmation is a new `chip2-tight` profile of the committed timing
+ladder (`docs/research_notes/2026-12-11_rdram_chip2_confirmation_spec_v1.md`);
+the Pak confirmation reuses the committed Pak explicit-restore write ROM, and
+the Pak positive control reuses the preregistered `pak-slow-control` ladder
+profile.
+
 The positive control answers the open question in the closure matrix: a slower
 Pak setting either shows a resolved slowdown (the write bites and the device
 accepts it) or corrupts the Pak scratch (the write bites and the setting is

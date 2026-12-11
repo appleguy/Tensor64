@@ -52,6 +52,7 @@ var sourcePaths = []string{
 	"benchmarks/n64/rdram_ras_probe/test_verify_capture.py",
 	"docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md",
 	"docs/research_notes/2026-10-29_ri_refresh_clean_52_to_51_spec_v1.md",
+	"docs/research_notes/2026-12-11_rdram_chip2_confirmation_spec_v1.md",
 }
 
 type configuration struct {
@@ -102,7 +103,7 @@ func run() error {
 	n64InstFlag := flag.String("n64-inst", n64InstDefault, "native libdragon toolchain prefix")
 	flag.Parse()
 
-	if *profile != "pak-slow-control" && *profile != "ri-refresh" {
+	if *profile != "pak-slow-control" && *profile != "ri-refresh" && *profile != "chip2-tight" {
 		return fmt.Errorf("unsupported profile %q", *profile)
 	}
 	field, value, err := parseRung(*profile, *rung)
@@ -183,6 +184,15 @@ func run() error {
 			Profile: "pak_slow_control", BootRAS: []int{1, 7, 10, 4}, CandidateRAS: []int{1, 8, 10, 4},
 			RASField: "sense", RASValue: 8, WriteSelector: 4, CoupledReadback: []int{4, 6},
 			FinalSelectors: []int{0, 2, 4, 6}, PositiveControlWords: 131072,
+			CandidateDwellMS: []int{}, CountHz: 46875000,
+		}
+	} else if *profile == "chip2-tight" {
+		kind, pak = 3, 0
+		buildKey = "chip2-combo-1-1-1-1"
+		cfg = configuration{
+			Profile: "chip2_tight", BootRAS: []int{1, 7, 10, 4}, CandidateRAS: []int{1, 1, 1, 1},
+			RASField: "combo", RASValue: 1, WriteSelector: 2, CoupledReadback: []int{2},
+			FinalSelectors: []int{0, 2, 4, 6},
 			CandidateDwellMS: []int{}, CountHz: 46875000,
 		}
 	}
@@ -285,6 +295,8 @@ func run() error {
 	specPath := "docs/research_notes/2026-10-29_ri_refresh_clean_52_to_51_spec_v1.md"
 	if *profile == "pak-slow-control" {
 		specPath = "docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md"
+	} else if *profile == "chip2-tight" {
+		specPath = "docs/research_notes/2026-12-11_rdram_chip2_confirmation_spec_v1.md"
 	}
 	specHash, _, err := fileHash(filepath.Join(repo, filepath.FromSlash(specPath)))
 	if err != nil {
@@ -310,6 +322,8 @@ func run() error {
 	purpose := "RDRAM Pak sense 7-to-8 slow-control positive control"
 	if *profile == "ri-refresh" {
 		purpose = "RDRAM global RI_REFRESH " + field + " delay " + strconv.Itoa(value) + " one-step probe"
+	} else if *profile == "chip2-tight" {
+		purpose = "RDRAM chip-2 accepted-frontier 1/1/1/1 matched confirmation"
 	}
 	runCommand := fmt.Sprintf(
 		"# HOST build artifact; UNCLEAN. Residuals: no physical execution, no integrity/timing observation, no throughput claim, no independent review.\npython3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix %s --output %s --build-receipt %s --purpose %q --session-limit 600 --wait-lock 300\n",
@@ -363,6 +377,12 @@ func parseRung(profile, rung string) (string, int, error) {
 	if profile == "pak-slow-control" {
 		if rung != "clean:51" {
 			return "", 0, errors.New("Pak slow-control does not accept an RI_REFRESH rung")
+		}
+		return "", 0, nil
+	}
+	if profile == "chip2-tight" {
+		if rung != "clean:51" {
+			return "", 0, errors.New("chip-2 confirmation does not accept an RI_REFRESH rung")
 		}
 		return "", 0, nil
 	}

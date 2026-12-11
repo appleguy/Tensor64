@@ -28,6 +28,7 @@
 #define LADDER_STACK_CANARY_WORDS 64u
 #define LADDER_PAK_SLOW 1
 #define LADDER_RI_REFRESH 2
+#define LADDER_CHIP2_TIGHT 3
 
 enum { LM_HIT = 0, LM_MISS, LM_FILL_SEQ, LM_PI64K, LM_SP64K, LM_PI_SP, LM_COUNT };
 static const char *const ladder_metric_name[LM_COUNT] = {
@@ -102,6 +103,9 @@ static void ladder_restore_raw(void)
 #if T64_LADDER_KIND == LADDER_PAK_SLOW
     if (g_ras_known && g_ras_boot[4])
         V32(0xA3F00000u + (4u << 10) + (REG_RAS << 2)) = bswap32(g_ras_boot[4]);
+#elif T64_LADDER_KIND == LADDER_CHIP2_TIGHT
+    if (g_ras_known && g_ras_boot[2])
+        V32(0xA3F00000u + (2u << 10) + (REG_RAS << 2)) = bswap32(g_ras_boot[2]);
 #elif T64_LADDER_KIND == LADDER_RI_REFRESH
     if (ladder_refresh_known) {
         uint32_t current = RI_REFRESH_REG;
@@ -124,6 +128,20 @@ static bool ladder_restore_and_readback(void)
     for (unsigned i = 0; i < 4; ++i)
         pass = pass && rb[i] == RAS_EXPECTED;
     if (!ladder_emit(LADDER_PREFIX ",RESTORE,profile=pak_slow_control,attempted=1,pass=%u,"
+                     "readbacks=%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32 "\n",
+                     pass ? 1u : 0u, rb[0], rb[1], rb[2], rb[3]))
+        return false;
+    ladder_write_started = false;
+    return pass;
+#elif T64_LADDER_KIND == LADDER_CHIP2_TIGHT
+    bool restored = ras_restore(2u);
+    uint32_t rb[4];
+    for (unsigned i = 0; i < 4; ++i)
+        rb[i] = rdram_reg_read(k_chips[i], REG_RAS);
+    bool pass = restored;
+    for (unsigned i = 0; i < 4; ++i)
+        pass = pass && rb[i] == RAS_EXPECTED;
+    if (!ladder_emit(LADDER_PREFIX ",RESTORE,profile=chip2_tight,attempted=1,pass=%u,"
                      "readbacks=%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32 "\n",
                      pass ? 1u : 0u, rb[0], rb[1], rb[2], rb[3]))
         return false;
@@ -156,6 +174,13 @@ static void ladder_exception_cleanup(void)
     unsigned pass = rb4 == RAS_EXPECTED && rb6 == RAS_EXPECTED;
     debugf(LADDER_PREFIX ",EXCEPTION_RESTORE,profile=pak_slow_control,pass=%u,rb4=%08" PRIx32
            ",rb6=%08" PRIx32 "\n", pass, rb4, rb6);
+    if (pass) ladder_write_started = false;
+#elif T64_LADDER_KIND == LADDER_CHIP2_TIGHT
+    uint32_t rb2 = rdram_reg_read(2u, REG_RAS);
+    uint32_t rb0 = rdram_reg_read(0u, REG_RAS);
+    unsigned pass = rb2 == RAS_EXPECTED && rb0 == RAS_EXPECTED;
+    debugf(LADDER_PREFIX ",EXCEPTION_RESTORE,profile=chip2_tight,pass=%u,rb0=%08" PRIx32
+           ",rb2=%08" PRIx32 "\n", pass, rb0, rb2);
     if (pass) ladder_write_started = false;
 #elif T64_LADDER_KIND == LADDER_RI_REFRESH
     uint32_t rb = RI_REFRESH_REG;
@@ -658,6 +683,153 @@ static int run_ri_refresh_probe(void)
 }
 #endif
 
+
+#if T64_LADDER_KIND == LADDER_CHIP2_TIGHT
+static int run_chip2_tight(void)
+{
+    bool usb = false;
+    volatile uint32_t stack_canary[LADDER_STACK_CANARY_WORDS];
+    if (!confine_runtime_to_island())
+        return 2;
+    usb = debug_init_usblog();
+    sc64aux_init(NULL);
+    VI_CONTROL_REG = 0;
+    wait_ms(3000);
+    crc_init();
+    ladder_out_crc = UINT32_C(0);
+    ladder_out_lines = 0;
+    uint32_t mem = (uint32_t)get_memory_size();
+    if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=chip2_tight,usb_log=%u,"
+                     "artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|"
+                     "no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|"
+                     "no_throughput_claim|no_independent_review\n",
+                     LADDER_MARKER, T64_RAS_BUILD_ID, usb ? 1u : 0u))
+        ladder_fail("start_record_framing");
+    if (mem != 8u * MIB)
+        ladder_fail("expansion_pak_required");
+    if ((MI_VERSION_REG & 0xFFu) == 1u)
+        ladder_fail("mi_version_1_unsupported");
+
+    ladder_code_crc = ladder_text_crc();
+    for (unsigned i = 0; i < LADDER_STACK_CANARY_WORDS; ++i)
+        stack_canary[i] = UINT32_C(0x53AC0000) ^ (i * UINT32_C(0x01010101));
+    island_canary_init();
+
+    if (!ladder_emit(LADDER_PREFIX ",META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,"
+                     "candidate=1/1/1/1,selector=2,coupled=2,check_words=131072,count_hz=%u,"
+                     "dwell_ms=0,reps=7,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent\n",
+                     COUNT_HZ))
+        ladder_fail("meta_record_framing");
+
+    uint32_t boot[4];
+    bool boot_ok = true;
+    for (unsigned i = 0; i < 4; ++i) {
+        boot[i] = rdram_reg_read(k_chips[i], REG_RAS);
+        boot_ok = boot_ok && boot[i] == RAS_EXPECTED;
+        if (!ladder_emit(LADDER_PREFIX ",BOOT,chip=%u,raw=%08" PRIx32 ",expected=%08" PRIx32 ",match=%u\n",
+                         k_chips[i], boot[i], RAS_EXPECTED, boot[i] == RAS_EXPECTED ? 1u : 0u))
+            ladder_fail("boot_record_framing");
+    }
+    if (!boot_ok)
+        ladder_fail("initial_four_selector_boot_readback_failed");
+    for (unsigned i = 0; i < 4; ++i)
+        g_ras_boot[k_chips[i]] = boot[i];
+    g_ras_known = true;
+    sc64aux_set_reboot_hook(ladder_restore_raw);
+    t64_crash_recovery_set_pre_crash_hook(ladder_exception_cleanup);
+
+    if (!ladder_emit(LADDER_PREFIX ",ADDR,layout=chip0_preflight,pass=1,heap_top=%08" PRIx32
+                     ",stack=%08" PRIx32 ",text_end=%08" PRIx32 ",data_end=%08" PRIx32
+                     ",bss_end=%08" PRIx32 "\n",
+                     (uint32_t)((uintptr_t)__heap_top & 0x1FFFFFFFu),
+                     (uint32_t)(current_sp() & 0x1FFFFFFFu),
+                     (uint32_t)((uintptr_t)__text_end & 0x1FFFFFFFu),
+                     (uint32_t)((uintptr_t)__data_end & 0x1FFFFFFFu),
+                     (uint32_t)((uintptr_t)__bss_end & 0x1FFFFFFFu)))
+        ladder_fail("addr_record_framing");
+    if (!ladder_emit(LADDER_PREFIX ",CANARY,stage=before,code_crc=%08" PRIx32
+                     ",code_match=1,stack_pass=1,island_pass=1\n", ladder_code_crc))
+        ladder_fail("canary_record_framing");
+
+    if (!confine_runtime_to_island())
+        ladder_fail("runtime_state_outside_chip0_island");
+    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS)
+        ladder_fail("dfs_init");
+    uint32_t asset = dfs_rom_addr(PI_ASSET);
+    if (!asset)
+        ladder_fail("pi_asset_missing");
+    g_pi_src = asset + ((0x10000u - (asset & 0xFFFFu)) & 0xFFFFu);
+    uint32_t pi_ref_c2 = 0, pi_ref_c4 = 0;
+    if (!ladder_pi_ref_crc(2u * MIB + 0x0E0000u, &pi_ref_c2) ||
+        !ladder_pi_ref_crc(4u * MIB + 0x0E0000u, &pi_ref_c4) || pi_ref_c2 != pi_ref_c4)
+        ladder_fail("pi_reference_mismatch");
+    g_pi_ref_crc = pi_ref_c2;
+
+    const uint32_t seed_boot = UINT32_C(0xC2C20261);
+    ladder_fill_all(seed_boot);
+    if (!ladder_check_all("boot", seed_boot) || !ladder_canaries_check(stack_canary, "boot"))
+        ladder_fail("boot_integrity_or_canary_mismatch");
+    if (!ladder_timing_panel("boot", 2u * MIB))
+        ladder_fail("boot_control_timeout_or_dma_error");
+
+    /* Refill after the timing DMA and verify immediately before the write. */
+    ladder_fill_all(seed_boot);
+    if (!ladder_check_all("pre_candidate", seed_boot) ||
+        !ladder_canaries_check(stack_canary, "pre_candidate"))
+        ladder_fail("pre_candidate_integrity_or_canary_mismatch");
+
+    uint32_t fields[NFIELD] = { 1u, 1u, 1u, 1u };
+    uint32_t candidate_raw = ras_make(fields);
+    if (!ladder_emit(LADDER_PREFIX ",TRY,profile=chip2_tight,selector=2,ras=%08" PRIx32 "\n",
+                     candidate_raw))
+        ladder_fail("try_record_framing");
+    ladder_write_started = true;
+    bool write_ok = ras_write(2u, candidate_raw);
+    uint32_t rb[4];
+    bool candidate_readback_ok = true;
+    for (unsigned i = 0; i < 4; ++i) {
+        rb[i] = rdram_reg_read(k_chips[i], REG_RAS);
+        uint32_t expected = (i == 1) ? candidate_raw : RAS_EXPECTED;
+        candidate_readback_ok = candidate_readback_ok && rb[i] == expected;
+    }
+    if (!write_ok || !candidate_readback_ok)
+        ladder_fail("candidate_selector_readback_failed");
+    if (!ladder_emit(LADDER_PREFIX ",CANDIDATE_READBACK,pass=1,readbacks=%08" PRIx32 ":%08" PRIx32
+                     ":%08" PRIx32 ":%08" PRIx32 "\n", rb[0], rb[1], rb[2], rb[3]))
+        ladder_fail("candidate_readback_record_framing");
+
+    const uint32_t seed_candidate = UINT32_C(0xC2C20262);
+    ladder_fill_all(seed_candidate);
+    if (!ladder_check_all("candidate", seed_candidate) ||
+        !ladder_canaries_check(stack_canary, "candidate"))
+        ladder_fail("candidate_integrity_or_canary_mismatch");
+    if (!ladder_timing_panel("candidate", 2u * MIB))
+        ladder_fail("candidate_timing_timeout_or_dma_error");
+
+    if (!ladder_restore_and_readback())
+        ladder_fail("chip2_restore_or_four_selector_readback_failed");
+    if (!ladder_canaries_check(stack_canary, "after_restore"))
+        ladder_fail("island_changed_after_restore");
+
+    const uint32_t seed_restored = UINT32_C(0xC2C20263);
+    ladder_fill_all(seed_restored);
+    if (!ladder_check_all("restored", seed_restored) ||
+        !ladder_canaries_check(stack_canary, "restored"))
+        ladder_fail("restored_integrity_or_canary_mismatch");
+    if (!ladder_timing_panel("restored", 2u * MIB))
+        ladder_fail("restored_timing_timeout_or_dma_error");
+
+    for (unsigned i = 0; i < 4; ++i) {
+        uint32_t now = rdram_reg_read(k_chips[i], REG_RAS);
+        if (!ladder_emit(LADDER_PREFIX ",FINAL,chip=%u,raw=%08" PRIx32 ",boot=%08" PRIx32 ",match=%u\n",
+                         k_chips[i], now, RAS_EXPECTED, now == RAS_EXPECTED ? 1u : 0u))
+            ladder_fail("final_record_framing");
+    }
+    ladder_done("passed");
+    ladder_wait_for_host();
+}
+#endif
+
 int main(void)
 {
     t64_crash_recovery_install();
@@ -666,6 +838,8 @@ int main(void)
     return run_pak_slow_control();
 #elif T64_LADDER_KIND == LADDER_RI_REFRESH
     return run_ri_refresh_probe();
+#elif T64_LADDER_KIND == LADDER_CHIP2_TIGHT
+    return run_chip2_tight();
 #else
 #error "Select exactly one timing-ladder probe profile"
 #endif

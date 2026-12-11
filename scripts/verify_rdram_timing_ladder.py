@@ -25,7 +25,9 @@ def _ras_word(precharge: int, sense: int, imp_restore: int, exp_restore: int) ->
 
 RAS_BOOT = _ras_word(1, 7, 10, 4)
 RAS_CANDIDATE = _ras_word(1, 8, 10, 4)
+RAS_CHIP2_TIGHT = _ras_word(1, 1, 1, 1)
 assert RAS_BOOT == "040a1c10"
+assert RAS_CHIP2_TIGHT == "10101010"
 REFRESH_MASK = 0x00010000
 CHIPS = (0, 2, 4, 6)
 METRICS = ("row_hit", "row_miss", "sequential_fill", "pi64k", "sp64k", "pi_sp_concurrent")
@@ -182,6 +184,69 @@ def verify_bytes(data: bytes, profile: str) -> dict:
                 errors.append("final four-selector readback is wrong")
         if any(records.get(tag) for tag in ("DWELL", "SAMPLE")):
             errors.append("Pak slow-control must contain one short window and no dwell/timing panel")
+    elif profile == "chip2_tight":
+        meta = one("META")
+        require(meta, "schema", "t64_rdram_timing_ladder_v1", "chip-2 META")
+        require(meta, "boot", "1/7/10/4", "chip-2 boot state")
+        require(meta, "candidate", "1/1/1/1", "chip-2 candidate")
+        require(meta, "selector", "2", "chip-2 selector")
+        require(meta, "dwell_ms", "0", "chip-2 bounded exposure")
+        require(meta, "reps", "7", "chip-2 paired timing windows")
+        boots = records.get("BOOT", [])
+        if len(boots) != 4 or [int(r.get("chip", "-1")) for r in boots] != list(CHIPS):
+            errors.append("initial readback of all four selectors is missing or out of order")
+        for row in boots:
+            if row.get("raw", "").lower() != RAS_BOOT or row.get("expected", "").lower() != RAS_BOOT or row.get("match") != "1":
+                errors.append("initial four-selector boot readback is missing or wrong")
+        addr = one("ADDR")
+        require(addr, "pass", "1", "chip-0 runtime address preflight")
+        before_canary = [r for r in records.get("CANARY", []) if r.get("stage") == "before"]
+        if len(before_canary) != 1 or before_canary[0].get("island_pass") != "1":
+            errors.append("chip-0 canary was not recorded intact before the write")
+        tried = one("TRY")
+        require(tried, "selector", "2", "chip-2 write selector")
+        require(tried, "ras", RAS_CHIP2_TIGHT, "chip-2 candidate RAS")
+        candidate = one("CANDIDATE_READBACK")
+        require(candidate, "pass", "1", "chip-2 candidate readback")
+        candidate_values = candidate.get("readbacks", "").lower().split(":")
+        if candidate_values != [RAS_BOOT, RAS_CHIP2_TIGHT, RAS_BOOT, RAS_BOOT]:
+            errors.append("candidate selector 2 readback or unchanged control selectors are wrong")
+        for stage in ("boot", "pre_candidate", "candidate", "restored"):
+            seen = {int(r.get("chip", "-1")) for r in records.get("INTEGRITY", [])
+                    if r.get("stage") == stage and r.get("pass") == "1" and r.get("wrong") == "0"}
+            if seen != set(CHIPS):
+                errors.append(f"missing passing four-chip integrity windows for {stage}")
+        samples = records.get("SAMPLE", [])
+        expected = {(condition, metric, rep) for condition in ("boot", "candidate", "restored")
+                    for metric in METRICS for rep in range(1, 8)}
+        actual = set()
+        for row in samples:
+            try:
+                actual.add((row.get("condition"), row.get("metric"), int(row.get("rep", "0"))))
+                if int(row.get("ticks", "0")) <= 0:
+                    errors.append("chip-2 timing sample has nonpositive raw Count ticks")
+            except ValueError:
+                errors.append("chip-2 timing sample has malformed numeric fields")
+        if actual != expected or len(samples) != len(expected):
+            errors.append(f"chip-2 paired raw timing sample set incomplete: expected {len(expected)}, found {len(samples)}")
+        restore = one("RESTORE")
+        require(restore, "profile", "chip2_tight", "chip-2 restore")
+        require(restore, "attempted", "1", "chip-2 restore")
+        require(restore, "pass", "1", "chip-2 restore")
+        restore_values = restore.get("readbacks", "").lower().split(":")
+        if restore_values != [RAS_BOOT] * 4:
+            errors.append("restore readback did not return all four selectors to boot values")
+        after_canary = [r for r in records.get("CANARY", []) if r.get("stage") == "after_restore"]
+        if len(after_canary) != 1 or after_canary[0].get("island_pass") != "1":
+            errors.append("chip-0 canary/island changed or was not recorded after restoration")
+        finals = records.get("FINAL", [])
+        if len(finals) != 4 or [int(r.get("chip", "-1")) for r in finals] != list(CHIPS):
+            errors.append("final readback of all four selectors is missing")
+        for row in finals:
+            if row.get("raw", "").lower() != RAS_BOOT or row.get("boot", "").lower() != RAS_BOOT or row.get("match") != "1":
+                errors.append("final four-selector readback is wrong")
+        if any(records.get(tag) for tag in ("DWELL", "POSITIVE_CONTROL")):
+            errors.append("chip-2 confirmation must contain no dwell or positive-control corruption row")
     elif profile == "ri_refresh":
         meta = one("META")
         require(meta, "schema", "t64_rdram_timing_ladder_v1", "RI META")
@@ -269,7 +334,7 @@ def verify_bytes(data: bytes, profile: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--capture", type=Path, required=True)
-    parser.add_argument("--profile", choices=("pak_slow_control", "ri_refresh"), required=True)
+    parser.add_argument("--profile", choices=("pak_slow_control", "ri_refresh", "chip2_tight"), required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
