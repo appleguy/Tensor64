@@ -77,5 +77,6 @@ clean:
 	rm -rf build t64_rdram_ras.z64
 
 
-$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
-	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/t64_status.o: $(PROBE_DIR)/../common/t64_status.c $(PROBE_DIR)/../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $(PROBE_DIR)/../common/t64_status.c
