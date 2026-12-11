@@ -338,9 +338,9 @@ def monitor(host: str, port: int, out: Path, deadline: float, pod: dict, pull_ck
             result["reason"] = f"pod {pj.get('status')}"
             log(f"pod status {pj.get('status')}")
             break
-        if stalls > 40:  # ~10 min with no new tokens
+        if stalls > 80:  # 20 min: the 400M final eval alone takes 13 min (524k-token set)
             result["reason"] = "stalled"
-            log("no progress for 10 min")
+            log("no progress for 20 min")
             break
         time.sleep(15)
     for name in ("metrics.json", "train.log", "pod_info.txt", "exit_code", "unit.log", "driver.log"):
