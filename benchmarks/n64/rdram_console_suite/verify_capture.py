@@ -24,7 +24,8 @@ MIB = 1024 * 1024
 ROM_ID = "t64_rdram_console_suite_v1"
 SCHEMA = "t64_rdram_console_suite_v1"
 RECEIPT_SCHEMA = "t64_rdram_console_suite_build_receipt_v1"
-EXPECTED_RAS = 0x040A1C10
+EXPECTED_RAS = 0x040A1C10  # decoded precharge/sense/restore/restore tuple
+RAS_RAW = 0x101C0A04       # the same word as the RI register read returns it (byte-swapped)
 EXPECTED_RI_REFRESH = 0x007E3634
 STATIC_REGS = ("r2_delay", "r3_mode", "r4_ref_interval", "r6_ras_interval",
                "r8_addr_select", "r9_manuf")
@@ -333,7 +334,7 @@ def verify(log_path: Path, case_list_path: Path, receipt_path: Path,
     for snapshot in ("boot", "end"):
         check(sorted(regs[snapshot]) == [0, 1, 2, 3], f"REG {snapshot} rows are incomplete")
         for d, fields in regs[snapshot].items():
-            check(parse_int(fields, "r6_ras_interval", f"REG {snapshot}", 16) == EXPECTED_RAS,
+            check(parse_int(fields, "r6_ras_interval", f"REG {snapshot}", 16) == RAS_RAW,
                   f"REG {snapshot} domain {d} RAS interval differs from 0x040a1c10")
     for d in (0, 1, 2, 3):
         for key in STATIC_REGS:

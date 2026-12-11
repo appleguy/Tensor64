@@ -82,7 +82,7 @@ def build_capture(manifest: dict, payload: bytes, build_id: str = "test-build") 
             fields = ["snapshot=%s,domain=%d,selector=%d,chip=%d,id=%d"
                       % (snapshot, d, 2 * d, [0, 2, 4, 6][d], [0, 2, 4, 4][d])]
             for reg, name, value in ((2, "delay", 0x0A), (3, "mode", 0x08), (4, "ref_interval", 0x1234),
-                                     (5, "ref_row", 0x01), (6, "ras_interval", vc.EXPECTED_RAS),
+                                     (5, "ref_row", 0x01), (6, "ras_interval", vc.RAS_RAW),
                                      (8, "addr_select", 0x0C), (9, "manuf", 0x01)):
                 fields.append("r%d_%s=%08x" % (reg, name, value))
             rows.append(("REG", ",".join(fields)))
@@ -225,6 +225,9 @@ class HelperTest(unittest.TestCase):
     def test_crc32_check_value(self) -> None:
         self.assertEqual(vc.crc32(b"123456789"), 0xCBF43926)
         self.assertEqual(vc.crc_words([0x01020304]), vc.crc32(b"\x01\x02\x03\x04"))
+
+    def test_ras_raw_is_the_byteswap_of_the_tuple(self) -> None:
+        self.assertEqual(vc.RAS_RAW, int.from_bytes(vc.EXPECTED_RAS.to_bytes(4, "big"), "little"))
 
     def test_sp_write_crc_is_repeated_chunk(self) -> None:
         chunk = b"".join(vc.sp_dmem_pattern(i).to_bytes(4, "big")
