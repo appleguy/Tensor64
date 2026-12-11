@@ -74,6 +74,11 @@ now 20 minutes.
 Total spend for the whole task: **~$0.58** (training pod $0.568 + $0.008 failed probes). No credit
 bought, no network volume, one pod at a time; `GET /pods` after the run: none.
 
+Temporal: the first work item (`lane/opencode/tensor64.runpod.owner`) closed as
+`unknown_settlement` (lease lost before the result was signalled), so the authoritative verdict is
+recorded on `lane/opencode/tensor64.runpod.owner.closeout2`: `completed`, detail = this report's
+path and the result above.
+
 ## Reproduce
 
 ```sh
