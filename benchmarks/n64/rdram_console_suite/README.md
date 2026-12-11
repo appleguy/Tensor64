@@ -99,9 +99,12 @@ All values are raw Count ticks; MB/s is derived, not measured.
 3. All 24 pattern rows and nine retention rows report zero mismatches; every
    retention dwell is within 1% of its nominal Count count.
 4. Mapping, aliasing, island canary and address bounds pass. `REG` boot/end are
-   identical except the moving REF_ROW cursor; RI refresh stays
-   `0x007e3634`; DOM1 stays `64/18/7/3`; VI is zero at boot, in every measured
-   window and at end; `RI_RERROR` is unchanged.
+   identical outside two documented moving fields: the REF_ROW cursor and the
+   auto-calibrated MODE current-control (CC) bits 6/7/14/15/22/23 (SCO-164 saw
+   those move with zero stores). RI timing is unchanged, RI refresh config
+   (low 16 bits) stays `0x3634` while its upper refresh-row cursor may move;
+   DOM1 stays `64/18/7/3`; VI is zero at boot, in every measured window and at
+   end; `RI_RERROR` is unchanged.
 5. The `DONE` CRC equals the CRC recomputed over the captured rows; the raw
    capture carries exactly one pre-listener UUID marker; the uploaded ROM
    reads back byte-identical; the known-good demo restores and reads back

@@ -251,10 +251,19 @@ static void read_rdram_snapshot(uint32_t out[DOMAIN_COUNT][REG_COUNT])
 
 static bool rdram_static_regs_same(void)
 {
+    /* MODE bits 6/7/14/15/22/23 are the 6-bit current-control (CC) field.
+       SCO-164 saw those bits move with zero stores; they are auto-calibration,
+       not configuration. REF_ROW (reg 5) is the moving next-refresh cursor. */
     for (unsigned d = 0; d < DOMAIN_COUNT; ++d) {
         for (unsigned r = 0; r < REG_COUNT; ++r) {
-            if (g_rdram_regs[r] == 5u) /* REF_ROW is the moving next-refresh cursor */
+            if (g_rdram_regs[r] == 5u)
                 continue;
+            if (g_rdram_regs[r] == 3u) {
+                if ((g_regs_boot[d][r] & ~0x00C0C0C0u) !=
+                    (g_regs_end[d][r] & ~0x00C0C0C0u))
+                    return false;
+                continue;
+            }
             if (g_regs_boot[d][r] != g_regs_end[d][r])
                 return false;
         }
@@ -1214,8 +1223,11 @@ int main(void)
     emit_cases();
 
     bool regs_same = rdram_static_regs_same();
+    /* RI refresh upper bits are the moving next-refresh row cursor; the low
+       16 bits (0x3634 here) are the clean/dirty interval configuration. */
     bool ri_same = g_ri_boot.mode == g_ri_end.mode && g_ri_boot.config == g_ri_end.config &&
-                   g_ri_boot.select == g_ri_end.select && g_ri_boot.refresh == g_ri_end.refresh &&
+                   g_ri_boot.select == g_ri_end.select &&
+                   (g_ri_boot.refresh & 0xFFFFu) == (g_ri_end.refresh & 0xFFFFu) &&
                    g_ri_boot.latency == g_ri_end.latency;
     bool ri_errors_same = g_ri_boot.rerror == g_ri_end.rerror;
     bool dom1_same = memcmp(g_dom1_boot, dom1_boot, sizeof(g_dom1_boot)) == 0;

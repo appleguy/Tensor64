@@ -308,6 +308,60 @@ class VerifierEndToEndTest(unittest.TestCase):
         self.assertFalse(summary["passed"])
         self.assertTrue(any("CRC-32" in error for error in summary["errors"]))
 
+    @staticmethod
+    def edit_row(rows, kind, pred, **changes):
+        out = []
+        hit = False
+        for k, fields in rows:
+            if k == kind and pred(fields):
+                for key, value in changes.items():
+                    import re
+                    fields = re.sub(rf"(^|,){key}=[^,]*",
+                                    lambda m: m.group(1) + f"{key}={value}", fields, count=1)
+                hit = True
+            out.append((k, fields))
+        if not hit:
+            raise AssertionError(f"no {kind} row matched")
+        return out
+
+    def test_cc_field_movement_is_accepted(self) -> None:
+        manifest = make_manifest()
+        payload = make_payload()
+        rows = build_capture(manifest, payload)
+        rows = self.edit_row(rows, "REG", lambda f: "snapshot=boot" in f and "domain=1," in f,
+                             r3_mode="0640c080")
+        rows = self.edit_row(rows, "REG", lambda f: "snapshot=end" in f and "domain=1," in f,
+                             r3_mode="0640c0c0")
+        summary = self.run_verify(rows, payload, manifest)
+        self.assertTrue(summary["passed"], summary["errors"])
+
+    def test_non_cc_mode_change_fails(self) -> None:
+        manifest = make_manifest()
+        payload = make_payload()
+        rows = build_capture(manifest, payload)
+        rows = self.edit_row(rows, "REG", lambda f: "snapshot=end" in f and "domain=1," in f,
+                             r3_mode="06408000")
+        summary = self.run_verify(rows, payload, manifest)
+        self.assertFalse(summary["passed"])
+        self.assertTrue(any("r3_mode" in error for error in summary["errors"]))
+
+    def test_ri_refresh_cursor_movement_is_accepted(self) -> None:
+        manifest = make_manifest()
+        payload = make_payload()
+        rows = build_capture(manifest, payload)
+        rows = self.edit_row(rows, "RI", lambda f: "snapshot=end" in f, refresh="007f3634")
+        summary = self.run_verify(rows, payload, manifest)
+        self.assertTrue(summary["passed"], summary["errors"])
+
+    def test_ri_refresh_config_change_fails(self) -> None:
+        manifest = make_manifest()
+        payload = make_payload()
+        rows = build_capture(manifest, payload)
+        rows = self.edit_row(rows, "RI", lambda f: "snapshot=end" in f, refresh="007e3635")
+        summary = self.run_verify(rows, payload, manifest)
+        self.assertFalse(summary["passed"])
+        self.assertTrue(any("refresh config" in error for error in summary["errors"]))
+
     def test_missing_stage_row_fails(self) -> None:
         manifest = make_manifest()
         payload = make_payload()

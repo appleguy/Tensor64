@@ -28,7 +28,9 @@ EXPECTED_RAS = 0x040A1C10
 EXPECTED_RI_REFRESH = 0x007E3634
 STATIC_REGS = ("r2_delay", "r3_mode", "r4_ref_interval", "r6_ras_interval",
                "r8_addr_select", "r9_manuf")
-RI_STATIC = ("mode", "config", "select", "refresh", "latency")
+RI_STATIC = ("mode", "config", "select", "latency")
+MODE_CC_MASK = 0x00C0C0C0  # MODE bits that hold the auto-calibrated current control
+RI_REFRESH_CONFIG_MASK = 0xFFFF
 PATTERN_NAMES = ("aa55", "address", "inverse_address", "walking_one",
                  "walking_zero", "zero", "one", "prng")
 DWELLS = (1, 10, 60)
@@ -335,6 +337,11 @@ def verify(log_path: Path, case_list_path: Path, receipt_path: Path,
                   f"REG {snapshot} domain {d} RAS interval differs from 0x040a1c10")
     for d in (0, 1, 2, 3):
         for key in STATIC_REGS:
+            if key == "r3_mode":
+                check((parse_int(regs["boot"][d], key, "REG", 16) & ~MODE_CC_MASK) ==
+                      (parse_int(regs["end"][d], key, "REG", 16) & ~MODE_CC_MASK),
+                      f"RDRAM register {key} changed on domain {d} outside the CC field")
+                continue
             check(regs["boot"][d].get(key) == regs["end"][d].get(key),
                   f"RDRAM register {key} changed on domain {d}")
 
@@ -349,8 +356,12 @@ def verify(log_path: Path, case_list_path: Path, receipt_path: Path,
     if ri_boot and ri_end:
         for key in RI_STATIC:
             check(ri_boot.get(key) == ri_end.get(key), f"RI register {key} changed during the run")
-        check(ri_boot.get("refresh") == f"{EXPECTED_RI_REFRESH:08x}",
-              "RI refresh is not the documented boot value 0x007e3634")
+        boot_refresh = parse_int(ri_boot, "refresh", "RI", 16)
+        end_refresh = parse_int(ri_end, "refresh", "RI", 16)
+        check(boot_refresh & RI_REFRESH_CONFIG_MASK == EXPECTED_RI_REFRESH & RI_REFRESH_CONFIG_MASK,
+              "RI refresh config is not the documented boot value 0x007e3634")
+        check(boot_refresh & RI_REFRESH_CONFIG_MASK == end_refresh & RI_REFRESH_CONFIG_MASK,
+              "RI refresh config changed during the run")
         check(ri_boot.get("rerror") == ri_end.get("rerror"), "RI read-error register changed")
     dom1 = {"boot": snapshot("DOM1", "boot"), "end": snapshot("DOM1", "end")}
     check(all(dom1.values()), "DOM1 boot/end snapshots missing")
@@ -615,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--output", type=Path)
     args = ap.parse_args(argv)
     try:
-        summary = verify(args.log, args.case_list, args.build_receipt, args.rom, args.payload)
+        summary = verify(args.log, args.case_list, args.build_receipt, args.rom, args.asset)
     except (OSError, ValueError, KeyError) as exc:
         summary = {"schema": "t64_rdram_console_suite_summary_v1", "passed": False,
                    "errors": [f"{type(exc).__name__}: {exc}"]}
