@@ -42,6 +42,10 @@ endif
 ifeq ($(X5V6_PI_FAST),1)
 CFLAGS += -DX5V6_PI_FAST=1
 endif
+# Opt-in per-stage state CRC probe (CDB3 console localization). No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_PROBE),1)
+CFLAGS += -DX5V6_PROBE=1
+endif
 # Opt-in per-pack weight check (RSP lane-sum signature + CPU Fletcher + slow re-read). No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_WCHECK),1)
 CFLAGS += -DX5V6_WCHECK=1
@@ -113,7 +117,7 @@ ifeq ($(X5V6_EMU),1)
 DFS_FILES += cdb3_sd_index.bin cdb3_sd_sectors.bin
 endif
 endif
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(if $(filter 1,$(X5V6_PROBE)),$(BUILD_DIR)/e2e_probe.o,) $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
 # Opt-in I-cache layout pad (x5v6_text_pad.c), linked right after main.o. No change to legacy builds.
 ifneq ($(X5V6_TEXT_PAD),)
 OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/x5v6_text_pad.o $(filter-out $(BUILD_DIR)/main.o,$(OBJS))
@@ -137,6 +141,9 @@ $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/t64_status.o: $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.c $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/e2e_probe.o: $(SOURCE_DIR)/e2e_probe.c $(SOURCE_DIR)/e2e_probe.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 -include $(wildcard $(BUILD_DIR)/*.d)

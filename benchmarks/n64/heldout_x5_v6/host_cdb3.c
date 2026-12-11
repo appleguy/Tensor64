@@ -2,6 +2,7 @@
  * guest sector backend, and feeds each greedy prediction back into the model. */
 #define X5V6_CDB3_IMPL 1
 #include "e2e_core.h"
+#include "e2e_probe.h"
 #ifndef X5V6_CDB3
 #define X5V6_CDB3 1
 #endif
@@ -145,6 +146,14 @@ int main(int argc, char **argv) {
     if (!sd) return 7;
     e_backend be = e_cpu_backend;
     be.moe_select = select_expert;
+    const char *probe_env = getenv("CDB3_PROBE");
+    const unsigned probe_on = probe_env && probe_env[0] == '1';
+    const char *prompt_env = getenv("CDB3_PROMPT_INDEX");
+    e_probe_prompt = prompt_env ? (unsigned)atoi(prompt_env) : 0u;
+    const char *off_env = getenv("CDB3_ENGRAM_OFF");
+    e_engram_off = off_env && off_env[0] == '1';
+    e_probe_s = &s_global;
+    if (probe_on) e_stage_hook = e_probe_hook;
     e_state_reset(&s_global);
     if (!x5v6_cdb3_default_routes(s_global.moe_next, s_global.moe_gate_next)) return 7;
     x5v6_cdb3_history hist = {E_VOCAB, E_VOCAB};
@@ -154,7 +163,9 @@ int main(int argc, char **argv) {
         unsigned id = i < prefix ? ((unsigned)ids[2*i] << 8) | ids[2*i+1] : (unsigned)token;
         bool logits = i + 1 >= prefix;
         if (id >= E_VOCAB || !x5v6_cdb3_read_rows(&hist, id, s_global.engram_mem, read_sector, sd)) return 8;
+        e_probe_on = probe_on && (i == 0 || i + 1 == prefix);
         token = e_step(&m_global, &s_global, &be, id, logits);
+        if (e_probe_on) { e_probe_on = 0; e_probe_done(); }
         if (token < 0) { fprintf(stderr, "step failed pos=%u id=%u\n", i, id); return 9; }
         if (logits) printf("%u %u %u %08x %08x\n", i, id, (unsigned)token,
                            e_crc32_be_floats(s_global.logits, E_VOCAB),

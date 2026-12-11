@@ -510,8 +510,12 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         target = source / CORE / name
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
         hashes[OWN + name] = w7.sha256(data)
+    # e2e_probe.h is the call-site macro + declarations; stage it always so x5v6_main.c compiles in every opt-in.
+    data = (ROOT / OWN / "e2e_probe.h").read_bytes()
+    (source / CORE / "e2e_probe.h").write_bytes(data)
+    hashes[OWN + "e2e_probe.h"] = w7.sha256(data)
     if cdb3:  # staged only for the learned CDB3 bindings, so default build ids are unchanged
-        for name in ("x5v6_cdb3.h", "host_cdb3.c"):
+        for name in ("x5v6_cdb3.h", "host_cdb3.c", "e2e_probe.c"):
             data = (ROOT / OWN / name).read_bytes()
             (source / CORE / name).write_bytes(data)
             hashes[OWN + name] = w7.sha256(data)

@@ -125,12 +125,54 @@ def layout(m: dict, base_lba: int) -> tuple[str, list[dict]]:
     return "\n".join(lines), tables
 
 
-def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu: bool) -> tuple[Path, Path]:
+PROBE_ENGRAM_OFF_PROMPT = 3   # prompt 3 runs the v2 Engram block skipped (probe builds only)
+
+
+def patch_probe_core(core: str) -> str:
+    """Insert the per-stage probe marks into the staged e2e_core.c.
+
+    Only probe builds get this text, so ship ROMs keep the patched core byte for
+    byte. e_probe_mark() is inert unless the driver arms a step."""
+    def one(text: str, old: str, new: str) -> str:
+        if text.count(old) != 1:
+            raise ValueError(f"probe core anchor drift: {old[:60]!r}")
+        return text.replace(old, new)
+    core = one(core, '#include "e2e_core.h"\n', '#include "e2e_core.h"\n#include "e2e_probe.h"\n')
+    core = one(core,
+               "            if (g == 0 && r == 0 && l == 0) {\n                const e_mat ek =",
+               "            if (g == 0 && r == 0 && l == 0 && !e_engram_off) {\n"
+               "                e_probe_mark(E_PM_ENG_PRE, s);\n                const e_mat ek =")
+    core = one(core,
+               "                if (!quantize(s->engram_mem, E_D, &s->quant) ||\n"
+               "                    !gemv_with_quant(s, be, &ek, &s->quant, s->a) ||\n"
+               "                    !gemv_with_quant(s, be, &ev, &s->quant, s->down)) return -1;\n",
+               "                if (!quantize(s->engram_mem, E_D, &s->quant)) return -1;\n"
+               "                e_probe_mark(E_PM_ENG_Q, s);\n"
+               "                if (!gemv_with_quant(s, be, &ek, &s->quant, s->a) ||\n"
+               "                    !gemv_with_quant(s, be, &ev, &s->quant, s->down)) return -1;\n"
+               "                e_probe_mark(E_PM_ENG_GEMV, s);\n")
+    core = one(core,
+               "                rms_norm(s->a, x5v6_cdb3_eng_norm[1], s->o);\n",
+               "                rms_norm(s->a, x5v6_cdb3_eng_norm[1], s->o);\n"
+               "                e_probe_mark(E_PM_ENG_NORM, s);\n")
+    core = one(core,
+               "                x5v6_cdb3_add_gated(s->x, s->down, gate, E_D);\n",
+               "                x5v6_cdb3_add_gated(s->x, s->down, gate, E_D);\n"
+               "                e_probe_mark(E_PM_ENG_ADD, s);\n")
+    return core
+
+
+def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu: bool,
+                 probe: bool = False) -> tuple[Path, Path]:
     source, work = out / "source", out / "build"
     fsroot = work / "obj/fsroot"
     fsroot.mkdir(parents=True, exist_ok=True)
     hashes = b.staged_source(source, moe_e=MOE_E, cdb3=True, vocab=VOCAB, ctx=CTX)
     cdir = source / b.CORE
+    if probe:
+        core_path = cdir / "e2e_core.c"
+        core_path.write_text(patch_probe_core(core_path.read_text()))
+        hashes["probe:patched_e2e_core.c"] = digest(core_path)
     if emu:
         # One live record per generated token, so a divergence at pos >127 is readable even when the
         # replay pack lacks the divergent token's Engram sector and the run stops at the row read.
@@ -161,7 +203,8 @@ def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu:
     return source, work
 
 
-def run_oracle(source: Path, work: Path, export: Path, prompt_paths: list[Path]) -> list[list[dict]]:
+def run_oracle(source: Path, work: Path, export: Path, prompt_paths: list[Path],
+               probe: bool = False) -> list[list[dict]]:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler unavailable")
@@ -172,14 +215,27 @@ def run_oracle(source: Path, work: Path, export: Path, prompt_paths: list[Path])
                     f"-DX5V6_G={GROUPS}", f"-DX5V6_R={LOOPS}", f"-DX5V6_MOE_E={MOE_E}",
                     f"-DX5V6_MOE_EXPERT={MOE_EXPERT}", "-DX5V6_MOE_ROUTER_GEMV=0",
                     "-DX5V6_A2=1", "-DX5V6_CDB3=1", f"-DX5V6_VOCAB={VOCAB}", f"-DX5V6_CTX={CTX}",
-                    str(cdir / "host_cdb3.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(exe)],
+                    str(cdir / "host_cdb3.c"), str(cdir / "e2e_core.c"), str(cdir / "e2e_probe.c"),
+                    "-DE_PROBE_HOST=1", "-lm", "-o", str(exe)],
                    check=True)
     args = [str(export / name) for name in ["x5_resident.bin"] + ASSETS[2:] + ["x5_aux.bin"]]
     out = []
     for p, prompt in enumerate(prompt_paths):
+        env = dict(os.environ)
+        if probe:
+            env["CDB3_PROBE"] = "1"
+            env["CDB3_PROMPT_INDEX"] = str(p)
+            if p == PROBE_ENGRAM_OFF_PROMPT:
+                env["CDB3_ENGRAM_OFF"] = "1"
         cp = subprocess.run([str(exe), *args, str(prompt), str(export / TABLE)], check=True,
-                            stdout=subprocess.PIPE, text=True)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         (work.parent / f"c2k-host-oracle-20261210-p{p}.log").write_text(cp.stdout)
+        if probe:
+            bad = [ln for ln in cp.stderr.splitlines()
+                   if ln and not ln.startswith(("P,", "K,", "M,", "PDONE,"))]
+            if bad:
+                raise RuntimeError(f"unexpected host probe output: {bad[:3]}")
+            (work.parent / f"c2k-host-oracle-20261210-p{p}.probe.log").write_text(cp.stderr)
         rows = [ln.split() for ln in cp.stdout.splitlines()]
         if len(rows) != DECODE:
             raise RuntimeError(f"HOST oracle prompt {p} returned {len(rows)} outputs, expected {DECODE}")
@@ -230,7 +286,8 @@ def pack_sector_replay(export: Path, work: Path, prompts: list[list[int]], gen: 
     return len(sectors)
 
 
-def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, remote: bool) -> Path:
+def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, remote: bool,
+              probe: bool = False) -> Path:
     tag = "emu" if emu else "sd"
     build_id = f"t64rom1:cdb3g5l2moe10f704:{tag}"
 
@@ -242,7 +299,8 @@ def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, rem
                 "X5V6_ENGRAM_REAL=" + ("0" if emu else "1"), f"X5V6_MOE_E={MOE_E}", f"X5V6_MOE_EXPERT={MOE_EXPERT}",
                 "X5V6_MOE_ROUTER_GEMV=0", "X5V6_SD_BRAM=0", "X5V6_RDRAM_LIMIT=8357228",
                 "X5V6_A2=1", "X5V6_CDB3=1", f"X5V6_CDB3_CONFIG_SHA={cfg_sha}",
-                f"X5V6_VOCAB={VOCAB}", f"X5V6_CTX={CTX}", f"X5V6_EMU={int(emu)}", "all"]
+                f"X5V6_VOCAB={VOCAB}", f"X5V6_CTX={CTX}", f"X5V6_EMU={int(emu)}", "all"] + (
+                ["X5V6_PROBE=1"] if probe else [])
 
     rom_path = work / "e2e_decoder_v1.z64"
     if remote:
@@ -289,6 +347,8 @@ def main() -> int:
     ap.add_argument("--mac-toolchain", action="store_true", help="build remotely on mac.local")
     ap.add_argument("--inst", type=Path, default=INST, help="native libdragon prefix")
     ap.add_argument("--sd-base-lba", type=int, help="required for physical ROM, matching raw table placement")
+    ap.add_argument("--probe", action="store_true",
+                    help="emit per-stage state CRCs over the debug channel and skip Engram on prompt 3")
     a = ap.parse_args()
     if a.rom == "sd" and a.sd_base_lba is None:
         ap.error("--rom sd requires the raw Engram table starting LBA")
@@ -309,21 +369,24 @@ def main() -> int:
     prompts, prompt_len = read_prompts(a.prompts)
     header, tables = layout(m, base_lba)
     cfg_sha = hashlib.sha256(json.dumps(m["config"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    source, work = stage_source(a.out, a.export, prompt_blob(prompts), header, a.rom == "emu")
-    decoded = run_oracle(source, work, a.export, a.prompts)
+    source, work = stage_source(a.out, a.export, prompt_blob(prompts), header, a.rom == "emu", probe=a.probe)
+    decoded = run_oracle(source, work, a.export, a.prompts, probe=a.probe)
     print(f"HOST integer oracle: {sum(map(len, decoded))} output IDs across {len(decoded)} prompts", flush=True)
     receipt = dict(config_sha256=cfg_sha, manifest_sha256=digest(a.export / "manifest.json"),
                    tokenizer_sha256=TOK_SHA, prompt_sha256=[digest(p) for p in a.prompts],
                    prompts=[dict(path=str(p), ids=ids) for p, ids in zip(a.prompts, prompts)],
                    prompt_len=prompt_len, ctx=CTX, decode_tokens=DECODE, decode=decoded,
-                   rom_mode=a.rom, sd_base_lba=base_lba)
+                   rom_mode=a.rom, sd_base_lba=base_lba,
+                   probe=dict(enabled=a.probe, engram_off_prompt=PROBE_ENGRAM_OFF_PROMPT if a.probe else None,
+                              host_stage_logs=([str(a.out / f"c2k-host-oracle-20261210-p{p}.probe.log")
+                                                for p in range(len(a.prompts))] if a.probe else [])))
     if a.rom == "emu":
         receipt["replay_unique_sectors"] = pack_sector_replay(
             a.export, work, prompts, [[r["token_id"] for r in rows] for rows in decoded], tables)
     dest = a.out / "c2k-runtime-build-receipt-20261210.json"
     write_json(dest, receipt)
     if a.rom:
-        rom = build_rom(source, work, a.inst, cfg_sha, a.rom == "emu", a.mac_toolchain)
+        rom = build_rom(source, work, a.inst, cfg_sha, a.rom == "emu", a.mac_toolchain, probe=a.probe)
         receipt.update(rom=str(rom), rom_bytes=rom.stat().st_size, rom_sha256=digest(rom))
         write_json(dest, receipt)
         print(rom)

@@ -21,6 +21,7 @@ static t64_status_data x5_screen = {.phase="BOOT"};
 #include "x5v6_engram_real.h"
 #include "x5v6_expected.h"
 #include "x5v6_moe.h"
+#include "e2e_probe.h"
 #include "x5v6_sd_bram_sched.h"
 #if X5V6_SD_STAGE_CHECK
 #include "x5v6_sd_stage_gate.h"
@@ -276,6 +277,7 @@ static inline void kernel_cache_wbi(void *p, size_t n) {
 static volatile uint32_t sd_stage_failed;
 static bool sd_service(bool force);
 static void stage_hook(unsigned stage, unsigned begin) {
+    E_PROBE_HOOK(stage, begin);
     x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage);
     if (x5v6_stage_can_service(begin, stream.policy == POL_SD_SCHED,
                                sd_pending, chain.sd_hold, chain.pending, sd_stage_failed) &&
@@ -283,7 +285,10 @@ static void stage_hook(unsigned stage, unsigned begin) {
         sd_stage_failed = 1;
 }
 #else
-static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }
+static void stage_hook(unsigned stage, unsigned begin) {
+    E_PROBE_HOOK(stage, begin);
+    x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage);
+}
 #endif
 static inline uint16_t rsp_arg(unsigned kind) { return (uint16_t)((kind << 12) | (rsp_cnt[kind]++ & 0xfffu)); }
 
@@ -1577,7 +1582,18 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
         stream.tok_pass = 0;
         cdb3_rsp_wait = 0;
         bool logits = i + 1 >= prefix;
+#if X5V6_PROBE
+        /* Prefill runs before the timed loop installs stage_hook, so point the
+         * decoder straight at the probe for these steps. Disarmed, it returns. */
+        e_probe_s = &state; e_probe_prompt = prompt_index;
+        e_stage_hook = e_probe_hook;
+        e_probe_on = (i == 0 || i + 1 == prefix);
+        e_engram_off = prompt_index == X5V6_PROBE_ENGRAM_OFF_PROMPT;
+#endif
         int token = e_step(&model, &state, &rsp_backend, input, logits);
+#if X5V6_PROBE
+        if (e_probe_on) { e_probe_on = 0; e_probe_done(); }
+#endif
         uint32_t wall = TICKS_READ() - t;
         if (token < 0) {
             X5_STEP_FAIL("cdb3_step", "pos=%u,input=%u", i, input);
