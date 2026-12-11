@@ -438,14 +438,6 @@ static void k_seq_store(uintptr_t base, unsigned domain, uint32_t words)
     __asm__ volatile("sync" ::: "memory");
 }
 
-static uint32_t crc_seq_store(unsigned domain, uint32_t words)
-{
-    uint32_t crc = 0;
-    for (uint32_t i = 0; i < words; ++i)
-        crc = crc_word_be(crc, word_pattern(domain + 5u, i));
-    return crc;
-}
-
 static void k_stride_read(uintptr_t base, uint32_t count, uint32_t stride)
 {
     for (uint32_t i = 0; i < count; ++i)
