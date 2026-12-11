@@ -164,7 +164,7 @@ def main() -> int:
     with sc64_session(f"RDRAM console suite stock arm; <={int(args.session_limit)}s",
                       wait_timeout=300.0, hold_timeout=args.session_limit + 120.0,
                       preflight_ping=True, teardown_reboot=False) as session:
-        port = args.port or session.port
+        port = args.port or discover_port()
         meta["port"] = port
         identity = session.identify()
         meta["console_identity"] = identity or "unknown"
