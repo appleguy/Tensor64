@@ -21,7 +21,7 @@ def save():
     (out / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 save()
 
-with sc64_session("CDB3 console run; <=13min", wait_timeout=120.0, hold_timeout=900.0,
+with sc64_session("CDB3 console 4-prompt run; <=35min", wait_timeout=120.0, hold_timeout=2400.0,
                   preflight_ping=True, teardown_reboot=False) as session:
     port = live.choose_port(); receipt["port"] = port; save()
     cp = subprocess.run([str(live.DEPLOYER), "-p", port, "upload", "--reboot", "--save-type", "sram",
@@ -42,7 +42,7 @@ with sc64_session("CDB3 console run; <=13min", wait_timeout=120.0, hold_timeout=
         finally:
             q.put(None)
     threading.Thread(target=reader, daemon=True).start()
-    deadline = time.monotonic() + 760.0
+    deadline = time.monotonic() + 1900.0
     lines = 0
     with (out / "guest_usb.log").open("w") as log:
         while time.monotonic() < deadline:

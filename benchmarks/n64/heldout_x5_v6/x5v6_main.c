@@ -1515,7 +1515,10 @@ static bool cdb3_open_sectors(void) {
     return true;
 }
 #else
-#define cdb3_log w7_log
+/* SD build: the full per-token row goes over the USB debug stream, because 4x64 full rows
+ * overflow the 32 KiB SRAM telemetry payload. SRAM keeps one compact parity row per token
+ * (pos/in/id/logit CRC/Engram CRC/reads) plus per-prompt timing sums, which fit with room. */
+#define cdb3_log(...) debugf(__VA_ARGS__)
 #endif
 
 static bool cdb3_guest_sector(void *opaque, uint32_t lba, uint8_t *dst) {
@@ -1548,7 +1551,7 @@ typedef struct {
     uint32_t logit_crc, mem_crc, wall, pi_wait, sd_io, rsp_wait;
 } cdb3_tok;
 
-static bool cdb3_generate(const uint8_t *ids, unsigned prefix) {
+static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_index) {
     cdb3_tok rec[CDB3_DECODE_TOKENS];
     x5v6_cdb3_history hist = {E_VOCAB, E_VOCAB};
     unsigned next = 0, n = 0;
@@ -1595,21 +1598,41 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix) {
     if (rdram_peak > X5V6_RDRAM_LIMIT) return false;
     for (unsigned i = 0; i < n; ++i) {
         cdb3_tok *r = &rec[i];
-        cdb3_log("T64BENCH,CDB3_TOK,pos=%u,in=%u,id=%u,crc=%08x,mem=%08x,reads=%u,wall=%u,pi_wait=%u,sd_io=%u,rsp_wait=%u,pi_bytes=%u,pi_transfers=%u\n",
-               r->pos, r->input, r->token, (unsigned)r->logit_crc, (unsigned)r->mem_crc, r->reads,
+        cdb3_log("T64BENCH,CDB3_TOK,prompt=%u,pos=%u,in=%u,id=%u,crc=%08x,mem=%08x,reads=%u,wall=%u,pi_wait=%u,sd_io=%u,rsp_wait=%u,pi_bytes=%u,pi_transfers=%u\n",
+               prompt_index, r->pos, r->input, r->token, (unsigned)r->logit_crc, (unsigned)r->mem_crc, r->reads,
                (unsigned)r->wall, (unsigned)r->pi_wait, (unsigned)r->sd_io,
                (unsigned)r->rsp_wait, r->bytes, r->transfers);
     }
-    cdb3_log("T64BENCH,CDB3_MAP,peak=%u,ring=%u,kv=%u,state=%u,model=%u,heap=%u,transfers=%llu,pi_bytes=%llu,tokens=%u,hz=%u\n",
-           (unsigned)rdram_peak, (unsigned)RING_TOTAL_BYTES, (unsigned)(sizeof(state.kc) + sizeof(state.vc) +
+#if !(defined(X5V6_EMU) && X5V6_EMU)
+    {
+        unsigned long long wall_sum = 0, pi_sum = 0, sd_sum = 0, rsp_sum = 0;
+        for (unsigned i = 0; i < n; ++i) {
+            cdb3_tok *r = &rec[i];
+            t64_hwtelemetry_logf("T64BENCH,CDB3_TOK,prompt=%u,pos=%u,in=%u,id=%u,crc=%08x,mem=%08x,reads=%u\n",
+                   prompt_index, r->pos, r->input, r->token, (unsigned)r->logit_crc, (unsigned)r->mem_crc, r->reads);
+            wall_sum += r->wall; pi_sum += r->pi_wait; sd_sum += r->sd_io; rsp_sum += r->rsp_wait;
+        }
+        t64_hwtelemetry_logf("T64BENCH,CDB3_TIME,prompt=%u,n=%u,wall=%llu,pi_wait=%llu,sd_io=%llu,rsp_wait=%llu\n",
+               prompt_index, n, wall_sum, pi_sum, sd_sum, rsp_sum);
+    }
+#endif
+    cdb3_log("T64BENCH,CDB3_MAP,prompt=%u,peak=%u,ring=%u,kv=%u,state=%u,model=%u,heap=%u,transfers=%llu,pi_bytes=%llu,tokens=%u,hz=%u\n",
+           prompt_index, (unsigned)rdram_peak, (unsigned)RING_TOTAL_BYTES, (unsigned)(sizeof(state.kc) + sizeof(state.vc) +
            sizeof(state.ks) + sizeof(state.vs)), (unsigned)sizeof(state), (unsigned)sizeof(model),
            (unsigned)heap_peak, (unsigned long long)stream.transfers, (unsigned long long)stream.pi_bytes,
            (unsigned)state.pos, (unsigned)TICKS_PER_SECOND);
+#if !(defined(X5V6_EMU) && X5V6_EMU)
+    t64_hwtelemetry_logf("T64BENCH,CDB3_MAP,prompt=%u,peak=%u,ring=%u,kv=%u,state=%u,model=%u,heap=%u,transfers=%llu,pi_bytes=%llu,tokens=%u,hz=%u\n",
+           prompt_index, (unsigned)rdram_peak, (unsigned)RING_TOTAL_BYTES, (unsigned)(sizeof(state.kc) + sizeof(state.vc) +
+           sizeof(state.ks) + sizeof(state.vs)), (unsigned)sizeof(state), (unsigned)sizeof(model),
+           (unsigned)heap_peak, (unsigned long long)stream.transfers, (unsigned long long)stream.pi_bytes,
+           (unsigned)state.pos, (unsigned)TICKS_PER_SECOND);
+#endif
     return true;
 }
 #endif
 
-static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len) {
+static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len, unsigned prompt_index) {
     const char *name = cfg->name;
     bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
 #if X5V6_VI_OFF
@@ -1731,7 +1754,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     x5_screen.phase = "DECODE";
     x5_screen.tokens = CDB3_DECODE_TOKENS;
     t64_status_update(&x5_screen);
-    if (!cdb3_generate(prompt_ids, prompt_len)) goto fail;
+    if (!cdb3_generate(prompt_ids, prompt_len, prompt_index)) goto fail;
     p5_stop();
     free_case_memory(&resident);
     return CASE_OK;
@@ -2144,13 +2167,14 @@ int main(void) {
 #endif
     void *prompts = NULL; size_t prompts_n = 0;
     if (!load_asset("prompts.bin", &prompts, &prompts_n) || prompts_n < 24 || memcmp(prompts, "T64PRM01", 8) ||
-        rd32be((uint8_t *)prompts + 8) != 1 || rd32be((uint8_t *)prompts + 12) != 1) goto failed;
+        rd32be((uint8_t *)prompts + 8) == 0 || rd32be((uint8_t *)prompts + 12) != 1) goto failed;
     uint8_t *pb = prompts; unsigned prompt_len = rd32be(pb + 16);
+    unsigned prompt_count = rd32be(pb + 8);
 #if X5V6_CDB3
-    if (!prompt_len || prompt_len > E_CTX - (CDB3_DECODE_TOKENS - 1) ||
-        prompts_n != 20 + 2 * prompt_len) goto failed;
+    if (prompt_count > 16 || !prompt_len || prompt_len > E_CTX - (CDB3_DECODE_TOKENS - 1) ||
+        prompts_n != 20 + 2ull * prompt_count * prompt_len) goto failed;
 #else
-    if (prompt_len != 128 || prompts_n < 20 + 2 * prompt_len) goto failed;
+    if (prompt_count != 1 || prompt_len != 128 || prompts_n < 20 + 2 * prompt_len) goto failed;
 #endif
     const uint8_t *ids = pb + 20;
     sd_ids = pb + 20;
@@ -2213,25 +2237,29 @@ int main(void) {
 #if X5V6_EMU
         if (cfg->policy != POL_P5 || rep) continue;   /* no SD card in ares */
 #endif
-        x5_screen.prompt=rep*N_CASES+c+1; x5_screen.prompts=T64_X5V6_REPS*N_CASES; t64_status_update(&x5_screen);
-        w7_log("T64BENCH,X5_CASE_START,case=%s,rep=%u,policy=%s,cache=cpu_read_ranges,trace=1,steady=%u\n",
-               cfg->name, rep, cfg->policy_name, (unsigned)cfg->steady);
-        debugf("X5P,case=%s,rep=%u,phase=start,ticks=%u\n", cfg->name, rep, (unsigned)TICKS_READ());
-        case_result r = run_case(cfg, rep, ids, prompt_len);
-        if (r == CASE_FAIL) goto failed;
-        debugf("X5P,case=%s,rep=%u,phase=end,ticks=%u\n", cfg->name, rep, (unsigned)TICKS_READ());
-        sc64aux_poll(); if (sc64aux_halted()) goto failed;
+        for (unsigned p = 0; p < prompt_count; ++p) {
+            x5_screen.prompt=p+1; x5_screen.prompts=prompt_count; t64_status_update(&x5_screen);
+            w7_log("T64BENCH,X5_CASE_START,case=%s,rep=%u,prompt=%u,prompts=%u,policy=%s,cache=cpu_read_ranges,trace=1,steady=%u\n",
+                   cfg->name, rep, p, prompt_count, cfg->policy_name, (unsigned)cfg->steady);
+            debugf("X5P,case=%s,rep=%u,prompt=%u,phase=start,ticks=%u\n", cfg->name, rep, p, (unsigned)TICKS_READ());
+            case_result r = run_case(cfg, rep, ids + (size_t)p * 2 * prompt_len, prompt_len, p);
+            if (r == CASE_FAIL) goto failed;
+            debugf("X5P,case=%s,rep=%u,prompt=%u,phase=end,ticks=%u\n", cfg->name, rep, p, (unsigned)TICKS_READ());
+            sc64aux_poll(); if (sc64aux_halted()) goto failed;
+        }
     }
     sample_heap();
     x5_screen.phase="DONE"; t64_status_update(&x5_screen);
     w7_log("T64BENCH,X5_FINAL,rdram_highwater_bytes=%u,heap_peak_used_bytes=%u,heap_total_bytes=%u,samples=%u,guards=%u,stub_cases=0\n",
            rdram_global_peak, heap_peak, heap_total, heap_samples, guards_ok());
-    w7_log("STATUS,heldout_x5_v6,passed\n");
+    t64_hwtelemetry_logf("STATUS,heldout_x5_v6,passed\n");
+    debugf("STATUS,heldout_x5_v6,passed\n");
     w7_log("T64BENCH,X5V6_DONE,1\n");
     t64_hwtelemetry_flush(true); for (;;) { sc64aux_poll(); wait_ms(10); }
 failed:
     x5_screen.phase="FAILED"; x5_screen.reason="RUNTIME"; t64_status_update(&x5_screen);
-    w7_log("ERROR,heldout_x5_v6,failure\nSTATUS,heldout_x5_v6,failed\n");
+    t64_hwtelemetry_logf("ERROR,heldout_x5_v6,failure\nSTATUS,heldout_x5_v6,failed\n");
+    debugf("ERROR,heldout_x5_v6,failure\nSTATUS,heldout_x5_v6,failed\n");
     t64_hwtelemetry_flush(false); for (;;) { sc64aux_poll(); wait_ms(10); }
     return 1;
 }

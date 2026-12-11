@@ -245,6 +245,68 @@ def patch_ctx_vocab(header: str) -> str:
     return header
 
 
+def patch_kv_store_ctx256(kv: str) -> str:
+    """t64_kv_store (the frozen 8e73370 copy) hardcodes the 128-position layout: scales at
+    h * 128 + pos and K/V banks at h * 128 * head_dim. With E_CTX=256 that writes head 1 into
+    head 0's upper half and never fills head 1, while attention reads per-head tables of 256.
+    Stride by the build's X5V6_CTX knob; the 128 default reproduces the frozen image byte for byte."""
+    if kv.count("#include \"t64_kernels.h\"") != 1:
+        raise ValueError("kv_store include anchor drift")
+    kv = kv.replace("#include \"t64_kernels.h\"",
+                    "#include \"t64_kernels.h\"\n#ifndef X5V6_CTX\n#define X5V6_CTX 128\n#endif")
+    for old, new_ in (("ks_table[h * 128 + pos] = ks;", "ks_table[h * X5V6_CTX + pos] = ks;"),
+                      ("vs_table[h * 128 + pos] = vs;", "vs_table[h * X5V6_CTX + pos] = vs;"),
+                      ("kc_bank + h * (128 * head_dim)", "kc_bank + h * (X5V6_CTX * head_dim)"),
+                      ("vc_bank + h * (128 * head_dim)", "vc_bank + h * (X5V6_CTX * head_dim)")):
+        if kv.count(old) != 1:
+            raise ValueError(f"kv_store ctx256 anchor drift: {old!r}")
+        kv = kv.replace(old, new_)
+    return kv
+
+
+def patch_attention_kv_ctx256(kv: str) -> str:
+    """The shared rsp_attention_kv.S kernel is frozen at 128 positions: KeyDot runs 16 chunks of 8 keys
+    into a 512 B KO scratch, ValueDot 8 chunks of 16 keys with 128 staged weights. E_CTX=256 attends
+    256 keys, so extending only the enum leaves kdots[128..255] stale and the value sum short. This variant
+    doubles both chunk counts and the two scratch areas. KeyDot and ValueDot run as separate RSPQ
+    commands, so each keeps its own offsets inside the original 0xB00 saved state: KeyDot packs
+    512 B K scratches at 0x100/0x300 and 1024 B of dots at 0x500; ValueDot packs 512 B of weights
+    at 0x000, 1024 B V scratches at 0x200/0x600 and 256 B of dots at 0xA00. Every anchor is asserted
+    so a kernel change fails the build instead of silently truncating attention."""
+    marker = "\nValueDot_Run:\n"
+    if kv.count(marker) != 1:
+        raise ValueError("attention kv ctx256 command split drift")
+    head, tail = kv.split(marker)
+    # KeyDot: 32 chunks of 8 keys (1024 B of dots), 512 B K-chunk scratch. The value command runs later,
+    # so its 512 B weight block and 1024 B V-chunk scratches live at different offsets (below).
+    for old, new_ in (("#define KW1 (%lo(KV_STATE)+0x500)", "#define KW1 (%lo(KV_STATE)+0x300)"),
+                      ("#define KO (%lo(KV_STATE)+0x900)", "#define KO (%lo(KV_STATE)+0x500)"),
+                      (" li s6,16\n ctc2 zero,COP2_CTRL_VCO", " li s6,32\n ctc2 zero,COP2_CTRL_VCO"),
+                      (" li t9,16\n subu t9,t9,s6\n sll t9,5", " li t9,32\n subu t9,t9,s6\n sll t9,5"),
+                      (" move s0,s2\n li s4,KO\n li t0,511", " move s0,s2\n li s4,KO\n li t0,1023"),
+                      ("#define KA (%lo(KV_STATE)+0x000)",
+                       "#define KA (%lo(KV_STATE)+0x000)\n#define VA (%lo(KV_STATE)+0x000)"
+                       "\n#define VKW0 (%lo(KV_STATE)+0x200)\n#define VKW1 (%lo(KV_STATE)+0x600)"
+                       "\n#define VKO (%lo(KV_STATE)+0xA00)")):
+        if head.count(old) != 1:
+            raise ValueError(f"attention kv ctx256 key anchor drift: {old!r}")
+        head = head.replace(old, new_)
+    for old, new_ in ((" li s4,KA\n li t0,255\n move t1,zero\n jal DMAIn",
+                       " li s4,VA\n li t0,511\n move t1,zero\n jal DMAIn"),
+                      (" move s7,ra\n li s6,8\n ctc2 zero,COP2_CTRL_VCO",
+                       " move s7,ra\n li s6,16\n ctc2 zero,COP2_CTRL_VCO"),
+                      (" li s4,KW0\n li t0,1023", " li s4,VKW0\n li t0,1023"),
+                      (" li s3,KW0", " li s3,VKW0"), (" li s1,KW1", " li s1,VKW1"),
+                      (" li t0,8\n subu t0,t0,s6\n sll t0,5\n addiu t0,KA",
+                       " li t0,16\n subu t0,t0,s6\n sll t0,5\n addiu t0,VA"),
+                      (" li t0,KO\n", " li t0,VKO\n"), (" li t9,KO", " li t9,VKO"),
+                      (" move s0,s2\n li s4,KO\n li t0,255", " move s0,s2\n li s4,VKO\n li t0,255")):
+        if tail.count(old) != 1:
+            raise ValueError(f"attention kv ctx256 value anchor drift: {old!r}")
+        tail = tail.replace(old, new_)
+    return head + marker + tail
+
+
 def extend_sections(x5: dict[str, bytes], seed: int, groups: int, loops: int) -> dict[str, bytes]:
     """v5's 6-layer / 12-step section set extended to 2G layers and 2GR step rows. Layers 0-5 and rows 0-11 are untouched."""
     layers, steps = 2 * groups, 2 * groups * loops
@@ -410,6 +472,15 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         data = data.replace(before, "bool __attribute__((aligned(4096))) t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {")
         norm.write_text(data)
         hashes["x5v6_overlap:aligned_quantizer"] = w7.sha256(data.encode())
+    if ctx != 128:
+        kvp = source / CORE / "rsp_attention_kv.S"
+        data = patch_attention_kv_ctx256(kvp.read_text())
+        kvp.write_text(data)
+        hashes["x5v6_attention_kv_ctx256"] = w7.sha256(data.encode())
+        ksp = source / "benchmarks/n64/kernels/kv_store.c"
+        data = patch_kv_store_ctx256(ksp.read_text())
+        ksp.write_text(data)
+        hashes["x5v6_kv_store_ctx256"] = w7.sha256(data.encode())
     core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)

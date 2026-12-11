@@ -21,7 +21,7 @@ ASSETS = ["x5_resident.bin", "x5_aux.bin"] + [f"x5_g{g}.bin" for g in range(5)]
 TABLE = "engram_tables.bin"
 TOK_SHA = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 MOE_E, MOE_EXPERT, F = 10, 640, 704
-GROUPS, LOOPS, VOCAB, CTX, DECODE = 5, 2, 2048, 128, 64
+GROUPS, LOOPS, VOCAB, CTX, DECODE = 5, 2, 2048, 256, 64
 INST = Path("/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "mac.local"]
 
@@ -67,11 +67,25 @@ def read_prompt(path: Path) -> list[int]:
     magic, n, parts, length = struct.unpack_from(">8sIII", data)
     if ((magic, n, parts) != (b"T64PRM01", 1, 1) or not 1 <= length <= CTX - DECODE + 1
             or len(data) != 20 + 2 * length):
-        raise ValueError("expected one BE16 C2K prompt, 1–65 input tokens")
+        raise ValueError(f"expected one BE16 C2K prompt, 1–{CTX - DECODE + 1} input tokens")
     ids = list(struct.unpack_from(f">{length}H", data, 20))
     if max(ids) >= VOCAB:
         raise ValueError("prompt ID exceeds the C2K vocabulary")
     return ids
+
+
+def read_prompts(paths: list[Path]) -> tuple[list[list[int]], int]:
+    prompts = [read_prompt(p) for p in paths]
+    length = len(prompts[0])
+    if len({len(p) for p in prompts}) != 1 or not 1 <= len(prompts) <= 16:
+        raise ValueError("prompts must share one length and number 1..16")
+    return prompts, length
+
+
+def prompt_blob(prompts: list[list[int]]) -> bytes:
+    length = len(prompts[0])
+    return struct.pack(f">8sIII{len(prompts) * length}H", b"T64PRM01", len(prompts), 1,
+                       length, *(x for p in prompts for x in p))
 
 
 def layout(m: dict, base_lba: int) -> tuple[str, list[dict]]:
@@ -111,12 +125,25 @@ def layout(m: dict, base_lba: int) -> tuple[str, list[dict]]:
     return "\n".join(lines), tables
 
 
-def stage_source(out: Path, export: Path, prompt: Path, header: str, emu: bool) -> tuple[Path, Path]:
+def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu: bool) -> tuple[Path, Path]:
     source, work = out / "source", out / "build"
     fsroot = work / "obj/fsroot"
     fsroot.mkdir(parents=True, exist_ok=True)
     hashes = b.staged_source(source, moe_e=MOE_E, cdb3=True, vocab=VOCAB, ctx=CTX)
     cdir = source / b.CORE
+    if emu:
+        # One live record per generated token, so a divergence at pos >127 is readable even when the
+        # replay pack lacks the divergent token's Engram sector and the run stops at the row read.
+        x5m = cdir / "x5v6_main.c"
+        text = x5m.read_text()
+        anchor = "        next = (unsigned)token;\n        if (logits) {"
+        if text.count(anchor) != 1:
+            raise ValueError("cdb3 live-token anchor drift")
+        text = text.replace(anchor, "        next = (unsigned)token;\n"
+            "        if (logits) cdb3_log(\"T64BENCH,CDB3_LIVE,prompt=%u,pos=%u,in=%u,id=%u\\n\","
+            " prompt_index, i, input, next);\n        if (logits) {")
+        x5m.write_text(text)
+        hashes["x5v6_main_cdb3_live"] = digest(x5m)
     # Preserve the shared source's EMU conditionals in both modes. X5V6_EMU
     # itself is selected by Make, and remains off for a physical ROM.
     (cdir / "main.c").write_bytes(b.staged_main_bytes(vi_off=False, a2=True, emu=True))
@@ -125,7 +152,7 @@ def stage_source(out: Path, export: Path, prompt: Path, header: str, emu: bool) 
     for name in ASSETS:
         staged = f"x5v6_core_{name[4]}.bin" if name.startswith("x5_g") else name
         shutil.copyfile(export / name, fsroot / staged)
-    shutil.copyfile(prompt, fsroot / "prompts.bin")
+    (fsroot / "prompts.bin").write_bytes(prompts_blob)
     if not emu:
         for name in ("cdb3_sd_index.bin", "cdb3_sd_sectors.bin"):
             (fsroot / name).unlink(missing_ok=True)
@@ -134,7 +161,7 @@ def stage_source(out: Path, export: Path, prompt: Path, header: str, emu: bool) 
     return source, work
 
 
-def run_oracle(source: Path, work: Path, export: Path, prompt: Path) -> list[dict]:
+def run_oracle(source: Path, work: Path, export: Path, prompt_paths: list[Path]) -> list[list[dict]]:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler unavailable")
@@ -148,31 +175,48 @@ def run_oracle(source: Path, work: Path, export: Path, prompt: Path) -> list[dic
                     str(cdir / "host_cdb3.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(exe)],
                    check=True)
     args = [str(export / name) for name in ["x5_resident.bin"] + ASSETS[2:] + ["x5_aux.bin"]]
-    cp = subprocess.run([str(exe), *args, str(prompt), str(export / TABLE)], check=True,
-                        stdout=subprocess.PIPE, text=True)
-    (work.parent / "c2k-host-oracle-20261210.log").write_text(cp.stdout)
-    rows = [ln.split() for ln in cp.stdout.splitlines()]
-    if len(rows) != DECODE:
-        raise RuntimeError(f"HOST oracle returned {len(rows)} outputs, expected {DECODE}")
-    return [dict(pos=int(i), input=int(x), token_id=int(y), logits_crc32=crc, engram_crc32=mem)
-            for i, x, y, crc, mem in rows]
+    out = []
+    for p, prompt in enumerate(prompt_paths):
+        cp = subprocess.run([str(exe), *args, str(prompt), str(export / TABLE)], check=True,
+                            stdout=subprocess.PIPE, text=True)
+        (work.parent / f"c2k-host-oracle-20261210-p{p}.log").write_text(cp.stdout)
+        rows = [ln.split() for ln in cp.stdout.splitlines()]
+        if len(rows) != DECODE:
+            raise RuntimeError(f"HOST oracle prompt {p} returned {len(rows)} outputs, expected {DECODE}")
+        out.append([dict(prompt=p, pos=int(i), input=int(x), token_id=int(y), logits_crc32=crc,
+                         engram_crc32=mem)
+                    for i, x, y, crc, mem in rows])
+    return out
 
 
-def pack_sector_replay(export: Path, work: Path, ids: list[int], tables: list[dict]) -> int:
+def pack_sector_replay(export: Path, work: Path, prompts: list[list[int]], gen: list[list[int]],
+                       tables: list[dict]) -> int:
     """Use a separate hash implementation to find original sectors to give Ares."""
-    prev, older = VOCAB, VOCAB
     sectors = set()
-    for token in ids:
-        hist = [VOCAB if token == 0 or prev == 0 else older, VOCAB if token == 0 else prev, token]
-        for d in tables:
-            order, mult = d["order"], d["hash_multipliers"]
-            h = 0
-            for x, factor in zip(hist[-order:], mult):
-                h ^= x * factor & 0xffffffff
-            h = ((h ^ (h >> 15)) * mult[order]) & 0xffffffff
-            row = (h ^ (h >> 13)) % d["shape"][0]
-            sectors.add(d["offset"] // 512 + row // 7)
-        older, prev = hist[1], token
+    for ids, produced in zip(prompts, gen):
+        prev, older = VOCAB, VOCAB
+        for token in ids:
+            hist = [VOCAB if token == 0 or prev == 0 else older, VOCAB if token == 0 else prev, token]
+            for d in tables:
+                order, mult = d["order"], d["hash_multipliers"]
+                h = 0
+                for x, factor in zip(hist[-order:], mult):
+                    h ^= x * factor & 0xffffffff
+                h = ((h ^ (h >> 15)) * mult[order]) & 0xffffffff
+                row = (h ^ (h >> 13)) % d["shape"][0]
+                sectors.add(d["offset"] // 512 + row // 7)
+            older, prev = hist[1], token
+        for token in produced:
+            hist = [VOCAB if token == 0 or prev == 0 else older, VOCAB if token == 0 else prev, token]
+            for d in tables:
+                order, mult = d["order"], d["hash_multipliers"]
+                h = 0
+                for x, factor in zip(hist[-order:], mult):
+                    h ^= x * factor & 0xffffffff
+                h = ((h ^ (h >> 15)) * mult[order]) & 0xffffffff
+                row = (h ^ (h >> 13)) % d["shape"][0]
+                sectors.add(d["offset"] // 512 + row // 7)
+            older, prev = hist[1], token
     fsroot = work / "obj/fsroot"
     sorted_sectors = sorted(sectors)
     (fsroot / "cdb3_sd_index.bin").write_bytes(struct.pack(f">{len(sectors)}I", *sorted_sectors))
@@ -195,7 +239,7 @@ def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, rem
                 f"PROJECT_ROOT={src}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
                 f"T64_SOURCE_SHA={cfg_sha[:12]}", "X5V6_PROD=0", "X5V6_STATUS_SMALL=1",
                 f"X5V6_F={F}", "X5V6_D=512", f"X5V6_G={GROUPS}", f"X5V6_R={LOOPS}",
-                "X5V6_ENGRAM_REAL=0", f"X5V6_MOE_E={MOE_E}", f"X5V6_MOE_EXPERT={MOE_EXPERT}",
+                "X5V6_ENGRAM_REAL=" + ("0" if emu else "1"), f"X5V6_MOE_E={MOE_E}", f"X5V6_MOE_EXPERT={MOE_EXPERT}",
                 "X5V6_MOE_ROUTER_GEMV=0", "X5V6_SD_BRAM=0", "X5V6_RDRAM_LIMIT=8357228",
                 "X5V6_A2=1", "X5V6_CDB3=1", f"X5V6_CDB3_CONFIG_SHA={cfg_sha}",
                 f"X5V6_VOCAB={VOCAB}", f"X5V6_CTX={CTX}", f"X5V6_EMU={int(emu)}", "all"]
@@ -238,8 +282,8 @@ def main() -> int:
     ap.add_argument("--export", type=Path, required=True)
     ap.add_argument("--tokenizer", type=Path, required=True, help="training-pinned C2K tokenizer.json")
     pg = ap.add_mutually_exclusive_group(required=True)
-    pg.add_argument("--prompts", type=Path, help="one T64PRM01 C2K prompt file")
-    pg.add_argument("--prompt-text", help="encode with tokenizers, prefixing C2K BOS (ID 0)")
+    pg.add_argument("--prompts", type=Path, nargs="+", help="one or more T64PRM01 C2K prompt files (equal length)")
+    pg.add_argument("--prompt-text", action="append", help="encode with tokenizers, prefixing C2K BOS (ID 0); repeatable")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--rom", choices=("emu", "sd"), help="optionally build a ROM")
     ap.add_argument("--mac-toolchain", action="store_true", help="build remotely on mac.local")
@@ -254,22 +298,28 @@ def main() -> int:
     m = check_export(a.export, a.tokenizer, base_lba)
     if a.prompt_text is not None:
         from tokenizers import Tokenizer
-        ids = [0] + Tokenizer.from_file(str(a.tokenizer)).encode(a.prompt_text).ids
-        a.prompts = a.out / "c2k-prompt-20261210.bin"
-        a.prompts.write_bytes(struct.pack(f">8sIII{len(ids)}H", b"T64PRM01", 1, 1, len(ids), *ids))
-    a.prompts = a.prompts.resolve()
-    ids = read_prompt(a.prompts)
+        tok = Tokenizer.from_file(str(a.tokenizer))
+        a.prompts = []
+        for i, text in enumerate(a.prompt_text):
+            ids = [0] + tok.encode(text).ids
+            p = a.out / f"c2k-prompt-{i}-20261210.bin"
+            p.write_bytes(struct.pack(f">8sIII{len(ids)}H", b"T64PRM01", 1, 1, len(ids), *ids))
+            a.prompts.append(p)
+    a.prompts = [p.resolve() for p in a.prompts]
+    prompts, prompt_len = read_prompts(a.prompts)
     header, tables = layout(m, base_lba)
     cfg_sha = hashlib.sha256(json.dumps(m["config"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    source, work = stage_source(a.out, a.export, a.prompts, header, a.rom == "emu")
-    tokens = run_oracle(source, work, a.export, a.prompts)
-    print(f"HOST integer oracle: {len(tokens)} output IDs", flush=True)
+    source, work = stage_source(a.out, a.export, prompt_blob(prompts), header, a.rom == "emu")
+    decoded = run_oracle(source, work, a.export, a.prompts)
+    print(f"HOST integer oracle: {sum(map(len, decoded))} output IDs across {len(decoded)} prompts", flush=True)
     receipt = dict(config_sha256=cfg_sha, manifest_sha256=digest(a.export / "manifest.json"),
-                   tokenizer_sha256=TOK_SHA, prompt_sha256=digest(a.prompts), prompt_ids=ids,
-                   decode=tokens, rom_mode=a.rom, sd_base_lba=base_lba)
+                   tokenizer_sha256=TOK_SHA, prompt_sha256=[digest(p) for p in a.prompts],
+                   prompts=[dict(path=str(p), ids=ids) for p, ids in zip(a.prompts, prompts)],
+                   prompt_len=prompt_len, ctx=CTX, decode_tokens=DECODE, decode=decoded,
+                   rom_mode=a.rom, sd_base_lba=base_lba)
     if a.rom == "emu":
         receipt["replay_unique_sectors"] = pack_sector_replay(
-            a.export, work, ids + [r["token_id"] for r in tokens[:-1]], tables)
+            a.export, work, prompts, [[r["token_id"] for r in rows] for rows in decoded], tables)
     dest = a.out / "c2k-runtime-build-receipt-20261210.json"
     write_json(dest, receipt)
     if a.rom:

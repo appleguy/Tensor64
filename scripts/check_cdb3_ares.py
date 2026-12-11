@@ -102,50 +102,57 @@ def verify(log: Path, receipt: dict, float_ref: Path | None) -> dict:
     rows = [parse(ln) for ln in lines if ln.startswith("T64BENCH,CDB3_TOK,")]
     maps = [parse(ln) for ln in lines if ln.startswith("T64BENCH,CDB3_MAP,")]
     sd = [parse(ln) for ln in lines if ln.startswith("T64BENCH,CDB3_SD,")]
-    if (len(rows) != 64 or len(receipt["decode"]) != 64 or len(maps) != 1 or len(sd) != 1
+    prompts = receipt["prompts"]
+    n_prompts, prompt_len = len(prompts), receipt["prompt_len"]
+    ctx, dtok = receipt["ctx"], receipt["decode_tokens"]
+    if (len(rows) != n_prompts * dtok or len(receipt["decode"]) != n_prompts
+            or len(maps) != n_prompts or len(sd) != 1
             or sd[0]["provider"] != "rom_sector_replay"
             or "STATUS,heldout_x5_v6,passed" not in lines
             or f"ROM_SHA256={receipt['rom_sha256']}" not in lines
             or any(ln.startswith("ERROR,") for ln in lines)):
         raise ValueError("missing or ambiguous CDB3 Ares evidence")
-    m = {k: int(v) for k, v in maps[0].items()}
-    if not 0 < m["peak"] < 8 * 1024**2 or m["kv"] != 20 * 128 * 2 * (64 + 4) * 2:
-        raise ValueError(f"invalid RDRAM map: {m}")
-    if m["tokens"] != len(receipt["prompt_ids"]) + 63 or m["transfers"] != 20 * m["tokens"]:
-        raise ValueError(f"layer-pair streaming contract broken: {m}")
     totals = dict(wall=0, pi_wait=0, sd_replay=0, rsp_wait=0, cpu_other=0)
-    bad_id, bad_crc, bad_mem = [], [], []
-    for j, (got, exp) in enumerate(zip(rows, receipt["decode"], strict=True)):
-        g = {k: int(v) for k, v in got.items() if k not in ("crc", "mem")}
-        outpos = len(receipt["prompt_ids"]) - 1 + j
-        if g["pos"] != outpos or g["reads"] != 8:
-            raise ValueError(f"position/read contract broken at generated token {j}: {got}")
-        if (g["pos"], g["in"], g["id"]) != (exp["pos"], exp["input"], exp["token_id"]):
-            bad_id.append(j)
-        if got["crc"] != exp["logits_crc32"]:
-            bad_crc.append(j)
-        if got["mem"] != exp["engram_crc32"]:
-            bad_mem.append(j)
-        rest = g["wall"] - g["pi_wait"] - g["sd_io"] - g["rsp_wait"]
-        if rest < 0:
-            raise ValueError(f"timing bucket overlap at generated token {j}")
-        for k, v in (("wall", g["wall"]), ("pi_wait", g["pi_wait"]), ("sd_replay", g["sd_io"]),
-                     ("rsp_wait", g["rsp_wait"]), ("cpu_other", rest)):
-            totals[k] += v
-    bad_float = []
+    bad_id, bad_crc, bad_mem, bad_float = [], [], [], []
+    kv_bytes = 20 * ctx * 2 * (64 + 4) * 2
+    for pidx in range(n_prompts):
+        m = {k: int(v) for k, v in maps[pidx].items()}
+        if m["prompt"] != pidx or not 0 < m["peak"] < 8 * 1024**2 or m["kv"] != kv_bytes:
+            raise ValueError(f"invalid RDRAM map for prompt {pidx}: {m}")
+        if m["tokens"] != prompt_len + dtok - 1 or m["transfers"] != 20 * m["tokens"]:
+            raise ValueError(f"layer-pair streaming contract broken for prompt {pidx}: {m}")
+        for j, (got, exp) in enumerate(zip(rows[pidx * dtok:(pidx + 1) * dtok],
+                                           receipt["decode"][pidx], strict=True)):
+            g = {k: int(v) for k, v in got.items() if k not in ("crc", "mem")}
+            outpos = prompt_len - 1 + j
+            if (g["prompt"], g["pos"], g["reads"]) != (pidx, outpos, 8):
+                raise ValueError(f"position/read contract broken at prompt {pidx} token {j}: {got}")
+            if (exp["pos"], exp["input"], exp["token_id"]) != (g["pos"], g["in"], g["id"]):
+                bad_id.append((pidx, j))
+            if got["crc"] != exp["logits_crc32"]:
+                bad_crc.append((pidx, j))
+            if got["mem"] != exp["engram_crc32"]:
+                bad_mem.append((pidx, j))
+            rest = g["wall"] - g["pi_wait"] - g["sd_io"] - g["rsp_wait"]
+            if rest < 0:
+                raise ValueError(f"timing bucket overlap at prompt {pidx} token {j}")
+            for k, v in (("wall", g["wall"]), ("pi_wait", g["pi_wait"]), ("sd_replay", g["sd_io"]),
+                         ("rsp_wait", g["rsp_wait"]), ("cpu_other", rest)):
+                totals[k] += v
     if float_ref:
         fp = [tuple(map(int, ln.split())) for ln in float_ref.read_text().splitlines() if ln.strip()]
-        if len(fp) != len(rows):
+        flat = [(int(g["pos"]), int(g["in"]), int(g["id"])) for g in rows]
+        if len(fp) != len(flat):
             raise ValueError(f"float reference returned {len(fp)} tokens")
-        bad_float = [j for j, (ref, got) in enumerate(zip(fp, rows, strict=True))
-                     if ref != (int(got["pos"]), int(got["in"]), int(got["id"]))]
+        bad_float = [j for j, (ref, got) in enumerate(zip(fp, flat, strict=True)) if ref != got]
     return dict(evidence="EMU", rom_sha256=receipt["rom_sha256"], sd_provider=sd[0]["provider"],
-                generated_tokens=len(rows), reads_per_token=8, map_bytes=m,
-                ms_per_token={k: v * 1000 / (len(rows) * m["hz"]) for k, v in totals.items()},
+                prompts=n_prompts, prompt_len=prompt_len, generated_tokens=len(rows),
+                reads_per_token=8, map_bytes=maps,
+                ms_per_token={k: v * 1000 / (len(rows) * int(maps[0]["hz"])) for k, v in totals.items()},
                 token_mismatch_indices=bad_id, logit_crc_mismatch_indices=bad_crc,
                 engram_crc_mismatch_indices=bad_mem,
                 float_reference_mismatch_indices=bad_float if float_ref else None,
-                passed=not (bad_id or bad_mem or bad_float))
+                passed=not (bad_id or bad_crc or bad_mem or bad_float))
 
 
 def main() -> int:
