@@ -1,61 +1,82 @@
 ---
 name: runpod-community-pods
-description: "Use before renting, debugging or budgeting a RunPod Community (or Secure) GPU pod for Tensor64 work: connectivity (no 22/tcp), 400 capacity errors, CUDA init failures, disk floors, host identity, and the spend rules. Complements the official runpod:* plugin skills with what we measured."
+description: "Use before renting, debugging or budgeting a RunPod Community (or Secure) GPU pod for Tensor64 training: pick by tokens/$, the one-command picker/probe/upload/run toolset, REST v2 endpoints, the image's missing numpy, the 120 s SSH deadline, the fail-fast host probe, zstd data slicing, and the spend/delete rules. Complements the runpod:* plugin skills with what we measured."
 ---
-# RunPod pods for Tensor64 (lessons, v1 2026-10-23)
+# RunPod pods for Tensor64 training (v2, 2026-12-11)
 
-Read first: `docs/research_notes/2026-10-23_runpod_community_pod_issues_v1.md` (failure table with sources) and the owner's recorded selector texts in `docs/research_notes/ULTRA_DECISION_LEDGER.md` (latest: entry 95366060 plus the 19:2x widening). Skills grant no spend permission: re-read the authorizing owner text verbatim and quote the hourly price before every create; never touch the owner's account, funds or keys.
+Tools (one command, tested end to end): `/Volumes/sNVM/workspaces/Tensor64/research/runpod-20261210/tools/`
+`run_cloud.py` picks, creates, probes, uploads, starts, pulls checkpoints and deletes; `runpod.py` is the
+API/picker CLI (`gpus`, `pods`, `pick`, `create`, `delete`); `make_bundle.py` slices and compresses the data;
+`push_code.py` updates code on a live pod; `pod/run_pod.sh` is the on-pod entry with the self-timeout.
+History and the 79-pod failure tables: bottom of this file and
+`docs/research_notes/2026-10-23_runpod_community_pod_issues_v1.md` (in the Tensor64 repo).
 
-## Rules that save money and time
-1. Request a CUDA floor, not an exact set: `gpu.minCudaVersion: "12.8"` (our image is cu128). `allowedCudaVersions` is an exact match and turns LOW stock into a 400 "no longer any instances". A 400 means "try the next GPU/DC", not an outage; 429 back off by Retry-After; 5xx retry.
-2. Create with `startSsh: true`, `ports: ["22/tcp"]`, an official runpod image (they start sshd from `PUBLIC_KEY`). `ssh.direct` is null until the container runs and the mapping exists; proxy SSH (`ssh.runpod.io`) is a shell only (no scp/sftp). Many Community hosts have no public IP, so expect a share of pods with no direct 22/tcp: delete them at the deadline (about $0.01-0.03 each) and log the host.
-3. Log host identity for EVERY pod, including failures: put `hostname; curl -s ifconfig.me; nvidia-smi -L; nvidia-smi --query-gpu=driver_version,clocks.max.sm --format=csv` in the start command and read it with the MCP `stream-pod-logs` (works without SSH). Then bad_hosts.json can be keyed by egress IP for no-22 as well as CUDA faults.
-4. First on-pod step: `nvidia-smi -q` (ECC, retired pages) and a 10-second CUDA matmul. A faulty card is not debugged: delete and redeploy elsewhere.
-5. Size container disk at create time (editing resets the pod): `disk >= 2 x (weights + venv) + 40 GiB free floor`; 100 GB worked for the 9B cache. Container disk is wiped on stop; always delete pods in `finally`, never stop them.
-6. Pods are disposable: IP, port and pod id change on migrate/restart; there is no spot and no max-lifetime field in REST v2. Checkpoint results per block and verify hashes on the Mac.
-7. Record per pod: GPU, price, cudaVersion, driver, egress IP, time to RUNNING, time to mapping, outcome, cost. Compare tok/s against the WRX 4090 reference before scheduling a long block on a host.
+## Newest practice: rent, prove, upload, train, delete
+1. **Pick by tokens/$ for the real workload**, never by card name: `tok/s * 3600 / $/h`. For the 144M
+   fade-in arm (batch 16x4, ctx 512, bf16, `--compile default`): 3080 **43.9k tok/s measured** ($0.17/h,
+   400M ≈ 2.5 h ≈ $0.43), 3070 28.3k on flux (reference), 5080 105 TFLOPS bf16 in the probe ($0.39),
+   4090 is the best tokens/$ when in stock ($0.34). `python3 tools/runpod.py gpus` ranks the live catalog.
+   Run `pick` twice: availability is transient (a card can read LOW and then vanish from the filtered list
+   two minutes later). Prefer re-trying the same card on a new host over dropping to a slower one.
+2. **REST v2 only**: `https://api.runpod.io/v2` with `Authorization: Bearer <key>`; `rest.runpod.io` does
+   not resolve from the Studio. `GET /catalog/gpus?include=AVAILABILITY&product=POD&cloud=COMMUNITY` gives
+   per-GPU price/stock/`cudaVersions`; `POST /pods` with `gpu.allowedCudaVersions` (the *host* CUDA list —
+   a cu128 image runs on a 13.0 driver fine); `GET /pods/{id}` exposes `ssh.direct` only once the mapping
+   exists; `DELETE /pods/{id}` then poll `GET /pods` until the id is absent. GraphQL (`api.runpod.io/graphql`)
+   works but has introspection disabled and `myself{balance}` is not a field (use `clientBalance`).
+   Read the key in-process; never argv, never on a pod.
+3. **The pytorch image ships torch 2.9.1+cu128 but no numpy**, and pip is PEP 668: preflight
+   `python3 -c "import numpy" || pip install --no-cache-dir -q --break-system-packages numpy` (5 s).
+   No venv and no torch reinstall are needed for this trainer (triton 3.5.1 is in the image).
+4. **Upload only the token prefixes the loader reads**: per-source `draws * 8192 * 2` bytes plus 8706
+   tokens of slack (a wrap would change data order), computed by simulating `default_rng(0)` over the mix
+   weights. 817 MB instead of 25 GB. `zstd -12` gets it to 336 MB (41 %; the 5 zero high bits of the uint16
+   tokens do the work — 11-bit packing is not worth the decoder). Ship it as one tar with the code, split
+   into 8 MB chunks, push with 6 parallel `ssh ... dd of=chunk` streams: **347 MB in 41 s (8.4 MB/s)**,
+   then verify sha256 on the pod before extracting.
+5. **Probe in 10 s, delete on the first failure** (`tools/run_cloud.py` does it): hostname, egress IP,
+   machine-id, `nvidia-smi` (driver, clocks, compute mode, ECC), torch+numpy import, a 4096² bf16 matmul
+   with TFLOPS, disk free. A card that fails `cuInit` is not debugged: delete (~$0.001) and key the host.
+6. **120 s to a real TCP 22 mapping**, then delete; 41 % of the historic pods never got one and 600 s waits
+   never rescued a stall. `startSsh: true` + `ports: ["22/tcp"]` + `PUBLIC_KEY` in `env` at create.
+7. **Checkpoint off the pod** every 100M tokens (`--save-every-tokens 100000000 --ckpt-every-tokens 100000000`
+   writes `ckpt-<tag>.pt` + `engram-<tag>.pt`); the driver pulls them while training continues.
+8. **Two independent stop paths**: the driver deletes in `finally` (and the ledger + `GET /pods` check proves
+   it), and a pod-side watchdog `sleep <budget>; pkill -f '[t]rain_c2k'; sleep 60; kill 1` ends the container
+   if the driver is lost. Never `stop` a pod; always delete. One pod at a time.
+9. **Money, measured**: 400M tokens on a community 3080 ≈ $0.43. Failed pods cost $0.001 (probe/CUDA) to
+   $0.006 (120 s no-SSH). Budget attempts and wall-clock, not dollars; expected run cost is a few dollars.
+10. **pkill self-match**: `pkill -f train_c2k_canonical` run over ssh also kills the ssh command carrying
+    that string (its own cmdline). Use the `[t]rain` bracket form in any remote restart.
 
-## Measured yield (36 pods to 10-23 21:3x; details in the research note)
-No direct 22/tcp 56 %; 3090 8/8, PRO 5000 Blackwell 6/6 (host class, not GPU). 10 of 13 4090 attempts hit ONE bad machine until keyed in bad_hosts: key bad hosts by SSH host and egress IP and skip them before setup. Only 4 hosts gave SSH. Pod cost is negligible ($0.78 total); budget attempts and wall-clock, not dollars.
+## Host and failure registry
+`state/bad_hosts.json` is keyed by egress IP **and** `<ip>|<gpu>`: check it before setup, write to it on
+every probe failure. `state/pod_identity.jsonl` keeps one record per pod that reached SSH (host, IP,
+machine-id, driver, TFLOPS, disk). Pre-create filtering exists only by GPU/cuda/memory/vCPU fingerprint, so
+each new site costs one create before it can be ruled out.
+Known-bad today: `194.14.47.19` (4090, cuInit 999), `38.65.239.56`, `64.119.209.250` (3090/5090 profiles),
+`216.249.100.66`, `99.69.17.69`.
 
-## Driver outcome tally (community_watcher.log, 50 q9b-driver results to 10-23 23:3x)
-no direct 22/tcp (image-pull stall) 22 (44 %); known-bad host re-hit and deleted at once 17 (34 %, about $0.002 each); create refused 422 (driver schema bug, fixed) 5; CUDA init failed 4; phase A failed on sentinel/chunk 0 (disk floor, then GPU passthrough) 2; pods that ever accepted a chunk 0: 0. Total spend $0.97 of $40 after 55 pods: attempts and wall-clock are the cost, not dollars. A bad site is only recognised after create (egress IP appears after SSH), so each re-hit costs one create; the fingerprint registry (gpu|cuda|mem|vcpu) is the only pre-SSH signal and it works only for stalls, not for CUDA faults.
+## Rules that still hold
+- `gpu.allowedCudaVersions` is an exact match on the host list, so pass the whole available list
+  (`["12.8","13.0"]`); a 400 means "try the next card/DC", 429 back off, 5xx retry.
+- Size the container disk at create (40 GB is enough for the 1 GB bundle; editing later resets the pod).
+- Log host identity for every pod, including the ones deleted before sshd answers (fingerprint only).
+- Numerics follow the host stack, not the card: do not gate a cross-host bit-match on a pod (a no-fla
+  retry was bit-identical on the same pod; different hosts differ at the ~1e-3 near-tie level).
+- A host can pass everything and still be slow on the network: measure `/proc/net/dev` or a 100 MB pull
+  before a long install. Skills grant no spend permission: quote the $/h and the cap before every create.
 
-## Failure types measured 10-23 evening (details: research note, "Measured outcomes v3")
-- **Image-pull stall** (what "no direct 22/tcp" mostly is): `stream-pod-logs` shows "create container: still fetching image" every 16 s, no container ever starts; 600 s waits did not rescue it (3090 x3 profiles, A100 40 GB). Fix: delete at the wait deadline; do not wait longer. Two hosts reached SSH in under 20 s, so it is host-specific (image not cached or slow link). Whether the classic `runpod/pytorch:2.4.0-py3.11-cuda12.4.1` tag pulls faster is being A/B tested (driver alternates images; compare `image` in launch_log.jsonl).
-- **GPU passthrough fault**: SSH and `nvidia-smi` work but `cuInit` returns 999 (CUDA unknown error) before torch is involved; device nodes show a non-zero minor (`/dev/nvidia2`, `/dev/nvidia3`). Seen at three sites (4090 38.65.239.56; 3090 and 5090 behind 64.119.209.250; 5000 Ada 216.249.100.66). Not fixable from the container: delete and skip. Key bad hosts by egress IP + host profile; two failed profiles behind one IP make the IP a bad site.
-- **Software mismatch after the torch pin (not a host fault)**: first pod to pass identity + matmul + setup (3090, 99.69.17.69, 10-23 23:49, classic 2.4.0 image) failed phase A at 00:06 with `ModuleNotFoundError: Could not import module 'Qwen3_5ForCausalLM'`, root cause `operator torchvision::nms does not exist`: the image's torchvision 0.19.1 / torchaudio 2.4.1 (built for torch 2.4.1) stay visible through `--system-site-packages` after `torch==2.11.0+cu128` is installed. Fix: install `torchvision==0.26.0` (cu128 index, `--no-deps`) in setup (commit with this entry; untested on a pod until the next one passes setup). Read `phaseA.log` from the top, the real error is above the final exception.
-- **get-pod has no machine id**: use fingerprint `gpu|cudaVersion|memory|vCPU` right after create; delete at once when a fingerprint has 2+ stalls and 0 successes.
-- **Do not kill the driver while a pod exists**: SIGTERM is now converted so `finally:` deletes the pod, but still check `list-pods` after any restart. RunPod REST returned 502 for several minutes on 10-23 22:10 (API-side): retry later, never create blind.
+## Consolidated history (79 pods, 10-20 → 10-24; details in the research note)
+| failure | share of 74 deletes | what fixed it |
+| --- | ---: | --- |
+| no direct 22/tcp (image-pull stall) | 41 % | delete at 120-150 s; 600 s never helped |
+| known-bad host re-hit | 38 % | fingerprint + egress-IP registry, delete in ~4 s, card cooldown 20 min |
+| CUDA init fault | 5 % | key the host, skip |
+| phase A / setup fault | 5 % | disk floor, isolated venv, fail-fast import |
+| numerics gate (top-1 ~0.990 vs 0.999) | 4 % | no fix — cross-host; closed the 9B cache route |
 
-## Updates 10-24 (measured; ledger 02:4x entry, commits feb614e7 5e2cecfa)
-- **torchvision/torchaudio are not needed, only visible**: `python3 -m venv --system-site-packages` exposes the classic image's torch-2.4.1 torchvision/torchaudio builds, and transformers 5.x imports them when present ("operator torchvision::nms does not exist", then "Could not load libtorchaudio.so"). Pinning both fixed the import (A5000 pod 10-24 02:20 passed setup + sentinel + chunk 0) but the clean fix is an ISOLATED venv (no system site packages, no pins) plus a fail-fast `from transformers.models.qwen3_5 import modeling_qwen3_5` before the weight download (untested until the next pod clears setup). A venv xz blob is not worth it: CUDA wheels are 3-4 GB and barely compress, pods pull them from the PyTorch CDN faster than a Mac upload; only the 684 MB data bundle is uploaded. A Triton cache could be shipped per GPU arch, but our path runs without fla, so nothing to gain.
-- **Numerics follow the host software stack, not the card model (REFUTED 10-24 03:46: "same GPU model passes")**: chunk 0 (231,132 rows) vs the WRX 3090 reference: RunPod A5000 top-1 identity 0.99017, WRX 4090 0.99068, RunPod 3090 (99.69.17.69, torch 2.11.0+cu128, driver 570.211.01, SAME model as the reference) 0.99042 (median |delta top-32 mass| about 3.8e-4, q99 about 7.5e-3). A no-fla retry gave bit-identical statistics on both pods. The roughly 1 % near-tie flips appear on every device pair tested, including the same card model, so an acceptance gate of top-1 >= 0.999 cannot be met by a pod unless its driver and cuBLAS stack is byte-identical to the reference host (untested). Do not loosen the gate afterwards. Consequence: the pod route for the 9B cache is CLOSED (ledger 03:5x); pods stay useful only for work with no cross-host bit-match gate (a new teacher's own cache, speed tests, training studies scored by their own fixed-set instrument).
-- **A host can be slow after it passes everything**: the same 3090 host pulled pip and Hugging Face at 3-5 MB/s, so isolated-venv setup (7 GB venv, 26 GB weights) took 45 min where an L40 host pulled the weights in 78 s. Measure `/proc/net/dev` rx over 10 s after SSH comes up and delete a host below about 20 MB/s before the venv install if the job needs more than ~10 GB. The isolated-venv setup itself worked first time (IMPORT check passed, phase A ran).
-- **Filter bad hosts before they cost time**: a fingerprint probed >= 2 times with no matmul success is deleted 4 s after create (about $0.001 instead of 2-3 min of SSH and probing); every known-bad hit puts the card type on a 20 min cooldown so the next-cheapest card is tried (state/runpod/card_cooldown.json). Waiters must ignore routine results (known bad host, no direct 22/tcp) so the agent is not woken for them.
-- **Image A/B (still inconclusive)**: results by image to 10-24 02:00 (driver log): 1.0.3-cu1281-torch291 = 8 known-bad-host, 4 no-22/tcp, 2 CUDA-init faults; classic 2.4.0-cuda12.4.1 = 11 known-bad-host, 1 no-22/tcp, 1 CUDA-init, 1 phase-A fail (torchvision), plus the 10-24 A5000 pod that completed setup and chunk 0. Too few distinct good hosts per image (the good ones: 3090 99.69.17.69 mem30, A5000 213.144.200.206) to prefer an image.
-- **Yield for the 9B cache (final)**: 0 admitted pod chunks (driver-logged spend $1.6645 of $40 at 57 pods; LIVE account billing read 10-24 13:5x = $7.5380 for all 79 pods, so use the account billing, not the driver log, for the cap): the only pods that reached chunk 0 were an A5000 and a 3090, both R3 FAIL at about 0.990. Route closed 10-24 03:50.
-
-## Consolidated outcome table (launch_log.jsonl, 79 creates / 74 deletes, 10-20 to 10-24 03:50; computed 10-24 11:4x)
-Terminal reason per deleted pod, share of 74, and the fix (what actually lowered the cost). GPU mix of creates: 3090 27, 5000 Ada 16, 4090 17, PRO 5000 Blackwell 6, A6000 3, 5090 4, A5000 2, one each 5080/3070/L40/A100-40GB.
-| Failure type | Pods | Share | Fix and its measured effect |
-| --- | ---: | ---: | --- |
-| No direct 22/tcp (image-pull stall, or only an http port mapped) | 30 | 41 % | Delete at the 150 s deadline; 600 s waits never rescued one. Image A/B (1.0.3 vs classic 2.4.0) inconclusive. Not GPU specific: seen on most card types. |
-| Known bad host re-hit (fingerprint, egress IP, or site) | 28 | 38 % | Registry keyed by fingerprint + egress IP; pods deleted about 4 s after create (about $0.001 each). Worked only after the first hit on a site; card cooldown 20 min moves to the next card. |
-| CUDA init fault (cuInit 999 or torch init) before known-bad keying | 4 | 5 % | Not fixable in the container; key the host and skip. |
-| Phase A fail (disk floor, GPU passthrough, torchvision clash) | 4 | 5 % | Disk 100 GB; isolated venv (no system site packages) with fail-fast import; each fix worked on the next pod that reached it. |
-| R3 or acceptance gate FAIL (top-1 about 0.990 vs 0.999 needed) | 3 | 4 % | No fix: cross-host numerics, same GPU model also fails. Route closed for any bit-match cache. |
-| Stage failed / null / connectivity probe | 5 | 7 % | Probe passed once (SSH + hashed copy both ways). |
-Pods that delivered an accepted result: 0 of 79; pods that reached chunk 0: 2 (A5000, 3090). Total spend: $7.5380 of $40 per the live RunPod billing read of 10-24 13:5x (79 pods, GPU $7.4223, disk $0.1157; the earlier driver-logged $1.6645 differs; cause not verified, the four most expensive pods were $1.58, $1.44, $1.17, $1.00). Success rate by stage: not stalled at the no-22/tcp stage 62 % (49 of 79; some of these were deleted as known-bad before SSH), passed identity + matmul + setup 3 hosts, passed the numerics gate 0. Host identity (hostname, egress IP, nvidia-smi -L, driver, compute mode, ECC, 10 s matmul) is logged for every pod that reached SSH in state/runpod/pod_identity.jsonl (      33 records); pods deleted before SSH are identified only by fingerprint in host_fingerprints.json.
-
-## Secure Cloud training smoke, PASSED 10-24 (ledger 16:3x entry; owner selector "Two pods, up to $6")
-- Community pods (Blackwell $0.82/h, 3090 Ti $0.27/h) never exposed SSH on the Q16 smoke; Secure Cloud worked: RTX PRO 6000 Blackwell MIG 24 GB $0.69/h (2.92 min) and RTX A6000 48 GB $0.59/h (5.96 min), deleted and verified absent. 7 failed attempts before that were our own command/driver mistakes (read from logs, one fix each); driver `experiments/cloud_probe/ops/q16_train_smoke_pod.py` (`--live --card-index N`, one pod per call, deletes itself).
-- Result: A2 compact-trunk 40-step losses at steps 10/20/30/40 match the WRX 4090 reference (torch 2.14.1+cu126) to 0.0008 or better on both pods (torch 2.11.0+cu128, driver 595.91.07, CUDA 13.2); rule was 0.15 nats. Pod tok/s 119k (MIG slice) to 185k (A6000) vs WRX 207-239k; peak 12.55 GB everywhere.
-- Rule of thumb: for a bounded training run use Secure Cloud with a $/h and hour cap written in a selector text; Community only for the opportunistic cache jobs where a failed SSH costs cents. Smoke family total $0.3164 of the $6.00 stop.
-
-## Open questions (see the research note)
-Whether a pod with a byte-identical driver/cuBLAS stack could pass R3; whether Secure Cloud 4090 (~$0.69/h, TCP-enabled by default) beats Community on cost per delivered result; whether `ssh.direct` ever appears after the 150 s deadline; any pre-create signal of a host's public-IP support or network speed.
-
-## Cleanup journal and reaper (added 10-24, commit of the hardening cherry-pick)
-- All three drivers (q16_train_smoke_pod, q9b_cache_pod, community_watcher) now journal intent + hard deadline BEFORE create and the pod id after, and delete through `pod_lifecycle.terminate_and_poll` (retries delete, polls until the API says absent). Journal: /Volumes/NVM/AI_Agent_Runtime/state/runpod/pod_journal.jsonl.
-- After any crash/SIGKILL/Mac reboot run `python3 experiments/cloud_probe/ops/pod_lifecycle.py reap` (dry-run lists expired journaled pods); `--live` deletes them (reads the owner-provided key file; only with the owner's spend authority in force). No standing daemon; a Mac crash still needs this manual run (no provider-side max lifetime found, survey 2026-10-24).
+Secure Cloud smoke (10-24, $0.3164 of $6): RTX PRO 6000 MIG 24 GB $0.69/h and A6000 $0.59/h both matched
+the WRX 4090 reference to 0.0008 and ran 119-185k tok/s; ~7 own-command mistakes, each fixed from logs.
+First end-to-end training run on a community pod: 2026-12-11 (3080, $0.17/h, fade-in arm) — see
+`research/runpod-20261210/runpod-first-run-result-20261211.md`.
