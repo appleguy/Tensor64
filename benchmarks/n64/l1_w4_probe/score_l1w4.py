@@ -32,18 +32,26 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert not any(x.startswith("T64RUNNER,SESSION") for x in lines)
 
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
-    assert len(guest) in (290,291,580,866)
+    assert len(guest) in (290,291,580,866,869)
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3", "4", "5", "6", "7", "8", "9") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    stream = v in ("5", "6", "7", "8", "9")
-    split = v in ("6", "7", "8", "9")
-    if v in ("8","9"):
+    stream = v in ("5", "6", "7", "8", "9", "10")
+    split = v in ("6", "7", "8", "9", "10")
+    if v in ("8","9","10"):
         assert guest[1] == ["WFOUR", "GUARD", "7"]
         guest = guest[:1] + guest[2:]
+    if v=="10":
+        assert len(guest)==868 and guest[2][:2]==["WFOUR","WIDE"] and len(guest[2])==4
+        wide,wide_fnv=guest[2][2:]
+        assert len(wide)==64 and int(wide,16) and wide.encode() in body
+        assert len(wide_fnv)==8 and 0 < int(wide_fnv,16) < 2**32
+        refined=guest[3:-1:3]
+        assert len(refined)==288
+        guest=guest[:2]+[row for j,row in enumerate(guest[3:-1]) if j%3]+guest[-1:]
     mixtures = {}
-    if v == "9":
+    if v in ("9","10"):
         assert len(guest)==579 and guest[1][:2]==["WFOUR","CHAIN"] and len(guest[1])==3
         chain = guest[1][2]
         assert len(chain)==64 and int(chain,16) and chain.encode() in body
@@ -66,7 +74,7 @@ def check(log, rom, *, console_session=None, with_rows=False):
         d = dict(zip(FIELDS, (int(v, 16 if i >= 14 else 10)
                               for i, v in enumerate(record[2:20])), strict=True))
         assert tuple(d[k] for k in FIELDS[:4]) == key
-        if v=="9":
+        if v in ("9","10"):
             mix = pair_data[len(rows)]
             assert len(mix)==8 and mix[:2]==["WFOUR","MIX"]
             assert tuple(map(int,mix[2:6])) == key
@@ -76,6 +84,17 @@ def check(log, rom, *, console_session=None, with_rows=False):
             name = f'{d["fast"]}-{d["id"]}'
             assert mixtures.setdefault(name,mix[7])==mix[7]
         mode = d["mode"]
+        if v=="10":
+            obs=refined[len(rows)]
+            assert len(obs)==8 and obs[:2]==["WFOUR","F128"]
+            assert tuple(map(int,obs[2:6]))==key
+            u1,u2=map(int,obs[6:])
+            if mode%3:
+                assert min(u1,u2)>0
+            else:
+                assert u1==u2==0
+            assert u1+u2 <= d["ready"]-d["active"]-d["pack"]-d["setup"]-d["mix_ticks"]
+            d.update(u1=u1,u2=u2,order=("recorded","front","under_up")[mode%3])
         if v in ("3","4"):
             d["variant"] = (d["trial"] + mode + d["id"]) % 3
         assert all(0 <= d[k] <= d["total"] for k in FIELDS[4:12])
@@ -88,7 +107,9 @@ def check(log, rom, *, console_session=None, with_rows=False):
             width = mode + 7
             banks = 3 if mode < 2 else 2
             requests = 6*((16+width-1)//width)
-            if split:
+            if v=="10":
+                width,banks,requests = 12,2,12+(mode>=3)
+            elif split:
                 width, banks, requests = ((7,2,18),(7,3,18),(12,2,12),
                                           (12,2,13),(12,2,18),(8,2,18))[mode]
             assert (d["tiles"], d["banks"], d["requests"]) == (width*8, banks, requests)
@@ -145,12 +166,18 @@ def check(log, rom, *, console_session=None, with_rows=False):
         modes = ("56x3", "64x3", "72x2", "80x2", "88x2", "96x2")
         if split:
             modes = ("56x2", "56x3", "96x2", "96-24-8-last", "96-24-8-all", "64-48-16-all")
-        if v in ("8","9"):
+        if v in ("8","9","10"):
             result.update(guard="add-xor-byte8", proof=7, checks=sum(d["requests"] for d in rows))
-        if v == "9":
+        if v in ("9","10"):
             assert len(mixtures)==16 and any(mixtures[f"0-{i}"]!=mixtures[f"1-{i}"] for i in range(8))
             result.update(chain=chain, mixture_signatures=mixtures,
                           checked_float_chain=len(rows)*(1024+512))
+        if v == "10":
+            modes=tuple(x+"-"+y for x in ("96x2","96-24-8-last") for y in ("recorded","front","under_up"))
+            live=sum(bool(row["mode"]%3) for row in rows)
+            assert live==192
+            result.update(refine=wide,refine_fnv=wide_fnv,refine_i32=live*1536,refine_f32=live*1024,
+                          refine_macs=2*3*512*128,refine_bytes=99072)
         if v == "7":
             result["diagnostic"] = "per-fragment gold comparison, do not price throughput"
         result.update(weights=792576, output_rows=3072, macs=6*512*512,

@@ -36,53 +36,63 @@ def fold(a):
     return [x if i % 2 == 0 else round(x / 16) * 16 for i, x in enumerate(a)]
 
 
-def build(blob):
-    assert __debug__ and len(blob) in (140289, 173057)
+def matrix_ops(blob, outputs, inputs):
+    assert __debug__ and (outputs,inputs) in ((512,512),(128,512),(512,128))
+    groups = inputs//64
+    n = groups*(outputs//8)
+    assert len(blob) == 1+n*258
     e = blob[0]
-    assert e in (0, 1)
-    weight = blob[1:131073]
-    scale = [x << e for x in struct.unpack_from(">512H", blob, 131073)]
-    assert min(scale) > 0 and max(scale) <= 65534
-    vectors = [struct.unpack_from(">512h", blob, 132097 + i * 1024) for i in range(CASES)]
-    assert all(abs(x) <= 8191 for a in vectors for x in a)
-
+    assert e in (0,1)
+    weight = blob[1:1+n*256]
+    scale = [x << e for x in struct.unpack_from(f">{n}H",blob,1+n*256)]
+    assert min(scale)>0 and max(scale)<=65534
     # Independent decode from the original planar 16-bit words.
     rows = []
-    for i in range(D):
+    for i in range(outputs):
         codes = []
-        for group in range(8):
-            tile = group * 64 + i // 8
+        for group in range(groups):
+            tile = group * (outputs // 8) + i // 8
             for quad in range(16):
                 word, = struct.unpack_from(">H", weight, tile * 256 + quad * 16 + 2 * (i % 8))
                 codes.extend(((word >> shift) & 15) - 8 for shift in (0, 4, 8, 12))
         rows.append(codes)
 
     def oracle(a):
+        assert len(a) == inputs
         out = []
         for i, row in enumerate(rows):
             acc = 0
-            for group in range(8):
+            for group in range(groups):
                 begin = group * 64
                 d = sum(row[k] * a[k] for k in range(begin, begin + 64))
-                acc += (d * scale[group * 64 + i // 8]) // 512
+                acc += (d * scale[group * (outputs // 8) + i // 8]) // 512
                 assert -(1 << 31) <= acc < 1 << 31
             out.append(acc)
         return out
 
-    gold = [oracle(fold(a) if mode else a) for mode in (0, 1) for a in vectors]
-    if len(blob) == 173057:
-        assert blob[140289:] == b"".join(struct.pack(">512i", *row) for row in gold)
     # Each DMA record is four eight-row tiles followed by four unsigned multipliers.
     panel = bytearray()
-    for base in range(0, D, STRIPE):
-        for g in range(8):
+    for base in range(0, outputs, STRIPE):
+        for g in range(groups):
             for t in range(4):
                 for c in range(g * 64, (g + 1) * 64, 2):
                     for r in range(base + t * 8, base + t * 8 + 8):
                         panel.append((rows[r][c] + 8) | ((rows[r][c + 1] + 8) << 4))
-            off = g * 64 + base // 8
+            off = g * (outputs // 8) + base // 8
             panel.extend(struct.pack(">4H", *scale[off:off + 4]))
-    assert len(panel) == 16 * 8 * 1032
+    assert len(panel) == outputs//32 * groups * 1032
+    return bytes(panel), oracle
+
+
+def build(blob):
+    assert __debug__ and len(blob) in (140289, 173057)
+    panel,oracle = matrix_ops(blob[:132097],D,D)
+    vectors = [struct.unpack_from(">512h", blob, 132097 + i * 1024) for i in range(CASES)]
+    assert all(abs(x) <= 8191 for a in vectors for x in a)
+
+    gold = [oracle(fold(a) if mode else a) for mode in (0, 1) for a in vectors]
+    if len(blob) == 173057:
+        assert blob[140289:] == b"".join(struct.pack(">512i", *row) for row in gold)
     return bytes(panel), vectors, gold
 
 
@@ -269,7 +279,60 @@ def compose(blob, parts, gold):
     return h
 
 
-def generate(source=None, root=Path("obj"), guard=False, chain=None):
+def checked_refine(blob, parts, fs):
+    """Recompute z→u1→u2 without any captured intermediate input.
+
+    Two 512→128 matrices and a 128→512 matrix reside in RDRAM.
+    Scalar binary32 arithmetic here is independent of the training package.
+    """
+    from math import sqrt
+    assert len(blob)==115459
+    z = list(struct.unpack_from(">4096f",blob))
+    f = f32_scalar
+    panel = bytearray()
+    project = []
+    for k, (rows,cols) in enumerate(((128,512),(128,512),(512,128))):
+        start = 16384+k*33025
+        matrix, oracle = matrix_ops(blob[start:start+33025],rows,cols)
+        panel.extend(matrix)
+        project.append(oracle)
+
+    def run(k, x):
+        step = f(max(max(map(abs,x)), f(1.e-8))/8191)
+        inv = f(1/step)
+        q = [round(f(v*inv)) for v in x]
+        assert max(map(abs,q)) <= 8191
+        integers = project[k](q)
+        gold.extend(integers)
+        return [f(f(i)*f(step/64)) for i in integers]
+
+    gold = []
+    for i in range(CASES):
+        x = z[i*512:(i+1)*512]
+        for k in (0,1):
+            gate,up = run(0,x),run(1,x)
+            value = run(2,[chain_activation(g,u) for g,u in zip(gate,up)])
+            y = [f(a+b) for a,b in zip(x,value)]
+            total = 0.
+            for v in y:
+                total = f(total+f(v*v))
+            inv = f(1/f(sqrt(f(f(total/512)+f(1.e-5)))))
+            x = [f(v*inv) for v in y]
+            start = 173057+i*2048
+            expect = struct.pack(">512f",*x)
+            for m in (k,k+2):
+                assert expect == parts[m][start:start+2048]
+    assert len(gold)==CASES*2*768 and len(panel)==99072
+    (fs / "wide.bin").write_bytes(panel)
+    h = ['#define W4_REFINE 1', '#define WIDE_SHA "'+sha256(blob).hexdigest()+'"',
+         f'#define WIDE_FNV 0x{fnv(panel):08x}u', 'static const float wide_z[4096] ALIGNED = {']
+    h.extend(",".join(v.hex()+"f" for v in z[i:i+64])+"," for i in range(0,len(z),64))
+    h += ["};", "static const int32_t wide_gold[12288] ALIGNED = {"]
+    h.extend(",".join(map(str,gold[i:i+64]))+"," for i in range(0,len(gold),64))
+    return h+["};"]
+
+
+def generate(source=None, root=Path("obj"), guard=False, chain=None, refine=None):
     blob = Path(source).read_bytes() if source else synth()
     panel, activations, gold = build(blob[:173057])
     qkv = len(blob) == 2*189473
@@ -302,13 +365,15 @@ def generate(source=None, root=Path("obj"), guard=False, chain=None):
     (fs / "panel.bin").write_bytes(panel)
     (root / "exact.inc").write_text(issue(False,guard))
     (root / "fast.inc").write_text(issue(True,guard))
-    (root / "options.inc").write_text(f"#define W4_RSP_GUARD {int(guard)}\n")
+    (root / "options.inc").write_text(f"#define W4_RSP_GUARD {int(guard)}\n#define W4_RSP_REFINE {int(bool(refine))}\n")
     h = [f'#define W4_STREAM {int(stream)}', f'#define W4_QKV {int(qkv)}', f'#define SOURCE_SHA "{sha256(blob).hexdigest()}"',
          f'#define PANEL_FNV 0x{fnv(panel):08x}u',
          f'#define PARTIAL_FNV 0x{fnv(panel[:74304]):08x}u',
          f'#define SHORT_FNV 0x{fnv(panel[:16512]):08x}u']
     assert not chain or stream and guard
     h += compose(Path(chain).read_bytes(),parts,gold) if chain else ["#define W4_CHAIN 0"]
+    assert not refine or chain
+    h += checked_refine(Path(refine).read_bytes(),parts,fs) if refine else ["#define W4_REFINE 0"]
     for decl, data in [("int16_t acts", activations), ("int32_t gold", gold)]:
         h.append(f"static const {decl}[{len(data)}][{len(data[0])}] ALIGNED = {{")
         h.extend("{" + ",".join(map(str, row)) + "}," for row in data)
@@ -343,5 +408,6 @@ if __name__ == "__main__":
     parser.add_argument("--source")
     parser.add_argument("--guard", action="store_true")
     parser.add_argument("--chain")
+    parser.add_argument("--refine")
     options = parser.parse_args()
-    generate(options.source, guard=options.guard, chain=options.chain)
+    generate(options.source, guard=options.guard, chain=options.chain, refine=options.refine)

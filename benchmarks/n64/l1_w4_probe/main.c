@@ -37,8 +37,9 @@ static uint8_t body[STRIPES*8*1032] ALIGNED;
 static uint8_t pending[74304] ALIGNED;
 #endif
 static operand act ALIGNED;
-static uint16_t halves[2*ROWS] ALIGNED;
-static float out[ROWS] ALIGNED;
+enum { VERIFY_ROWS=ROWS+(W4_REFINE?1536:0) };
+static uint16_t halves[2*VERIFY_ROWS] ALIGNED;
+static float out[VERIFY_ROWS] ALIGNED;
 static uint32_t args[8] ALIGNED;
 static uint32_t cart;
 
@@ -54,7 +55,9 @@ static uint32_t hash32(const void *p, unsigned n) {
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if W4_CHAIN
+#if W4_REFINE
+#define W4_VERSION "10"
+#elif W4_CHAIN
 #define W4_VERSION "9"
 #elif T64_W4_GUARD
 #define W4_VERSION "8"
@@ -127,7 +130,7 @@ static uint32_t max64(const float *x) {
 
 static inline float factor_for(unsigned id) { return factor[id]; }
 
-static inline __attribute__((always_inline)) float fold_input(const float *x,bool fast,unsigned variant) {
+static inline __attribute__((always_inline)) float fold_groups(const float *x,bool fast,unsigned variant,unsigned groups) {
     // Positive FP32 bit patterns are ordered by unsigned magnitude.
     // The fixture generator accepts finite inputs only.
     uint32_t peak;
@@ -139,7 +142,7 @@ static inline __attribute__((always_inline)) float fold_input(const float *x,boo
 #endif
     {
     uint32_t m[4]={magnitude(1.e-8f),0,0,0};
-    for (unsigned i=0; i<N; i+=4) {
+    for (unsigned i=0; i<groups*64; i+=4) {
         #pragma GCC unroll 4
         for (unsigned j=0; j<4; ++j) {
             uint32_t v=magnitude(x[i+j]);
@@ -152,7 +155,7 @@ static inline __attribute__((always_inline)) float fold_input(const float *x,boo
     union { uint32_t u; float f; } max={.u=peak};
     const float scale=max.f/8191.0f;
     const float inv=1.0f/scale;
-    for (unsigned g=0; g<8; ++g) {
+    for (unsigned g=0; g<groups; ++g) {
         int sum=0;
 #if T64_W4_CPU
         if (variant==1) {
@@ -179,6 +182,10 @@ static inline __attribute__((always_inline)) float fold_input(const float *x,boo
     }
     data_cache_hit_writeback(&act,sizeof(act));
     return scale*(1.0f/64.0f);
+}
+
+static inline float fold_input(const float *x,bool fast,unsigned variant) {
+    return fold_groups(x,fast,variant,8);
 }
 
 static float prepare(unsigned id, bool fast, unsigned variant) {
@@ -292,6 +299,75 @@ static void consume(unsigned stripe,float scale,unsigned variant) {
         out[i]=(float)join(i)*scale;
 }
 
+#if W4_REFINE
+/* The refiner uses the resident 512→128→512 matrices twice. Keep its
+ * two passes disjoint for checking. No new overlay. Only the completed
+ * first gate may precede u2, as a partial gate still owns the RSP guard.
+ * The expert controls may fold odd inputs, the refiner always stays exact. */
+static uint8_t wide_weights[99072] ALIGNED;
+static float wide_value[2][N] ALIGNED, wide_act[128] ALIGNED;
+
+static bool resident_op(unsigned op, unsigned dst, float gain) {
+    unsigned stripes=op==2?16:4;
+    args[0]=PhysicalAddr(&act);
+    args[1]=PhysicalAddr(wide_weights+op*33024);
+    args[2]=PhysicalAddr(halves+2*dst);
+    args[3]=stripes; args[4]=0; args[5]=0; args[6]=0; args[7]=op==2?2:8;
+    data_cache_hit_writeback(args,sizeof(args));
+    rsp_load_data(args,sizeof(args),0xf00);
+    uint32_t start=TICKS_READ();
+    rsp_run_async();
+    for (unsigned i=0; i<stripes; ++i) {
+        while (PUBLISHED<=i) {
+            if ((*SP_STATUS&SP_STATUS_HALTED) || TICKS_READ()-start>COUNT_HZ) {
+                if (PUBLISHED<=i) return false;
+                break;
+            }
+        }
+        consume(dst/32+i,gain,1);
+    }
+    while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-start>COUNT_HZ) return false;
+    return PUBLISHED==stripes;
+}
+
+static bool refine(unsigned index, unsigned id) {
+    unsigned base=ROWS+index*768;
+    const float *src=index?wide_value[0]:wide_z+id*N;
+    float gain=fold_input(src,false,1);
+    if (!resident_op(0,base,gain) || !resident_op(1,base+128,gain)) return false;
+    const float *gate=out+base, *up=gate+128;
+    for (unsigned i=0; i<128; ++i)
+        wide_act[i]=(gate[i]/(1.f+x5v6_expf(-gate[i])))*up[i];
+    float step=fold_groups(wide_act,false,1,2);
+    if (!resident_op(2,base+256,step)) return false;
+    float sum=0.f;
+    float *dest=wide_value[index];
+    const float *down=out+base+256;
+    for (unsigned i=0; i<N; ++i) {
+        float v=src[i]+down[i];
+        dest[i]=v;
+        sum+=v*v;
+    }
+    float denom=sum*(1.f/512.f)+1.e-5f, root;
+    __asm__("sqrt.s %0,%1":"=f"(root):"f"(denom));
+    const float inv=1.f/root;
+    for (unsigned i=0; i<N; ++i) dest[i]*=inv;
+    return true;
+}
+
+static bool checked_refinements(unsigned id) {
+    for (unsigned i=0; i<1536; ++i) {
+        int32_t want=wide_gold[1536*id+i];
+        if (join(ROWS+i)!=want) {
+            debugf("ERROR,W4,refine integer,id=%u,i=%u,want=%ld,got=%ld\n",
+                   id,i,(long)want,(long)join(ROWS+i));
+            return false;
+        }
+    }
+    return !memcmp(wide_value[0],raw[id],N*4) && !memcmp(wide_value[1],raw[CASES+id],N*4);
+}
+#endif
+
 #if W4_STREAM
 /* A real ordered pair, with all six projection inputs recorded upstream.
  * PI producer -> RDRAM ring -> RSP -> CPU. Slot i % banks is released
@@ -320,6 +396,9 @@ static bool replay(const void *src,const fragment *p,int32_t *value,unsigned lan
     args[1]=PhysicalAddr(src);
     args[2]=PhysicalAddr(again);
     args[3]=p->count; args[4]=0; args[5]=fast;
+#if W4_REFINE
+    args[7]=8;
+#endif
     data_cache_hit_writeback(args,sizeof(args));
     rsp_load_data(args,sizeof(args),0xf00);
     uint32_t t=TICKS_READ();
@@ -425,7 +504,11 @@ static inline void advance(stream_queue *q,unsigned cur,bool active) {
 }
 
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
-#if T64_W4_SPLIT
+#if W4_REFINE
+    const unsigned width=12,banks=2;
+    const unsigned order=mode%3;
+    uint32_t micro[2]={0,0};
+#elif T64_W4_SPLIT
     /* Paired controls on one image. A 12/3/1 stripe taper moves most
      * bytes earlier. Try the last matrix alone and then all six. */
     const unsigned width=mode<2?7:mode==5?8:12;
@@ -441,7 +524,9 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         for (unsigned s=0; s<16;) {
             if (q.n>=MAX_PANELS) return false;
             unsigned n=width<16-s?width:16-s;
-#if T64_W4_SPLIT
+#if W4_REFINE
+            if (s==12 && mode>=3 && m==5) n=3;
+#elif T64_W4_SPLIT
             if (s==12 && (mode==4 || (mode==3 && m==5))) n=3;
             if (s==8 && mode==5) n=6;
 #endif
@@ -498,10 +583,25 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         const fragment *p=&q.parts[i];
         const unsigned m=p->stripe/16;
         advance(&q,i,false);
+#if W4_REFINE
+        if (i==0 && order) {
+            uint32_t t=TICKS_READ();
+            if (!refine(0,id)) goto fail;
+            micro[0]=TICKS_READ()-t;
+        }
+        if ((i==0 && order==1) || (p->stripe==16 && order==2)) {
+            uint32_t t=TICKS_READ();
+            if (!refine(1,id)) goto fail;
+            micro[1]=TICKS_READ()-t;
+        }
+#endif
         if (!(p->stripe%16)) {
             uint32_t t=TICKS_READ();
 #if W4_CHAIN
             if (m>=4) scale[m]=run_product(m-4,fast);
+#if W4_REFINE
+            else if (order) scale[m]=fold_input(wide_value[m%2],fast,1);
+#endif
             else
 #endif
                 scale[m]=prepare(m*CASES+id,fast,1);
@@ -522,6 +622,9 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         args[3]=p->count; args[4]=0; args[5]=fast;
 #if T64_W4_GUARD
         args[6]=p->stripe%16;
+#endif
+#if W4_REFINE
+        args[7]=8;
 #endif
         data_cache_hit_writeback(args,sizeof(args));
         rsp_load_data(args,sizeof(args),0xf00);
@@ -574,6 +677,14 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     const uint32_t restore=t64_pi_set(prior);
     if (restore!=prior || (q.status&4u) || q.ready!=q.n || q.issued!=q.n) return false;
 #if W4_CHAIN
+#if W4_REFINE
+    if (order && (!micro[0] || !micro[1] || !checked_refinements(id))) {
+        debugf("ERROR,W4,refine mismatch,trial=%u,mode=%u,fast=%u,id=%u\n",trial,mode,fast,id);
+        return false;
+    }
+    debugf("WFOUR,F128,%u,%u,%u,%u,%lu,%lu\n",trial,mode,fast,id,
+           (unsigned long)micro[0],(unsigned long)micro[1]);
+#endif
     if (!check_mix(fast,id)) {
         debugf("ERROR,W4,chain mismatch,trial=%u,mode=%u,fast=%u,id=%u\n",trial,mode,fast,id);
         return false;
@@ -600,7 +711,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         (unsigned long)active,(unsigned long)cpu,(unsigned long)(total-wait),
         (unsigned long)wait,(unsigned long)total,(unsigned)sizeof(body),0u,
         (unsigned long)prior,(unsigned long)phase,(unsigned long)restore,
-        (unsigned long)hash32(halves,sizeof(halves)),width*8,banks,q.n,
+        (unsigned long)hash32(halves,ROWS*4),width*8,banks,q.n,
         (unsigned long)q.active_issue,(unsigned long)q.status,(unsigned long)initial);
     return true;
 fail:
@@ -761,6 +872,13 @@ int main(void) {
         dma_wait();
         uint32_t boot=t64_pi_read();
         ok=t64_pi_set(T64_PI_WINDOW)==T64_PI_WINDOW;
+#if W4_REFINE
+        uint32_t wide=dfs_rom_addr("wide.bin")&0x1fffffffu;
+        ok=ok && wide>=0x10000000u && dfs_rom_size("wide.bin")==sizeof(wide_weights);
+        if (ok) dma_read(wide_weights,wide,sizeof(wide_weights));
+        dma_wait();
+        ok=ok && hash32(wide_weights,sizeof(wide_weights))==WIDE_FNV;
+#endif
         if (ok) dma_read(body,cart,sizeof(body));
         dma_wait();
         ok=t64_pi_set(boot)==boot && ok && hash32(body,sizeof(body))==PANEL_FNV;
@@ -774,6 +892,9 @@ int main(void) {
     ok=ok && proof==7;
 #if W4_CHAIN
     debugf("WFOUR,CHAIN,%s\n",CHAIN_SHA);
+#if W4_REFINE
+    debugf("WFOUR,WIDE,%s,%08lx\n",WIDE_SHA,(unsigned long)WIDE_FNV);
+#endif
 #endif
 #endif
     unsigned rows=0;

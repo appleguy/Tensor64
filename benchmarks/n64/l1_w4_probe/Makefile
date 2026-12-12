@@ -22,8 +22,8 @@ l1_w4_probe.z64: $(BUILD_DIR)/l1_w4_probe.elf $(BUILD_DIR)/l1_w4_probe.dfs
 $(BUILD_DIR)/l1_w4_probe.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o sc64aux.o crash_recovery.o t64_status.o)
 $(BUILD_DIR)/l1_w4_probe.dfs: $(BUILD_DIR)/fixture.h
 $(BUILD_DIR)/rsp_l1w4.o: $(BUILD_DIR)/fixture.h
-$(BUILD_DIR)/fixture.h: generate.py $(SOURCE_FIXTURE) $(CHAIN_FIXTURE) FORCE
-	python3 generate.py $(if $(CHAIN_FIXTURE),--chain $(CHAIN_FIXTURE),) $(if $(filter 1,$(T64_W4_GUARD)),--guard,) $(if $(SOURCE_FIXTURE),--source $(SOURCE_FIXTURE),)
+$(BUILD_DIR)/fixture.h: generate.py $(SOURCE_FIXTURE) $(CHAIN_FIXTURE) $(REFINE_FIXTURE) FORCE
+	python3 generate.py $(if $(REFINE_FIXTURE),--refine $(REFINE_FIXTURE),) $(if $(CHAIN_FIXTURE),--chain $(CHAIN_FIXTURE),) $(if $(filter 1,$(T64_W4_GUARD)),--guard,) $(if $(SOURCE_FIXTURE),--source $(SOURCE_FIXTURE),)
 .PHONY: FORCE
 FORCE:
 $(BUILD_DIR)/main.o: main.c ../common/t64_pi_profile.h $(BUILD_DIR)/fixture.h

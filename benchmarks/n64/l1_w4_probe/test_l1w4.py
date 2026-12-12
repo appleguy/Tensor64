@@ -225,44 +225,63 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
     import pytest
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v, n in [(6,3), (7,9), (8,3), (9,3)]:
+    for v, n in [(6,3), (7,9), (8,3), (9,3), (10,3)]:
         head = f"WFOUR,START,{v},E3fix-ceea59df," + "b"*64
-        rom.write_bytes(head.encode() + (b"c"*64 if v==9 else b""))
+        rom.write_bytes(head.encode() + (b"c"*64 if v>=9 else b"") + (b"d"*64 if v==10 else b""))
         lines = ["T64RUNNER,SESSION,id=test", "ROM_SHA256=" + score.sha(rom),
                  head + f",11223344,792576,{n},8,1"]
         if v >= 8:
             lines.append("WFOUR,GUARD,7")
-        if v == 9:
+        if v >= 9:
             lines.append("WFOUR,CHAIN,"+"c"*64)
+        if v==10:
+            lines.append("WFOUR,WIDE,"+"d"*64+",12345678")
         for t in range(n):
             for k in range(6):
                 m = (k+2*t) % 6
                 plan = ("56,2,18","56,3,18","96,2,12","96,2,13","96,2,18","64,2,18")[m]
+                if v==10:
+                    plan=f"96,2,{12 + (m>=3)}"
                 for j in range(8):
                     for z in range(2):
                         f, i = (j+t+z)&1, (j+t)%8
-                        if v==9:
+                        if v==10:
+                            pair="7,9" if m%3 else "0,0"
+                            lines.append(f"WFOUR,F128,{t},{m},{f},{i},{pair}")
+                        if v>=9:
                             lines.append(f"WFOUR,MIX,{t},{m},{f},{i},1,{f*8+i+1:08x}")
-                        lines.append(f"WFOUR,R,{t},{m},{f},{i},1,2,3,80,15,85,15,100,792576,0,"
+                        lines.append(f"WFOUR,R,{t},{m},{f},{i},1,2,3,80,15,110,15,125,792576,0,"
                                      f"5,000f0305,5,{f*8+i:08x},{plan},0,9,8")
         lines.append(f"WFOUR,DONE,{v},1,{n*96},1,43")
         log.write_text("\n".join(lines))
         result = score.check(log,rom,console_session="test")
         assert result["trials"] == n*96
         assert ("diagnostic" in result) == (v == 7)
-        assert "exact-96-24-8-last" in result["modes"]
+        if v<10:
+            assert "exact-96-24-8-last" in result["modes"]
         assert ("guard" in result) == (v>=8)
-        if v == 9:
+        if v >= 9:
             assert result["checked_float_chain"]==442368 and result["chain"]=="c"*64
             for corrupt in ["WFOUR,MIX,0,0,0,0,1,00000001","WFOUR,CHAIN,"+"c"*64]:
                 log.write_text("\n".join(lines).replace(corrupt,corrupt[:-1]+"f",1))
                 with pytest.raises(AssertionError):
                     score.check(log,rom,console_session="test")
         if v >= 8:
-            assert result["checks"] == 48*(18+18+12+13+18+18)
+            assert result["checks"] == (3600 if v==10 else 48*(18+18+12+13+18+18))
             log.write_text("\n".join(lines).replace("GUARD,7","GUARD,3"))
             with pytest.raises(AssertionError):
                 score.check(log,rom,console_session="test")
+        if v==10:
+            assert result['refine']=='d'*64
+            assert result['refine_i32']==294912 and result['refine_f32']==196608
+            assert result['refine_macs']==393216 and result['refine_bytes']==99072
+            for src,dst in [("0,0,0,0,0,0","0,0,0,0,0,1"),("7,9","7,0"),("7,9","7,90"),
+                            ("d"*64,"e"*64),("F128,0,2","F128,0,1")]:
+                bad="\n".join(lines).replace(src,dst,1)
+                assert bad!="\n".join(lines)
+                log.write_text(bad)
+                with pytest.raises(AssertionError):
+                    score.check(log,rom,console_session="test")
         row = next(i for i,s in enumerate(lines) if ",96,2,13," in s)
         lines[row] = lines[row].replace(",96,2,13,",",96,2,12,")
         log.write_text("\n".join(lines))
@@ -330,3 +349,37 @@ def test_activation_matches_binary32_reference():
     x=decoder.silu_product(gate,up,True)
     assert x.astype(">f4").tobytes() == b"".join(struct.pack(">f",g.chain_activation(float(a),float(b)))
                                                  for a,b in zip(gate,up))
+
+
+def test_rectangular_refinements_use_the_same_integer_arithmetic():
+    import pytest
+    rng=random.Random(22841)
+    for out_dim, in_dim in ((128,512),(512,128)):
+        x=[rng.randrange(-8191,8192) for _ in range(in_dim)]
+        groups=in_dim//64
+        # Deliberately include signed nibbles, both exponent bits, nonuniform
+        # scales and outputs crossing lane, stripe and input-group boundaries.
+        for e in (0,1):
+            data=rng.randbytes(32768)
+            factors=[rng.randrange(1,4100) for _ in range(128)]
+            blob=bytes([e])+data+struct.pack(">128H",*factors)
+            panel, ref=g.matrix_ops(blob,out_dim,in_dim)
+            assert len(panel)==32*1032
+            actual=[0]*out_dim
+            for r in range(out_dim):
+                for k in range(groups):
+                    base=(r//32*groups+k)*1032
+                    a=base+r%32//8*256+r%8
+                    dot=0
+                    for p in range(32):
+                        b=panel[a+p*8]
+                        c=k*64+2*p
+                        dot+=((b&15)-8)*x[c]+((b>>4)-8)*x[c+1]
+                    scale,=struct.unpack_from(">H",panel,base+1024+2*(r%32//8))
+                    assert scale==factors[k*(out_dim//8)+r//8] << e
+                    actual[r]+=dot*scale//512
+            assert actual==ref(x)
+            with pytest.raises(AssertionError):
+                g.matrix_ops(blob[1:],out_dim,in_dim)
+            with pytest.raises(AssertionError):
+                g.matrix_ops(blob,out_dim,256)

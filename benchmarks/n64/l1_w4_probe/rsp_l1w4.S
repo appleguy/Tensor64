@@ -68,7 +68,12 @@ _start:
     addiu s1, s1, 1032
     move  t1, zero
     ori   t3, zero, 0x600
+#if W4_RSP_REFINE
+    /* g=8 or g=2, set explicitly for every command including replay. */
+    lw    s7, 0xf1c(zero)
+#else
     ori   s7, zero, 8
+#endif
     ori   t8, zero, 0xe40
     sqv   STRIPE_ZERO, 0, 0, t8
     sqv   STRIPE_ZERO, 0, 16, t8
