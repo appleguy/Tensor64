@@ -1,0 +1,49 @@
+{
+  "cells": {
+    "exact": {
+      "control": 559,
+      "down_pack": 57184,
+      "launch": 1069,
+      "mix": 11455,
+      "normal_pack": 11243,
+      "stripe": 4914
+    },
+    "fold16": {
+      "control": 557,
+      "down_pack": 56644,
+      "launch": 1092,
+      "mix": 10762,
+      "normal_pack": 10910,
+      "stripe": 4080
+    }
+  },
+  "holdout": "wj2",
+  "hz": 46875000,
+  "phase": "000f0305",
+  "profile": "e3fix",
+  "sensor": "VR4300 Count",
+  "sources": [
+    {
+      "boots": {
+        "wi1": "c3809923-e6e0-4b4c-b633-1249f38eda63",
+        "wi2": "4f80041c-4273-4021-862d-b26f6dbe1698"
+      },
+      "file": "l1-panel-records-wi1-wi2-20261212.json",
+      "rom": "2afe3e55020ecad9b6d12d726bf32c33ede2c6ae77d1dc2b60aaa5eabd345b6c",
+      "sha256": "e60162190f0c9e4f55acae0eda0d732b8c11834dffab91bfefa07e9ef38dcec6"
+    },
+    {
+      "boots": {
+        "wj1": "f1fd2f44-21ab-4dbc-80cf-eaddb169c5c5",
+        "wj2": "97c94ef0-9cd1-41c4-9496-0712bb30c649"
+      },
+      "file": "l1-panel-records-wj1-wj2-20261212.json",
+      "rom": "48af2366400d7684ce7e06bd29a7029671d0d7fd87576acd361ba52da359c7dc",
+      "sha256": "31111fee631a434df53361f7dfbb1de79ca785d74a5c552451be59a08273f11a"
+    }
+  ],
+  "training": [
+    "wi1",
+    "wj1"
+  ]
+}
