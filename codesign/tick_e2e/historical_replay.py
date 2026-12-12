@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Mapping
 
 from codesign.event_sim import g3_sim
+from .physical_inputs import calibration
 from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .replay import Span, replay, perfetto_json
@@ -193,11 +194,14 @@ def parse_physical_sft_a_run(run_path: Path | str | None = None) -> dict:
     p = Path(run_path or DEFAULT_SFT_A_RUN)
     res_path = p / 'result.json'
     telem_path = p / 'telemetry.txt'
-    if not res_path.is_file() or not telem_path.is_file():
-        raise FileNotFoundError(f'Missing SFT-A physical run receipts in {p}')
-
-    result = json.loads(res_path.read_text())
-    telem_text = telem_path.read_text()
+    if run_path is None:
+        result = json.loads(calibration(res_path))
+        telem_text = calibration(telem_path)
+    else:  # Preserve explicit caller-supplied analyses.
+        if not res_path.is_file() or not telem_path.is_file():
+            raise FileNotFoundError(f'Missing SFT-A physical run receipts in {p}')
+        result = json.loads(res_path.read_text())
+        telem_text = telem_path.read_text()
 
     ticks = [int(t['total_ticks']) for t in result['tokens']]
     hz = int(result['tokens'][0]['ticks_per_sec'])

@@ -3,13 +3,18 @@ import json
 import statistics as st
 from pathlib import Path
 
-PROBE = Path('/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_pairing_ident_probe')
+if __package__:
+    from .physical_inputs import calibration
+else:  # Direct invocation from an archived build recipe.
+    from physical_inputs import calibration
+
+PROBE = Path(__file__).resolve().parents[2] / 'benchmarks/n64/rsp_pairing_ident_probe'
 CAPTURE = Path('/Volumes/NVM/Tensor64-Private/working/rsp_pairing_ident_probe/run_20261116_1')
 
 
 def screen():
     pred = json.loads((PROBE / 'predictions.frozen.json').read_text())
-    ver = json.loads((CAPTURE / 'verify.json').read_text())
+    ver = json.loads(calibration(CAPTURE / 'verify.json'))
     deltas = ver['paired_count_deltas']
     out = {'rom_sha256': ver['rom_sha256'], 'capture': str(CAPTURE), 'evidence': 'MEASURED-PHYS (2026-11-16, one console capture, strict integrity verify PASS)',
            'profiles': {}}

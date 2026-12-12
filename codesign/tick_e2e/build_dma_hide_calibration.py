@@ -3,6 +3,11 @@ import json
 import statistics as st
 from pathlib import Path
 
+if __package__:
+    from .physical_inputs import calibration
+else:  # Direct invocation from an archived build recipe.
+    from physical_inputs import calibration
+
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe')
 RUNS = ['run_20261024_192136', 'run_20261024_192215', 'rep_20261116_1', 'rep_20261116_2']
 HZ = 46875000
@@ -10,7 +15,7 @@ ARMS = ['nodma', 'pf8', 'pf', 'pfact', 'pfout', 'pfout8', 'pfhide', 'prod', 'all
 
 
 def build():
-    runs = {r: json.loads((ROOT / r / 'capture.analysis.json').read_text()) for r in RUNS}
+    runs = {r: json.loads(calibration(ROOT / r / 'capture.analysis.json')) for r in RUNS}
     slopes = {a: [runs[r]['slope_ticks_per_tile_mean'][a] for r in RUNS] for a in ARMS}
     mean = {a: st.mean(v) for a, v in slopes.items()}
     return {

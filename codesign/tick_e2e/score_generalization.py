@@ -9,6 +9,11 @@ from decimal import Decimal
 import json
 import os
 from pathlib import Path
+
+if __package__:
+    from .physical_inputs import holdout
+else:  # Direct invocation from an archived build recipe.
+    from physical_inputs import holdout
 import re
 
 D=Path(os.environ.get('TICK_STUDY_OUTPUT', Path(__file__).resolve().parent))
@@ -17,7 +22,8 @@ P=Path('/Volumes/NVM/Tensor64-Private/working')
 P64=P/'g3_synth_champion_v1/runtime_binding'
 
 def read(path):
-    return json.loads(Path(path).read_text())
+    source = Path(path)
+    return json.loads(holdout(source) if source.is_relative_to(P) else source.read_text())
 
 def measured_tokens(path):
     j=read(path)

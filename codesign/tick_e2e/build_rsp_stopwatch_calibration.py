@@ -3,6 +3,11 @@ import json
 import statistics as st
 from pathlib import Path
 
+if __package__:
+    from .physical_inputs import calibration
+else:  # Direct invocation from an archived build recipe.
+    from physical_inputs import calibration
+
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working')
 PROBES = {'rsp_stopwatch_probe': ['run_20261024_1901', 'rep_20261116_1', 'rep_20261116_2'],
           'rsp_lane_sum_probe': ['run_20261024_2056', 'rep_20261116_1', 'rep_20261116_2']}
@@ -19,7 +24,7 @@ def build():
     out = {'unit': 'CP0 ticks (46.875 MHz) per 2048-MAC RSP GEMV tile, outer setup included; 3 physical captures per probe',
            'evidence': 'MEASURED-PHYS, reproduced 2026-10-24 and 2026-11-16', 'source': str(ROOT), 'probes': {}}
     for probe, runs in PROBES.items():
-        an = {r: json.loads((ROOT / probe / r / 'capture.analysis.json').read_text()) for r in runs}
+        an = {r: json.loads(calibration(ROOT / probe / r / 'capture.analysis.json')) for r in runs}
         arms = list(slopes(an[runs[0]]))
         vals = {a: [slopes(an[r])[a] for r in runs] for a in arms}
         out['probes'][probe] = {
