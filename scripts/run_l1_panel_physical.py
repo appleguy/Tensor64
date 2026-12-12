@@ -119,9 +119,9 @@ def listen(port, out, meta, seconds=65):
                     lines = (pending+block).split(b'\n')
                     pending = lines.pop()
                     for line in lines:
-                        if line.startswith((b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
+                        if line.startswith((b'CEIL,DONE,', b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
                             terminal = line.strip().decode(errors='replace')
-                        if line.startswith((b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
+                        if line.startswith((b'CEIL,START,', b'CEIL,DONE,', b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
                             print(line.decode(errors='replace').strip(), flush=True)
             finally:
                 if p.poll() is None:
@@ -138,7 +138,6 @@ def listen(port, out, meta, seconds=65):
 
 
 def physical(rom, expect, out, tag, smoke=False, check_only=False):
-    from verify import check
     need(socket.gethostname() == 'mac.lan' and platform.system() == 'Darwin', 'wrong host')
     need(sha(DEPLOY) == TOOL and sha(PEBBLE) == DEMO and sha(PACKAGE) == ROLLBACK, 'wrong tools or demo')
     expected = expected_backup(PACKAGE.read_bytes())
@@ -147,7 +146,13 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
     require_rom_status(rom)
     body = rom.read_bytes()
     versions = [v for v in (2, 3) if f'PANEL,START,{v},E3fix-ceea59df,'.encode() in body]
-    need(sha(rom) == expect and len(versions)==1, 'wrong ROM')
+    core = b'CEIL,START,v=2,gateware_required=E3fix-ceea59df,' in body
+    need(sha(rom) == expect and len(versions)+int(core)==1 and not (core and smoke), 'wrong ROM')
+    if core:
+        sys.path.insert(0, str(ROOT / 'benchmarks/n64/aggressive_core_probe'))
+        from score_ares import score
+    else:
+        from verify import check
     # This console uses the existing scan32 controller record. Honor any additional active hold.
     if 'T64_SC64_HOLD_PATH' in os.environ or Path('/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json').exists():
         require_console_hold('l1_panel_default')
@@ -211,13 +216,16 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 upload('upload', rom)
                 meta.update(uploaded=stamp())
                 try:
-                    log = listen(port, out, meta, 150 if versions[0] == 3 else 65)
+                    log = listen(port, out, meta, 150 if core or versions[0] == 3 else 65)
                 finally:
                     dump('panel', rom)
                 data = log.read_text(errors='replace').splitlines()
                 need(not any(l.startswith(('ERROR,','T64BENCH,CRASH')) for l in data), 'guest error')
-                meta['verified'] = check(data,smoke)
-                need(meta['verified'].get('panel_version', 2)==versions[0], 'wrong panel version')
+                if core:
+                    meta['verified'] = score(log, rom, console_session=meta['id'])
+                else:
+                    meta['verified'] = check(data, smoke)
+                    need(meta['verified'].get('panel_version', 2)==versions[0], 'wrong panel version')
                 save(receipt, meta)
             finally:
                 meta['restore_started'] = stamp()

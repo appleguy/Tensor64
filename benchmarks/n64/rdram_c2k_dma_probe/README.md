@@ -26,7 +26,7 @@ A physical result requires a passed receipt, raw guest transcript with its match
 
 ### L1 cache placement panel
 
-Build with §make all T64_CACHE_PANEL=1§ on the Mac Pro. The v3 ROM keeps the
+Build with `make all T64_CACHE_PANEL=1` on the Mac Pro. The v3 ROM keeps the
 same PI and SP controls. For each CPU condition it runs KSEG0 and KSEG1 reads
 against both a 4 KiB repeating window and a linear region. Every case sums the
 same ordered 32-bit values in 32-word chunks with the same polling loop. Both
@@ -34,7 +34,7 @@ same ordered 32-bit values in 32-word chunks with the same polling loop. Both
 through KSEG0 before timing. A cached address alone does not guarantee residency.
 PI is an independent producer. CPU and SP touch their own buffers.
 
-Use §run_ares.py --protocol cache§ to validate data and completion before
+Use `run_ares.py --protocol cache` to validate data and completion before
 sending the same full image to the locked console runner. The verifier checks
 16 smoke rows or 785 full rows. It also accepts archived v2 traces.
 Only console measurements qualify timing. CP0 completion stamps include the

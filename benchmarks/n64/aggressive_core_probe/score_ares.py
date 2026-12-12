@@ -11,12 +11,18 @@ MODES = ("resident", "stream", "cpu_serial", "sp_serial")
 COUNT_HZ = 46_875_000
 
 
-def score(log, rom, *, require_audit=True):
+def score(log, rom, *, require_audit=True, console_session=None):
     raw = log.read_text().splitlines()
     expected_rom = sha256(rom.read_bytes()).hexdigest()
     assert f"ROM_SHA256={expected_rom}" in raw
     ares = [s.split("=", 1)[1] for s in raw if s.startswith("ARES_SHA256=")]
-    assert len(ares) == 1 and len(ares[0]) == 64
+    physical = console_session is not None
+    if physical:
+        assert not ares and require_audit and console_session
+        assert raw[:2] == [f"T64RUNNER,SESSION,id={console_session}", f"ROM_SHA256={expected_rom}"]
+        assert not any(x.startswith(("ERROR,", "T64BENCH,CRASH", "PANEL,")) for x in raw)
+    else:
+        assert len(ares) == 1 and len(ares[0]) == 64
     rows = {key: [] for key in ("START", "TOKEN", "SWEEP", "AUDIT", "WINDOW", "DONE")}
     for s in raw:
         if s.startswith("CEIL,"):
@@ -53,9 +59,22 @@ def score(log, rom, *, require_audit=True):
     for id in range(4):
         cross_modes = {(r["state"], r["logits"], r["top"]) for r in rows["TOKEN"] + rows["AUDIT"] if int(r["id"]) == id}
         assert len(cross_modes) == 1
-    result = dict(evidence="EMU guest CP0 Count (nominal clock conversion)",
+    if physical:
+        assert start["v"]=="2" and start["gateware_required"]=="E3fix-ceea59df"
+        assert len({r["boot"] for r in rows["WINDOW"]})==1
+        assert (start["tokens"],start["trials"],start["body_bytes"])==("4","3","524288")
+        assert int(done["sp_status"],16)&13==1 and int(done["progress"])==2
+        assert len({r["asset"] for r in rows["TOKEN"]})==1
+        for r in rows["TOKEN"]:
+            total=int(r["count"])
+            assert 0 < total <= COUNT_HZ
+            assert all(0<=int(r[k])<=total for k in ("active","stripe_window","cpu","tail","head","pi_start","pi_done_ub"))
+            if int(r["pi_bytes"]):
+                assert 0 <= int(r["pi_start"]) < int(r["pi_done_ub"])
+    result = dict(evidence=("PHYS guest CP0 Count" if physical else
+                            "EMU guest CP0 Count (nominal clock conversion)"),
                   input_log=log.name, log_sha256=sha256(log.read_bytes()).hexdigest(),
-                  rom_sha256=expected_rom, ares_sha256=ares[0], count_hz=COUNT_HZ,
+                  rom_sha256=expected_rom, ares_sha256=None if physical else ares[0], count_hz=COUNT_HZ,
                   pi_phase=phase, pi_windows=len(rows["WINDOW"]),
                   gateware_required=start.get("gateware_required"),
                   timed_count=48, audit_count=len(rows["AUDIT"]), modes={})
