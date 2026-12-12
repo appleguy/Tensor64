@@ -14,8 +14,8 @@ def digest(x):
     return sha256(x).hexdigest()
 
 
-def _read_screen(path):
-    """Decode only the deployer's small 8-bit RGBA capture, without a host dependency."""
+def _read_screen(path, *, story=False):
+    """Decode only the deployer's small status or full story RGBA capture."""
     import struct
     import zlib
     data = path.read_bytes()
@@ -31,24 +31,26 @@ def _read_screen(path):
         if tag == b"IDAT":
             raw.extend(part)
         off += n+12
-    require(hdr == (160,32,8,6,0,0,0) and tag == b"IEND", "expected 160x32 RGBA")
+    w,h = (320,240) if story else (160,32)
+    stride = w*4
+    require(hdr == (w,h,8,6,0,0,0) and tag == b"IEND", "unexpected RGBA capture shape")
     dec = zlib.decompressobj()
-    raster = dec.decompress(raw, 32*641+1)
-    require(dec.eof and len(raster) == 32*641, "raster size")
+    raster = dec.decompress(raw, h*(stride+1)+1)
+    require(dec.eof and len(raster) == h*(stride+1), "raster size")
     output = bytearray()
-    prev = bytearray(640)
-    for start in range(0, len(raster), 641):
+    prev = bytearray(stride)
+    for start in range(0, len(raster), stride+1):
         filt = raster[start]
         require(filt < 5, "PNG filter")
-        row = bytearray(raster[start+1:start+641])
-        for i in range(640):
+        row = bytearray(raster[start+1:start+1+stride])
+        for i in range(stride):
             a = row[i-4] if i >= 4 else 0
             b = prev[i]
             c = prev[i-4] if i >= 4 else 0
             p = a+b-c
             paeth = min((a,b,c), key=lambda v:abs(p-v))
             row[i] = (row[i] + (0,a,b,(a+b)//2,paeth)[filt]) & 255
-        for i in range(0,640,4):
+        for i in range(0,stride,4):
             r,g,b,a = row[i:i+4]
             require((r|g|b)&7 == 0 and a in (0,255), "expected RGB5551 screenshot")
             word = (r<<8) | (g<<3) | (b>>2) | (a>>7)

@@ -29,6 +29,29 @@ def picture():
             + chunk(b"IDAT",compress(data)) + chunk(b"IEND",b""))
 
 
+def test_story_screen_requires_full_surface(tmp_path):
+    from struct import pack
+    from zlib import compress, crc32
+
+    def part(tag, body):
+        return pack(">I",len(body)) + tag + body + pack(">I",crc32(tag+body))
+
+    png = tmp_path / "screenshot-story.png"
+    def write(rows):
+        png.write_bytes(b"\x89PNG\r\n\x1a\n"
+                        + part(b"IHDR",pack(">IIBBBBB",320,240,8,6,0,0,0))
+                        + part(b"IDAT",compress((b"\0"+bytes([248,0,0,255])*320)*rows))
+                        + part(b"IEND",b""))
+    write(240)
+    assert score_boot._read_screen(png,story=True)==b"\xf8\x01"*(320*240)
+    with pytest.raises(ValueError):
+        score_boot._read_screen(png)
+    for n in [239,241]:
+        write(n)
+        with pytest.raises(ValueError):
+            score_boot._read_screen(png,story=True)
+
+
 def test_screen_and_logger(tmp_path):
     png = tmp_path / "screenshot-probe.png"
     data = picture()

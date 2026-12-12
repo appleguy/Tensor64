@@ -1,11 +1,44 @@
 """HOST policy checks for the full SC64 readback and the 5/3/15/0 guest."""
 import hashlib
+import json
 import struct
 import zlib
 
 import pytest
 
 from scripts import run_l1_panel_physical as panel
+
+
+def test_story_keep_and_reentry(tmp_path):
+    installed = {2:'mcu', 3:'fpga', 4:'loader'}
+    v = dict(rom='rom', evidence='PHYS', log='usb', positions=128, prompt_length=11, generated=118,
+             wire=2, pipeline=True, gqa_rsp=True, capsule='payload',
+             page_guard=[dict(checks=1, restored=1, repairs=0) for _ in range(129)])
+    r = dict(sha256='after', model='payload', reconstructed=True, mailbox_bytes=153600,
+             mailbox_offset=0x3800000, unexplained=0, wire=2)
+    item = dict(verified=v, readback=r, schema='t64.phys.panel.1', gateware='E3fix-ceea59df',
+                pi=[5,3,15,0], terminal='LDEC,DONE,1,1,128', ri_changes=False,
+                panel='after', installed=installed, log_sha256='usb', rom_sha256='rom',
+                status='passed', finished='end', restored=panel.DEMO)
+    p = tmp_path/'test.json'
+    p.write_text(json.dumps(item))
+    assert panel.previous_story(p, installed, 'rom')['restored'] == panel.DEMO
+    for target in (None,'other'):
+        with pytest.raises(ValueError):
+            panel.previous_story(p, installed, target)
+    item.pop('restored')
+    item['parked'] = 'after'
+    p.write_text(json.dumps(item))
+    assert panel.previous_story(p, installed)['panel'] == 'after'
+    for obj,key,bad in ((item,'status','failed'),(item,'pi',[5,2,15,0]),(item,'parked','other'),
+                        (v,'generated',117),(r,'mailbox_bytes',10240),(r,'unexplained',1),
+                        (v['page_guard'][12],'repairs',1),(v,'evidence','EMU')):
+        valid = obj[key]
+        obj[key] = bad
+        p.write_text(json.dumps(item))
+        with pytest.raises(ValueError):
+            panel.previous_story(p, installed)
+        obj[key] = valid
 
 
 def chunk(tag, value):

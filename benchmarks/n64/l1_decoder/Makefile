@@ -13,6 +13,11 @@ GQA ?= 1
 BALANCE ?= 0
 EDGE ?= 0
 WIRE ?= 0
+TV ?= 0
+ifeq ($(TV),1)
+CFLAGS += -DL1_TV=1 -DT64_STATUS_SMALL_W=320 -DT64_STATUS_SMALL_H=240 -DT64_STATUS_NO_SCREENSHOTS
+$(BUILD_DIR)/main.o: story_tv.h story_text.h story.h
+endif
 ifneq ($(WIRE),0)
 ifneq ($(EDGE),1)
 $(error Wire study requires EDGE)

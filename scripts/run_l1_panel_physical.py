@@ -3,6 +3,7 @@
 
 Run only in a pinned Mac Pro stage. This never flashes the cartridge. An SC64
 firmware backup uses cart SDRAM, so restore the demo even on a failed comparison.
+Only an explicitly qualified story can be left on screen after a clean capture.
 """
 from __future__ import annotations
 
@@ -137,7 +138,40 @@ def listen(port, out, meta, seconds=65):
     return log
 
 
-def physical(rom, expect, out, tag, smoke=False, check_only=False):
+def verify_story(item, rom_sha, installed):
+    """The previous physical receipt and the new session must pass the same checks."""
+    v, r = item['verified'], item['readback']
+    need(item['schema'] == 't64.phys.panel.1' and item['gateware'] == 'E3fix-ceea59df'
+         and {str(k): v for k, v in item['installed'].items()} == {str(k): v for k, v in installed.items()}
+         and item['pi'] == [5, 3, 15, 0]
+         and item['ri_changes'] is False and item['terminal'] == 'LDEC,DONE,1,1,128'
+         and v['rom'] == item['rom_sha256'] == rom_sha and v['log'] == item['log_sha256']
+         and v['evidence'] == 'PHYS', 'wrong story identity')
+    need(v['positions'] == 128 and v['prompt_length'] == 11 and v['generated'] == 118
+         and v['wire'] == r['wire'] == 2 and v['gqa_rsp'] and v['pipeline']
+         and len(v['page_guard']) == 129
+         and all(p['checks'] == p['restored'] > 0 and p['repairs'] == 0 for p in v['page_guard']),
+         'incomplete story or bus recovery')
+    need(v['capsule'] == r['model'] and r['sha256'] == item['panel']
+         and r['reconstructed'] is True and r['mailbox_bytes'] == 153600
+         and r['mailbox_offset'] == 0x3800000 and r['unexplained'] == 0,
+         'story readback')
+
+
+def previous_story(path, installed, target=None):
+    item = json.loads(path.read_bytes())
+    verify_story(item, target or item['rom_sha256'], installed)
+    need(item['status'] == 'passed' and item['finished'], 'unfinished session')
+    if target is None:
+        need(item.get('parked') == item['panel'] and 'restore_started' not in item,
+             'previous session did not leave this demo on screen')
+    else:
+        need(item.get('restored') == DEMO and 'parked' not in item,
+             'qualify with a successful rollback first')
+    return item
+
+
+def physical(rom, expect, out, tag, smoke=False, check_only=False, *, idle_tv=False, from_idle=False):
     need(socket.gethostname() == 'mac.lan' and platform.system() == 'Darwin', 'wrong host')
     need(sha(DEPLOY) == TOOL and sha(PEBBLE) == DEMO and sha(PACKAGE) == ROLLBACK, 'wrong tools or demo')
     expected = expected_backup(PACKAGE.read_bytes())
@@ -176,6 +210,11 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
         from score_l1w4 import check as check_w4
     else:
         from verify import check
+    # Receipts travel inside the pinned stage with the host scripts and ROM.
+    prior = previous_story(ROOT / 'from-idle.json', expected) if from_idle else None
+    if idle_tv:
+        need(decoder and not smoke, 'only the story decoder can stay visible')
+        qualifier = previous_story(ROOT / 'qualified.json', expected, expect)
     # This console uses the existing scan32 controller record. Honor any additional active hold.
     if 'T64_SC64_HOLD_PATH' in os.environ or Path('/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json').exists():
         require_console_hold('l1_panel_default')
@@ -191,6 +230,10 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 reference=ref, expected_backup=expected, rollback=ROLLBACK, rom_sha256=expect, smoke=smoke,
                 ri_changes=False, pi=[5, 3, 15, 0], gateware='E3fix-ceea59df', boot='warm',
                 source={str(p.relative_to(ROOT)):sha(p) for p in sorted(ROOT.rglob('*.py'))})
+    if idle_tv:
+        meta['qualified_by'] = qualifier['id']
+    if prior:
+        meta['from_idle'] = prior['id']
     save(receipt, meta)
     port = None
 
@@ -233,7 +276,15 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
             meta['port'] = port
             run('before', ['info'])
             # A live console owner can be detected independently of the lock.
-            dump('prior', PEBBLE)
+            if prior:
+                path = out/'prior-20261212.z64'
+                run('prior', ['dump', '0x00000000', hex(66945024), str(path)], 80)
+                meta['prior'] = sha(path)
+                need(meta['prior'] == prior['parked'], 'previous TV bytes changed')
+                save(receipt, meta)
+            else:
+                dump('prior', PEBBLE)
+            keep = False
             try:
                 fw = out/'sc64-installed-20261212.bin'
                 run('backup', ['firmware','backup',str(fw)], 60)
@@ -263,14 +314,20 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 else:
                     meta['verified'] = check(data, smoke)
                     need(meta['verified'].get('panel_version', 2)==versions[0], 'wrong panel version')
+                if idle_tv:
+                    verify_story(meta, expect, expected)
+                    meta['parked'] = meta['panel']
                 save(receipt, meta)
+                keep = idle_tv
             finally:
-                meta['restore_started'] = stamp()
-                upload('restore', PEBBLE)
-                dump('restored', PEBBLE)
-                meta['restored_at'] = stamp()
-                save(receipt, meta)
-                print('Restored and read back', meta['restored'], flush=True)
+                if not keep:
+                    meta.pop('parked', None)
+                    meta['restore_started'] = stamp()
+                    upload('restore', PEBBLE)
+                    dump('restored', PEBBLE)
+                    meta['restored_at'] = stamp()
+                    save(receipt, meta)
+                    print('Restored and read back', meta['restored'], flush=True)
         meta['status'] = 'passed'
     except BaseException as exc:
         meta.update(status='failed', failure=str(exc))
@@ -287,8 +344,11 @@ def main():
     p.add_argument('out', type=Path)
     p.add_argument('--offline', action='store_true')
     p.add_argument('--smoke', action='store_true')
+    p.add_argument('--idle-tv', action='store_true')
+    p.add_argument('--from-idle', action='store_true')
     a = p.parse_args()
-    physical(a.rom.resolve(), a.sha256, a.out.resolve(), a.out.name, a.smoke, a.offline)
+    physical(a.rom.resolve(), a.sha256, a.out.resolve(), a.out.name, a.smoke, a.offline,
+             idle_tv=a.idle_tv, from_idle=a.from_idle)
 
 
 if __name__ == '__main__':

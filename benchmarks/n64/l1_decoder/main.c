@@ -61,6 +61,9 @@ static void l1_probe_slice(unsigned,unsigned,const uint8_t *,unsigned,unsigned,u
 #endif
 #include "decode.h"
 #include "story.h"
+#if L1_TV
+#include "story_tv.h"
+#endif
 #ifdef L1_STORY
 static story_state story;
 #endif
@@ -237,6 +240,13 @@ static bool execute(l1_work *w,unsigned i) {
     if (!ok) for (unsigned j=0;j<15;j++)
         debugf("LDEC,R,%u,%u,%u,%u,%u\n",j,w->routed[j][0],w->routed[j][1],
                expected_routes[i*30+j*2],expected_routes[i*30+j*2+1]);
+#if L1_TV
+    if (ok) {
+        if (i+1 >= L1_PREFIX) tv_append(next);
+        tv_ticks += dt;
+    }
+    tv_show(i+ok,ok);
+#endif
     return ok;
 }
 int main(void) {
@@ -299,6 +309,9 @@ int main(void) {
         l1_work *w=l1_reset();
 #ifdef L1_STORY
         story=story_begin();
+#if L1_TV
+        tv_begin();
+#endif
 #endif
 #if L1_DELAY_MS
         /* A control for faults locked to elapsed time. No warm timing includes

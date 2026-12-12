@@ -49,20 +49,27 @@ def media_check(rom, manifest, readback=None):
     folder=Path(readback).parent
     after=Path(readback).read_bytes()
     png,=folder.glob("screenshot-*.png")
-    frame=_read_screen(png)
     lines=(folder/"panel-guest-20261212.log").read_bytes().splitlines()
     writes=[v+b"\n" for v in lines if v.startswith((b"T64STATUS,SCREEN,",b"LDEC,"))]
-    require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,")
-            and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
+    require(len(writes)>=5 and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
+    tv=b"T64STATUS,SCREEN,phase=STORY,width=320,height=240,done=%u" in body[:0x140000]
+    frame=_read_screen(png,story=tv)
     count=int(writes[-1].split(b",")[-1])
-    require(len(writes)==expected_writes(writes[1],count,story="sampled" in d)
+    if tv:
+        require(count==128 and "sampled" in d and wire==2
+                and writes[-2]==b"T64STATUS,SCREEN,phase=STORY,width=320,height=240,done=128\n"
+                and all(w.startswith(b"LDEC,") for w in writes[:-2]),"missing story capture")
+    else:
+        require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,"),"boot capture")
+    require(len(writes)==expected_writes(writes[0 if tv else 1],count,story="sampled" in d)
             and 1<=count<=128,"incomplete USB")
-    for part in writes:
+    # A final TV screenshot replaces every previous debug packet at this offset.
+    for part in (writes[-2:] if tv else writes):
         require(0<len(part)<=512,"unrecognized USB payload")
         frame[:len(part)]=part
     start=m["logger"][0]
     end=start+len(frame)
-    require(len(frame)==10240 and len(after)==len(body),"unexpected readback extent")
+    require(len(frame)==(153600 if tv else 10240) and len(after)==len(body),"unexpected readback extent")
     require(after[:start]==body[:start] and after[end:]==body[end:] and after[start:end]==frame,
             "unexplained ROM mutation")
     return dict(sha256=sha(after), model=sha(payload), mailbox_offset=start, mailbox_bytes=len(frame),
