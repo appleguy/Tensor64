@@ -31,3 +31,11 @@ The ROM, START and DONE lines must agree. Both versions verify all 512 output wo
 - Compare matching arithmetic, fixture and clock boundaries. `active` covers the in-flight RSP path. `total` also charges exposed work and the terminal PI wait. Do not sum overlapping durations. Mode 0 is a kernel control. Mode 1 represents a resident matrix without PI. Fold16 changes the low bits of the odd input and requires its own model-quality evaluation.
 
 Run `python -m pytest benchmarks/n64/l1_w4_probe/test_l1w4.py` from the source root. These fixtures do not require trained weights or hardware. Never infer a console rate from the synthetic or emulator clocks.
+
+## V3 CPU comparison
+
+Build with `T64_W4_CPU=1` and an FP32 fixture. V3 rotates control, Create Dirty Exclusive (CDE) and 64-bit CPU arithmetic by `(trial + mode + id) % 3` inside one ROM. Compare within the same boot, schedule, arithmetic and input. There are eight observations per variant per cell. The host scorer rejects mismatched signatures and separates variants. The RSP object, transfer lengths and PI profile are fixed.
+
+- CDE uses CACHE 0x0D only on dedicated cached lines fully overwritten by the CPU. It covers 128 bytes of pairs per group, 64 bytes of residues only when used, and 128 output bytes per stripe. Bias, RSP output halves, PI destination and command words are excluded. Existing writeback and invalidation boundaries still apply. Do not introduce reads or another owner before full-line initialization.
+- The wide path uses two independent 31-bit nonnegative magnitudes per 64-bit register. The sentinel prevents lane borrows. Two 64-bit loads then reassemble four signed output words from big-endian halves in each output iteration. Never infer speed from instruction count. The output step can overlap the next stripe.
+- The control executes the ordinary FP32 conversion path in the same binary. Binary layout and interrupt variance remain reasons to repeat on more than one boot.

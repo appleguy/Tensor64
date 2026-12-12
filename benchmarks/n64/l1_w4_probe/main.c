@@ -41,7 +41,12 @@ static uint32_t hash32(const void *p, unsigned n) {
 }
 
 #if W4_FP
+#if T64_W4_CPU
+#define W4_VERSION "3"
+_Static_assert(sizeof(((operand *)0)->group[0])==192, "cache line layout");
+#else
 #define W4_VERSION "2"
+#endif
 static inline int round_code(float x) {
     float bits;
     int result;
@@ -55,11 +60,58 @@ static inline uint32_t magnitude(float x) {
     return bits.u & 0x7fffffffu;
 }
 
+#if T64_W4_CPU
+/* All targets here are dedicated, cached and aligned. Each created line
+ * is overwritten in full by this CPU before any read. Never apply this
+ * to the RSP destination, command words, skipped residues or bias tail. */
+static inline void create_four(void *p) {
+    __asm__ volatile("cache 0xd,0(%0)\n\tcache 0xd,16(%0)\n\t"
+                     "cache 0xd,32(%0)\n\tcache 0xd,48(%0)"
+                     : : "r"(p) : "memory");
+}
+
+static inline uint64_t load_aligned(const void *p) {
+    uint64_t v;
+    __builtin_memcpy(&v, __builtin_assume_aligned(p,8), sizeof(v));
+    return v;
+}
+
+/* Positive finite binary32 values use 31 bits. Adding a sentinel to each
+ * lane makes both subtractions independent. No borrow crosses bit 32. */
+static inline uint64_t pair_max(uint64_t mx, uint64_t value) {
+    const uint64_t flags=UINT64_C(0x8000000080000000);
+    value &= ~flags;
+    uint64_t cmp=((mx|flags)-value)&flags;
+    uint64_t keep=cmp-(cmp>>31);
+    return value ^ ((mx^value)&keep);
+}
+
+static uint32_t max64(const float *x) {
+    uint64_t a=magnitude(1.e-8f), b=0;
+    for (unsigned i=0; i<N; i+=4) {
+        uint64_t x0=load_aligned(x+i), x1=load_aligned(x+i+2);
+        a=pair_max(a,x0);
+        b=pair_max(b,x1);
+    }
+    uint64_t v=pair_max(a,b);
+    uint32_t hi=v>>32,lo=(uint32_t)v;
+    return hi>lo?hi:lo;
+}
+#endif
+
 static inline float factor_for(unsigned id) { return factor[id]; }
 
-static inline __attribute__((always_inline)) float fold_input(const float *x,bool fast) {
+static inline __attribute__((always_inline)) float fold_input(const float *x,bool fast,unsigned variant) {
     // Positive FP32 bit patterns are ordered by unsigned magnitude.
     // The fixture generator accepts finite inputs only.
+    uint32_t peak;
+#if T64_W4_CPU
+    if (variant==2) peak=max64(x);
+    else
+#else
+    (void)variant;
+#endif
+    {
     uint32_t m[4]={magnitude(1.e-8f),0,0,0};
     for (unsigned i=0; i<N; i+=4) {
         #pragma GCC unroll 4
@@ -69,11 +121,20 @@ static inline __attribute__((always_inline)) float fold_input(const float *x,boo
         }
     }
     for (unsigned j=1; j<4; ++j) if (m[j]>m[0]) m[0]=m[j];
-    union { uint32_t u; float f; } max={.u=m[0]};
+    peak=m[0];
+    }
+    union { uint32_t u; float f; } max={.u=peak};
     const float scale=max.f/8191.0f;
     const float inv=1.0f/scale;
     for (unsigned g=0; g<8; ++g) {
         int sum=0;
+#if T64_W4_CPU
+        if (variant==1) {
+            create_four(act.group[g].word);
+            create_four(act.group[g].word+16);
+            if (!fast) create_four(act.group[g].rem);
+        }
+#endif
         #pragma GCC unroll 4
         for (unsigned j=0; j<32; ++j) {
             int l=round_code(*x++ * inv), r=round_code(*x++ * inv);
@@ -94,14 +155,18 @@ static inline __attribute__((always_inline)) float fold_input(const float *x,boo
     return scale*(1.0f/64.0f);
 }
 
-static float prepare(unsigned id, bool fast) {
-    if (fast) return fold_input(raw[id],true);
-    return fold_input(raw[id],false);
+static float prepare(unsigned id, bool fast, unsigned variant) {
+    if (fast) return fold_input(raw[id],true,variant);
+    return fold_input(raw[id],false,variant);
 }
 #else
+#if T64_W4_CPU
+#error CPU comparison requires real FP32 inputs
+#endif
 #define W4_VERSION "1"
 static inline float factor_for(unsigned id) { (void)id; return 1.0f/(8191.0f*64.0f); }
-static float prepare(unsigned id, bool fast) {
+static float prepare(unsigned id, bool fast, unsigned variant) {
+    (void)variant;
     const int16_t *x=acts[id];
     for (unsigned g=0; g<8; ++g) {
         int sum=0;
@@ -132,14 +197,38 @@ static inline int32_t join(unsigned i) {
     return (int32_t)(((uint32_t)halves[start+8]<<16)|halves[start]);
 }
 
-static void consume(unsigned stripe,float scale) {
+static void consume(unsigned stripe,float scale,unsigned variant) {
     unsigned first=stripe*32;
     data_cache_hit_invalidate(halves+first*2,128);
+#if T64_W4_CPU
+    if (variant==1) {
+        create_four(out+first);
+        create_four(out+first+16);
+    }
+    if (variant==2) {
+        const uint64_t mask=UINT64_C(0x0000ffff0000ffff);
+        for (unsigned i=first; i<first+32; i+=4) {
+            const uint16_t *p=halves+2*(i&~7u)+(i&7u);
+            uint64_t lo=load_aligned(p), hi=load_aligned(p+8);
+            uint64_t even=(hi&~mask)|((lo>>16)&mask);
+            uint64_t odd=((hi&mask)<<16)|(lo&mask);
+            out[i+0]=(float)(int32_t)(even>>32)*scale;
+            out[i+1]=(float)(int32_t)(odd>>32)*scale;
+            out[i+2]=(float)(int32_t)even*scale;
+            out[i+3]=(float)(int32_t)odd*scale;
+        }
+        return;
+    }
+#else
+    (void)variant;
+#endif
     for (unsigned i=first; i<first+32; ++i)
         out[i]=(float)join(i)*scale;
 }
 
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
+    /* Latin rotation gives each (input, math, schedule) all three paths. */
+    const unsigned variant=T64_W4_CPU?(trial+mode+id)%3:0;
     const bool early=W4_FP && mode>=CPU_LAST;
     const bool last=!W4_FP && mode==CPU_LAST;
     const bool delay=!W4_FP && mode==PI_LAST;
@@ -158,10 +247,10 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     memset(halves,0xa5,sizeof(halves));
     data_cache_hit_writeback_invalidate(halves,sizeof(halves));
     float scale=0;
-    if (mode==KERNEL) scale=prepare(id,fast);
+    if (mode==KERNEL) scale=prepare(id,fast,variant);
     uint32_t begin=TICKS_READ(), pi=0, cpu=0, seen=0;
     if (early) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
-    if (mode!=KERNEL) scale=prepare(id,fast);
+    if (mode!=KERNEL) scale=prepare(id,fast,variant);
     uint32_t prepared=TICKS_READ();
     args[0]=PhysicalAddr(&act);
     args[1]=PhysicalAddr(body);
@@ -183,7 +272,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         if (!s) seen=TICKS_READ();
         if (mode!=KERNEL && !last) {
             uint32_t a=TICKS_READ();
-            consume(s,scale);
+            consume(s,scale,variant);
             cpu+=TICKS_READ()-a;
         }
     }
@@ -191,7 +280,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     uint32_t stopped=TICKS_READ();
     if (last) {
         uint32_t a=TICKS_READ();
-        for (unsigned s=0; s<STRIPES; ++s) consume(s,scale);
+        for (unsigned s=0; s<STRIPES; ++s) consume(s,scale,variant);
         cpu=TICKS_READ()-a;
     }
     if (delay) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }

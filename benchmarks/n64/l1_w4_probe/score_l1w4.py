@@ -35,7 +35,7 @@ def check(log, rom, *, console_session=None, with_rows=False):
     assert len(guest) == 290
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
     assert start[6:] == ["132096", "3", "8", "1"]
     assert len(start[4]) == 64 and int(start[4], 16) and start[4].encode() in body
@@ -53,16 +53,18 @@ def check(log, rom, *, console_session=None, with_rows=False):
                               for i, v in enumerate(record[2:])), strict=True))
         assert tuple(d[k] for k in FIELDS[:4]) == key
         mode = d["mode"]
+        if v == "3":
+            d["variant"] = (d["trial"] + mode + d["id"]) % 3
         assert all(0 <= d[k] <= d["total"] for k in FIELDS[4:12])
         assert 0 < d["first"] < d["active"] <= d["ready"] < HZ
         assert d["total"] == d["ready"] + d["wait"] < HZ
         assert d["ready"] >= d["active"] + d["pack"] + d["setup"]
         assert (d["cpu"] == 0) == (mode == 0)
-        assert d["length"] == (74304 if mode == 3 or (v == "2" and mode == 5) else 16512 if mode >= 2 else 0)
+        assert d["length"] == (74304 if mode == 3 or (v != "1" and mode == 5) else 16512 if mode >= 2 else 0)
         if mode >= 2:
             boots.add(d["boot"])
             assert d["phase"] == 0x000f0305 and d["restore"] == d["boot"]
-            if v == "2" and mode in (4, 5):
+            if v != "1" and mode in (4, 5):
                 assert 0 <= d["pi_start"] < d["pack"]
             else:
                 assert d["pack"] <= d["pi_start"] <= d["ready"]
@@ -83,17 +85,22 @@ def check(log, rom, *, console_session=None, with_rows=False):
                   fixture=start[4], panel_fnv=start[5], phase="000f0305", signatures=signatures,
                   trials=len(rows), checked_i32=512*len(rows), modes={})
     modes = MODES
-    if v == "2":
+    if v != "1":
         modes = MODES[:4] + ("early_short", "early_long")
         result["input"] = "fp32"
-    for f in (0, 1):
-        for i, mode in enumerate(modes):
-            group = [d for d in rows if d["mode"] == i and d["fast"] == f]
-            assert len(group) == 24
-            fields = {k: median(d[k] for d in group) for k in FIELDS[4:12]}
-            key = ("fold16-" if f else "exact-") + mode
-            result["modes"][key] = dict(fields, min_total=min(d["total"] for d in group),
-                                         max_total=max(d["total"] for d in group))
+    variants = ("control", "cde", "wide") if v == "3" else ("",)
+    if v == "3":
+        result["variant_rule"] = "(trial+mode+id)%3"
+    for a, variant in enumerate(variants):
+        for f in (0, 1):
+            for i, mode in enumerate(modes):
+                group = [d for d in rows if d["mode"] == i and d["fast"] == f and d.get("variant", 0) == a]
+                assert len(group) == 24 // len(variants)
+                assert {d["id"] for d in group} == set(range(8))
+                fields = {k: median(d[k] for d in group) for k in FIELDS[4:12]}
+                key = (variant+"-" if variant else "") + ("fold16-" if f else "exact-") + mode
+                result["modes"][key] = dict(fields, min_total=min(d["total"] for d in group),
+                                            max_total=max(d["total"] for d in group))
     if with_rows:
         result["rows"] = rows
     return result

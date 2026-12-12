@@ -119,7 +119,7 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
 
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v in ["1", "2"]:
+    for v in ["1", "2", "3"]:
         head = "WFOUR,START," + v + ",E3fix-ceea59df," + "b"*64
         rom.write_bytes(head.encode())
         lines = ["ROM_SHA256=" + score.sha(rom), "ARES_SHA256=" + "1"*64,
@@ -127,7 +127,7 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
         for t in range(3):
             for k in range(6):
                 m = (k + 2*t) % 6
-                early = v == "2" and m in (4, 5)
+                early = v != "1" and m in (4, 5)
                 late = v == "1" and m == 5
                 for j in range(8):
                     for z in range(2):
@@ -145,16 +145,18 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
 
         receipt = check(lines)
         assert receipt["checked_i32"] == 147456 and receipt["evidence"] == "EMU"
-        assert ("exact-early_long" in receipt["modes"]) == (v == "2")
+        prefix = "wide-" if v == "3" else ""
+        assert (prefix + "exact-early_long" in receipt["modes"]) == (v != "1")
+        assert len(receipt["modes"]) == (36 if v == "3" else 12)
         mixed = lines.copy()
-        mixed[-1] = f"WFOUR,DONE,{3-int(v)},1,288,16,1"
+        mixed[-1] = f"WFOUR,DONE,{int(v)%3+1},1,288,16,1"
         with pytest.raises(AssertionError):
             check(mixed)
         swapped = lines.copy()
         swapped[3], swapped[4] = swapped[4], swapped[3]
         with pytest.raises(AssertionError):
             check(swapped)
-        if v == "2":
+        if v != "1":
             wrong = lines.copy()
             target = 3 + 4*8*2
             fields = wrong[target].split(",")
@@ -162,3 +164,27 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
             wrong[target] = ",".join(fields)
             with pytest.raises(AssertionError):
                 check(wrong)
+
+
+def test_dual_unsigned_max_and_split_half_join():
+    import itertools
+    sentinel = 0x8000000080000000
+    rng = random.Random(210139)
+    endpoints = [0, 1, 0x3f800000, 0x7f7fffff, 0x80000000, 0xff7fffff]
+    patterns = list(itertools.product(endpoints, repeat=4))
+    patterns.extend(tuple(rng.getrandbits(32) for _ in range(4)) for _ in range(4096))
+    for a,b,c,d in patterns:
+        x = (a<<32 | b) & ~sentinel
+        y = (c<<32 | d) & ~sentinel
+        cmp = ((x|sentinel)-y) & sentinel
+        keep = cmp-(cmp>>31)
+        v = y ^ ((x^y)&keep)
+        assert (v>>32, v&0xffffffff) == (max(x>>32,y>>32),max(x&0xffffffff,y&0xffffffff))
+        mask = 0x0000ffff0000ffff
+        # hi and lo are four big-endian lanes each, with independent words.
+        hi = a<<32 | b
+        lo = c<<32 | d
+        even = (hi&~mask)|((lo>>16)&mask)
+        odd = ((hi&mask)<<16)|(lo&mask)
+        assert (even>>32, odd>>32, even&0xffffffff, odd&0xffffffff) == tuple(
+            (((hi>>i)&65535)<<16)|((lo>>i)&65535) for i in (48,32,16,0))
