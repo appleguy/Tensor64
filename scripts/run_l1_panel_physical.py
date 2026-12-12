@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Single-owner L1 data path capture. The host must have the adopted rollback and demo.
+
+Run only in a pinned Mac Pro stage. This never flashes the cartridge. An SC64
+firmware backup uses cart SDRAM, so restore the demo even on a failed comparison.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import re
+import selectors
+import socket
+import struct
+import subprocess
+import sys
+import time
+import uuid
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'benchmarks/n64/rdram_c2k_dma_probe'))
+from sc64_lock import require_rom_status, sc64_session
+from sc64_hold import require_console_hold
+
+SERIAL = 'SC64A9NQ69'
+FPGA = 'e2b381b7769a46ea756385eac49046c521a5edc6808a5a7867a19456f74e2408'
+ROLLBACK = 'a7f0b05b42ce92c67a452010dc5fa94a5cd49fc0cc9d9fd05a4a50f7ab00b6aa'
+DEMO = '789c88f15d5b35b90947a4c7070f57e283c3be0a6fe8fec485c24312a0e898f0'
+TOOL = '8afdb0a9b08f25b383cfa3a110577a98b25c4df0539a52b8ffb22457703c2908'
+H = Path.home() / 'T64-build'
+OLD = H / 'scan32-v4'
+DEPLOY = OLD / 'dist/summercart64_payload/host-tools/sc64deployer'
+PEBBLE = OLD / 'w5gptq/pebble25_demo.z64'
+PACKAGE = H / 'e8-trial-20261211/sc64-e3fix-rollback-of-record-20261210.bin'
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def stamp():
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def need(condition, why):
+    if not condition:
+        raise ValueError(why)
+
+
+def parts(data):
+    """SC64 Update v2, CRC every section, compare binary payloads without metadata."""
+    need(data[:16] == b'SC64 Update v2.0', 'unexpected update format')
+    off, entries = 16, {}
+    while off < len(data):
+        tag, jump, crc, size = struct.unpack_from('<4I', data, off)
+        end = off + 8 + jump
+        need(0 < size <= jump-8 and end <= len(data) and tag not in entries, 'bad chunk')
+        payload = data[off+16:off+16+size]
+        need(zlib.crc32(payload) == crc, f'CRC fail for chunk {tag}')
+        entries[tag] = hashlib.sha256(payload).hexdigest()
+        off = end
+    need({2, 3, 4} <= entries.keys(), 'incomplete firmware backup')
+    return entries
+
+
+def expected_backup(data):
+    """The updater accepts the .jed payload. The backup includes zeroed unused pages."""
+    need(hashlib.sha256(data).hexdigest() == ROLLBACK, 'rollback drift')
+    expected = parts(data)
+    off = 16
+    while off < len(data):
+        tag, jump, _, size = struct.unpack_from('<4I', data, off)
+        if tag == 3:
+            payload = data[off+16:off+16+size]
+            need(size == 0x19160 and hashlib.sha256(payload).hexdigest() == FPGA, 'wrong JEDEC payload')
+            expected[3] = hashlib.sha256(payload + bytes(0x2BFC0-size)).hexdigest()
+            break
+        off += 8+jump
+    return {k: expected[k] for k in (2, 3, 4)}
+
+
+def save(path, item):
+    tmp = path.with_suffix('.tmp')
+    with tmp.open('w') as f:
+        json.dump(item, f, indent=2, sort_keys=True)
+        f.write('\n')
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(path)
+
+
+def listen(port, out, meta, seconds=65):
+    log = out/'panel-guest-20261212.log'
+    end = time.monotonic() + seconds
+    pending, terminal = b'', None
+    with log.open('xb') as raw, selectors.DefaultSelector() as sel:
+        raw.write(f"T64RUNNER,SESSION,id={meta['id']}\nROM_SHA256={meta['rom_sha256']}\n".encode())
+        raw.flush()
+        os.fsync(raw.fileno())
+        with subprocess.Popen([str(DEPLOY), '-p', port, 'debug', '--no-writeback'], cwd=out,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              bufsize=0) as p:
+            try:
+                sel.register(p.stdout, selectors.EVENT_READ)
+                while not terminal and time.monotonic() < end:
+                    if not sel.select(max(0, end - time.monotonic())):
+                        break
+                    block = os.read(p.stdout.fileno(), 65536)
+                    if not block:
+                        break
+                    raw.write(block)
+                    lines = (pending+block).split(b'\n')
+                    pending = lines.pop()
+                    for line in lines:
+                        if line.startswith((b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
+                            terminal = line.strip().decode(errors='replace')
+                        if line.startswith((b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
+                            print(line.decode(errors='replace').strip(), flush=True)
+            finally:
+                if p.poll() is None:
+                    p.terminate()
+                    try:
+                        p.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+                        p.wait(timeout=3)
+                raw.flush()
+                os.fsync(raw.fileno())
+    meta.update(terminal=terminal, log_sha256=sha(log))
+    return log
+
+
+def physical(rom, expect, out, tag, smoke=False, check_only=False):
+    from verify import check
+    need(socket.gethostname() == 'mac.lan' and platform.system() == 'Darwin', 'wrong host')
+    need(sha(DEPLOY) == TOOL and sha(PEBBLE) == DEMO and sha(PACKAGE) == ROLLBACK, 'wrong tools or demo')
+    expected = expected_backup(PACKAGE.read_bytes())
+    ref = parts(PACKAGE.read_bytes())
+    need(ref[3] == FPGA, 'wrong rollback')
+    require_rom_status(rom)
+    need(sha(rom) == expect and b'PANEL,START,2,E3fix-ceea59df,' in rom.read_bytes(), 'wrong ROM')
+    # This console uses the existing scan32 controller record. Honor any additional active hold.
+    if 'T64_SC64_HOLD_PATH' in os.environ or Path('/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json').exists():
+        require_console_hold('l1_panel_default')
+    os.environ['T64_SC64_HOLD_PATH'] = str(OLD / 'state/cdb3-hold.json')
+    require_console_hold('l1_panel')
+    if check_only:
+        print(json.dumps(dict(rollback=ref, tool=TOOL, demo=DEMO, rom=expect)))
+        return
+    out.mkdir(mode=0o700, parents=True)
+    receipt = out / 'l1-console-receipt-20261212.json'
+    meta = dict(schema='t64.phys.panel.1', started=stamp(), status='pending', id=str(uuid.uuid4()),
+                tag=tag, host=socket.gethostname(), tool_sha256=TOOL, restore_expected=DEMO,
+                reference=ref, expected_backup=expected, rollback=ROLLBACK, rom_sha256=expect, smoke=smoke,
+                ri_changes=False, pi=[5, 3, 15, 0], gateware='E3fix-ceea59df', boot='warm',
+                source={str(p.relative_to(ROOT)):sha(p) for p in sorted(ROOT.rglob('*.py'))})
+    save(receipt, meta)
+    port = None
+
+    def run(name, argv, limit=35):
+        cp = subprocess.run([str(DEPLOY)]+(['-p', port] if port else [])+argv,
+                            stdin=subprocess.PIPE, capture_output=True, cwd=out, timeout=limit)
+        data = cp.stdout + cp.stderr
+        (out/(name+'-20261212.log')).write_bytes(data)
+        need(cp.returncode == 0, f'{name} rc={cp.returncode}')
+        return data.decode(errors='replace')
+
+    def dump(name, expected):
+        target = out/(name+'-20261212.z64')
+        run(name, ['dump', '0x00000000', hex(expected.stat().st_size), str(target)], 80)
+        actual = sha(target)
+        meta[name] = actual
+        save(receipt, meta)
+        need(actual == sha(expected), 'cart bytes differ at '+name)
+
+    def upload(name, path):
+        run(name, ['upload', '--reboot','--save-type','sram','--no-shadow', str(path)], 100)
+
+    try:
+        with sc64_session('L1 PI/SP panel '+tag, wait_timeout=25, hold_timeout=615, preflight_ping=True,
+                          teardown_reboot=False) as session:
+            need(session.port.endswith(SERIAL), 'different physical console')
+            meta.update(ident=session.identify(), connected=stamp(), device=session.port)
+            devices = run('list', ['list'])
+            ports = re.findall(r'at port \[(ftdi://[^\]]+)\]', devices)
+            if not ports:
+                ports = re.findall(r'at port \[(serial://[^\]]+)\]', devices)
+            need(len(ports)==1 and SERIAL in devices, 'ambiguous device')
+            port = ports[0]
+            meta['port'] = port
+            run('before', ['info'])
+            # A live console owner can be detected independently of the lock.
+            dump('prior', PEBBLE)
+            try:
+                fw = out/'sc64-installed-20261212.bin'
+                run('backup', ['firmware','backup',str(fw)], 60)
+                present = parts(fw.read_bytes())
+                meta.update(installed=present, backup_sha256=sha(fw))
+                save(receipt, meta)
+                need(present == expected, 'unexpected installed firmware')
+                print('Installed FPGA matched', present[3], flush=True)
+                upload('upload', rom)
+                meta.update(uploaded=stamp())
+                try:
+                    log = listen(port, out, meta)
+                finally:
+                    dump('panel', rom)
+                data = log.read_text(errors='replace').splitlines()
+                need(not any(l.startswith(('ERROR,','T64BENCH,CRASH')) for l in data), 'guest error')
+                meta['verified'] = check(data,smoke)
+                save(receipt, meta)
+            finally:
+                meta['restore_started'] = stamp()
+                upload('restore', PEBBLE)
+                dump('restored', PEBBLE)
+                meta['restored_at'] = stamp()
+                save(receipt, meta)
+                print('Restored and read back', meta['restored'], flush=True)
+        meta['status'] = 'passed'
+    except BaseException as exc:
+        meta.update(status='failed', failure=str(exc))
+        raise
+    finally:
+        meta['finished'] = stamp()
+        save(receipt, meta)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('rom', type=Path)
+    p.add_argument('sha256')
+    p.add_argument('out', type=Path)
+    p.add_argument('--offline', action='store_true')
+    p.add_argument('--smoke', action='store_true')
+    a = p.parse_args()
+    physical(a.rom.resolve(), a.sha256, a.out.resolve(), a.out.name, a.smoke, a.offline)
+
+
+if __name__ == '__main__':
+    main()
