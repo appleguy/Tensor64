@@ -246,3 +246,14 @@ def simulate_document(document, config=None, *, policy=Policy(), identity=None):
     if identity is not None:
         program.check_identity(identity)
     return simulate(config, refinement=program.refinement, policy=policy)
+
+
+def simulate_onnx(root, *, checkpoint_sha256, config=None, policy=Policy()):
+    """Price a verified R1 export with Tick's device costs, never host ORT timing."""
+    from trainer_core.l1.onnx_contract import read_bundle
+
+    program = read_bundle(root, checkpoint_sha256=checkpoint_sha256)
+    result, schedule, graph = simulate_document(program.document(), config, policy=policy)
+    result["onnx_source"] = dict(architecture_sha256=program.digest,
+                                 checkpoint_sha256=checkpoint_sha256)
+    return result, schedule, graph

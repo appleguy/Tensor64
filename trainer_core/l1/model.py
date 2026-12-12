@@ -69,14 +69,18 @@ class Engram(nn.Module):
         self.key = linear(WIDTH, FEATURES)
         self.value = linear(WIDTH, FEATURES, std=.003)
 
-    def forward(self, x, ids, pos, qat=None):
+    def forward(self, x, ids, pos, qat=None, lowering=None):
         keys, present = ngram_keys(ids, pos)
-        active = present.flatten().nonzero().flatten()
-        if qat is None:
-            values = self.rows(keys.flatten()[active])
+        if lowering is not None:
+            raw = lowering.lookup(self.rows, keys, present)
         else:
-            values = qat.engram_rows(self.rows.weight, keys.flatten()[active])
-        raw = values.new_zeros((keys.numel(), ROW_WIDTH)).index_copy(0, active, values).reshape(*ids.shape, FEATURES)
+            active = present.flatten().nonzero().flatten()
+            if qat is None:
+                values = self.rows(keys.flatten()[active])
+            else:
+                values = qat.engram_rows(self.rows.weight, keys.flatten()[active])
+            raw = values.new_zeros((keys.numel(), ROW_WIDTH)).index_copy(
+                0, active, values).reshape(*ids.shape, FEATURES)
         features = raw
         for delay, taps in enumerate(self.filter):
             shifted = F.pad(raw, (0, 0, delay, 0))[:, :ids.size(1), :]
@@ -231,8 +235,14 @@ class R1(nn.Module):
         return x + dense.ffn(norm(x, self.ffn_gain[site]), qat=qat)
 
     def forward(self, ids, segment, pos):
+        return self._run(ids, segment, pos)
+
+    def _run(self, ids, segment, pos, lowering=None):
+        """Share the visit and weight graph with an optional static inference lowering."""
+        if lowering is not None and (self.training or self.qat is not None or self.backend != "torch"):
+            raise ValueError("static inference requires an eval-mode FP torch model")
         geometry = histories(segment, pos)
-        live = (segment >= 0).flatten().nonzero().flatten()
+        live = (segment >= 0).flatten().nonzero().flatten() if lowering is None else None
         # The accelerator specializes fixed training rows only. Keep inference,
         # CPU execution, non-BF16 autocast and short test geometries portable.
         fast = (self.backend != "torch" and ids.is_cuda and ids.shape[1] == CONTEXT
@@ -244,6 +254,7 @@ class R1(nn.Module):
             rotation = Rotate.apply
             casts = {}  # Scope to this forward. No cross-update BF16 snapshots.
         all_live = fast and live.numel() == segment.numel()
+        full_rows = all_live or lowering is not None
         qat = self.qat.forward_scope() if self.qat is not None else None
         if qat is None:
             embedded = self.embedding(ids)
@@ -253,8 +264,8 @@ class R1(nn.Module):
         for i, stem in enumerate(self.program.visits[:STEMS]):
             x = self.dense_visit(x, self.dense[i], stem.history, geometry, qat, rotation)
             if stem.inject_engram:
-                x = self.engram(x, ids, pos, qat=qat)
-        loads = []
+                x = self.engram(x, ids, pos, qat=qat, lowering=lowering)
+        loads, pairs = [], []
         for op in self.program.core:
             visit, site = op.pass_index, op.route_site
             core = self.core[op.letter]
@@ -266,21 +277,26 @@ class R1(nn.Module):
                                          kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
                 x = x + read
             tokens = x.flatten(0, 1)
-            z = norm(tokens if all_live else tokens[live], self.ffn_gain[op.history])
+            z = norm(tokens if full_rows else tokens[live], self.ffn_gain[op.history])
             with torch.autocast(device_type=x.device.type, enabled=False):
                 if qat is None:
                     score = core.router(z).sigmoid()
                 else:
                     score = qat.route(core.router, z).sigmoid()
-            expert = (score.detach() + self.route_offset[site]).argsort(
-                dim=-1, descending=True, stable=True,
-            )[:, :TOP_K]
+            ranked = score.detach() + self.route_offset[site]
+            if lowering is not None:
+                expert = lowering.select(ranked)
+            else:
+                expert = ranked.argsort(dim=-1, descending=True, stable=True)[:, :TOP_K]
             mix = score.gather(1, expert)
             mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
             u1 = rms(z + self.wide(z, qat=qat))
             u2 = rms(u1 + self.wide(u1, qat=qat))
             routes = expert.flatten()
-            if fast:
+            if lowering is not None:
+                change, counts, ids_at_site = lowering.route(core, u1, u2, expert, mix, segment)
+                pairs.append(ids_at_site)
+            elif fast:
                 change, counts = routed_change(
                     u1, u2, routes, core.gate, core.up, core.down, mix, casts,
                     tiled=self.backend == "ada-tiled", qat=qat,
@@ -297,13 +313,19 @@ class R1(nn.Module):
                 else:
                     adapter = core.adapters[op.adapter]
                     change = change + qat.project_adapter(adapter[0], adapter[1], z).float()
-            branch = change if all_live else x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
+            if lowering is not None:
+                branch = change.masked_fill((segment < 0).reshape(-1, 1), 0)
+            else:
+                branch = change if all_live else x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
             x = x + branch.reshape_as(x)
             loads.append(counts)
         x = self.dense_visit(x, self.dense[-1], self.program.visits[-1].history, geometry, qat, rotation)
         final = norm(x, self.final_gain)
         if qat is None:
-            return F.linear(final, self.embedding.weight).float(), torch.stack(loads)
+            logits = F.linear(final, self.embedding.weight).float()
+            if lowering is not None:
+                return logits, torch.stack(loads), torch.stack(pairs)
+            return logits, torch.stack(loads)
         return qat.readout(self.embedding.weight, final).float(), torch.stack(loads)
 
     @torch.no_grad()

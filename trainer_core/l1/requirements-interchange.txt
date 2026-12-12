@@ -1,0 +1,4 @@
+# Optional graph tooling tested with host PyTorch 2.15.0. No dependency in trainer or Tick.
+onnx==1.23.1
+onnxscript==0.7.2
+onnxruntime==1.32.0

@@ -16,7 +16,7 @@ measurements.
 
 The ownership boundary is intentionally narrow:
 
-- ONNX owns persisted semantic model meaning.
+- ONNX owns persisted semantic model meaning. For [L1 R1](../trainer_core/l1/interchange-20261212.md), generate the graph from the shared PyTorch forward and use `event_sim.l1_r1.simulate_onnx` to verify it before pricing. The fast in-process path uses the same typed program embedded in the graph.
 - Timeloop owns generated contraction/mapping search artifacts.
 - Chakra owns the mapped dependency/resource plan.
 - Tensor64 owns stable correlation IDs, physical-layout binding, N64 resource

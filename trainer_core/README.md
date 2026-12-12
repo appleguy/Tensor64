@@ -31,6 +31,8 @@ The launcher verifies the whole document against implemented programs. The equiv
 
 The export sidecar carries the logical document in `architecture` and a matching hash in `config`. Run `codesign.event_sim.l1_r1.simulate_document(meta["architecture"], identity=meta["config"])` to replay the warm R1 schedule with that model. Precision, bank allocation, timing assumptions and tuned GPU kernels sit outside the architecture digest. See [the L1 simulator](../codesign/event_sim/l1_tick.md) for limits.
 
+For a persisted FP32 graph, [export R1 to ONNX and verify its binding to Tick](l1/interchange-20261212.md). The graph comes from the same forward, with portable inference operators for data-dependent routing. The optional ONNX runtime stays outside training.
+
 To add a new architecture, implement its semantics and declare its supported variants in the model module. Add independent tests of history lifetimes, storage, operation counts and the lowered schedule. A handwritten change to a JSON field cannot create unimplemented behavior.
 
 ## L1 on one or two cards
