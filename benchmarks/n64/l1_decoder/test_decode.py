@@ -5,6 +5,25 @@ import pytest
 from benchmarks.n64.l1_decoder import score_decode as score
 
 
+def test_guest_failure_before_media(tmp_path):
+    writes = [b"LDEC,T,72,logits\n", b"LDEC,R,0,1,2,1,2\n", b"LDEC,DONE,1,0,72\n"]
+    with pytest.raises(ValueError, match="DONE,1,0,72 LDEC,T,72,logits"):
+        score._finished_screen(tmp_path, writes)
+    with pytest.raises(ValueError, match="terminal mailbox"):
+        score._finished_screen(tmp_path, writes[:-1])
+    success = [b"LDEC,START"] * 4 + [b"LDEC,DONE,1,1,128\n"]
+    with pytest.raises(ValueError, match="found 0"):
+        score._finished_screen(tmp_path, success)
+    one = tmp_path/"screenshot-1.png"
+    one.touch()
+    assert score._finished_screen(tmp_path, success) == one
+    (tmp_path/"screenshot-2.png").touch()
+    with pytest.raises(ValueError, match="found 2"):
+        score._finished_screen(tmp_path, success)
+    with pytest.raises(ValueError, match="DONE,1,0,72"):
+        score._finished_screen(tmp_path, writes)
+
+
 def receipt(tmp_path, monkeypatch, **extras):
     rom = tmp_path/"tiny.z64"
     data = tmp_path/"manifest.json"

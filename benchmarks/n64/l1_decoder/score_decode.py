@@ -27,6 +27,22 @@ def expected_writes(header, count, *, story=False):
     return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64, 15:64, 16:64}.get(len(info),0)
 
 
+def _finished_screen(folder, writes):
+    # A failing guest reports its first uncommitted position, then parks.
+    # It may never draw the requested frame. Preserve the failure in that case.
+    terminal = writes[-1].strip() if writes else b""
+    if terminal.startswith(b"LDEC,DONE,1,0,"):
+        last = next((r for r in reversed(writes)
+                     if r.startswith((b"LDEC,FAULT,", b"LDEC,MISMATCH,", b"LDEC,T,"))), b"")
+        detail = (terminal[:64] + b" " + last.strip()[:192]).decode("ascii", "replace")
+        raise ValueError(f"guest rejected decode at first uncommitted position ({detail})")
+    require(len(writes) >= 5 and terminal.startswith(b"LDEC,DONE,1,1,"),
+            "terminal mailbox")
+    images = list(folder.glob("screenshot-*.png"))
+    require(len(images) == 1, f"expected one terminal screenshot, found {len(images)}")
+    return images[0]
+
+
 def media_check(rom, manifest, readback=None):
     body = Path(rom).read_bytes()
     raw = Path(manifest).read_bytes()
@@ -48,10 +64,9 @@ def media_check(rom, manifest, readback=None):
         return d
     folder=Path(readback).parent
     after=Path(readback).read_bytes()
-    png,=folder.glob("screenshot-*.png")
     lines=(folder/"panel-guest-20261212.log").read_bytes().splitlines()
     writes=[v+b"\n" for v in lines if v.startswith((b"T64STATUS,SCREEN,",b"LDEC,"))]
-    require(len(writes)>=5 and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
+    png=_finished_screen(folder,writes)
     tv=b"T64STATUS,SCREEN,phase=STORY,width=320,height=240,done=%u" in body[:0x140000]
     frame=_read_screen(png,story=tv)
     count=int(writes[-1].split(b",")[-1])
