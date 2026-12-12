@@ -10,12 +10,14 @@ import struct
 import numpy as np
 
 from .architecture import R1Architecture
-from .export import Pack
+from .export import Pack, tensor_directory
+from .rsp_layout import to_rsp, from_rsp
 
 TILE = 1032
 HEADER = 2048
 EXPONENT_OFFSET = 128
 HEADER_MAGIC = b'T64R1PI1'
+HEADERS = {'r1-panel-v1': (HEADER_MAGIC, 1), 'r1-luv-v2': (b'T64R1PI2', 2)}
 ENGRAM = 'engram.rows.weight'
 
 
@@ -49,7 +51,10 @@ def repanel(codes, scales, rows, cols, limit=72):
         base += n
 
 
-def write_image(pack, directory, limit=72, program_reserve=2**21):
+def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-panel-v1"):
+    if layout not in HEADERS:
+        raise ValueError("unsupported panel layout")
+    magic, version = HEADERS[layout]
     if limit not in (36,72,96) or program_reserve < 0 or program_reserve%16:
         raise ValueError("unsupported PI geometry or unaligned program reserve")
     R1Architecture(pack.config.get("refinement")).check_config(pack.config)
@@ -83,6 +88,8 @@ def write_image(pack, directory, limit=72, program_reserve=2**21):
                 for begin,n,blob in repanel(raw[c:c+sz],raw[s:s+sc],rows,cols,limit):
                     if f.tell()%8 or len(blob)>limit*TILE or len(blob)%TILE:
                         raise ValueError("panel does not fit")
+                    if version == 2:
+                        blob = to_rsp(blob, n, cols//64, raw[j])
                     entries[name]['parts'].append([j,begin,n,f.tell(),len(blob)])
                     f.write(blob)
                     data_bytes += len(blob)
@@ -111,18 +118,19 @@ def write_image(pack, directory, limit=72, program_reserve=2**21):
         if table.stat().st_size!=2**29:
             raise ValueError("expected 512 MiB Engram")
         entries[ENGRAM] = dict(e)
-        head = struct.pack('>8s6I',HEADER_MAGIC,1,limit,size,len(exps),count,program_reserve)
+        head = struct.pack('>8s6I',magic,version,limit,size,len(exps),count,program_reserve)
         f.seek(0)
         f.write(head+bytes.fromhex(digest(table)))
         f.seek(EXPONENT_OFFSET)
         f.write(exps)
         f.flush()
         os.fsync(f.fileno())
-    index = dict(schema='r1-panel-v1',header=pack.header,tensors=entries,limit=limit,
+    index = dict(schema=layout,header=pack.header,tensors=entries,limit=limit,
                  cartridge_payload=size,expert_bytes=expert,w4_bytes=data_bytes,
                  program_reserve=program_reserve,remaining=2**26-program_reserve-size,
                  panels=count,exponents=len(exps),engram_bytes=table.stat().st_size,
                  cart_sha256=digest(cart),engram_sha256=digest(table))
+    check_address_map(index, exps)
     with (directory/'index.json').open('x') as stream:
         json.dump(index,stream,sort_keys=True)
         stream.flush()
@@ -130,24 +138,88 @@ def write_image(pack, directory, limit=72, program_reserve=2**21):
     return index
 
 
+def check_address_map(index, exponents):
+    """Reconstruct every physical extent from the canonical, ordered tensor list.
+
+    Hashes of the two binaries cannot detect a permuted JSON index. Never trust
+    offsets, panel order or shapes copied from that second directory by itself.
+    """
+    limit = index['limit']
+    if limit not in (36, 72, 96):
+        raise ValueError("bad panel limit")
+    entries = tensor_directory(index["header"]["tensors"])
+    directory = index["tensors"]
+    if set(entries) != set(directory) or ENGRAM not in entries:
+        raise ValueError("image has a different tensor set")
+    position = HEADER
+    exp = bytearray()
+    count = expert = 0
+    for name, e in entries.items():
+        if e["kind"] != "w4":
+            continue
+        rows, cols = e["shape"]
+        expected = dict(e, exp=EXPONENT_OFFSET + len(exp), parts=[])
+        exp.extend(e["exponents"])
+        for j in range(e["planes"]):
+            begin = 0
+            for r in panels(rows, cols, limit):
+                size = r * (cols // 64) * TILE
+                expected["parts"].append([j, begin, 32*r, position, size])
+                position += size
+                count += 1
+                if e["planes"] == 29:
+                    expert += size
+                begin += 32*r
+        if directory[name] != expected:
+            raise ValueError(f"bad physical panel map for {name}")
+    if (len(exp) > HEADER-EXPONENT_OFFSET or bytes(exp) != bytes(exponents)
+            or any(x > 1 for x in exp) or index["exponents"] != len(exp)
+            or index["panels"] != count or index['expert_bytes'] != expert
+            or index["w4_bytes"] != position-HEADER):
+        raise ValueError("inconsistent panel totals or multipliers")
+    for name, e in entries.items():
+        if name == ENGRAM:
+            if (e["kind"] != "f16be" or e["nbytes"] != 2**29
+                    or directory[name] != e or index["engram_bytes"] != 2**29):
+                raise ValueError("bad Engram image map")
+        elif e["kind"] != "w4":
+            position += -position % 16
+            if e["kind"] not in ("w8", "f32be") or directory[name] != dict(e, physical=position):
+                raise ValueError(f"bad scalar map for {name}")
+            position += e["nbytes"]
+    reserve = index["program_reserve"]
+    position += -position % 16
+    if (position != index["cartridge_payload"] or reserve < 0 or reserve % 16
+            or position+reserve > 2**26 or index["remaining"] != 2**26-position-reserve):
+        raise ValueError("inconsistent physical bounds")
+
+
 class Image(Pack):
     """Re-read solely from the two images plus build index. No float state."""
     def __init__(self,directory):
         self.path = Path(directory)
         self.index = json.loads((self.path/'index.json').read_bytes())
+        if self.index["schema"] not in HEADERS:
+            raise ValueError("unsupported panel layout")
+        magic, self.version = HEADERS[self.index["schema"]]
         self.header = self.index['header']
         self.config = self.header['config']
         R1Architecture(self.config.get('refinement')).check_config(self.config)
         self.tensors = self.index['tensors']
         table, cart = self.path/'engram.fp16be',self.path/'weights.bin'
+        if (table.stat().st_size != 2**29 or cart.stat().st_size != self.index["cartridge_payload"]
+                or cart.stat().st_size < HEADER):
+            raise ValueError("wrong binary size")
         if digest(table)!=self.index['engram_sha256'] or digest(cart)!=self.index['cart_sha256']:
             raise ValueError("payload SHA mismatch")
         self.raw = np.memmap(cart,dtype=np.uint8,mode='r')
         self.sd = np.memmap(table,dtype='>f2',mode='r',shape=tuple(self.tensors[ENGRAM]['shape']))
         h = struct.unpack('>8s6I',self.raw[:32])
         expected = tuple(self.index[k] for k in ('limit','cartridge_payload','exponents','panels','program_reserve'))
-        if h!=(HEADER_MAGIC,1,*expected) or bytes(self.raw[32:64]).hex()!=self.index['engram_sha256']:
+        if h!=(magic,self.version,*expected) or bytes(self.raw[32:64]).hex()!=self.index['engram_sha256']:
             raise ValueError("bad image header")
+        check_address_map(self.index, self.raw[EXPONENT_OFFSET:EXPONENT_OFFSET+self.index["exponents"]])
+        self.trace = self.header["trace"]
 
     def engram_rows(self):
         return self.sd
@@ -172,6 +244,8 @@ class Image(Pack):
                     and begin+n<=rows and size==groups*(n//32)*TILE and offset%8==0):
                 raise ValueError("invalid PI panel")
             block=self.raw[offset:offset+size]
+            if self.version == 2:
+                block = np.frombuffer(from_rsp(block, n, groups, exp[j]), np.uint8)
             end=groups*(n//32)*1024
             section=slice(begin//32,(begin+n)//32)
             codes[j,:,section]=block[:end].reshape(groups,n//32,1024)
@@ -180,3 +254,34 @@ class Image(Pack):
         if (cursor!=rows).any():
             raise ValueError("incomplete plane")
         return memoryview(exp+codes.tobytes()+scales.tobytes())
+
+
+def verify_image(pack, directory):
+    """Verify inverse layout for every tensor, including the complete SD payload."""
+    restored = Image(directory)
+    if restored.header != pack.header:
+        raise ValueError("physical payload has a different program or tensor directory")
+    for name, entry in pack.tensors.items():
+        expected = hashlib.sha256(pack._bytes(entry)).digest()
+        actual = hashlib.sha256(restored._bytes(restored.tensors[name])).digest()
+        if expected != actual:
+            raise ValueError(f"image round trip failed for {name}")
+    return len(pack.tensors)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pack", type=Path)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--layout", choices=tuple(HEADERS), default="r1-luv-v2")
+    parser.add_argument("--limit", choices=(36,72,96), type=int, default=72)
+    parser.add_argument("--verify-only", action="store_true")
+    args = parser.parse_args()
+    source = Pack(args.pack)
+    if not args.verify_only:
+        write_image(source, args.directory, args.limit, layout=args.layout)
+    checked = verify_image(source,args.directory)
+    totals = json.loads((args.directory/"index.json").read_text())
+    print(json.dumps(dict(checked=checked, source_sha256=digest(args.pack),
+                          **{k:v for k,v in totals.items() if k not in ("header","tensors")})))

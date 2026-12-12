@@ -94,3 +94,16 @@ def test_permute_before_quantization_changes_tiles():
     naive = quant.W4(moved_codes, pre_quant.scales, pre_quant.exponent).dequant()
     exact = after_quant.dequant()
     assert not np.array_equal(naive.view(np.uint32), exact.view(np.uint32))
+
+
+def test_validation_rejects_bad_tensor_directory():
+    import pytest
+    a = dict(name="gain",offset=0,nbytes=8,planes=1,kind="f32be",shape=[2])
+    b = dict(a,name="other",offset=8)
+    assert list(export.tensor_directory([a,b],16)) == ["gain", "other"]
+    for updates in [dict(name="gain"),dict(offset=0),dict(offset=-1),dict(offset=16),
+                    dict(shape=[-1]),dict(nbytes=9),dict(planes=True),dict(kind="invalid")]:
+        with pytest.raises(ValueError):
+            export.tensor_directory([a,b | updates])
+    with pytest.raises(ValueError):
+        export.tensor_directory([a,b],15)

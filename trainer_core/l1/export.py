@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from math import prod
 import struct
 from pathlib import Path
 
@@ -165,13 +166,54 @@ class PackWriter:
 # ---------------------------------------------------------------------------
 
 
+def tensor_directory(entries, payload_bytes=None):
+    """Canonical writer order is dense. Check every logical extent before mmap access."""
+    if not isinstance(entries, list):
+        raise ValueError("bad tensor directory")
+    tensors = {}
+    cursor = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("bad tensor entry")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name or name in tensors:
+            raise ValueError("invalid or duplicate tensor name")
+        shape, kind, planes = entry.get("shape"), entry.get("kind"), entry.get("planes")
+        if (not isinstance(shape, list) or not all(type(v) is int and v > 0 for v in shape)
+                or type(planes) is not int or planes < 1 or (planes != 1 and kind != "w4")):
+            raise ValueError(f"bad dimensions for {name}")
+        if kind == "w4" and len(shape) == 2:
+            rows, cols = shape
+            exps = entry.get("exponents")
+            if (rows % 8 or cols % 4 or not isinstance(exps, list) or len(exps) != planes
+                    or not all(type(x) is int and 0 <= x <= 255 for x in exps)):
+                raise ValueError(f"invalid W4 directory for {name}")
+            size = planes * (1 + rows * cols // 2 + 2 * ((cols + 63) // 64) * (rows // 8))
+        elif kind == "w8" and len(shape) == 2:
+            size = shape[0] * (shape[1] + 2)
+        elif kind in ("f32be", "f16be"):
+            size = prod(shape) * (4 if kind == "f32be" else 2)
+        else:
+            raise ValueError(f"unknown encoding for {name}")
+        if (type(entry.get("offset")) is not int or entry["offset"] != cursor
+                or type(entry.get("nbytes")) is not int or entry["nbytes"] != size):
+            raise ValueError(f"inconsistent tensor extent for {name}")
+        tensors[name] = entry
+        cursor += size
+    if payload_bytes is not None and cursor != payload_bytes:
+        raise ValueError("payload length differs from tensor directory")
+    return tensors
+
+
 class Pack:
     def __init__(self, path):
         self.path = Path(path)
         self.raw = np.memmap(self.path, dtype=np.uint8, mode="r")
-        if bytes(self.raw[:8]) != MAGIC:
+        if len(self.raw) < 12 or bytes(self.raw[:8]) != MAGIC:
             raise ValueError("bad L1 pack magic")
         length = struct.unpack(">I", bytes(self.raw[8:12]))[0]
+        if length > len(self.raw) - 12:
+            raise ValueError("truncated L1 header")
         self.header = json.loads(bytes(self.raw[12:12 + length]).decode("ascii"))
         if self.header.get("schema") != SCHEMA:
             raise ValueError(f"unexpected schema {self.header.get('schema')}")
@@ -179,7 +221,10 @@ class Pack:
         self.config = self.header["config"]
         if "architecture" in self.config or "architecture_sha256" in self.config:
             R1Architecture(self.config.get("refinement")).check_config(self.config)
-        self.tensors = {entry["name"]: entry for entry in self.header["tensors"]}
+        self.tensors = tensor_directory(self.header["tensors"], len(self.raw) - self.base)
+        for entry in self.tensors.values():
+            if entry["kind"] == "w4" and list(self._bytes(entry)[:entry["planes"]]) != entry["exponents"]:
+                raise ValueError("payload disagrees with W4 exponent directory")
         self.trace = self.header["trace"]
 
     def _bytes(self, entry) -> memoryview:
