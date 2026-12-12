@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 
 import pytest
+from .calibration_inputs import calibration_available
 
 pytest.importorskip("ortools")
 
@@ -59,7 +60,7 @@ def test_unsupported_programs_raise():
         extract(Cal("p5_steady", ["TOKEN_BEG", "SD_JOB_BEG"]))
 
 
-@pytest.mark.skipif(not CAP_ROOT.exists(), reason="Private calibration captures not mounted")
+@pytest.mark.skipif(not calibration_available(CAP_ROOT), reason="Private calibration captures not mounted")
 def test_reproduces_tick_period_on_p5_steady():
     from .calibration import calibrate
     from .resim import TokenSim
@@ -76,7 +77,7 @@ def test_reproduces_tick_period_on_p5_steady():
     assert ms(cp["period_ticks"]) == pytest.approx(933.347, abs=0.001)
 
 
-@pytest.mark.skipif(not CAP_ROOT.exists(), reason="Private calibration captures not mounted")
+@pytest.mark.skipif(not calibration_available(CAP_ROOT), reason="Private calibration captures not mounted")
 def test_p5_steady_is_pi_bound_with_no_ring_headroom():
     from .calibration import calibrate
     dag = extract(calibrate("p5_steady"))
@@ -148,7 +149,7 @@ def hold_setup():
 def _have_hold_captures() -> bool:
     try:
         from .freeze_c import CROOT
-        return CROOT.exists()
+        return calibration_available(CROOT)
     except Exception:   # noqa: BLE001
         return False
 
@@ -240,7 +241,7 @@ def test_overlap_requires_specs():
         extract(cal)
 
 
-@pytest.mark.skipif(not CAP_ROOT.exists(), reason="Private calibration captures not mounted")
+@pytest.mark.skipif(not calibration_available(CAP_ROOT), reason="Private calibration captures not mounted")
 def test_overlap_fast_pi_reproduces_tick_p5_steady():
     from .overlap_model import attach_model
     from .predict import VerifiedInputs

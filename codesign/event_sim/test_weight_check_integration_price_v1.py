@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import pytest
+from .calibration_inputs import calibration_available
 
 from . import weight_check_integration_price_v1 as w
 from .freeze_shape import BROOT
@@ -35,7 +36,7 @@ def test_cpu_inputs_in_expected_range():
     assert w.CPU_CMD_TICKS == 70
 
 
-@pytest.mark.skipif(not Path(BROOT).exists(), reason="Private captures not present")
+@pytest.mark.skipif(not calibration_available(Path(BROOT)), reason="Private captures not present")
 def test_all_arm_is_about_33_ms_and_serial():
     r = w.main()
     arm = r["arms"]["all"]

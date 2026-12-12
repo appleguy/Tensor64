@@ -115,7 +115,8 @@ def test_unpaired_trace_rejected():
 
 @pytest.mark.parametrize("session", SESSIONS)
 def test_hold_session_self_replay_exact_ticks(session):
-    p = ROOT / session / "trace/p5_sd8_hold_steady.csv"
+    from .calibration_inputs import calibration_csv
+    p = calibration_csv(ROOT / session / "trace/p5_sd8_hold_steady.csv")
     if not p.is_file():
         pytest.skip(f"private capture not available: {p}")
     graph = load_trace(p)

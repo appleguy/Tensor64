@@ -4,6 +4,31 @@ For the three-pass L1 MoE, see [L1 decode and PI timing history](l1_tick.md).
 The L1 default is **E3fix 5/3/15/0 at 22.86 MB/s**. Stock requires 5/4/15/0.
 Legacy frozen predictions retain their original assumptions.
 
+## Replaying a frozen run with a local mirror
+
+Use the original mount if available. For a private copy, set
+`T64_CALIBRATION_ROOT` to the directory corresponding to `Tensor64-Private/working`.
+Preserve subpaths. The A/B/C calibration resolver accepts only 28 inputs.
+The separate PI-fast v1 speed resolver accepts 10 SD hold and scheduled traces.
+It never uses v1 fast `p5_steady`. Both check every mirrored file against
+its frozen SHA-256, preserve original path keys, and fail on missing, changed
+or symlinked inputs. The held-out A/B/C scheduled data stays excluded.
+A mirror does not redirect arbitrary private reads.
+
+For the two legacy order tests only, point `T64_STRUCTURE_ROOT` at a copy of
+`heldout_x5_v6/captures` with the two pinned g3l3 and g4l2 control traces.
+Their event order is checked independently. All timing still comes from SOL10.
+Set `T64_CPSAT_LONG=1` to include the longer schedule solve. With the test
+dependencies available from the active interpreter, run from the source root.
+
+```sh
+python -B -m pytest -q -rs codesign/event_sim
+```
+
+Some optional hardware tests require additional canonical inputs. Missing
+captures give no evidence about prediction accuracy. A passing schedule solve
+validates the pinned instance and does not measure hardware.
+
 **Tick = event simulation; Sum = frozen analytical forecasts; Pipe = planned pipeline tool.** Tick predictions are **SIM, not MEASURED-PHYS**. The old Sum freezes and their SHA256SUMS are immutable. Use a *separate pinned Git archive export* for each model/arm; no `.git` directory or Git invocation is needed by the CLI. The common Python 3.15 venv is read-only, calibration inputs are verified by SHA256, and with bytecode disabled the CLI writes only under its own `--out`. Choose independent output directories for all arms.
 
 ```sh

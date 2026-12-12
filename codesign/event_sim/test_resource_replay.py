@@ -5,13 +5,14 @@ import pytest
 
 from .perfetto_overlay import export_trace_overlay
 from .resource_replay import replay_resources
+from .calibration_inputs import calibration_csv
 from .test_engine import ROOT, SESSIONS
 from .trace import load_trace
 
 
 @pytest.mark.parametrize("session", SESSIONS)
 def test_all_hold_resource_intervals_match_cp0_exactly(session):
-    p = ROOT / session / "trace/p5_sd8_hold_steady.csv"
+    p = calibration_csv(ROOT / session / "trace/p5_sd8_hold_steady.csv")
     if not p.is_file():
         pytest.skip(f"missing private capture: {p}")
     graph = load_trace(p)
@@ -22,7 +23,7 @@ def test_all_hold_resource_intervals_match_cp0_exactly(session):
 
 
 def test_overlay_tracks_are_provenance_separated(tmp_path):
-    p = ROOT / SESSIONS[0] / "trace/p5_sd8_hold_steady.csv"
+    p = calibration_csv(ROOT / SESSIONS[0] / "trace/p5_sd8_hold_steady.csv")
     if not p.is_file():
         pytest.skip("private capture unavailable")
     g = load_trace(p)

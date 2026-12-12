@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from .calibration import calibrate
+from .calibration_inputs import calibration_csv
 from .capacity import (ROM_CAP, USB_START, USB_END, STRICT, STRETCH,
                        dense_geometry, scale_dense_calibration)
 from .freeze_shape import BROOT, BSESSIONS, AROOT, ASESSIONS, ms
@@ -88,7 +89,7 @@ class VerifiedInputs:
             if key not in self.authorized:
                 raise ValueError("unregistered calibration file: " + key)
             if key not in self.checked:
-                if hashlib.sha256(path.read_bytes()).hexdigest() != self.authorized[key]:
+                if hashlib.sha256(calibration_csv(path).read_bytes()).hexdigest() != self.authorized[key]:
                     raise ValueError("calibration SHA256 changed: " + key)
                 self.checked.add(key)
         k=(pool,case)

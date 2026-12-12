@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import median
 import hashlib,json
 from .calibration import calibrate,_read
+from .calibration_inputs import rate_csv
 from .freeze_shape import BROOT,BSESSIONS,AROOT,ASESSIONS,CASES,ms
 from .freeze_pifast import scaled,PI_RATIO
 from .resim import TokenSim
@@ -61,8 +62,9 @@ def source_rate_evidence():
         for name in sessions:
             for case in ("p5_sd8_hold_steady","p5_sd8_sched_steady"):
                 p=ROOT/"captures"/name/"trace"/(case+".csv")
-                rows=_read(p)
-                inp[str(p)]=sha(p)
+                actual=rate_csv(p)
+                rows=_read(actual)
+                inp[str(p)]=sha(actual)
                 active={}
                 for z in rows:
                     if z["kind"]=="PI_ISSUE":active[z["arg"]]=z["tick"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from .calibration_inputs import calibration_available
 
 from .calibration import CAP_ROOT
 from .perfetto_sim_vs_phys import (LANES, MEAS_PID, SIM_PID, PerfettoError, combine, lanes_busy_ms, measured_events,
@@ -99,7 +100,7 @@ def test_lanes_busy_ms():
     assert busy["PI"] == pytest.approx(3.0) and busy["RSP"] == pytest.approx(1.0)
 
 
-@pytest.mark.skipif(not CAP_ROOT.exists(), reason="Private calibration captures not mounted")
+@pytest.mark.skipif(not calibration_available(CAP_ROOT), reason="Private calibration captures not mounted")
 def test_real_tick_run_exports_expected_lanes():
     from .calibration import calibrate
     from .resim import TokenSim

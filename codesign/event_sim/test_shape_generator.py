@@ -4,6 +4,8 @@ Timing exclusively calibrated from the allowlisted SOL10 real captures.
 Older g3l3/g4l2 captures are used ONLY for event identity/order.
 """
 import csv
+import hashlib
+import os
 from pathlib import Path
 import pytest
 
@@ -15,7 +17,12 @@ CONTROL=Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures
 SESSIONS=("20261022T104303Z_g5l2_real_s1",
           "20261022T105934Z_g5l2_real_s3",
           "20261022T110609Z_g5l2_real_s4")
-OLD=Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures")
+# Separate from timing calibration. These are structure-only observations.
+OLD=Path(os.environ.get("T64_STRUCTURE_ROOT", "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures"))
+STRUCTURE = {
+    "g3l3": "645682151e857bc8b46fec1408e2c4d34251aad935034200a265b232ce907285",
+    "g4l2": "c442211c1d5fcfdfc280176c5b435ce4f390bd5a381b238709c4b3e79695f7cd",
+}
 
 
 @pytest.mark.parametrize("case,policy",[
@@ -42,6 +49,8 @@ def test_standin_structure_and_pi_order_only(shape,groups,loops,count,pi_count):
     gen=generate(cal,groups,loops)
     path=list(OLD.glob("20261021-*_s1_"+shape+"/trace/p5_steady.csv"))
     assert len(path)==1
+    if os.environ.get("T64_STRUCTURE_ROOT"):
+        assert hashlib.sha256(path[0].read_bytes()).hexdigest() == STRUCTURE[shape]
     with path[0].open(newline="") as f:
         rows=list(csv.DictReader(f))
     actual=[(x["type"],int(x["arg"]),x["detail"]) for x in rows

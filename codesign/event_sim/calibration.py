@@ -13,6 +13,7 @@ from pathlib import Path
 from statistics import median
 
 from .trace import TICKS_HZ, TraceError
+from .calibration_inputs import calibration_csv
 
 CAP_ROOT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary")
 SESSIONS = (
@@ -75,7 +76,7 @@ def permitted_rows(case, capture_root=CAP_ROOT, sessions=SESSIONS):
     if case not in ALLOWED:
         raise ValueError("calibration forbids scheduled or A2 captures")
     paths = [Path(capture_root) / s / "trace" / (case+".csv") for s in sessions]
-    return paths, [_read(p) for p in paths]
+    return paths, [_read(calibration_csv(p)) for p in paths]
 
 def _stat(values):
     xs = sorted(values)
