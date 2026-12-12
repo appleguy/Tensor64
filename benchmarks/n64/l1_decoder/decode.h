@@ -190,12 +190,31 @@ static void l1_stripes(const uint8_t *p,unsigned groups,unsigned count,
 }
 #endif
 
+/* One geometry for both producer and independent consumer indexing.
+ * The shared stripe unit is 32 output rows (1032 bytes per W4 group).
+ * The second down still uses three calls, keeping traffic identical. */
+#ifndef L1_BALANCE
+#define L1_BALANCE 0
+#endif
+static inline unsigned l1_slice(unsigned groups,unsigned planes,unsigned total,unsigned s,int split) {
+    unsigned cap=96/groups;
+#if L1_BALANCE
+    if (planes==29) {
+        REQUIRE(groups==8 && total==16);
+        if (split && s==8) return 5;
+        return total-s<8?total-s:8;
+    }
+#else
+    (void)planes;
+#endif
+    if (split && s==12) return 3;
+    return total-s<cap?total-s:cap;
+}
 #if L1_PIPELINE
 #include "stream.h"
 #endif
 
-/* A PI command never straddles the SC64 USB hole. The second expert down
- * splits off its final stripe to match the measured 12/3/1 stream. */
+/* A PI command never straddles the SC64 USB hole. The producer uses the same stride. */
 static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,float *out,int split) {
     const l1_tensor *m=tensors+id;
     unsigned groups=m->cols>>6, total=m->rows>>5;
@@ -214,9 +233,7 @@ static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,floa
         const uint8_t *block;
         if (m->ram) block=l1_at(id)+s*groups*1032;
         else {
-            unsigned cap=96/groups;
-            if (count>cap) count=cap;
-            if (split && s==12) count=3;
+            count=l1_slice(groups,m->planes,total,s,split);
             unsigned n=count*groups*1032;
             unsigned dst=(w->commands&1)?L1_BANK1:L1_BANK0;
 #if L1_PIPELINE
@@ -229,6 +246,12 @@ static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,floa
             w->commands++;
         }
         l1_stripes(block,groups,count,s,w->a,scale*0x1p-6f,out,patch);
+#if defined(L1_TRACE_PI)
+        if (!m->ram) {
+            l1_probe_slice(w->commands-1,src+s*groups*1032,block,groups,count,s,
+                           w->a,scale*0x1p-6f,out,patch,x,m->cols);
+        }
+#endif
         s+=count;
     }
     L1_OBSERVE(id,plane,x,m->cols,out,m->rows);

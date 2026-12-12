@@ -71,3 +71,48 @@ def test_gqa_service(tmp_path, monkeypatch):
         log.write_text(text.replace(old, new))
         with pytest.raises(ValueError):
             score.check(*args, "fixture")
+
+
+def test_pages_include_segment_beginnings_and_skip_usb():
+    from benchmarks.n64.l1_decoder.page_heads import page_heads
+    period = 1 << 17
+    a, b = bytes.fromhex("01236e7911223344"), bytes.fromhex("89ac9998abcf789e")
+    doc = {"capsule":score.sha(a+b), "image":{"segments":[[period,period+8],[3*period,3*period+8]]}}
+    heads = page_heads(a+b,doc)
+    assert len(heads)==512 and heads[1:4]==[0x01236e79,0,0x89ac9998]
+    with pytest.raises(ValueError):
+        page_heads(b+a,doc)
+    doc["image"]["segments"][1][0] -= 1
+    with pytest.raises(ValueError):
+        page_heads(a+b,doc)
+
+
+def test_page_correction_is_accounted(tmp_path,monkeypatch):
+    args=receipt(tmp_path,monkeypatch)
+    log,rom,data=args
+    score.media_check(rom,data)["image"]={"segments":[[0,7]]}
+    patched = log.read_text().replace("c,8,1\n","c,8,1,1,0,1\n")
+    patched = patched.replace("LDEC,T,", "LDEC,E,128,40,0,0,0,0,0\nLDEC,T,")
+    expected=rom.read_bytes()[:4].hex()
+    repair=f"LDEC,E,0,104,1,10000000,231300,65787e77,{expected}\n"
+    assert expected=="6578616d"
+    patched=patched.replace("LDEC,DONE,",repair+"LDEC,DONE,")
+    log.write_text(patched)
+    assert score.check(*args,"fixture")["page_guard"][1]["repairs"]==1
+    for before,after in ((repair,""),("E,0","E,1"),("104,1,","104,0,"),
+                         ("104,1,","104,2,"),("10000000","10020000"),
+                         ("231300","423ff8"),("65787e77","64787e77"),
+                         (expected,"65784967"),("E,128","E,0")):
+        assert before in patched
+        log.write_text(patched.replace(before,after))
+        with pytest.raises(ValueError):
+            score.check(*args,"fixture")
+
+
+@pytest.mark.parametrize("suffix,rows", [
+    ("", 261), (",1", 261), (",1,0", 261), (",1,1", 389),
+    (",1,0,1", 390), (",1,1,1", 518),
+])
+def test_exact_mailbox_count(suffix,rows):
+    h=("LDEC,START,1,E3fix-ceea59df,m,c,0,0,128"+suffix+"\n").encode()
+    assert score.expected_writes(h,128)==rows

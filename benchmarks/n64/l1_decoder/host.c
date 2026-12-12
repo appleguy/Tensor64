@@ -35,6 +35,19 @@ static void l1_pi_finish(void) {
     pending=0;
 }
 #endif
+#if defined(L1_TRACE_POS)
+#include "fingerprint.h"
+#endif
+#if defined(L1_TRACE_PI)
+#include "fingerprint.h"
+static void l1_probe_slice(unsigned i,unsigned src,const uint8_t *p,unsigned groups,unsigned count,
+                           unsigned start,const int16_t *act,float factor,float *out,int patch,
+                           const float *x,unsigned cols) {
+    (void)p; (void)act; (void)factor; (void)patch;
+    printf("SLICE,%u,%u,%u,%u,%08" PRIx32 ",%08" PRIx32 "\n",
+           pos,i,src,count*groups*1032,l1_hash_vector(x,cols),l1_hash_vector(out+32*start,32*count));
+}
+#endif
 #define L1_OBSERVE observe
 #include "decode.h"
 
@@ -60,6 +73,10 @@ static void verify(const char *kind,unsigned id,unsigned plane,const float *actu
     }
 }
 static void observe(unsigned id,unsigned plane,const float *x,unsigned cols,const float *y,unsigned rows) {
+#if defined(L1_TRACE_POS)
+    if (L1_TRACE_POS==128 || pos==L1_TRACE_POS)
+        printf("OP,%u,%u,%u,%08" PRIx32 ",%08" PRIx32 "\n",op,id,plane,l1_hash_vector(x,cols),l1_hash_vector(y,rows));
+#endif
     if (pos==0) {
         uint32_t dim[2];
         read_n(lengths,dim,8);

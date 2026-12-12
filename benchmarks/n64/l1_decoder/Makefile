@@ -10,7 +10,30 @@ T64_PI_PWD ?= 3
 DECODE_COUNT ?= 4
 PIPELINE ?= 1
 GQA ?= 1
-CFLAGS += -DL1_GQA_RSP=$(GQA) -DL1_PIPELINE=$(PIPELINE) -DDECODE_COUNT=$(DECODE_COUNT) -DT64_STATUS_SMALL -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
+BALANCE ?= 0
+EDGE ?= 0
+ifeq ($(EDGE),1)
+CFLAGS += -DL1_EDGE=1
+$(BUILD_DIR)/main.o: page_guard.h $(BUILD_DIR)/page_heads.inc
+$(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
+	mkdir -p $(BUILD_DIR)
+	python3 -B page_heads.py > $@.tmp
+	mv $@.tmp $@
+endif
+L1_DELAY_MS ?= 0
+CFLAGS += -DL1_DELAY_MS=$(L1_DELAY_MS)
+ifneq ($(filter 1 2,$(TRACE_PI)),)
+ifneq ($(TRACE_POS),)
+$(error Select one decoder trace at a time)
+endif
+CFLAGS += -DL1_TRACE_PI=$(TRACE_PI)
+$(BUILD_DIR)/main.o: fingerprint.h refslice.h
+endif
+ifneq ($(TRACE_POS),)
+CFLAGS += -DL1_TRACE_POS=$(TRACE_POS)
+$(BUILD_DIR)/main.o: fingerprint.h refhash.h
+endif
+CFLAGS += -DL1_BALANCE=$(BALANCE) -DL1_GQA_RSP=$(GQA) -DL1_PIPELINE=$(PIPELINE) -DDECODE_COUNT=$(DECODE_COUNT) -DT64_STATUS_SMALL -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off

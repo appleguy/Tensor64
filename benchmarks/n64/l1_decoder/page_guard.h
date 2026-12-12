@@ -1,0 +1,42 @@
+/* E3fix 5/3/15/0. Only the second bus halfword has failed in two
+ * localized reads. Inspect the DMA destination before releasing it.
+ * The 2048-byte table is generated from the exact capsule at build.
+ * This is NOT a checksum for the rest of a page. */
+#include "page_heads.inc"
+_Static_assert(sizeof(page_heads)==2048,"page head reservation");
+typedef struct {
+    uint32_t bus,dst,size;
+    unsigned checks,fixes;
+    uint32_t corrected,address,got,want;
+} l1_guard;
+static l1_guard guard;
+
+static void l1_guard_finish(void) {
+    const unsigned page=1u<<17;
+    unsigned stop=guard.bus+guard.size;
+    for (unsigned a=(guard.bus+page-1)&~(page-1);a<stop;a+=page) {
+        unsigned dst=guard.dst+(a-guard.bus);
+        REQUIRE(a>=0x10000000u && a<0x14000000u && a+4<=stop && !(dst&3));
+        volatile uint32_t *data=(volatile uint32_t *)(uintptr_t)(0xa0000000u|dst);
+        uint32_t want=page_heads[(a-0x10000000u)>>17];
+        uint32_t got=*data;
+        guard.checks++;
+        if (got!=want) {
+            /* Fail closed on any new signature. Keep one complete record. */
+            REQUIRE((got>>16)==(want>>16) && !guard.fixes);
+            guard.corrected=a;
+            guard.address=dst;
+            guard.got=got;
+            guard.want=want;
+            guard.fixes++;
+            *data=want;
+            __asm__ volatile("sync" ::: "memory");
+            REQUIRE(*data==want);
+        }
+    }
+}
+static void l1_guard_report(unsigned i) {
+    debugf("LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx\n",i,guard.checks,guard.fixes,
+           U(guard.corrected),U(guard.address),U(guard.got),U(guard.want));
+    memset(&guard,0,sizeof(guard));
+}

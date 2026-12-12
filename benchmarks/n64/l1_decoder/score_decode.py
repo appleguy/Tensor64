@@ -13,6 +13,16 @@ def sha(value):
     return hashlib.sha256(value).hexdigest()
 
 
+def expected_writes(header, count):
+    """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/A][/E], DONE."""
+    info = header.strip().split(b",")[1:]
+    require(8 <= len(info) <= 11 and info[0] == b"START" and
+            all(x in (b"0", b"1") for x in info[8:]), "mail header")
+    edge = len(info) == 11 and info[10] == b"1"
+    stride = 2 + int(len(info) >= 10 and info[9] == b"1") + int(edge)
+    return 5 + int(edge) + count * stride
+
+
 def media_check(rom, manifest, readback=None):
     body = Path(rom).read_bytes()
     raw = Path(manifest).read_bytes()
@@ -37,9 +47,7 @@ def media_check(rom, manifest, readback=None):
     require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,")
             and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
     count=int(writes[-1].split(b",")[-1])
-    start_info=writes[1].strip().split(b",")
-    stride=3 if len(start_info)==11 and start_info[-1]==b"1" else 2
-    require(len(writes)==5+count*stride and 1<=count<=128,"incomplete USB")
+    require(len(writes)==expected_writes(writes[1],count) and 1<=count<=128,"incomplete USB")
     for part in writes:
         require(0<len(part)<=512,"unrecognized USB payload")
         frame[:len(part)]=part
@@ -69,9 +77,34 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(8<=len(head)<=10 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=11 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
     gqa=len(head)>9 and int(head[9])==1
+    edge = len(head) == 11
+    fixes=[]
+    if edge:
+        require(head[10]=="1","guard mode")
+        media=Path(rom).read_bytes()
+        labels=[128]+list(range(n))
+        raw_stride=3 if gqa else 2
+        require(len(ev)==5+n*(raw_stride+1),"page record count")
+        for j, pos in enumerate(labels):
+            row=ev[3+j*(raw_stride+1)]
+            require(len(row)==8 and row[:2]==["E",str(pos)],"missing page record")
+            count, repaired=map(int,row[2:4])
+            page,dst,got,want=map(lambda x:int(x,16),row[4:])
+            require(1<=count<=(74 if pos==128 else 219) and repaired in (0,1),"page checks")
+            if repaired:
+                lo=page-0x10000000
+                require(0<=got<2**32 and got!=want and got>>16==want>>16,"unknown PI error")
+                require(lo%131072==0 and any(l<=lo and lo+4<=h for l,h in d["image"]["segments"])
+                        and int.from_bytes(media[lo:lo+4],"big")==want,"wrong PI page")
+                require(dst%8==0 and (0xb0000<=dst<0x73e1c0 if pos==128 else
+                        any(start<=dst<start+99072 for start in (0x230000,0x424800))),"wrong repair bank")
+            else:
+                require(not (page or dst or got or want),"spurious PI repair")
+            fixes.append(dict(position=pos,checks=count,repairs=repaired,bus=page,dst=dst,got=got,want=want))
+        ev=[row for row in ev if row[0]!="E"]
     stride=3 if gqa else 2
     require((int(head[5],16)&7) in (0,4) and int(head[6],16)&7==0,"handoff")
     require(1<=n<=128 and len(ev)==4+n*stride and ev[-1]==["DONE","1","1",str(n)],"terminal")
@@ -107,7 +140,8 @@ def check(log,rom,manifest,console_session=None):
                            sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
     return dict(evidence="PHYS" if console_session else "EMU",scope="teacher forced, real staged Engram rows, no SD",
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
-                positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}))
+                positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
+                **({"page_guard":fixes} if edge else {}))
 
 
 if __name__=="__main__":

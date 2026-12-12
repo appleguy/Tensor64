@@ -12,12 +12,10 @@ static void l1_list(unsigned id,unsigned plane,int split) {
     const l1_tensor *m=tensors+id;
     if (m->ram) return;
     REQUIRE(plane<m->planes);
-    unsigned groups=m->cols/64,cap=96/groups,rows=m->rows/32;
+    unsigned groups=m->cols/64,rows=m->rows/32;
     unsigned p=m->cart+plane*groups*rows*1032;
     for (unsigned start=0;start<rows;) {
-        unsigned count=rows-start;
-        if (count>cap) count=cap;
-        if (split && start==12) count=3;
+        unsigned count=l1_slice(groups,m->planes,rows,start,split);
         REQUIRE(count && queue_state.count<16);
         unsigned size=count*groups*1032;
         queue_state.desc[queue_state.count++]=(l1_issue){p,size};

@@ -35,21 +35,56 @@ __attribute__((noreturn)) static void l1_fail(unsigned line) {
 static void l1_pi_start(unsigned bus,unsigned dst,unsigned n);
 static void l1_pi_finish(void);
 static void l1_dma(unsigned bus,unsigned dst,unsigned n);
+#if defined(L1_TRACE_POS)
+#include "fingerprint.h"
+#include "refhash.h"
+static unsigned trace_count;
+static void observe(unsigned id,unsigned plane,const float *x,unsigned cols,const float *y,unsigned rows) {
+    if (L1_TRACE_POS!=128 && token_i!=L1_TRACE_POS) return;
+    unsigned i=trace_count++;
+    if (i>=305) l1_fail(__LINE__);
+    const uint32_t *ref=refhash[L1_TRACE_POS==128?token_i:0][i];
+    uint32_t a=l1_hash_vector(x,cols),b=l1_hash_vector(y,rows);
+    if (a!=ref[0] || b!=ref[1]) {
+        debugf("LDEC,MISMATCH,%u,%u,%u,%u,%08lx,%08lx,%08lx,%08lx\n",token_i,i,id,plane,
+               U(a),U(ref[0]),U(b),U(ref[1]));
+        l1_fail(__LINE__);
+    }
+}
+#define L1_OBSERVE observe
+#endif
+#if defined(L1_TRACE_PI)
+#include "fingerprint.h"
+#include "refslice.h"
+static void l1_probe_slice(unsigned,unsigned,const uint8_t *,unsigned,unsigned,unsigned,
+                           const int16_t *,float,float *,int,const float *,unsigned);
+#endif
 #include "decode.h"
+#if L1_EDGE
+#include "page_guard.h"
+#endif
 static void l1_pi_start(unsigned bus,unsigned dst,unsigned n) {
     REQUIRE(dst>=LOW && dst+n<=HIGH && !((dst|n)&7));
     /* Scratch is CPU only. Cold destinations are immutable. The streaming
      * banks are DMA-only for the entire run (PI producer, SP consumer). */
     uint32_t t=TICKS_READ();
+#if L1_EDGE
+    guard.bus=bus;
+    guard.dst=dst;
+    guard.size=n;
+#endif
     dma_read_raw_async(l1_ram(dst),bus,n);
     pi_ticks+=TICKS_READ()-t;
 }
 static void l1_pi_finish(void) {
     uint32_t t=TICKS_READ();
     dma_wait();
-    pi_ticks+=TICKS_READ()-t;
     pi_err|=PI_STATE&7;
     REQUIRE(!pi_err);
+#if L1_EDGE
+    l1_guard_finish();
+#endif
+    pi_ticks+=TICKS_READ()-t;
 }
 static void l1_dma(unsigned bus,unsigned dst,unsigned n) {
     l1_pi_start(bus,dst,n);
@@ -61,6 +96,51 @@ static uint32_t crc(const void *src,unsigned n) {
     for (unsigned i=0;i<n;i++) c=(c>>8)^crc_table[(uint8_t)(c^p[i])];
     return ~c;
 }
+#if defined(L1_TRACE_PI)
+/* Only after the normal computation diverges, sample the retained PI bank
+ * and repeat that slice under an idle PI. Neither test can repair a token.
+ * Every diagnostic ends in the failed session path. */
+__attribute__((noinline)) static void l1_probe_slice(unsigned i,unsigned src,const uint8_t *p,
+                           unsigned groups,unsigned count,unsigned start,const int16_t *act,
+                           float factor,float *out,int patch,const float *x,unsigned cols) {
+    REQUIRE(i<219 && token_i<128);
+    const uint32_t *gold=refslice[token_i][i];
+#if L1_TRACE_PI==2
+    /* Leave the next PI request less time to finish while probing.
+     * The input remains intact until this function returns. */
+    uint32_t b=l1_hash_vector(out+start*32,count*32);
+    if (b==gold[1]) return;
+    uint32_t a=l1_hash_vector(x,cols);
+#else
+    uint32_t a=l1_hash_vector(x,cols);
+    uint32_t b=l1_hash_vector(out+start*32,count*32);
+    if (a==gold[0] && b==gold[1]) return;
+#endif
+    dma_wait();
+    unsigned n=groups*count*1032;
+    uint32_t crc0=crc(p,n);
+    l1_stripes(p,groups,count,start,act,factor,out,patch);
+    uint32_t repeat=l1_hash_vector(out+start*32,count*32);
+    unsigned alt=(i&1)?L1_BANK0:L1_BANK1;
+    uint8_t *q=l1_ram(alt);
+    REQUIRE(n<=L1_BANK0_BYTES && p!=q);
+    l1_dma(l1_bus(src,n),alt,n);
+    uint32_t crc1=crc(q,n);
+    unsigned diffs=0,first=n;
+    for (unsigned j=0;j<n;j++) if (p[j]!=q[j]) {
+        if (!diffs) first=j;
+        diffs++;
+    }
+    l1_stripes(q,groups,count,start,act,factor,out,patch);
+    uint32_t fresh=l1_hash_vector(out+start*32,count*32);
+    t64_pi_set(pi_before);
+    debugf("LDEC,SLICE,%u,%u,%u,%u,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx\n",token_i,i,src,n,
+           U(a),U(gold[0]),U(b),U(gold[1]),U(repeat),U(fresh));
+    debugf("LDEC,BANK,%08lx,%08lx,%08lx,%u,%u,%x,%x\n",U(crc0),U(crc1),U(gold[2]),diffs,
+           first,first<n?p[first]:0,first<n?q[first]:0);
+    l1_fail(__LINE__);
+}
+#endif
 static bool arena(void) {
     unsigned len=HIGH-0x50000u;
     uint8_t *a=get_memory_size()==0x800000?malloc(len):NULL;
@@ -93,8 +173,14 @@ static bool execute(l1_work *w,unsigned i) {
     const uint32_t fast=t64_pi_set(T64_PI_WINDOW);
     REQUIRE(fast==T64_PI_WINDOW);
     uint32_t t=TICKS_READ();
+#if defined(L1_TRACE_POS)
+    trace_count=0;
+#endif
     l1_decode(w,tokens[i]);
     uint32_t dt=TICKS_READ()-t;
+#if defined(L1_TRACE_POS)
+    if (L1_TRACE_POS==128 || i==L1_TRACE_POS) REQUIRE(trace_count==305);
+#endif
     uint32_t end=t64_pi_read(),restore=t64_pi_set(pi_before);
     uint32_t lh=crc(w->logits,sizeof(w->logits));
     uint32_t rh=crc(w->routed,30);
@@ -109,6 +195,9 @@ static bool execute(l1_work *w,unsigned i) {
     debugf("LDEC,P,%u,%lx,%lx,%lx,%lx,%lx\n",i,U(pi_before),U(fast),U(end),U(restore),U(pi_err));
 #if L1_GQA_RSP
     debugf("LDEC,A,%u,%lu,%lu,%lu,%lu\n",i,U(att_ticks),U(att_bytes),U(att_calls),U(imem_ticks));
+#endif
+#if L1_EDGE
+    l1_guard_report(i);
 #endif
     if (!ok) for (unsigned j=0;j<15;j++)
         debugf("LDEC,R,%u,%u,%u,%u,%u\n",j,w->routed[j][0],w->routed[j][1],
@@ -127,7 +216,12 @@ int main(void) {
     uint32_t incoming=PI_STATE;
     if ((incoming&7)==4) {PI_STATE=1; __asm__ volatile("sync" ::: "memory");}
     uint32_t idle=PI_STATE;
-    debugf("LDEC,START,1," T64_PI_REQUIRED ",%s,%s,%lx,%lx,%u,%u,%u\n",MANIFEST_SHA,CAPSULE_SHA,
+#if L1_EDGE
+#define L1_START_SUFFIX ",1"
+#else
+#define L1_START_SUFFIX ""
+#endif
+    debugf("LDEC,START,1," T64_PI_REQUIRED ",%s,%s,%lx,%lx,%u,%u,%u" L1_START_SUFFIX "\n",MANIFEST_SHA,CAPSULE_SHA,
            U(incoming),U(idle),DECODE_COUNT,L1_PIPELINE,L1_GQA_RSP);
     bool ok=!(idle&7) && arena();
     if (ok) {
@@ -141,7 +235,15 @@ int main(void) {
         ok=fast==end && restore==pi_before && !pi_err;
         debugf("LDEC,COLD,%lu,%lx,%lx,%lx,%lx,%lx,%u\n",U(pi_ticks),U(pi_before),U(fast),
                U(end),U(restore),U(pi_err),ok);
+#if L1_EDGE
+        l1_guard_report(128);
+#endif
         l1_work *w=l1_reset();
+#if L1_DELAY_MS
+        /* A control for faults locked to elapsed time. No warm timing includes
+         * this gap. PI is restored and no PI/SP commands are outstanding. */
+        wait_ms(L1_DELAY_MS);
+#endif
         while (ok && token_i<DECODE_COUNT) {
             ok=execute(w,token_i);
             token_i+=ok;
