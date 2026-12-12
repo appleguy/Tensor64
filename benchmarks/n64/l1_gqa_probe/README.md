@@ -49,3 +49,32 @@ quantized inputs. They exclude rotation, quantization and cache preparation.
 Scale the per-position service by 18 append sites, while the three
 extra rereads raise the number of two-query read calls to 84. Boot and PI
 checks are unchanged. The host scorer still accepts earlier read-only ROMs.
+
+## Four-pair chain extension
+
+A ROM embedding GQAX,CHAIN performs 144 additional ordered group checks.
+Each group combines four captured pairs or four stress pairs, with independent
+data, interleaved scales and 2,832 bytes of aligned work per KV head. These
+are concurrent service fixtures. They do not represent a single learned site.
+The CPU writes back and invalidates the complete scratch allocation before
+timing. It touches an SP output only after HALT and the DMEM completion word.
+Coefficients are published before the corresponding AV operation. DMEM
+0xf00..0xf3f accommodates no more than two descriptors and the combined
+path launches six times for the same eight arithmetic operations.
+
+| Host stage | SP commands in the combined path | Concurrent CPU work |
+| --- | --- | --- |
+| 0 | K0 | Wait for first result |
+| 1 | K1, K2 | Bridge 0 |
+| 2 | K3, V0 | Bridge 1 |
+| 3 | V1 | Bridge 2 |
+| 4 | V2 | Bridge 3 |
+| 5 | V3 | Finalize 0 through 2 |
+| Tail | Idle | Finalize 3 |
+
+Modes 0/3 are serialized. Modes 1/4 dispatch eight individual commands
+while overlapping CPU work. Modes 2/5 use the table above. Modes 3–5
+issue one concurrent 66,048-byte PI transfer with poisoned destination,
+readback and drain. No slow bus profile is allowed. Compare within a ROM
+on identical inputs. Neither timing nor code layout transfers automatically
+between builds. The test scores every intermediate and all output bytes.

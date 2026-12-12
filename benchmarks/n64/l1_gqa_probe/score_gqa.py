@@ -61,6 +61,25 @@ def check_writes(items,data):
     return writes
 
 
+def check_chain(items,signatures):
+    rows=[]
+    order=[(t,(j+t)%4,(i+t+3*j)%6) for t in range(6) for j in range(4) for i in range(6)]
+    need(len(items)==len(order),"chain length")
+    for row,(t,g,m) in zip(items,order):
+        calls=6 if m%3==2 else 8
+        need(len(row)==20 and row[:2]==["GQAX","CHAIN"] and
+             tuple(map(int,row[2:6]))==(t,g,m,calls),"chain order or command count")
+        tick=list(map(int,row[6:13]))
+        need(all(0<=v<46875000 for v in tick) and min(tick[1:5])>0 and
+             sum(tick[:-1])==tick[-1],"chain times")
+        prior,phase,restored,status=(int(z,16) for z in row[13:17])
+        need(prior==restored and phase==0x000f0305 and not status&7,"chain PI")
+        need(row[17:19]==["0","0"] and row[19]==signatures[4*g+3],"chain output or PI")
+        rows.append(dict(trial=t,group=g,mode=m,launches=calls,pi_prior=prior,pi_status=status,
+                         **dict(zip(("issue","send","wait","bridge","finish","drain","total"),tick))))
+    return rows
+
+
 def check(log,rom,*,console_session=None,with_rows=False):
     raw=Path(log).read_bytes()
     lines=raw.decode(errors="replace").splitlines()
@@ -80,7 +99,9 @@ def check(log,rom,*,console_session=None,with_rows=False):
              len(bytes.fromhex(ares[0]))==32,"emulator")
     items=[x.split(",") for x in lines if x.startswith("GQAX,")]
     has_writes=b"GQAX,WRITE," in image
-    need(len(items)==(407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
+    has_chain=b"GQAX,CHAIN," in image
+    need(not has_chain or has_writes,"chain requires append test")
+    need(len(items)==(551 if has_chain else 407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
     old,idle,loaded=(int(v,16) for v in items[0][2:])
     need((old&3)==0 and (idle&7)==0 and (loaded&7)==0,"PI boot")
     need(items[1]==["GQAX","START","1","E3fix-ceea59df",CAPTURE,FIXTURE,fnv(data),str(len(data)),
@@ -106,7 +127,10 @@ def check(log,rom,*,console_session=None,with_rows=False):
                 signatures=signatures,checks=len(rows),qk=len(rows)*256,coeff=len(rows)*256,
                 av=len(rows)*128,output=len(rows)*128,pi_bytes=len(rows)//4*16512)
     if has_writes:
-        result["writes"]=check_writes(items[386:-1],data)
+        result["writes"]=check_writes(items[386:406],data)
+    if has_chain:
+        result["chain"]=check_chain(items[406:-1],signatures)
+        result["chain_pi_bytes"]=72*66048
     if ares:
         result["ares_sha"]=ares[0]
     if with_rows:

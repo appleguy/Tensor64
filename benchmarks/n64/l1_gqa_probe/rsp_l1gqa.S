@@ -5,7 +5,7 @@
 .globl _start
 
 /* One K or V pair. 000..1ff Q or coefficients, 200..5ff and 600..9ff
- * ping/pong input tiles, a00..dff output, f00..f1f command.
+ * ping/pong input tiles, a00..dff output, f00..f3f one or two commands.
  * QK: K[position / 8][64][8]. AV: V[d / 8][128][8] or V[128][64].
  * Both heads finish before the next DMA can overwrite their tile.
  */
@@ -18,12 +18,14 @@
 .endm
 
 _start:
-    lw    s0, 0xf00(zero)   /* two Q or two coefficient arrays */
-    lw    s1, 0xf04(zero)   /* source */
-    lw    s2, 0xf08(zero)   /* destination */
-    lw    s3, 0xf0c(zero)   /* 0 QK, 1 AV */
-    lw    s4, 0xf10(zero)   /* 1 independent sweeps, 0 paired */
-    lw    s5, 0xf14(zero)   /* AV only, 1 strided */
+    ori   a0, zero, 0xf00
+.Lcommand:
+    lw    s0, 0(a0)   /* two Q or two coefficient arrays */
+    lw    s1, 4(a0)   /* source */
+    lw    s2, 8(a0)   /* destination */
+    lw    s3, 12(a0)   /* 0 QK, 1 AV */
+    lw    s4, 16(a0)   /* 1 independent sweeps, 0 paired */
+    lw    s5, 20(a0)   /* AV only, 1 strided */
     ori   t7, zero, 512
     sllv  t7, t7, s3        /* tile size */
     srl   a1, t7, 2         /* operand bytes/head */
@@ -138,6 +140,14 @@ _start:
     mtc0  s2, $1
     mtc0  t0, $3
     waitdma
+    /* Only command zero can request an additional descriptor. */
+    lw    t0, 28(a0)
+    ori   t1, zero, 0xf00
+    xor   t1, a0, t1
+    sltiu t1, t1, 1
+    and   t0, t0, t1
+    bnez  t0, .Lcommand
+    addiu a0, a0, 32
     ori   t0, zero, 0x4751
     sw    t0, 0xf18(zero)
     break

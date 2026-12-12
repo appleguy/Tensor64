@@ -281,6 +281,209 @@ static bool append_trial(unsigned round,unsigned mode) {
     return phase==T64_PI_WINDOW && restored==prior && !(status&7);
 }
 
+/* Four independent KV heads. Each uses both GQA queries before release.
+   Separate, full-line regions avoid CPU/SP aliases during overlap. */
+typedef struct {
+    int16_t q[2][64];
+    uint16_t dots[2][16][2][8];
+    int16_t a[2][128];
+    uint16_t sums[2][8][2][8];
+    float out[2][64];
+    float qs[2], ws[2];
+} Work;
+_Static_assert(sizeof(Work)==2832, "DMA region alignment");
+enum { P_ISSUE, P_SEND, P_WAIT, P_SOFT, P_OUT, P_DRAIN, GROUP_BYTES=4*DMA_BYTES };
+typedef struct {
+    uint32_t last, ticks[6], start;
+    unsigned calls;
+} Clock;
+static Work work[4] A16;
+static uint32_t batch[2][8] A16;
+static uint8_t stream[GROUP_BYTES] A16;
+
+static inline void mark(Clock *c,unsigned part) {
+    uint32_t now=TICKS_READ();
+    c->ticks[part]+=now-c->last;
+    c->last=now;
+}
+
+static void descriptor(unsigned pos,unsigned op) {
+    unsigned h=op&3;
+    bool av=op>=4;
+    uint32_t *b=batch[pos];
+    Work *w=&work[h];
+    b[0]=av?PhysicalAddr(w->a):PhysicalAddr(w->q);
+    b[1]=av?PhysicalAddr(histories[h].v):PhysicalAddr(histories[h].k);
+    b[2]=av?PhysicalAddr(w->sums):PhysicalAddr(w->dots);
+    b[3]=av;
+    b[4]=b[5]=b[6]=b[7]=0;
+}
+
+/* IDs 0..3 are QK and 4..7 are AV. Always wait for both descriptors
+   before reusing the one command area. A negative next means single. */
+static void launch(Clock *c,unsigned op,int next) {
+    descriptor(0,op);
+    if (next>=0) {
+        descriptor(1,(unsigned)next);
+        batch[0][7]=1;
+    }
+    unsigned bytes=next>=0?64:32;
+    data_cache_hit_writeback(batch,bytes);
+    rsp_load_data(batch,bytes,0xf00);
+    c->start=TICKS_READ();
+    rsp_run_async();
+    c->calls++;
+    mark(c,P_SEND);
+}
+
+static bool collect(Clock *c) {
+    while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-c->start>LIMIT) return false;
+    if (DONE!=0x4751 || (*SP_STATUS&12)) return false;
+    /* Destinations were writeback-invalidated before the whole group.
+       No CPU access to a pending region until collect returns. */
+    mark(c,P_WAIT);
+    return true;
+}
+
+static void convert_pair(Clock *c,unsigned h) {
+    Work *w=&work[h];
+    for (unsigned i=0;i<128;i++) {
+        ks[i]=scale(histories[h].scales[i][0]);
+        vs[i]=scale(histories[h].scales[i][1]);
+    }
+    for (unsigned q=0;q<2;q++) {
+        float mx=-3.4028234e38f;
+        float f=w->qs[q]*0.125f;
+        for (unsigned i=0;i<128;i++) {
+            const float d=(float)unpack(w->dots[q][i/8],i&7);
+            const float v=(d*f)*ks[i];
+            if (v>mx) mx=v;
+            scores[i]=v;
+        }
+        w->ws[q]=x5v6_softmax_codes(scores,scratch,128,mx,vs,w->a[q]);
+    }
+    data_cache_hit_writeback(w->a,sizeof(w->a));
+    mark(c,P_SOFT);
+}
+
+static void finish_pair(Clock *c,unsigned h) {
+    Work *w=&work[h];
+    for (unsigned q=0;q<2;q++)
+        for (unsigned i=0;i<64;i++)
+            w->out[q][i]=w->ws[q]*(float)unpack(w->sums[q][i/8],i&7);
+    mark(c,P_OUT);
+}
+
+static bool chain(Clock *c,unsigned mode) {
+    if (mode==0) {
+        for (unsigned h=0;h<4;h++) {
+            launch(c,h,-1);
+            if (!collect(c)) return false;
+            convert_pair(c,h);
+            launch(c,h+4,-1);
+            if (!collect(c)) return false;
+            finish_pair(c,h);
+        }
+        return true;
+    }
+    launch(c,0,-1);
+    if (!collect(c)) return false;
+    if (mode==1) {
+        for (unsigned i=1;i<=4;i++) {
+            launch(c,i,-1);
+            convert_pair(c,i-1);
+            if (!collect(c)) return false;
+        }
+        for (unsigned i=5;i<=7;i++) {
+            launch(c,i,-1);
+            finish_pair(c,i-5);
+            if (!collect(c)) return false;
+        }
+    } else {
+        /* Cover the first two softmax calls with two RSP commands each.
+           Final AV overlaps the first three output conversions. */
+        launch(c,1,2);
+        convert_pair(c,0);
+        if (!collect(c)) return false;
+        launch(c,3,4);
+        convert_pair(c,1);
+        if (!collect(c)) return false;
+        for (unsigned i=5;i<=6;i++) {
+            launch(c,i,-1);
+            convert_pair(c,i-3);
+            if (!collect(c)) return false;
+        }
+        launch(c,7,-1);
+        for (unsigned h=0;h<3;h++) finish_pair(c,h);
+        if (!collect(c)) return false;
+    }
+    finish_pair(c,3);
+    return true;
+}
+
+static bool group_trial(unsigned sweep,unsigned group,unsigned mode) {
+    const Pair *p=&panel[4*group];
+    memset(work,0xa5,sizeof(work));
+    for (unsigned h=0;h<4;h++) {
+        memcpy(work[h].q,p[h].q,sizeof(work[h].q));
+        memcpy(work[h].qs,p[h].qs,sizeof(work[h].qs));
+        for (unsigned t=0;t<128;t++) {
+            histories[h].scales[t][0]=p[h].ks[t];
+            histories[h].scales[t][1]=p[h].vs[t];
+            for (unsigned d=0;d<64;d++) {
+                histories[h].k[t/8][d][t&7]=p[h].k[t][d];
+                histories[h].v[1024*(d/8)+8*t+(d&7)]=p[h].v[t][d];
+            }
+        }
+    }
+    data_cache_hit_writeback_invalidate(histories,sizeof(histories));
+    data_cache_hit_writeback_invalidate(work,sizeof(work));
+    unsigned off=4*group*sizeof(Pair);
+    const uint8_t *src=(const uint8_t *)panel+off;
+    for (unsigned i=0;i<sizeof(stream);i++) stream[i]=(uint8_t)~src[i];
+    data_cache_hit_writeback_invalidate(stream,sizeof(stream));
+    bool pi=mode>=3;
+    Clock c={0};
+    dma_wait();
+    uint32_t inbound=DMA_STATE, prior=t64_pi_read(), phase=t64_pi_set(T64_PI_WINDOW);
+    if ((inbound&7) || phase!=T64_PI_WINDOW) {
+        t64_pi_set(prior);
+        return false;
+    }
+    uint32_t begin=TICKS_READ();
+    c.last=begin;
+    if (pi) dma_read_raw_async(stream,cart+off,sizeof(stream));
+    mark(&c,P_ISSUE);
+    bool ok=chain(&c,mode%3);
+    dma_wait();
+    mark(&c,P_DRAIN);
+    uint32_t status=DMA_STATE;
+    uint32_t restored=t64_pi_set(prior);
+    if (!ok) return false;
+    if (pi) data_cache_hit_invalidate(stream,sizeof(stream));
+    unsigned errors=0;
+    for (unsigned h=0;h<4;h++) {
+        Work *w=&work[h];
+        for (unsigned q=0;q<2;q++) {
+            for (unsigned i=0;i<128;i++)
+                errors+=unpack(w->dots[q][i/8],i&7)!=p[h].qk[q][i];
+            for (unsigned i=0;i<64;i++)
+                errors+=unpack(w->sums[q][i/8],i&7)!=p[h].av[q][i];
+        }
+        errors+=memcmp(w->a,p[h].a,sizeof(w->a))!=0;
+        errors+=memcmp(w->ws,p[h].ws,sizeof(w->ws))!=0;
+        errors+=memcmp(w->out,p[h].out,sizeof(w->out))!=0;
+    }
+    unsigned bad=pi && memcmp(stream,src,sizeof(stream));
+    debugf("GQAX,CHAIN,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
+        sweep,group,mode,c.calls,(unsigned long)c.ticks[P_ISSUE],(unsigned long)c.ticks[P_SEND],
+        (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
+        (unsigned long)c.ticks[P_DRAIN],(unsigned long)(c.last-begin),(unsigned long)prior,
+        (unsigned long)phase,(unsigned long)restored,(unsigned long)status,errors,bad,
+        (unsigned long)hash32(work[3].out,sizeof(work[3].out)));
+    return !errors && !bad && !(status&7) && prior==restored;
+}
+
 int main(void) {
     t64_crash_recovery_install();
     t64_status_init("L1 paired attention", "QK + V");
@@ -327,6 +530,12 @@ int main(void) {
             ok=append_trial(r,(j+2*r)%WRITE_CASES);
             sc64aux_poll();
         }
+    for (unsigned t=0;ok && t<6;t++)
+        for (unsigned j=0;ok && j<4;j++)
+            for (unsigned i=0;ok && i<6;i++) {
+                ok=group_trial(t,(j+t)%4,(i+t+3*j)%6);
+                sc64aux_poll();
+            }
     debugf("GQAX,DONE,1,%u,%u,%lu,%08lx\n",ok,n,(unsigned long)DONE,(unsigned long)*SP_STATUS);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
