@@ -1,0 +1,77 @@
+# trainer_core — the one C2K trainer
+
+One trainer, one config per model, one profile per card, one kernel registry.
+Runs on CPU (parity/smoke) and CUDA (training); MLX is a host for the same
+registry, not a second trainer.
+
+```
+python -m trainer_core.train     --model c2k117m --profile 3090 \
+    --mix-json mix.json --val-bin val.bin --out-dir runs/x [--resume] [--pin op=variant]
+python -m trainer_core.benchmark --model c2k117m --profile 3090 \
+    --mix-json mix.json --warmup-steps 10 --steps 20 [--ops ...] [--variants op=variant]
+python -m pytest trainer_core/tests -q          # CPU only, ~6 s
+```
+
+Layout:
+
+| path | what it is |
+|---|---|
+| `config.py` | loads model/profile JSON, derives effective batch → `accum`, config hashes, shape key, winner path |
+| `model.py` | builds `T64CSHybrid`, attaches the plan (no monkeypatching), dense state save/load |
+| `registry.py` | named ops, `Needs` (device/top_k/torch/backend), pin → winner → reference with the reason recorded |
+| `kernels/*.py` | one module per op: `reference` + fast variants + `register()` |
+| `train.py` | `Engine`: sampler, Muon/AdamW split, Engram table Adam, QAT/loops schedule, save/resume (fail-closed new format) |
+| `benchmark.py` | one JSONL row per choice, saves a winner per (shape, card, torch) |
+| `configs/` | `model_*.json` (architecture + recipe), `profile_*.json` (card + compile + clocks as data) |
+| `tests/` | CPU parity per fast variant vs reference, plan-bounds, resume |
+
+## Add a model
+
+Copy `configs/model_tiny.json` to `configs/model_<name>.json`, set `arch` to a
+`T64Config` field set and `recipe` to learning rates/token budget/schedule.
+Nothing else changes: shapes flow into `Resolved`, the shape key, and the
+winner filename. Old checkpoints load if `arch` matches the saved dense keys
+(`model`, `opt`, `muon`, `engram.pt`, `engram-adam.pt` under `latest.pt`).
+
+## Add a kernel
+
+In `trainer_core/kernels/<op>.py` write `reference(...)`, then a fast variant
+with the same signature, then register both with what it needs:
+
+```python
+reg.add(Variant("expert_dispatch", "reference", reference, Needs(), "buffers + index_add"))
+reg.add(Variant("expert_dispatch", "fast", fast, Needs(top_k=1), "sorted unique slots"))
+```
+
+A variant whose `Needs.check` fails falls back to `reference` and the reason
+lands in `run_meta.json`. `needs` can require a device, `top_k`, a minimum
+torch, or `compile=True/False` (the chunked CE declares `compile=False`). Add a parity test to `tests/` (loss and gradients vs
+the reference, with and without q15 QAT, an overflow case, ≥2 shapes).
+Benchmark it: `--variants expert_dispatch=fast`. Never patch the model at
+import time.
+
+## Add a card
+
+Copy `configs/profile_cpu.json` to `configs/profile_<card>.json`: `device`,
+`microbatch`, `compile`/`compile_mode`, `engram_device`, `val_batch`, and the
+clocks/power the host actually enforces — those are *data*, recorded in
+`run_meta.json` and every benchmark row, not applied by the trainer.
+`benchmark.py` writes the paired rows and a candidate winners file under
+`--out-dir`. Use `--baseline-pin expert_dispatch=nocap` when benchmarking
+attention over the uncapped dispatch path. Review the per-step loss check and
+verify gradient and checkpoint parity before adopting a choice.
+`train.py` never benchmarks at launch. A published winner is used only for
+ops the model recipe lists in `adopt_kernels` (or `--adopt`/`--pin`): Muon,
+grouped-query SDPA and cross-entropy are staged options, so they stay on the
+reference until a matched test adopts them. A new card or torch
+version is a new key, so an old winner never leaks across an upgrade.
+
+## Resume contract
+
+New checkpoints carry `format: trainer_core-1` in `latest.pt` plus the sampler
+identity (kind, mix names/weights/file sizes, ctx, microbatch, seed), the
+per-source positions and the sampler RNG state. Loading fails closed when
+`latest.pt`, `engram.pt` and `engram-adam.pt` disagree on the step, when a
+required sampler field is missing or changed, or when the arch differs. Files
+without the marker are the legacy format and load permissively; a legacy
+resume is not an exact-stream claim (the old Flux format never saved PCG64).

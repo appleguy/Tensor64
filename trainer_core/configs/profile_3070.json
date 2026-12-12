@@ -1,0 +1,16 @@
+{
+ "name": "3070",
+ "device": "cuda",
+ "microbatch": 2,
+ "compile": true,
+ "compile_mode": "max-autotune-no-cudagraphs",
+ "engram_device": "cpu",
+ "gpu_uuid": null,
+ "cuda_cap_mib": 2464,
+ "clocks": {
+  "sm_mhz": 1725
+ },
+ "power_w": null,
+ "val_batch": 2,
+ "notes": "8 GB proxy arm (ctx 2048, microbatch 2, accum 16): Engram tables stay in host RAM, allocator cap 2464 MiB by convention. 3070 pinned at 1725 MHz (owner 2026-12-10 9:26 PM). Data only."
+}

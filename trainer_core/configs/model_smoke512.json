@@ -1,0 +1,80 @@
+{
+ "name": "smoke512",
+ "arch": {
+  "d_model": 512,
+  "n_heads": 8,
+  "n_kv_heads": 2,
+  "head_dim": 64,
+  "max_seq_len": 64,
+  "rope_base": 10000.0,
+  "rms_norm_eps": 1e-06,
+  "n_groups": 2,
+  "n_physical_layers": 1,
+  "loops": 2,
+  "shared_ffn_hidden": 128,
+  "num_experts": 4,
+  "expert_ffn_hidden": 128,
+  "top_k": 1,
+  "capacity_factor": 1.25,
+  "route_mode": "per_layer",
+  "moe_route_source": "prev_token_early",
+  "moe_prev_passes": 2,
+  "moe_telemetry": false,
+  "moe_top1_raw_gate": true,
+  "moe_top1_st_gate": false,
+  "use_moe": true,
+  "use_engram": false,
+  "engram_v2": {
+   "orders": [
+    2,
+    3
+   ],
+   "heads": 2,
+   "d_head": 8,
+   "rows": [
+    127,
+    257
+   ],
+   "table_bits": 8,
+   "seed": 0
+  },
+  "engram_after_step": 0,
+  "kv_share_loops": false,
+  "head_rank": null,
+  "head_tied_input": false,
+  "loop_inject": false
+ },
+ "recipe": {
+  "tokens": 65536,
+  "tokens_per_step": 256,
+  "ctx": 64,
+  "lr": 0.0003,
+  "muon_lr": 0.002,
+  "muon_wd": 0.05,
+  "engram_lr": 0.001,
+  "betas": [
+   0.9,
+   0.95
+  ],
+  "warmup": 2,
+  "min_lr_frac": 0.1,
+  "decay_frac": 0.15,
+  "wd": 0.1,
+  "wd_matrix": 0.01,
+  "clip": 1.0,
+  "aux_weight": 0.01,
+  "optimizer": "muon",
+  "schedule": "loops",
+  "dense_frac": 0.4,
+  "qat_start_frac": 0.8,
+  "sampler": "mix",
+  "log_every": 1,
+  "save_every_tokens": 512,
+  "ckpt_every_tokens": 4096,
+  "eval_every": 1000000,
+  "val_tokens": 1024,
+  "adopt_kernels": [
+   "expert_dispatch"
+  ]
+ }
+}

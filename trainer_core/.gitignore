@@ -1,0 +1,4 @@
+winners/
+benchmarks/
+__pycache__/
+*.pyc

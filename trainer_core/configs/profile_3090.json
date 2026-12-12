@@ -1,0 +1,18 @@
+{
+ "name": "3090",
+ "device": "cuda",
+ "microbatch": 8,
+ "compile": true,
+ "compile_mode": "max-autotune-no-cudagraphs",
+ "engram_device": "cuda",
+ "gpu_uuid": null,
+ "cuda_cap_mib": 0,
+ "clocks": {
+  "sm_min_mhz": 210,
+  "sm_max_mhz": 1905,
+  "power_limit_w": 350
+ },
+ "power_w": 350,
+ "val_batch": 4,
+ "notes": "flux gpu-caps.service: 3090 locked 210-1905 MHz at 350 W (owner 2026-12-10 10:46 PM). Applied by the host, recorded here as data only."
+}

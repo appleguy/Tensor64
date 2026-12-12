@@ -1,0 +1,18 @@
+{
+ "name": "4090",
+ "device": "cuda",
+ "microbatch": 8,
+ "compile": true,
+ "compile_mode": "max-autotune-no-cudagraphs",
+ "engram_device": "cuda",
+ "gpu_uuid": null,
+ "cuda_cap_mib": 0,
+ "clocks": {
+  "sm_min_mhz": 210,
+  "sm_max_mhz": 2268,
+  "power_limit_w": 300
+ },
+ "power_w": 300,
+ "val_batch": 4,
+ "notes": "flux gpu-caps.service: 4090 at 90% of 2520 max SM, 300 W board cap. Data only."
+}

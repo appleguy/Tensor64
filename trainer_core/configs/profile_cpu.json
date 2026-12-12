@@ -1,0 +1,14 @@
+{
+ "name": "cpu",
+ "device": "cpu",
+ "microbatch": 1,
+ "compile": false,
+ "compile_mode": "max-autotune-no-cudagraphs",
+ "engram_device": "cpu",
+ "gpu_uuid": null,
+ "cuda_cap_mib": 0,
+ "clocks": {},
+ "power_w": null,
+ "val_batch": 1,
+ "notes": "CPU parity and smoke runs; no clocks"
+}
