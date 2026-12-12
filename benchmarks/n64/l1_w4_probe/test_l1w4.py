@@ -225,9 +225,9 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
     import pytest
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v, n in [(6,3), (7,9), (8,3), (9,3), (10,3)]:
+    for v, n in [(6,3), (7,9), (8,3), (9,3), (10,3), (11,3)]:
         head = f"WFOUR,START,{v},E3fix-ceea59df," + "b"*64
-        rom.write_bytes(head.encode() + (b"c"*64 if v>=9 else b"") + (b"d"*64 if v==10 else b""))
+        rom.write_bytes(head.encode() + (b"c"*64 if v>=9 else b"") + (b"d"*64 if v>=10 else b"") + (b"e"*64 if v==11 else b""))
         lines = ["T64RUNNER,SESSION,id=test", "ROM_SHA256=" + score.sha(rom),
                  head + f",11223344,792576,{n},8,1"]
         if v >= 8:
@@ -236,11 +236,13 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
             lines.append("WFOUR,CHAIN,"+"c"*64)
         if v==10:
             lines.append("WFOUR,WIDE,"+"d"*64+",12345678")
+        if v==11:
+            lines.append("WFOUR,CORR,"+"d"*64+","+"e"*64+",7")
         for t in range(n):
             for k in range(6):
                 m = (k+2*t) % 6
                 plan = ("56,2,18","56,3,18","96,2,12","96,2,13","96,2,18","64,2,18")[m]
-                if v==10:
+                if v>=10:
                     plan=f"96,2,{12 + (m>=3)}"
                 for j in range(8):
                     for z in range(2):
@@ -249,7 +251,8 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
                             pair="7,9" if m%3 else "0,0"
                             lines.append(f"WFOUR,F128,{t},{m},{f},{i},{pair}")
                         if v>=9:
-                            lines.append(f"WFOUR,MIX,{t},{m},{f},{i},1,{f*8+i+1:08x}")
+                            adjustment=32 if v==11 and m%3 else 0
+                            lines.append(f"WFOUR,MIX,{t},{m},{f},{i},1,{f*8+i+1+adjustment:08x}")
                         lines.append(f"WFOUR,R,{t},{m},{f},{i},1,2,3,80,15,110,15,125,792576,0,"
                                      f"5,000f0305,5,{f*8+i:08x},{plan},0,9,8")
         lines.append(f"WFOUR,DONE,{v},1,{n*96},1,43")
@@ -267,10 +270,19 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
                 with pytest.raises(AssertionError):
                     score.check(log,rom,console_session="test")
         if v >= 8:
-            assert result["checks"] == (3600 if v==10 else 48*(18+18+12+13+18+18))
+            assert result["checks"] == (3600 if v>=10 else 48*(18+18+12+13+18+18))
             log.write_text("\n".join(lines).replace("GUARD,7","GUARD,3"))
             with pytest.raises(AssertionError):
                 score.check(log,rom,console_session="test")
+        if v==11:
+            assert result["corrected_f32"]==98304 and result["patch_shift"]==7
+            for src,dst in [("d"*64,"a"*64),("e"*64,"a"*64),("e"*64+",7","e"*64+",0"),
+                            ("WFOUR,MIX,0,1,0,0,1,00000021","WFOUR,MIX,0,1,0,0,1,00000001")]:
+                bad="\n".join(lines).replace(src,dst,1)
+                assert bad!="\n".join(lines)
+                log.write_text(bad)
+                with pytest.raises(AssertionError):
+                    score.check(log,rom,console_session="test")
         if v==10:
             assert result['refine']=='d'*64
             assert result['refine_i32']==294912 and result['refine_f32']==196608
@@ -383,3 +395,14 @@ def test_rectangular_refinements_use_the_same_integer_arithmetic():
                 g.matrix_ops(blob[1:],out_dim,in_dim)
             with pytest.raises(AssertionError):
                 g.matrix_ops(blob,out_dim,256)
+
+def test_runner_version_alignment():
+    """A supported fixture version must be recognized by both observers."""
+    import re
+    from pathlib import Path
+    base=Path(__file__).resolve().parent
+    versions=set(map(int,re.findall(r'#define W4_VERSION "(\d+)"',(base/'main.c').read_text())))
+    for source in (base.parent/'aggressive_core_probe/run_ares.py',
+                   base.parents[2]/'scripts/run_l1_panel_physical.py'):
+        gate=next(x for x in source.read_text().splitlines() if 'WFOUR,' in x and 'range(1, ' in x)
+        assert versions==set(range(1,int(re.search(r'range\(1, (\d+)\)',gate)[1])))

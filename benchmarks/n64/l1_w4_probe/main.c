@@ -55,7 +55,9 @@ static uint32_t hash32(const void *p, unsigned n) {
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if W4_REFINE
+#if W4_PATCH
+#define W4_VERSION "11"
+#elif W4_REFINE
 #define W4_VERSION "10"
 #elif W4_CHAIN
 #define W4_VERSION "9"
@@ -256,12 +258,18 @@ static inline void combine(unsigned id) {
     __asm__ volatile("" ::: "memory");
 }
 
-static bool check_mix(unsigned fast,unsigned id) {
+static bool check_mix(unsigned fast,unsigned id,unsigned kind) {
     for (unsigned e=0; e<2; ++e) {
         const float *ref=fast?fold_raw+(e*CASES+id)*N:raw[(4+e)*CASES+id];
         if (memcmp(products[e],ref,sizeof(products[e]))) return false;
     }
-    return !memcmp(mixed,mix_ref+(fast*CASES+id)*N,sizeof(mixed));
+    const float *expected=mix_ref;
+#if W4_PATCH
+    if (kind) expected=patched_mix;
+#else
+    (void)kind;
+#endif
+    return !memcmp(mixed,expected+(fast*CASES+id)*N,sizeof(mixed));
 }
 #endif
 
@@ -269,6 +277,51 @@ static inline int32_t join(unsigned i) {
     unsigned start=(i&~7u)*2+(i&7u);
     return (int32_t)(((uint32_t)halves[start+8]<<16)|halves[start]);
 }
+
+#if W4_PATCH
+/* C13 down uses the two *effective* activation codes from the RSP
+ * operand. For an odd column the stored difference is q - left and
+ * the low nibble is absent in the folded variant. Never read its stale
+ * remainder. The RSP output stays intact for independent verification. */
+static inline int odd_code(bool fast) {
+    const unsigned j=(87-64)/2;
+    int high=(int)act.group[1].pair[2*j]+act.group[1].pair[2*j+1];
+    return 16*high+(fast?0:(act.group[1].rem[j]>>12));
+}
+
+static inline int32_t corrected(int32_t y,int a,int b,int p,int q) {
+    const int d=(a*p+b*q+(1<<(CORR_SHIFT-1)))>>CORR_SHIFT;
+    /* Both terms and their sum are range-checked by the fixture oracle. */
+    return y+d;
+}
+
+static void consume_corrected(unsigned stripe,float scale,unsigned kind,bool fast) {
+    unsigned first=stripe*32;
+    int a=act.group[0].pair[44], b=odd_code(fast);
+    data_cache_hit_invalidate(halves+first*2,128);
+    create_four(out+first);
+    create_four(out+first+16);
+    const uint64_t mask=UINT64_C(0x0000ffff0000ffff);
+    for (unsigned i=first; i<first+32; i+=4) {
+        const uint16_t *p=halves+2*(i&~7u)+(i&7u);
+        uint64_t lo=load_aligned(p), hi=load_aligned(p+8);
+        uint64_t even=(hi&~mask)|((lo>>16)&mask);
+        uint64_t odd=((hi&mask)<<16)|(lo&mask);
+        int32_t y[4]={(int32_t)(even>>32),(int32_t)(odd>>32),(int32_t)even,(int32_t)odd};
+        const int8_t *codes=correction+2*(i-4*N);
+        if (kind==1) {
+            #pragma GCC unroll 4
+            for (unsigned j=0; j<4; ++j)
+                out[i+j]=(float)corrected(y[j],a,b,codes[j*2],codes[j*2+1])*scale;
+        } else {
+            const uint64_t r=load_aligned(codes);
+            #pragma GCC unroll 4
+            for (unsigned j=0; j<4; ++j)
+                out[i+j]=(float)corrected(y[j],a,b,(int8_t)(r>>(56-16*j)),(int8_t)(r>>(48-16*j)))*scale;
+        }
+    }
+}
+#endif
 
 static void consume(unsigned stripe,float scale,unsigned variant) {
     unsigned first=stripe*32;
@@ -504,7 +557,9 @@ static inline void advance(stream_queue *q,unsigned cur,bool active) {
 }
 
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
-#if W4_REFINE
+#if W4_PATCH
+    const unsigned width=12,banks=2;
+#elif W4_REFINE
     const unsigned width=12,banks=2;
     const unsigned order=mode%3;
     uint32_t micro[2]={0,0};
@@ -524,7 +579,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         for (unsigned s=0; s<16;) {
             if (q.n>=MAX_PANELS) return false;
             unsigned n=width<16-s?width:16-s;
-#if W4_REFINE
+#if W4_REFINE || W4_PATCH
             if (s==12 && mode>=3 && m==5) n=3;
 #elif T64_W4_SPLIT
             if (s==12 && (mode==4 || (mode==3 && m==5))) n=3;
@@ -641,7 +696,11 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
             }
             if (!i && !j) first=TICKS_READ()-run;
             uint32_t t=TICKS_READ();
-            consume(p->stripe+j,scale[m],1);
+#if W4_PATCH
+            if (m==4 && mode%3) consume_corrected(p->stripe+j,scale[m],mode%3,fast);
+            else
+#endif
+                consume(p->stripe+j,scale[m],1);
             cpu+=TICKS_READ()-t;
         }
         while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-begin>COUNT_HZ) goto fail;
@@ -685,7 +744,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     debugf("WFOUR,F128,%u,%u,%u,%u,%lu,%lu\n",trial,mode,fast,id,
            (unsigned long)micro[0],(unsigned long)micro[1]);
 #endif
-    if (!check_mix(fast,id)) {
+    if (!check_mix(fast,id,mode%3)) {
         debugf("ERROR,W4,chain mismatch,trial=%u,mode=%u,fast=%u,id=%u\n",trial,mode,fast,id);
         return false;
     }
@@ -696,7 +755,12 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
 #if W4_CHAIN
         if (fast && j>=4*N) ref=fold_factor[(j/N-4)*CASES+id];
 #endif
-        if (scale[j/N]!=ref || join(j)!=target || out[j]!=(float)target*ref) {
+        int32_t final=target;
+#if W4_PATCH
+        if (mode%3 && j/N==4)
+            final=patched_q6[(fast*CASES+id)*N+(j%N)];
+#endif
+        if (scale[j/N]!=ref || join(j)!=target || out[j]!=(float)final*ref) {
             debugf("ERROR,W4,trial=%u,mode=%u,fast=%u,id=%u,lane=%u,want=%ld,got=%ld\n",
                    trial,mode,fast,id,j,(long)target,(long)join(j));
             return false;
@@ -892,6 +956,9 @@ int main(void) {
     ok=ok && proof==7;
 #if W4_CHAIN
     debugf("WFOUR,CHAIN,%s\n",CHAIN_SHA);
+#if W4_PATCH
+    debugf("WFOUR,CORR,%s,%s,%u\n",CORR_SHA,CORR_ORACLE_SHA,CORR_SHIFT);
+#endif
 #if W4_REFINE
     debugf("WFOUR,WIDE,%s,%08lx\n",WIDE_SHA,(unsigned long)WIDE_FNV);
 #endif

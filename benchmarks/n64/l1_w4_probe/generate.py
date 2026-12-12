@@ -332,7 +332,56 @@ def checked_refine(blob, parts, fs):
     return h+["};"]
 
 
-def generate(source=None, root=Path("obj"), guard=False, chain=None, refine=None):
+def checked_patch(blob, parts, gold, chain):
+    """Verify the signed-byte correction independently, including the causal folded activation."""
+    import zlib
+    assert len(blob) == 1040 + 4*16384
+    head, codes = blob[:16], blob[16:1040]
+    magic, version, site, expert, shift, a, b, crc = struct.unpack(">4sBBBBHHI", head)
+    assert (magic,version,site,expert,a,b) == (b"C2Q6",1,2,13,44,87)
+    assert 1 <= shift <= 23 and crc == zlib.crc32(head[:12]+codes)
+    p = struct.unpack(">1024b",codes)
+    mixture = struct.unpack_from(">16f",chain)
+    values, predictions = [], []
+    for fast in range(2):
+        for t in range(CASES):
+            k = fast * CASES + t
+            if fast:
+                raw = struct.unpack_from(">512f",chain,64+2048*t)
+                step = f32_scalar(max(max(map(abs,raw)),f32_scalar(1.e-8))/8191)
+                inv = f32_scalar(1/step)
+                v = fold([round(f32_scalar(x*inv)) for x in raw])
+            else:
+                v = struct.unpack_from(">512h",parts[4],132097+1024*t)
+            def factor(e):
+                data, pos = (chain,64+32800*e+32768) if fast else (parts[4+e],189441)
+                return struct.unpack_from(">f",data,pos+4*t)[0]
+            scale0,scale1 = factor(0),factor(1)
+            def project(code,scale,prob):
+                return f32_scalar(f32_scalar(f32_scalar(code)*scale)*prob)
+            for i in range(512):
+                d = (v[a]*p[2*i]+v[b]*p[2*i+1]+(1<<(shift-1))) >> shift
+                y = gold[k][4*512+i] + d
+                assert -2**31 <= y < 2**31
+                values.append(y)
+                z = project(y,scale0,mixture[2*t])
+                z += project(gold[k][5*512+i],scale1,mixture[2*t+1])
+                predictions.append(f32_scalar(z))
+        base = 1040+32768*fast
+        assert struct.pack(">4096i",*values[-4096:]) == blob[base:base+16384]
+        assert struct.pack(">4096f",*predictions[-4096:]) == blob[base+16384:base+32768]
+    h = ["#define W4_PATCH 1", f"#define CORR_SHIFT {shift}",
+         '#define CORR_SHA "'+sha256(blob[:1040]).hexdigest()+'"',
+         '#define CORR_ORACLE_SHA "'+sha256(blob).hexdigest()+'"']
+    for typ, name, vals in (("int8_t","correction",p), ("int32_t","patched_q6",values),
+                            ("float","patched_mix",[x.hex()+"f" for x in predictions])):
+        h.append(f"static const {typ} {name}[{len(vals)}] ALIGNED = {{")
+        h.extend(",".join(map(str,vals[i:i+64]))+"," for i in range(0,len(vals),64))
+        h.append("};")
+    return h
+
+
+def generate(source=None, root=Path("obj"), guard=False, chain=None, refine=None, patch=None):
     blob = Path(source).read_bytes() if source else synth()
     panel, activations, gold = build(blob[:173057])
     qkv = len(blob) == 2*189473
@@ -372,6 +421,8 @@ def generate(source=None, root=Path("obj"), guard=False, chain=None, refine=None
          f'#define SHORT_FNV 0x{fnv(panel[:16512]):08x}u']
     assert not chain or stream and guard
     h += compose(Path(chain).read_bytes(),parts,gold) if chain else ["#define W4_CHAIN 0"]
+    assert not patch or (chain and not refine)
+    h += checked_patch(Path(patch).read_bytes(),parts,gold,Path(chain).read_bytes()) if patch else ["#define W4_PATCH 0"]
     assert not refine or chain
     h += checked_refine(Path(refine).read_bytes(),parts,fs) if refine else ["#define W4_REFINE 0"]
     for decl, data in [("int16_t acts", activations), ("int32_t gold", gold)]:
@@ -409,5 +460,6 @@ if __name__ == "__main__":
     parser.add_argument("--guard", action="store_true")
     parser.add_argument("--chain")
     parser.add_argument("--refine")
+    parser.add_argument("--patch")
     options = parser.parse_args()
-    generate(options.source, guard=options.guard, chain=options.chain, refine=options.refine)
+    generate(options.source, guard=options.guard, chain=options.chain, refine=options.refine, patch=options.patch)

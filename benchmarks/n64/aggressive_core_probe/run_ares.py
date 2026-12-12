@@ -18,7 +18,7 @@ def run_ares(rom: Path, ares: Path, log: Path, timeout: float, protocol: str = "
     terminal = {"core": "CEIL,DONE,v=1,ok=", "panel": "PANEL,DONE,2,", "cache": "PANEL,DONE,3,",
                 "w4": "WFOUR,DONE,1,"}[protocol]
     # The next field is success. Keep protocol version separate from that bit.
-    endings = tuple(f"WFOUR,DONE,{v}," for v in range(1, 11)) if protocol == "w4" else (terminal,)
+    endings = tuple(f"WFOUR,DONE,{v}," for v in range(1, 12)) if protocol == "w4" else (terminal,)
     successes = tuple(s + "1," for s in endings)
     failures = ("ERROR,", "T64BENCH,CRASH") + tuple(s + "0" for s in endings)
     # Process stdout is streamed to the log. Completion comes from the guest's

@@ -32,14 +32,14 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert not any(x.startswith("T64RUNNER,SESSION") for x in lines)
 
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
-    assert len(guest) in (290,291,580,866,869)
+    assert len(guest) in (290,291,580,581,866,869)
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    stream = v in ("5", "6", "7", "8", "9", "10")
-    split = v in ("6", "7", "8", "9", "10")
-    if v in ("8","9","10"):
+    stream = v in ("5", "6", "7", "8", "9", "10", "11")
+    split = v in ("6", "7", "8", "9", "10", "11")
+    if v in ("8","9","10","11"):
         assert guest[1] == ["WFOUR", "GUARD", "7"]
         guest = guest[:1] + guest[2:]
     if v=="10":
@@ -50,8 +50,14 @@ def check(log, rom, *, console_session=None, with_rows=False):
         refined=guest[3:-1:3]
         assert len(refined)==288
         guest=guest[:2]+[row for j,row in enumerate(guest[3:-1]) if j%3]+guest[-1:]
+    if v=="11":
+        assert len(guest)==580 and guest[2][:2]==["WFOUR","CORR"] and len(guest[2])==5
+        patch,oracle,shift=guest[2][2:]
+        assert all(len(x)==64 and int(x,16) and x.encode() in body for x in [patch,oracle])
+        assert 1 <= int(shift) <= 23
+        guest=guest[:2]+guest[3:]
     mixtures = {}
-    if v in ("9","10"):
+    if v in ("9","10","11"):
         assert len(guest)==579 and guest[1][:2]==["WFOUR","CHAIN"] and len(guest[1])==3
         chain = guest[1][2]
         assert len(chain)==64 and int(chain,16) and chain.encode() in body
@@ -74,7 +80,7 @@ def check(log, rom, *, console_session=None, with_rows=False):
         d = dict(zip(FIELDS, (int(v, 16 if i >= 14 else 10)
                               for i, v in enumerate(record[2:20])), strict=True))
         assert tuple(d[k] for k in FIELDS[:4]) == key
-        if v in ("9","10"):
+        if v in ("9","10","11"):
             mix = pair_data[len(rows)]
             assert len(mix)==8 and mix[:2]==["WFOUR","MIX"]
             assert tuple(map(int,mix[2:6])) == key
@@ -82,6 +88,10 @@ def check(log, rom, *, console_session=None, with_rows=False):
             assert 0 < d["mix_ticks"] <= d["ready"] - d["active"] - d["pack"] - d["setup"]
             assert len(mix[7])==8 and 0 <= int(mix[7],16) < 2**32
             name = f'{d["fast"]}-{d["id"]}'
+            if v=="11":
+                d["correction"]=("original","byte","ld")[d["mode"]%3]
+                if d["mode"]%3:
+                    name="patch-"+name
             assert mixtures.setdefault(name,mix[7])==mix[7]
         mode = d["mode"]
         if v=="10":
@@ -107,7 +117,7 @@ def check(log, rom, *, console_session=None, with_rows=False):
             width = mode + 7
             banks = 3 if mode < 2 else 2
             requests = 6*((16+width-1)//width)
-            if v=="10":
+            if v in ("10","11"):
                 width,banks,requests = 12,2,12+(mode>=3)
             elif split:
                 width, banks, requests = ((7,2,18),(7,3,18),(12,2,12),
@@ -166,12 +176,17 @@ def check(log, rom, *, console_session=None, with_rows=False):
         modes = ("56x3", "64x3", "72x2", "80x2", "88x2", "96x2")
         if split:
             modes = ("56x2", "56x3", "96x2", "96-24-8-last", "96-24-8-all", "64-48-16-all")
-        if v in ("8","9","10"):
+        if v in ("8","9","10","11"):
             result.update(guard="add-xor-byte8", proof=7, checks=sum(d["requests"] for d in rows))
-        if v in ("9","10"):
-            assert len(mixtures)==16 and any(mixtures[f"0-{i}"]!=mixtures[f"1-{i}"] for i in range(8))
+        if v in ("9","10","11"):
+            assert len(mixtures)==(32 if v=="11" else 16) and any(mixtures[f"0-{i}"]!=mixtures[f"1-{i}"] for i in range(8))
             result.update(chain=chain, mixture_signatures=mixtures,
                           checked_float_chain=len(rows)*(1024+512))
+        if v == "11":
+            modes=tuple(x+"-"+y for x in ("96x2","96-24-8-last") for y in ("original","byte","ld"))
+            assert all(mixtures[k]!=mixtures["patch-"+k] for k in signatures)
+            result.update(patch=patch,patch_oracle=oracle,patch_shift=int(shift),
+                          corrected_f32=512*sum(bool(d["mode"]%3) for d in rows))
         if v == "10":
             modes=tuple(x+"-"+y for x in ("96x2","96-24-8-last") for y in ("recorded","front","under_up"))
             live=sum(bool(row["mode"]%3) for row in rows)
