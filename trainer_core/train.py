@@ -404,7 +404,7 @@ class Engine:
         self.opt.zero_grad(set_to_none=True)
         if self.muon is not None:
             self.muon.zero_grad(set_to_none=True)
-        run_loss, seen = 0.0, 0
+        microbatch_losses = []
         t0 = time.time()
         for _ in range(self.res.accum):
             x, y = self.loader.next_batch()
@@ -413,8 +413,7 @@ class Engine:
                 logits, aux = self.model(x)
                 loss = ce(logits, y, self.res.vocab) + float(r.get("aux_weight", 0.01)) * aux
             (loss / self.res.accum).backward()
-            run_loss += float(loss.detach())
-            seen += 1
+            microbatch_losses.append(loss.detach())
         gn = torch.nn.utils.clip_grad_norm_(self.dense_params, float(r.get("clip", 1.0)))
         for g in self.opt.param_groups:
             g["lr"] = lr
@@ -425,8 +424,11 @@ class Engine:
         self.table_adam.step(float(r.get("engram_lr", 1e-3)) * lr / float(r["lr"]))
         engram_kernels.cache_bump()
         self.step_n = step + 1
+        # Transfer once per optimizer step, preserving the Python loss mean.
+        *loss_values, grad_norm = torch.stack([*microbatch_losses, gn.detach()]).tolist()
+        mean_loss = sum(loss_values) / len(loss_values)
         dt = max(1e-9, time.time() - t0)
-        return dict(loss=run_loss / max(1, seen), lr=lr, grad_norm=float(gn), loops=loops,
+        return dict(loss=mean_loss, lr=lr, grad_norm=grad_norm, loops=loops,
                     qat=qat, tok_s=self.tokens_per_step / dt)
 
     @torch.no_grad()
@@ -437,14 +439,17 @@ class Engine:
         ce = self.plan["cross_entropy"]["variant"].fn
         was_training = self.raw.training
         self.raw.eval()
-        tot, cnt = 0.0, 0
+        losses, sizes, cnt = [], [], 0
         while cnt < n_tokens:
             x, y = loader.next_batch()
             x, y = x.to(self.device), y.to(self.device)
             with bf16_autocast(self.device):
                 logits, _ = self.model(x)
-            tot += float(ce(logits, y, self.res.vocab)) * y.numel()
+            losses.append(ce(logits, y, self.res.vocab))
+            sizes.append(y.numel())
             cnt += y.numel()
+        means = torch.stack(losses).tolist() if losses else []
+        tot = sum(x * size for x, size in zip(means, sizes))
         if was_training:
             self.raw.train()
         return {"val_ce": tot / max(1, cnt), "tokens": cnt}

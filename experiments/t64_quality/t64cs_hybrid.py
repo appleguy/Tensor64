@@ -557,16 +557,19 @@ class T64CSHybrid(nn.Module):
                 self.head_b.detach().to(dtype=torch.float16),
             )
 
-    def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True,
+    def _route(self, router: int | torch.Tensor, h: torch.Tensor, collect_stats: bool = True,
                valid: Optional[torch.Tensor] = None, *, sticky=None
                ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
         with no_autocast(h.device):
+            # Compiled blocks pass the weight to avoid guarding a Python layer index.
+            # Preserve integer access for decoders and custom eager routing subclasses.
+            weight = router if isinstance(router, torch.Tensor) and router.ndim == 2 else self.routers[router].weight
             shared_router = getattr(self, "_shared_c_router", None)
             if shared_router is None:
-                logits = F.linear(h.float(), self.routers[router].weight.float())
+                logits = F.linear(h.float(), weight.float())
                 probs = logits.softmax(-1)
             else:
-                logits, probs = shared_router(h.float(), self.routers[router].weight.float())
+                logits, probs = shared_router(h.float(), weight.float())
         if shared_router is None:
             w, idx = probs.topk(self.cfg.top_k, dim=-1)
         else:
@@ -748,12 +751,13 @@ class T64CSHybrid(nn.Module):
                     if cfg.use_moe:
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
+                            router = self.routers[ridx].weight if torch.compiler.is_compiling() else ridx
                             if la is None:
-                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled, **route_extra)
+                                idx, w, balance, z, pt = self._route(router, h_attn.reshape(n, -1), collect_stats=stats_enabled, **route_extra)
                             elif la.mode == "prev_token":
-                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled, **route_extra)
+                                idx, w, balance, z, pt = self._route(router, rctx.prev_h, collect_stats=stats_enabled, **route_extra)
                             elif rctx.source is not None:
-                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **route_extra)
+                                idx, w, balance, z, pt = self._route(router, rctx.source, collect_stats=stats_enabled, **route_extra)
                             else:  # early_layer, step 0: route after the first resident pass below
                                 deferred = True
                             if not deferred:
@@ -780,7 +784,8 @@ class T64CSHybrid(nn.Module):
                     if deferred:
                         la.set_source(rctx, x + ffn)
                         ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **route_extra)
+                        router = self.routers[ridx].weight if torch.compiler.is_compiling() else ridx
+                        idx, w, balance, z, pt = self._route(router, rctx.source, collect_stats=stats_enabled, **route_extra)
                         balances.append(balance)
                         if stats_enabled and pt is not None:
                             ptops.append(pt)
