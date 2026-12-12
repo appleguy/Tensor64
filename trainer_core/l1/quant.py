@@ -262,12 +262,62 @@ def _quantize_tiles(tiles: np.ndarray, scales: np.ndarray, exponent: int):
     return codes, q15, effective
 
 
-def quantize_w4(weight, exponent=None, allowed=SUPPORTED_EXPONENTS) -> W4:
+def _search_w4_scale(tiles: np.ndarray, maximum: np.ndarray, exponent: int) -> np.ndarray:
+    """Minimize reconstruction error on the actual integer grid, tile by tile.
+
+    The incumbent is always evaluated. Use a small coarse search followed by
+    integer-neighbor refinement. This is an offline, calibration-free search,
+    with no claim to the global optimum. Keep the per-matrix exponent fixed.
+    """
+    unit = F32(2 ** exponent / 32768)
+    codes = np.empty_like(tiles)
+    error = np.empty(tiles.shape, dtype=np.float64)
+
+    def cost(q15):
+        s = (q15.astype(np.float32) * unit)[..., None, None]
+        np.divide(tiles, s, out=codes)
+        np.rint(codes, out=codes)
+        np.clip(codes, -8, 7, out=codes)
+        np.multiply(codes, s, out=codes)
+        np.subtract(codes, tiles, dtype=np.float64, out=error)
+        np.square(error, out=error)
+        return error.sum(axis=(-2, -1))
+
+    base = maximum.astype(np.int32)
+    best = base.copy()
+    loss = cost(best)
+    # Integer candidates on both sides of the peak-derived scale. Evaluate
+    # larger candidates first in the event of a tie between improvements.
+    def test(candidate):
+        np.clip(candidate, 1, 32767, out=candidate)
+        new = cost(candidate)
+        wins = new < loss
+        np.copyto(best, candidate, where=wins)
+        np.copyto(loss, new, where=wins)
+
+    for num in (17, *range(15, 3, -1)):
+        test((base * num + 8) // 16)
+    for divisor in (32, 64, 128, 256, 512):
+        step = (base + divisor // 2) // divisor
+        if not np.any(step > 1):
+            break
+        center = best.copy()
+        test(center + step)
+        test(center - step)
+    center = best.copy()
+    test(center + 1)
+    test(center - 1)
+    return best.astype(np.uint16)
+
+
+def quantize_w4(weight, exponent=None, allowed=SUPPORTED_EXPONENTS, *, method="peak") -> W4:
     """Quantize one matrix to the 8x64-tile W4 contract.
 
     Tile scale is ``max(positive/7, negative/8, 1e-8)`` so codes round against
     the stored scale with asymmetric -8/+7 limits; the matrix exponent is the
     smallest value that keeps every stored Q15 scale in [1, 32767].
+    Optional `mse` fits a new integer scale and codes with that exponent.
+    The original peak policy remains the QAT contract.
     """
     matrix = np.ascontiguousarray(weight, dtype=np.float32)
     if matrix.ndim != 2:
@@ -288,6 +338,12 @@ def quantize_w4(weight, exponent=None, allowed=SUPPORTED_EXPONENTS) -> W4:
                 f"exponent {chosen} outside guest set {tuple(allowed)}"
             )
     codes_tiles, q15, _ = _quantize_tiles(tiles, scales, chosen)
+    if method == "mse":
+        q15 = _search_w4_scale(tiles, q15, chosen)
+        effective = q15.astype(np.float32) * F32(2 ** chosen / 32768)
+        codes_tiles = np.rint(tiles / effective[..., None, None])
+    elif method != "peak":
+        raise QuantError(f"unknown W4 scale method {method!r}")
     codes = np.clip(codes_tiles, -8, 7).astype(np.int8)
     rows, cols = matrix.shape
     codes = codes.transpose(0, 2, 1, 3).reshape(rows, groups * 64)[:, :cols]
@@ -306,13 +362,13 @@ class W4Stack:
         return W4(self.codes[index], self.scales[index], int(self.exponents[index]))
 
 
-def quantize_w4_stack(weight, exponents=None, allowed=SUPPORTED_EXPONENTS) -> W4Stack:
+def quantize_w4_stack(weight, exponents=None, allowed=SUPPORTED_EXPONENTS, *, method="peak") -> W4Stack:
     array = np.ascontiguousarray(weight, dtype=np.float32)
     if array.ndim != 3:
         raise QuantError("stack must be [planes, rows, cols]")
     codes, scales, chosen = [], [], []
     for plane in range(array.shape[0]):
-        one = quantize_w4(array[plane], None if exponents is None else exponents[plane], allowed)
+        one = quantize_w4(array[plane], None if exponents is None else exponents[plane], allowed, method=method)
         codes.append(one.codes)
         scales.append(one.scales)
         chosen.append(one.exponent)

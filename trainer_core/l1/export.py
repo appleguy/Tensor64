@@ -301,7 +301,7 @@ def _w4_shapes():
 
 
 def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
-                 engram_chunk: int = 65536, progress=None):
+                 engram_chunk: int = 65536, progress=None, w4_method="peak"):
     """Export one trainer checkpoint (``latest.pt`` state dict) to a pack."""
     model = state["model"]
     identity = state.get("identity", {})
@@ -329,6 +329,8 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         "manifest": identity.get("manifest"),
         "seed": identity.get("seed"),
     }
+    if w4_method != "peak":
+        source["w4_scale_method"] = w4_method
     writer = PackWriter(config, source)
     histogram = {}
     w4_names = ["embedding.weight"]
@@ -359,7 +361,7 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
             # before the 8-row tiles are formed, because a tile scale covers
             # rows that the permutation separates.
             weight = quant.permute_interleaved_to_half_split(weight, HEAD_WIDTH)
-        matrix = quant.quantize_w4(weight, allowed=permit_exponents)
+        matrix = quant.quantize_w4(weight, allowed=permit_exponents, method=w4_method)
         histogram[matrix.exponent] = histogram.get(matrix.exponent, 0) + 1
         writer.add_w4(name, matrix)
         if progress:
@@ -369,7 +371,7 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         for name in ("gate", "up", "down"):
             key = f"core.{index}.{name}"
             weight = np.asarray(model[key])
-            stack = quant.quantize_w4_stack(weight, allowed=permit_exponents)
+            stack = quant.quantize_w4_stack(weight, allowed=permit_exponents, method=w4_method)
             for exponent in stack.exponents:
                 histogram[exponent] = histogram.get(exponent, 0) + 1
             writer.add_w4_stack(f"core.{index}.{name}", stack)
@@ -404,6 +406,8 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         "exponent_histogram": {str(k): v for k, v in sorted(histogram.items())},
         "config": config,
     }
+    if w4_method != "peak":
+        manifest["w4_scale_method"] = w4_method
     manifest_path = path.with_suffix(path.suffix + ".json")
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
