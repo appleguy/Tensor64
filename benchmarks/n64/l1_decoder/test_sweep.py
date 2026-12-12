@@ -44,3 +44,22 @@ def test_sweep_mirror_reports_new_fault_classes():
     assert decoder.check_sweep(rows,Media(),2,SEGMENTS)[0]["words"]==1
     with pytest.raises(ValueError):
         decoder.check_sweep(rows[:-1],Media(),2,SEGMENTS)
+
+
+def test_distance():
+    leads=(0,8,16,24,32,48,64,96,112,120,128,144,224,256,304,512)
+    rows=[f"Z,{k},1,{leads[(5*k+(k>>4))%16]},{128 if k&16 else 16},12000,8000,0,0,0,0,0,0,0,0,0,0,0,0,3071240,f0305,f0305,3071240,0".split(",")
+          for k in range(64)]
+    rows[3][7:13]=["1","1","103c0000","88978b8f","0","1"]
+    doc=decoder.check_distance(rows,Media(),1,SEGMENTS)
+    assert doc[3]["want"]==0x8897ab88 and len(doc)==64
+    assert len({(d["bank"],d["lead"],d["tail"]) for d in doc})==64
+    assert sum(d["windows"] for d in doc)==32*491*64
+    h=b"LDEC,START,1,E3fix-ceea59df,m,c,0,0,1,1,1,1,1,1,1,1,1"
+    assert decoder.expected_writes(h,1,story=True)==75
+    for i,x in [(1,"4"),(3,"13"),(4,"256"),(6,"-1"),(7,"0"),(8,"2"),
+                (9,"10140000"),(9,"103c0010"),(10,"8897ab88"),(12,"0"),(20,"f0405"),(23,"4")]:
+        bad=[r.copy() for r in rows]
+        bad[3][i]=x
+        with pytest.raises(ValueError):
+            decoder.check_distance(bad,Media(),1,SEGMENTS)

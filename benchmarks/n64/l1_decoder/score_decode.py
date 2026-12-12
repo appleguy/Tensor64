@@ -20,11 +20,11 @@ def sha(value):
 def expected_writes(header, count, *, story=False):
     """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E], DONE."""
     info = header.strip().split(b",")[1:]
-    require(8 <= len(info) <= 15 and info[0] == b"START" and
+    require(8 <= len(info) <= 16 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
     edge = len(info) >= 11 and info[10] == b"1"
     stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge)
-    return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64, 15:64}.get(len(info),0)
+    return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64, 15:64, 16:64}.get(len(info),0)
 
 
 def media_check(rom, manifest, readback=None):
@@ -194,6 +194,45 @@ def check_sweep(rows,media,wire,segments):
     return report
 
 
+def check_distance(rows,media,wire,segments):
+    """Check the diagnostic transcript. Data errors are measurements in this mode."""
+    require(len(rows)==64 and wire in (1,2), "distance identity")
+    pages={p for lo,hi in segments for p in range(lo+131072,hi,131072)}
+    require(len(pages)==491,"distance map")
+    leads=(0,8,16,24,32,48,64,96,112,120,128,144,224,256,304,512)
+    n=len(pages)*32
+    report=[]
+    for k,row in enumerate(rows):
+        g=k>>4
+        lead,tail=leads[(k*5+g)&15],128 if g&1 else 16
+        require(len(row)==24 and row[:5]==["Z",str(k),str(wire),str(lead),str(tail)],
+                "distance order")
+        ticks,dma,bad,words=map(int,row[5:9])
+        bus,got=(int(v,16) for v in row[9:11])
+        counts=list(map(int,row[11:19]))
+        check_bus(row[19:24])
+        require(0<dma<=ticks<468750000 and 0<=bad<=n and bad<=words<=4*bad
+                and all(0<=c<=bad for c in counts)
+                and sum(max(counts[i:i+2]) for i in range(0,8,2))<=words
+                <=sum(min(bad,sum(counts[i:i+2])) for i in range(0,8,2))
+                and 0<=got<2**32,"distance bounds")
+        want=None
+        if bad:
+            offset=bus-0x10000000
+            page=offset&-131072
+            require(page in pages and offset%4==0 and offset-page<=12,"distance window")
+            want=int.from_bytes(media[offset:offset+4],"big")
+            diff=got^want
+            j=(offset-page)//2
+            require(diff and (not (diff>>16) or counts[j]) and (not (diff&65535)
+                    or counts[j+1]),"distance witness")
+        else:
+            require(not bus and not got,"distance clean")
+        report.append(dict(k=k,bank=g>>1,lead=lead,tail=tail,windows=n,ticks=ticks,
+                           dma=dma,bad=bad,words=words,counts=counts,bus=bus,got=got,want=want))
+    return report
+
+
 def check(log,rom,manifest,console_session=None):
     d=media_check(rom,manifest)
     blob=Path(log).read_bytes()
@@ -206,7 +245,7 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(8<=len(head)<=15 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=16 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
     if "sampled" in d:
         samples = d["sampled"]
@@ -225,7 +264,12 @@ def check(log,rom,manifest,console_session=None):
     study=[]
     pulse=[]
     sweep=[]
-    if len(head)==15:
+    distances=[]
+    if len(head)==16:
+        require(all(flag=="1" for flag in head[10:]) and n==1,"distance flags")
+        distances=check_distance(ev[4:68],Path(rom).read_bytes(),d.get("_wire"),d["image"]["segments"])
+        ev=ev[:4]+ev[68:]
+    elif len(head)==15:
         require(all(flag=="1" for flag in head[10:]) and n==1,"sweep flags")
         sweep=check_sweep(ev[4:68],Path(rom).read_bytes(),d.get("_wire"),d["image"]["segments"])
         ev=ev[:4]+ev[68:]
@@ -241,7 +285,7 @@ def check(log,rom,manifest,console_session=None):
         ev=ev[:4]+ev[end:]
     fixes=[]
     wire=d.get("_wire",0)
-    require(not wire or (edge and len(head) in (11,15)),"wire mode requires guard")
+    require(not wire or (edge and len(head) in (11,15,16)),"wire mode requires guard")
     if edge:
         require(head[10]=="1","guard mode")
         media=Path(rom).read_bytes()
@@ -315,6 +359,7 @@ def check(log,rom,manifest,console_session=None):
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
                 **({"pulse":pulse} if pulse else {}), **({"page_study":study} if study else {}),
                 **({"wire":wire} if wire else {}), **({"sweep":sweep} if sweep else {}),
+                **({"distances":distances} if distances else {}),
                 **({"page_guard":fixes} if edge else {}))
 
 

@@ -28,9 +28,14 @@ $(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
 	mv $@.tmp $@
 endif
 SWEEP ?= 0
-ifeq ($(SWEEP),1)
+ifneq ($(SWEEP),0)
+ifeq ($(SWEEP),2)
+CFLAGS += -DL1_DISTANCE=1
+$(BUILD_DIR)/main.o: distance.h $(BUILD_DIR)/sweep.inc
+else
 CFLAGS += -DL1_SWEEP=1
 $(BUILD_DIR)/main.o: sweep.h $(BUILD_DIR)/sweep.inc
+endif
 $(BUILD_DIR)/sweep.inc: sweep.py capsule.bin manifest.json
 	mkdir -p $(BUILD_DIR)
 	python3 -B sweep.py > $@.tmp

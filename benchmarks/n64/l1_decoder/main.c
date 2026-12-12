@@ -109,6 +109,12 @@ static void l1_dma(unsigned bus,unsigned dst,unsigned n) {
 #endif
 #include "sweep.h"
 #endif
+#if L1_DISTANCE
+#if !L1_EDGE || !L1_WIRE || L1_PULSE || L1_PAGE_TEST || L1_SWEEP || DECODE_COUNT != 1
+#error Distance study requires a single guarded decode with wire control
+#endif
+#include "distance.h"
+#endif
 static uint32_t crc(const void *src,unsigned n) {
     const uint8_t *p=src;
     uint32_t c=~0u;
@@ -254,6 +260,8 @@ int main(void) {
 #define L1_START_SUFFIX ",1,1,1,1"
 #elif L1_SWEEP
 #define L1_START_SUFFIX ",1,1,1,1,1"
+#elif L1_DISTANCE
+#define L1_START_SUFFIX ",1,1,1,1,1,1"
 #elif L1_EDGE
 #define L1_START_SUFFIX ",1"
 #else
@@ -284,6 +292,9 @@ int main(void) {
 #endif
 #if L1_SWEEP
         if (ok) l1_sweep();
+#endif
+#if L1_DISTANCE
+        if (ok) l1_distance();
 #endif
         l1_work *w=l1_reset();
 #ifdef L1_STORY
