@@ -47,6 +47,7 @@ class Variant:
     adapter: str = "auto"       # auto | float | w4 | packed
     engram: str = "f32"         # f32 | f16
     gate: str = "auto"          # auto | float | guest
+    fold16: bool = False         # Experimental LUV path, W4 inputs only
 
     @property
     def guest_nonlinear(self) -> bool:
@@ -66,6 +67,8 @@ BASE_VARIANTS = {
     "w4_fp16_kv": Variant("w4_fp16_kv", weights="w4", attn="fp16"),
     "w4_ideal_kv": Variant("w4_ideal_kv", weights="w4", attn="ideal"),
     "fixed_kv": Variant("fixed_kv", attn="fixed"),
+    "full-fold16": Variant("full-fold16", weights="w4", act="q6", attn="fixed", router="w8",
+                           head="packed", adapter="packed", engram="f16", fold16=True),
     "full": Variant("full", weights="w4", act="q6", attn="fixed", router="w8",
                     head="packed", adapter="packed", engram="f16"),
 }
@@ -428,6 +431,8 @@ class Decoder:
             raise quant.QuantError("non-finite activation")
         act_scale = np.maximum(np.abs(x).max(axis=-1), F32(1e-8)) / F32(8191)
         act = np.clip(np.rint(x * (F32(1) / act_scale)[:, None]), -8191, 8191).astype(np.int16)
+        if self.variant.fold16:
+            act = quant.round_fold16(act)
         if matrix.exponent < 0 or matrix.exponent > quant.MAX_EXPONENT:
             raise quant.UnsupportedExponent(matrix.exponent)
         assert scales.shape == ((cols + 63)//64, rows//8)

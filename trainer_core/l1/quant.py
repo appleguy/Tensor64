@@ -122,6 +122,22 @@ def quantize_act(value, max_code: int = ACT_MAX, floor: float = ACT_FLOOR):
     return codes.astype(np.int16), scale
 
 
+def round_fold16(act: np.ndarray) -> np.ndarray:
+    """Round odd columns of an already quantized Q6 input to 16, ties to even.
+
+    The physical weight pair is (even + 8) + 16*(odd + 8). Rounding
+    eliminates one vector multiply per pair. Endpoints can reach ±8192.
+    Leave the shared input and its original floating-point scale unchanged.
+    """
+    act = np.asarray(act)
+    if act.dtype != np.int16 or act.ndim < 1 or act.shape[-1] % 2:
+        raise QuantError("fold16 requires int16 pairs")
+    out = act.copy()
+    odd = out[..., 1::2]
+    odd[:] = ((odd + 7 + ((odd >> 4) & 1)) >> 4) << 4
+    return out
+
+
 def quantize_q(value):
     """Attention Q to +-8191, as e2e_core.c: divide by the stored scale.
 
