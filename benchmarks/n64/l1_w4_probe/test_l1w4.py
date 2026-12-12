@@ -225,13 +225,15 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
     import pytest
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v, n in [(6,3), (7,9), (8,3)]:
+    for v, n in [(6,3), (7,9), (8,3), (9,3)]:
         head = f"WFOUR,START,{v},E3fix-ceea59df," + "b"*64
-        rom.write_bytes(head.encode())
+        rom.write_bytes(head.encode() + (b"c"*64 if v==9 else b""))
         lines = ["T64RUNNER,SESSION,id=test", "ROM_SHA256=" + score.sha(rom),
                  head + f",11223344,792576,{n},8,1"]
-        if v == 8:
+        if v >= 8:
             lines.append("WFOUR,GUARD,7")
+        if v == 9:
+            lines.append("WFOUR,CHAIN,"+"c"*64)
         for t in range(n):
             for k in range(6):
                 m = (k+2*t) % 6
@@ -239,6 +241,8 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
                 for j in range(8):
                     for z in range(2):
                         f, i = (j+t+z)&1, (j+t)%8
+                        if v==9:
+                            lines.append(f"WFOUR,MIX,{t},{m},{f},{i},1,{f*8+i+1:08x}")
                         lines.append(f"WFOUR,R,{t},{m},{f},{i},1,2,3,80,15,85,15,100,792576,0,"
                                      f"5,000f0305,5,{f*8+i:08x},{plan},0,9,8")
         lines.append(f"WFOUR,DONE,{v},1,{n*96},1,43")
@@ -247,13 +251,19 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
         assert result["trials"] == n*96
         assert ("diagnostic" in result) == (v == 7)
         assert "exact-96-24-8-last" in result["modes"]
-        assert ("guard" in result) == (v==8)
-        if v == 8:
+        assert ("guard" in result) == (v>=8)
+        if v == 9:
+            assert result["checked_float_chain"]==442368 and result["chain"]=="c"*64
+            for corrupt in ["WFOUR,MIX,0,0,0,0,1,00000001","WFOUR,CHAIN,"+"c"*64]:
+                log.write_text("\n".join(lines).replace(corrupt,corrupt[:-1]+"f",1))
+                with pytest.raises(AssertionError):
+                    score.check(log,rom,console_session="test")
+        if v >= 8:
             assert result["checks"] == 48*(18+18+12+13+18+18)
             log.write_text("\n".join(lines).replace("GUARD,7","GUARD,3"))
             with pytest.raises(AssertionError):
                 score.check(log,rom,console_session="test")
-        row = 3+3*16+(v==8)
+        row = next(i for i,s in enumerate(lines) if ",96,2,13," in s)
         lines[row] = lines[row].replace(",96,2,13,",",96,2,12,")
         log.write_text("\n".join(lines))
         with pytest.raises(AssertionError):
@@ -310,3 +320,13 @@ def test_dual_unsigned_max_and_split_half_join():
         odd = ((hi&mask)<<16)|(lo&mask)
         assert (even>>32, odd>>32, even&0xffffffff, odd&0xffffffff) == tuple(
             (((hi>>i)&65535)<<16)|((lo>>i)&65535) for i in (48,32,16,0))
+
+def test_activation_matches_binary32_reference():
+    import numpy as np
+    from trainer_core.l1 import decoder
+    rng = np.random.default_rng(29)
+    gate=rng.uniform(-100,100,size=1000).astype("f4")
+    up=rng.standard_normal(len(gate)).astype("f4")
+    x=decoder.silu_product(gate,up,True)
+    assert x.astype(">f4").tobytes() == b"".join(struct.pack(">f",g.chain_activation(float(a),float(b)))
+                                                 for a,b in zip(gate,up))

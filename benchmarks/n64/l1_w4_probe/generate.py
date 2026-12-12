@@ -197,7 +197,79 @@ def issue(fast, guard=False):
     return "\n".join("    " + op for op in code) + "\n"
 
 
-def generate(source=None, root=Path("obj"), guard=False):
+def f32_scalar(value):
+    return struct.unpack(">f", struct.pack(">f", value))[0]
+
+
+def chain_activation(gate, up):
+    """Scalar binary32 operation boundaries match t64_expf and the actual guest."""
+    f = f32_scalar
+    x = min(-gate, 87.0)
+    if x < -86.:
+        return f(gate*up)
+    y = f(x * float.fromhex("0x1.715476p+0"))
+    n = round(y)
+    r = f(f(y-n)*float.fromhex("0x1.62e43p-1"))
+    p = float.fromhex("0x1.a01a02p-13")
+    for a in ("0x1.6c16c2p-10", "0x1.111112p-7", "0x1.555556p-5",
+              "0x1.555556p-3", "0x1p-1", "0x1p0", "0x1p0"):
+        p = f(f(p*r) + float.fromhex(a))
+    return f(f(gate / f(1 + f(p * (2.0 ** n)))) * up)
+
+
+def compose(blob, parts, gold):
+    """Validate both local paths, replacing only fold16 down and its input.
+
+    The four initial projections use captured u1/u2. The down reference
+    must be causal even under folding. Never compare a computed folded
+    activation to the original full-precision path's pre-recorded one.
+    """
+    assert len(blob)==98432
+    mixture = struct.unpack_from(">16f", blob)
+    assert all(0 < p <= 1 for p in mixture)
+    assert all(abs(mixture[j]+mixture[j+1]-1)<2e-7 for j in range(0,16,2))
+    extra, factors, predictions = [], [], []
+    for i in range(2):
+        base = 64 + i*32800
+        extra += list(struct.unpack_from(">4096f",blob,base))
+        factors += list(struct.unpack_from(">8f",blob,base+32768))
+        replacement = []
+        for j in range(CASES):
+            v = extra[-4096+j*512:][:512]
+            scale = f32_scalar(max(max(map(abs,v)),f32_scalar(1.e-8))/8191)
+            assert scale/64 == factors[-8+j]
+            inv = f32_scalar(1/scale)
+            replacement.append([round(f32_scalar(x*inv)) for x in v])
+        record = parts[4+i][:132097]+b"".join(struct.pack(">512h",*r) for r in replacement)
+        folded = build(record)[2][CASES:]
+        assert b"".join(struct.pack(">512i",*v) for v in folded)==blob[base+16384:base+32768]
+        for t,row in enumerate(folded):
+            gold[CASES+t][(4+i)*512:(5+i)*512] = row
+
+    for j,row in enumerate(gold):
+        t=j%CASES
+        def projection(m):
+            a = (factors[(m-4)*8+t] if j>=8 and m>=4 else
+                 struct.unpack_from(">f",parts[m],189441+4*t)[0])
+            return [f32_scalar(f32_scalar(z)*a) for z in row[m*512:(m+1)*512]]
+        for i in range(2):
+            act=[chain_activation(g,u) for g,u in zip(projection(2*i),projection(2*i+1))]
+            ref=(extra[(i*8+t)*512:(i*8+t+1)*512] if j>=8 else
+                 struct.unpack_from(">512f",parts[4+i],173057+2048*t))
+            assert struct.pack(">512f",*act)==struct.pack(">512f",*ref)
+        predictions += [f32_scalar(f32_scalar(a*mixture[2*t])+f32_scalar(b*mixture[2*t+1]))
+                        for a,b in zip(projection(4),projection(5))]
+    assert struct.pack(">8192f",*predictions)==blob[65664:]
+    h = ['#define W4_CHAIN 1', '#define CHAIN_SHA "'+sha256(blob).hexdigest()+'"']
+    for name,values in (("mixture",mixture),("fold_factor",factors),
+                        ("fold_raw",extra),("mix_ref",predictions)):
+        h += [f"static const float {name}[{len(values)}] ALIGNED = {{"]
+        h.extend(",".join(x.hex()+"f" for x in values[i:i+64])+"," for i in range(0,len(values),64))
+        h += ["};"]
+    return h
+
+
+def generate(source=None, root=Path("obj"), guard=False, chain=None):
     blob = Path(source).read_bytes() if source else synth()
     panel, activations, gold = build(blob[:173057])
     qkv = len(blob) == 2*189473
@@ -235,6 +307,8 @@ def generate(source=None, root=Path("obj"), guard=False):
          f'#define PANEL_FNV 0x{fnv(panel):08x}u',
          f'#define PARTIAL_FNV 0x{fnv(panel[:74304]):08x}u',
          f'#define SHORT_FNV 0x{fnv(panel[:16512]):08x}u']
+    assert not chain or stream and guard
+    h += compose(Path(chain).read_bytes(),parts,gold) if chain else ["#define W4_CHAIN 0"]
     for decl, data in [("int16_t acts", activations), ("int32_t gold", gold)]:
         h.append(f"static const {decl}[{len(data)}][{len(data[0])}] ALIGNED = {{")
         h.extend("{" + ",".join(map(str, row)) + "}," for row in data)
@@ -268,5 +342,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--source")
     parser.add_argument("--guard", action="store_true")
+    parser.add_argument("--chain")
     options = parser.parse_args()
-    generate(options.source, guard=options.guard)
+    generate(options.source, guard=options.guard, chain=options.chain)

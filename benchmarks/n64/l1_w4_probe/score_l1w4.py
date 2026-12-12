@@ -32,16 +32,23 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert not any(x.startswith("T64RUNNER,SESSION") for x in lines)
 
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
-    assert len(guest) in (290,291,866)
+    assert len(guest) in (290,291,580,866)
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3", "4", "5", "6", "7", "8") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4", "5", "6", "7", "8", "9") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    stream = v in ("5", "6", "7", "8")
-    split = v in ("6", "7", "8")
-    if v == "8":
+    stream = v in ("5", "6", "7", "8", "9")
+    split = v in ("6", "7", "8", "9")
+    if v in ("8","9"):
         assert guest[1] == ["WFOUR", "GUARD", "7"]
         guest = guest[:1] + guest[2:]
+    mixtures = {}
+    if v == "9":
+        assert len(guest)==579 and guest[1][:2]==["WFOUR","CHAIN"] and len(guest[1])==3
+        chain = guest[1][2]
+        assert len(chain)==64 and int(chain,16) and chain.encode() in body
+        pair_data = guest[2:-1:2]
+        guest = guest[:1] + guest[3:-1:2] + guest[-1:]
     trials = 9 if v == "7" else 3
     assert len(guest) == trials*96 + 2
     assert start[6:] == ["792576" if stream else "264192" if v == "4" else "132096", str(trials), "8", "1"]
@@ -59,6 +66,15 @@ def check(log, rom, *, console_session=None, with_rows=False):
         d = dict(zip(FIELDS, (int(v, 16 if i >= 14 else 10)
                               for i, v in enumerate(record[2:20])), strict=True))
         assert tuple(d[k] for k in FIELDS[:4]) == key
+        if v=="9":
+            mix = pair_data[len(rows)]
+            assert len(mix)==8 and mix[:2]==["WFOUR","MIX"]
+            assert tuple(map(int,mix[2:6])) == key
+            d["mix_ticks"] = int(mix[6])
+            assert 0 < d["mix_ticks"] <= d["ready"] - d["active"] - d["pack"] - d["setup"]
+            assert len(mix[7])==8 and 0 <= int(mix[7],16) < 2**32
+            name = f'{d["fast"]}-{d["id"]}'
+            assert mixtures.setdefault(name,mix[7])==mix[7]
         mode = d["mode"]
         if v in ("3","4"):
             d["variant"] = (d["trial"] + mode + d["id"]) % 3
@@ -129,8 +145,12 @@ def check(log, rom, *, console_session=None, with_rows=False):
         modes = ("56x3", "64x3", "72x2", "80x2", "88x2", "96x2")
         if split:
             modes = ("56x2", "56x3", "96x2", "96-24-8-last", "96-24-8-all", "64-48-16-all")
-        if v == "8":
+        if v in ("8","9"):
             result.update(guard="add-xor-byte8", proof=7, checks=sum(d["requests"] for d in rows))
+        if v == "9":
+            assert len(mixtures)==16 and any(mixtures[f"0-{i}"]!=mixtures[f"1-{i}"] for i in range(8))
+            result.update(chain=chain, mixture_signatures=mixtures,
+                          checked_float_chain=len(rows)*(1024+512))
         if v == "7":
             result["diagnostic"] = "per-fragment gold comparison, do not price throughput"
         result.update(weights=792576, output_rows=3072, macs=6*512*512,

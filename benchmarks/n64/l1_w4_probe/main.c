@@ -9,6 +9,9 @@
 
 #define ALIGNED __attribute__((aligned(16)))
 #include "fixture.h"
+#if W4_CHAIN
+#include "../heldout_x5_v6/x5v6_expf.h"
+#endif
 
 #if T64_PI_PWD != 3
 #error The L1 panel requires the E3fix PI window
@@ -51,7 +54,9 @@ static uint32_t hash32(const void *p, unsigned n) {
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if T64_W4_GUARD
+#if W4_CHAIN
+#define W4_VERSION "9"
+#elif T64_W4_GUARD
 #define W4_VERSION "8"
 #elif T64_W4_DIAG
 #define W4_VERSION "7"
@@ -210,6 +215,46 @@ static float prepare(unsigned id, bool fast, unsigned variant) {
     }
     data_cache_hit_writeback(&act,sizeof(act));
     return factor_for(id);
+}
+#endif
+
+#if W4_CHAIN
+/* A live SwiGLU and mixture. The input to gate/up and the two route scores
+ * are fixed, matched operands. Never read the recorded down input here. */
+static float products[2][N] ALIGNED, mixed[N] ALIGNED;
+
+static inline float run_product(unsigned e, bool fast) {
+    const float *gate=out+2*e*N;
+    const float *up=gate+N;
+    float *x=products[e];
+    for (unsigned k=0; k<N; k+=16) {
+        create_four(x+k);
+        #pragma GCC unroll 4
+        for (unsigned j=0; j<16; ++j) {
+            float g=gate[k+j];
+            x[k+j]=(g/(1.f+x5v6_expf(-g)))*up[k+j];
+        }
+    }
+    return fast?fold_input(x,true,1):fold_input(x,false,1);
+}
+
+static inline void combine(unsigned id) {
+    float a=mixture[2*id], b=mixture[2*id+1];
+    for (unsigned k=0; k<N; k+=16) {
+        create_four(mixed+k);
+        #pragma GCC unroll 4
+        for (unsigned j=0; j<16; ++j)
+            mixed[k+j]=out[4*N+k+j]*a+out[5*N+k+j]*b;
+    }
+    __asm__ volatile("" ::: "memory");
+}
+
+static bool check_mix(unsigned fast,unsigned id) {
+    for (unsigned e=0; e<2; ++e) {
+        const float *ref=fast?fold_raw+(e*CASES+id)*N:raw[(4+e)*CASES+id];
+        if (memcmp(products[e],ref,sizeof(products[e]))) return false;
+    }
+    return !memcmp(mixed,mix_ref+(fast*CASES+id)*N,sizeof(mixed));
 }
 #endif
 
@@ -455,7 +500,11 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         advance(&q,i,false);
         if (!(p->stripe%16)) {
             uint32_t t=TICKS_READ();
-            scale[m]=prepare(m*CASES+id,fast,1);
+#if W4_CHAIN
+            if (m>=4) scale[m]=run_product(m-4,fast);
+            else
+#endif
+                scale[m]=prepare(m*CASES+id,fast,1);
             pack+=TICKS_READ()-t;
         }
         if (q.ready<=i) {
@@ -514,20 +563,38 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         }
 #endif
     }
+#if W4_CHAIN
+    const uint32_t mix_start=TICKS_READ();
+    combine(id);
+    const uint32_t mix_ticks=TICKS_READ()-mix_start;
+#endif
     const uint32_t total=TICKS_READ()-begin;
     dma_wait();
     q.status |= W_PI;
     const uint32_t restore=t64_pi_set(prior);
     if (restore!=prior || (q.status&4u) || q.ready!=q.n || q.issued!=q.n) return false;
+#if W4_CHAIN
+    if (!check_mix(fast,id)) {
+        debugf("ERROR,W4,chain mismatch,trial=%u,mode=%u,fast=%u,id=%u\n",trial,mode,fast,id);
+        return false;
+    }
+#endif
     for (unsigned j=0; j<ROWS; ++j) {
         int32_t target=gold[fast*CASES+id][j];
         float ref=factor_for((j/N)*CASES+id);
+#if W4_CHAIN
+        if (fast && j>=4*N) ref=fold_factor[(j/N-4)*CASES+id];
+#endif
         if (scale[j/N]!=ref || join(j)!=target || out[j]!=(float)target*ref) {
             debugf("ERROR,W4,trial=%u,mode=%u,fast=%u,id=%u,lane=%u,want=%ld,got=%ld\n",
                    trial,mode,fast,id,j,(long)target,(long)join(j));
             return false;
         }
     }
+#if W4_CHAIN
+    debugf("WFOUR,MIX,%u,%u,%u,%u,%lu,%08lx\n",trial,mode,fast,id,
+           (unsigned long)mix_ticks,(unsigned long)hash32(mixed,sizeof(mixed)));
+#endif
     debugf("WFOUR,R,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%08lx,%08lx,%08lx,%08lx,%u,%u,%u,%lu,%08lx,%08lx\n",
         trial,mode,fast,id,(unsigned long)pack,(unsigned long)setup,(unsigned long)first,
         (unsigned long)active,(unsigned long)cpu,(unsigned long)(total-wait),
@@ -705,6 +772,9 @@ int main(void) {
     unsigned proof=ok?prove_guard():0;
     debugf("WFOUR,GUARD,%u\n",proof);
     ok=ok && proof==7;
+#if W4_CHAIN
+    debugf("WFOUR,CHAIN,%s\n",CHAIN_SHA);
+#endif
 #endif
     unsigned rows=0;
     for (unsigned t=0; ok && t<TRIALS; ++t)
