@@ -1,4 +1,33 @@
-# trainer_core — the one C2K trainer
+# Tensor64 unified trainer
+
+## Choose an experiment
+
+Install the matching PyTorch build on the training host. The CLI adds one typed configuration dependency. Existing worker entry points still work.
+
+```sh
+python -m pip install -r trainer_core/requirements-cli.txt
+python -m trainer_core --help
+python -m trainer_core l1 --data data/english --manifest-sha256 "$MANIFEST_SHA256" \
+    --run runs/f128 --steps 4096 --dry-run
+python -m trainer_core c2k --model c2k117m --profile 4090 \
+    --mix-json mix.json --val-bin val.bin --out-dir runs/c2k --dry-run
+python -m trainer_core benchmark --model c2k117m --profile 4090 \
+    --mix-json mix.json --out-dir runs/comparison --dry-run
+```
+
+A dry run emits the resolved command, configuration digest and L1 batch geometry. Remove `--dry-run` to execute. Launch once on the machine. The L1 launcher starts its own local ranks. Workers accept the same command via `python -m trainer_core.l1.train_dual` under torchrun. Keep one output directory per independent experiment.
+
+## L1 on one or two cards
+
+`l1/recipe.py` defines the typed arguments. `experiment.py` builds the launch plan. `l1/runtime.py` checks input identity, handles per-rank random state and controls optional profiling. Both local and distributed training call `ranked_step` in `l1/distributed.py`.
+
+* One target checkpoint on two 4090s uses the defaults. Each rank sees 128 of the 256 global rows. For two concurrent experiments use `--ranks 1` once per card with disjoint device visibility and output directories. Each then accumulates two microbatches.
+* All paths divide by the global valid-target count. The DDP hook sums dense gradients. Sparse Engram updates use the coalesced union of touched rows. Ranks agree on the empty-microbatch fallback before entering collectives.
+* `--backend ada-tiled` changes the reduction order. Record it as a separate trajectory. `--backend ddp` uses the PyTorch path. For CPU tests use `--device cpu --backend ddp --writer native` and small row counts.
+* Use `--trace-wait 3 --trace-steps 4` to record native profiler traces in an isolated run. Include writer drain in unprofiled timing.
+* `--resume` requires the same implementation, numerical settings, input identities, RNGs and next global batch. `--steps` is an absolute stopping step. A new kernel, dataset or rank layout requires a recorded fork.
+
+## C2K workers
 
 One trainer, one config per model, one profile per card, one kernel registry.
 Runs on CPU (parity/smoke) and CUDA (training); MLX is a host for the same

@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import math
 import os
 import signal
 import time
@@ -10,9 +9,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.nn import functional as F
 
 from .data import digest
+from .distributed import ranked_step
 from .model import CONTEXT, HASH_SALTS, R1
 from .qat import QAT
 
@@ -70,49 +69,12 @@ def optimizers(model):
 
 
 def train_step(model, dense, sparse, params, batch, micro, step, device):
-    targets = int(batch[:, 4].sum())
-    if not targets:
-        return None
-    model.zero_grad(set_to_none=True)
-    load = torch.zeros_like(model.route_ema, dtype=torch.int64)
-    ce_sum = torch.zeros((), device=device)
-    for start in range(0, len(batch), micro):
-        chunk = batch[start:start + micro]
-        if not chunk[:, 4].any():
-            continue
-        x, y, seg, pos, mask = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
-            logits, counts = model(x, seg, pos)
-        ce = F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none")
-        loss = (ce * mask.flatten()).sum()
-        (loss / targets).backward()
-        ce_sum.add_(loss.detach())
-        load.add_(counts)
-    grad = model.engram.rows.weight.grad
-    if grad is not None:
-        grad = grad.coalesce()
-    squares = [p.grad.float().norm().square() for p in params if p.grad is not None]
-    if grad is not None:
-        squares.append(grad.values().float().norm().square())
-    norm = torch.stack(squares).sum().sqrt()
-    loss_value, norm_value = (torch.stack((ce_sum / targets, norm))).tolist()
-    if not (math.isfinite(loss_value) and math.isfinite(norm_value)):
-        raise RuntimeError(f"nonfinite loss or grad at step {step}")
-    lr = .0003 * min(step / 256, 1)
-    coefficient = min(1.0, 1.0 / max(norm_value, 1e-6))
-    torch._foreach_mul_([p.grad for p in params if p.grad is not None], coefficient)
-    for group in dense.param_groups:
-        group["lr"] = lr
-    dense.step()
-    if grad is not None:
-        sparse.update(grad, coefficient, lr)
-    model.balance(load)
-    return {"loss": loss_value, "grad_norm": norm_value, "lr": lr, "valid_targets": targets,
-            "live_inputs": int((batch[:, 2] >= 0).sum()), "routed_slots_by_site": load.sum(1).tolist()}
+    """Compatibility entry point used by the original single-card pilots."""
+    return ranked_step(model, dense, sparse, params, batch, micro, step, device, 0, 1)
 
 
-def batch_digest(data, cursor):
-    return hashlib.sha256(data[cursor:cursor + 256].tobytes()).hexdigest()
+def batch_digest(data, cursor, rows=256):
+    return hashlib.sha256(data[cursor:cursor + rows].tobytes()).hexdigest()
 
 
 def atomic_save(run, state):

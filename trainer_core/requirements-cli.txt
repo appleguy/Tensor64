@@ -1,0 +1,2 @@
+# Only the experiment entry point needs Tyro. Use the host's existing PyTorch build.
+tyro==1.0.17

@@ -1,4 +1,6 @@
-"""R1 supervised-target update across two data-parallel ranks."""
+"""R1 supervised-target update on one device or across local data-parallel ranks."""
+from contextlib import nullcontext
+
 import numpy as np
 import torch
 import torch.distributed as dist
@@ -52,49 +54,79 @@ def sum_sparse(gradient, table):
     all_values = padded_values.new_empty((world * pad_size, table.size(1)))
     dist.all_gather_into_tensor(all_ids, padded_ids)
     dist.all_gather_into_tensor(all_values, padded_values)
-    mask = torch.arange(pad_size, device=device)[None] < torch.tensor(lengths, device=device)[:, None]
-    return torch.sparse_coo_tensor(all_ids[mask.flatten()][None], all_values[mask.flatten()],
+    # Host lengths are already known. Slicing avoids two mask.nonzero()
+    # device synchronizations and preserves rank-major order for coalescing.
+    def compact(tensor):
+        if min(lengths) == pad_size:
+            return tensor
+        return torch.cat([block[:n] for block, n in zip(tensor.split(pad_size), lengths)])
+
+    return torch.sparse_coo_tensor(compact(all_ids)[None], compact(all_values),
                                    table.shape, device=device).coalesce()
 
+
 def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None):
-    if len(batch) % (micro * world):
+    """Apply one global update. Every local rank sees the same read-only host rows.
+
+    Count targets once before microbatching. DDP uses SUM since each local
+    numerator is already scaled by the global denominator. Coalesce sparse
+    rows across ranks before clipping or advancing any optimizer clocks.
+    """
+    if micro < 1 or world < 1 or not 0 <= rank < world or step < 1:
+        raise ValueError("invalid step, microbatch or rank")
+    if world > 1 and len(batch) % (micro * world):
         raise ValueError("fixed global batch must divide evenly across ranks")
+    if world == 1 and reducer is not None:
+        raise ValueError("a local update must not use DDP")
     count = int(batch[:, 4].sum())
     if not count:
         return None
-    # All ranks see identical global CPU rows. Keep empty and accumulated
-    # updates on the original, rank-safe synchronous reduction path.
-    fast = (reducer is not None and len(batch) == micro * world
-            and batch[:, 4].reshape(world, -1).any(1).all())
+
+    # A reducer forward must be paired with a backward on every rank.
+    # Decide from the whole host batch before entering any collectives.
+    fast = reducer is not None and batch[:, 4].reshape(len(batch) // micro, -1).any(1).all()
     forward = reducer if fast else model
     model.zero_grad(set_to_none=True)
     loads = torch.zeros_like(model.route_ema, dtype=torch.int64)
     ce_total = torch.zeros((), device=device)
-    for first in range(rank * micro, len(batch), micro * world):
+    stride = micro * world
+    for first in range(rank * micro, len(batch), stride):
         chunk = batch[first:first + micro]
         if not chunk[:, 4].any():
             continue
         x, y, seg, pos, mask = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            logits, route = forward(x, seg, pos)
-        ce = (F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none") * mask.flatten()).sum()
-        (ce / count).backward()
+        # no_sync covers both forward and backward. The final microbatch
+        # reduces the accumulated dense gradients in the background.
+        accumulation = fast and first + stride < len(batch)
+        with reducer.no_sync() if accumulation else nullcontext():
+            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+                logits, route = forward(x, seg, pos)
+            losses = F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none")
+            ce = (losses * mask.flatten()).sum()
+            (ce / count).backward()
         ce_total.add_(ce.detach())
         loads.add_(route)
-    if not fast:
-        sum_dense(params, device)
-    grad = sum_sparse(model.engram.rows.weight.grad, model.engram.rows.weight)
-    dist.all_reduce(loads)
-    dist.all_reduce(ce_total)
-    norm_squared = [p.grad.float().norm().square() for p in params]
+
+    table = model.engram.rows.weight
+    grad = table.grad
+    if world > 1:
+        if not fast:
+            sum_dense(params, device)
+        grad = sum_sparse(grad, table)
+        dist.all_reduce(loads)
+        dist.all_reduce(ce_total)
+    elif grad is not None:
+        grad = grad.coalesce()
+    grads = [p.grad for p in params if p.grad is not None]
+    norm_squared = [g.float().norm().square() for g in grads]
     if grad is not None:
-        norm_squared.append(grad.values().norm().square())
+        norm_squared.append(grad.values().float().norm().square())
     loss, norm = torch.stack((ce_total / count, torch.stack(norm_squared).sum().sqrt())).tolist()
     if not np.isfinite([loss, norm]).all():
         raise FloatingPointError(f"nonfinite update {step}")
     coefficient = min(1.0, 1.0 / max(norm, 1e-6))
     lr = .0003 * min(step / 256, 1)
-    torch._foreach_mul_([p.grad for p in params], coefficient)
+    torch._foreach_mul_(grads, coefficient)
     for group in dense.param_groups:
         group["lr"] = lr
     dense.step()
@@ -104,6 +136,7 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     return {"loss": loss, "grad_norm": norm, "lr": lr, "valid_targets": count,
             "live_inputs": int((batch[:, 2] >= 0).sum()),
             "routed_slots_by_site": loads.sum(1).tolist()}
+
 
 class DenseForward(torch.nn.Module):
     """Only dense leaves enter DDP. Original R1 retains checkpoint ownership."""
