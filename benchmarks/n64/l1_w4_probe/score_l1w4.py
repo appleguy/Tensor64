@@ -34,11 +34,13 @@ def check(log, rom, *, console_session=None, with_rows=False):
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
     assert len(guest) == 290
     start, done = guest[0], guest[-1]
-    assert start[:4] == ["WFOUR", "START", "1", "E3fix-ceea59df"]
+    v = start[2]
+    assert v in ("1", "2") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
     assert start[6:] == ["132096", "3", "8", "1"]
     assert len(start[4]) == 64 and int(start[4], 16) and start[4].encode() in body
     assert len(start[5]) == 8 and int(start[5], 16)
-    assert done[:6] == ["WFOUR", "DONE", "1", "1", "288", "16"] and len(done) == 7
+    assert done[:6] == ["WFOUR", "DONE", v, "1", "288", "16"] and len(done) == 7
     assert int(done[6], 16) & 13 == 1
     rows = []
     signatures = {}
@@ -56,12 +58,15 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert d["total"] == d["ready"] + d["wait"] < HZ
         assert d["ready"] >= d["active"] + d["pack"] + d["setup"]
         assert (d["cpu"] == 0) == (mode == 0)
-        assert d["length"] == (74304 if mode == 3 else 16512 if mode >= 2 else 0)
+        assert d["length"] == (74304 if mode == 3 or (v == "2" and mode == 5) else 16512 if mode >= 2 else 0)
         if mode >= 2:
             boots.add(d["boot"])
             assert d["phase"] == 0x000f0305 and d["restore"] == d["boot"]
-            assert d["pack"] <= d["pi_start"] <= d["ready"]
-            if mode == 5:
+            if v == "2" and mode in (4, 5):
+                assert 0 <= d["pi_start"] < d["pack"]
+            else:
+                assert d["pack"] <= d["pi_start"] <= d["ready"]
+            if v == "1" and mode == 5:
                 assert d["pi_start"] >= d["active"] + d["pack"]
             else:
                 assert d["pi_start"] <= d["ready"] - d["active"]
@@ -77,8 +82,12 @@ def check(log, rom, *, console_session=None, with_rows=False):
                   rom_sha=digest, ares_sha=None if console_session else ares[0],
                   fixture=start[4], panel_fnv=start[5], phase="000f0305", signatures=signatures,
                   trials=len(rows), checked_i32=512*len(rows), modes={})
+    modes = MODES
+    if v == "2":
+        modes = MODES[:4] + ("early_short", "early_long")
+        result["input"] = "fp32"
     for f in (0, 1):
-        for i, mode in enumerate(MODES):
+        for i, mode in enumerate(modes):
             group = [d for d in rows if d["mode"] == i and d["fast"] == f]
             assert len(group) == 24
             fields = {k: median(d[k] for d in group) for k in FIELDS[4:12]}

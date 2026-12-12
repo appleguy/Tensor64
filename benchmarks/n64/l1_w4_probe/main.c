@@ -21,7 +21,7 @@ enum { KERNEL, RESIDENT, SHORT, LONG, CPU_LAST, PI_LAST, MODES };
 #define PUBLISHED (SP_DMEM[0xf10 / 4])
 
 typedef struct {
-    struct { int16_t pair[64]; uint16_t rem[32]; } group[8];
+    struct { union { int16_t pair[64]; uint32_t word[32]; }; uint16_t rem[32]; } group[8];
     struct { int16_t high, low; } bias[8];
 } operand;
 _Static_assert(sizeof(operand)==1568, "activation DMA length");
@@ -40,7 +40,69 @@ static uint32_t hash32(const void *p, unsigned n) {
     return h;
 }
 
-static void prepare(const int16_t *x, bool fast) {
+#if W4_FP
+#define W4_VERSION "2"
+static inline int round_code(float x) {
+    float bits;
+    int result;
+    __asm__("round.w.s %0,%1":"=f"(bits):"f"(x));
+    __asm__("mfc1 %0,%1":"=r"(result):"f"(bits));
+    return result;
+}
+
+static inline uint32_t magnitude(float x) {
+    union { float f; uint32_t u; } bits={.f=x};
+    return bits.u & 0x7fffffffu;
+}
+
+static inline float factor_for(unsigned id) { return factor[id]; }
+
+static inline __attribute__((always_inline)) float fold_input(const float *x,bool fast) {
+    // Positive FP32 bit patterns are ordered by unsigned magnitude.
+    // The fixture generator accepts finite inputs only.
+    uint32_t m[4]={magnitude(1.e-8f),0,0,0};
+    for (unsigned i=0; i<N; i+=4) {
+        #pragma GCC unroll 4
+        for (unsigned j=0; j<4; ++j) {
+            uint32_t v=magnitude(x[i+j]);
+            if (v>m[j]) m[j]=v;
+        }
+    }
+    for (unsigned j=1; j<4; ++j) if (m[j]>m[0]) m[0]=m[j];
+    union { uint32_t u; float f; } max={.u=m[0]};
+    const float scale=max.f/8191.0f;
+    const float inv=1.0f/scale;
+    for (unsigned g=0; g<8; ++g) {
+        int sum=0;
+        #pragma GCC unroll 4
+        for (unsigned j=0; j<32; ++j) {
+            int l=round_code(*x++ * inv), r=round_code(*x++ * inv);
+            int q=r>>4;
+            if (fast) {
+                q=(r+7+(q&1))>>4;
+                r=q*16;
+            } else {
+                act.group[g].rem[j]=(uint16_t)((r&15)<<12);
+            }
+            sum+=l+r;
+            act.group[g].word[j]=((uint32_t)l<<16)|(uint16_t)(q-l);
+        }
+        act.bias[g].high=(int16_t)((-sum)>>4);
+        act.bias[g].low=(int16_t)((-sum)&15);
+    }
+    data_cache_hit_writeback(&act,sizeof(act));
+    return scale*(1.0f/64.0f);
+}
+
+static float prepare(unsigned id, bool fast) {
+    if (fast) return fold_input(raw[id],true);
+    return fold_input(raw[id],false);
+}
+#else
+#define W4_VERSION "1"
+static inline float factor_for(unsigned id) { (void)id; return 1.0f/(8191.0f*64.0f); }
+static float prepare(unsigned id, bool fast) {
+    const int16_t *x=acts[id];
     for (unsigned g=0; g<8; ++g) {
         int sum=0;
         for (unsigned j=0; j<32; ++j) {
@@ -61,22 +123,27 @@ static void prepare(const int16_t *x, bool fast) {
         act.bias[g].low=(int16_t)((-sum)&15);
     }
     data_cache_hit_writeback(&act,sizeof(act));
+    return factor_for(id);
 }
+#endif
 
 static inline int32_t join(unsigned i) {
     unsigned start=(i&~7u)*2+(i&7u);
     return (int32_t)(((uint32_t)halves[start+8]<<16)|halves[start]);
 }
 
-static void consume(unsigned stripe) {
+static void consume(unsigned stripe,float scale) {
     unsigned first=stripe*32;
     data_cache_hit_invalidate(halves+first*2,128);
     for (unsigned i=first; i<first+32; ++i)
-        out[i]=(float)join(i)*(1.0f/(8191.0f*64.0f));
+        out[i]=(float)join(i)*scale;
 }
 
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
-    const unsigned len=mode==LONG?74304:mode>=SHORT?16512:0;
+    const bool early=W4_FP && mode>=CPU_LAST;
+    const bool last=!W4_FP && mode==CPU_LAST;
+    const bool delay=!W4_FP && mode==PI_LAST;
+    const unsigned len=(mode==LONG || (early && mode==PI_LAST))?74304:mode>=SHORT?16512:0;
     uint32_t prior=0,phase=0,restore=0;
     dma_wait();
     if (len) {
@@ -90,9 +157,11 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     }
     memset(halves,0xa5,sizeof(halves));
     data_cache_hit_writeback_invalidate(halves,sizeof(halves));
-    if (mode==KERNEL) prepare(acts[id],fast);
+    float scale=0;
+    if (mode==KERNEL) scale=prepare(id,fast);
     uint32_t begin=TICKS_READ(), pi=0, cpu=0, seen=0;
-    if (mode!=KERNEL) prepare(acts[id],fast);
+    if (early) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+    if (mode!=KERNEL) scale=prepare(id,fast);
     uint32_t prepared=TICKS_READ();
     args[0]=PhysicalAddr(&act);
     args[1]=PhysicalAddr(body);
@@ -101,7 +170,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     data_cache_hit_writeback(args,sizeof(args));
     rsp_load_data(args,sizeof(args),0xf00);
     uint32_t launch=TICKS_READ();
-    if (len && mode!=PI_LAST) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+    if (len && !early && !delay) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
     uint32_t run=TICKS_READ();
     rsp_run_async();
     for (unsigned s=0; s<STRIPES; ++s) {
@@ -112,20 +181,20 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
             }
         }
         if (!s) seen=TICKS_READ();
-        if (mode!=KERNEL && mode!=CPU_LAST) {
+        if (mode!=KERNEL && !last) {
             uint32_t a=TICKS_READ();
-            consume(s);
+            consume(s,scale);
             cpu+=TICKS_READ()-a;
         }
     }
     while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-run>COUNT_HZ) goto fail;
     uint32_t stopped=TICKS_READ();
-    if (mode==CPU_LAST) {
+    if (last) {
         uint32_t a=TICKS_READ();
-        for (unsigned s=0; s<STRIPES; ++s) consume(s);
+        for (unsigned s=0; s<STRIPES; ++s) consume(s,scale);
         cpu=TICKS_READ()-a;
     }
-    if (mode==PI_LAST) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+    if (delay) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
     uint32_t ready=TICKS_READ();
     if (len) dma_wait();
     uint32_t end=TICKS_READ();
@@ -136,7 +205,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     if (mode==KERNEL) data_cache_hit_invalidate(halves,sizeof(halves));
     for (unsigned j=0; j<N; ++j) {
         int32_t target=gold[fast*CASES+id][j];
-        if (join(j)!=target || (mode!=KERNEL && out[j]!=(float)target*(1.0f/(8191.0f*64.0f)))) {
+        if (scale!=factor_for(id) || join(j)!=target || (mode!=KERNEL && out[j]!=(float)target*factor_for(id))) {
             debugf("ERROR,W4,trial=%u,mode=%u,fast=%u,id=%u,lane=%u,want=%ld,got=%ld\n",
                 trial,mode,fast,id,j,(long)target,(long)join(j));
             return false;
@@ -174,7 +243,7 @@ int main(void) {
         ok=t64_pi_set(boot)==boot && ok && hash32(body,sizeof(body))==PANEL_FNV;
         rsp_load(&rsp_l1w4);
     }
-    debugf("WFOUR,START,1," T64_PI_REQUIRED ",%s,%08lx,%u,%u,%u,%u\n",
+    debugf("WFOUR,START," W4_VERSION "," T64_PI_REQUIRED ",%s,%08lx,%u,%u,%u,%u\n",
         SOURCE_SHA,(unsigned long)PANEL_FNV,(unsigned)sizeof(body),TRIALS,CASES,ok);
     unsigned rows=0;
     for (unsigned t=0; ok && t<TRIALS; ++t)
@@ -185,6 +254,6 @@ int main(void) {
                     rows+=ok;
                     sc64aux_poll();
                 }
-    debugf("WFOUR,DONE,1,%u,%u,%lu,%08lx\n",ok,rows,(unsigned long)PUBLISHED,(unsigned long)*SP_STATUS);
+    debugf("WFOUR,DONE," W4_VERSION ",%u,%u,%lu,%08lx\n",ok,rows,(unsigned long)PUBLISHED,(unsigned long)*SP_STATUS);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }

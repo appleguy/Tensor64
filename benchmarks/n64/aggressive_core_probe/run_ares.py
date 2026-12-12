@@ -17,6 +17,10 @@ from pathlib import Path
 def run_ares(rom: Path, ares: Path, log: Path, timeout: float, protocol: str = "core") -> None:
     terminal = {"core": "CEIL,DONE,v=1,ok=", "panel": "PANEL,DONE,2,", "cache": "PANEL,DONE,3,",
                 "w4": "WFOUR,DONE,1,"}[protocol]
+    # The next field is success. Keep protocol version separate from that bit.
+    endings = (terminal, "WFOUR,DONE,2,") if protocol == "w4" else (terminal,)
+    successes = tuple(s + "1," for s in endings)
+    failures = ("ERROR,", "T64BENCH,CRASH") + tuple(s + "0" for s in endings)
     # Process stdout is streamed to the log. Completion comes from the guest's
     # success/error line, never from creation of an output file.
     env = dict(os.environ, VK_ICD_FILENAMES="/dev/null", VK_DRIVER_FILES="/dev/null",
@@ -65,9 +69,9 @@ def run_ares(rom: Path, ares: Path, log: Path, timeout: float, protocol: str = "
                         evidence.write(ln + "\n")
                         if "Vulkan Enabled" in ln or "paraLLEl-RDP" in ln:
                             state = "Ares selected the GPU path"
-                        elif ln.startswith(("ERROR,", "T64BENCH,CRASH", terminal + "0")):
+                        elif ln.startswith(failures):
                             state = "Guest failure: " + ln
-                        elif ln.startswith(terminal + "1,"):
+                        elif ln.startswith(successes):
                             state = "passed"
                         else:
                             continue

@@ -169,7 +169,8 @@ def issue(fast):
 
 def generate(source=None, root=Path("obj")):
     blob = Path(source).read_bytes() if source else synth()
-    panel, activations, gold = build(blob)
+    panel, activations, gold = build(blob[:173057])
+    assert len(blob) in (140289, 173057, 189473)
     fs = root / "fsroot"
     fs.mkdir(parents=True, exist_ok=True)
     (fs / "panel.bin").write_bytes(panel)
@@ -183,6 +184,24 @@ def generate(source=None, root=Path("obj")):
         h.append(f"static const {decl}[{len(data)}][512] ALIGNED = {{")
         h.extend("{" + ",".join(map(str, row)) + "}," for row in data)
         h.append("};")
+    if len(blob) == 189473:
+        raw = struct.unpack_from(">4096f", blob, 173057)
+        factors = struct.unpack_from(">8f", blob, 189441)
+
+        def f32(x):
+            return struct.unpack(">f", struct.pack(">f", x))[0]
+
+        h += ['#define W4_FP 1', 'static const float raw[8][512] ALIGNED = {']
+        for i in range(8):
+            vec = raw[i * 512:(i + 1) * 512]
+            scale = f32(max(max(map(abs, vec)), f32(1.e-8)) / 8191)
+            inv = f32(1 / scale)
+            assert scale / 64 == factors[i]
+            assert tuple(round(f32(x * inv)) for x in vec) == tuple(activations[i])
+            h.append("{" + ",".join(x.hex()+"f" for x in vec) + "},")
+        h += ["};", "static const float factor[8] = {" + ",".join(x.hex()+"f" for x in factors) + "};"]
+    else:
+        h += ['#define W4_FP 0']
     (root / "fixture.h").write_text("\n".join(h) + "\n")
 
 

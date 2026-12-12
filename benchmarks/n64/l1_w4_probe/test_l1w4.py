@@ -91,3 +91,74 @@ def test_pipeline_steady_state_and_dma_boundaries():
                 if insn.op == "addu" and insn.operands[0] == "t4":
                     base = offset
         assert addresses == list(range(0, 1024, 8)) + [0, 8, 16, 24]
+
+
+def test_v2_fp32_roundtrip_and_factor_rejection(tmp_path):
+    import pytest
+
+    source = bytearray(g.synth())
+    for i in range(8):
+        struct.pack_into(">h", source, 132097 + 1024*i, 8191)
+    panel, vectors, gold = g.build(source)
+    data = source + b''.join(struct.pack(">512i", *v) for v in gold)
+    data += b''.join(struct.pack(">512f", *v) for v in vectors)
+    data += struct.pack(">8f", *([1/64]*8))
+    fixture = tmp_path/"fixture.bin"
+    fixture.write_bytes(data)
+    g.generate(fixture, tmp_path)
+    assert "#define W4_FP 1" in (tmp_path/"fixture.h").read_text()
+    assert (tmp_path/"fsroot"/"panel.bin").read_bytes() == panel
+    data[-1] ^= 1
+    fixture.write_bytes(data)
+    with pytest.raises(AssertionError):
+        g.generate(fixture, tmp_path)
+
+
+def test_wfour_protocol_identity_and_early_dma(tmp_path):
+    import pytest
+    from benchmarks.n64.l1_w4_probe import score_l1w4 as score
+
+    rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
+    for v in ["1", "2"]:
+        head = "WFOUR,START," + v + ",E3fix-ceea59df," + "b"*64
+        rom.write_bytes(head.encode())
+        lines = ["ROM_SHA256=" + score.sha(rom), "ARES_SHA256=" + "1"*64,
+                 head + ",11223344,132096,3,8,1"]
+        for t in range(3):
+            for k in range(6):
+                m = (k + 2*t) % 6
+                early = v == "2" and m in (4, 5)
+                late = v == "1" and m == 5
+                for j in range(8):
+                    for z in range(2):
+                        fast, case = (j+t+z)&1, (j+t)%8
+                        length = 74304 if m == 3 or early and m == 5 else 16512 if m >= 2 else 0
+                        start = 2 if early else 80 if late else 12 if length else 0
+                        row = [t, m, fast, case, 10, 3, 5, 60, 4 if m else 0, 86, 6, 92, length, start]
+                        tail = "03,000f0305,03" if length else "0,0,0"
+                        lines.append("WFOUR,R," + ",".join(map(str, row)) + f",{tail},{16*fast+case:08x}")
+        lines.append(f"WFOUR,DONE,{v},1,288,16,1")
+
+        def check(records):
+            log.write_text("\n".join(records) + "\n")
+            return score.check(log, rom)
+
+        receipt = check(lines)
+        assert receipt["checked_i32"] == 147456 and receipt["evidence"] == "EMU"
+        assert ("exact-early_long" in receipt["modes"]) == (v == "2")
+        mixed = lines.copy()
+        mixed[-1] = f"WFOUR,DONE,{3-int(v)},1,288,16,1"
+        with pytest.raises(AssertionError):
+            check(mixed)
+        swapped = lines.copy()
+        swapped[3], swapped[4] = swapped[4], swapped[3]
+        with pytest.raises(AssertionError):
+            check(swapped)
+        if v == "2":
+            wrong = lines.copy()
+            target = 3 + 4*8*2
+            fields = wrong[target].split(",")
+            fields[2+score.FIELDS.index("pi_start")] = "12"
+            wrong[target] = ",".join(fields)
+            with pytest.raises(AssertionError):
+                check(wrong)
