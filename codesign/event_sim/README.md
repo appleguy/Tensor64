@@ -1,5 +1,9 @@
 # Tick: Tensor64 event-based simulator (panelist front door)
 
+For the three-pass L1 MoE, see [L1 decode and PI timing history](l1_tick.md).
+The L1 default is **E3fix 5/3/15/0 at 22.86 MB/s**. Stock requires 5/4/15/0.
+Legacy frozen predictions retain their original assumptions.
+
 **Tick = event simulation; Sum = frozen analytical forecasts; Pipe = planned pipeline tool.** Tick predictions are **SIM, not MEASURED-PHYS**. The old Sum freezes and their SHA256SUMS are immutable. Use a *separate pinned Git archive export* for each model/arm; no `.git` directory or Git invocation is needed by the CLI. The common Python 3.15 venv is read-only, calibration inputs are verified by SHA256, and with bytecode disabled the CLI writes only under its own `--out`. Choose independent output directories for all arms.
 
 ```sh

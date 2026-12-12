@@ -27,7 +27,8 @@ class Profile:
 DEFAULT = "e3fix"
 PROFILES = {
     # E3fix rates include the transfer stream's overhead. No additional stock intercept.
-    "e3fix": Profile("E3fix-ceea59df", (5, 3, 15, 0), 68_845_637 / 2**25, 0),
+    "e3fix": Profile("E3fix-ceea59df", (5, 3, 15, 0), COUNT_HZ / 22_860_000, 0),
+    "e3fix_sweep": Profile("E3fix-ceea59df", (5, 3, 15, 0), 68_845_637 / 2**25, 0),
     "stock": Profile("stock", (5, 4, 15, 0), 2.407765, 57.967),
     "control": Profile("stock", (5, 5, 15, 1), 3.162714, 54.429),
 }

@@ -8,7 +8,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(COUNT_HZ, 46_875_000)
         p = PROFILES[DEFAULT]
         self.assertEqual(p.dom1, (5, 3, 15, 0))
-        self.assertEqual(p.service(2**25), 68_845_637)
+        self.assertEqual(p.service(22_860_000), COUNT_HZ)
+        self.assertEqual(PROFILES["e3fix_sweep"].service(2**25), 68_845_637)
         self.assertEqual(PROFILES["stock"].dom1, (5, 4, 15, 0))
         self.assertLess(abs(PROFILES["stock"].service(65536) - 157854), 40)
         with self.assertRaises(ValueError):
