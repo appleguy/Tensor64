@@ -8,7 +8,9 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 W4 L1"
 T64_PI_PWD ?= 3
 T64_W4_CPU ?= 0
-CFLAGS += -DT64_W4_CPU=$(T64_W4_CPU) -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
+T64_W4_SPLIT ?= 0
+T64_W4_DIAG ?= 0
+CFLAGS += -DT64_W4_DIAG=$(T64_W4_DIAG) -DT64_W4_SPLIT=$(T64_W4_SPLIT) -DT64_W4_CPU=$(T64_W4_CPU) -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off

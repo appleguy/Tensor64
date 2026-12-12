@@ -16,7 +16,11 @@
 
 DEFINE_RSP_UCODE(rsp_l1w4);
 
-enum { N=512, STRIPES=W4_STREAM?96:W4_QKV?32:16, ROWS=STRIPES*32, CASES=8, TRIALS=3, COUNT_HZ=46875000 };
+#if T64_W4_DIAG && (!W4_STREAM || !T64_W4_SPLIT)
+#error Stream diagnostic requires the split fixture
+#endif
+
+enum { N=512, STRIPES=W4_STREAM?96:W4_QKV?32:16, ROWS=STRIPES*32, CASES=8, TRIALS=T64_W4_DIAG?9:3, COUNT_HZ=46875000 };
 enum { KERNEL, RESIDENT, SHORT, LONG, CPU_LAST, PI_LAST, MODES };
 #define PUBLISHED (SP_DMEM[0xf10 / 4])
 
@@ -47,7 +51,11 @@ static uint32_t hash32(const void *p, unsigned n) {
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if W4_STREAM
+#if T64_W4_DIAG
+#define W4_VERSION "7"
+#elif W4_STREAM && T64_W4_SPLIT
+#define W4_VERSION "6"
+#elif W4_STREAM
 #define W4_VERSION "5"
 #elif W4_QKV
 #define W4_VERSION "4"
@@ -253,6 +261,72 @@ typedef struct {
     uint32_t status;
 } stream_queue;
 
+#if T64_W4_DIAG
+/* Preserve the failing bank before reuse. Rerun from both the same
+ * destination and the immutable boot copy with the current RSP operand.
+ * No failure may be recovered into a passing measurement. */
+static uint16_t again[2*N] ALIGNED;
+static bool replay(const void *src,const fragment *p,int32_t *value,unsigned lane,bool fast) {
+    memset(again,0x5a,sizeof(again));
+    data_cache_hit_writeback_invalidate(again,sizeof(again));
+    args[0]=PhysicalAddr(&act);
+    args[1]=PhysicalAddr(src);
+    args[2]=PhysicalAddr(again);
+    args[3]=p->count; args[4]=0; args[5]=fast;
+    data_cache_hit_writeback(args,sizeof(args));
+    rsp_load_data(args,sizeof(args),0xf00);
+    uint32_t t=TICKS_READ();
+    rsp_run_async();
+    while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-t>COUNT_HZ) return false;
+    if (PUBLISHED!=p->count) return false;
+    data_cache_hit_invalidate(again,sizeof(again));
+    unsigned k=lane-32*p->stripe;
+    k=(k&~7u)*2+(k&7u);
+    *value=(int32_t)(((uint32_t)again[k+8]<<16)|again[k]);
+    return true;
+}
+
+static void trace(const fragment *p,const int32_t *target,unsigned trial,
+                  unsigned mode,unsigned id,bool fast,unsigned fail,uint32_t prior) {
+    dma_wait();
+    uint32_t pi=W_PI;
+    uint32_t restore=t64_pi_set(prior);
+    const unsigned off=p->stripe*STRIPE_BYTES, n=p->count*STRIPE_BYTES;
+    const unsigned low=32*p->stripe,high=low+32*p->count;
+    unsigned wrong=0;
+    for (unsigned j=low; j<high; ++j) wrong+=join(j)!=target[j];
+    int32_t got=join(fail);
+    data_cache_hit_invalidate(halves+2*low,(high-low)*4);
+    int32_t uncached=join(fail);
+    data_cache_hit_invalidate(p->dst,n);
+    unsigned first=n,diff=0,last=0;
+    for (unsigned j=0; j<n; ++j) {
+        if (p->dst[j] != body[off+j]) {
+            if (!diff) first=j;
+            ++diff;
+            last=j;
+        }
+    }
+    int32_t same=0,ref=0;
+    bool a=replay(p->dst,p,&same,fail,fast);
+    bool b=a && replay(body+off,p,&ref,fail,fast);
+    debugf("WFOUR,FAULT,trial=%u,mode=%u,id=%u,fast=%u,stripe=%u,count=%u,lane=%u,wrong=%u,want=%ld,got=%ld,reread=%ld\n",
+           trial,mode,id,fast,p->stripe,p->count,fail,wrong,(long)target[fail],(long)got,(long)uncached);
+    debugf("WFOUR,BYTES,offset=%u,n=%u,diff=%u,first=%u,last=%u,boot=%08lx,ring=%08lx,ref=%08lx,pi=%lx,restore=%08lx\n",
+           off,n,diff,first,last,(unsigned long)hash32(body,sizeof(body)),
+           (unsigned long)hash32(p->dst,n),(unsigned long)hash32(body+off,n),
+           (unsigned long)pi,(unsigned long)restore);
+    for (unsigned j=first,k=0; j<n && k<12; ++j) {
+        if (p->dst[j]==body[off+j]) continue;
+        debugf("WFOUR,BYTE,%u,%02x,%02x\n",off+j,body[off+j],p->dst[j]);
+        ++k;
+    }
+    debugf("WFOUR,REPLAY,ok=%u,bank=%ld,reference=%ld,operand=%08lx\n",
+           a && b,(long)same,(long)ref,(unsigned long)hash32(&act,sizeof(act)));
+    debugf("ERROR,W4,bank quarantined\n");
+}
+#endif
+
 static inline void issue(stream_queue *q) {
     const fragment *p=&q->parts[q->issued++];
     dma_read_raw_async(p->dst,cart+p->stripe*STRIPE_BYTES,p->count*STRIPE_BYTES);
@@ -273,16 +347,29 @@ static inline void advance(stream_queue *q,unsigned cur,bool active) {
 }
 
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
+#if T64_W4_SPLIT
+    /* Paired controls on one image. A 12/3/1 stripe taper moves most
+     * bytes earlier. Try the last matrix alone and then all six. */
+    const unsigned width=mode<2?7:mode==5?8:12;
+    const unsigned banks=mode==1?3:2;
+#else
     const unsigned width=mode+7; /* stripes, 56..96 DMA tiles */
     const unsigned banks=width<9?3:2;
+#endif
     const unsigned stride=(width*STRIPE_BYTES+2047u)&~2047u;
     stream_queue q={.banks=banks};
     if (stride*banks>sizeof(ring)) return false;
     for (unsigned m=0; m<6; ++m) {
-        for (unsigned s=0; s<16; s+=width) {
+        for (unsigned s=0; s<16;) {
             if (q.n>=MAX_PANELS) return false;
-            q.parts[q.n]=(fragment){ring+(q.n%banks)*stride,m*16+s,width<16-s?width:16-s};
+            unsigned n=width<16-s?width:16-s;
+#if T64_W4_SPLIT
+            if (s==12 && (mode==4 || (mode==3 && m==5))) n=3;
+            if (s==8 && mode==5) n=6;
+#endif
+            q.parts[q.n]=(fragment){ring+(q.n%banks)*stride,m*16+s,n};
             ++q.n;
+            s+=n;
         }
     }
     memset(halves,0xa5,sizeof(halves));
@@ -372,6 +459,15 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-begin>COUNT_HZ) goto fail;
         active+=TICKS_READ()-run;
         if (PUBLISHED!=p->count) goto fail;
+#if T64_W4_DIAG
+        const int32_t *ref=gold[fast*CASES+id];
+        for (unsigned j=p->stripe*32; j<(p->stripe+p->count)*32; ++j) {
+            if (join(j)!=ref[j] || out[j]!=(float)ref[j]*factor_for(m*CASES+id)) {
+                trace(p,ref,trial,mode,id,fast,j,prior);
+                return false;
+            }
+        }
+#endif
     }
     const uint32_t total=TICKS_READ()-begin;
     dma_wait();

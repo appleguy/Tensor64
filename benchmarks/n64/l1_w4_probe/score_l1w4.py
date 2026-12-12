@@ -32,21 +32,24 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert not any(x.startswith("T64RUNNER,SESSION") for x in lines)
 
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
-    assert len(guest) == 290
+    assert len(guest) in (290,866)
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3", "4", "5") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4", "5", "6", "7") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    stream = v == "5"
-    assert start[6:] == ["792576" if stream else "264192" if v == "4" else "132096", "3", "8", "1"]
+    stream = v in ("5", "6", "7")
+    split = v in ("6", "7")
+    trials = 9 if v == "7" else 3
+    assert len(guest) == trials*96 + 2
+    assert start[6:] == ["792576" if stream else "264192" if v == "4" else "132096", str(trials), "8", "1"]
     assert len(start[4]) == 64 and int(start[4], 16) and start[4].encode() in body
     assert len(start[5]) == 8 and int(start[5], 16)
-    assert done[:6] == ["WFOUR", "DONE", v, "1", "288", "6" if stream else "8" if v == "4" else "16"] and len(done) == 7
+    assert done[:6] == ["WFOUR", "DONE", v, "1", str(trials*96), "1" if split else "6" if stream else "8" if v == "4" else "16"] and len(done) == 7
     assert int(done[6], 16) & 13 == 1
     rows = []
     signatures = {}
     expected = [(t, (k+2*t) % 6, (j+t+z) & 1, (j+t) % 8)
-                for t in range(3) for k in range(6) for j in range(8) for z in range(2)]
+                for t in range(trials) for k in range(6) for j in range(8) for z in range(2)]
     boots = set()
     for record, key in zip(guest[1:-1], expected, strict=True):
         assert record[:2] == ["WFOUR", "R"] and len(record) == (26 if stream else 20)
@@ -65,7 +68,11 @@ def check(log, rom, *, console_session=None, with_rows=False):
             d.update(zip(fields, [int(x, 16 if i >= 4 else 10) for i,x in enumerate(record[20:])], strict=True))
             width = mode + 7
             banks = 3 if mode < 2 else 2
-            assert (d["tiles"], d["banks"], d["requests"]) == (width*8, banks, 6*((16+width-1)//width))
+            requests = 6*((16+width-1)//width)
+            if split:
+                width, banks, requests = ((7,2,18),(7,3,18),(12,2,12),
+                                          (12,2,13),(12,2,18),(8,2,18))[mode]
+            assert (d["tiles"], d["banks"], d["requests"]) == (width*8, banks, requests)
             assert 0 <= d["inflight_issue"] <= (d["requests"] - 2 if banks == 3 else 0)
             assert 0 <= d["status_or"] < 16 and not d["status_or"] & 4
             assert 0 <= d["initial"] < 16 and not d["initial"] & 3
@@ -117,13 +124,17 @@ def check(log, rom, *, console_session=None, with_rows=False):
     if stream:
         assert len({d["initial"] for d in rows}) == 1
         modes = ("56x3", "64x3", "72x2", "80x2", "88x2", "96x2")
+        if split:
+            modes = ("56x2", "56x3", "96x2", "96-24-8-last", "96-24-8-all", "64-48-16-all")
+        if v == "7":
+            result["diagnostic"] = "per-fragment gold comparison, do not price throughput"
         result.update(weights=792576, output_rows=3072, macs=6*512*512,
                       initial=rows[0]["initial"], status_or=sorted({d["status_or"] for d in rows}))
     for a, variant in enumerate(variants):
         for f in (0, 1):
             for i, mode in enumerate(modes):
                 group = [d for d in rows if d["mode"] == i and d["fast"] == f and d.get("variant", 0) == a]
-                assert len(group) == 24 // len(variants)
+                assert len(group) == (trials*8) // len(variants)
                 assert {d["id"] for d in group} == set(range(8))
                 fields = {k: median(d[k] for d in group) for k in FIELDS[4:12]}
                 key = (variant+"-" if variant else "") + ("fold16-" if f else "exact-") + mode
