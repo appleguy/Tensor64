@@ -257,12 +257,24 @@ class Decode:
         q, k, v = self.qkv(tag, norm, stream, partial)
         # Give ready Q/K submits priority over the speculative CPU work.
         route = self.route(tag, norm, early_experts) if early_experts else None
+        append = self.append_history(tag, slot, q, k, v)
+        merge = self.read_history(tag, slot, append)
+        qin = self.vector(tag+".oq", "activation_quant", 512, merge)
+        o = self.matrix(tag+".o", 8, 16, qin, stream)
+        return self.vector(tag+".res1", "residual_add", 512, x, o), route
+
+    def append_history(self, tag, slot, q, k, v):
+        c = self.c
         # Q rotation and quantization, K rotation, FP16-rounded K/V scales,
         # strided K append, V append and writeback. Separate history per slot.
         append = self.cpu(tag+".append", 768*25 + 1024*48 + 4*40*4,
                           [q, k, v], "rope_kv")
         self.labels[append].update(slot=slot, positions=c.positions)
         self.counts["kv_write_range"] += 4*576
+        return append
+
+    def read_history(self, tag, slot, append):
+        c = self.c
         self.page(tag+".kv", "attention", append)
         pair = 2 if c.paired else 1
         keys, values = [], []
@@ -279,10 +291,7 @@ class Decode:
             values.append(self.command(name+".vdot", "attention", soft, 8192+512*pair,
                                        10, 8192*pair*.719*.75, kv_head=i*pair//2,
                                        queries=pair, slot=slot))
-        merge = self.cpu(tag+".merge", 512*18, values, "value_bridge")
-        qin = self.vector(tag+".oq", "activation_quant", 512, merge)
-        o = self.matrix(tag+".o", 8, 16, qin, stream)
-        return self.vector(tag+".res1", "residual_add", 512, x, o), route
+        return self.cpu(tag+".merge", 512*18, values, "value_bridge")
 
     def ffn(self, tag, norm, width, stream, route=None, coda_pin=False):
         gate = self.matrix(tag+".gate", 8, width//32, norm, stream and not coda_pin, route)

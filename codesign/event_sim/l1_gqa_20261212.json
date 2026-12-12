@@ -1,0 +1,54 @@
+{
+  "digest": "d447cabb461ead50ce525caa6a6b8e4f85a49817fbd2d5dd20548f96c78ca0cb",
+  "hz": 46875000,
+  "logs": [
+    "0862a302ba800bf1b2fa3d181a2bf0b9aa7a4a902ad06f9c6e18f67e2e056354",
+    "e7887253bfc9f3fed66c6440114925fb0b08c4767434c22a435ea70b51566081"
+  ],
+  "phase": "000f0305",
+  "reads": {
+    "blocked": {
+      "av": 3877.0,
+      "bridge": 33782.0,
+      "finish": 3112.5,
+      "qk": 5026.0
+    },
+    "reference": {
+      "av": 3848.0,
+      "bridge": 39083.0,
+      "finish": 3141.0,
+      "qk": 5055.5
+    },
+    "strided": {
+      "av": 11331.0,
+      "bridge": 33903.0,
+      "finish": 3109.5,
+      "qk": 5034.0
+    }
+  },
+  "rom": "d85eee0796a19e135469e35c73dec6a8aae796d1d5ee4258c07b097541e8cb3e",
+  "source": "l1-panel-records-gqf1-gqf2-20261212.json",
+  "unit": "Count per query pair or four-head append",
+  "writes": {
+    "cached": {
+      "keys": 4939.5625,
+      "scales": 251.3515625,
+      "values": 1635.1953125
+    },
+    "cde": {
+      "keys": 4934.4296875,
+      "scales": 244.42578125,
+      "values": 808.97265625
+    },
+    "contiguous": {
+      "keys": 4947.6953125,
+      "scales": 241.4453125,
+      "values": 1077.0703125
+    },
+    "uncached": {
+      "keys": 4982.42578125,
+      "scales": 243.96875,
+      "values": 872.49609375
+    }
+  }
+}

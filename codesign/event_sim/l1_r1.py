@@ -174,18 +174,7 @@ class R1(T.Decode):
         sub = tag+".read"
         q = self.matrix(sub+".q",8,16,z)
         q = self.cpu(sub+".rotate",512*25,[q],"q_rotate")
-        self.page(sub+".kv","attention",q)
-        keys = [self.command(f"{sub}.kdot{2*h}","attention",q,9472,18,16384*.475*.75,
-                             kv_head=h,queries=2,slot=slot) for h in range(4)]
-        p = T.price("softmax_weight")["cases"]["smooth_worst" if self.c.smooth else "peaky_random"]
-        values = []
-        for h,key in enumerate(keys):
-            name = f"{sub}.att{2*h}"
-            soft = self.cpu(name+".soft",2*(p["intercept_ticks"]+self.c.positions*p["ticks_per_key"]+128*12),
-                            [key],"softmax_bridge")
-            values.append(self.command(name+".vdot","attention",soft,9216,10,16384*.719*.75,
-                                       kv_head=h,queries=2,slot=slot))
-        v = self.cpu(sub+".merge",512*18,values,"value_bridge")
+        v = self.read_history(sub, slot, q)
         o = self.matrix(sub+".o",8,16,self.vector(sub+".oq","activation_quant",512,v))
         return self.vector(sub+".res1","residual_add",512,res,o), route
 
