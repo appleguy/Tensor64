@@ -1,0 +1,73 @@
+{
+  "cases": {
+    "double": {
+      "bridge": 131307.5,
+      "finish": 14230.5,
+      "launches": 6,
+      "samples": 36,
+      "send": 1978.0,
+      "service": 152079.5,
+      "wait": 4599.0
+    },
+    "double_burst": {
+      "bridge": 133218.5,
+      "finish": 14147.0,
+      "launches": 6,
+      "samples": 36,
+      "send": 1905.0,
+      "service": 153960.5,
+      "wait": 4659.5
+    },
+    "serial": {
+      "bridge": 128536.0,
+      "finish": 13345.5,
+      "launches": 8,
+      "samples": 36,
+      "send": 2465.5,
+      "service": 173232.0,
+      "wait": 28822.5
+    },
+    "serial_burst": {
+      "bridge": 129715.5,
+      "finish": 13526.5,
+      "launches": 8,
+      "samples": 36,
+      "send": 2482.0,
+      "service": 174764.0,
+      "wait": 28972.0
+    },
+    "single": {
+      "bridge": 130100.0,
+      "finish": 15258.0,
+      "launches": 8,
+      "samples": 36,
+      "send": 2172.5,
+      "service": 152250.0,
+      "wait": 4700.5
+    },
+    "single_burst": {
+      "bridge": 132633.5,
+      "finish": 15241.0,
+      "launches": 8,
+      "samples": 36,
+      "send": 2105.0,
+      "service": 154876.5,
+      "wait": 4772.5
+    }
+  },
+  "digest": "9ce1f101a8b0a94bb5cfec0d6a5430aea6252731dd4f47144a5751fa2e27526e",
+  "hz": 46875000,
+  "logs": [
+    "68e99779f1cb745d4f1f331e875053ddfca8c6fae0edfab15e9354a01c22457d",
+    "23cc0d4f96b08dcbce3db0665bc1eef3fa6c34fc77ba918a302f371c255a052a"
+  ],
+  "phase": "000f0305",
+  "rom": "ebb3760eb532215a90414cfb0097071c10ed11e726b9e63d9daf586d452a40c9",
+  "source": "l1-panel-records-gqg1-gqg2-20261212.json",
+  "uncached": {
+    "keys": 4966.2265625,
+    "scales": 233.609375,
+    "values": 880.0859375
+  },
+  "unit": "Count per four-head group"
+}

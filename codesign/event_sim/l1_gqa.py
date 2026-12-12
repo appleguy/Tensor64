@@ -26,6 +26,7 @@ class Measured(R.Live):
             raise ValueError("V append and consumption layouts disagree")
         if config.cpu_factor != 1 or not config.smooth or config.positions != 128:
             raise ValueError("GQA requires C128 and unscaled paired calibration")
+        self.append_price = CAL["writes"][write]
         self.read = read
         self.write = write
         super().__init__(config, **kwargs)
@@ -33,7 +34,7 @@ class Measured(R.Live):
     def append_history(self, tag, slot, q, k, v):
         # Keep old rotate and quantize prices. Replace the final store term only.
         quant = self.cpu(tag+".rotate_kv", 768*25 + 1024*48, [q, k, v], "rope_kv")
-        end = self.add(tag+".append", sum(CAL["writes"][self.write].values()), "cpu",
+        end = self.add(tag+".append", sum(self.append_price.values()), "cpu",
                        [quant], "kv_append", slot=slot, positions=128, layout=self.write)
         # K touches 32 lines per head. V uses eight partial lines (cached),
         # four whole lines (linear), or eight uncached SDs. Scales share one line.
