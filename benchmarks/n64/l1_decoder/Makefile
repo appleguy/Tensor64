@@ -27,6 +27,15 @@ $(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
 	python3 -B page_heads.py --wire $(WIRE) > $@.tmp
 	mv $@.tmp $@
 endif
+SWEEP ?= 0
+ifeq ($(SWEEP),1)
+CFLAGS += -DL1_SWEEP=1
+$(BUILD_DIR)/main.o: sweep.h $(BUILD_DIR)/sweep.inc
+$(BUILD_DIR)/sweep.inc: sweep.py capsule.bin manifest.json
+	mkdir -p $(BUILD_DIR)
+	python3 -B sweep.py > $@.tmp
+	mv $@.tmp $@
+endif
 PULSE ?= 0
 ifeq ($(PULSE),1)
 CFLAGS += -DL1_PULSE=1

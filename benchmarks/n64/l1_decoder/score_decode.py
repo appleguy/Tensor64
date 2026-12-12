@@ -20,11 +20,11 @@ def sha(value):
 def expected_writes(header, count, *, story=False):
     """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E], DONE."""
     info = header.strip().split(b",")[1:]
-    require(8 <= len(info) <= 14 and info[0] == b"START" and
+    require(8 <= len(info) <= 15 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
     edge = len(info) >= 11 and info[10] == b"1"
     stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge)
-    return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64}.get(len(info),0)
+    return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64, 15:64}.get(len(info),0)
 
 
 def media_check(rom, manifest, readback=None):
@@ -154,6 +154,46 @@ def check_pulse(rows,media):
     return report
 
 
+def check_sweep(rows,media,wire,segments):
+    require(len(rows)==64 and wire in (1,2), "sweep identity")
+    pages={p for lo,hi in segments for p in range(lo,hi,1<<17)}
+    starts={lo for lo,hi in segments}
+    require(len(pages)==493 and len(starts)==2,"sweep map")
+    report=[]
+    for k,row in enumerate(rows):
+        require(len(row)==18 and row[:3]==["Y",str(k),str(wire)], "sweep order")
+        arm=(k+(k>>3))&7
+        inside=4096*(arm&1)
+        cross=(arm>>1)&1
+        n,ticks,dma,bad,words,sig,alien=map(int,row[3:10])
+        mask,bus,got=(int(v,16) for v in row[10:13])
+        check_bus(row[13:18])
+        require(n==32*(493-2*cross) and 0<dma<=ticks<468750000 and 0<=bad<=n and
+                bad<=words<=8*bad and 0<=alien<=sig<=bad and 0<=mask<=65535 and
+                bool(mask)==bool(sig) and 0<=got<2**32,"sweep bounds")
+        want=None
+        if bad:
+            offset=bus-0x10000000
+            page=(offset-inside+16*cross)&-131072
+            start=page+inside-16*cross
+            require(page in pages and not (cross and page in starts) and
+                    0<=offset-start<=28 and offset%4==0, "sweep window")
+            want=int.from_bytes(media[offset:offset+4],"big")
+            diff=want^got
+            at_head=offset==page+inside and diff<65536
+            require(diff and (not at_head or (sig and not (diff&~mask))) and
+                    (at_head or words>sig) and
+                    (not at_head or not (diff&~(want^(want>>16))) or alien),"sweep witness")
+        else:
+            require(not bus and not got,"sweep clean")
+        if not inside and wire==2:
+            require(sig==alien,"encoded switch")
+        report.append(dict(k=k,bank=arm>>2,interior=inside,cross=cross,windows=n,ticks=ticks,
+                           dma=dma,bad=bad,words=words,sig=sig,alien=alien,mask=mask,
+                           bus=bus,got=got,want=want))
+    return report
+
+
 def check(log,rom,manifest,console_session=None):
     d=media_check(rom,manifest)
     blob=Path(log).read_bytes()
@@ -166,7 +206,7 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(8<=len(head)<=14 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=15 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
     if "sampled" in d:
         samples = d["sampled"]
@@ -184,7 +224,12 @@ def check(log,rom,manifest,console_session=None):
     edge = len(head) >= 11
     study=[]
     pulse=[]
-    if len(head)==14:
+    sweep=[]
+    if len(head)==15:
+        require(all(flag=="1" for flag in head[10:]) and n==1,"sweep flags")
+        sweep=check_sweep(ev[4:68],Path(rom).read_bytes(),d.get("_wire"),d["image"]["segments"])
+        ev=ev[:4]+ev[68:]
+    elif len(head)==14:
         require(all(flag=="1" for flag in head[10:]) and n==1 and "sampled" not in d,"pulse flags")
         pulse=check_pulse(ev[4:68],Path(rom).read_bytes())
         ev=ev[:4]+ev[68:]
@@ -196,7 +241,7 @@ def check(log,rom,manifest,console_session=None):
         ev=ev[:4]+ev[end:]
     fixes=[]
     wire=d.get("_wire",0)
-    require(not wire or (edge and len(head)==11),"wire mode requires guard")
+    require(not wire or (edge and len(head) in (11,15)),"wire mode requires guard")
     if edge:
         require(head[10]=="1","guard mode")
         media=Path(rom).read_bytes()
@@ -269,7 +314,7 @@ def check(log,rom,manifest,console_session=None):
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
                 **({"pulse":pulse} if pulse else {}), **({"page_study":study} if study else {}),
-                **({"wire":wire} if wire else {}),
+                **({"wire":wire} if wire else {}), **({"sweep":sweep} if sweep else {}),
                 **({"page_guard":fixes} if edge else {}))
 
 
