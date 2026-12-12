@@ -34,12 +34,14 @@ def cuts(width, split):
 
 
 class Guarded(Streaming):
+    supports_prefix = False
     service_source = "V9-pair"
     poll_after_first_pack = False
 
     def __init__(self, config, *, split, arithmetic, qkv, standalone=False, refinements="front"):
         if (config.profile!=T.DEFAULT or config.pi_factor!=1 or config.integrity or
-                config.dispatch_ticks!=300 or config.sp_mb!=290 or config.positions!=128):
+                config.dispatch_ticks!=300 or config.sp_mb!=290 or
+                (config.positions!=128 and not self.supports_prefix)):
             raise ValueError("need the calibrated E3fix profile and nominal CPU, SP and PI")
         super().__init__(config, buffers=BufferPlan(), events=(), math=qkv)
         if refinements not in ("front", "under_up") or standalone and refinements != "front":

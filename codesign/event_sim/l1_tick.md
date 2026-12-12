@@ -65,3 +65,25 @@ Use `--readbacks PATH` to require the hardware record check described above. Wit
 **Price provenance.** CPU fits in [whole numerics](../tick_e2e/cpu_whole_numerics_calibration.json), [softmax](../tick_e2e/softmax_weight_calibration.json), [sampling](../tick_e2e/sampler_calibration.json) and [halted paging](../tick_e2e/imem_paging.py) transfer probe behavior. F1152 extrapolates and 3,072 B overlays are hypothetical. Use 120.66 MMAC/s inclusive GEMV from workspace `research/c2k-enhancement-20261210/c2k-rsp-kernel-headroom-20261210/`. Take the slower of compute and SP service after charging the first fill once. SP DMA uses an assumed 12 Count ticks/command plus 290 MB/s, aggregated by panel. K/V costs 0.475/0.719 RSP clocks/MAC are instruction proxies. See [CPU path](../../docs/research_notes/2026-11-17_cpu_data_path_probe.md), [sector probe](../../docs/research_notes/2026-10-17_sd_measured_v1.md) and [integrity study](../../docs/research_notes/2026-10-24_fast_pi_per_pack_check_console_v1.md). Default eight synchronous 793 µs sector misses hold both PI and CPU. Optional `integrity` adds a speculative 64 RSP clocks/tile and CPU scale check. CPU issuance (300 ticks), cache handling, router (10 MMAC/s), bridge, embedding, mixture and Engram scalar work are explicit guesses. One contention replay charges 3.69% PI and 5.8% SP only on their first schedule's simultaneous ticks. These stress penalties came from different experiments, including workspace `research/c2k-enhancement-20261210/n64-opt-memory-20261210/`. They are sensitivities.
 
 **SIM-UNVALIDATED.** One complete decode graph through sampling. No instruction-level issue or hazard proof, microcode fit, numeric execution, calibrated per-bank RI arbitration, CPU cache simulator, per-tile bus bursts, VI/UI interference, SD tails, OS boot, prompt prefill or sustained-generation model. `cold` adds pinned payload service only. CPU contention and short transfers deserve direct physical validation on the intended cart with the actual driver, paging, quantization and UI. Record forced and natural routes, active masters, integrity, high-water and median/tail separately. No speed or quality guarantee.
+
+### R1 attention on the GQAX bridge image
+
+Use `codesign.event_sim.l1_gqa_bridge.simulate()` to reserve each four-KV
+group on CPU and RSP. Compare `scalar`, `scale64`, `exp2`, and `both` at
+128 positions. Each price uses 48 observations from two boots with one
+linked binary. The isolated and `burst=True` cases use different cells.
+The burst includes the effect of one 66,048-byte transfer. Issue and
+drain stay out of the price because the outer simulator owns PI. The
+burst profile cannot be combined with the contention multiplier.
+
+For lengths 1 through 128 set config.positions and choose `prefix_fixed`
+or `prefix_trim`. Both use the optimized CPU bridge. The first retains
+full RSP traffic, while the second moves ceil(n/8) K tiles, packs two
+score rows by using a skip transfer and reads 8*n bytes in each of
+eight V blocks. Both reserve the full cache. Prefix service uses just
+two observations of one input per length. Every fourth length uses
+an arithmetic stress case. Use the repeated full-length sample for
+throughput estimates. Never sum the prefix and full-length gains.
+Per-group SP time is a containment check on bandwidth. Its placement
+within the group remains an estimate. This profile uses the V10 schedule
+and omits the C13 correction, linker effects and SD qualification.

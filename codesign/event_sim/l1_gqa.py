@@ -24,7 +24,8 @@ class Measured(R.Live):
             raise ValueError("unknown GQA path")
         if (read == "strided") != (write in ("cde", "contiguous")):
             raise ValueError("V append and consumption layouts disagree")
-        if config.cpu_factor != 1 or not config.smooth or config.positions != 128:
+        if (config.cpu_factor != 1 or not config.smooth or
+                (config.positions != 128 and not self.supports_prefix)):
             raise ValueError("GQA requires C128 and unscaled paired calibration")
         self.append_price = CAL["writes"][write]
         self.read = read
@@ -35,7 +36,7 @@ class Measured(R.Live):
         # Keep old rotate and quantize prices. Replace the final store term only.
         quant = self.cpu(tag+".rotate_kv", 768*25 + 1024*48, [q, k, v], "rope_kv")
         end = self.add(tag+".append", sum(self.append_price.values()), "cpu",
-                       [quant], "kv_append", slot=slot, positions=128, layout=self.write)
+                       [quant], "kv_append", slot=slot, positions=self.c.positions, layout=self.write)
         # K touches 32 lines per head. V uses eight partial lines (cached),
         # four whole lines (linear), or eight uncached SDs. Scales share one line.
         v_range = 128 if self.write == "cached" else 64
