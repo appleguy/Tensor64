@@ -13,13 +13,13 @@ def sha(value):
     return hashlib.sha256(value).hexdigest()
 
 
-def expected_writes(header, count):
-    """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/A][/E], DONE."""
+def expected_writes(header, count, *, story=False):
+    """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E], DONE."""
     info = header.strip().split(b",")[1:]
     require(8 <= len(info) <= 13 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
     edge = len(info) >= 11 and info[10] == b"1"
-    stride = 2 + int(len(info) >= 10 and info[9] == b"1") + int(edge)
+    stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge)
     return 5 + int(edge) + count * stride + {12:16, 13:48}.get(len(info),0)
 
 
@@ -47,7 +47,8 @@ def media_check(rom, manifest, readback=None):
     require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,")
             and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
     count=int(writes[-1].split(b",")[-1])
-    require(len(writes)==expected_writes(writes[1],count) and 1<=count<=128,"incomplete USB")
+    require(len(writes)==expected_writes(writes[1],count,story="sampled" in d)
+            and 1<=count<=128,"incomplete USB")
     for part in writes:
         require(0<len(part)<=512,"unrecognized USB payload")
         frame[:len(part)]=part
@@ -119,6 +120,18 @@ def check(log,rom,manifest,console_session=None):
     head,arena,cold=ev[:3]
     require(8<=len(head)<=13 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
+    if "sampled" in d:
+        samples = d["sampled"]
+        prompt = d["prompt"]
+        require(1<=n<=128 and len(samples)==128 and 1<=len(prompt)<128 and
+                all(type(i) is int and 0<=i<2048 for i in samples+prompt)
+                and samples[:len(prompt)-1]==prompt[1:], "story fixture")
+        require(all(k and ev[k-1][:2]==["P",e[1]] for k,e in enumerate(ev)
+                    if e[0]=="S" and len(e)>1), "sample packet order")
+        require([e for e in ev if e[0]=="S"] ==
+                [["S",str(i),str(samples[i-1] if i else prompt[0]),str(samples[i])]
+                 for i in range(n)], "on-console feedback")
+        ev=[e for e in ev if e[0]!="S"]
     gqa=len(head)>9 and int(head[9])==1
     edge = len(head) >= 11
     study=[]
@@ -185,7 +198,11 @@ def check(log,rom,manifest,console_session=None):
             attention=dict(att_ticks=t,att_bytes=b,att_calls=c,imem_ticks=u)
         tokens.append(dict(position=i,ticks=elapsed,pi=pi,sp=sp,wide=wide,sp_calls=calls,
                            sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
-    return dict(evidence="PHYS" if console_session else "EMU",scope="teacher forced, real staged Engram rows, no SD",
+    mode = "teacher forced"
+    if "sampled" in d:
+        mode = "prompt then on-device sampling" if n>=len(prompt) else "partial prompt"
+    return dict(evidence="PHYS" if console_session else "EMU",scope=mode+", real staged Engram rows, no SD",
+                **({"prompt_length":len(prompt),"generated":max(0,n+1-len(prompt))} if "sampled" in d else {}),
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
                 **({"page_study":study} if study else {}), **({"page_guard":fixes} if edge else {}))

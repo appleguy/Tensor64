@@ -50,6 +50,7 @@ static void l1_probe_slice(unsigned i,unsigned src,const uint8_t *p,unsigned gro
 #endif
 #define L1_OBSERVE observe
 #include "decode.h"
+#include "story.h"
 
 static void l1_dma(unsigned bus,unsigned dst,unsigned n) {
     REQUIRE(n && dst+n<=8388608 && (dst%8)==0);
@@ -107,9 +108,20 @@ int main(int argc,char **argv) {
     l1_work *w=l1_reset();
     double start=(double)clock();
     unsigned corrections=0,rows=0;
+#ifdef L1_STORY
+    FILE *expected=open_file("sampled.bin");
+    story_state story=story_begin();
+#endif
     for (pos=0;pos<n;pos++) {
         op=0;
+#ifdef L1_STORY
+        l1_decode(w,story.id);
+        unsigned next=story_step(&story,w->logits);
+        REQUIRE(fgetc(expected)==(int)(next>>8));
+        REQUIRE(fgetc(expected)==(int)(next&255));
+#else
         l1_decode(w,tokens[pos]);
+#endif
         REQUIRE(op==305 && w->pos==pos+1);
         REQUIRE(memcmp(w->routed,expected_routes+pos*30,30)==0);
         verify("logits",M_EMBEDDING,0,w->logits,2048,logits);
@@ -129,6 +141,10 @@ int main(int argc,char **argv) {
         rows+=w->rows_read;
     }
     REQUIRE(fgetc(lengths)==EOF && fgetc(trace)==EOF);
+#ifdef L1_STORY
+    if (n==128) REQUIRE(fgetc(expected)==EOF);
+    fclose(expected);
+#endif
     if (n==128) REQUIRE(fgetc(logits)==EOF && rows==1005);
     printf("{\"device\":\"HOST\",\"tokens\":%u,\"routes\":%u,\"exact_logits\":%u,"
            "\"c13\":%u,\"lookups\":%u,\"scratch\":%zu,\"kv\":%u,\"trace_ops\":%u,"

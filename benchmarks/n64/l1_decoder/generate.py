@@ -18,11 +18,12 @@ def cname(s):
     return s.upper().replace(".", "_").removesuffix("_WEIGHT")
 
 
-def generate(co, tag, row, out):
+def generate(co, tag, row, out, story=None):
     if not __debug__:
         raise RuntimeError("need validation enabled")
     root = co/"console"/"l1-decode-20261212"
-    data = np.load(root/f"l1-oracle-{tag}-r{row}-20261212.npz", allow_pickle=False)
+    suffix = "" if story is None else f"-story{story}"
+    data = np.load(root/f"l1-oracle-{tag}-r{row}{suffix}-20261212.npz", allow_pickle=False)
     ident = json.loads(str(data["identity"]))
     index_bytes = (co/"deployment"/f"l1-cart-v3-index-{tag}-20261212.json").read_bytes()
     ix = json.loads(index_bytes)
@@ -116,7 +117,26 @@ def generate(co, tag, row, out):
         for i in range(0,len(vals),16):
             put("    "+",".join(vals[i:i+16])+",")
         put("};")
-    array("uint16_t","tokens",data["ids"])
+    assert ident.get("seed") == story
+    if story is None:
+        array("uint16_t","tokens",data["ids"])
+    else:
+        prompt = data["prompt"]
+        sample = data["sampled"]
+        assert 0 < story < 2**32 and 1 <= len(prompt) < 128
+        assert np.array_equal(prompt, data["ids"][:len(prompt)])
+        assert sample.shape == (128,) and np.all(sample < 2048)
+        assert np.array_equal(sample[:-1], data["ids"][1:])
+        assert data["offsets"].shape == (2049,) and data["offsets"][0] == 0
+        assert np.all(np.diff(data["offsets"].astype(int)) >= 0)
+        assert int(data["offsets"][-1]) == len(data["pieces"]) < 65536
+        assert data["noise"].shape == (2048,) and data["noise"].dtype == np.int16
+        put(f"#define L1_STORY {story}u")
+        put(f"#define L1_PREFIX {len(prompt)}u")
+        array("uint16_t","story_prompt",prompt)
+        array("int16_t","story_noise",data["noise"])
+        array("uint16_t","story_offsets",data["offsets"])
+        array("uint8_t","story_pieces",data["pieces"])
     array("uint8_t","fixture",data["rows"].astype(">f2").view("u1"))
     array("uint32_t","fixture_keys",data["keys"])
     array("uint8_t","expected_routes",data["routes"])
@@ -151,6 +171,11 @@ def generate(co, tag, row, out):
                     c13=(data["routes"][:,2::5,:]==13).sum((1,2)).tolist(),
                     top=data["logits"].argmax(1).tolist(),
                     crc=[zlib.crc32(row.astype(">f4").tobytes()) for row in data["logits"]])
+    if story is not None:
+        # Host-side scorer inputs only. The ROM receives the manifest digest.
+        manifest["sampled"] = sample.tolist()
+        manifest["prompt"] = prompt.tolist()
+        (out/"sampled.bin").write_bytes(sample.astype(">u2").tobytes())
     (out/"manifest.json").write_text(json.dumps(manifest,sort_keys=True)+"\n")
     h = digest((out/"manifest.json").read_bytes())
     (out/"identity.h").write_text(f'#define MANIFEST_SHA "{h}"\n#define CAPSULE_SHA "{digest(raw)}"\n')
@@ -165,5 +190,6 @@ if __name__ == "__main__":
     p.add_argument("out",type=Path)
     p.add_argument("--tag",default="5b")
     p.add_argument("--row",type=int,default=335)
+    p.add_argument("--story",type=int,metavar="SEED")
     a=p.parse_args()
-    print(json.dumps(generate(a.co,a.tag,a.row,a.out),sort_keys=True))
+    print(json.dumps(generate(a.co,a.tag,a.row,a.out,a.story),sort_keys=True))

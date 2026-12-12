@@ -60,6 +60,10 @@ static void l1_probe_slice(unsigned,unsigned,const uint8_t *,unsigned,unsigned,u
                            const int16_t *,float,float *,int,const float *,unsigned);
 #endif
 #include "decode.h"
+#include "story.h"
+#ifdef L1_STORY
+static story_state story;
+#endif
 #if L1_EDGE
 #include "page_guard.h"
 #endif
@@ -179,7 +183,14 @@ static bool execute(l1_work *w,unsigned i) {
 #if defined(L1_TRACE_POS)
     trace_count=0;
 #endif
+#ifdef L1_STORY
+    REQUIRE(i==story.pos);
+    unsigned input=story.id;
+    l1_decode(w,input);
+    unsigned next=story_step(&story,w->logits);
+#else
     l1_decode(w,tokens[i]);
+#endif
     uint32_t dt=TICKS_READ()-t;
 #if defined(L1_TRACE_POS)
     if (L1_TRACE_POS==128 || i==L1_TRACE_POS) REQUIRE(trace_count==305);
@@ -196,6 +207,9 @@ static bool execute(l1_work *w,unsigned i) {
            i,U(dt),U(pi_ticks),U(sp_ticks),U(groups18_ticks),U(sp_calls),U(sp_bytes),U(w->commands),
            U(w->pi_bytes),U(w->patches),U(w->rows_read),U(lh),U(rh),at,ok);
     debugf("LDEC,P,%u,%lx,%lx,%lx,%lx,%lx\n",i,U(pi_before),U(fast),U(end),U(restore),U(pi_err));
+#ifdef L1_STORY
+    debugf("LDEC,S,%u,%u,%u\n",i,input,next);
+#endif
 #if L1_GQA_RSP
     debugf("LDEC,A,%u,%lu,%lu,%lu,%lu\n",i,U(att_ticks),U(att_bytes),U(att_calls),U(imem_ticks));
 #endif
@@ -250,6 +264,9 @@ int main(void) {
         if (ok) l1_exercise_pages();
 #endif
         l1_work *w=l1_reset();
+#ifdef L1_STORY
+        story=story_begin();
+#endif
 #if L1_DELAY_MS
         /* A control for faults locked to elapsed time. No warm timing includes
          * this gap. PI is restored and no PI/SP commands are outstanding. */

@@ -5,12 +5,13 @@ import pytest
 from benchmarks.n64.l1_decoder import score_decode as score
 
 
-def receipt(tmp_path, monkeypatch):
+def receipt(tmp_path, monkeypatch, **extras):
     rom = tmp_path/"tiny.z64"
     data = tmp_path/"manifest.json"
     log = tmp_path/"guest.log"
     rom.write_bytes(b"example")
     doc = {"capsule":"ab"*32,"routes":[[[2,3]]*15],"valid_rows":[0],"c13":[0],"top":[12],"crc":[7]}
+    doc.update(extras)
     data.write_text(json.dumps(doc))
     monkeypatch.setattr(score,"media_check",lambda a,b:doc)
     lines = [
@@ -116,6 +117,21 @@ def test_page_correction_is_accounted(tmp_path,monkeypatch):
 def test_exact_mailbox_count(suffix,rows):
     h=("LDEC,START,1,E3fix-ceea59df,m,c,0,0,128"+suffix+"\n").encode()
     assert score.expected_writes(h,128)==rows
+    assert score.expected_writes(h,128,story=True)==rows+128
+
+
+def test_story_feedback(tmp_path,monkeypatch):
+    args=receipt(tmp_path,monkeypatch,prompt=[81],sampled=[10]*128)
+    log=args[0]
+    text=log.read_text().replace("LDEC,DONE","LDEC,S,0,81,10\nLDEC,DONE")
+    log.write_text(text)
+    d=score.check(*args,"fixture")
+    assert d["generated"]==1 and d["prompt_length"]==1 and "on-device" in d["scope"]
+    for change in ("","LDEC,S,0,81,1\n","LDEC,S,0,8,10\n","LDEC,S,1,81,10\n",
+                   "LDEC,S,0,81,10\n"*2):
+        log.write_text(text.replace("LDEC,S,0,81,10\n",change))
+        with pytest.raises(ValueError):
+            score.check(*args,"fixture")
 
 
 def test_abba_page_study():
