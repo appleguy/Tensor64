@@ -438,8 +438,9 @@ static bool wait_for_write_arm(void)
 #endif
 }
 
-static bool stress_candidate(volatile uint32_t *buffer, size_t words,
-    uint32_t field, uint32_t baseline_field)
+static bool stress_run(volatile uint32_t *buffer, size_t words,
+    uint32_t field, uint32_t baseline_field,
+    uint32_t *read_ticks_out, bool *pi_ok_out)
 {
     bool ok = true;
     for (unsigned pass = 0; pass < T64_PROBE_STRESS_PASSES; ++pass) {
@@ -462,10 +463,39 @@ static bool stress_candidate(volatile uint32_t *buffer, size_t words,
     bool pi_ok = pi_probe_run((uint8_t *)buffer, words * sizeof(uint32_t),
         field, "ri_latency", 8);
     ok = ok && pi_ok;
+    *read_ticks_out = read_ticks;
+    *pi_ok_out = pi_ok;
+    return ok;
+}
+
+static bool stress_candidate(volatile uint32_t *buffer, size_t words,
+    uint32_t field, uint32_t baseline_field)
+{
+    uint32_t read_ticks = 0;
+    bool pi_ok = false;
+    bool ok = stress_run(buffer, words, field, baseline_field,
+        &read_ticks, &pi_ok);
     debugf("T64RDRAM,LATENCY_STRESS,field=%" PRIu32
         ",baseline_field=%" PRIu32 ",passed=%u,pi_passed=%u"
         ",read_ticks=%" PRIu32 ",passes=%u\n",
         field, baseline_field, ok ? 1u : 0u, pi_ok ? 1u : 0u,
+        read_ticks, (unsigned)T64_PROBE_STRESS_PASSES);
+    return ok;
+}
+
+/* Same conditions as a candidate, but at the boot field. Emitted before and
+ * after the sweep so every candidate is bracketed by an in-boot baseline
+ * measured with identical passes, buffer and PI asset. */
+static bool stress_baseline(const char *role, volatile uint32_t *buffer,
+    size_t words, uint32_t baseline_field)
+{
+    uint32_t read_ticks = 0;
+    bool pi_ok = false;
+    bool ok = stress_run(buffer, words, baseline_field, baseline_field,
+        &read_ticks, &pi_ok);
+    debugf("T64RDRAM,LATENCY_BASELINE_STRESS,role=%s,field=%" PRIu32
+        ",passed=%u,pi_passed=%u,read_ticks=%" PRIu32 ",passes=%u\n",
+        role, baseline_field, ok ? 1u : 0u, pi_ok ? 1u : 0u,
         read_ticks, (unsigned)T64_PROBE_STRESS_PASSES);
     return ok;
 }
@@ -497,6 +527,9 @@ static bool run_latency_sweep(volatile uint32_t *buffer, size_t words,
         ",direction=%d,candidates=%lu,max_steps=%" PRIu32 "\n",
         baseline_field, T64_PROBE_RI_LATENCY_DIRECTION,
         (unsigned long)count, max_steps);
+
+    if (!stress_baseline("pre", buffer, words, baseline_field))
+        return false;
 
     for (size_t i = 0; i < count; ++i) {
         uint32_t field = candidates[i].field_value;
@@ -570,6 +603,9 @@ static bool run_latency_sweep(volatile uint32_t *buffer, size_t words,
 
         wait_ms(250);
     }
+
+    if (!stress_baseline("post", buffer, words, baseline_field))
+        return false;
 
     journal_stage(T64_RDRAM_JOURNAL_DONE, baseline->ri.latency,
         baseline->ri.latency, (uint32_t)count, (uint32_t)count, 1, 0);
