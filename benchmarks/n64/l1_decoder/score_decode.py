@@ -7,6 +7,10 @@ from zlib import crc32
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"l1_boot_probe"))
 from score_boot import require, _read_screen
+if __package__:
+    from .page_heads import convert
+else:
+    from page_heads import convert
 
 
 def sha(value):
@@ -32,7 +36,11 @@ def media_check(rom, manifest, readback=None):
     require(m["base"] == 0x10000000 and len(body) == m["size"] == 66945024 and
             m["segments"] == [[0x140000,58708480],[0x3900000,66940360]] and
             m["save"] == [0x3fe0000,0x4000000] and m["logger"] == [0x3800000,0x3900000], "map")
-    payload = b"".join(body[lo:hi] for lo,hi in m["segments"])
+    logical,wire=convert(body,m["segments"])
+    require("_wire" not in d,"reserved field")
+    if wire:
+        d["_wire"]=wire
+    payload = b"".join(logical[lo:hi] for lo,hi in m["segments"])
     require(sha(payload) == d["capsule"] and sha(payload[:64561168]) == d["source"]["cart_sha"],
             "capsule identity")
     require(not any(body[58708480:0x3900000]+body[66940360:]), "gap or pad")
@@ -58,6 +66,7 @@ def media_check(rom, manifest, readback=None):
     require(after[:start]==body[:start] and after[end:]==body[end:] and after[start:end]==frame,
             "unexplained ROM mutation")
     return dict(sha256=sha(after), model=sha(payload), mailbox_offset=start, mailbox_bytes=len(frame),
+                **({"wire":wire,"logical_image":sha(logical)} if wire else {}),
                 differing=sum(bool(v) for v in frame),packet_sha256=sha(frame),reconstructed=True,unexplained=0)
 
 
@@ -186,6 +195,8 @@ def check(log,rom,manifest,console_session=None):
         study=check_study(ev[4:end],Path(rom).read_bytes(),load_test)
         ev=ev[:4]+ev[end:]
     fixes=[]
+    wire=d.get("_wire",0)
+    require(not wire or (edge and len(head)==11),"wire mode requires guard")
     if edge:
         require(head[10]=="1","guard mode")
         media=Path(rom).read_bytes()
@@ -194,10 +205,14 @@ def check(log,rom,manifest,console_session=None):
         require(len(ev)==5+n*(raw_stride+1),"page record count")
         for j, pos in enumerate(labels):
             row=ev[3+j*(raw_stride+1)]
-            require(len(row)==8 and row[:2]==["E",str(pos)],"missing page record")
+            require(len(row)==(10 if wire else 8) and row[:2]==["E",str(pos)],"missing page record")
             count, repaired=map(int,row[2:4])
-            page,dst,got,want=map(lambda x:int(x,16),row[4:])
+            page,dst,got,want=map(lambda x:int(x,16),row[4:8])
             require(1<=count<=(74 if pos==128 else 219) and repaired in (0,1),"page checks")
+            if wire:
+                require(int(row[8])==wire and 0<=int(row[9])<=count and
+                        (wire==1 and not int(row[9]) or wire==2 and not repaired),
+                        "wrong transport or reconstruction")
             if repaired:
                 lo=page-0x10000000
                 require(0<=got<2**32 and got!=want and got>>16==want>>16,"unknown PI error")
@@ -208,6 +223,10 @@ def check(log,rom,manifest,console_session=None):
             else:
                 require(not (page or dst or got or want),"spurious PI repair")
             fixes.append(dict(position=pos,checks=count,repairs=repaired,bus=page,dst=dst,got=got,want=want))
+            if wire:
+                fixes[-1]["restored"]=int(row[9])
+        if wire==2:
+            require(any(r["restored"] for r in fixes),"all transforms absent")
         ev=[row for row in ev if row[0]!="E"]
     stride=3 if gqa else 2
     require((int(head[5],16)&7) in (0,4) and int(head[6],16)&7==0,"handoff")
@@ -223,9 +242,9 @@ def check(log,rom,manifest,console_session=None):
         require(line[:2]==["T",str(i)] and len(line)==16 and line[-1]=="1","token")
         require(bus[:2]==["P",str(i)],"missing PI")
         check_bus(bus[2:])
-        elapsed,pi,sp,wide,calls,wire,commands,cart,c13,lookups=map(int,line[2:12])
+        elapsed,pi,sp,wide,calls,sp_bytes,commands,cart,c13,lookups=map(int,line[2:12])
         require(0<pi<elapsed and 0<sp<elapsed and 0<wide<elapsed and elapsed<46875000*9,"ticks")
-        require((calls,wire,commands,cart)==(544,27803392,219,13737984),"traffic ledger")
+        require((calls,sp_bytes,commands,cart)==(544,27803392,219,13737984),"traffic ledger")
         require((c13,lookups)==(d["c13"][i],d["valid_rows"][i]),"patch or Engram")
         routes=bytes(e for pair in d["routes"][i] for e in pair)
         require(len(routes)==30 and max(routes)<29 and
@@ -241,7 +260,7 @@ def check(log,rom,manifest,console_session=None):
             require(0<u<t<elapsed and b==expected and c==126,"GQA service or traffic")
             attention=dict(att_ticks=t,att_bytes=b,att_calls=c,imem_ticks=u)
         tokens.append(dict(position=i,ticks=elapsed,pi=pi,sp=sp,wide=wide,sp_calls=calls,
-                           sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
+                           sp_bytes=sp_bytes,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
     mode = "teacher forced"
     if "sampled" in d:
         mode = "prompt then on-device sampling" if n>=len(prompt) else "partial prompt"
@@ -250,6 +269,7 @@ def check(log,rom,manifest,console_session=None):
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
                 **({"pulse":pulse} if pulse else {}), **({"page_study":study} if study else {}),
+                **({"wire":wire} if wire else {}),
                 **({"page_guard":fixes} if edge else {}))
 
 

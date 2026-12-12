@@ -12,12 +12,19 @@ PIPELINE ?= 1
 GQA ?= 1
 BALANCE ?= 0
 EDGE ?= 0
+WIRE ?= 0
+ifneq ($(WIRE),0)
+ifneq ($(EDGE),1)
+$(error Wire study requires EDGE)
+endif
+CFLAGS += -DL1_WIRE=1
+endif
 ifeq ($(EDGE),1)
 CFLAGS += -DL1_EDGE=1
 $(BUILD_DIR)/main.o: page_guard.h $(BUILD_DIR)/page_heads.inc
 $(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
 	mkdir -p $(BUILD_DIR)
-	python3 -B page_heads.py > $@.tmp
+	python3 -B page_heads.py --wire $(WIRE) > $@.tmp
 	mv $@.tmp $@
 endif
 PULSE ?= 0

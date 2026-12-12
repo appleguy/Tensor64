@@ -88,6 +88,31 @@ def test_pages_include_segment_beginnings_and_skip_usb():
         page_heads(a+b,doc)
 
 
+def test_page_rebuild_is_not_a_repair(tmp_path,monkeypatch):
+    args=receipt(tmp_path,monkeypatch)
+    log,rom,data=args
+    doc=score.media_check(rom,data)
+    doc["_wire"]=2
+    text=log.read_text().replace("c,8,1\n","c,8,1,1,0,1\n")
+    text=text.replace("LDEC,T,", "LDEC,E,128,40,0,0,0,0,0,2,40\nLDEC,T,")
+    text=text.replace("LDEC,DONE,", "LDEC,E,0,104,0,0,0,0,0,2,104\nLDEC,DONE,")
+    log.write_text(text)
+    result=score.check(*args,"fixture")
+    assert result["wire"]==2 and result["page_guard"][1]["restored"]==104
+    assert not any(z["repairs"] for z in result["page_guard"])
+    for bad in ["1,104","2,105","2,-1","0,0","2,104,0",""]:
+        log.write_text(text.replace(",2,104\n",","+bad+"\n"))
+        with pytest.raises(ValueError):
+            score.check(*args,"fixture")
+    log.write_text(text.replace(",2,104\n",",2,0\n").replace(",2,40\n",",2,0\n"))
+    with pytest.raises(ValueError):
+        score.check(*args,"fixture")
+    doc["_wire"]=1
+    log.write_text(text.replace(",2,104\n",",1,104\n").replace(",2,40\n",",1,0\n"))
+    with pytest.raises(ValueError):
+        score.check(*args,"fixture")
+
+
 def test_page_correction_is_accounted(tmp_path,monkeypatch):
     args=receipt(tmp_path,monkeypatch)
     log,rom,data=args
