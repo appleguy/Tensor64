@@ -386,7 +386,10 @@ def _row(ids, pos, segment):
 
 
 class Decoder:
-    def __init__(self, weights: Weights, variant: Variant):
+    def __init__(self, weights: Weights, variant: Variant, *, down_patch=None):
+        if down_patch is not None and (variant.weights != "w4" or variant.act != "q6"):
+            raise ValueError("down patch requires packed W4 and Q6")
+        self.down_patch = down_patch
         self.w = weights
         self.variant = variant
         self.pack = weights.pack
@@ -450,7 +453,7 @@ class Decoder:
             return self._project(x, self.w.dequant(name))
         raise ValueError(f"unknown weight mode {mode}")
 
-    def gemv_q6(self, matrix: quant.W4, x: np.ndarray) -> np.ndarray:
+    def gemv_q6(self, matrix: quant.W4, x: np.ndarray, *, patch=None) -> np.ndarray:
         codes = matrix.codes
         scales = matrix.scales
         rows, cols = codes.shape
@@ -484,6 +487,8 @@ class Decoder:
             acc += scaled.T
             if np.any(acc < quant.INT32_MIN) or np.any(acc > quant.INT32_MAX):
                 raise quant.Q6Overflow("intermediate overflow")
+        if patch is not None:
+            acc += patch.delta_q6(act)
         if np.any(acc < quant.INT32_MIN) or np.any(acc > quant.INT32_MAX):
             raise quant.Q6Overflow("Q6 score exceeds checked int32")
         factor = (act_scale / F32(64.0)).astype(np.float32)[:, None]
@@ -492,7 +497,11 @@ class Decoder:
         return out
 
     def gemv_q6_stack(self, name: str, plane: int, x: np.ndarray) -> np.ndarray:
-        return self.gemv_q6(self.w.pack_stack(name).plane(plane), x)
+        matrix = self.w.pack_stack(name).plane(plane)
+        patch = self.down_patch
+        if patch is not None and patch.name == name and patch.expert == plane:
+            return self.gemv_q6(matrix, x, patch=patch)
+        return self.gemv_q6(matrix, x)
 
     def expert_linear(self, name: str, plane: int, x: np.ndarray) -> np.ndarray:
         if self.variant.weights == "w4" and self.variant.act == "q6":
