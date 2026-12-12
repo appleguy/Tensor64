@@ -7,6 +7,9 @@
 #define L1TV_MAX_ROWS 13
 #include "story_text.h"
 static l1tv_t transcript, visible;
+/* Retain up to four lines of prompt above a separate rolling answer. */
+static char tv_prompt[4][L1TV_MAX_COLS + 1];
+static unsigned tv_prompt_count;
 static uint64_t tv_ticks;
 
 static void tv_span(surface_t *fb, unsigned x, unsigned y, unsigned width, uint32_t color) {
@@ -38,9 +41,11 @@ static void tv_show(unsigned done, bool good) {
     tv_span(fb,24,48,272,low);
     char line[64];
     unsigned n = l1tv_line_count(&visible);
+    for (unsigned j = 0; j < tv_prompt_count; ++j)
+        tv_line(fb,57+j*11,accent,tv_prompt[j]);
     for (unsigned j = 0; j < n; ++j) {
         l1tv_get_line(&visible,n-1-j,line,sizeof(line));
-        tv_line(fb,57+j*11,ink,line);
+        tv_line(fb,60+(j+tv_prompt_count)*11,ink,line);
     }
     tv_span(fb,24,205,272,low);
     tv_span(fb,24,205,272*done/DECODE_COUNT,accent);
@@ -69,5 +74,11 @@ static void tv_show(unsigned done, bool good) {
 static void tv_begin(void) {
     l1tv_init(&transcript, L1TV_MAX_COLS, L1TV_MAX_ROWS);
     for (unsigned i = 0; i < L1_PREFIX; ++i) tv_append(story_prompt[i]);
+    l1tv_flush(&transcript);
+    tv_prompt_count = l1tv_line_count(&transcript);
+    REQUIRE(tv_prompt_count <= 4);
+    for (unsigned j = 0; j < tv_prompt_count; ++j)
+        l1tv_get_line(&transcript,tv_prompt_count-1-j,tv_prompt[j],sizeof(tv_prompt[j]));
+    l1tv_init(&transcript, L1TV_MAX_COLS, L1TV_MAX_ROWS - tv_prompt_count);
     tv_show(0,true);
 }
