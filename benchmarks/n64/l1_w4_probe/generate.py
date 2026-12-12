@@ -87,31 +87,84 @@ def build(blob):
 
 
 def issue(fast):
-    """Keep the hold time from LUV to VAND and from VAND to MAC above four cycles."""
-    v = lambda i: f"$v{i:02d}"
-    select = lambda n, k: f"{v(n + k // 8)}.e{k % 8}"
-    code = []
-    def put(op):
-        code.append("    " + op)
-    for i in range(4):
-        put(f"luv {v(12+i)}, 0, {i*8}, t4")
-    put("lhu t7, 0(t5)")
-    put("mtc2 t7, $v22.e0")
+    """One tile modulo-scheduled across a four-tile DMA record.
+
+    512 MACs.  32 LUV, every one hidden by vector math in the steady state.
+    Split correction, hoisted high masks and the deferred partial store close
+    the loop.  Nothing speculative crosses either end of the current record.
+    """
+    def v(i):
+        return f"$v{i:02d}"
+
+    def select(n, k):
+        return f"{v(n + k // 8)}.e{k % 8}"
+
+    vector, scalar = [], {}
     for i in range(34):
         if i < 32:
             j = i % 4
-            put(f"vand {v(16+j)}, {v(12+j)}, $v20.e0")
-            op = "vmudh" if i == 0 else "vmadh"
-            put(f"{op} $v31, {v(12+j)}, {select(0,2*i)}")
-            if i < 28:
-                put(f"luv {v(12+j)}, 0, {(i+4)*8}, t4")
+            # The previous epilogue has already formed H0 and H1.
+            if i >= 2:
+                vector.append(f"vand {v(16+j)}, {v(12+j)}, $v20.e0")
+            vector.append(f"vmadh $v25, {v(12+j)}, {select(0,2*i)}")
+            # Last four loads wrap to tile zero at the record boundary.
+            scalar[len(vector)] = f"luv {v(12+j)}, 0, {((i+4)%32)*8}, t4"
         if i >= 2:
             k = i - 2
             hi = v(16 + k % 4)
-            put(f"vmadh $v31, {hi}, {select(0,2*k+1)}")
+            vector.append(f"vmadh $v25, {hi}, {select(0,2*k+1)}")
             if not fast:
-                put(f"vmadm $v31, {hi}, {select(8,k)}")
-    return "\n".join(code) + "\n"
+                vector.append(f"vmadm $v25, {hi}, {select(8,k)}")
+    assert len(vector) == (94 if fast else 126)
+
+    # One scalar slot after a vector. Restrict stores to avoid load/store
+    # hazards exactly two cycles apart, even for the discarded first stripe.
+    def place(start, op, store=False):
+        while start in scalar or (store and scalar.get(start-2, "").startswith("l")):
+            start += 1
+        assert start < len(vector)
+        scalar[start] = op
+        return start
+
+    place(0, "lsv $v22, 0, 0, t5")
+    place(6, "lqv $v23, 0, 0, t8")
+    place(7, "lqv $v24, 0, 16, t8")
+    place(12, "sqv $v27, 0, 0, a0", True)
+    last = place(14, "sqv $v28, 0, 16, a0", True)
+    place(last+1, "move a0, t8")
+    place(26, "addiu t8, t8, 32")
+    place(30, "addiu t5, t5, 2")
+    place(34, "addiu t6, t6, -1")
+    place(38, "addiu t9, t9, 256")
+    place(42, "andi t9, t9, 1023")
+    # After LUV 31 and before scheduling LUV 0.
+    place(max(k for k, x in scalar.items() if x.startswith("luv ") and ", 248," in x)+1,
+          "addu t4, t2, t9")
+    assert len(scalar) == 44
+    code = []
+    for i, insn in enumerate(vector):
+        code.append(insn)
+        if i in scalar:
+            code.append(scalar[i])
+
+    # Consecutive VSARs read the forwarded accumulator. VAND, VADDC
+    # and VADD can overwrite its low 16 bits once extracted or seeded.
+    code.extend([
+        "vsar $v25, COP2_ACC_MD",
+        "vsar $v26, COP2_ACC_HI",
+        "vand $v16, $v12, $v20.e0",
+        "vand $v17, $v13, $v20.e0",
+        "vmudl $v25, $v25, $v22.e0",
+        "vmadm $v26, $v26, $v22.e0",
+        "vsar $v27, COP2_ACC_LO",
+        "vsar $v28, COP2_ACC_MD",
+        "vmudh $v25, $v29, $v21.e0",
+        "vmadh $v25, $v31, $v21.e1",
+        "vaddc $v27, $v27, $v23",
+        "bnez t6, " + (".Lfold" if fast else ".Lexact"),
+        "vadd $v28, $v28, $v24",
+    ])
+    return "\n".join("    " + op for op in code) + "\n"
 
 
 def generate(source=None, root=Path("obj")):

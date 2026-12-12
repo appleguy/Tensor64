@@ -51,8 +51,43 @@ def test_dma_layout_and_floor_after_each_group():
                     d += ((b & 15) - 8)*x[col+pair*2] + ((b >> 4) - 8)*x[col+pair*2+1]
                 a[first+row] += d * scales[row//8] // 512
         assert list(a) == gold[i]
-    assert g.issue(True).count("vmadm ") == 0
-    assert g.issue(False).count("vmadm ") == 32
+    assert g.issue(True).count("vmadm ") == 1
+    assert g.issue(False).count("vmadm ") == 33
     for fast in (False,True):
-        assert g.issue(fast).count("vmadh ") == 63
+        assert g.issue(fast).count("vmadh ") == 65
         assert g.issue(fast).count("luv ") == 32
+
+
+def test_split_seed_bounds_and_negative_rounding():
+    # The even half cannot reach 8192. Check the whole achievable sum.
+    bound = 32 * (8191 + 8192)
+    for total in range(-bound, bound + 1):
+        high, low = divmod(-total, 16)
+        assert -32768 <= high <= 32767
+        assert high * 16384 + low * 1024 == -1024 * total
+
+
+def test_pipeline_steady_state_and_dma_boundaries():
+    from codesign.event_sim.rsp_pipe import parse_listing, simulate
+
+    for fast, budget in [(False, 555), (True, 427)]:
+        program = parse_listing(g.issue(fast))
+        # Model only the issued tile instructions. No outer stripe, DMA or CPU.
+        timing = simulate(program, repeat=4)
+        assert timing.stalls == {"taken_branch": 3}
+        assert timing.cycles == budget
+        assert timing.as_dict()["dual_issue"] == 4 * 45
+        offset = 0
+        base = 0
+        addresses = [0, 8, 16, 24]
+        for _ in range(4):
+            for insn in program:
+                if insn.op == "luv":
+                    addresses.append(base + int(insn.operands[2]))
+                if insn.op == "addiu" and insn.operands[0] == "t9":
+                    offset += int(insn.operands[2])
+                if insn.op == "andi":
+                    offset &= int(insn.operands[2])
+                if insn.op == "addu" and insn.operands[0] == "t4":
+                    base = offset
+        assert addresses == list(range(0, 1024, 8)) + [0, 8, 16, 24]

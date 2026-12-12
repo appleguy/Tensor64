@@ -8,7 +8,7 @@
  * with eight bytes of slack after each 1032 byte record.
  * [000,620) folded ACT and eight bias words
  * [620,a28) ping [a30,e38) pong [e40,ec0) planar i32 row stripe
- * [f00,f18) command, byte 0xf10 is the published stripe count (word).
+ * [ec0,ee0) discard first store, [f00,f18) command, byte 0xf10 is the published stripe count (word).
  */
 .macro waitdma
 1:
@@ -36,6 +36,15 @@ _start:
     mtc2  t7, $v20.e0
     ctc2  zero, COP2_CTRL_VCO
     vxor  $v30, $v30, $v30
+    ori   t7, zero, 0x4000
+    mtc2  t7, $v20.e1
+    ori   t7, zero, 0x0400
+    mtc2  t7, $v20.e2
+    nop
+    nop
+    vor   $v29, $v30, $v20.e1
+    nop
+    vor   $v31, $v30, $v20.e2
     waitdma
 .Lstripe:
     ori   s5, zero, 0x620
@@ -81,51 +90,41 @@ _start:
     in s5, s1, 1031
     addiu s1, s1, 1032
 .Ltile:
+    move  t2, t4
+    move  t9, zero
+    ori   a0, zero, 0xec0
+    luv   $v12, 0, 0, t4
+    luv   $v13, 0, 8, t4
+    luv   $v14, 0, 16, t4
+    luv   $v15, 0, 24, t4
+    vmudh $v25, $v29, $v21.e0
+    vmadh $v25, $v31, $v21.e1
+    vand  $v16, $v12, $v20.e0
     bnez  s6, .Lfold
-    nop
-    /* Pair bytes B = lo + 16*hi, V = B*128 and H = hi*2048.
+    vand  $v17, $v13, $v20.e0
+.balign 8
+.Lexact:
+    /* B = lo + 16*hi. V = 128*B, H = hi*2048.
      * V*x + H*(floor(y/16)-x) + H*((y&15)<<12)/65536
-     * equals (lo*x+hi*y)*128 in ACC[47:16] modulo 2^32.
-     * Every VMADM product has low 16 bits zero, so the VAND
-     * writes to ACC[15:0] carry no information into the dot.
+     * gives 128*(lo*x+hi*y) in ACC[47:16]. All VMADM terms
+     * are multiples of 65536 before shifting. ACC_LO may be
+     * clobbered by VAND without affecting the next carry.
+     * Seed this sum with -1024*sum(x,y) split into 14+10 bit shifts.
+     * Multiply the signed result by S using VMUDL + VMADM.
      */
 #include "obj/exact.inc"
-    j .Lepilogue
+    j     .Lend
     nop
+.balign 8
 .Lfold:
-    /* The same formula with the odd x rounded to 16 and no remainder. */
 #include "obj/fast.inc"
-.Lepilogue:
-    vsar  $v25, COP2_ACC_MD
-    vsar  $v26, COP2_ACC_HI
-    lqv   $v23, 0, 0, t8
-    lqv   $v24, 0, 16, t8
-    addiu t5, t5, 2
-    addiu t4, t4, 256
-    /* Subtract (8*128)*sum(x), yielding signed D*128. */
-    vsubc $v25, $v25, $v21.e1
-    vsub  $v26, $v26, $v21.e0
-    addiu t8, t8, 32
-    addiu t6, t6, -1
-    nop
-    /* floor((lo16 * S)/65536) + signed_hi16 * S, with S = scale << exponent. */
-    vmudl $v31, $v25, $v22.e0
-    vmadm $v31, $v26, $v22.e0
-    vsar  $v27, COP2_ACC_LO
-    vsar  $v28, COP2_ACC_MD
     nop
     nop
+.Lend:
     nop
-    vaddc $v27, $v27, $v23
-    vadd  $v28, $v28, $v24
-    nop
-    nop
-    nop
-    sqv   $v27, 0, -32, t8
-    bnez  t6, .Ltile
-    sqv   $v28, 0, -16, t8
+    sqv   $v27, 0, 0, a0
     bnez  s7, .Lgroup
-    nop
+    sqv   $v28, 0, 16, a0
     ori   t7, zero, 0xe40
     mtc0  t7, $0
     mtc0  s2, $1

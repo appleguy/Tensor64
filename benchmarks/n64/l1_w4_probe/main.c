@@ -22,7 +22,7 @@ enum { KERNEL, RESIDENT, SHORT, LONG, CPU_LAST, PI_LAST, MODES };
 
 typedef struct {
     struct { int16_t pair[64]; uint16_t rem[32]; } group[8];
-    int32_t bias[8];
+    struct { int16_t high, low; } bias[8];
 } operand;
 _Static_assert(sizeof(operand)==1568, "activation DMA length");
 static uint8_t body[16*8*1032] ALIGNED;
@@ -55,7 +55,10 @@ static void prepare(const int16_t *x, bool fast) {
             act.group[g].pair[2*j+1]=(int16_t)(q-l);
             act.group[g].rem[j]=(uint16_t)((r&15)<<12);
         }
-        act.bias[g]=sum*1024;
+        /* RSP seeds D*128 with -1024*sum before the first MAC.
+         * The signed range includes all 32 rounded odd values. */
+        act.bias[g].high=(int16_t)((-sum)>>4);
+        act.bias[g].low=(int16_t)((-sum)&15);
     }
     data_cache_hit_writeback(&act,sizeof(act));
 }
