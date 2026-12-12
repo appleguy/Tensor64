@@ -79,7 +79,7 @@ class Config:
             raise ValueError("unsupported adapter sharing")
         if self.shape not in SHAPES or self.profile not in PROFILES:
             raise ValueError("unknown shape or PI profile")
-        if self.panel_tiles not in (36, 72, 96) or type(self.panel_tiles) is not int:
+        if self.panel_tiles not in (18, 24, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96) or type(self.panel_tiles) is not int:
             raise ValueError("unsupported panel size")
         if type(self.positions) is not int or not 1 <= self.positions <= 128:
             raise ValueError("one to 128 visible KV positions required")
@@ -91,7 +91,7 @@ class Config:
                 raise ValueError("service prices must be positive and finite")
 
 
-def allocation(c):
+def allocation(c, *, reserve=0):
     """Static high-water envelope in physical address order. All counts in bytes."""
     stems, letters, experts, width = SHAPES[c.shape]
     layers = stems + letters * 3 + 1
@@ -121,13 +121,15 @@ def allocation(c):
     put("stems", (stems - 1) * 1248 * 1032)
     put("bank1", c.panel_tiles * 1032, 2048)
     put("core", letters * 384 * 1032)
-    spill = addr + (coda + adapter)*1032 > 7_597_480
+    if type(reserve) is not int or reserve < 0:
+        raise ValueError("extra RDRAM reservation must be non-negative bytes")
+    spill = addr + (coda + adapter)*1032 + reserve > 7_597_480
     if spill:
         coda -= 256
     put("coda", coda * 1032)
     if adapter:
         put("adapters", adapter * 1032)
-    if addr > 7_597_480 or rom > 2**26:
+    if addr + reserve > 7_597_480 or rom > 2**26:
         raise ValueError("shape exceeds planning capacity")
     return dict(spans=spans, rdram_high=addr, rdram_margin=7_597_480 - addr,
                 spill_coda_qo=spill, expert_bytes=letters*experts*expert_tiles*1032,
@@ -138,9 +140,9 @@ def allocation(c):
 
 class Decode:
     """Lower causal work to Tick. Links encode data and bank ownership."""
-    def __init__(self, c):
+    def __init__(self, c, *, reserve=0):
         self.c = c
-        self.mem = allocation(c)
+        self.mem = allocation(c, reserve=reserve)
         self.tasks, self.labels, self.ring = [], {}, []
         self.counts = Counter()
         self.overlay = None
@@ -169,11 +171,15 @@ class Decode:
             raise ValueError("panel overflows PI destination")
         i = len(self.ring)
         free = self.ring[i-2] if i >= 2 else None
+        return self.issue_to(name, size, route, i % 2, free)
+
+    def issue_to(self, name, size, route, bank, free, **details):
+        """One serialized PI request. A distinct buffer can have its own release fence."""
         setup = self.cpu(name+".pi_issue", self.c.dispatch_ticks,
                          [free, self.last_pi, self.static, route], "pi_issue")
         ticks = PROFILES[self.c.profile].service(size) * self.c.pi_factor
         self.last_pi = self.add(name+".pi", ticks, "pi", [setup], "weights",
-                                bytes=size, bank=i % 2, route=route, release=free)
+                                bytes=size, bank=bank, route=route, release=free, **details)
         self.counts["weight_pi"] += size
         self.counts["requests"] += 1
         return self.last_pi

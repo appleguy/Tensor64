@@ -71,7 +71,9 @@ class R1(T.Decode):
         self.program = R1Architecture(refinement)
         if T.SHAPES[c.shape] != (STEMS, len(LETTERS), EXPERTS, EXPERT_FFN):
             raise ValueError("Tick shape does not describe the requested R1 program")
-        super().__init__(c)
+        # Account for the shared refiner and post gains before deciding whether
+        # coda Q/O must stream. A tiny panel can otherwise falsely avoid spill.
+        super().__init__(c, reserve=3*refinement//4*TILE + 3*2048)
         self.policy, self.refinement = policy, refinement
         a, spans = self.mem, self.mem["spans"]
         # r1-panel-v1 emits the exponent directory, W8 routers, FP32 norms
