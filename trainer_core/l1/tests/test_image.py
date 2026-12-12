@@ -81,3 +81,45 @@ def test_address_map_has_one_owner_per_byte():
         image.check_address_map(bad,b"\0")
     with pytest.raises(ValueError):
         image.check_address_map(ix,b"\1")
+
+
+def test_v3_header_binding():
+    import hashlib
+    from trainer_core.l1.column_patch import ColumnPatch
+    rng = np.random.default_rng(887)
+    patch = ColumnPatch(2, 13, (44,87), 7, rng.integers(-126,127,(512,2),dtype=np.int8))
+    payload = bytearray(image.HEADER)
+    source = hashlib.sha256(b"input").digest()
+    hashes, blob, meta = image._patch_bytes(patch, source, 502)
+    assert len(blob) == 1040 and meta["offset"] == 640 and meta["size"] == len(blob)
+    payload[64:128] = hashes
+    payload[640:1680] = blob
+    index = dict(schema="r1-luv-v3", exponents=502, down_patch=meta)
+    assert image.read_patch(index, payload).encode() == patch.encode()
+    for offset in (64, 96, 635, 640, 645, 808, 1679, 1680, 2047):
+        damaged = payload.copy()
+        damaged[offset] ^= 0x10
+        with pytest.raises(ValueError):
+            image.read_patch(index, damaged)
+    for key in ("expert", "size", "offset", "sha256", "pack_sha256", "columns", "shift"):
+        with pytest.raises(ValueError):
+            image.read_patch(dict(index, down_patch=dict(meta, **{key:None})), payload)
+    with pytest.raises(ValueError):
+        image._patch_bytes(patch, source, 513)
+    for schema in ("r1-panel-v1","r1-luv-v2"):
+        plain = dict(schema=schema, exponents=502)
+        assert image.read_patch(plain, bytes(image.HEADER)) is None
+        with pytest.raises(ValueError):
+            image.read_patch(plain, payload)
+        with pytest.raises(ValueError):
+            image.read_patch(dict(index, schema=schema), bytes(image.HEADER))
+
+
+def test_v3_requires_base_and_patch(tmp_path):
+    from types import SimpleNamespace
+    p = SimpleNamespace(raw=b"unmatched")
+    for kwargs in (dict(layout="r1-luv-v3"), dict(down_patch=object()),
+                   dict(layout="r1-luv-v3", down_patch=object(), pack_sha256="00"*32)):
+        with pytest.raises(ValueError):
+            image.write_image(p, tmp_path/"cart", **kwargs)
+    assert not (tmp_path/"cart").exists()

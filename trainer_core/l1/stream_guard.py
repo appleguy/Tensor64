@@ -1,4 +1,4 @@
-"""Offline prefix table for R1-LUV-v2 expert panels. No trainer dependency.
+"""Offline prefix table for R1-LUV-v2/v3 expert panels. No trainer dependency.
 
 The hardware guard covers sampled bytes, including weight scales. It does
 not replace the export SHA, activation or output verification. Only install
@@ -80,8 +80,8 @@ def prefixes(planes):
 
 def all_prefixes(image):
     """Only accept the validated native Image, never reconstruct from floats."""
-    if image.version != 2 or image.index["schema"] != "r1-luv-v2":
-        raise ValueError("requires R1 LUV v2 physical order")
+    if (image.version, image.index["schema"]) not in ((2, "r1-luv-v2"), (3, "r1-luv-v3")):
+        raise ValueError("requires R1 LUV v2 or v3 physical order")
     if image.index["expert_bytes"] != MATRIX * RECORDS * 3:
         raise ValueError("wrong expert geometry")
     # The 29 planes of each projection are contiguous, independent of panel cuts.

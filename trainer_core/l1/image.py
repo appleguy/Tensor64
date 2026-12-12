@@ -11,13 +11,17 @@ import numpy as np
 
 from .architecture import R1Architecture
 from .export import Pack, tensor_directory
+from .column_patch import ColumnPatch
 from .rsp_layout import to_rsp, from_rsp
 
 TILE = 1032
 HEADER = 2048
 EXPONENT_OFFSET = 128
 HEADER_MAGIC = b'T64R1PI1'
-HEADERS = {'r1-panel-v1': (HEADER_MAGIC, 1), 'r1-luv-v2': (b'T64R1PI2', 2)}
+HEADERS = {'r1-panel-v1': (HEADER_MAGIC, 1), 'r1-luv-v2': (b'T64R1PI2', 2),
+           'r1-luv-v3': (b'T64R1PI3', 3)}
+PATCH_START = 640
+PATCH_SIZE = 1040
 ENGRAM = 'engram.rows.weight'
 
 
@@ -51,10 +55,47 @@ def repanel(codes, scales, rows, cols, limit=72):
         base += n
 
 
-def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-panel-v1"):
+def _patch_bytes(patch, base, exponents):
+    """Fit the Q6 fix in existing, DMA-aligned header slack."""
+    if (len(base) != 32 or PATCH_START < EXPONENT_OFFSET + exponents or
+            PATCH_START + PATCH_SIZE > HEADER):
+        raise ValueError("down patch would overwrite image fields")
+    blob = patch.encode()
+    if len(blob) != PATCH_SIZE:
+        raise ValueError("incorrect down patch size")
+    checksum = hashlib.sha256(blob).digest()
+    meta = dict(pack_sha256=base.hex(), sha256=checksum.hex(), offset=PATCH_START,
+                size=len(blob), name=patch.name, expert=patch.expert,
+                columns=list(patch.columns), shift=patch.shift)
+    return base + checksum, blob, meta
+
+
+def read_patch(index, header):
+    """Validate both the index and protected binary payload before use."""
+    end = EXPONENT_OFFSET + index["exponents"]
+    if len(header) != HEADER or end > HEADER:
+        raise ValueError("invalid image header")
+    if index["schema"] != "r1-luv-v3":
+        if "down_patch" in index or any(header[64:EXPONENT_OFFSET]) or any(header[end:]):
+            raise ValueError("unrecognized data in reserved header")
+        return None
+    patch = ColumnPatch.decode(bytes(header[PATCH_START:PATCH_START+PATCH_SIZE]))
+    hashes, blob, meta = _patch_bytes(patch, bytes(header[64:96]), index["exponents"])
+    if (hashes != bytes(header[64:128]) or meta != index.get("down_patch") or
+            any(header[end:PATCH_START]) or any(header[PATCH_START+len(blob):])):
+        raise ValueError("bad patch binding")
+    return patch
+
+
+def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-panel-v1",
+                down_patch=None, pack_sha256=None):
     if layout not in HEADERS:
         raise ValueError("unsupported panel layout")
     magic, version = HEADERS[layout]
+    if (version == 3) != (down_patch is not None) or (version == 3) != (pack_sha256 is not None):
+        raise ValueError("v3 requires both down patch and exact base pack SHA")
+    if version == 3 and hashlib.sha256(pack.raw).hexdigest() != pack_sha256:
+        raise ValueError("patch base pack SHA mismatch")
     if limit not in (36,72,96) or program_reserve < 0 or program_reserve%16:
         raise ValueError("unsupported PI geometry or unaligned program reserve")
     R1Architecture(pack.config.get("refinement")).check_config(pack.config)
@@ -88,7 +129,7 @@ def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-
                 for begin,n,blob in repanel(raw[c:c+sz],raw[s:s+sc],rows,cols,limit):
                     if f.tell()%8 or len(blob)>limit*TILE or len(blob)%TILE:
                         raise ValueError("panel does not fit")
-                    if version == 2:
+                    if version in (2, 3):
                         blob = to_rsp(blob, n, cols//64, raw[j])
                     entries[name]['parts'].append([j,begin,n,f.tell(),len(blob)])
                     f.write(blob)
@@ -121,6 +162,11 @@ def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-
         head = struct.pack('>8s6I',magic,version,limit,size,len(exps),count,program_reserve)
         f.seek(0)
         f.write(head+bytes.fromhex(digest(table)))
+        if version == 3:
+            hashes, blob, binding = _patch_bytes(down_patch, bytes.fromhex(pack_sha256), len(exps))
+            f.write(hashes)
+            f.seek(PATCH_START)
+            f.write(blob)
         f.seek(EXPONENT_OFFSET)
         f.write(exps)
         f.flush()
@@ -130,6 +176,8 @@ def write_image(pack, directory, limit=72, program_reserve=2**21, *, layout="r1-
                  program_reserve=program_reserve,remaining=2**26-program_reserve-size,
                  panels=count,exponents=len(exps),engram_bytes=table.stat().st_size,
                  cart_sha256=digest(cart),engram_sha256=digest(table))
+    if version == 3:
+        index["down_patch"] = binding
     check_address_map(index, exps)
     with (directory/'index.json').open('x') as stream:
         json.dump(index,stream,sort_keys=True)
@@ -219,6 +267,7 @@ class Image(Pack):
         if h!=(magic,self.version,*expected) or bytes(self.raw[32:64]).hex()!=self.index['engram_sha256']:
             raise ValueError("bad image header")
         check_address_map(self.index, self.raw[EXPONENT_OFFSET:EXPONENT_OFFSET+self.index["exponents"]])
+        self.down_patch = read_patch(self.index, self.raw[:HEADER])
         self.trace = self.header["trace"]
 
     def engram_rows(self):
@@ -244,7 +293,7 @@ class Image(Pack):
                     and begin+n<=rows and size==groups*(n//32)*TILE and offset%8==0):
                 raise ValueError("invalid PI panel")
             block=self.raw[offset:offset+size]
-            if self.version == 2:
+            if self.version in (2, 3):
                 block = np.frombuffer(from_rsp(block, n, groups, exp[j]), np.uint8)
             end=groups*(n//32)*1024
             section=slice(begin//32,(begin+n)//32)
@@ -256,9 +305,14 @@ class Image(Pack):
         return memoryview(exp+codes.tobytes()+scales.tobytes())
 
 
-def verify_image(pack, directory):
+def verify_image(pack, directory, *, down_patch=None):
     """Verify inverse layout for every tensor, including the complete SD payload."""
     restored = Image(directory)
+    if down_patch is not None or restored.down_patch is not None:
+        if (down_patch is None or restored.down_patch is None or
+                down_patch.encode() != restored.down_patch.encode() or
+                hashlib.sha256(pack.raw).hexdigest() != restored.index["down_patch"]["pack_sha256"]):
+            raise ValueError("unexpected down patch or source pack")
     if restored.header != pack.header:
         raise ValueError("physical payload has a different program or tensor directory")
     for name, entry in pack.tensors.items():
@@ -277,11 +331,23 @@ if __name__ == "__main__":
     parser.add_argument("--layout", choices=tuple(HEADERS), default="r1-luv-v2")
     parser.add_argument("--limit", choices=(36,72,96), type=int, default=72)
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--patch", type=Path)
+    parser.add_argument("--pack-sha256")
+    parser.add_argument("--patch-sha256")
     args = parser.parse_args()
+    patch = None
+    if args.patch or args.pack_sha256 or args.patch_sha256 or args.layout == "r1-luv-v3":
+        if not (args.layout == "r1-luv-v3" and args.patch and args.pack_sha256 and args.patch_sha256):
+            parser.error("v3 requires --patch, --pack-sha256 and --patch-sha256")
+        raw = args.patch.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != args.patch_sha256 or digest(args.pack) != args.pack_sha256:
+            parser.error("patch or base hash mismatch")
+        patch = ColumnPatch.decode(raw)
     source = Pack(args.pack)
     if not args.verify_only:
-        write_image(source, args.directory, args.limit, layout=args.layout)
-    checked = verify_image(source,args.directory)
+        write_image(source, args.directory, args.limit, layout=args.layout,
+                    down_patch=patch, pack_sha256=args.pack_sha256)
+    checked = verify_image(source, args.directory, down_patch=patch)
     totals = json.loads((args.directory/"index.json").read_text())
     print(json.dumps(dict(checked=checked, source_sha256=digest(args.pack),
                           **{k:v for k,v in totals.items() if k not in ("header","tensors")})))

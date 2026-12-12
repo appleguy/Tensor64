@@ -387,6 +387,11 @@ def _row(ids, pos, segment):
 
 class Decoder:
     def __init__(self, weights: Weights, variant: Variant, *, down_patch=None):
+        bound = getattr(weights.pack, "down_patch", None)
+        if bound is not None:
+            if down_patch is not None and down_patch.encode() != bound.encode():
+                raise ValueError("different patch already bound to image")
+            down_patch = bound
         if down_patch is not None and (variant.weights != "w4" or variant.act != "q6"):
             raise ValueError("down patch requires packed W4 and Q6")
         self.down_patch = down_patch
