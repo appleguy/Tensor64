@@ -56,12 +56,17 @@ def sum_sparse(gradient, table):
     return torch.sparse_coo_tensor(all_ids[mask.flatten()][None], all_values[mask.flatten()],
                                    table.shape, device=device).coalesce()
 
-def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world):
+def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None):
     if len(batch) % (micro * world):
         raise ValueError("fixed global batch must divide evenly across ranks")
     count = int(batch[:, 4].sum())
     if not count:
         return None
+    # All ranks see identical global CPU rows. Keep empty and accumulated
+    # updates on the original, rank-safe synchronous reduction path.
+    fast = (reducer is not None and len(batch) == micro * world
+            and batch[:, 4].reshape(world, -1).any(1).all())
+    forward = reducer if fast else model
     model.zero_grad(set_to_none=True)
     loads = torch.zeros_like(model.route_ema, dtype=torch.int64)
     ce_total = torch.zeros((), device=device)
@@ -71,12 +76,13 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
             continue
         x, y, seg, pos, mask = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            logits, route = model(x, seg, pos)
+            logits, route = forward(x, seg, pos)
         ce = (F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none") * mask.flatten()).sum()
         (ce / count).backward()
         ce_total.add_(ce.detach())
         loads.add_(route)
-    sum_dense(params, device)
+    if not fast:
+        sum_dense(params, device)
     grad = sum_sparse(model.engram.rows.weight.grad, model.engram.rows.weight)
     dist.all_reduce(loads)
     dist.all_reduce(ce_total)
@@ -98,3 +104,33 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     return {"loss": loss, "grad_norm": norm, "lr": lr, "valid_targets": count,
             "live_inputs": int((batch[:, 2] >= 0).sum()),
             "routed_slots_by_site": loads.sum(1).tolist()}
+
+class DenseForward(torch.nn.Module):
+    """Only dense leaves enter DDP. Original R1 retains checkpoint ownership."""
+    def __init__(self, model, params):
+        super().__init__()
+        sparse = model.engram.rows.weight
+        expected = {id(p) for p in model.parameters() if p is not sparse}
+        if len(params) != len(expected) or {id(p) for p in params} != expected:
+            raise ValueError("dense ownership mismatch")
+        self.leaves = torch.nn.ParameterList(params)
+        object.__setattr__(self, "_r1", model)
+
+    def forward(self, *args):
+        return self._r1(*args)
+
+
+def sum_hook(state, bucket):
+    # Each local CE was already divided by the global supervised count.
+    state[0] += 1
+    work = dist.all_reduce(bucket.buffer(), op=dist.ReduceOp.SUM, async_op=True)
+    return work.get_future().then(lambda result: result.value()[0])
+
+
+def make_reducer(model, params, bucket_mb=25):
+    wrapper = torch.nn.parallel.DistributedDataParallel(
+        DenseForward(model, params),
+        gradient_as_bucket_view=True, bucket_cap_mb=bucket_mb)
+    wrapper.sum_calls = [0]
+    wrapper.register_comm_hook(wrapper.sum_calls, sum_hook)
+    return wrapper

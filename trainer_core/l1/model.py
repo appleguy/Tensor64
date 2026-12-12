@@ -96,7 +96,7 @@ class Attention(nn.Module):
         self.v = linear(4 * HEAD)
         self.o = linear(WIDTH, std=.02 / math.sqrt(39))
 
-    def forward(self, z, geometry, kv=None, gqa=False, qat=None):
+    def forward(self, z, geometry, kv=None, gqa=False, qat=None, rotation=rotate):
         mask, cos, sin = geometry
         def heads(x):
             return x.unflatten(-1, (-1, HEAD)).transpose(1, 2)
@@ -104,11 +104,11 @@ class Attention(nn.Module):
             if qat is None:
                 return layer(x)
             return qat.linear(layer, x, rotary=layer is self.q or layer is self.k)
-        q = rotate(heads(project(self.q, z)), cos, sin)
+        q = rotation(heads(project(self.q, z)), cos, sin)
         if qat is not None:
             q = qat.encode_q(q)
         if kv is None:
-            k = rotate(heads(project(self.k, z)), cos, sin)
+            k = rotation(heads(project(self.k, z)), cos, sin)
             v = heads(project(self.v, z))
             if qat is not None:
                 k, v = qat.encode_kv(k), qat.encode_kv(v)
@@ -201,9 +201,12 @@ class Dense(nn.Module):
 
 
 class R1(nn.Module):
-    def __init__(self, refinement=128, *, gqa=False, grouped=False, qat=None):
+    def __init__(self, refinement=128, *, gqa=False, grouped=False, qat=None, backend="torch"):
         super().__init__()
         self.gqa, self.grouped, self.qat = gqa, grouped, qat
+        if backend not in ("torch", "ada", "ada-tiled") or (backend != "torch" and not grouped):
+            raise ValueError("Ada training requires a grouped R1 and a supported backend")
+        self.backend = backend
         self.embedding = nn.Embedding(2048, WIDTH)
         nn.init.normal_(self.embedding.weight, std=.02)
         self.dense = nn.ModuleList([Dense() for _ in range(3)])
@@ -217,35 +220,47 @@ class R1(nn.Module):
         self.register_buffer("route_ema", torch.full((15, EXPERTS), 1 / EXPERTS))
         self.register_buffer("route_offset", torch.zeros(15, EXPERTS))
 
-    def dense_visit(self, x, dense, site, geometry, qat=None):
+    def dense_visit(self, x, dense, site, geometry, qat=None, rotation=rotate):
         read, _ = dense.attention(norm(x, self.attention_gain[site]), geometry,
-                                  gqa=self.gqa, qat=qat)
+                                  gqa=self.gqa, qat=qat, rotation=rotation)
         x = x + read
         return x + dense.ffn(norm(x, self.ffn_gain[site]), qat=qat)
 
     def forward(self, ids, segment, pos):
         geometry = histories(segment, pos)
         live = (segment >= 0).flatten().nonzero().flatten()
+        # The accelerator specializes fixed training rows only. Keep inference,
+        # CPU execution, non-BF16 autocast and short test geometries portable.
+        fast = (self.backend != "torch" and ids.is_cuda and ids.shape[1] == CONTEXT
+                and torch.is_autocast_enabled("cuda") and torch.get_autocast_dtype("cuda") == torch.bfloat16
+                and live.numel() > 0)
+        rotation = rotate
+        if fast:
+            from .ada import Rotate, routed_change
+            rotation = Rotate.apply
+            casts = {}  # Scope to this forward. No cross-update BF16 snapshots.
+        all_live = fast and live.numel() == segment.numel()
         qat = self.qat.forward_scope() if self.qat is not None else None
         if qat is None:
             embedded = self.embedding(ids)
         else:
             embedded = qat.embed(self.embedding.weight, ids)
-        x = self.dense_visit(embedded, self.dense[0], 0, geometry, qat)
+        x = self.dense_visit(embedded, self.dense[0], 0, geometry, qat, rotation)
         x = self.engram(x, ids, pos, qat=qat)
-        x = self.dense_visit(x, self.dense[1], 1, geometry, qat)
+        x = self.dense_visit(x, self.dense[1], 1, geometry, qat, rotation)
         loads = []
         for visit in range(3):
             for letter, core in enumerate(self.core):
                 site = 5 * visit + letter
                 read, kv = core.attention(norm(x, self.attention_gain[site + 2]), geometry,
-                                          gqa=self.gqa, qat=qat)
+                                          gqa=self.gqa, qat=qat, rotation=rotation)
                 x = x + read
                 if letter == 4:
                     read, _ = core.attention(norm(x, self.reread_gain[visit]), geometry,
-                                             kv=kv, gqa=self.gqa, qat=qat)
+                                             kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
                     x = x + read
-                z = norm(x.flatten(0, 1)[live], self.ffn_gain[site + 2])
+                tokens = x.flatten(0, 1)
+                z = norm(tokens if all_live else tokens[live], self.ffn_gain[site + 2])
                 with torch.autocast(device_type=x.device.type, enabled=False):
                     if qat is None:
                         score = core.router(z).sigmoid()
@@ -258,21 +273,28 @@ class R1(nn.Module):
                 mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
                 u1 = rms(z + self.wide(z, qat=qat))
                 u2 = rms(u1 + self.wide(u1, qat=qat))
-                execute = grouped_experts if self.grouped else reference_experts
                 routes = expert.flatten()
-                outputs = execute(u1.repeat_interleave(2, 0), u2.repeat_interleave(2, 0), routes,
-                                  core.gate, core.up, core.down, qat=qat)
-                change = (outputs.reshape(-1, 2, WIDTH) * mix.unsqueeze(-1)).sum(1)
+                if fast:
+                    change, counts = routed_change(
+                        u1, u2, routes, core.gate, core.up, core.down, mix, casts,
+                        tiled=self.backend == "ada-tiled", qat=qat,
+                    )
+                else:
+                    execute = grouped_experts if self.grouped else reference_experts
+                    outputs = execute(u1.repeat_interleave(2, 0), u2.repeat_interleave(2, 0), routes,
+                                      core.gate, core.up, core.down, qat=qat)
+                    change = (outputs.reshape(-1, 2, WIDTH) * mix.unsqueeze(-1)).sum(1)
+                    counts = (routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0)
                 if visit:
                     if qat is None:
                         change = change + core.adapters[visit - 1](z).float()
                     else:
                         adapter = core.adapters[visit - 1]
                         change = change + qat.project_adapter(adapter[0], adapter[1], z).float()
-                branch = x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
+                branch = change if all_live else x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
                 x = x + branch.reshape_as(x)
-                loads.append((routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0))
-        x = self.dense_visit(x, self.dense[2], 17, geometry, qat)
+                loads.append(counts)
+        x = self.dense_visit(x, self.dense[2], 17, geometry, qat, rotation)
         final = norm(x, self.final_gain)
         if qat is None:
             return F.linear(final, self.embedding.weight).float(), torch.stack(loads)

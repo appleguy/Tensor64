@@ -13,7 +13,8 @@ import torch.distributed as dist
 
 from .checkpoint import SingleFlight, durable
 from .data import TOKENIZER_SHA, digest
-from .distributed import ranked_step
+from .distributed import make_reducer, ranked_step
+from .qat import QAT
 from .model import CONTEXT, HASH_SALTS, R1
 from .train import SPEC, batch_digest, optimizers
 
@@ -57,6 +58,25 @@ def load_checkpoint(run, identity, data, model, dense, sparse, rank):
     return progress
 
 
+def execution(backend="torch", writer="native", bucket=25,
+              checkpoint_every=CHECKPOINT_EVERY, qat="none", qat_start=0):
+    """Pinned math, save policy and rollout schedule, also used by explicit forks."""
+    if backend not in ("torch", "ddp", "ada", "ada-tiled") or writer not in ("native", "pinned", "sync"):
+        raise ValueError("unknown execution mode")
+    if bucket < 1 or checkpoint_every < 1 or qat_start < 0:
+        raise ValueError("invalid execution setting")
+    if qat not in ("none", "w4", "full") or (qat == "none" and qat_start):
+        raise ValueError("invalid QAT schedule")
+    result = {"backend": backend, "bucket_mb": bucket, "writer": writer,
+              "checkpoint_every": checkpoint_every, "qat": qat, "qat_start": qat_start}
+    if backend.startswith("ada"):
+        from importlib.metadata import version
+        result["triton"] = version("triton")
+        result["bf16_reduced_precision"] = torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction
+        result["bf16_split_k"] = torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction_split_k
+    return result
+
+
 def run(args, rank, device):
     manifest_path = args.data / "manifest.json"
     manifest = json.loads(manifest_path.read_bytes())
@@ -70,7 +90,10 @@ def run(args, rank, device):
         raise ValueError("invalid packed train geometry or dtype")
 
     torch.manual_seed(args.seed)
+    settings = execution(args.backend, "sync" if args.sync_checkpoint else args.writer, args.bucket,
+                         args.checkpoint_every, args.qat, args.qat_start)
     identity = {
+        "execution": settings,
         "spec": SPEC, "manifest": args.manifest_sha256, "ctx": CONTEXT,
         "passes": 3, "reads": 21, "slots": 18, "refinement": 128,
         "world": 2, "global_rows": GLOBAL_ROWS, "micro": MICRO_ROWS,
@@ -87,7 +110,9 @@ def run(args, rank, device):
         emit("initializing", pid=os.getpid(), **identity)
 
     rank_zero_call(prepare_run, rank, flag)
-    model = R1(gqa=True, grouped=True).to(device)
+    kernel = args.backend if args.backend.startswith("ada") else "torch"
+    model = R1(gqa=True, grouped=True, backend=kernel).to(device)
+    quantization = QAT.mode(args.qat)
     dense, sparse, params = optimizers(model)
     cursor, step, live, supervised = (load_checkpoint(
         args.run, identity, data, model, dense, sparse, rank
@@ -95,6 +120,7 @@ def run(args, rank, device):
     if args.steps <= step or cursor + (args.steps - step) * GLOBAL_ROWS > len(data):
         raise ValueError("pinned stream cannot supply the requested remaining updates")
 
+    reducer = make_reducer(model, params, args.bucket) if args.backend != "torch" else None
     stop_requested = False
 
     def request_stop(*_):
@@ -103,7 +129,13 @@ def run(args, rank, device):
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    writer = SingleFlight(args.run) if rank == 0 and not args.sync_checkpoint else None
+    writer = None
+    if rank == 0 and not args.sync_checkpoint:
+        if args.writer == "pinned":
+            from .pinned import PinnedSingleFlight
+            writer = PinnedSingleFlight(args.run)
+        else:
+            writer = SingleFlight(args.run)
     acknowledged = step
 
     def emit_committed(progress):
@@ -118,9 +150,10 @@ def run(args, rank, device):
                 rank_zero_call(lambda: emit_committed(writer.check()), rank, flag)
             batch = np.array(data[cursor:cursor + GLOBAL_ROWS])
             batch_sha = batch_digest(data, cursor)
+            model.qat = quantization if step + 1 >= args.qat_start else None
             started = time.monotonic()
             metrics = ranked_step(model, dense, sparse, params, batch, MICRO_ROWS,
-                                  step + 1, device, rank, 2)
+                                  step + 1, device, rank, 2, reducer)
             if metrics is None:
                 raise ValueError("packed update has no supervised labels")
             cursor += GLOBAL_ROWS
@@ -137,7 +170,7 @@ def run(args, rank, device):
             flag.fill_(int(stop_requested))
             dist.all_reduce(flag, op=dist.ReduceOp.MAX)
             stopping = bool(flag.item())
-            if step == 1 or step % CHECKPOINT_EVERY == 0 or step == args.steps or stopping:
+            if step == 1 or step % args.checkpoint_every == 0 or step == args.steps or stopping:
                 rank_rng = [None, None]
                 dist.all_gather_object(rank_rng, (torch.get_rng_state(), torch.cuda.get_rng_state()))
 
@@ -174,7 +207,16 @@ def main():
     parser.add_argument("--seed", type=int, default=73)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--sync-checkpoint", action="store_true")
+    parser.add_argument("--backend", choices=("torch", "ddp", "ada", "ada-tiled"), default="torch",
+                        help="ada preserves the torch GEMM. ada-tiled changes FP32 reduction order.")
+    parser.add_argument("--writer", choices=("native", "pinned"), default="native")
+    parser.add_argument("--bucket", type=int, default=25, help="DDP bucket cap in MiB")
+    parser.add_argument("--checkpoint-every", type=int, default=CHECKPOINT_EVERY)
+    parser.add_argument("--qat", choices=("none", "w4", "full"), default="none")
+    parser.add_argument("--qat-start", type=int, default=0, help="First absolute update with fake quantization")
     args = parser.parse_args()
+    if args.sync_checkpoint and args.writer != "native":
+        parser.error("the pinned writer uses single-flight saves")
     if args.steps < 1 or os.getenv("WORLD_SIZE") != "2" or os.getenv("LOCAL_WORLD_SIZE") != "2":
         parser.error("positive steps and a two-process local torchrun are required")
     rank = int(os.environ["LOCAL_RANK"])
