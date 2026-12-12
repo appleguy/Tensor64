@@ -14,7 +14,7 @@
 typedef struct { uint32_t pi, n, mask, other, crc; } task;
 #include "fixture.h"
 
-enum { CART=1, SIGNAL=2, CPU=4, LIMIT=46875000, TRIALS=5 };
+enum { CART=1, SIGNAL=2, CPU=4, CACHED=8, REPEAT=16, LIMIT=46875000, TRIALS=5 };
 #define IO32(a) (*(volatile uint32_t *)(uintptr_t)(a))
 #define UNC(p) ((volatile uint32_t *)(uintptr_t)(0xA0000000u | (p)))
 #define PI_STAT IO32(0xA4600010u)
@@ -50,7 +50,19 @@ static uint32_t crc32_of(uint32_t dest, uint32_t bytes) {
 
 static uint32_t pattern(uint32_t i) { return 0x9723e1a5u + i*0xa876d2b3u; }
 
+#if CACHE_PANEL
+_Static_assert(HOT_WORDS == 1024 && HOT_WORDS % 32 == 0, "aligned 4 KiB ring");
+static volatile uint32_t warm_sink;
+static inline volatile uint32_t *cached_words(void) {
+    return (volatile uint32_t *)(uintptr_t)(0x80000000u | CPU_BASE);
+}
+#endif
+
 static void prepare(const task *t) {
+#if CACHE_PANEL
+    if (t->mask&CPU)
+        data_cache_hit_writeback_invalidate((void *)cached_words(), t->other);
+#endif
     if (t->mask&CART) {
         volatile uint32_t *dest=UNC(t->pi-PAD);
         for (unsigned i=0; i<(t->n+2u*PAD)/4; ++i) dest[i]=0xbaad1eafu;
@@ -59,7 +71,7 @@ static void prepare(const task *t) {
     for (unsigned j=0; j<t->other/4; ++j) {
         if (t->mask&SIGNAL) UNC(SP_BASE)[j]=pattern(j);
         if (t->mask&CPU) {
-            uint32_t v=pattern(j)^0x5ac1f0a3u;
+            uint32_t v=pattern(CACHE_PANEL ? j&(HOT_WORDS-1) : j)^0x5ac1f0a3u;
             UNC(CPU_BASE)[j]=v;
             cpu_expect+=v;
         }
@@ -67,6 +79,16 @@ static void prepare(const task *t) {
     if (t->mask&SIGNAL)
         for (unsigned j=0; j<4096/4; ++j) UNC(0x4000000u)[j]=0xababababu;
     fence();
+#if CACHE_PANEL
+    if (t->mask&CPU) {
+        // All four variants warm the same addresses. Streaming leaves the first
+        // 4 KiB warm, then loads the remaining words exactly once.
+        uint32_t acc=0;
+        for (unsigned j=0; j<HOT_WORDS; ++j) acc+=cached_words()[j];
+        warm_sink=acc;
+        fence();
+    }
+#endif
 }
 
 typedef struct {
@@ -94,6 +116,10 @@ __attribute__((noreturn)) static void park_fault(uint32_t why) {
 static bool run(const task *t, sample *s) {
     const uint32_t sp_target=(t->mask&SIGNAL)?t->other:0;
     const uint32_t cpu_target=(t->mask&CPU)?t->other/4:0;
+#if CACHE_PANEL
+    const volatile uint32_t *src=(t->mask&CACHED)?cached_words():UNC(CPU_BASE);
+    const uint32_t mask=(t->mask&REPEAT)?(HOT_WORDS-1u):UINT32_MAX;
+#endif
     bool ok=true, pi_live=t->mask&CART, sp_live=false;
     if (!idle()) park_fault(5);
     disable_interrupts();
@@ -165,7 +191,16 @@ static bool run(const task *t, sample *s) {
             if ((SP_STAT&BUSY) && (PI_STAT&1u)) ++s->cpu_during_both;
             unsigned stop=s->cpu_words+32;
             if (stop>cpu_target) stop=cpu_target;
+#if CACHE_PANEL
+            // Chunks start at multiples of 32, so even a final half chunk fits.
+            const volatile uint32_t *p=src+(s->cpu_words&mask);
+            while (s->cpu_words<stop) {
+                s->sum+=*p++;
+                ++s->cpu_words;
+            }
+#else
             while (s->cpu_words<stop) s->sum+=UNC(CPU_BASE)[s->cpu_words++];
+#endif
             if (s->cpu_words==cpu_target) s->cpu_end=TICKS_READ()-start;
         }
     } while (pi_live || sp_live || s->sp_bytes<sp_target || s->cpu_words<cpu_target);
@@ -228,7 +263,7 @@ static bool row(unsigned id, unsigned trial) {
 
 int main(void) {
     t64_crash_recovery_install();
-    t64_status_init("T64 DMA v2",SOURCE_TAG);
+    t64_status_init("T64 DMA v" PANEL_VERSION,SOURCE_TAG);
     debug_init_usblog();
     debug_init_emulog();
     sc64aux_init(NULL);
@@ -241,19 +276,20 @@ int main(void) {
     ok=ok && cart>=0x10000000u && !(cart&7u) && cart<=0x14000000u-SOURCE_BYTES
           && file_size==SOURCE_BYTES && acquire();
     debugf("PANEL,MAP,%u,%08lx,%lu\n", (unsigned)get_memory_size(), UL(PhysicalAddr(arena)), UL(file_size));
-    debugf("PANEL,START,2," T64_PI_REQUIRED "," SOURCE_TAG ",%08lx,%u,%u,%u\n",
+    debugf("PANEL,START," PANEL_VERSION "," T64_PI_REQUIRED "," SOURCE_TAG ",%08lx,%u,%u,%u\n",
            UL(cart),T64_DMA_SMOKE,N_CASES,ok);
     unsigned count=0;
     for (unsigned r=0; ok && r<(T64_DMA_SMOKE?1:TRIALS); ++r) {
         for (unsigned i=0; ok && i<N_CASES; ++i) {
             unsigned j=(r%2?N_CASES-1u-i:i);
             j=(j+17u*r)%N_CASES;
-            if (T64_DMA_SMOKE && !(j==0 || j==1 || j==2 || j==3 || j==6 || j==26 || j==37 || j==44 || j==60)) continue;
+            if (T64_DMA_SMOKE && !(j==0 || j==1 || j==2 || j==3 || j==6 || j==26 || j==37 || j==44 || j==60 ||
+                    (CACHE_PANEL && (j==61 || j==64 || j==93 || j==96 || j==125 || j==128 || j==156)))) continue;
             ok=row(j,r);
             ++count;
             sc64aux_poll();
         }
     }
-    debugf("PANEL,DONE,2,%u,%u\n",ok,count);
+    debugf("PANEL,DONE," PANEL_VERSION ",%u,%u\n",ok,count);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }

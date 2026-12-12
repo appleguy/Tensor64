@@ -3,9 +3,12 @@ from pathlib import Path
 import hashlib
 import json
 import struct
+import argparse
 import zlib
 
 PI, SP, CPU = 1, 2, 4
+CACHED, REPEAT = 8, 16
+HOT_WORDS = 1024
 TILE = 1032
 PANELS = (56 * TILE, 72 * TILE, 262144)
 LARGE = 1370496
@@ -24,7 +27,7 @@ def asset():
     return bytes(dst)
 
 
-def build():
+def build(cache=False):
     image = asset()
     result = []
 
@@ -50,19 +53,36 @@ def build():
     # Large PI crosses a band. Controlled short consumers do not wrap.
     for m in (0, SP, CPU, SP | CPU):
         add(0x401000, LARGE, m | PI, 72*TILE)
+    if cache:
+        # Factorial KSEG0/KSEG1 x streaming/repeating. Each arm consumes exactly
+        # the same values. Hot arms read from a 4 KiB ring. Timing excludes the
+        # common warm-up. Retain all 61 controls at their old indices.
+        controls = tuple(result)
+        for variant in (CACHED, REPEAT, CACHED | REPEAT):
+            for c in controls:
+                if c['mask'] & CPU:
+                    add(c['pi'], c['n'], c['mask'] | variant, c['other'])
+        assert all(c['other'] % 64 == 0 for c in result)
     return result, image
 
 
 def main():
-    cases, src = build()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--cache', action='store_true')
+    cache = parser.parse_args().cache
+    cases, src = build(cache)
+    version = 3 if cache else 2
     obj = Path("obj")
     fs = obj/"fsroot"
     fs.mkdir(exist_ok=True, parents=True)
     (fs/"payload.bin").write_bytes(src)
     sha = hashlib.sha256(src).hexdigest()
-    (obj/"cases.json").write_text(json.dumps(dict(version=2, sha=sha, cases=cases), indent=2))
+    (obj/"cases.json").write_text(json.dumps(dict(version=version, sha=sha, cases=cases), indent=2))
     with (obj/"fixture.h").open("w") as h:
         h.write(f'#define SOURCE_TAG "{sha[:8]}"\n')
+        h.write(f'#define PANEL_VERSION "{version}"\n')
+        h.write(f'#define CACHE_PANEL {int(cache)}\n')
+        h.write(f'#define HOT_WORDS {HOT_WORDS}u\n')
         for k, v in dict(N_CASES=len(cases), SOURCE_BYTES=len(src), TILE_BYTES=TILE,
                          SP_BASE=SS, CPU_BASE=CS, ARENA_START=ARENA[0],
                          ARENA_END=ARENA[1], PAD=GUARD).items():

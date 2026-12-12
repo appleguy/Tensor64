@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 def run_ares(rom: Path, ares: Path, log: Path, timeout: float, protocol: str = "core") -> None:
-    terminal = {"core": "CEIL,DONE,v=1,ok=", "panel": "PANEL,DONE,2,"}[protocol]
+    terminal = {"core": "CEIL,DONE,v=1,ok=", "panel": "PANEL,DONE,2,", "cache": "PANEL,DONE,3,"}[protocol]
     # Process stdout is streamed to the log. Completion comes from the guest's
     # success/error line, never from creation of an output file.
     env = dict(os.environ, VK_ICD_FILENAMES="/dev/null", VK_DRIVER_FILES="/dev/null",
@@ -98,7 +98,7 @@ def main():
     p.add_argument("log", type=Path)
     p.add_argument("--ares", type=Path, default=Path("/Applications/ares.app/Contents/MacOS/ares"))
     p.add_argument("--timeout", default=120, type=float)
-    p.add_argument("--protocol", choices=("core", "panel"), default="core")
+    p.add_argument("--protocol", choices=("core", "panel", "cache"), default="core")
     a = p.parse_args()
     run_ares(a.rom.resolve(), a.ares, a.log.resolve(), a.timeout, a.protocol)
 

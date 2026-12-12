@@ -23,3 +23,20 @@ On the Mac Pro with the project N64 toolchain, `make all` does a fresh full buil
 Use the locked Mac Pro controller in `scripts/run_l1_panel_physical.py` from a pinned stage. The positional arguments are ROM, its SHA-256 and a fresh output directory. `--offline` checks local pins and holds without device traffic. Run only with console custody and the known demo image idle. Boot and timing evidence are separate. The controller captures the installed firmware, checks every byte against the rollback image with the unused FPGA pages zero-filled, verifies the exact guest ROM in cart SDRAM after execution, then restores and reads back the demo even on verification errors. The SC64 backup command uses cart SDRAM. Do not run it outside a restore-capable session. No gateware writes are performed.
 
 A physical result requires a passed receipt, raw guest transcript with its matching session marker and ROM SHA, checked hashes for prior/panel/restore and the independent full readback, plus a successful repeat of `verify.check`. CLI `verify.py` alone labels emulator evidence only. The raw CPU workload issues uncached reads. Its wall time cannot price cache-resident computation. SP covers the CPU-driven DMA queue with a halted RSP, not simultaneous vector instructions. See the current physical run ledger for measurements and limitations.
+
+### L1 cache placement panel
+
+Build with §make all T64_CACHE_PANEL=1§ on the Mac Pro. The v3 ROM keeps the
+same PI and SP controls. For each CPU condition it runs KSEG0 and KSEG1 reads
+against both a 4 KiB repeating window and a linear region. Every case sums the
+same ordered 32-bit values in 32-word chunks with the same polling loop. Both
+56- and 72-tile lengths end in 16 words. The first 4 KiB are touched once
+through KSEG0 before timing. A cached address alone does not guarantee residency.
+PI is an independent producer. CPU and SP touch their own buffers.
+
+Use §run_ares.py --protocol cache§ to validate data and completion before
+sending the same full image to the locked console runner. The verifier checks
+16 smoke rows or 785 full rows. It also accepts archived v2 traces.
+Only console measurements qualify timing. CP0 completion stamps include the
+delay until the driver observes a completion. This experiment excludes cache
+preparation, activation math, dequantization and useful RSP arithmetic.

@@ -8,6 +8,7 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 R1 DMA v2"
 T64_PI_PWD ?= 3
 T64_DMA_SMOKE ?= 0
+T64_CACHE_PANEL ?= 0
 CFLAGS += -DT64_DMA_SMOKE=$(T64_DMA_SMOKE) -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
@@ -19,8 +20,8 @@ all:
 rdram_c2k_dma_probe.z64: $(BUILD_DIR)/rdram_c2k_dma_probe.elf $(BUILD_DIR)/rdram_c2k_dma_probe.dfs
 $(BUILD_DIR)/rdram_c2k_dma_probe.elf: $(addprefix $(BUILD_DIR)/,main.o sc64aux.o crash_recovery.o t64_status.o)
 $(BUILD_DIR)/rdram_c2k_dma_probe.dfs: $(BUILD_DIR)/fixture.h
-$(BUILD_DIR)/fixture.h: gen_cases.py
-	python3 gen_cases.py
+$(BUILD_DIR)/fixture.h: gen_cases.py dma-profile
+	python3 gen_cases.py $(if $(filter 1,$(T64_CACHE_PANEL)),--cache,)
 .PHONY: dma-profile
 dma-profile:
 $(BUILD_DIR)/main.o: main.c dma-profile ../common/t64_pi_profile.h $(BUILD_DIR)/fixture.h

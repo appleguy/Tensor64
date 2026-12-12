@@ -145,7 +145,9 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
     ref = parts(PACKAGE.read_bytes())
     need(ref[3] == FPGA, 'wrong rollback')
     require_rom_status(rom)
-    need(sha(rom) == expect and b'PANEL,START,2,E3fix-ceea59df,' in rom.read_bytes(), 'wrong ROM')
+    body = rom.read_bytes()
+    versions = [v for v in (2, 3) if f'PANEL,START,{v},E3fix-ceea59df,'.encode() in body]
+    need(sha(rom) == expect and len(versions)==1, 'wrong ROM')
     # This console uses the existing scan32 controller record. Honor any additional active hold.
     if 'T64_SC64_HOLD_PATH' in os.environ or Path('/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json').exists():
         require_console_hold('l1_panel_default')
@@ -209,12 +211,13 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 upload('upload', rom)
                 meta.update(uploaded=stamp())
                 try:
-                    log = listen(port, out, meta)
+                    log = listen(port, out, meta, 150 if versions[0] == 3 else 65)
                 finally:
                     dump('panel', rom)
                 data = log.read_text(errors='replace').splitlines()
                 need(not any(l.startswith(('ERROR,','T64BENCH,CRASH')) for l in data), 'guest error')
                 meta['verified'] = check(data,smoke)
+                need(meta['verified'].get('panel_version', 2)==versions[0], 'wrong panel version')
                 save(receipt, meta)
             finally:
                 meta['restore_started'] = stamp()
