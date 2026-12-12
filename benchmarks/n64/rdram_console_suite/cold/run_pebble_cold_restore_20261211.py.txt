@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Cold-cycle Pebble restore after the chip-2 ladder attempt.
+
+Stages the known-good Pebble demo with `upload --direct`, cold-cycles the
+console through the Tuya plug, captures the guest USB stream until
+PEBBLE_DONE, and reads the ROM back byte-for-byte. Create-only output.
+"""
+import datetime as dt
+import hashlib
+import json
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path.home() / "T64-build/scan32-v4"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import sc64_live as live  # noqa: E402
+from sc64_lock import sc64_session  # noqa: E402
+
+SERIAL = "SC64A9NQ69"
+ROM = ROOT / "w5gptq/pebble25_demo.z64"
+EXPECTED = "789c88f15d5b35b90947a4c7070f57e283c3be0a6fe8fec485c24312a0e898f0"
+OUT = Path.home() / "T64-build/rdram-suite-20261211/pebble-restore-cold-final-20261211"
+
+if OUT.exists():
+    raise SystemExit(f"create-only output exists: {OUT}")
+OUT.mkdir(parents=True)
+sha = hashlib.sha256(ROM.read_bytes()).hexdigest()
+if sha != EXPECTED:
+    raise SystemExit(f"Pebble ROM sha256 {sha} != {EXPECTED}")
+
+receipt = {
+    "schema": "t64_pebble_cold_restore_v1",
+    "rom_path": str(ROM),
+    "rom_sha256": sha,
+    "console_serial": SERIAL,
+    "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+    "status": "starting",
+    "physical_upload_performed": False,
+}
+
+
+def save() -> None:
+    receipt["updated_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    (OUT / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+def cold_cycle():
+    cp = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "studio",
+         "/usr/local/bin/python3", "/Volumes/sNVM/Ops/tools/n64-plug", "cycle", "8"],
+        capture_output=True, text=True, timeout=90)
+    (OUT / "power-cycle.log").write_text(cp.stdout + cp.stderr)
+    return cp.returncode
+
+
+def deployer(*args: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([str(live.DEPLOYER), "-p", receipt["port"], *args],
+                          stdin=subprocess.PIPE, text=True, capture_output=True,
+                          timeout=timeout)
+
+
+def cart_present() -> bool:
+    try:
+        cp = subprocess.run([str(live.DEPLOYER), "list"], capture_output=True,
+                            text=True, timeout=15)
+        return SERIAL in cp.stdout
+    except Exception:
+        return False
+
+
+def wait_cart(timeout: float = 90.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cart_present():
+            return True
+        time.sleep(3)
+    return False
+
+
+save()
+with sc64_session("RDRAM suite Pebble cold restore", wait_timeout=300.0, hold_timeout=1200.0,
+                  preflight_ping=True, teardown_reboot=False) as session:
+    receipt["port"] = live.choose_port()
+    save()
+
+    cp = deployer("upload", "--direct", "--save-type", "sram", "--no-shadow", str(ROM))
+    (OUT / "upload.log").write_text(cp.stdout + cp.stderr)
+    if cp.returncode:
+        receipt.update(status="upload_failed", upload_rc=cp.returncode)
+        save()
+        raise SystemExit("upload failed")
+    session.record_rom(ROM)
+    receipt["physical_upload_performed"] = True
+
+    info = deployer("info", timeout=20)
+    (OUT / "sc64-info-stage.txt").write_text(info.stdout + info.stderr)
+    boot_mode = "ROM (direct)" if "ROM (direct)" in info.stdout else "?"
+    save_type = "SRAM 256k" if "SRAM 256k" in info.stdout else "?"
+    receipt["stage_boot_mode"] = boot_mode
+    receipt["stage_save_type"] = save_type
+    if boot_mode != "ROM (direct)" or save_type != "SRAM 256k":
+        receipt["status"] = "stage_invalid"
+        save()
+        raise SystemExit(f"stage invalid: boot={boot_mode} save={save_type}")
+
+    proc = live.debug_process(receipt["port"], cwd=OUT)
+    q: "queue.Queue[str | None]" = queue.Queue()
+
+    def reader():
+        try:
+            for line in proc.stdout:
+                q.put(line)
+        finally:
+            q.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
+
+    rc = cold_cycle()
+    receipt["power_cycle_rc"] = rc
+    receipt["cold_cycle_at_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    save()
+    if rc != 0 or not wait_cart():
+        receipt["status"] = "cart_not_reenumerated"
+        save()
+        live.terminate_child(proc)
+        raise SystemExit("cart did not re-enumerate after power cycle")
+
+    deadline = time.monotonic() + 900.0
+    lines = 0
+    terminal = None
+    first_prompt = None
+    with (OUT / "guest_usb.log").open("w") as log:
+        while time.monotonic() < deadline:
+            try:
+                line = q.get(timeout=1.0)
+            except queue.Empty:
+                if proc.poll() is not None:
+                    break
+                continue
+            if line is None:
+                break
+            log.write(line)
+            log.flush()
+            lines += 1
+            if line.startswith("T64BENCH,PEBBLE_PROMPT,") and first_prompt is None:
+                first_prompt = line.rstrip("\n")
+            if line.startswith("T64BENCH,PEBBLE_DONE,"):
+                terminal = line.rstrip("\n")
+                break
+    live.terminate_child(proc)
+    receipt["usb_lines"] = lines
+    receipt["first_prompt"] = first_prompt
+    receipt["terminal_usb_line"] = terminal
+    receipt["boot_observed"] = first_prompt is not None
+    if terminal is None:
+        receipt["status"] = "no_pebble_done"
+        save()
+        raise SystemExit("guest did not emit PEBBLE_DONE")
+
+    dump = deployer("dump", "0x00000000", hex(ROM.stat().st_size),
+                    str(OUT / "restore_readback.z64"), timeout=600)
+    (OUT / "restore_readback.log").write_text(dump.stdout + dump.stderr)
+    rb = OUT / "restore_readback.z64"
+    receipt["readback_rc"] = dump.returncode
+    receipt["readback_sha256"] = hashlib.sha256(rb.read_bytes()).hexdigest() if rb.is_file() else None
+    receipt["readback_match"] = receipt["readback_sha256"] == sha
+    receipt["status"] = "complete" if receipt["readback_match"] else "readback_mismatch"
+    save()
+
+print(json.dumps({k: receipt.get(k) for k in
+                  ("status", "rom_sha256", "readback_sha256", "readback_match",
+                   "boot_observed", "usb_lines", "first_prompt", "terminal_usb_line",
+                   "stage_boot_mode", "power_cycle_rc")}, indent=1))

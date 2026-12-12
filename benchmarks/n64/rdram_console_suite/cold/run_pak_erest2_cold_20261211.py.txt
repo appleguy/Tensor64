@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Cold-cycle Pak 1/2/2/2 explicit-restore confirmation.
+
+Stages the built one-field Pak write ROM with `upload --direct`, verifies the
+stage, starts the USB listener, cold-cycles the console through the Tuya plug,
+captures the T64RAS stream to DONE, and reads the ROM back byte-for-byte. The
+strict RAS-write verifier from run_rdram_probe_physical.py runs on the capture.
+"""
+import datetime as dt
+import hashlib
+import json
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path.home() / "T64-build/scan32-v4"
+REPO = Path.home() / "T64-build/rdram-ras-src"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(REPO / "scripts"))
+import sc64_live as live  # noqa: E402
+from sc64_lock import sc64_session  # noqa: E402
+import run_rdram_probe_physical as phys  # noqa: E402
+
+SERIAL = "SC64A9NQ69"
+BUILD = Path("/Volumes/Vault/Agentic/Tensor64/working/rdram_timing_sprint/pak_erest2_20261211")
+ROM = BUILD / "t64_rdram_ras.z64"
+EXPECTED = "655dd99f608214f7bc0c4728cd9c0b577eb5df49b4278ce9b4a265dec850649a"
+OUT = Path.home() / "T64-build/rdram-suite-20261211/pak-erest2-cold-20261211_run2"
+
+if OUT.exists():
+    raise SystemExit(f"create-only output exists: {OUT}")
+OUT.mkdir(parents=True)
+sha = hashlib.sha256(ROM.read_bytes()).hexdigest()
+if sha != EXPECTED:
+    raise SystemExit(f"ROM sha256 {sha} != {EXPECTED}")
+receipt_doc = json.loads((BUILD / "build_receipt.json").read_text())
+build_id = receipt_doc["build_id"]
+
+receipt = {
+    "schema": "t64_rdram_pak_erest2_cold_run_v1",
+    "rom_path": str(ROM),
+    "rom_sha256": sha,
+    "build_id": build_id,
+    "build_receipt_path": str(BUILD / "build_receipt.json"),
+    "build_receipt_sha256": hashlib.sha256((BUILD / "build_receipt.json").read_bytes()).hexdigest(),
+    "console_serial": SERIAL,
+    "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+    "status": "starting",
+    "physical_upload_performed": False,
+}
+
+
+def save() -> None:
+    receipt["updated_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    (OUT / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+def cold_cycle():
+    cp = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "studio",
+         "/usr/local/bin/python3", "/Volumes/sNVM/Ops/tools/n64-plug", "cycle", "8"],
+        capture_output=True, text=True, timeout=90)
+    (OUT / "power-cycle.log").write_text(cp.stdout + cp.stderr)
+    return cp.returncode
+
+
+def deployer(*args: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([str(live.DEPLOYER), "-p", receipt["port"], *args],
+                          stdin=subprocess.PIPE, text=True, capture_output=True,
+                          timeout=timeout)
+
+
+def cart_present() -> bool:
+    try:
+        cp = subprocess.run([str(live.DEPLOYER), "list"], capture_output=True,
+                            text=True, timeout=15)
+        return SERIAL in cp.stdout
+    except Exception:
+        return False
+
+
+def wait_cart(timeout: float = 90.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cart_present():
+            return True
+        time.sleep(3)
+    return False
+
+
+save()
+with sc64_session("RDRAM suite Pak explicit-restore cold confirmation", wait_timeout=300.0,
+                  hold_timeout=1500.0, preflight_ping=True, teardown_reboot=False) as session:
+    receipt["port"] = live.choose_port()
+    save()
+
+    cp = deployer("upload", "--direct", "--save-type", "sram", "--no-shadow", str(ROM))
+    (OUT / "upload.log").write_text(cp.stdout + cp.stderr)
+    if cp.returncode:
+        receipt.update(status="upload_failed", upload_rc=cp.returncode)
+        save()
+        raise SystemExit("upload failed")
+    session.record_rom(ROM)
+    receipt["physical_upload_performed"] = True
+
+    info = deployer("info", timeout=20)
+    (OUT / "sc64-info-stage.txt").write_text(info.stdout + info.stderr)
+    boot_mode = "ROM (direct)" if "ROM (direct)" in info.stdout else "?"
+    receipt["stage_boot_mode"] = boot_mode
+    if boot_mode != "ROM (direct)":
+        receipt["status"] = "stage_invalid"
+        save()
+        raise SystemExit(f"stage invalid: boot={boot_mode}")
+
+    proc = live.debug_process(receipt["port"], cwd=OUT)
+    q: "queue.Queue[str | None]" = queue.Queue()
+
+    def reader():
+        try:
+            for line in proc.stdout:
+                q.put(line)
+        finally:
+            q.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
+
+    rc = cold_cycle()
+    receipt["power_cycle_rc"] = rc
+    receipt["cold_cycle_at_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    save()
+    if rc != 0 or not wait_cart():
+        receipt["status"] = "cart_not_reenumerated"
+        save()
+        live.terminate_child(proc)
+        raise SystemExit("cart did not re-enumerate after power cycle")
+
+    deadline = time.monotonic() + 1200.0
+    lines = 0
+    terminal = None
+    aux_idle = None
+    payload = []
+    done_at = None
+    with (OUT / "guest_usb.log").open("w") as log:
+        while time.monotonic() < deadline:
+            try:
+                line = q.get(timeout=1.0)
+            except queue.Empty:
+                if proc.poll() is not None:
+                    break
+                if done_at is not None and time.monotonic() - done_at > 10.0:
+                    break
+                continue
+            if line is None:
+                break
+            log.write(line)
+            log.flush()
+            lines += 1
+            if line.startswith("T64RAS,"):
+                payload.append(line)
+            if line.startswith("T64RAS,DONE,"):
+                terminal = line.rstrip("\n")
+                done_at = time.monotonic()
+            if line.startswith("T64RAS,AUX_IDLE,"):
+                aux_idle = line.rstrip("\n")
+                break
+            if done_at is not None and time.monotonic() - done_at > 10.0:
+                break
+    live.terminate_child(proc)
+    receipt["usb_lines"] = lines
+    receipt["ras_records"] = len(payload)
+    receipt["terminal_usb_line"] = terminal
+    receipt["aux_idle_line"] = aux_idle
+    if terminal is None:
+        receipt["status"] = "no_ras_done"
+        save()
+        raise SystemExit("guest did not emit T64RAS,DONE")
+
+    dump = deployer("dump", "0x00000000", hex(ROM.stat().st_size),
+                    str(OUT / "rom_readback.z64"), timeout=300)
+    (OUT / "rom_readback.log").write_text(dump.stdout + dump.stderr)
+    rb = OUT / "rom_readback.z64"
+    receipt["readback_rc"] = dump.returncode
+    receipt["readback_sha256"] = hashlib.sha256(rb.read_bytes()).hexdigest() if rb.is_file() else None
+    receipt["readback_match"] = receipt["readback_sha256"] == sha
+
+    capture = OUT / "guest_usb.log"
+    receipt["capture_sha256"] = hashlib.sha256(capture.read_bytes()).hexdigest()
+    try:
+        strict = phys.verify_ras_write_capture(capture, expected_build_id=build_id)
+    except Exception as exc:  # noqa: BLE001 - preserve verifier failure verbatim
+        strict = {"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]}
+    (OUT / "strict.json").write_text(json.dumps(strict, indent=2) + "\n")
+    receipt["strict_passed"] = strict.get("passed")
+    receipt["strict_errors"] = strict.get("errors", [])[:10]
+    receipt["status"] = ("complete" if receipt.get("strict_passed") and receipt.get("readback_match")
+                         else "strict_or_readback_failed")
+    save()
+
+print(json.dumps({k: receipt.get(k) for k in
+                  ("status", "rom_sha256", "readback_sha256", "readback_match",
+                   "strict_passed", "strict_errors", "usb_lines", "ras_records",
+                   "terminal_usb_line", "aux_idle_line", "stage_boot_mode", "power_cycle_rc")}, indent=1))

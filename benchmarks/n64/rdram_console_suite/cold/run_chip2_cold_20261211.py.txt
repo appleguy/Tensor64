@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Cold-cycle chip-2 1/1/1/1 confirmation on the direct-staging path.
+
+Stages the built ladder ROM with `upload --direct`, verifies the stage, starts
+the USB listener, cold-cycles the console through the Tuya plug, captures the
+T64LADDER stream to DONE, and reads the ROM back byte-for-byte. The strict
+offscreen verifier runs on the captured stream.
+"""
+import datetime as dt
+import hashlib
+import json
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path.home() / "T64-build/scan32-v4"
+REPO = Path.home() / "T64-build/rdram-ras-src"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import sc64_live as live  # noqa: E402
+from sc64_lock import sc64_session  # noqa: E402
+
+SERIAL = "SC64A9NQ69"
+BUILD = Path("/Volumes/Vault/Agentic/Tensor64/working/rdram_timing_sprint/chip2_tight_20261211")
+ROM = BUILD / "t64_rdram_ras.z64"
+EXPECTED = "88cfef08c81a9e4e3631a745a7d05535655f90629c1230bbd5ae359abcc09209"
+OUT = Path.home() / "T64-build/rdram-suite-20261211/chip2-tight-cold-20261211"
+
+if OUT.exists():
+    raise SystemExit(f"create-only output exists: {OUT}")
+OUT.mkdir(parents=True)
+sha = hashlib.sha256(ROM.read_bytes()).hexdigest()
+if sha != EXPECTED:
+    raise SystemExit(f"ROM sha256 {sha} != {EXPECTED}")
+
+receipt = {
+    "schema": "t64_rdram_chip2_cold_run_v1",
+    "profile": "chip2_tight",
+    "rom_path": str(ROM),
+    "rom_sha256": sha,
+    "build_receipt_path": str(BUILD / "build_receipt.json"),
+    "build_receipt_sha256": hashlib.sha256((BUILD / "build_receipt.json").read_bytes()).hexdigest(),
+    "console_serial": SERIAL,
+    "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+    "status": "starting",
+    "physical_upload_performed": False,
+}
+
+
+def save() -> None:
+    receipt["updated_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    (OUT / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+def cold_cycle():
+    cp = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "studio",
+         "/usr/local/bin/python3", "/Volumes/sNVM/Ops/tools/n64-plug", "cycle", "8"],
+        capture_output=True, text=True, timeout=90)
+    (OUT / "power-cycle.log").write_text(cp.stdout + cp.stderr)
+    return cp.returncode
+
+
+def deployer(*args: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([str(live.DEPLOYER), "-p", receipt["port"], *args],
+                          stdin=subprocess.PIPE, text=True, capture_output=True,
+                          timeout=timeout)
+
+
+def cart_present() -> bool:
+    try:
+        cp = subprocess.run([str(live.DEPLOYER), "list"], capture_output=True,
+                            text=True, timeout=15)
+        return SERIAL in cp.stdout
+    except Exception:
+        return False
+
+
+def wait_cart(timeout: float = 90.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cart_present():
+            return True
+        time.sleep(3)
+    return False
+
+
+save()
+with sc64_session("RDRAM suite chip-2 cold confirmation", wait_timeout=300.0, hold_timeout=900.0,
+                  preflight_ping=True, teardown_reboot=False) as session:
+    receipt["port"] = live.choose_port()
+    save()
+
+    cp = deployer("upload", "--direct", "--save-type", "sram", "--no-shadow", str(ROM))
+    (OUT / "upload.log").write_text(cp.stdout + cp.stderr)
+    if cp.returncode:
+        receipt.update(status="upload_failed", upload_rc=cp.returncode)
+        save()
+        raise SystemExit("upload failed")
+    session.record_rom(ROM)
+    receipt["physical_upload_performed"] = True
+
+    info = deployer("info", timeout=20)
+    (OUT / "sc64-info-stage.txt").write_text(info.stdout + info.stderr)
+    boot_mode = "ROM (direct)" if "ROM (direct)" in info.stdout else "?"
+    receipt["stage_boot_mode"] = boot_mode
+    if boot_mode != "ROM (direct)":
+        receipt["status"] = "stage_invalid"
+        save()
+        raise SystemExit(f"stage invalid: boot={boot_mode}")
+
+    proc = live.debug_process(receipt["port"], cwd=OUT)
+    q: "queue.Queue[str | None]" = queue.Queue()
+
+    def reader():
+        try:
+            for line in proc.stdout:
+                q.put(line)
+        finally:
+            q.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
+
+    rc = cold_cycle()
+    receipt["power_cycle_rc"] = rc
+    receipt["cold_cycle_at_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    save()
+    if rc != 0 or not wait_cart():
+        receipt["status"] = "cart_not_reenumerated"
+        save()
+        live.terminate_child(proc)
+        raise SystemExit("cart did not re-enumerate after power cycle")
+
+    deadline = time.monotonic() + 600.0
+    lines = 0
+    terminal = None
+    payload = []
+    with (OUT / "guest_usb.log").open("w") as log:
+        while time.monotonic() < deadline:
+            try:
+                line = q.get(timeout=1.0)
+            except queue.Empty:
+                if proc.poll() is not None:
+                    break
+                continue
+            if line is None:
+                break
+            log.write(line)
+            log.flush()
+            lines += 1
+            if line.startswith("T64LADDER,"):
+                payload.append(line)
+            if line.startswith("T64LADDER,DONE,"):
+                terminal = line.rstrip("\n")
+                break
+    live.terminate_child(proc)
+    receipt["usb_lines"] = lines
+    receipt["ladder_records"] = len(payload)
+    receipt["terminal_usb_line"] = terminal
+    if terminal is None:
+        receipt["status"] = "no_ladder_done"
+        save()
+        raise SystemExit("guest did not emit T64LADDER,DONE")
+
+    dump = deployer("dump", "0x00000000", hex(ROM.stat().st_size),
+                    str(OUT / "rom_readback.z64"), timeout=300)
+    (OUT / "rom_readback.log").write_text(dump.stdout + dump.stderr)
+    rb = OUT / "rom_readback.z64"
+    receipt["readback_rc"] = dump.returncode
+    receipt["readback_sha256"] = hashlib.sha256(rb.read_bytes()).hexdigest() if rb.is_file() else None
+    receipt["readback_match"] = receipt["readback_sha256"] == sha
+
+    capture = OUT / "guest_usb.log"
+    receipt["capture_sha256"] = hashlib.sha256(capture.read_bytes()).hexdigest()
+    strict = OUT / "strict.json"
+    ver = subprocess.run([sys.executable, str(REPO / "scripts/verify_rdram_timing_ladder.py"),
+                          "--capture", str(capture), "--profile", "chip2_tight",
+                          "--output", str(strict)],
+                         capture_output=True, text=True)
+    (OUT / "verifier.log").write_text(ver.stdout + ver.stderr)
+    receipt["verifier_rc"] = ver.returncode
+    if strict.is_file():
+        result = json.loads(strict.read_text())
+        receipt["strict_passed"] = result.get("passed")
+        receipt["strict_errors"] = result.get("errors", [])[:10]
+    receipt["status"] = ("complete" if receipt.get("strict_passed") and receipt.get("readback_match")
+                         else "strict_or_readback_failed")
+    save()
+
+print(json.dumps({k: receipt.get(k) for k in
+                  ("status", "rom_sha256", "readback_sha256", "readback_match",
+                   "strict_passed", "strict_errors", "usb_lines", "ladder_records",
+                   "terminal_usb_line", "stage_boot_mode", "power_cycle_rc")}, indent=1))

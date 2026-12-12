@@ -144,6 +144,7 @@ TIMING_LADDER_SOURCE_PATHS = (
     "benchmarks/n64/rdram_ras_probe/test_verify_capture.py",
     "docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md",
     "docs/research_notes/2026-10-29_ri_refresh_clean_52_to_51_spec_v1.md",
+    "docs/research_notes/2026-12-11_rdram_chip2_confirmation_spec_v1.md",
 )
 Q6_DONE_LINE_RE = re.compile(
     r"T64QI,DONE,build=([0-9a-f]{64}),token=([0-9a-f]{16}),"
@@ -713,6 +714,15 @@ def validate_timing_ladder_build_receipt(receipt: dict, receipt_path: Path, *, r
                 config.get("positive_control_words") != 131072 or config.get("candidate_dwell_ms") != []):
             raise StockPreflightError("Pak ladder configuration is not the preregistered one-field short control")
         expected_spec = "docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md"
+    elif profile == "chip2_tight":
+        if (config.get("boot_ras_fields") != [1, 7, 10, 4] or
+                config.get("candidate_ras_fields") != [1, 1, 1, 1] or
+                config.get("ras_field") != "combo" or config.get("ras_value") != 1 or
+                config.get("write_selector") != 2 or config.get("coupled_readback_selectors") != [2] or
+                config.get("final_selectors") != [0, 2, 4, 6] or
+                config.get("candidate_dwell_ms") != []):
+            raise StockPreflightError("chip-2 confirmation configuration is not the preregistered 1/1/1/1 arm")
+        expected_spec = "docs/research_notes/2026-12-11_rdram_chip2_confirmation_spec_v1.md"
     elif profile == "ri_refresh":
         field = config.get("refresh_field")
         value = config.get("refresh_field_build_value")
