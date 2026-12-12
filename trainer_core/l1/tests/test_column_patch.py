@@ -37,15 +37,27 @@ def test_column_codec():
         dataclasses.replace(patch, expert=29)
 
 
-def test_signed_extremes_and_ties():
-    pairs = np.tile(np.array([[-128,127],[-1,0],[0,1],[127,127]],dtype="i1"),(128,1))
-    patch = ColumnPatch(2,13,(44,87),1,pairs)
-    act=np.zeros((3,512),dtype="i2")
-    act[:,[44,87]] = [[1,1],[8192,-8192],[-8192,8192]]
-    expected=np.array([[(int(a)*int(v)+int(b)*int(w)+1)//2 for v,w in pairs]
-                       for a,b in act[:,[44,87]]])
+@pytest.mark.parametrize("shift", [1, 7, 12, 22, 23])
+def test_signed_extremes_and_ties(shift):
+    pairs = np.tile(np.array([[-128,127],[-1,0],[0,1],[127,127],
+                              [-128,-128],[127,-128],[0,0],[1,1]],dtype="i1"),(64,1))
+    patch = ColumnPatch(2,13,(44,87),shift,pairs)
+    values = [-8192,-8191,-4096,-2048,-64,-1,0,1,64,2048,4096,8191,8192]
+    codes = [(a,b) for a in values for b in values]
+    act=np.zeros((len(codes),512),dtype="i2")
+    act[:,[44,87]] = codes
+    # Independent unbounded integers. A signed right shift after adding the
+    # rounding constant must round exact negative ties toward positive infinity.
+    expected=np.array([[(a*int(v)+b*int(w)+(1<<(shift-1)))//(1<<shift) for v,w in pairs]
+                       for a,b in codes])
     assert np.array_equal(patch.delta_q6(act),expected)
-    assert tuple(expected[0,:4]) == (0,0,1,127)
+    if shift == 1:
+        assert tuple(expected[codes.index((1,1)),:4]) == (0,0,1,127)
+    if shift == 22:
+        assert expected[codes.index((-8192,-8192)),4] == 1
+        assert expected[codes.index((8192,8192)),4] == 0
+    if shift == 23:
+        assert not expected.any()
     act[0,87]=-32768
     with pytest.raises(ValueError):
         patch.delta_q6(act)
