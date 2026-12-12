@@ -1,0 +1,55 @@
+{
+  "cells": {
+    "exact": {
+      "best": 4501,
+      "fused": {
+        "active": 127904.0,
+        "cpu": 18608.0,
+        "pack": 11039.0,
+        "service": 128401.0,
+        "setup": 389.0,
+        "total": 139464.0
+      },
+      "n": 16,
+      "paired": 3760.5,
+      "reuse": {
+        "active": 130669.5,
+        "cpu": 18753.0,
+        "pack": 10956.0,
+        "service": 132071.0,
+        "setup": 1234.5,
+        "total": 142975.5
+      },
+      "wins": 16,
+      "worst": 2358
+    },
+    "fold16": {
+      "best": 4056,
+      "fused": {
+        "active": 106886.0,
+        "cpu": 19285.5,
+        "pack": 11187.0,
+        "service": 107369.5,
+        "setup": 390.5,
+        "total": 118629.5
+      },
+      "n": 16,
+      "paired": 3564.0,
+      "reuse": {
+        "active": 109571.0,
+        "cpu": 19106.5,
+        "pack": 11230.5,
+        "service": 110953.5,
+        "setup": 1200.0,
+        "total": 122218.5
+      },
+      "wins": 16,
+      "worst": 3042
+    }
+  },
+  "clock": 46875000,
+  "mode": 1,
+  "probe_rom": "839b46dacad4b639a9ef732b7968bcee8da715c69c23270bf98cdc17238cdd5e",
+  "source": "l1-panel-records-we1-we2-20261212.json",
+  "source_sha256": "0da2dd74898acc668dc39d8c08185ac1cebd9bd447ebc862288cfa7a73861e8d"
+}

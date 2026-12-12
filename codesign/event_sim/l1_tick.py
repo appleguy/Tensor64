@@ -205,6 +205,12 @@ class Decode:
         self.counts[kind+"_dmas"] += dmas
         return self.last_sp
 
+    def matrix_transfer(self, g, r):
+        tiles = g*r
+        size = 1032*tiles + 128*r + 8*ceil(g/2) + 128*g*(1 if g<=8 else r)
+        dmas = tiles + 2*r + 1 + (1 if g<=8 else tiles)
+        return size, dmas
+
     def matrix(self, name, g, rows, dep, streamed=False, route=None):
         self.page(name, "gemv", dep)
         outputs = []
@@ -214,8 +220,7 @@ class Decode:
             panel = f"{name}.{n}"
             tiles = g*r
             source = self.fetch(panel, 1032*tiles, route) if streamed else None
-            size = 1032*tiles + 128*r + 8*ceil(g/2) + 128*g*(1 if g<=8 else r)
-            dmas = tiles + 2*r + 1 + (1 if g<=8 else tiles)
+            size, dmas = self.matrix_transfer(g,r)
             nominal = tiles * 2048 * 46.875/self.c.gemv_mmac
             if self.c.integrity and streamed:
                 nominal += 48*tiles  # hypothetical 64 RSP clocks/tile signature
@@ -235,11 +240,15 @@ class Decode:
             n += 1
         return self.add(name+".out", 0, (), outputs, "fence")
 
-    def attention(self, tag, x, norm, slot, stream, partial, early_experts):
-        c = self.c
+    def qkv(self, tag, norm, stream, partial):
         q = self.matrix(tag+".q", 8, 16, norm, stream)
         k = self.matrix(tag+".k", 8, 8, norm, stream and not partial)
         v = self.matrix(tag+".v", 8, 8, norm, stream and not partial)
+        return q, k, v
+
+    def attention(self, tag, x, norm, slot, stream, partial, early_experts):
+        c = self.c
+        q, k, v = self.qkv(tag, norm, stream, partial)
         # Give ready Q/K submits priority over the speculative CPU work.
         route = self.route(tag, norm, early_experts) if early_experts else None
         # Q rotation and quantization, K rotation, FP16-rounded K/V scales,
