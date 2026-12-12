@@ -288,3 +288,24 @@ What each track means:
 - Token/Pass: token and pass windows. SIM-vs-MEAS: per-layer residual slices and counters (pass/layer residual SIM-MEAS ms, pass walls, CPU-only ms that neither PI nor RSP covers).
 
 `--fpga-profiler FILE.json` is the input hook for SC64 FPGA profiler summary records (b-7bk.16).
+# Recurrent-core operation scheduling
+
+`operation_model.py` keeps CPU, RSP, SP-DMA and PI as separate unary
+engines and prices RDRAM as piecewise pairwise interactions, not a global
+busy bit. The U08 profile is a prior from console experiments. In particular,
+a cached CPU phase is not equivalent to an uncached CPU streaming phase.
+Absent pair coefficients assume independent progress. No row/bank, exact
+triple-contender, VI, or hardware FIFO/arbitration claim is made.
+
+```sh
+python3 -m codesign.pipeline.recurrent_hot_loop --trace
+python3 -m codesign.event_sim.recurrent_schedule --mode stream --csv /tmp/recurrent-schedule.csv
+python3 -m codesign.event_sim.recurrent_schedule --mode resident --loops 8 --head-rows 8192
+python3 -m codesign.event_sim.c2k_stamp_holdout /path/to/c2k_phys_chain_20261210.json
+```
+
+The candidate lowers each read, compute stripe, fence and cache epilogue,
+and reports shared RDRAM overlap. The stamp replay keeps the opaque
+submit-to-wait RSP service intact instead of fabricating SP-DMA stamps.
+Do not transfer C2K wall agreement to the new physical kernel. Central and
+low/high candidate timings are SIM sensitivity, not confidence intervals.

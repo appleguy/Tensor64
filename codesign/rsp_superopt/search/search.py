@@ -50,11 +50,18 @@ def main():
     ap.add_argument('--attempts', type=int, default=12000)
     ap.add_argument('--unroll', type=int, choices=(1,2,4), default=1)
     ap.add_argument('--objective', choices=('corrected','joint'), default='corrected')
+    ap.add_argument('--base', choices=('incumbent','int8'), default='incumbent')
     a = ap.parse_args()
     begin = time.monotonic()
     out = Path(a.outdir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    original = incumbent()
+    if a.base == 'incumbent':
+        original = incumbent()
+    else:
+        from codesign.rsp_superopt.search.int8_body import body as int8_body
+        base = incumbent()
+        asm = int8_body(base.assembly)
+        original = Target('batch', asm, [encode(x, i) for i, x in enumerate(asm)], base.source_sha256)
     t = expanded_target(original,a.unroll)
     graph = dependencies(t)
     # Memoize only this immutable reference graph; static_check itself is the

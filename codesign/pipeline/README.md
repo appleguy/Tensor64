@@ -88,3 +88,13 @@ Residuals: uncalibrated timings and initial state; conservative dependency
 granularity; no numerical oracle; no cache coherence oracle; no functional DMA,
 TLB, exceptions, refresh or VI/AI/DP contention; no whole-token prediction.
 No model-training data is used and no clean-data claim is made.
+# Recurrent INT8 issue expansion
+
+`python3 -m codesign.pipeline.recurrent_hot_loop` expands the 128-column
+CEIL RSP hot strip from the checked-in probe source. It binds the result to
+that source's SHA-256 and reports dual issue, explicit load addresses, and the
+static SU/VU lower bound. Add `--trace` for the issue list. Command issue
+register traffic, DMA, mailbox waits, CPU and PI belong in the event graph,
+not in the standalone hot-strip price. This is an uncalibrated SIM result.
+The historical general stopwatch verdict in
+`docs/research_notes/2026-10-29_tick_pipeline_score_v1.json` remains FAIL.

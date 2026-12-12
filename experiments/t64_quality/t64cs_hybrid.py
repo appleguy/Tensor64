@@ -725,6 +725,7 @@ class T64CSHybrid(nn.Module):
         group_step_base = 0
         group_gate_base = 0
         group_counts = cfg.group_loop_counts
+        resident_group_hook = getattr(self, "_resident_group_hook", None)
 
         for g in range(cfg.n_groups):
             prev_idx: Dict[int, torch.Tensor] = {}
@@ -812,6 +813,10 @@ class T64CSHybrid(nn.Module):
                     t += 1
             group_step_base += group_counts[g] * P
             group_gate_base += group_counts[g]
+            if resident_group_hook is not None:
+                # Experiment-only hook at the full group boundary, after
+                # all repeats/KV updates and before the next step embedding.
+                x = resident_group_hook(g, x)
 
         x = self.final_norm(x)
         h_final = x

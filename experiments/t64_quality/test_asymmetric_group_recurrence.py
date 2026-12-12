@@ -29,6 +29,27 @@ class AsymmetricGroupRecurrenceTests(unittest.TestCase):
   self.assertEqual(fb["params"]["effective_layers"],18)
   self.assertEqual(dataclasses.asdict(eighteen)["loops_per_group"],(4,5))
 
+ def test_resident_boundary_identity(self):
+  torch.manual_seed(742)
+  model=T64CSHybrid(self.cfg(loops_per_group=[4,5])).eval()
+  src=torch.randint(0,256,(2,9))
+  reference=model(src)[0]
+  reference.sum().backward()
+  gradients={k:p.grad.clone() for k,p in model.named_parameters() if p.grad is not None}
+  model.zero_grad(set_to_none=True)
+  seen=[]
+  def hook(group,x):
+   seen.append(group)
+   return x
+  model._resident_group_hook=hook
+  result=model(src)[0]
+  self.assertEqual(seen,[0,1])
+  self.assertTrue(torch.equal(result,reference))
+  result.sum().backward()
+  self.assertEqual(gradients.keys(),{k for k,p in model.named_parameters() if p.grad is not None})
+  for k,p in model.named_parameters():
+   if k in gradients:self.assertTrue(torch.equal(gradients[k],p.grad),k)
+
  def test_forward_grad_and_QAT_with_zero_loop_injection(self):
   torch.manual_seed(1996)
   cfg=self.cfg(loops_per_group=[4,5],loop_inject=True)
