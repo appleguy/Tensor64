@@ -187,3 +187,38 @@ def test_prefix_schedule():
     cuts=[i for i,line in enumerate(emitted) if "beqz" in line]
     assert [sum("vmacf" in x for x in emitted[:i+2]) for i in cuts]==list(range(8,128,8))
     assert all("vmacf" in emitted[i+1] for i in cuts)
+
+
+def test_bridge_scales():
+    # Two binary16 normals at a time. Test every scale in both word lanes.
+    pairs=np.arange(0x400,0x7c00,dtype="u8")
+    seq=np.stack([pairs,pairs[::-1],np.roll(pairs,7),np.roll(pairs,9)],axis=1).astype(">u2")
+    words=seq.view(">u8").reshape(-1).astype("u8")
+    for i,s in enumerate((16,0)):
+        bits=(((words>>s)&0x00007fff00007fff)<<13)+0x3800000038000000
+        actual=bits.astype(">u8").view(">f4").reshape(-1,2)
+        np.testing.assert_array_equal(actual,seq.view(">f2")[:,i::2].astype("f4"))
+
+
+def test_bridge_grid(tmp_path):
+    if not os.environ.get("T64_GQA_EMU"):
+        pytest.skip("supply a captured Ares directory")
+    src=Path(os.environ["T64_GQA_EMU"])
+    log=src/"functional.log"
+    rom=src/"l1_gqa_probe.z64"
+    check=local("score_gqa").check
+    r=check(log,rom)
+    if b"GQAX,BRIDGE," not in rom.read_bytes():
+        assert "bridge" not in r
+        return
+    assert len(r["bridge"])==256 and all(x["launches"]==6 for x in r["bridge"])
+    raw=log.read_text()
+    row=next(x for x in raw.splitlines() if x.startswith("GQAX,BRIDGE,0,0,7,"))
+    bad=tmp_path/"gqa-bridge-mutated-20261212.log"
+    for idx,value in [(4,"6"),(5,"8"),(9,"0"),(14,"000f0405"),(16,"c"),(17,"1"),
+                      (18,"1"),(19,"00000000")]:
+        fields=row.split(",")
+        fields[idx]=value
+        bad.write_text(raw.replace(row,",".join(fields),1))
+        with pytest.raises(ValueError):
+            check(bad,rom)

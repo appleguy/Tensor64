@@ -108,3 +108,28 @@ padding and the untouched QK output suffix beyond whole tiles. The host
 also checks the ordered digests of all coefficient vectors, scales and
 FP32 outputs against `generate.live_pin`. Group 3 includes adversarial
 cases. Treat them separately from captured timing.
+
+## Within-image CPU bridge test
+
+BRIDGE rotates through eight arms for each of four query groups and
+eight sweeps. Bit 0 expands K and V scales two rows at a time. One LD
+brings four big-endian positive, normal FP16 values into a 64-bit GPR.
+After DSRL/masks, two DSLL and two DADDU insert the FP32 exponent bias
+without a carry into the other lane. Two aligned SD publish contiguous
+scales to CPU-private scratch. This transform requires the decoder's
+minimum-normal scale floor and its zero-vector scale of 1. It is not
+a general half conversion.
+
+Bit 1 uses interleaved single-precision exponent chains. The dependent
+Horner steps for one position are separated by independent operations
+for its neighbour while the sum stays ordered. Both the rounding order
+and the -86 cutoff are unchanged. Avoid consecutive MUL instructions,
+even across compiler boundaries. See the [NEC manual, pp. 232–233](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=232)
+for FPU synchronization and the [LLVM workaround](https://www.llvm.org/doxygen/MipsMulMulBugPass_8cpp_source.html)
+for affected VR4300 revisions.
+
+Bit 2 enables the same 66,048-byte PI load. Every arm uses the six-launch
+RSP schedule and fixed-length DMA. LIVE exercises both CPU changes
+together, including the odd-length case. CHAIN remains the scalar control.
+The comparison is with the same ROM and sweep. Results from a shifted
+code or data layout need new timing.

@@ -8,6 +8,7 @@
 #include "../common/t64_pi_profile.h"
 #include "../heldout_x5_v6/x5v6_expf.h"
 #include "fixture.h"
+#include "l1_bridge.h"
 
 #if T64_PI_PWD != 3
 #error The paired attention panel requires the qualified E3fix window
@@ -298,7 +299,7 @@ _Static_assert(sizeof(Work)==2832, "DMA region alignment");
 enum { P_ISSUE, P_SEND, P_WAIT, P_SOFT, P_OUT, P_DRAIN, GROUP_BYTES=4*DMA_BYTES };
 typedef struct {
     uint32_t last, ticks[6], start;
-    unsigned calls,live,compact;
+    unsigned calls,live,compact,bridge;
 } Clock;
 static Work work[4] A16;
 static uint32_t batch[2][8] A16;
@@ -351,7 +352,12 @@ static bool collect(Clock *c) {
 
 static void convert_pair(Clock *c,unsigned h) {
     Work *w=&work[h];
-    for (unsigned i=0;i<c->live;i++) {
+    unsigned t=0;
+    if (c->bridge&1) {
+        for (;t+1<c->live;t+=2)
+            expand_two(histories[h].scales+t,ks+t,vs+t);
+    }
+    for (unsigned i=t;i<c->live;i++) {
         ks[i]=scale(histories[h].scales[i][0]);
         vs[i]=scale(histories[h].scales[i][1]);
     }
@@ -364,7 +370,8 @@ static void convert_pair(Clock *c,unsigned h) {
             if (v>mx) mx=v;
             scores[i]=v;
         }
-        w->ws[q]=x5v6_softmax_codes(scores,scratch,c->live,mx,vs,w->a[q]);
+        w->ws[q]=(c->bridge&2)?pair_codes(scores,scratch,c->live,mx,vs,w->a[q]):
+                                  x5v6_softmax_codes(scores,scratch,c->live,mx,vs,w->a[q]);
         /* AV always owns a full coefficient vector. Never depend on pad values. */
         memset(w->a[q]+c->live,0,2*(128-c->live));
     }
@@ -427,7 +434,7 @@ static bool chain(Clock *c,unsigned mode) {
     return true;
 }
 
-static bool group_trial(unsigned sweep,unsigned group,unsigned mode,unsigned prefix,unsigned arm) {
+static bool group_trial(unsigned sweep,unsigned group,unsigned mode,unsigned prefix,unsigned arm,unsigned bridge_arm) {
     unsigned live=prefix?prefix:128;
     unsigned compact=(arm&1)?live:0;
     if (!live || live>128 || arm>3 || group>=4) return false;
@@ -461,7 +468,7 @@ static bool group_trial(unsigned sweep,unsigned group,unsigned mode,unsigned pre
     for (unsigned i=0;i<sizeof(stream);i++) stream[i]=(uint8_t)~src[i];
     data_cache_hit_writeback_invalidate(stream,sizeof(stream));
     bool pi=mode>=3;
-    Clock c={.live=live,.compact=compact};
+    Clock c={.live=live,.compact=compact,.bridge=bridge_arm&3};
     dma_wait();
     uint32_t inbound=DMA_STATE, prior=t64_pi_read(), phase=t64_pi_set(T64_PI_WINDOW);
     if ((inbound&7) || phase!=T64_PI_WINDOW) {
@@ -521,6 +528,13 @@ static bool group_trial(unsigned sweep,unsigned group,unsigned mode,unsigned pre
             (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
             (unsigned long)c.ticks[P_DRAIN],(unsigned long)(c.last-begin),(unsigned long)prior,
             (unsigned long)phase,(unsigned long)restored,(unsigned long)status,errors,bad,(unsigned long)witness);
+    } else if (bridge_arm) {
+        debugf("GQAX,BRIDGE,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
+            sweep,group,bridge_arm&7,c.calls,(unsigned long)c.ticks[P_ISSUE],(unsigned long)c.ticks[P_SEND],
+            (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
+            (unsigned long)c.ticks[P_DRAIN],(unsigned long)(c.last-begin),(unsigned long)prior,
+            (unsigned long)phase,(unsigned long)restored,(unsigned long)status,errors,bad,
+            (unsigned long)hash32(work[3].out,sizeof(work[3].out)));
     } else debugf("GQAX,CHAIN,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
         sweep,group,mode,c.calls,(unsigned long)c.ticks[P_ISSUE],(unsigned long)c.ticks[P_SEND],
         (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
@@ -579,16 +593,24 @@ int main(void) {
     for (unsigned t=0;ok && t<6;t++)
         for (unsigned j=0;ok && j<4;j++)
             for (unsigned i=0;ok && i<6;i++) {
-                ok=group_trial(t,(j+t)%4,(i+t+3*j)%6,0,0);
+                ok=group_trial(t,(j+t)%4,(i+t+3*j)%6,0,0,0);
                 sc64aux_poll();
             }
     for (unsigned i=0;ok && i<128;i++)
         for (unsigned j=0;ok && j<4;j++) {
             unsigned live=(i*53)%128+1;
             unsigned arm=(j+i/4)%4;
-            ok=group_trial(0,(live-1)%4,(arm&2)?5:2,live,arm);
+            ok=group_trial(0,(live-1)%4,(arm&2)?5:2,live,arm,3);
             sc64aux_poll();
         }
+    for (unsigned t=0;ok && t<8;t++)
+        for (unsigned j=0;ok && j<4;j++)
+            for (unsigned i=0;ok && i<8;i++) {
+                unsigned group=(j+t)%4;
+                unsigned a=(i+t+3*group)%8;
+                ok=group_trial(t,group,(a&4)?5:2,0,0,a|8);
+                sc64aux_poll();
+            }
     debugf("GQAX,DONE,1,%u,%u,%lu,%08lx\n",ok,n,(unsigned long)DONE,(unsigned long)*SP_STATUS);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }

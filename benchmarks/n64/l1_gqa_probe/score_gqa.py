@@ -61,13 +61,16 @@ def check_writes(items,data):
     return writes
 
 
-def check_chain(items,signatures):
+def check_chain(items,signatures,bridge=False):
     rows=[]
     order=[(t,(j+t)%4,(i+t+3*j)%6) for t in range(6) for j in range(4) for i in range(6)]
+    if bridge:
+        order=[(t,g,(i+t+3*g)%8) for t in range(8) for j in range(4)
+               for g in [(j+t)%4] for i in range(8)]
     need(len(items)==len(order),"chain length")
     for row,(t,g,m) in zip(items,order):
-        calls=6 if m%3==2 else 8
-        need(len(row)==20 and row[:2]==["GQAX","CHAIN"] and
+        calls=6 if bridge or m%3==2 else 8
+        need(len(row)==20 and row[:2]==["GQAX","BRIDGE" if bridge else "CHAIN"] and
              tuple(map(int,row[2:6]))==(t,g,m,calls),"chain order or command count")
         tick=list(map(int,row[6:13]))
         need(all(0<=v<46875000 for v in tick) and min(tick[1:5])>0 and
@@ -130,9 +133,11 @@ def check(log,rom,*,console_session=None,with_rows=False):
     has_writes=b"GQAX,WRITE," in image
     has_chain=b"GQAX,CHAIN," in image
     has_live=b"GQAX,LIVE," in image
+    has_bridge=b"GQAX,BRIDGE," in image
+    need(not has_bridge or has_live,"bridge requires live panel")
     need(not has_live or has_chain,"prefix requires chain")
     need(not has_chain or has_writes,"chain requires append test")
-    need(len(items)==(1063 if has_live else 551 if has_chain else 407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
+    need(len(items)==(1319 if has_bridge else 1063 if has_live else 551 if has_chain else 407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
     old,idle,loaded=(int(v,16) for v in items[0][2:])
     need((old&3)==0 and (idle&7)==0 and (loaded&7)==0,"PI boot")
     need(items[1]==["GQAX","START","1","E3fix-ceea59df",CAPTURE,FIXTURE,fnv(data),str(len(data)),
@@ -163,9 +168,12 @@ def check(log,rom,*,console_session=None,with_rows=False):
         result["chain"]=check_chain(items[406:550],signatures)
         result["chain_pi_bytes"]=72*66048
     if has_live:
-        result["live"]=check_live(items[550:-1])
+        result["live"]=check_live(items[550:1062])
         result["live_pin"]=LIVE_PIN
         result["live_pi_bytes"]=256*66048
+    if has_bridge:
+        result["bridge"]=check_chain(items[1062:-1],signatures,bridge=True)
+        result["bridge_pi_bytes"]=128*66048
     if ares:
         result["ares_sha"]=ares[0]
     if with_rows:

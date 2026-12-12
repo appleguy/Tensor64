@@ -24,7 +24,7 @@ $(BUILD_DIR)/rsp_l1gqa.o: $(BUILD_DIR)/dot8.inc
 $(BUILD_DIR)/dot8.inc: schedule.py
 	mkdir -p $(@D)
 	python3 schedule.py
-$(BUILD_DIR)/main.o: main.c ../common/t64_pi_profile.h fixture.h ../heldout_x5_v6/x5v6_expf.h
+$(BUILD_DIR)/main.o: main.c l1_bridge.h ../common/t64_pi_profile.h fixture.h ../heldout_x5_v6/x5v6_expf.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
