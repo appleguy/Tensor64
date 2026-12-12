@@ -185,6 +185,102 @@ fail:
     return false;
 }
 
+/* One 4-head site, with an independent physical visibility and neighbour
+   witness. The write path never uses CDE for a partial line. */
+typedef struct {
+    uint8_t before[16];
+    int8_t k[16][64][8];
+    int8_t v[8192];
+    uint16_t scales[128][2];
+    uint8_t after[16];
+} History;
+_Static_assert(sizeof(History)==16928, "guarded head");
+_Static_assert(__builtin_offsetof(Pair,v)%8==0 && sizeof(Pair)%8==0, "ld alignment");
+static History histories[4] A16;
+
+static inline void wbline(void *p) {
+    __asm__ volatile("cache 0x15,0(%0)" :: "r"(p) : "memory");
+}
+static inline void copy8(void *dst,const void *src) {
+    __asm__ volatile("ld $8,0(%0)\n\tsd $8,0(%1)" :: "r"(src),"r"(dst) : "$8","memory");
+}
+static inline void fill16(void *dst,const void *src,bool allocate) {
+    /* Load both halves before CDE, even on a source/destination index alias. */
+    if (allocate) {
+        __asm__ volatile("ld $8,0(%0)\n\tld $9,8(%0)\n\tcache 0x0d,0(%1)\n\t"
+            "sd $8,0(%1)\n\tsd $9,8(%1)" :: "r"(src),"r"(dst) : "$8","$9","memory");
+    } else {
+        __asm__ volatile("ld $8,0(%0)\n\tld $9,8(%0)\n\t"
+            "sd $8,0(%1)\n\tsd $9,8(%1)" :: "r"(src),"r"(dst) : "$8","$9","memory");
+    }
+    wbline(dst);
+}
+enum { WRITE_CASES=5, WRITE_TRIALS=4 };
+static bool append_trial(unsigned round,unsigned mode) {
+    /* Each new round starts from cold, independent, line-aligned planes.
+       Pass 0/1 writes even/odd positions leaving every neighbour poisoned.
+       Pass 2/3 writes all slots forward or through wrap. */
+    memset(histories,0xa5,sizeof(histories));
+    data_cache_hit_writeback_invalidate(histories,sizeof(histories));
+    dma_wait();
+    const uint32_t prior=t64_pi_read(), phase=t64_pi_set(T64_PI_WINDOW);
+    const unsigned rows=round<2 ? 64:128;
+    uint32_t kt=0,vt=0,st=0;
+    for (unsigned n=0;n<rows;n++) {
+        unsigned t=round<2 ? 2*n+round : (n+(round==2 ? 0:117))&127;
+        uint32_t a=TICKS_READ();
+        for (unsigned h=0;h<4;h++) {
+            const int8_t *src=panel[h+4*round].k[t];
+            int8_t (*tile)[8]=histories[h].k[t/8];
+            for (unsigned d=0;d<64;d+=2) {
+                tile[d][t&7]=src[d];
+                tile[d+1][t&7]=src[d+1];
+                if (mode!=4) wbline(tile[d]);
+            }
+            if (mode==4) data_cache_hit_writeback_invalidate(tile,512);
+        }
+        __asm__ volatile("sync" ::: "memory");
+        uint32_t b=TICKS_READ();
+        for (unsigned h=0;h<4;h++) {
+            const int8_t *src=panel[h+4*round].v[t];
+            int8_t *dst=histories[h].v;
+            if (mode==1 || mode==2) {
+                for (unsigned d=0;d<64;d+=16)
+                    fill16(dst+64*t+d,src+d,mode==2);
+            } else {
+                /* Only mode 3 uses KSEG1 and never via a cached alias. */
+                if (mode==3) dst=(int8_t *)UncachedAddr(dst);
+                for (unsigned d=0;d<64;d+=8) {
+                    int8_t *p=dst+128*d+8*t;
+                    copy8(p,src+d);
+                    if (mode!=3) wbline(p);
+                }
+            }
+        }
+        __asm__ volatile("sync" ::: "memory");
+        uint32_t c=TICKS_READ();
+        for (unsigned h=0;h<4;h++) {
+            const Pair *p=panel+h+4*round;
+            histories[h].scales[t][0]=p->ks[t];
+            histories[h].scales[t][1]=p->vs[t];
+            wbline(histories[h].scales[t]);
+        }
+        __asm__ volatile("sync" ::: "memory");
+        uint32_t d=TICKS_READ();
+        kt+=b-a;
+        vt+=c-b;
+        st+=d-c;
+    }
+    uint32_t status=DMA_STATE;
+    uint32_t restored=t64_pi_set(prior);
+    uint32_t sig=hash32((const void *)UncachedAddr(histories),sizeof(histories));
+    debugf("GQAX,WRITE,%u,%u,%u,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%08lx\n",
+        round,mode,rows,(unsigned long)kt,(unsigned long)vt,(unsigned long)st,
+        (unsigned long)prior,(unsigned long)phase,(unsigned long)restored,
+        (unsigned long)status,(unsigned long)sig);
+    return phase==T64_PI_WINDOW && restored==prior && !(status&7);
+}
+
 int main(void) {
     t64_crash_recovery_install();
     t64_status_init("L1 paired attention", "QK + V");
@@ -226,6 +322,11 @@ int main(void) {
                 n+=ok;
                 sc64aux_poll();
             }
+    for (unsigned r=0;ok && r<WRITE_TRIALS;r++)
+        for (unsigned j=0;ok && j<WRITE_CASES;j++) {
+            ok=append_trial(r,(j+2*r)%WRITE_CASES);
+            sc64aux_poll();
+        }
     debugf("GQAX,DONE,1,%u,%u,%lu,%08lx\n",ok,n,(unsigned long)DONE,(unsigned long)*SP_STATUS);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }

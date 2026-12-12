@@ -25,3 +25,27 @@ Modes 0 and 5 use independent sweeps with blocked values. Modes 1 and 3 pair bot
 2. Run `python3 generate.py <capture.jsonl> <fresh-directory>` in the host trainer environment. It adds four limit cases. The cross build needs gqa.bin and fixture.h in the build root. The Mac Pro wrapper `console/l1-gqa-20261212/l1-compile-gqa-20261212.py` sends the pinned sources and these two generated inputs.
 3. Run `python3 score_gqa.py functional.log l1_gqa_probe.z64` on the Ares log. Supply that directory as `T64_GQA_EMU` to pytest for transcript fault tests. The paired console runner accepts a previously checked image through `scripts/run_l1_panel_physical.py`. Its existing lock, hold, device identity, firmware comparison and restore requirements apply.
 4. The two-run PHYS replay uses `console/l1-verify-physical-20261212.py gqe1 gqe2`, then `console/l1-gqa-deltas-20261212.py gqe1 gqe2`. Real decoder inputs alone determine the service comparisons. Scaling by 84 illustrates a serialized step and does not price the whole model.
+
+## Append extension
+
+A ROM containing the GQAX write format must also emit 20 ordered WRITE
+records. Each trial updates four heads with cold destination histories.
+Even, odd, full, and wrapped sweeps check the untouched bytes independently.
+Host reconstruction covers a 67,712-byte image per trial. The ROM hashes
+the uncached view after publication, including both guards per head.
+This is an aggregate FNV witness, with the corresponding collision risk.
+
+All modes publish each 16-byte K line after two byte stores except mode 4,
+which uses a range writeback and invalidate. K is [16,64,8]. V is [8,128,8]
+in modes 0, 3 and 4 and [128,64] in 1 and 2. Mode 0 uses cached LD/SD
+with line writeback and invalidate. Mode 3 uses the uncached alias after
+an initial writeback and invalidate. It requires exclusive ownership
+through the final visibility fence. Mode 2 loads both halves before
+Create Dirty Exclusive and replaces a whole aligned 16-byte line.
+Issuing that operation on a partial V tile would corrupt its neighbour.
+
+Write records time the K, V and paired half-scale stores of already
+quantized inputs. They exclude rotation, quantization and cache preparation.
+Scale the per-position service by 18 append sites, while the three
+extra rereads raise the number of two-query read calls to 84. Boot and PI
+checks are unchanged. The host scorer still accepts earlier read-only ROMs.

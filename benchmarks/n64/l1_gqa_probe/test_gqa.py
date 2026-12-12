@@ -83,3 +83,32 @@ def test_log_rejects(tmp_path):
             check(invalid,rom)
     with pytest.raises(ValueError):
         check(log,rom,console_session="reject-emu")
+
+
+def test_appends_are_bound_to_rom(tmp_path):
+    if not os.environ.get("T64_GQA_EMU"):
+        pytest.skip("supply a captured Ares directory")
+    src=Path(os.environ["T64_GQA_EMU"])
+    rom=src/"l1_gqa_probe.z64"
+    log=src/"functional.log"
+    check=local("score_gqa").check
+    rows=check(log,rom).get("writes",[])
+    raw=log.read_text()
+    invalid=tmp_path/"gqa-write-mutated-20261212.log"
+    if b"GQAX,WRITE," not in rom.read_bytes():
+        assert not rows
+        invalid.write_text(raw+"GQAX,WRITE,1\n")
+        with pytest.raises(ValueError):
+            check(invalid,rom)
+        return
+    assert len(rows)==20 and sum(w["positions"] for w in rows)==1920
+    row=next(s for s in raw.splitlines() if s.startswith("GQAX,WRITE,"))
+    for idx,value in [(2,"3"),(3,"1"),(4,"128"),(6,"0"),(9,"000f0405"),(10,"0"),(11,"c"),(12,"00000000")]:
+        fields=row.split(",")
+        fields[idx]=value
+        invalid.write_text(raw.replace(row,",".join(fields),1))
+        with pytest.raises(ValueError):
+            check(invalid,rom)
+    invalid.write_text("\n".join(s for s in raw.splitlines() if not s.startswith("GQAX,WRITE,")))
+    with pytest.raises(ValueError):
+        check(invalid,rom)

@@ -26,6 +26,41 @@ def fnv(b):
     return f"{h:08x}"
 
 
+def append_signature(data,trial,linear):
+    """Independent whole-image reconstruction including poisoned adjacent slots."""
+    image=bytearray([0xa5])*(4*16928)
+    for h in range(4):
+        record=data[(4*trial+h)*ROW:(4*trial+h+1)*ROW]
+        start=16928*h+16
+        for t in range(trial,128,2) if trial<2 else range(128):
+            for d in range(64):
+                image[start+512*(t//8)+8*d+(t%8)]=record[776+64*t+d]
+                v=64*t+d if linear else 1024*(d//8)+8*t+(d%8)
+                image[start+8192+v]=record[8968+64*t+d]
+            k=start+16384+4*t
+            image[k:k+2]=record[264+2*t:266+2*t]
+            image[k+2:k+4]=record[520+2*t:522+2*t]
+    return fnv(image)
+
+
+def check_writes(items,data):
+    writes=[]
+    signatures={(r,linear):append_signature(data,r,linear) for r in range(4) for linear in (False,True)}
+    for i,x in enumerate(items):
+        r,j=divmod(i,5)
+        mode=(j+2*r)%5
+        n=64 if r<2 else 128
+        need(len(x)==13 and x[:5]==["GQAX","WRITE",str(r),str(mode),str(n)],"write grid")
+        times=list(map(int,x[5:8]))
+        need(all(0<v<46875000 for v in times),"write timing")
+        prior,phase,restored,status=(int(z,16) for z in x[8:12])
+        need(prior==restored and phase==0x000f0305 and not status&7,"write PI")
+        need(x[12]==signatures[r,mode in (1,2)],"append witness %d/%d"%(r,mode))
+        writes.append(dict(trial=r,mode=mode,positions=n,keys=times[0],values=times[1],scales=times[2],
+                           signature=x[12],pi_prior=prior,pi_status=status))
+    return writes
+
+
 def check(log,rom,*,console_session=None,with_rows=False):
     raw=Path(log).read_bytes()
     lines=raw.decode(errors="replace").splitlines()
@@ -44,7 +79,8 @@ def check(log,rom,*,console_session=None,with_rows=False):
         need(not sessions and lines[0]=="EMU Ares, Vulkan ICDs disabled" and len(ares)==1 and
              len(bytes.fromhex(ares[0]))==32,"emulator")
     items=[x.split(",") for x in lines if x.startswith("GQAX,")]
-    need(len(items)==387 and items[0][:2]==["GQAX","BOOT"],"grid")
+    has_writes=b"GQAX,WRITE," in image
+    need(len(items)==(407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
     old,idle,loaded=(int(v,16) for v in items[0][2:])
     need((old&3)==0 and (idle&7)==0 and (loaded&7)==0,"PI boot")
     need(items[1]==["GQAX","START","1","E3fix-ceea59df",CAPTURE,FIXTURE,fnv(data),str(len(data)),
@@ -69,6 +105,8 @@ def check(log,rom,*,console_session=None,with_rows=False):
                 fixture=FIXTURE,source=CAPTURE,offset=off,phase="000f0305",boot=[old,idle,loaded],
                 signatures=signatures,checks=len(rows),qk=len(rows)*256,coeff=len(rows)*256,
                 av=len(rows)*128,output=len(rows)*128,pi_bytes=len(rows)//4*16512)
+    if has_writes:
+        result["writes"]=check_writes(items[386:-1],data)
     if ares:
         result["ares_sha"]=ares[0]
     if with_rows:
