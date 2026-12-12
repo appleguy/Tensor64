@@ -138,6 +138,9 @@ def verify_bytes(data: bytes, baseline_field: int = 15,
     require(start, "error_clear_compiled", "1", "RI error-clear build")
     aux = one("AUX_INIT")
     require(aux, "ready", "1", "host arm channel")
+    arm = one("ARM")
+    require(arm, "source", "aux", "host arm source")
+    require(arm, "message", "54364152", "host arm token")
     require(one("BASELINE"), "status", "passed", "scratch integrity baseline")
     require(one("PI_BASELINE"), "status", "passed", "PI baseline")
 

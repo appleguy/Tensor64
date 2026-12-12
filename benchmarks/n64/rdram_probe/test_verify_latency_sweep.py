@@ -18,6 +18,7 @@ def row(text: str) -> str:
 def preamble(pre_ticks: int = 1_000_000) -> list[str]:
     return [
         row("AUX_INIT,ready=1"),
+        row("ARM,confirmed,source=aux,message=54364152,grace_ms=3000"),
         row("START,schema=2,gcc=x,rdram_bytes=8388608,expansion_pak=1,usb_log=1,emu_log=0,"
             "writes_compiled=1,error_clear_compiled=1,buffer_bytes=524288"),
         row("SNAPSHOT,RI,snapshot=boot,latency=0000000f"),
