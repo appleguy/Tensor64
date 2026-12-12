@@ -66,10 +66,13 @@ class Engram(nn.Module):
         self.key = linear(WIDTH, 256)
         self.value = linear(WIDTH, 256, std=.003)
 
-    def forward(self, x, ids, pos):
+    def forward(self, x, ids, pos, qat=None):
         keys, present = ngram_keys(ids, pos)
         active = present.flatten().nonzero().flatten()
-        values = self.rows(keys.flatten()[active])
+        if qat is None:
+            values = self.rows(keys.flatten()[active])
+        else:
+            values = qat.engram_rows(self.rows.weight, keys.flatten()[active])
         raw = values.new_zeros((keys.numel(), 32)).index_copy(0, active, values).reshape(*ids.shape, 256)
         features = raw
         for delay, taps in enumerate(self.filter):
@@ -77,7 +80,10 @@ class Engram(nn.Module):
             shifted = shifted * (pos >= delay).unsqueeze(-1)
             features = features + shifted * taps
         features = features * present.repeat_interleave(32, dim=-1)
-        key, value = self.key(features), self.value(features)
+        if qat is None:
+            key, value = self.key(features), self.value(features)
+        else:
+            key, value = qat.linear(self.key, features), qat.linear(self.value, features)
         gate = torch.sigmoid((rms(x) * rms(key)).sum(-1, keepdim=True) / math.sqrt(WIDTH))
         return x + gate * value.float()
 
@@ -90,13 +96,23 @@ class Attention(nn.Module):
         self.v = linear(4 * HEAD)
         self.o = linear(WIDTH, std=.02 / math.sqrt(39))
 
-    def forward(self, z, geometry, kv=None, gqa=False):
+    def forward(self, z, geometry, kv=None, gqa=False, qat=None):
         mask, cos, sin = geometry
         def heads(x):
             return x.unflatten(-1, (-1, HEAD)).transpose(1, 2)
-        q = rotate(heads(self.q(z)), cos, sin)
+        def project(layer, x):
+            if qat is None:
+                return layer(x)
+            return qat.linear(layer, x, rotary=layer is self.q or layer is self.k)
+        q = rotate(heads(project(self.q, z)), cos, sin)
+        if qat is not None:
+            q = qat.encode_q(q)
         if kv is None:
-            kv = rotate(heads(self.k(z)), cos, sin), heads(self.v(z))
+            k = rotate(heads(project(self.k, z)), cos, sin)
+            v = heads(project(self.v, z))
+            if qat is not None:
+                k, v = qat.encode_kv(k), qat.encode_kv(v)
+            kv = k, v
         k, v = kv
         if gqa:
             read = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, enable_gqa=True)
@@ -104,7 +120,10 @@ class Attention(nn.Module):
             read = F.scaled_dot_product_attention(
                 q, k.repeat_interleave(2, dim=1), v.repeat_interleave(2, dim=1), attn_mask=mask,
             )
-        return self.o(read.transpose(1, 2).flatten(-2)).float(), kv
+        flat = read.transpose(1, 2).flatten(-2)
+        if qat is None:
+            return self.o(flat).float(), kv
+        return qat.linear(self.o, flat).float(), kv
 
 
 class SwiGLU(nn.Module):
@@ -114,13 +133,19 @@ class SwiGLU(nn.Module):
         self.up = linear(hidden)
         self.down = linear(WIDTH, hidden, down_std)
 
-    def forward(self, x):
-        return self.down(F.silu(self.gate(x)) * self.up(x)).float()
+    def forward(self, x, qat=None):
+        if qat is None:
+            return self.down(F.silu(self.gate(x)) * self.up(x)).float()
+        return qat.linear(self.down, F.silu(qat.linear(self.gate, x))
+                          * qat.linear(self.up, x)).float()
 
 
-def reference_experts(gate_in, up_in, expert, gate, up, down):
+def reference_experts(gate_in, up_in, expert, gate, up, down, qat=None):
     if not expert.numel():
         return gate_in
+    if qat is not None:
+        gate, up, down = map(qat.weight, (gate, up, down))
+        gate_in, up_in = qat.activate(gate_in), qat.activate(up_in)
     counts = torch.bincount(expert, minlength=EXPERTS).tolist()
     order = expert.argsort(stable=True)
     results = []
@@ -130,13 +155,17 @@ def reference_experts(gate_in, up_in, expert, gate, up, down):
         if indices.numel():
             g = F.linear(gate_in[indices], g_weight)
             u = F.linear(up_in[indices], u_weight)
-            results.append(F.linear(F.silu(g) * u, d_weight))
+            hidden = F.silu(g) * u
+            results.append(F.linear(qat.activate(hidden) if qat is not None else hidden, d_weight))
     output = gate_in.new_zeros(gate_in.shape)
     return output.index_copy(0, order, torch.cat(results).float())
 
 
-def grouped_experts(gate_in, up_in, expert, gate, up, down):
+def grouped_experts(gate_in, up_in, expert, gate, up, down, qat=None):
     """Sorted dropless groups. Shrink the zero-count work using the same offsets."""
+    if qat is not None:
+        gate, up, down = map(qat.weight, (gate, up, down))
+        gate_in, up_in = qat.activate(gate_in), qat.activate(up_in)
     order = expert.argsort(stable=True)
     counts = (expert[:, None] == torch.arange(EXPERTS, device=expert.device)).sum(0)
     offsets = counts.cumsum(0).to(torch.int32)
@@ -144,7 +173,8 @@ def grouped_experts(gate_in, up_in, expert, gate, up, down):
     def multiply(inputs, weights):
         return torch._grouped_mm(inputs.to(dtype), weights.to(dtype).transpose(1, 2), offs=offsets)
     g, u = multiply(gate_in[order], gate), multiply(up_in[order], up)
-    values = multiply(F.silu(g) * u, down.float())
+    hidden = F.silu(g) * u
+    values = multiply(qat.activate(hidden) if qat is not None else hidden, down.float())
     return gate_in.new_zeros(gate_in.shape).index_copy(0, order, values.float())
 
 
@@ -171,9 +201,9 @@ class Dense(nn.Module):
 
 
 class R1(nn.Module):
-    def __init__(self, refinement=128, *, gqa=False, grouped=False):
+    def __init__(self, refinement=128, *, gqa=False, grouped=False, qat=None):
         super().__init__()
-        self.gqa, self.grouped = gqa, grouped
+        self.gqa, self.grouped, self.qat = gqa, grouped, qat
         self.embedding = nn.Embedding(2048, WIDTH)
         nn.init.normal_(self.embedding.weight, std=.02)
         self.dense = nn.ModuleList([Dense() for _ in range(3)])
@@ -187,48 +217,66 @@ class R1(nn.Module):
         self.register_buffer("route_ema", torch.full((15, EXPERTS), 1 / EXPERTS))
         self.register_buffer("route_offset", torch.zeros(15, EXPERTS))
 
-    def dense_visit(self, x, dense, site, geometry):
-        read, _ = dense.attention(norm(x, self.attention_gain[site]), geometry, gqa=self.gqa)
+    def dense_visit(self, x, dense, site, geometry, qat=None):
+        read, _ = dense.attention(norm(x, self.attention_gain[site]), geometry,
+                                  gqa=self.gqa, qat=qat)
         x = x + read
-        return x + dense.ffn(norm(x, self.ffn_gain[site]))
+        return x + dense.ffn(norm(x, self.ffn_gain[site]), qat=qat)
 
     def forward(self, ids, segment, pos):
         geometry = histories(segment, pos)
         live = (segment >= 0).flatten().nonzero().flatten()
-        x = self.dense_visit(self.embedding(ids), self.dense[0], 0, geometry)
-        x = self.engram(x, ids, pos)
-        x = self.dense_visit(x, self.dense[1], 1, geometry)
+        qat = self.qat.forward_scope() if self.qat is not None else None
+        if qat is None:
+            embedded = self.embedding(ids)
+        else:
+            embedded = qat.embed(self.embedding.weight, ids)
+        x = self.dense_visit(embedded, self.dense[0], 0, geometry, qat)
+        x = self.engram(x, ids, pos, qat=qat)
+        x = self.dense_visit(x, self.dense[1], 1, geometry, qat)
         loads = []
         for visit in range(3):
             for letter, core in enumerate(self.core):
                 site = 5 * visit + letter
-                read, kv = core.attention(norm(x, self.attention_gain[site + 2]), geometry, gqa=self.gqa)
+                read, kv = core.attention(norm(x, self.attention_gain[site + 2]), geometry,
+                                          gqa=self.gqa, qat=qat)
                 x = x + read
                 if letter == 4:
-                    read, _ = core.attention(norm(x, self.reread_gain[visit]), geometry, kv=kv, gqa=self.gqa)
+                    read, _ = core.attention(norm(x, self.reread_gain[visit]), geometry,
+                                             kv=kv, gqa=self.gqa, qat=qat)
                     x = x + read
                 z = norm(x.flatten(0, 1)[live], self.ffn_gain[site + 2])
                 with torch.autocast(device_type=x.device.type, enabled=False):
-                    score = core.router(z).sigmoid()
+                    if qat is None:
+                        score = core.router(z).sigmoid()
+                    else:
+                        score = qat.route(core.router, z).sigmoid()
                 expert = (score.detach() + self.route_offset[site]).argsort(
                     dim=-1, descending=True, stable=True,
                 )[:, :2]
                 mix = score.gather(1, expert)
                 mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
-                u1 = rms(z + self.wide(z))
-                u2 = rms(u1 + self.wide(u1))
+                u1 = rms(z + self.wide(z, qat=qat))
+                u2 = rms(u1 + self.wide(u1, qat=qat))
                 execute = grouped_experts if self.grouped else reference_experts
                 routes = expert.flatten()
                 outputs = execute(u1.repeat_interleave(2, 0), u2.repeat_interleave(2, 0), routes,
-                                  core.gate, core.up, core.down)
+                                  core.gate, core.up, core.down, qat=qat)
                 change = (outputs.reshape(-1, 2, WIDTH) * mix.unsqueeze(-1)).sum(1)
                 if visit:
-                    change = change + core.adapters[visit - 1](z).float()
+                    if qat is None:
+                        change = change + core.adapters[visit - 1](z).float()
+                    else:
+                        adapter = core.adapters[visit - 1]
+                        change = change + qat.project_adapter(adapter[0], adapter[1], z).float()
                 branch = x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
                 x = x + branch.reshape_as(x)
                 loads.append((routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0))
-        x = self.dense_visit(x, self.dense[2], 17, geometry)
-        return F.linear(norm(x, self.final_gain), self.embedding.weight).float(), torch.stack(loads)
+        x = self.dense_visit(x, self.dense[2], 17, geometry, qat)
+        final = norm(x, self.final_gain)
+        if qat is None:
+            return F.linear(final, self.embedding.weight).float(), torch.stack(loads)
+        return qat.readout(self.embedding.weight, final).float(), torch.stack(loads)
 
     @torch.no_grad()
     def balance(self, loads):

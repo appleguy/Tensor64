@@ -14,6 +14,7 @@ from torch.nn import functional as F
 
 from .data import digest
 from .model import CONTEXT, HASH_SALTS, R1
+from .qat import QAT
 
 SPEC = "2f7a5e2ab6c2f37c935143cdc1b2cd91867afde4caf52e80f4ddd93d745b1b8a"
 
@@ -134,11 +135,16 @@ def main():
     ap.add_argument("--refinement", default=128, choices=(64, 128), type=int)
     ap.add_argument("--gqa", action="store_true")
     ap.add_argument("--grouped", action="store_true")
+    ap.add_argument("--qat", default="none", choices=("none", "w4", "full"))
+    ap.add_argument("--qat-start", default=0, type=int)
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args()
     if min(a.micro, a.steps, a.checkpoint_every) < 1:
         ap.error("positive step and batch sizes required")
-    device = torch.device("cuda")
+    if a.qat_start < 0:
+        ap.error("--qat-start must be non-negative")
+    qat = QAT.mode(a.qat)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(a.seed)
     a.run.mkdir(parents=True, exist_ok=a.resume)
     manifest = a.data / "manifest.json"
@@ -150,14 +156,17 @@ def main():
     identity = {"spec": SPEC, "manifest": manifest_sha, "ctx": CONTEXT, "passes": 3,
                 "reads": 21, "slots": 18, "refinement": a.refinement, "micro": a.micro,
                 "gqa": a.gqa, "grouped": a.grouped, "seed": a.seed, "salts": HASH_SALTS,
-                "torch": torch.__version__,
+                "torch": str(torch.__version__),
                 "implementation": {p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))}}
+    if qat is not None:
+        identity["qat"] = {"mode": a.qat, "start": a.qat_start}
     print(json.dumps({"event": "initializing", "pid": os.getpid(), **identity}), flush=True)
     model = R1(a.refinement, gqa=a.gqa, grouped=a.grouped).to(device)
     dense, sparse, params = optimizers(model)
     cursor, step, live, supervised = 0, 0, 0, 0
     if a.resume:
-        state = torch.load(a.run / "latest.pt", map_location="cpu", weights_only=True)
+        with torch.serialization.safe_globals([torch.torch_version.TorchVersion]):
+            state = torch.load(a.run / "latest.pt", map_location="cpu", weights_only=True)
         cursor, step, live, supervised = state["progress"]
         if identity != state["identity"] or batch_digest(data, cursor) != state["next_batch"]:
             raise RuntimeError("checkpoint identity or next batch differs")
@@ -165,8 +174,11 @@ def main():
         dense.load_state_dict(state["dense"])
         sparse.load_state_dict(state["sparse"])
         torch.set_rng_state(state["rng"])
-        torch.cuda.set_rng_state(state["cuda_rng"])
+        if torch.cuda.is_available():
+            torch.cuda.set_rng_state(state["cuda_rng"])
         del state
+        if qat is not None and step >= a.qat_start:
+            model.qat = qat
     else:
         (a.run / "run-meta.json").write_text(json.dumps(identity, indent=2) + "\n")
     (a.run / "trainer.pid").write_text(f"{os.getpid()}\n")
@@ -179,6 +191,8 @@ def main():
     signal.signal(signal.SIGTERM, request_stop)
     while step < a.steps and cursor + 256 <= len(data) and not stop:
         started = time.monotonic()
+        if qat is not None:
+            model.qat = qat if step + 1 >= a.qat_start else None
         batch = np.array(data[cursor:cursor + 256])
         cursor += 256
         metrics = train_step(model, dense, sparse, params, batch, a.micro, step + 1, device)
@@ -191,13 +205,15 @@ def main():
         print(json.dumps({"event": "update", "step": step, **metrics, "live_total": live,
                           "targets_total": supervised, "seconds": elapsed,
                           "targets_per_second": metrics["valid_targets"] / elapsed,
-                          "peak_bytes": torch.cuda.max_memory_allocated()}), flush=True)
+                          "peak_bytes": torch.cuda.max_memory_allocated()
+                          if torch.cuda.is_available() else 0}), flush=True)
         if step == 1 or step % a.checkpoint_every == 0 or step == a.steps or stop or cursor + 256 > len(data):
             atomic_save(a.run, {"model": model.state_dict(), "dense": dense.state_dict(),
                                  "sparse": sparse.state_dict(), "identity": identity,
                                  "progress": (cursor, step, live, supervised),
                                  "next_batch": batch_digest(data, cursor), "rng": torch.get_rng_state(),
-                                 "cuda_rng": torch.cuda.get_rng_state()})
+                                 "cuda_rng": torch.cuda.get_rng_state()
+                                  if torch.cuda.is_available() else torch.get_rng_state()})
             print(json.dumps({"event": "checkpoint", "step": step, "next_batch": batch_digest(data, cursor)}),
                   flush=True)
     print(json.dumps({"event": "finished", "step": step, "live": live, "targets": supervised,
