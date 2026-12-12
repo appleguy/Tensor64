@@ -37,7 +37,9 @@ def media_check(rom, manifest, readback=None):
     require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,")
             and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
     count=int(writes[-1].split(b",")[-1])
-    require(len(writes)==5+count*2 and 1<=count<=128,"incomplete USB")
+    start_info=writes[1].strip().split(b",")
+    stride=3 if len(start_info)==11 and start_info[-1]==b"1" else 2
+    require(len(writes)==5+count*stride and 1<=count<=128,"incomplete USB")
     for part in writes:
         require(0<len(part)<=512,"unrecognized USB payload")
         frame[:len(part)]=part
@@ -67,10 +69,12 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(len(head)==8 and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=10 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
+    gqa=len(head)>9 and int(head[9])==1
+    stride=3 if gqa else 2
     require((int(head[5],16)&7) in (0,4) and int(head[6],16)&7==0,"handoff")
-    require(1<=n<=128 and len(ev)==4+n*2 and ev[-1]==["DONE","1","1",str(n)],"terminal")
+    require(1<=n<=128 and len(ev)==4+n*stride and ev[-1]==["DONE","1","1",str(n)],"terminal")
     require(arena[0]=="ARENA" and arena[-1]=="1" and 0<int(arena[-2])<=196608,"scratch space")
     start,size,low,high=[int(x,16) for x in arena[1:-2]]
     require(start<=low==0xb0000 and high==0x73e1c0 and high<=start+size<=8388608,"RDRAM")
@@ -78,7 +82,7 @@ def check(log,rom,manifest,console_session=None):
     check_bus(cold[2:-1])
     tokens=[]
     for i in range(n):
-        line,bus=ev[3+i*2:5+i*2]
+        line,bus=ev[3+i*stride:5+i*stride]
         require(line[:2]==["T",str(i)] and len(line)==16 and line[-1]=="1","token")
         require(bus[:2]==["P",str(i)],"missing PI")
         check_bus(bus[2:])
@@ -91,11 +95,19 @@ def check(log,rom,manifest,console_session=None):
                 all(x!=y for x,y in d["routes"][i]),"route oracle")
         require(int(line[12],16)==d["crc"][i] and int(line[13],16)==crc32(routes)
                 and int(line[14])==d["top"][i],"logit, route or winner")
+        attention={}
+        if gqa:
+            a=ev[5+i*stride]
+            require(len(a)==6 and a[:2]==["A",str(i)],"missing GQA record")
+            t,b,c,u=map(int,a[2:])
+            expected=84*(32+256+576*((i+8)//8)+32+512+64*(i+1)+512)
+            require(0<u<t<elapsed and b==expected and c==126,"GQA service or traffic")
+            attention=dict(att_ticks=t,att_bytes=b,att_calls=c,imem_ticks=u)
         tokens.append(dict(position=i,ticks=elapsed,pi=pi,sp=sp,wide=wide,sp_calls=calls,
-                           sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups))
+                           sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
     return dict(evidence="PHYS" if console_session else "EMU",scope="teacher forced, real staged Engram rows, no SD",
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
-                positions=n,cold=int(cold[1]),tokens=tokens)
+                positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}))
 
 
 if __name__=="__main__":

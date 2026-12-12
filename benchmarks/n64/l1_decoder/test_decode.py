@@ -52,3 +52,22 @@ def test_decode_mutation(tmp_path,monkeypatch,word,new):
     log.write_text(lines.replace(word,new))
     with pytest.raises(ValueError):
         score.check(*args,"fixture")
+
+
+def test_gqa_service(tmp_path, monkeypatch):
+    args = receipt(tmp_path, monkeypatch)
+    log = args[0]
+    text = (log.read_text().replace("c,8,1\n", "c,8,1,1,1\n")
+            .replace("56128,1", "67520,1")
+            .replace("LDEC,DONE", "LDEC,A,0,17,166656,126,1\nLDEC,DONE"))
+    log.write_text(text)
+    guest = score.check(*args, "fixture")
+    assert guest["pipeline"] and guest["gqa_rsp"]
+    assert guest["tokens"][0]["att_bytes"] == 166656
+    for old, new in (("166656", "166655"), ("126,1", "125,1"), ("126,1", "126,18"),
+                     ("A,0", "A,1"), ("1,1,1\nLDEC,ARENA", "1,1,0\nLDEC,ARENA"),
+                     ("LDEC,A,0,17,166656,126,1\n", "")):
+        assert old in text
+        log.write_text(text.replace(old, new))
+        with pytest.raises(ValueError):
+            score.check(*args, "fixture")

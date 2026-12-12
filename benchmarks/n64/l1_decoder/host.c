@@ -23,6 +23,18 @@ static uint8_t *l1_ram(unsigned addr) {
 }
 static void l1_dma(unsigned bus,unsigned dst,unsigned n);
 static void observe(unsigned id,unsigned plane,const float *x,unsigned cols,const float *y,unsigned rows);
+#if L1_PIPELINE
+static int pending;
+static void l1_pi_start(unsigned bus,unsigned dst,unsigned n) {
+    if (pending) l1_fail(__LINE__);
+    pending=1;
+    l1_dma(bus,dst,n);
+}
+static void l1_pi_finish(void) {
+    if (!pending) l1_fail(__LINE__);
+    pending=0;
+}
+#endif
 #define L1_OBSERVE observe
 #include "decode.h"
 

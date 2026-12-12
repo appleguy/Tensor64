@@ -2,13 +2,20 @@
  * binary32, round-to-nearest even, no reassociation, no contraction. The same
  * byte-addressed descriptors and resident views serve CPU and RSP consumers.
  * Include after providing platform memory, DMA and fault functions. */
+#ifndef L1_PIPELINE
+#define L1_PIPELINE 0
+#endif
 #ifndef T64_L1_DECODE_H
 #define T64_L1_DECODE_H
 #include <stdint.h>
 #include <stddef.h>
 #include <math.h>
 #include <string.h>
+#if L1_GQA_RSP && defined(L1_RSP_ONLY)
+#include "../l1_gqa_probe/l1_bridge.h"
+#else
 #include "../heldout_x5_v6/x5v6_expf.h"
+#endif
 typedef struct {
     uint32_t cart, ram;
     uint16_t rows, cols, planes;
@@ -183,6 +190,10 @@ static void l1_stripes(const uint8_t *p,unsigned groups,unsigned count,
 }
 #endif
 
+#if L1_PIPELINE
+#include "stream.h"
+#endif
+
 /* A PI command never straddles the SC64 USB hole. The second expert down
  * splits off its final stripe to match the measured 12/3/1 stream. */
 static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,float *out,int split) {
@@ -208,7 +219,11 @@ static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,floa
             if (split && s==12) count=3;
             unsigned n=count*groups*1032;
             unsigned dst=(w->commands&1)?L1_BANK1:L1_BANK0;
+#if L1_PIPELINE
+            l1_consume(w,src+s*groups*1032,n);
+#else
             l1_dma(l1_bus(src+s*groups*1032,n),dst,n);
+#endif
             block=l1_ram(dst);
             w->pi_bytes+=n;
             w->commands++;
@@ -245,6 +260,9 @@ static void l1_encode_kv(const float *x,int8_t *out,uint16_t *scale) {
     float inv=1.0f/l1_half(*scale);
     for (unsigned i=0;i<64;i++) out[i]=(int8_t)l1_round(x[i]*inv,127);
 }
+#if L1_GQA_RSP && defined(L1_RSP_ONLY)
+#include "attention.h"
+#else
 static void l1_head_read(l1_work *w,const float *q,const l1_history *hist,float *out) {
     unsigned n=w->pos+1;
     float peak=l1_peak(q,64);
@@ -267,6 +285,7 @@ static void l1_head_read(l1_work *w,const float *q,const l1_history *hist,float 
         for (unsigned i=0;i<64;i++) v[i]+=w->weights[t]*hist->v[t][i];
     for (unsigned i=0;i<64;i++) out[i]=(float)v[i]*ws;
 }
+#endif
 static void l1_attention(l1_work *w,unsigned block,unsigned history,int reread) {
     const uint8_t *ids=attention_id[block];
     l1_history *bank=(l1_history *)(void *)l1_ram(L1_KV)+4*history;
@@ -280,12 +299,20 @@ static void l1_attention(l1_work *w,unsigned block,unsigned history,int reread) 
         l1_linear(w,ids[2],w->z,w->v);
         l1_rope(w->k,4,t);
         for (unsigned h=0;h<4;h++) {
+#if L1_GQA_RSP && defined(L1_RSP_ONLY)
+            l1_append(bank+h,t,w->k+64*h,w->v+64*h);
+#else
             l1_encode_kv(w->k+64*h,bank[h].k[t],&bank[h].scale[t][0]);
             l1_encode_kv(w->v+64*h,bank[h].v[t],&bank[h].scale[t][1]);
+#endif
         }
         w->kv_writes++;
     }
+#if L1_GQA_RSP && defined(L1_RSP_ONLY)
+    l1_gqa(w,bank);
+#else
     for (unsigned h=0;h<8;h++) l1_head_read(w,w->q+64*h,bank+h/2,w->att+64*h);
+#endif
     w->queries++;
     l1_linear(w,ids[3],w->att,w->y);
     l1_residual(w->x,w->y);
@@ -389,6 +416,9 @@ static void l1_core(l1_work *w,unsigned site) {
     l1_norm(w->x,w->z,l1_gain(M_FFN_GAIN,history));
     float mix[2];
     l1_router(w,site,ids[0],mix);
+#if L1_PIPELINE
+    l1_routed_plan(w,site);
+#endif
     l1_feed(w,3,0,w->z,w->z,w->first,0);
     l1_residual(w->first,w->z);
     l1_norm(w->first,w->first,NULL);
@@ -417,12 +447,21 @@ static void l1_decode(l1_work *w,unsigned token) {
     REQUIRE(token<2048 && w->pos<128);
     w->queries=w->kv_writes=w->mac=w->patches=w->commands=w->pi_bytes=w->rows_read=w->projections=0;
     w->ids[w->pos]=(uint16_t)token;
+#if L1_PIPELINE
+    l1_fixed_plan(w,1);
+#endif
     l1_embed(token,w->x);
     l1_dense(w,0,0);
     l1_engram(w);
     l1_dense(w,1,1);
     for (unsigned i=0;i<15;i++) l1_core(w,i);
+#if L1_PIPELINE
+    l1_fixed_plan(w,2);
+#endif
     l1_dense(w,2,17);
+#if L1_PIPELINE
+    REQUIRE(queue_state.next==queue_state.count);
+#endif
     L1_MARK(2,0);
     l1_norm(w->x,w->z,l1_gain(M_FINAL_GAIN,0));
     l1_linear(w,M_EMBEDDING,w->z,w->logits);

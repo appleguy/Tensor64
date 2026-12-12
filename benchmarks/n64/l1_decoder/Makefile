@@ -8,7 +8,9 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 R1 DECODER"
 T64_PI_PWD ?= 3
 DECODE_COUNT ?= 4
-CFLAGS += -DDECODE_COUNT=$(DECODE_COUNT) -DT64_STATUS_SMALL -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
+PIPELINE ?= 1
+GQA ?= 1
+CFLAGS += -DL1_GQA_RSP=$(GQA) -DL1_PIPELINE=$(PIPELINE) -DDECODE_COUNT=$(DECODE_COUNT) -DT64_STATUS_SMALL -DT64_PI_PWD=$(T64_PI_PWD) -I. -I.. -I$(BUILD_DIR) -O3 -Wall -Wno-error=unterminated-string-initialization
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
@@ -16,13 +18,18 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 .PHONY: all
 all: l1_decoder.z64
 l1_decoder.z64: $(BUILD_DIR)/l1_decoder.elf
-$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o sc64aux.o crash_recovery.o t64_status.o)
+$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o $(if $(filter 1,$(GQA)),rsp_l1gqa.o) sc64aux.o crash_recovery.o t64_status.o)
+$(BUILD_DIR)/rsp_l1gqa.o: export CPATH := $(CURDIR)
+$(BUILD_DIR)/rsp_l1gqa.o: rsp_l1gqa.S ../l1_gqa_probe/rsp_l1gqa.S $(BUILD_DIR)/dot8.inc
+$(BUILD_DIR)/dot8.inc: ../l1_gqa_probe/schedule.py
+	mkdir -p $(BUILD_DIR)
+	python3 $<
 $(BUILD_DIR)/rsp_l1w4.o: export CPATH := $(CURDIR)
 $(BUILD_DIR)/rsp_l1w4.o: rsp_l1w4.S ../l1_w4_probe/rsp_l1w4.S $(BUILD_DIR)/options.inc
 $(BUILD_DIR)/options.inc: ../l1_w4_probe/generate.py
 	mkdir -p $(@D)
 	PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0,"../l1_w4_probe"); import generate as g; from pathlib import Path; Path("obj/exact.inc").write_text(g.issue(False)); Path("obj/fast.inc").write_text(g.issue(True)); Path("obj/options.inc").write_text("#define W4_RSP_GUARD 0\n#define W4_RSP_REFINE 1\n")'
-$(BUILD_DIR)/main.o: main.c decode.h rsp_backend.h ../common/t64_pi_profile.h model.h identity.h
+$(BUILD_DIR)/main.o: main.c decode.h stream.h attention.h ../l1_gqa_probe/l1_bridge.h rsp_backend.h ../common/t64_pi_profile.h model.h identity.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
