@@ -173,7 +173,7 @@ func run() error {
 		Profile: "ri_refresh", RefreshField: field, RefreshFieldBuildValue: value,
 		RefreshBootClean: 52, RefreshBootDirty: 54, RefreshMask: "0x00010000", RefreshGlobal: true,
 		RefreshChips: []int{0, 2, 4, 6}, RefreshDwellMS: []int{1000, 10000, 60000}, RefreshRepetitions: 7,
-		RefreshMetrics:   []string{"pi64k", "sp64k", "pi_sp_concurrent", "row_hit", "row_miss", "sequential_fill"},
+		RefreshMetrics:   []string{"pi64k", "sp64k", "pi_sp_concurrent", "row_hit", "row_miss", "sequential_fill", "pi_tail8k"},
 		CandidateDwellMS: []int{1000, 10000, 60000}, CountHz: 46875000,
 	}
 	cfg := refreshCfg
@@ -192,7 +192,7 @@ func run() error {
 		cfg = configuration{
 			Profile: "chip2_tight", BootRAS: []int{1, 7, 10, 4}, CandidateRAS: []int{1, 1, 1, 1},
 			RASField: "combo", RASValue: 1, WriteSelector: 2, CoupledReadback: []int{2},
-			FinalSelectors: []int{0, 2, 4, 6},
+			FinalSelectors:   []int{0, 2, 4, 6},
 			CandidateDwellMS: []int{}, CountHz: 46875000,
 		}
 	}

@@ -634,7 +634,7 @@ static int run_ri_refresh_probe(void)
     if (!ladder_emit(LADDER_PREFIX ",META,schema=t64_rdram_timing_ladder_v1,field=%s,value=%u,"
                      "boot_clean=%u,boot_dirty=%u,boot_raw=%08" PRIx32
                      ",mask=00010000,global=1,chips=0/2/4/6,dwell_ms=1000/10000/60000,reps=7,"
-                     "count_hz=%u,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent\n",
+                     "count_hz=%u,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent/pi_tail8k\n",
                      field_name, T64_RI_REFRESH_VALUE, boot_clean, boot_dirty, boot, COUNT_HZ))
         ladder_fail("meta_record_framing");
     if (boot_clean != 52u || boot_dirty != 54u)
@@ -780,7 +780,7 @@ static int run_chip2_tight(void)
 
     if (!ladder_emit(LADDER_PREFIX ",META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,"
                      "candidate=1/1/1/1,selector=2,coupled=2,check_words=131072,count_hz=%u,"
-                     "dwell_ms=0,reps=7,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent\n",
+                     "dwell_ms=0,reps=7,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent/pi_tail8k\n",
                      COUNT_HZ))
         ladder_fail("meta_record_framing");
 
