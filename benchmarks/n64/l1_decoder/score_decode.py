@@ -1,0 +1,102 @@
+"""Check executable, noncontiguous cartridge image, session and decoder oracle."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+from zlib import crc32
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"l1_boot_probe"))
+from score_boot import require, _read_screen
+
+
+def sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def media_check(rom, manifest, readback=None):
+    body = Path(rom).read_bytes()
+    raw = Path(manifest).read_bytes()
+    d = json.loads(raw)
+    require(d["schema"] == "t64.l1.decode.1" and sha(raw).encode() in body[:0x140000], "manifest")
+    m = d["image"]
+    require(m["base"] == 0x10000000 and len(body) == m["size"] == 66945024 and
+            m["segments"] == [[0x140000,58708480],[0x3900000,66940360]] and
+            m["save"] == [0x3fe0000,0x4000000] and m["logger"] == [0x3800000,0x3900000], "map")
+    payload = b"".join(body[lo:hi] for lo,hi in m["segments"])
+    require(sha(payload) == d["capsule"] and sha(payload[:64561168]) == d["source"]["cart_sha"],
+            "capsule identity")
+    require(not any(body[58708480:0x3900000]+body[66940360:]), "gap or pad")
+    if readback is None:
+        return d
+    folder=Path(readback).parent
+    after=Path(readback).read_bytes()
+    png,=folder.glob("screenshot-*.png")
+    frame=_read_screen(png)
+    lines=(folder/"panel-guest-20261212.log").read_bytes().splitlines()
+    writes=[v+b"\n" for v in lines if v.startswith((b"T64STATUS,SCREEN,",b"LDEC,"))]
+    require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,")
+            and writes[-1].startswith(b"LDEC,DONE,1,1,"),"terminal mailbox")
+    count=int(writes[-1].split(b",")[-1])
+    require(len(writes)==5+count*2 and 1<=count<=128,"incomplete USB")
+    for part in writes:
+        require(0<len(part)<=512,"unrecognized USB payload")
+        frame[:len(part)]=part
+    start=m["logger"][0]
+    end=start+len(frame)
+    require(len(frame)==10240 and len(after)==len(body),"unexpected readback extent")
+    require(after[:start]==body[:start] and after[end:]==body[end:] and after[start:end]==frame,
+            "unexplained ROM mutation")
+    return dict(sha256=sha(after), model=sha(payload), mailbox_offset=start, mailbox_bytes=len(frame),
+                differing=sum(bool(v) for v in frame),packet_sha256=sha(frame),reconstructed=True,unexplained=0)
+
+
+def check_bus(values):
+    before,fast,end,restore,err=[int(x,16) for x in values]
+    require(before==restore and fast==end==0xf0305 and err==0,"PI setting or error")
+
+
+def check(log,rom,manifest,console_session=None):
+    d=media_check(rom,manifest)
+    blob=Path(log).read_bytes()
+    lines=blob.decode(errors="replace").splitlines()
+    identity=sha(Path(rom).read_bytes())
+    require(lines.count("ROM_SHA256="+identity)==1,"ROM binding")
+    if console_session is not None:
+        require(lines.count("T64RUNNER,SESSION,id="+console_session)==1,"session binding")
+    require(not any(l.startswith(("ERROR,","T64BENCH,CRASH")) for l in lines),"guest error")
+    ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
+    pin=sha(Path(manifest).read_bytes())
+    head,arena,cold=ev[:3]
+    require(len(head)==8 and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    n=int(head[7])
+    require((int(head[5],16)&7) in (0,4) and int(head[6],16)&7==0,"handoff")
+    require(1<=n<=128 and len(ev)==4+n*2 and ev[-1]==["DONE","1","1",str(n)],"terminal")
+    require(arena[0]=="ARENA" and arena[-1]=="1" and 0<int(arena[-2])<=196608,"scratch space")
+    start,size,low,high=[int(x,16) for x in arena[1:-2]]
+    require(start<=low==0xb0000 and high==0x73e1c0 and high<=start+size<=8388608,"RDRAM")
+    require(cold[0]=="COLD" and cold[-1]=="1" and 0<int(cold[1])<46875000,"cold PI")
+    check_bus(cold[2:-1])
+    tokens=[]
+    for i in range(n):
+        line,bus=ev[3+i*2:5+i*2]
+        require(line[:2]==["T",str(i)] and len(line)==16 and line[-1]=="1","token")
+        require(bus[:2]==["P",str(i)],"missing PI")
+        check_bus(bus[2:])
+        elapsed,pi,sp,wide,calls,wire,commands,cart,c13,lookups=map(int,line[2:12])
+        require(0<pi<elapsed and 0<sp<elapsed and 0<wide<elapsed and elapsed<46875000*9,"ticks")
+        require((calls,wire,commands,cart)==(544,27803392,219,13737984),"traffic ledger")
+        require((c13,lookups)==(d["c13"][i],d["valid_rows"][i]),"patch or Engram")
+        routes=bytes(e for pair in d["routes"][i] for e in pair)
+        require(len(routes)==30 and max(routes)<29 and
+                all(x!=y for x,y in d["routes"][i]),"route oracle")
+        require(int(line[12],16)==d["crc"][i] and int(line[13],16)==crc32(routes)
+                and int(line[14])==d["top"][i],"logit, route or winner")
+        tokens.append(dict(position=i,ticks=elapsed,pi=pi,sp=sp,wide=wide,sp_calls=calls,
+                           sp_bytes=wire,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups))
+    return dict(evidence="PHYS" if console_session else "EMU",scope="teacher forced, real staged Engram rows, no SD",
+                rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
+                positions=n,cold=int(cold[1]),tokens=tokens)
+
+
+if __name__=="__main__":
+    print(json.dumps(check(*sys.argv[1:]),indent=2))

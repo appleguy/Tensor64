@@ -16,7 +16,7 @@ from pathlib import Path
 
 def run_ares(rom: Path, ares: Path, log: Path, timeout: float, protocol: str = "core") -> None:
     terminal = {"core": "CEIL,DONE,v=1,ok=", "panel": "PANEL,DONE,2,", "cache": "PANEL,DONE,3,",
-                "boot": "LBOOT,DONE,1,", "gqa": "GQAX,DONE,1,", "w4": "WFOUR,DONE,1,"}[protocol]
+                "decoder": "LDEC,DONE,1,", "boot": "LBOOT,DONE,1,", "gqa": "GQAX,DONE,1,", "w4": "WFOUR,DONE,1,"}[protocol]
     # The next field is success. Keep protocol version separate from that bit.
     endings = tuple(f"WFOUR,DONE,{v}," for v in range(1, 12)) if protocol == "w4" else (terminal,)
     successes = tuple(s + "1," for s in endings)
@@ -103,7 +103,7 @@ def main():
     p.add_argument("log", type=Path)
     p.add_argument("--ares", type=Path, default=Path("/Applications/ares.app/Contents/MacOS/ares"))
     p.add_argument("--timeout", default=120, type=float)
-    p.add_argument("--protocol", choices=("core", "panel", "cache", "w4", "gqa", "boot"), default="core")
+    p.add_argument("--protocol", choices=("core", "panel", "cache", "w4", "gqa", "boot", "decoder"), default="core")
     a = p.parse_args()
     run_ares(a.rom.resolve(), a.ares, a.log.resolve(), a.timeout, a.protocol)
 
