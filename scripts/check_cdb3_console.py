@@ -12,6 +12,11 @@ import argparse
 import json
 from pathlib import Path
 
+if __package__:
+    from .check_cdb3_ares import pi_windows
+else:
+    from check_cdb3_ares import pi_windows
+
 
 def parse(ln: str) -> dict[str, str]:
     return dict(field.split("=", 1) for field in ln.split(",")[2:] if "=" in field)
@@ -32,6 +37,11 @@ def verify(telemetry: Path, receipt: dict, run_receipt: dict | None) -> dict:
     n_prompts, prompt_len = len(prompts), receipt["prompt_len"]
     ctx, dtok = receipt["ctx"], receipt["decode_tokens"]
     problems = []
+    try:
+        profiles = pi_windows(lines, receipt)
+    except ValueError as exc:
+        profiles = []
+        problems.append(str(exc))
     if len(rows) != n_prompts * dtok:
         problems.append(f"token rows {len(rows)} != {n_prompts * dtok}")
     if len(sd) != 1 or sd[0].get("provider") != "summer_cart_sd":
@@ -72,6 +82,7 @@ def verify(telemetry: Path, receipt: dict, run_receipt: dict | None) -> dict:
             total = sum(timing[p].get(key, 0) for p in range(n_prompts))
             ms_per_token[key] = total * 1000 / (n_prompts * dtok * hz)
     return dict(
+        pi_windows=profiles,
         evidence="PHYS", rom_sha256=receipt["rom_sha256"], prompts=n_prompts, prompt_len=prompt_len,
         generated_tokens=len(rows), reads_per_token=8,
         position_mismatch=bad_pos, token_mismatch_indices=bad_id,

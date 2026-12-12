@@ -16,6 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts import build_heldout_x5_v6 as b  # noqa: E402
+from scripts import c2k_rsp_resident  # noqa: E402
+from scripts import cdb3_rom_layout as romlayout  # noqa: E402
+from scripts import check_icache_alias as icache  # noqa: E402
 
 ASSETS = ["x5_resident.bin", "x5_aux.bin"] + [f"x5_g{g}.bin" for g in range(5)]
 TABLE = "engram_tables.bin"
@@ -162,18 +165,20 @@ def patch_probe_core(core: str) -> str:
     return core
 
 
-def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu: bool,
+def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu: bool, opt: dict,
                  probe: bool = False) -> tuple[Path, Path]:
     source, work = out / "source", out / "build"
     fsroot = work / "obj/fsroot"
     fsroot.mkdir(parents=True, exist_ok=True)
-    hashes = b.staged_source(source, moe_e=MOE_E, cdb3=True, vocab=VOCAB, ctx=CTX)
+    ovl = opt["overlap_attn"] or opt["overlap_ffn"]
+    hashes = b.staged_source(source, moe_e=MOE_E, cdb3=True, vocab=VOCAB, ctx=CTX,
+                             cdb3_ovl=ovl, cdb3_ovl_ffn=opt["overlap_ffn"], align_quantizer=ovl or opt["pi_fast"])
     cdir = source / b.CORE
     if probe:
         core_path = cdir / "e2e_core.c"
         core_path.write_text(patch_probe_core(core_path.read_text()))
         hashes["probe:patched_e2e_core.c"] = digest(core_path)
-    if emu:
+    if emu and not opt["pi_fast"]:
         # One live record per generated token, so a divergence at pos >127 is readable even when the
         # replay pack lacks the divergent token's Engram sector and the run stops at the row read.
         x5m = cdir / "x5v6_main.c"
@@ -188,7 +193,22 @@ def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu:
         hashes["x5v6_main_cdb3_live"] = digest(x5m)
     # Preserve the shared source's EMU conditionals in both modes. X5V6_EMU
     # itself is selected by Make, and remains off for a physical ROM.
-    (cdir / "main.c").write_bytes(b.staged_main_bytes(vi_off=False, a2=True, emu=True))
+    (cdir / "main.c").write_bytes(b.staged_main_bytes(vi_off=False, a2=True, emu=True,
+                                                       pi_fast=opt["pi_fast"], cdb3_ovl=ovl))
+    if opt["profile"]:  # EMU sampling profiler: a timer interrupt histograms EPC over the decode tokens' wall window
+        (cdir / "x5v6_prof.h").write_bytes((ROOT / b.OWN / "x5v6_prof.h").read_bytes())
+        text = (cdir / "main.c").read_text()
+        for before, after in (
+                ("static bool cdb3_generate(", '#include "x5v6_prof.h"\nstatic bool cdb3_generate('),
+                ("        uint32_t t = TICKS_READ();\n        if (!chain_quiesce()) return false;\n",
+                 "        x5prof_init(); x5prof_on = i + 1 >= prefix;\n"
+                 "        uint32_t t = TICKS_READ();\n        if (!chain_quiesce()) return false;\n"),
+                ("        uint32_t wall = TICKS_READ() - t;\n", "        uint32_t wall = TICKS_READ() - t; x5prof_on = 0;\n"),
+                ('    cdb3_log("T64BENCH,CDB3_MAP', '    x5prof_dump(prompt_index, n);\n    cdb3_log("T64BENCH,CDB3_MAP')):
+            if text.count(before) != 1:
+                raise ValueError(f"profiler anchor drift: {before!r}")
+            text = text.replace(before, after)
+        (cdir / "main.c").write_text(text)
     (cdir / "x5v6_cdb3_layout.h").write_text(header)
     b.write_expected_header(cdir / "x5v6_expected.h", {}, [])
     for name in ASSETS:
@@ -201,6 +221,52 @@ def stage_source(out: Path, export: Path, prompts_blob: bytes, header: str, emu:
     hashes.update({str(p.relative_to(source)): digest(p) for p in cdir.iterdir() if p.is_file()})
     write_json(out / "c2k-stage-hashes-20261210.json", hashes)
     return source, work
+
+
+def stage_fast(source: Path, out: Path, opt: dict) -> None:
+    """--cpu-fast: patch the staged ROM sources. Runs AFTER run_oracle, so the oracle is compiled from the unpatched
+    code and stays an independent check of these changes."""
+    cdir, kernels = source / b.CORE, source / "benchmarks/n64/kernels"
+    edits = {kernels / "t64_kernels.h": [] if not opt["cpu_fast"] else [
+        ("#include <stdint.h>\n", "#include <stdint.h>\n#include <math.h>\n"
+         "/* round.w.s always rounds to nearest even, the mode lrintf() runs in. Inputs are finite and below 2^31. */\n"
+         "static inline int32_t t64_round_ne(float x) {\n    union { float f; int32_t i; } w;\n"
+         "    __asm__(\"round.w.s %0,%1\" : \"=f\"(w.f) : \"f\"(x));\n    return w.i;\n}\n"
+         "#define lrintf(x) t64_round_ne(x)\n")]}
+    if opt["fast_exp"]:
+        (kernels / "x5v6_expf.h").write_bytes((ROOT / b.OWN / "x5v6_expf.h").read_bytes())
+        edits[kernels / "t64_kernels.h"] += [("static inline float t64_expf(float x) {\n",
+            '#include "x5v6_expf.h"\nstatic inline float t64_expf(float x) {\n    return x5v6_expf(x);\n}\n'
+            "static inline __attribute__((unused)) float t64_expf_old(float x) {\n")]
+    if opt["cpu_fast"] >= 2:
+        (cdir / "x5v6_cdb3_fast.h").write_bytes((ROOT / b.OWN / "x5v6_cdb3_fast.h").read_bytes())
+        norms = "    for (unsigned d = 0; d < E_D; ++d) m->attn_norm[global_layer][d]"
+        edits[cdir / "main.c"] = [
+            ("static bool map_stream_layer(", "static bool c3f_norms_ready;   /* this prompt already decoded every norm and "
+             "step embedding */\nstatic bool map_stream_layer("),
+            (norms, "    if (c3f_norms_ready) {\n        q = p + align64((size_t)(q - p) + E_D * 4);\n"
+             "        q = p + align64((size_t)(q - p) + E_D * 4);\n"
+             "        for (unsigned r = 0; r < LOOPS_PER_GROUP; ++r) q = p + align64((size_t)(q - p) + E_D * 4);\n"
+             "        goto c3f_norms_done;\n    }\n" + norms),
+            ("    size_t record_end = (size_t)(q - p);\n", "c3f_norms_done:;\n    size_t record_end = (size_t)(q - p);\n"),
+            ("static bool cdb3_generate(", '#include "x5v6_cdb3_fast.h"\nstatic bool cdb3_generate('),
+            ("int token = e_step(&model, &state, &rsp_backend, input, logits);", "int token = c3f_step(input, logits);")]
+    if opt["cpu_fast"] >= 3 and opt.get("rsp_residency", "baseline") == "baseline":
+        # The resident assembler defines its own equivalent active tile loop.
+        edits[cdir / "rsp_attention_kv.S"] = [
+            (" li s6,32\n ctc2", " addiu s6,a3,7\n srl s6,s6,3\n move k0,s6\n li k1,KO\n ctc2"),
+            (" li t9,32\n subu t9,t9,s6\n sll t9,5\n addiu t9,KO\n", " move t9,k1\n addiu k1,k1,32\n"),
+            (" li s4,KO\n li t0,1023\n", " li s4,KO\n sll t0,k0,5\n addiu t0,t0,-1\n"),
+            (" li s6,16\n ctc2", " addiu s6,a3,15\n srl s6,s6,4\n li k1,VA\n ctc2"),
+            (" li t0,16\n subu t0,t0,s6\n sll t0,5\n addiu t0,VA\n", " move t0,k1\n addiu k1,k1,32\n")]
+    for path, pairs in edits.items():
+        text = path.read_text()
+        for before, after in pairs:
+            if text.count(before) != 1:
+                raise ValueError(f"cpu-fast anchor drift in {path.name}: {before!r}")
+            text = text.replace(before, after)
+        path.write_text(text)
+    write_json(out / "c2k-cpu-fast-hashes-20261210.json", {str(p.relative_to(source)): digest(p) for p in edits})
 
 
 def run_oracle(source: Path, work: Path, export: Path, prompt_paths: list[Path],
@@ -287,9 +353,32 @@ def pack_sector_replay(export: Path, work: Path, prompts: list[list[int]], gen: 
 
 
 def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, remote: bool,
-              probe: bool = False) -> Path:
+              opt: dict | None = None, *, probe: bool = False, rsp_residency: str = "baseline",
+              extra_make: tuple[str, ...] = ()) -> Path:
     tag = "emu" if emu else "sd"
-    build_id = f"t64rom1:cdb3g5l2moe10f704:{tag}"
+    # The two isolated EMU microprograms use no cart weights and no CDB3 runtime.
+    isolated = rsp_residency in ("attn-parity", "swap-probe")
+    if isolated and (not emu or opt is not None or extra_make != ("DFS_FILES=probe.txt",)):
+        raise ValueError("isolated RSP probe cannot reuse CDB3 optimizer or SD settings")
+    if opt is None and not isolated:
+        raise ValueError("production CDB3 requires the selected PI and execution settings")
+    if not isolated and extra_make:
+        raise ValueError("use explicit CDB3 options")
+    if isolated:
+        opt = dict(pi_fast=False, overlap_attn=False, overlap_ffn=False, cpu_fast=0, fast_exp=False)
+    assert opt is not None
+    if opt["pi_fast"] and opt.get("pi_pwd") not in (3, 4):
+        raise ValueError("missing E3fix or stock PWD")
+    mode = opt.get("rsp_residency", rsp_residency)
+    flags = ((["X5V6_PI_FAST=1", f"T64_PI_PWD={opt['pi_pwd']}"] if opt["pi_fast"] else [])
+             + (["X5V6_CDB3_OVL_ATTN=1"] if opt["overlap_attn"] else [])
+             + (["X5V6_CDB3_OVL_FFN=1", f"X5V6_CDB3_FFN_CHUNK={opt['ffn_chunk_rows']}"] if opt["overlap_ffn"] else [])
+             + ([f"X5V6_CDB3_FAST={opt['cpu_fast']}"] if opt["cpu_fast"] else []))
+    suffix = ((f"-pf{opt['pi_pwd']}" if opt["pi_fast"] else "") + ("-oa" if opt["overlap_attn"] else "")
+              + (f"-of{opt['ffn_chunk_rows']}" if opt["overlap_ffn"] else "") + (f"-cf{opt['cpu_fast']}" if opt["cpu_fast"] else "") + ("-xe" if opt["fast_exp"] else ""))
+    build_id = f"t64rom1:cdb3g5l2moe10f704:{tag}{suffix}"
+    if mode != "baseline":
+        build_id += f"-rsp-{mode}"
 
     def cmd(src: Path) -> list[str]:
         return ["make", "-B", "-j4", "-f", str(src / b.CORE / "Makefile"),
@@ -299,7 +388,7 @@ def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, rem
                 "X5V6_ENGRAM_REAL=" + ("0" if emu else "1"), f"X5V6_MOE_E={MOE_E}", f"X5V6_MOE_EXPERT={MOE_EXPERT}",
                 "X5V6_MOE_ROUTER_GEMV=0", "X5V6_SD_BRAM=0", "X5V6_RDRAM_LIMIT=8357228",
                 "X5V6_A2=1", "X5V6_CDB3=1", f"X5V6_CDB3_CONFIG_SHA={cfg_sha}",
-                f"X5V6_VOCAB={VOCAB}", f"X5V6_CTX={CTX}", f"X5V6_EMU={int(emu)}", "all"] + (
+                f"X5V6_VOCAB={VOCAB}", f"X5V6_CTX={CTX}", f"X5V6_EMU={int(emu)}", *flags, *extra_make, "all"] + (
                 ["X5V6_PROBE=1"] if probe else [])
 
     rom_path = work / "e2e_decoder_v1.z64"
@@ -309,24 +398,37 @@ def build_rom(source: Path, work: Path, inst: Path, cfg_sha: str, emu: bool, rem
             raise RuntimeError(f"unexpected Mac Pro build host: {host_info}")
         job = Path(subprocess.check_output(SSH + [
             "mktemp -d /Volumes/NVM/AI_Agent_Runtime/tmp/t64-cdb3-20261210.XXXXXXXX"], text=True).strip())
-        subprocess.run(["rsync", "-a", str(source), f"mac.local:{job}/"], check=True)
-        subprocess.run(["rsync", "-a", "--relative", "./obj/fsroot/", f"mac.local:{job}/build/"],
+        subprocess.run(["rsync", "-a", "-e", "ssh -o BatchMode=yes -o ConnectTimeout=5", str(source), f"mac.local:{job}/"], check=True)
+        subprocess.run(["rsync", "-a", "-e", "ssh -o BatchMode=yes -o ConnectTimeout=5", "--relative", "./obj/fsroot/", f"mac.local:{job}/build/"],
                        cwd=work, check=True)
         env = "N64_INST=" + shlex.quote(str(inst)) + " PATH=" + shlex.quote(str(inst / "bin")) + ':"$PATH"'
         run = f"cd {shlex.quote(str(job / 'build'))} && {env} {shlex.join(cmd(job / 'source'))}"
         subprocess.run(SSH + [run], check=True)
-        subprocess.run(["scp", "-q", f"mac.local:{job}/build/e2e_decoder_v1.z64", str(rom_path)], check=True)
-        subprocess.run(["scp", "-q", f"mac.local:{job}/build/obj/e2e_decoder_v1.elf",
+        subprocess.run(["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-q", f"mac.local:{job}/build/e2e_decoder_v1.z64", str(rom_path)], check=True)
+        subprocess.run(["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-q", f"mac.local:{job}/build/obj/e2e_decoder_v1.elf",
                         str(work.parent / f"c2k-cdb3-{tag}-20261210.elf")], check=True)
     else:
         env = dict(os.environ, N64_INST=str(inst), PATH=str(inst / "bin") + os.pathsep + os.environ["PATH"])
         subprocess.run(cmd(source), cwd=work, env=env, check=True)
         shutil.copyfile(work / "obj/e2e_decoder_v1.elf", work.parent / f"c2k-cdb3-{tag}-20261210.elf")
+    if flags:  # an unlucky code layout costs more than these switches save, so refuse it
+        pairs = [(f, "lrintf") for f in ("t64_quantize_act", "t64_norm_quant", "t64_kv_store")]
+        if opt["overlap_attn"]:
+            pairs += [("w7_softmax_head", "lrintf"), ("w7_softmax_head", "e_expf"), ("e_expf", "lrintf")]
+        if opt["cpu_fast"]:  # lrintf is inline now; from level 2 the hot loops are the c3f_ functions, which make no calls
+            pairs = [("w7_softmax_head", "e_expf")] if opt["cpu_fast"] == 1 else [
+                ("c3f_codes", "c3f_softmax"), ("c3f_codes", "c3f_swiglu"), ("c3f_softmax", "c3f_swiglu"),
+                ("c3f_wait", "c3f_job_step"), ("c3f_wait", "rspq_syncpoint_check"), ("c3f_job_step", "rspq_syncpoint_check")]
+        alias = icache.run(work.parent / f"c2k-cdb3-{tag}-20261210.elf", pairs, nm="nm")
+        if alias["any_overlap"]:
+            raise ValueError(f"I-cache alias in a hot pair: {[r['pair'] for r in alias['results'] if r['overlap']]}")
     image = bytearray(rom_path.read_bytes())
     if image[:4] != bytes.fromhex("80371240") or build_id.encode() not in image:
         raise ValueError("native build produced an unexpected ROM")
     if len(image) >= b.base.SC64_CART_SIZE:
         raise ValueError(f"ROM uses {len(image)} B, exceeds the SC64 cart limit")
+    if not isolated:
+        print("cart layout:", json.dumps(romlayout.check_rom(bytes(image), work / "obj/fsroot")), flush=True)
     image[0x3B:0x3E] = b"NZL"
     if not emu:
         image[:4] = bytes.fromhex("801f0705")  # fast cart PI header; keep standard magic for Ares
@@ -349,7 +451,34 @@ def main() -> int:
     ap.add_argument("--sd-base-lba", type=int, help="required for physical ROM, matching raw table placement")
     ap.add_argument("--probe", action="store_true",
                     help="emit per-stage state CRCs over the debug channel and skip Engram on prompt 3")
+    ap.add_argument("--pi-fast", action=argparse.BooleanOptionalAction, default=True,
+                    help="use the selected cart profile in weight windows (default on)")
+    ap.add_argument("--pi-pwd", type=int, choices=(3,4), default=3,
+                    help="DOM1 PWD. 3 requires E3fix-ceea59df, 4 is the stock control")
+    ap.add_argument("--overlap-attn", action="store_true", help="run attention softmax on the CPU while the RSP works")
+    ap.add_argument("--overlap-ffn", action="store_true", help="run FFN SwiGLU row chunks on the CPU while the RSP works")
+    ap.add_argument("--ffn-chunk-rows", type=int, choices=(64, 128, 192, 256, 320), default=128, help="rows per FFN chunk")
+    ap.add_argument("--profile", action="store_true", help="EMU only: sample the program counter during decode tokens")
+    ap.add_argument("--rsp-residency", choices=("baseline", *c2k_rsp_resident.MODES), default="baseline",
+                    help="pack the three hot RSP workers into one IMEM image")
+    ap.add_argument("--fast-exp", action="store_true", help="bit-exact faster exp (x5v6_expf.h); implied by --cpu-fast 6")
+    ap.add_argument("--cpu-fast", type=int, choices=range(7), default=0, metavar="LEVEL",
+                    help="fast CPU decode step, levels 1-6 (x5v6_cdb3_fast.h); needs --overlap-attn and --overlap-ffn")
     a = ap.parse_args()
+    opt = dict(pi_fast=a.pi_fast, pi_pwd=a.pi_pwd,
+               gateware_required=("E3fix-ceea59df" if a.pi_pwd==3 else "stock") if a.pi_fast else None, overlap_attn=a.overlap_attn, overlap_ffn=a.overlap_ffn, ffn_chunk_rows=a.ffn_chunk_rows,
+               profile=a.profile, cpu_fast=a.cpu_fast,
+               fast_exp=a.fast_exp or a.cpu_fast >= 6)
+    if a.rsp_residency != "baseline":
+        opt["rsp_residency"] = a.rsp_residency
+    if (a.overlap_attn or a.overlap_ffn) and a.rsp_residency not in ("baseline","paired"):
+        ap.error("overlap uses the baseline or paired command layout")
+    if a.probe and a.cpu_fast >= 2:
+        ap.error("stage CRCs use the original e_step, choose --cpu-fast 0 or 1 for --probe")
+    if a.cpu_fast and not (a.overlap_attn and a.overlap_ffn):
+        ap.error("--cpu-fast needs --overlap-attn and --overlap-ffn")
+    if a.profile and a.rom != "emu":
+        ap.error("--profile is for --rom emu only")
     if a.rom == "sd" and a.sd_base_lba is None:
         ap.error("--rom sd requires the raw Engram table starting LBA")
     a.export, a.out = a.export.resolve(), a.out.resolve()
@@ -369,24 +498,35 @@ def main() -> int:
     prompts, prompt_len = read_prompts(a.prompts)
     header, tables = layout(m, base_lba)
     cfg_sha = hashlib.sha256(json.dumps(m["config"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    source, work = stage_source(a.out, a.export, prompt_blob(prompts), header, a.rom == "emu", probe=a.probe)
+    source, work = stage_source(a.out, a.export, prompt_blob(prompts), header, a.rom == "emu", opt, probe=a.probe)
     decoded = run_oracle(source, work, a.export, a.prompts, probe=a.probe)
     print(f"HOST integer oracle: {sum(map(len, decoded))} output IDs across {len(decoded)} prompts", flush=True)
     receipt = dict(config_sha256=cfg_sha, manifest_sha256=digest(a.export / "manifest.json"),
                    tokenizer_sha256=TOK_SHA, prompt_sha256=[digest(p) for p in a.prompts],
                    prompts=[dict(path=str(p), ids=ids) for p, ids in zip(a.prompts, prompts)],
                    prompt_len=prompt_len, ctx=CTX, decode_tokens=DECODE, decode=decoded,
-                   rom_mode=a.rom, sd_base_lba=base_lba,
+                   rom_mode=a.rom, sd_base_lba=base_lba, speed_options=opt,
                    probe=dict(enabled=a.probe, engram_off_prompt=PROBE_ENGRAM_OFF_PROMPT if a.probe else None,
                               host_stage_logs=([str(a.out / f"c2k-host-oracle-20261210-p{p}.probe.log")
                                                 for p in range(len(a.prompts))] if a.probe else [])))
+    if a.cpu_fast or opt["fast_exp"]:
+        stage_fast(source, a.out, opt)
+    if a.rsp_residency != "baseline":
+        cdir = source / b.CORE
+        if a.overlap_attn or a.overlap_ffn:
+            c2k_rsp_resident.stage_overlap(cdir, ffn=a.overlap_ffn)
+        else:
+            c2k_rsp_resident.stage(cdir, a.rsp_residency)
+        write_json(a.out / "c2k-rsp-resident-stage-hashes-20261210.json",
+                   {p.name: digest(p) for p in cdir.iterdir() if p.is_file()})
     if a.rom == "emu":
         receipt["replay_unique_sectors"] = pack_sector_replay(
             a.export, work, prompts, [[r["token_id"] for r in rows] for rows in decoded], tables)
     dest = a.out / "c2k-runtime-build-receipt-20261210.json"
     write_json(dest, receipt)
     if a.rom:
-        rom = build_rom(source, work, a.inst, cfg_sha, a.rom == "emu", a.mac_toolchain, probe=a.probe)
+        receipt["last_core_gap"] = romlayout.pad_last_core(work / "obj/fsroot")   # after the oracle and every other file
+        rom = build_rom(source, work, a.inst, cfg_sha, a.rom == "emu", a.mac_toolchain, opt, probe=a.probe)
         receipt.update(rom=str(rom), rom_bytes=rom.stat().st_size, rom_sha256=digest(rom))
         write_json(dest, receipt)
         print(rom)

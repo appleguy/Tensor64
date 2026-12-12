@@ -40,7 +40,8 @@ CFLAGS += -DX5V6_OVERLAP=1 -DX5V6_TRACE_MAIN_CAP=32768
 endif
 # Opt-in fast PI DOM1 in the timed decode tokens. No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_PI_FAST),1)
-CFLAGS += -DX5V6_PI_FAST=1
+T64_PI_PWD ?= 3
+CFLAGS += -DX5V6_PI_FAST=1 -DT64_PI_PWD=$(T64_PI_PWD)
 endif
 # Opt-in per-stage state CRC probe (CDB3 console localization). No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_PROBE),1)
@@ -78,6 +79,17 @@ endif
 # Opt-in learned CDB3 bindings (routers, early state, raw top-1 gate).
 ifeq ($(X5V6_CDB3),1)
 CFLAGS += -DX5V6_CDB3=1 -DX5V6_CDB3_CONFIG_SHA='"$(X5V6_CDB3_CONFIG_SHA)"'
+endif
+# Opt-in CDB3 CPU/RSP overlap (attention heads; FFN row chunks). No extra CFLAGS when off.
+ifeq ($(X5V6_CDB3_OVL_ATTN),1)
+CFLAGS += -DX5V6_CDB3_OVL_ATTN=1
+endif
+ifeq ($(X5V6_CDB3_OVL_FFN),1)
+CFLAGS += -DX5V6_CDB3_OVL_FFN=1 -DX5V6_CDB3_FFN_CHUNK=$(X5V6_CDB3_FFN_CHUNK)
+endif
+# Opt-in fast CPU decode step (x5v6_cdb3_fast.h; the builder patches the staged sources). No extra CFLAGS when off.
+ifneq ($(X5V6_CDB3_FAST),)
+CFLAGS += -DX5V6_CDB3_FAST=$(X5V6_CDB3_FAST)
 endif
 # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
 X5V6_OPT ?=

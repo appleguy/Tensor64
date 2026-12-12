@@ -357,6 +357,8 @@ def export_state_dict(state: Mapping[str, torch.Tensor], cfg: T64CSConfig, out: 
     def floats(name, key, blob, value=None):
         w = state[key] if value is None else value
         a = w.detach().cpu().float().contiguous().numpy()
+        if not np.isfinite(a).all():
+            raise ValueError(f"nonfinite float32 export: {name}")
         data = a.astype(">f4").tobytes()
         records[name] = dict(kind="f32be", shape=list(w.shape), source_key=key,
                              offset=append_aligned(blob, data), bytes=len(data), max_abs_error=0.0)
@@ -517,6 +519,7 @@ def read_records(out: Path) -> tuple[dict, dict[str, torch.Tensor]]:
         elif name == "x5_aux.bin" and data[:8] != b"T64CDB31":
             raise ValueError("bad auxiliary header")
     tensors = {}
+    ranges = {key: [] for key in blobs}
     for name, d in manifest["records"].items():
         data = blobs[d["file"]]
 
@@ -524,6 +527,10 @@ def read_records(out: Path) -> tuple[dict, dict[str, torch.Tensor]]:
             off, size = d[part + "offset"], d[part + "bytes"]
             if type(off) is not int or type(size) is not int or off < 0 or size < 0 or off % 64 or off + size > len(data):
                 raise ValueError(f"record range/alignment mismatch: {name}")
+            for start, end, owner in ranges[d["file"]]:
+                if off < end and start < off + size:
+                    raise ValueError(f"overlapping records: {owner} and {name}")
+            ranges[d["file"]].append((off, off + size, name))
             return data[off:off + size]
 
         shape = d["shape"]

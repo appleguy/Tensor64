@@ -419,6 +419,9 @@ static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; kernel_cac
 #include "x5v6_overlap.h"
 #endif
 /* X5V6_OVERLAP_BLOCK_END */
+/* X5V6_CDB3_OVL_BLOCK_BEGIN */
+#include "x5v6_cdb3_overlap.h"
+/* X5V6_CDB3_OVL_BLOCK_END */
 
 static bool file_info(const char *name, uint32_t *addr, uint32_t *size) {
     int n = dfs_rom_size(name); uint32_t a = dfs_rom_addr(name);
@@ -800,8 +803,8 @@ static bool chain_quiesce(void) {
 static void chain_resume(void) { disable_interrupts(); chain.stopped = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts(); }
 
 #if X5V6_PI_FAST
-/* DOM1 (5,4,15,0) streams cart SDRAM x1.314 byte-exact (MEASURED-PHYS PI sweep 2026-10-22, dc2eb8a). Only the timed decode
- * tokens run fast; prefill, SD bring-up, the SC64 register aperture (ACS timing) and every USB log keep (5,5,15,1).
+#include "common/t64_pi_profile.h"
+/* E3fix default in weight windows. PWD=4 selects the stock comparison.
  * The PI drops non-status register writes while a DMA or IO is busy (ares n64/pi/io.cpp:89-90, EMULATOR; MEASURED-PHYS
  * fast v1 2026-10-22: this write landed under the p5 chain's in-flight DMA and p5_steady stayed at 930.6 ms/token). So mask
  * the chain IRQ, wait for PI idle, write, and read back. */
@@ -811,11 +814,12 @@ static bool x5_dom1_is(uint32_t pwd, uint32_t rls) {
     return PI_REG_DOM1_LAT == 5 && PI_REG_DOM1_PWD == pwd && PI_REG_DOM1_PGS == 15 && PI_REG_DOM1_RLS == rls;
 }
 static bool x5_pi_fast_set(bool on) {
-    x5_dom1_pwd = on ? 4u : 5u; x5_dom1_rls = on ? 0u : 1u;
+    x5_dom1_pwd = on ? T64_PI_PWD : 5u; x5_dom1_rls = on ? (T64_PI_WINDOW>>24) : 1u;
     disable_interrupts();
     uint32_t t0 = TICKS_READ();
     while ((PI_REG_STATUS & PI_STATUS_BUSY) && !w7_expired(t0, (uint32_t)TICKS_FROM_MS(500))) {}
     x5_pf_spin_ticks = TICKS_READ() - t0;
+    if (PI_REG_STATUS & PI_STATUS_BUSY) { enable_interrupts(); return false; }
     PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = x5_dom1_pwd; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = x5_dom1_rls;
     bool ok = x5_dom1_is(x5_dom1_pwd, x5_dom1_rls);
     enable_interrupts();
@@ -1417,6 +1421,14 @@ static e_backend rsp_backend = {
     .attention_core = x5o_attention, .ffn_gate_up = x5o_ffn,
 #endif
 /* X5V6_OVERLAP_BLOCK_END */
+/* X5V6_CDB3_OVL_BLOCK_BEGIN */
+#if X5V6_CDB3_OVL_ATTN
+    .attention_core = c3o_attention,
+#endif
+#if X5V6_CDB3_OVL_FFN
+    .ffn_gate_up = c3o_shared_gate_up, .moe_gate_up = c3o_expert_gate_up,
+#endif
+/* X5V6_CDB3_OVL_BLOCK_END */
     .prepare_layer = stream_prepare_layer, .token_end = stream_token_end,
 #if X5V6_MOE_E
     .moe_routes_ready = moe_routes_ready,
@@ -1556,10 +1568,41 @@ typedef struct {
     uint32_t logit_crc, mem_crc, wall, pi_wait, sd_io, rsp_wait;
 } cdb3_tok;
 
+#if X5V6_PI_FAST
+/* CDB3: DOM1 is fast only while e_step streams weights. Everything that writes the PI (SC64 registers, USB) sees slow
+ * timing. A failure raised inside e_step is latched (w7_in_window) and printed after the switch back to slow. */
+static unsigned cdb3_pf_fast, cdb3_pf_slow, cdb3_pf_held, cdb3_pf_bad;
+static uint32_t cdb3_pf_spin;
+static bool cdb3_pi(bool on) {
+    bool ok = true;
+    if (on) {
+        w7_window_begin();
+        ok = x5_pi_fast_set(true);
+        if (x5_pf_spin_ticks > cdb3_pf_spin) cdb3_pf_spin = x5_pf_spin_ticks;
+        if (ok) { cdb3_pf_fast++; return true; }
+    }
+    if (w7_in_window) {
+        if (x5_dom1_is(T64_PI_PWD, T64_PI_WINDOW>>24)) cdb3_pf_held++;
+        else ok = false;
+    }
+    bool slow = x5_pi_fast_set(false);
+    if (slow) cdb3_pf_slow++;
+    if (x5_pf_spin_ticks > cdb3_pf_spin) cdb3_pf_spin = x5_pf_spin_ticks;
+    if (w7_in_window) w7_window_close_p5();
+    if (ok && slow) return true;
+    cdb3_pf_bad++;
+    X5_STEP_FAIL("cdb3_pi_dom1", "on=%u,pwd=%u,rls=%u", (unsigned)on, (unsigned)PI_REG_DOM1_PWD, (unsigned)PI_REG_DOM1_RLS);
+    return false;
+}
+#endif
 static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_index) {
     cdb3_tok rec[CDB3_DECODE_TOKENS];
     x5v6_cdb3_history hist = {E_VOCAB, E_VOCAB};
     unsigned next = 0, n = 0;
+#if X5V6_PI_FAST
+    cdb3_pf_fast = cdb3_pf_slow = cdb3_pf_held = cdb3_pf_bad = 0; cdb3_pf_spin = x5_pf_spin_ticks = 0;
+    unsigned cdb3_pf_prints = w7_window_prints;
+#endif
     for (unsigned i = 0; i < prefix + CDB3_DECODE_TOKENS - 1; ++i) {
         unsigned input = i < prefix ? ((unsigned)ids[2*i] << 8) | ids[2*i+1] : next;
         unsigned bytes = (unsigned)stream.pi_bytes, transfers = (unsigned)stream.transfers;
@@ -1568,6 +1611,9 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
         uint32_t t = TICKS_READ();
         if (!chain_quiesce()) return false;
         uint32_t pi_drain = TICKS_READ() - t;
+#if X5V6_PI_FAST
+        if (!cdb3_pi(false)) return false;   /* before the SD reads */
+#endif
         set_PI_interrupt(0);
         bool ok = input < E_VOCAB &&
             x5v6_cdb3_read_rows(&hist, input, state.engram_mem, cdb3_guest_sector, &sd);
@@ -1577,6 +1623,9 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
             X5_STEP_FAIL("cdb3_rows", "pos=%u,input=%u,reads=%u", i, input, sd.reads);
             return false;
         }
+#if X5V6_PI_FAST
+        if (!cdb3_pi(true)) return false;
+#endif
         chain_resume();
         stream.model_pass_index = i;
         stream.tok_pass = 0;
@@ -1596,6 +1645,9 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
 #endif
         uint32_t wall = TICKS_READ() - t;
         if (token < 0) {
+#if X5V6_PI_FAST
+            (void)chain_quiesce(); (void)cdb3_pi(false);   /* slow before any USB output */
+#endif
             X5_STEP_FAIL("cdb3_step", "pos=%u,input=%u", i, input);
             return false;
         }
@@ -1608,6 +1660,9 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
                  wall, (unsigned)stream.pi_wait_ticks - pi_wait + pi_drain, sd.io_ticks, cdb3_rsp_wait};
         }
     }
+#if X5V6_PI_FAST
+    if (!chain_quiesce() || !cdb3_pi(false)) return false;   /* before any USB output */
+#endif
     if (!chain_quiesce() || n != CDB3_DECODE_TOKENS || !guards_ok() ||
         stream.transfers != stream.total_loads * 2u) return false;
     sample_heap();
@@ -1631,6 +1686,15 @@ static bool cdb3_generate(const uint8_t *ids, unsigned prefix, unsigned prompt_i
         t64_hwtelemetry_logf("T64BENCH,CDB3_TIME,prompt=%u,n=%u,wall=%llu,pi_wait=%llu,sd_io=%llu,rsp_wait=%llu\n",
                prompt_index, n, wall_sum, pi_sum, sd_sum, rsp_sum);
     }
+#endif
+#if X5V6_PI_FAST
+    /* pass: fast_sets == held == tokens, slow_sets == tokens + 1, readback_fail == 0, prints == 0 */
+    w7_log("T64BENCH,CDB3_PI_FAST,prompt=%u,pwd=%u,gateware_required=" T64_PI_REQUIRED ",tokens=%u,fast_sets=%u,slow_sets=%u,held=%u,readback_fail=%u,max_spin_ticks=%u,window_prints=%u\n",
+           prompt_index, (unsigned)T64_PI_PWD, (unsigned)state.pos, cdb3_pf_fast, cdb3_pf_slow, cdb3_pf_held, cdb3_pf_bad,
+           (unsigned)cdb3_pf_spin, w7_window_prints - cdb3_pf_prints);
+    debugf("T64BENCH,CDB3_PI_FAST,prompt=%u,pwd=%u,gateware_required=" T64_PI_REQUIRED ",tokens=%u,fast_sets=%u,slow_sets=%u,held=%u,readback_fail=%u,max_spin_ticks=%u,window_prints=%u\n",
+           prompt_index, (unsigned)T64_PI_PWD, (unsigned)state.pos, cdb3_pf_fast, cdb3_pf_slow, cdb3_pf_held, cdb3_pf_bad,
+           (unsigned)cdb3_pf_spin, w7_window_prints - cdb3_pf_prints);
 #endif
     cdb3_log("T64BENCH,CDB3_MAP,prompt=%u,peak=%u,ring=%u,kv=%u,state=%u,model=%u,heap=%u,transfers=%llu,pi_bytes=%llu,tokens=%u,hz=%u\n",
            prompt_index, (unsigned)rdram_peak, (unsigned)RING_TOTAL_BYTES, (unsigned)(sizeof(state.kc) + sizeof(state.vc) +
@@ -1894,7 +1958,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     stream.trace_decode_boundaries = false;
     eng_timed = false; eng_apply = false;
 #if X5V6_PI_FAST
-    x5_pf_held = x5_dom1_is(4u, 0u);   /* still fast after the last timed token: no other writer reverted it */
+    x5_pf_held = x5_dom1_is(T64_PI_PWD, T64_PI_WINDOW>>24);   /* still fast after the last timed token: no other writer reverted it */
     if (!x5_pi_fast_set(false)) { X5_STEP_FAIL("pi_fast_clear", "case=%s,rep=%u,pwd=%u", name, rep, PI_REG_DOM1_PWD); goto fail; }
     if (!x5_pf_held) { X5_STEP_FAIL("pi_fast_held", "case=%s,rep=%u", name, rep); goto fail; }
 #endif
@@ -2170,7 +2234,7 @@ int main(void) {
     if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
     w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
 #if X5V6_PI_FAST
-    w7_log("T64BENCH,X5_PI_FAST,lat=5,pwd=4,pgs=15,rls=0,scope=timed_decode_tokens\n");
+    w7_log("T64BENCH,X5_PI_FAST,lat=5,pwd=%u,pgs=15,rls=0,gateware_required=" T64_PI_REQUIRED ",scope=timed_decode_tokens\n", (unsigned)T64_PI_PWD);
 #endif
 #if X5V6_EMU
     w7_log("T64BENCH,X5V6_EMU,cart_init=skipped,cases=p5_steady_rep0\n");

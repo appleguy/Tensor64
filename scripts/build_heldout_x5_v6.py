@@ -448,9 +448,41 @@ def patch_d_model(header: str, core: str, d: int) -> tuple[str, str]:
     return header, core
 
 
+def patch_moe_gate_up(header: str, core: str) -> tuple[str, str]:
+    """CDB3 FFN overlap: optional backend hook for the routed expert's gate/up + SwiGLU (NULL = the plain path)."""
+    anchor = "    bool (*ffn_gate_up)(void *ctx, const void *model, void *state, unsigned layer);"
+    if header.count(anchor) != 1:
+        raise ValueError("e_backend ffn_gate_up anchor drift")
+    header = header.replace(anchor, anchor + "\n    bool (*moe_gate_up)(void *ctx, const void *model, void *state, unsigned layer);")
+    old = """            if (!gemv_with_quant(s, be, &EX[0], &s->quant, s->gate) ||
+                !gemv_with_quant(s, be, &EX[1], &s->quant, s->up)) return -1;
+            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));
+"""
+    if core.count(old) != 1:
+        raise ValueError("expert gate/up anchor drift")
+    core = core.replace(old, """            if (be->moe_gate_up) {
+                if (!be->moe_gate_up(be->ctx, m, s, layer)) return -1;
+            } else {
+""" + old + "            }\n")
+    return header, core
+
+
+def patch_scaled_gemv_pitch(text: str) -> str:
+    """Row-window support for column-group-major weights: a3 = rows | pitch_rows << 16; pitch 0 means pitch = rows, so
+    every existing command word keeps its meaning. +24 B of IMEM text; the per-chunk loop is untouched."""
+    old = " sll t2, a3, 5\n srl t3, a3, 2\n srl s6, a3, 5\n"
+    if text.count(old) != 1:
+        raise ValueError("rsp_scaled_i4.S row-geometry anchor drift")
+    return text.replace(old, " srl t5, a3, 16             # total rows (pitch) of the stored matrix; 0 = a3 rows\n"
+                             " andi a3, a3, 0xffff\n"
+                             " bnez t5, .Lpitch_ready\n nop\n move t5, a3\n nop\n"
+                             ".Lpitch_ready:\n sll t2, t5, 5\n srl t3, t5, 2\n srl s6, a3, 5\n")
+
+
 def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False,
                   wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128,
-                  cdb3: bool = False) -> dict[str, str]:
+                  cdb3: bool = False, cdb3_ovl: bool = False, cdb3_ovl_ffn: bool = False,
+                  align_quantizer: bool = False) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     if wcheck:  # check kernel = production SOL5 text + lane-sum signature + 48 B signature DMA out; staged only for --wcheck
         kernel = source / CORE / "rsp_scaled_i4.S"
@@ -461,8 +493,8 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
             blob = (ROOT / OWN / name).read_bytes()
             (source / CORE / name).write_bytes(blob)
             hashes[f"x5v6_wcheck:{name}"] = w7.sha256(blob)
-    if overlap:
-        # Only the overlap build aligns the hot quantizer away from lrintf's
+    if overlap or align_quantizer:
+        # Only the overlap and CDB3 speed builds align the hot quantizer away from lrintf's
         # direct-mapped I-cache indices. Canonical kernel source is untouched.
         norm = source / N64 / "kernels/norm_quant.c"
         data = norm.read_text()
@@ -486,6 +518,12 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
     if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e in A2_E, router_defer=router_defer, cdb3=cdb3)
+    if cdb3_ovl_ffn:
+        header, core = patch_moe_gate_up(header, core)
+        kernel = source / CORE / "rsp_scaled_i4.S"
+        data = patch_scaled_gemv_pitch(kernel.read_text())
+        kernel.write_text(data)
+        hashes["x5v6_cdb3_ovl_ffn:rsp_scaled_i4.S"] = w7.sha256(data.encode())
     if vocab != 8192 or ctx != 128:
         header = patch_ctx_vocab(header)
     if ffn_state_gap_after_gate_bytes:
@@ -500,7 +538,7 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
-    for name in ("t64_status.c", "t64_status.h"):
+    for name in ("t64_status.c", "t64_status.h", "t64_pi_profile.h"):
         data = (ROOT / N64 / "common" / name).read_bytes()
         target = source / N64 / "common" / name
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
@@ -519,6 +557,10 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
             data = (ROOT / OWN / name).read_bytes()
             (source / CORE / name).write_bytes(data)
             hashes[OWN + name] = w7.sha256(data)
+    if cdb3_ovl:  # staged only for the opt-in CDB3 overlap
+        data = (ROOT / OWN / "x5v6_cdb3_overlap.h").read_bytes()
+        (source / CORE / "x5v6_cdb3_overlap.h").write_bytes(data)
+        hashes[OWN + "x5v6_cdb3_overlap.h"] = w7.sha256(data)
     if router_defer:  # staged only for the opt-in P3 build, so default build ids are unchanged
         data = (ROOT / OWN / "x5v6_router_defer.h").read_bytes()
         (source / CORE / "x5v6_router_defer.h").write_bytes(data)
@@ -722,14 +764,15 @@ def strip_emu_optin(raw: str) -> str:
 
 
 def strip_pi_fast_optin(raw: str) -> str:
-    """Fast DOM1 (5,4,15,0) in the timed decode tokens; every other build compiles the exact pre-PI-fast source."""
-    return strip_flat_optin(raw, "X5V6_PI_FAST", 9,
+    """Remove the timed DOM1 switches when reproducing the legacy no-switch control."""
+    return strip_flat_optin(raw, "X5V6_PI_FAST", 16,
                             "/* Opt-in fast PI DOM1 for the timed decode tokens; the builder strips it for OFF. */\n"
                             "#ifndef X5V6_PI_FAST\n#define X5V6_PI_FAST 0\n#endif\n")
 
 
 def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False, router_defer: bool = False,
-                      emu: bool = False, pi_fast: bool = False, overlap: bool = False, wcheck: bool = False) -> bytes:
+                      emu: bool = False, pi_fast: bool = False, overlap: bool = False, wcheck: bool = False,
+                      cdb3_ovl: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -741,6 +784,10 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
         raw, n = re.subn(r"(?s)/\* X5V6_OVERLAP_BLOCK_BEGIN \*/\n.*?/\* X5V6_OVERLAP_BLOCK_END \*/\n", "", raw)
         if n != 3:
             raise ValueError(f"overlap OFF source stripping drift: {n} blocks")
+    if not cdb3_ovl:
+        raw, n = re.subn(r"(?s)/\* X5V6_CDB3_OVL_BLOCK_BEGIN \*/\n.*?/\* X5V6_CDB3_OVL_BLOCK_END \*/\n", "", raw)
+        if n != 2:
+            raise ValueError(f"CDB3 overlap OFF source stripping drift: {n} blocks")
     if not wcheck:
         raw, n = re.subn(r"(?s)/\* X5V6_WCHECK_BLOCK_BEGIN \*/\n.*?/\* X5V6_WCHECK_BLOCK_END \*/\n", "", raw)
         if n != 9:
@@ -780,9 +827,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
-              text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False,
+              text_pad: int = 0, emu: bool = False, pi_fast: bool = True, overlap: bool = False,
               engram_rows12: bool = False, wcheck: bool = False, wcheck_inject: str = "",
-              ffn_data_pad: int = 0, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, Any]:
+              ffn_data_pad: int = 0, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128,
+              pi_pwd: int = 3) -> dict[str, Any]:
+    if pi_pwd not in (3, 4):
+        raise ValueError('expected 3 for E3fix or 4 for stock')
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     validate_ffn_data_pad(ffn_data_pad)
     validate_ffn_state_gap_after_gate_bytes(ffn_state_gap_after_gate_bytes)
@@ -884,7 +934,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if emu:
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
-        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v3_set_before_trace"
+        hashes["x5v6_pi_fast"] = f"dom1_5_{pi_pwd}_15_0_timed_decode_v3_set_before_trace"
     if engram_rows12:
         hashes["x5v6_engram_rows12"] = "15_rows_per_sector_v1"
     if overlap:
@@ -933,6 +983,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_EMU=1")
     if pi_fast:
         cmd.insert(-1, "X5V6_PI_FAST=1")
+        cmd.insert(-1, f"T64_PI_PWD={pi_pwd}")
     if engram_rows12:
         cmd.insert(-1, "X5V6_ENGRAM_ROWS12=1")
     if ctx != 128:
@@ -1107,9 +1158,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                              "design": "docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_design_v1.md"}
         manifest["build_flags"].append("-DX5V6_WCHECK=1")
     if pi_fast:
-        manifest["pi_fast"] = {"enabled": True, "dom1": [5, 4, 15, 0], "scope": "timed decode tokens only (prefill, logs, SD bring-up at 5,5,15,1)",
-                               "evidence": "docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md"}
-        manifest["build_flags"].append("-DX5V6_PI_FAST=1")
+        manifest["pi_fast"] = {"enabled": True, "dom1": [5, pi_pwd, 15, 0], "scope": "timed decode tokens only (prefill, logs, SD bring-up at 5,5,15,1)",
+                               "gateware_required": "E3fix-ceea59df" if pi_pwd==3 else "stock"}
+        manifest["build_flags"].extend(["-DX5V6_PI_FAST=1", f"-DT64_PI_PWD={pi_pwd}"])
     manifest["estimated_session_seconds"] = round(session_seconds(groups, loops, len(cases)), 1)
     manifest["estimated_session_seconds_kind"] = "ANALYTIC: 60 s boot/init + per case 15 s + 128 tokens x max(2G x 93.47 ms PI bound, 2GR x 50 ms) x 1.05"
     (out / "expected.json").write_text(json.dumps({"schema": "tensor64-x5v6-expected-v1", "ffn": f, "cases": expected,
@@ -1176,8 +1227,10 @@ def main() -> None:
                     help="opt-in ares build: IS-Viewer log, no cart check, p5_steady rep 0 only (EMULATOR; never the console)")
     ap.add_argument("--overlap", action="store_true",
                     help="opt-in dense F1344 W7 head+FFN CPU/RSP overlap (7x192 rows); default OFF")
-    ap.add_argument("--pi-fast", action="store_true",
-                    help="opt-in DOM1 (5,4,15,0) during the timed decode tokens (PI sweep 2026-10-22); defaults OFF")
+    ap.add_argument("--pi-fast", action=argparse.BooleanOptionalAction, default=True,
+                    help="apply the selected PI timing in timed decode windows (default on)")
+    ap.add_argument("--pi-pwd", type=int, choices=(3,4), default=3,
+                    help="DOM1 PWD. 3 requires E3fix-ceea59df, 4 is the stock control")
     ap.add_argument("--wcheck", action="store_true",
                     help="opt-in per-pack weight check (RSP lane-sum signature + CPU Fletcher-64 + slow-timing re-read); needs --pi-fast; combines with --overlap; defaults OFF")
     ap.add_argument("--wcheck-inject", default="", metavar="MODE:STEP:LAYER:MAT:WORD",
@@ -1257,7 +1310,7 @@ def main() -> None:
                                a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv,
                                a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap,
                                a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad,
-                               a.ffn_state_gap_after_gate, vocab=a.vocab, ctx=a.ctx)
+                               a.ffn_state_gap_after_gate, vocab=a.vocab, ctx=a.ctx, pi_pwd=a.pi_pwd)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

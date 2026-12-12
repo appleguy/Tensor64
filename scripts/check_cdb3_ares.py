@@ -16,21 +16,26 @@ import time
 from pathlib import Path
 
 
-def run_ares(rom: Path, ares: Path, log: Path, timeout: float) -> None:
+def run_ares(rom: Path, ares: Path, log: Path, timeout: float, *,
+             wait_for_slot: bool = False, rsp_profile: Path | None = None) -> None:
     # Process stdout is streamed to the log. Completion comes from the guest's
     # success/error line, never from creation of an output file.
     env = dict(os.environ, VK_ICD_FILENAMES="/dev/null", VK_DRIVER_FILES="/dev/null",
                VK_LOADER_DRIVERS_SELECT="none")
+    if rsp_profile:
+        env["T64_RSP_PROFILE"] = str(rsp_profile.resolve())
     argv = [str(ares), "--system", "Nintendo 64", "--no-file-prompt",
             "--setting", "Video/Blocking=false", "--setting", "Input/Defocus=Block",
             "--setting", "Nintendo64/ExpansionPak=true", rom.name]
     state = "Ares timed out without a terminal guest record"
     with open("/tmp/t64-ares.lock", "a") as lock, log.open("w") as evidence:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_EX if wait_for_slot else fcntl.LOCK_EX | fcntl.LOCK_NB)
         evidence.write("EMU Ares, Vulkan ICDs disabled\n")
         evidence.write(f"COMMAND={argv!r}\n")
         evidence.write(f"ARES_SHA256={sha256(ares)}\n")
         evidence.write(f"ROM_SHA256={sha256(rom)}\n")
+        if profile := env.get("T64_RSP_PROFILE"):
+            evidence.write(f"T64_RSP_PROFILE={profile}\n")
         master, slave = pty.openpty()
         try:
             proc = subprocess.Popen(argv, cwd=rom.parent, env=env, stdin=subprocess.DEVNULL,
@@ -75,6 +80,13 @@ def run_ares(rom: Path, ares: Path, log: Path, timeout: float) -> None:
                     evidence.flush()
                     if state != "Ares timed out without a terminal guest record":
                         break
+            if state == "passed" and env.get("T64_RSP_PROFILE") and proc.poll() is None:
+                # The patched interpreter flushes the last sample after an
+                # emulated idle interval; SIGTERM bypasses its normal unload.
+                try:
+                    proc.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    pass
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -97,6 +109,30 @@ def parse(ln):
     return dict(field.split("=", 1) for field in ln.split(",")[2:])
 
 
+def pi_windows(lines: list[str], receipt: dict) -> list[dict]:
+    """Validate window counters independently of token identity and speed."""
+    config = receipt.get("speed_options", {})
+    windows = [parse(line) for line in lines if line.startswith("T64BENCH,CDB3_PI_FAST,")]
+    if not config.get("pi_fast"):
+        if "pi_pwd" in config and windows:
+            raise ValueError("PI telemetry contradicts a no-switch control")
+        return []
+    expected = receipt["prompt_len"] + receipt["decode_tokens"] - 1
+    if len(windows) != len(receipt["prompts"]):
+        raise ValueError("incomplete or duplicate PI windows")
+    for i, row in enumerate(windows):
+        counters = ("prompt", "tokens", "fast_sets", "slow_sets", "held", "readback_fail", "window_prints")
+        if [int(row.get(k, -1)) for k in counters] != [i, expected, expected, expected+1, expected, 0, 0]:
+            raise ValueError(f"PI timing dropped or USB output inside prompt {i}")
+        if "pi_pwd" in config:
+            pwd = config["pi_pwd"]
+            gate = {3: "E3fix-ceea59df", 4: "stock"}.get(pwd)
+            if (not gate or config.get("gateware_required") != gate or row.get("gateware_required") != gate
+                    or int(row.get("pwd", -1)) != pwd):
+                raise ValueError(f"PI profile mismatch at prompt {i}")
+    return windows
+
+
 def verify(log: Path, receipt: dict, float_ref: Path | None) -> dict:
     lines = log.read_text().splitlines()
     rows = [parse(ln) for ln in lines if ln.startswith("T64BENCH,CDB3_TOK,")]
@@ -112,6 +148,7 @@ def verify(log: Path, receipt: dict, float_ref: Path | None) -> dict:
             or f"ROM_SHA256={receipt['rom_sha256']}" not in lines
             or any(ln.startswith("ERROR,") for ln in lines)):
         raise ValueError("missing or ambiguous CDB3 Ares evidence")
+    profiles = pi_windows(lines, receipt)
     totals = dict(wall=0, pi_wait=0, sd_replay=0, rsp_wait=0, cpu_other=0)
     bad_id, bad_crc, bad_mem, bad_float = [], [], [], []
     kv_bytes = 20 * ctx * 2 * (64 + 4) * 2
@@ -145,7 +182,7 @@ def verify(log: Path, receipt: dict, float_ref: Path | None) -> dict:
         if len(fp) != len(flat):
             raise ValueError(f"float reference returned {len(fp)} tokens")
         bad_float = [j for j, (ref, got) in enumerate(zip(fp, flat, strict=True)) if ref != got]
-    return dict(evidence="EMU", rom_sha256=receipt["rom_sha256"], sd_provider=sd[0]["provider"],
+    return dict(evidence="EMU", pi_windows=profiles, rom_sha256=receipt["rom_sha256"], sd_provider=sd[0]["provider"],
                 prompts=n_prompts, prompt_len=prompt_len, generated_tokens=len(rows),
                 reads_per_token=8, map_bytes=maps,
                 ms_per_token={k: v * 1000 / (len(rows) * int(maps[0]["hz"])) for k, v in totals.items()},
@@ -164,6 +201,8 @@ def main() -> int:
     p.add_argument("--summary", type=Path, required=True)
     p.add_argument("--timeout", type=float, default=600)
     p.add_argument("--verify-only", action="store_true", help="use an existing Ares execution log")
+    p.add_argument("--wait-for-slot", action="store_true", help="queue for the shared Ares lock")
+    p.add_argument("--rsp-profile", type=Path, help="write raw profile using patched Ares")
     a = p.parse_args()
     receipt = json.loads(a.receipt.read_text())
     if receipt["rom_mode"] != "emu":
@@ -172,7 +211,8 @@ def main() -> int:
         rom = Path(receipt["rom"]).resolve()
         if sha256(rom) != receipt["rom_sha256"]:
             p.error("ROM digest disagrees with build receipt")
-        run_ares(rom, a.ares.resolve(), a.log, a.timeout)
+        run_ares(rom, a.ares.resolve(), a.log, a.timeout, wait_for_slot=a.wait_for_slot,
+                 rsp_profile=a.rsp_profile)
     result = verify(a.log, receipt, a.float_reference)
     a.summary.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result))
