@@ -20,6 +20,11 @@ $(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
 	python3 -B page_heads.py > $@.tmp
 	mv $@.tmp $@
 endif
+PULSE ?= 0
+ifeq ($(PULSE),1)
+CFLAGS += -DL1_PULSE=1
+$(BUILD_DIR)/main.o: pulse.h
+endif
 PAGE_TEST ?= 0
 ifeq ($(PAGE_TEST),1)
 CFLAGS += -DL1_PAGE_TEST=1

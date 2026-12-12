@@ -97,6 +97,12 @@ static void l1_dma(unsigned bus,unsigned dst,unsigned n) {
 #if L1_PAGE_TEST
 #include "page_test.h"
 #endif
+#if L1_PULSE
+#if !L1_EDGE || L1_PAGE_TEST || defined(L1_STORY)
+#error Pulse experiment requires a guard and a dedicated diagnostic
+#endif
+#include "pulse.h"
+#endif
 static uint32_t crc(const void *src,unsigned n) {
     const uint8_t *p=src;
     uint32_t c=~0u;
@@ -238,6 +244,8 @@ int main(void) {
 #error Page experiment requires normal guard on decode
 #endif
 #define L1_START_SUFFIX ",1,1,1"
+#elif L1_PULSE
+#define L1_START_SUFFIX ",1,1,1,1"
 #elif L1_EDGE
 #define L1_START_SUFFIX ",1"
 #else
@@ -262,6 +270,9 @@ int main(void) {
 #endif
 #if L1_PAGE_TEST
         if (ok) l1_exercise_pages();
+#endif
+#if L1_PULSE
+        if (ok) l1_pulse();
 #endif
         l1_work *w=l1_reset();
 #ifdef L1_STORY

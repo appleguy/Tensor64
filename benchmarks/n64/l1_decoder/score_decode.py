@@ -16,11 +16,11 @@ def sha(value):
 def expected_writes(header, count, *, story=False):
     """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E], DONE."""
     info = header.strip().split(b",")[1:]
-    require(8 <= len(info) <= 13 and info[0] == b"START" and
+    require(8 <= len(info) <= 14 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
     edge = len(info) >= 11 and info[10] == b"1"
     stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge)
-    return 5 + int(edge) + count * stride + {12:16, 13:48}.get(len(info),0)
+    return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64}.get(len(info),0)
 
 
 def media_check(rom, manifest, readback=None):
@@ -106,6 +106,45 @@ def check_study(lines, media, load_test=False):
     return rows
 
 
+def check_pulse(rows,media):
+    """Validate the data and the treatment. Faults are retained as observations."""
+    require(len(rows)==64,"pulse block count")
+    tag=media[0x122000:0x122040]
+    head=int.from_bytes(tag[:4],"big")
+    require(head in (0x55555555,0xaaaa5555,0xffff5555,0x5555) and tag==tag[:4]*16,"pulse identity")
+    words=[(0x391fbfa5 ^ (0x10204081*i))&0xffffffff for i in range(64)]
+    words[32]=head
+    blob=b"".join(w.to_bytes(4,"big") for w in words)
+    require(all(media[a-128:a+128]==blob for a in (0x120000,0x121000)),"pulse content")
+    report=[]
+    for k,row in enumerate(rows):
+        require(len(row)==19 and row[:2]==["X",str(k)] and int(row[2],16)==head,"pulse order")
+        ticks,dma,bad,first=map(int,row[3:7])
+        got=int(row[7],16)
+        sig,errors,alien=map(int,row[8:11])
+        ever=int(row[11],16)
+        up,down=map(int,row[12:14])
+        check_bus(row[14:19])
+        require(0<dma<=ticks<46875000*10 and 0<=bad<=4096 and bad<=errors<=64*bad and
+                0<=alien<=sig<=bad and 0<=ever<=65535 and 0<=first<64*4096 and
+                0<=got<2**32 and 0<=up<=8*sig and 0<=down<=8*sig and up+down>=sig and
+                (ever&0x5555).bit_count()<=up and (ever&0xaaaa).bit_count()<=down and
+                bool(ever)==bool(sig) and bool(ever&~(head^(head>>16)))==bool(alien),"pulse bounds")
+        if bad:
+            diff=got^words[first%64]
+            require(diff and (first%64!=32 or diff>65535 or (sig and not diff&~ever)) and
+                    (errors>sig or (first%64==32 and diff<=65535)),"pulse witness")
+        else:
+            require(not first and not got,"pulse clean")
+        r=k//8
+        site=(k+r)&7
+        report.append(dict(block=k,edge=site<4,bank=site&1,split=((site>>1)^(r>>1))&1,
+                     windows=4096,head=head,bad=bad,signature=sig,words=errors,
+                     first=first if bad else None,got=got if bad else None,
+                     mixed_outside=alien,mask=ever,rising=up,falling=down,dma=dma,ticks=ticks))
+    return report
+
+
 def check(log,rom,manifest,console_session=None):
     d=media_check(rom,manifest)
     blob=Path(log).read_bytes()
@@ -118,7 +157,7 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(8<=len(head)<=13 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=14 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
     if "sampled" in d:
         samples = d["sampled"]
@@ -135,7 +174,12 @@ def check(log,rom,manifest,console_session=None):
     gqa=len(head)>9 and int(head[9])==1
     edge = len(head) >= 11
     study=[]
-    if len(head)>=12:
+    pulse=[]
+    if len(head)==14:
+        require(all(flag=="1" for flag in head[10:]) and n==1 and "sampled" not in d,"pulse flags")
+        pulse=check_pulse(ev[4:68],Path(rom).read_bytes())
+        ev=ev[:4]+ev[68:]
+    elif len(head)>=12:
         require(all(flag=="1" for flag in head[11:]) and n<=4, "unexpected page test")
         load_test=len(head)==13
         end=4+(48 if load_test else 16)
@@ -205,7 +249,8 @@ def check(log,rom,manifest,console_session=None):
                 **({"prompt_length":len(prompt),"generated":max(0,n+1-len(prompt))} if "sampled" in d else {}),
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
-                **({"page_study":study} if study else {}), **({"page_guard":fixes} if edge else {}))
+                **({"pulse":pulse} if pulse else {}), **({"page_study":study} if study else {}),
+                **({"page_guard":fixes} if edge else {}))
 
 
 if __name__=="__main__":
