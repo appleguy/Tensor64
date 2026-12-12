@@ -34,6 +34,9 @@ def cuts(width, split):
 
 
 class Guarded(Streaming):
+    service_source = "V9-pair"
+    poll_after_first_pack = False
+
     def __init__(self, config, *, split, arithmetic, qkv, standalone=False, refinements="front"):
         if (config.profile!=T.DEFAULT or config.pi_factor!=1 or config.integrity or
                 config.dispatch_ticks!=300 or config.sp_mb!=290 or config.positions!=128):
@@ -69,16 +72,21 @@ class Guarded(Streaming):
     def _pair(self, tag, operands, route, adapted):
         """Same order, wait and release boundaries as the two-bank guest."""
         cell = self.cell
-        def request(j):
+        def request(j,after=None):
             m,e,k,n,start,r = self.pieces[j]
             name = f"{tag}.e{e}.{k}.{n}"
-            return name,self.fetch(name,r*8256,route)
+            when=route if after is None else self.add(name+".poll",0,(),[route,after],"fence")
+            return name,self.fetch(name,r*8256,when)
         name,source = request(0)
         previous = self.last_sp
         for j,(m,e,kind,n,base,r) in enumerate(self.pieces):
             # The next PI launch is permitted when this payload arrived and
             # the older of two banks was consumed. That issue precedes RSP.
-            nxt = request(j+1) if j+1<len(self.pieces) else None
+            # In V10 the initial advance is immediately after the first
+            # PI start. It cannot see completion yet. The next poll is
+            # after the complete preparation and the first input pack.
+            deferred = j==0 and self.poll_after_first_pack
+            nxt = request(j+1) if j+1<len(self.pieces) and not deferred else None
             if (m,n) == (1,0) and self.refinements == "under_up":
                 # End the gate before reusing DMEM, including the live v30
                 # prefix. Only the first up projection requires u2 here.
@@ -94,6 +102,8 @@ class Guarded(Streaming):
                 dep = self.cpu(name+".pack",cell[key],[previous,operands,route,name+".pi_issue"],key)
             else:
                 dep = previous
+            if deferred:
+                nxt=request(j+1,after=dep)
             issue = nxt[0]+".pi_issue" if nxt else None
             # Median setup, check and control residual includes CPU PI issue.
             # Charge the separate 300 ticks once, not on top of that residual.
@@ -104,7 +114,7 @@ class Guarded(Streaming):
                               "sp_dma",[start],"sp_stream",bytes=size,commands=dmas)
             run = self.add(name+".active",cell["launch"]+cell["stripe"]*r,("cpu","rsp"),
                            [start],"gemv",tiles=r*8,arithmetic=self.arithmetic,
-                           source="V9-pair",cpu_consumer_included=True)
+                           source=self.service_source,cpu_consumer_included=True)
             stop = base+r
             if stop not in self.plan.stops(kind):
                 raise ValueError("missing reference")

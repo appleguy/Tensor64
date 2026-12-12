@@ -1,0 +1,86 @@
+{
+  "cells": {
+    "exact": {
+      "front": {
+        "control": 444,
+        "down_pack": 57184,
+        "launch": 1069,
+        "mix": 9958,
+        "normal_pack": 9286,
+        "stripe": 4929,
+        "u1": 110270,
+        "u2": 100985
+      },
+      "recorded": {
+        "control": 438,
+        "down_pack": 57184,
+        "launch": 1069,
+        "mix": 9957,
+        "normal_pack": 11064,
+        "stripe": 4926,
+        "u1": 0,
+        "u2": 0
+      },
+      "under_up": {
+        "control": 450,
+        "down_pack": 57184,
+        "launch": 1069,
+        "mix": 9958,
+        "normal_pack": 8886,
+        "stripe": 4930,
+        "u1": 110376,
+        "u2": 101384
+      }
+    },
+    "fold16": {
+      "front": {
+        "control": 440,
+        "down_pack": 56644,
+        "launch": 1092,
+        "mix": 9956,
+        "normal_pack": 9137,
+        "stripe": 4098,
+        "u1": 110405,
+        "u2": 101003
+      },
+      "recorded": {
+        "control": 431,
+        "down_pack": 56644,
+        "launch": 1092,
+        "mix": 9952,
+        "normal_pack": 10839,
+        "stripe": 4092,
+        "u1": 0,
+        "u2": 0
+      },
+      "under_up": {
+        "control": 448,
+        "down_pack": 56644,
+        "launch": 1092,
+        "mix": 9968,
+        "normal_pack": 8705,
+        "stripe": 4098,
+        "u1": 110289,
+        "u2": 101280
+      }
+    }
+  },
+  "hz": 46875000,
+  "phase": "000f0305",
+  "profile": "e3fix",
+  "repeat": "wl2",
+  "source": {
+    "boots": {
+      "wl1": "a07c77e8-dc4f-40c3-8fbc-187fb39e8e8b",
+      "wl2": "609b8a1c-379e-4b85-b8f4-51a197094468"
+    },
+    "file": "l1-panel-records-wl1-wl2-20261212.json",
+    "refinement": "43d3dd222c957ae4284c30aa6eb98ea52efa8d123db9ce2790cc90691c2503b7",
+    "rom": "72154809d2ee22a36e04b4877714b3824d334bb8950059fa8bd6fd639ea77faa",
+    "sha256": "cf62bfdaa51c0fb1b759365b2fc79c696f079e1d76df947502d73b154d3564ee"
+  },
+  "split_from": "31111fee631a434df53361f7dfbb1de79ca785d74a5c552451be59a08273f11a",
+  "training": [
+    "wl1"
+  ]
+}
