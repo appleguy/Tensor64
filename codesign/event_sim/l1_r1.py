@@ -6,6 +6,9 @@ of which mixture slot picked it. No route prediction or history tying.
 """
 from dataclasses import dataclass
 from functools import partial
+from trainer_core.l1.architecture import (
+    EXPERT_FFN, EXPERTS, LETTERS, R1Architecture, STEMS,
+)
 from . import l1_tick as T
 
 
@@ -65,6 +68,9 @@ class R1(T.Decode):
             raise ValueError("requires warm post-attention R1 with paired GQA, both adapters, F64/128")
         if policy.spare and c.panel_tiles != 72:
             raise ValueError("the 56-tile tail requires the 72-tile profile")
+        self.program = R1Architecture(refinement)
+        if T.SHAPES[c.shape] != (STEMS, len(LETTERS), EXPERTS, EXPERT_FFN):
+            raise ValueError("Tick shape does not describe the requested R1 program")
         super().__init__(c)
         self.policy, self.refinement = policy, refinement
         a, spans = self.mem, self.mem["spans"]
@@ -150,9 +156,16 @@ class R1(T.Decode):
             dep = self.cpu(tag+".lookup",self.policy.lookup,[dep],"cache_lookup")
         return dep
 
+    def visit_plan(self, stems, letters):
+        for op in self.program.visits:
+            yield op.tag, op.pass_index, op.inject_engram, op.adapter is not None
+
     def attention(self, tag, x, norm, slot, *args):
+        op = self.program.visits[slot]
+        if (tag, slot) != (op.tag, op.history):
+            raise ValueError("R1 visit or cache slot mismatch")
         res,route = super().attention(tag,x,norm,slot,*args)
-        if tag not in ("p0.E","p1.E","p2.E"):
+        if op.reads == 1:
             return res,route
         # E reread refines the residual BEFORE routing, with new Q and O only.
         z = self.vector(tag+".before","norm_quant",512,res)
@@ -202,7 +215,8 @@ class R1(T.Decode):
         for task in self.tasks:
             if task.name.endswith(".pi_issue") and task.name.startswith("p"):
                 targets.setdefault(task.name[:4],task)
-        assert len(targets)==15
+        if set(targets) != {op.tag for op in self.program.core}:
+            raise ValueError("R1 issued a different set of expert sites")
         skip = {v.name for v in targets.values()}
         ordered = []
         for t in self.tasks:
@@ -212,7 +226,8 @@ class R1(T.Decode):
                 ordered.append(t)
         self.tasks = ordered
         assert self.counts["weight_pi"] == (13312+self.extra)*TILE-self.counts["retained_bytes"]
-        assert self.counts["projection_mac"] == 52494336-(128-self.refinement)*512*90
+        if self.counts["projection_mac"] != self.program.projection_mac:
+            raise ValueError("scheduled projections differ from the architecture")
         for l,addr in self.offsets.items():
             z = "keep_" if l in self.policy.letters else "tail_"
             assert self.mem["spans"][z+l][1] == addr
@@ -223,3 +238,11 @@ def simulate(config=None, *, refinement=128, policy=Policy()):
     if config is None:
         config = T.Config(shape="deep512",adapters="both")
     return T.simulate(config, decoder=partial(R1,refinement=refinement,policy=policy))
+
+
+def simulate_document(document, config=None, *, policy=Policy(), identity=None):
+    """Reject stale graph or checkpoint pairings before scheduling hardware work."""
+    program = R1Architecture.from_document(document)
+    if identity is not None:
+        program.check_identity(identity)
+    return simulate(config, refinement=program.refinement, policy=policy)

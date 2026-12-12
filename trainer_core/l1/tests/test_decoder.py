@@ -67,7 +67,7 @@ def toy():
     state = _state()
     weights = decoder.Weights(None, state, REFINEMENT)
     ids = np.random.default_rng(52).integers(0, 2048, 6).astype(np.int64)
-    pos = np.arange(6, dtype=np.int64)
+    pos = np.array([0, 1, 0, 1, 2, -1], dtype=np.int64)
     segment = np.array([0, 0, 1, 1, 1, -1], dtype=np.int64)
     return weights, ids, pos, segment
 
@@ -81,6 +81,20 @@ def test_float_incremental_matches_prefix(toy):
     # differ; the integer variants are compared exactly in the real-pack test.
     assert np.allclose(logits, step_logits, rtol=0.0, atol=2e-5)
     assert np.array_equal(routes, step_routes)
+
+
+def test_derive_positions_before_hashing_or_reject_mixed_history(toy):
+    weights, ids, pos, segment = toy
+    engine = decoder.Decoder(weights, decoder.BASE_VARIANTS["float"])
+    _, actual, _ = decoder._row(ids, None, segment)
+    np.testing.assert_array_equal(actual, pos)
+    _, valid = engine.engram_keys(ids, actual)
+    assert valid.sum(1).tolist() == [0, 1, 0, 1, 4, 0]
+    for run in (engine.run, engine.run_incremental):
+        with pytest.raises(ValueError, match="positions"):
+            run(ids, pos=np.arange(len(ids)), segment=segment)
+        with pytest.raises(ValueError, match="resume"):
+            run(ids, segment=[0, 1, 0, 1, 2, -1])
 
 
 def test_fp16_and_ideal_kv_stay_finite(toy):
@@ -110,13 +124,13 @@ def test_real_pack_matches_float_prefix():
 
     from trainer_core.l1 import export
 
-    torch.serialization.add_safe_globals([torch.torch_version.TorchVersion])
-    state = torch.load(os.environ["T64_L1_STATE"], map_location="cpu",
-                       weights_only=True, mmap=True)
+    with torch.serialization.safe_globals([torch.torch_version.TorchVersion]):
+        state = torch.load(os.environ["T64_L1_STATE"], map_location="cpu",
+                           weights_only=True, mmap=True)
     pack = export.Pack(os.environ["T64_L1_PACK"])
     model = state["model"]
     refinement = int(state.get("identity", {}).get("refinement", 64))
-    rows = np.load(os.environ["T64_L1_TUNE"])
+    rows = np.load(os.environ["T64_L1_TUNE"], allow_pickle=False)
     ids, _, segment, pos, _ = rows[0]
     ids = np.asarray(ids[:4], dtype=np.int64)
     segment = np.asarray(segment[:4], dtype=np.int64)

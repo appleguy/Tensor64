@@ -1,5 +1,24 @@
 # L1 Tick · PI performance contract
 
+## L1 architecture input
+
+Read the export sidecar with `json.load` and pass its `architecture` document together with `config` to `l1_r1.simulate_document`. A standalone document from `python -m trainer_core.l1.architecture` is also valid for planning. Include `trainer_core/__init__.py`, `trainer_core/l1/__init__.py` and `trainer_core/l1/architecture.py` in standalone R1 simulator source archives. None import PyTorch. Earlier frozen shape studies retain their original CLI and setup.
+
+```python
+import json
+from pathlib import Path
+from codesign.event_sim import l1_r1, l1_tick
+
+meta = json.loads(Path("parent.t64.json").read_bytes())
+plan = l1_tick.Config(shape="deep512", adapters="both", gemv_mmac=200)
+estimate, schedule, graph = l1_r1.simulate_document(
+    meta["architecture"], plan, identity=meta["config"]
+)
+print(estimate["model"]["architecture_sha256"], estimate["wall_ms"])
+```
+
+The example sets a target arithmetic service rate. It does not establish physical throughput. Read the PI profile and service assumptions in the output. The program checks 18 separate histories, three pass-local E rereads and projection counts. Tick schedules weight transfers, RSP work, CPU work, contention, reuse and selected hardware prices. The logical digest does not identify a particular checkpoint, precision, route trace or physical plan. Retain those identifiers separately.
+
 **Use PI Domain 1 LAT/PWD/PGS/RLS = 5/3/15/0 on the adopted E3fix cartridge (JED prefix ceea59df).** Use 5/4/15/0 on stock gateware. Identify the hardware independently. Never infer it from successful register writes. Unknown gateware gets no fast-profile qualification. Preserve this setting in every performance ROM, including after SD/library calls. Intentional controls must have their own result label. RI/RDRAM timing is separate.
 
 | Cart | Observed basis | Decision |

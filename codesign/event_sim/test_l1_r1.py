@@ -1,10 +1,26 @@
 """Host tests of causal R1 decode and direct-to-retained expert panels."""
 import unittest
 from . import l1_tick as T
-from .l1_r1 import Policy,TILE,simulate
+from .l1_r1 import Policy, TILE, simulate, simulate_document
+from trainer_core.l1.architecture import R1Architecture
 
 
 class R1Test(unittest.TestCase):
+    def test_model_identity_and_physical_plan(self):
+        program = R1Architecture(128)
+        doc = program.document()
+        info, _, graph = simulate_document(doc, identity=program.identity())
+        self.assertEqual(info["model"], program.identity())
+        self.assertEqual(info["traffic"]["projection_mac"], 52_494_336)
+        self.assertEqual(info["traffic"]["weight_pi"], 13_737_984)
+        read_slots = [v["slot"] for k,v in graph.labels.items() if k.endswith(".read.kdot0.rsp")]
+        self.assertEqual(read_slots, [6, 11, 16])
+        with self.assertRaises(ValueError):
+            simulate_document(doc, identity=R1Architecture(64).identity())
+        doc["visits"][11]["history"] = 6
+        with self.assertRaises(ValueError):
+            simulate_document(doc)
+
     def test_frozen_probes(self):
         for f,rate,wall in [(64,120.66,1011.954),(128,120.66,1041.311),
                             (128,200,944.404),(128,250,917.043)]:

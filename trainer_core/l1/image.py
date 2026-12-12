@@ -9,6 +9,7 @@ from pathlib import Path
 import struct
 import numpy as np
 
+from .architecture import R1Architecture
 from .export import Pack
 
 TILE = 1032
@@ -51,6 +52,7 @@ def repanel(codes, scales, rows, cols, limit=72):
 def write_image(pack, directory, limit=72, program_reserve=2**21):
     if limit not in (36,72,96) or program_reserve < 0 or program_reserve%16:
         raise ValueError("unsupported PI geometry or unaligned program reserve")
+    R1Architecture(pack.config.get("refinement")).check_config(pack.config)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=False)
     cart = directory/'weights.bin'
@@ -135,6 +137,7 @@ class Image(Pack):
         self.index = json.loads((self.path/'index.json').read_bytes())
         self.header = self.index['header']
         self.config = self.header['config']
+        R1Architecture(self.config.get('refinement')).check_config(self.config)
         self.tensors = self.index['tensors']
         table, cart = self.path/'engram.fp16be',self.path/'weights.bin'
         if digest(table)!=self.index['engram_sha256'] or digest(cart)!=self.index['cart_sha256']:

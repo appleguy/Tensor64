@@ -23,10 +23,14 @@ from pathlib import Path
 import numpy as np
 
 from . import quant
+from .architecture import (
+    BANKS, EXPERTS, HEAD as HEAD_WIDTH, KV_HEADS as KV_HEADS, LETTERS,
+    Q_HEADS, R1Architecture, ROW_WIDTH, SITES, STEMS, VOCAB, WIDTH,
+)
 
+ROPE_HEADS = Q_HEADS
 MAGIC = b"T64L1P1\0"
 SCHEMA = "t64-l1-pack-v1"
-HEAD_WIDTH = 64
 
 # Stage names shared with e2e_decoder_v1/e2e_core.c.
 L1_STAGES = (
@@ -41,19 +45,20 @@ def trace_symbols() -> dict:
     Every core visits letter 4 (site 4, 9 and 14) and then rereads its cached
     K/V once; the three rereads must stay distinguishable in the trace.
     """
+    program = R1Architecture()
     rereads = [
         {
-            "name": f"eread_{visit}",
-            "visit": visit,
-            "site": 5 * visit + 4,
+            "name": f"eread_{op.pass_index}",
+            "visit": op.pass_index,
+            "site": op.route_site,
             "stages": {"key": "akey", "softmax": "asoft", "value": "aval"},
             "kv": "shared with the ordinary E read of the same visit",
         }
-        for visit in range(3)
+        for op in program.rereads
     ]
     sites = [
-        {"symbol": f"site_{site:02d}", "visit": site // 5, "letter": site % 5}
-        for site in range(15)
+        {"symbol": f"site_{op.route_site:02d}", "visit": op.pass_index, "letter": op.letter}
+        for op in program.core
     ]
     return {"stages": list(L1_STAGES), "rereads": rereads, "sites": sites}
 
@@ -172,6 +177,8 @@ class Pack:
             raise ValueError(f"unexpected schema {self.header.get('schema')}")
         self.base = 12 + length
         self.config = self.header["config"]
+        if "architecture" in self.config or "architecture_sha256" in self.config:
+            R1Architecture(self.config.get("refinement")).check_config(self.config)
         self.tensors = {entry["name"]: entry for entry in self.header["tensors"]}
         self.trace = self.header["trace"]
 
@@ -241,8 +248,6 @@ class Pack:
 DENSE_NAMES = ("q", "k", "v", "o")
 FFN_NAMES = ("gate", "up", "down")
 GAINS = ("attention_gain", "ffn_gain", "reread_gain", "final_gain")
-ROPE_HEADS = 8
-KV_HEADS = 4
 
 
 def _w4_shapes():
@@ -255,23 +260,21 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
     """Export one trainer checkpoint (``latest.pt`` state dict) to a pack."""
     model = state["model"]
     identity = state.get("identity", {})
-    refinement = int(identity.get("refinement", 64))
-    width = int(model["embedding.weight"].shape[1])
-    vocab = int(model["embedding.weight"].shape[0])
+    refinement = int(model["wide.gate.weight"].shape[0])
+    program = R1Architecture(refinement)
+    program.check_identity(identity, allow_legacy=True)
+    for name, shape in {
+        "embedding.weight": (VOCAB, WIDTH), "wide.gate.weight": (refinement, WIDTH),
+        "wide.up.weight": (refinement, WIDTH), "wide.down.weight": (WIDTH, refinement),
+        "engram.rows.weight": (sum(BANKS), ROW_WIDTH), "route_offset": (SITES, EXPERTS),
+        "attention_gain": (len(program.visits), WIDTH), "ffn_gain": (len(program.visits), WIDTH),
+        "reread_gain": (len(program.rereads), WIDTH),
+    }.items():
+        if tuple(model[name].shape) != shape:
+            raise ValueError(f"R1 checkpoint shape mismatch in {name}")
     config = {
-        "context": 128,
-        "width": width,
-        "vocab": vocab,
-        "experts": 29,
-        "heads": ROPE_HEADS,
-        "kv_heads": KV_HEADS,
-        "head_dim": HEAD_WIDTH,
-        "refinement": refinement,
-        "rms_eps": 1e-5,
-        "rope_theta": 10000.0,
+        **program.pack_config(),
         "rope_layout": "guest half-split (q/k projection rows de-interleaved)",
-        "banks": [1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18],
-        "salts": list(identity.get("salts", ())),
         "implementation": identity.get("implementation", {}),
         "torch": identity.get("torch", ""),
     }
@@ -284,12 +287,12 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
     writer = PackWriter(config, source)
     histogram = {}
     w4_names = ["embedding.weight"]
-    for index in range(3):
+    for index in range(STEMS + 1):
         for name in DENSE_NAMES:
             w4_names.append(f"dense.{index}.attention.{name}.weight")
         for name in FFN_NAMES:
             w4_names.append(f"dense.{index}.ffn.{name}.weight")
-    for index in range(5):
+    for index in range(len(LETTERS)):
         for name in DENSE_NAMES:
             w4_names.append(f"core.{index}.attention.{name}.weight")
         w4_names.append(f"core.{index}.adapters.0.0.weight")
@@ -317,7 +320,7 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         if progress:
             progress(f"w4 {name} e={matrix.exponent}")
 
-    for index in range(5):
+    for index in range(len(LETTERS)):
         for name in ("gate", "up", "down"):
             key = f"core.{index}.{name}"
             weight = np.asarray(model[key])
@@ -352,6 +355,7 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         "path": str(path),
         "bytes": total,
         "sha256": digest.hexdigest(),
+        "architecture": program.document(),
         "exponent_histogram": {str(k): v for k, v in sorted(histogram.items())},
         "config": config,
     }

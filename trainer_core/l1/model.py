@@ -5,14 +5,17 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-WIDTH, HEAD, EXPERTS, CONTEXT = 512, 64, 29, 128
-BANKS = (1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18)
-HASH_SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9)
+from .architecture import (
+    ADAPTER, BANKS, CONTEXT, DENSE_FFN, EXPERT_FFN, EXPERTS, FEATURES, FILTER_TAPS,
+    HASH_SALTS, HEAD, KV_HEADS, LETTERS, ORDERS, PASSES, Q_HEADS, RMS_EPS, ROPE_THETA,
+    ROW_WIDTH, R1Architecture, SITES, STEMS, TOP_K, VOCAB, WIDTH,
+)
+
 U32 = 0xFFFFFFFF
 
 
 def rms(x):
-    return F.rms_norm(x.float(), (x.shape[-1],), eps=1e-5)
+    return F.rms_norm(x.float(), (x.shape[-1],), eps=RMS_EPS)
 
 
 def linear(out, source=WIDTH, std=.02):
@@ -36,7 +39,7 @@ def histories(segment, pos):
     same = segment[:, :, None].eq(segment[:, None, :])
     causal = (t[:, None] >= t[None, :]) & same & (segment[:, :, None] >= 0)
     causal |= (segment[:, :, None] < 0) & (t[:, None] == t[None, :])
-    frequency = 10000 ** (-torch.arange(0, HEAD, 2, device=segment.device).float() / HEAD)
+    frequency = ROPE_THETA ** (-torch.arange(0, HEAD, 2, device=segment.device).float() / HEAD)
     angle = pos[:, None, :, None] * frequency
     return causal[:, None], angle.cos(), angle.sin()
 
@@ -44,27 +47,27 @@ def histories(segment, pos):
 def ngram_keys(ids, pos):
     """Unsigned 32-bit ordered FNV-style hashing. Exact first bank."""
     previous = [F.pad(ids, (step, 0))[:, :ids.size(1)] for step in (1, 2, 3)]
-    keys = [previous[0] * 2048 + ids]
+    keys = [previous[0] * VOCAB + ids]
     offset = BANKS[0]
     for index, (salt, size) in enumerate(zip(HASH_SALTS, BANKS[1:])):
-        order = 3 if index < 3 else 4
+        order = ORDERS[index + 1]
         h = torch.full_like(ids, salt)
         for term in [*reversed(previous[:order - 1]), ids]:
             h = ((h ^ term) * 16777619) & U32
         keys.append((h & (size - 1)) + offset)
         offset += size
-    orders = pos.new_tensor((2, 3, 3, 3, 4, 4, 4, 4))
+    orders = pos.new_tensor(ORDERS)
     return torch.stack(keys, dim=-1), pos.unsqueeze(-1) >= orders - 1
 
 
 class Engram(nn.Module):
     def __init__(self):
         super().__init__()
-        self.rows = nn.Embedding(sum(BANKS), 32, sparse=True)
+        self.rows = nn.Embedding(sum(BANKS), ROW_WIDTH, sparse=True)
         nn.init.normal_(self.rows.weight, std=.02)
-        self.filter = nn.Parameter(torch.zeros(4, 256))
-        self.key = linear(WIDTH, 256)
-        self.value = linear(WIDTH, 256, std=.003)
+        self.filter = nn.Parameter(torch.zeros(FILTER_TAPS, FEATURES))
+        self.key = linear(WIDTH, FEATURES)
+        self.value = linear(WIDTH, FEATURES, std=.003)
 
     def forward(self, x, ids, pos, qat=None):
         keys, present = ngram_keys(ids, pos)
@@ -73,13 +76,13 @@ class Engram(nn.Module):
             values = self.rows(keys.flatten()[active])
         else:
             values = qat.engram_rows(self.rows.weight, keys.flatten()[active])
-        raw = values.new_zeros((keys.numel(), 32)).index_copy(0, active, values).reshape(*ids.shape, 256)
+        raw = values.new_zeros((keys.numel(), ROW_WIDTH)).index_copy(0, active, values).reshape(*ids.shape, FEATURES)
         features = raw
         for delay, taps in enumerate(self.filter):
             shifted = F.pad(raw, (0, 0, delay, 0))[:, :ids.size(1), :]
             shifted = shifted * (pos >= delay).unsqueeze(-1)
             features = features + shifted * taps
-        features = features * present.repeat_interleave(32, dim=-1)
+        features = features * present.repeat_interleave(ROW_WIDTH, dim=-1)
         if qat is None:
             key, value = self.key(features), self.value(features)
         else:
@@ -92,8 +95,8 @@ class Attention(nn.Module):
     def __init__(self):
         super().__init__()
         self.q = linear(WIDTH)
-        self.k = linear(4 * HEAD)
-        self.v = linear(4 * HEAD)
+        self.k = linear(KV_HEADS * HEAD)
+        self.v = linear(KV_HEADS * HEAD)
         self.o = linear(WIDTH, std=.02 / math.sqrt(39))
 
     def forward(self, z, geometry, kv=None, gqa=False, qat=None, rotation=rotate):
@@ -118,7 +121,7 @@ class Attention(nn.Module):
             read = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, enable_gqa=True)
         else:
             read = F.scaled_dot_product_attention(
-                q, k.repeat_interleave(2, dim=1), v.repeat_interleave(2, dim=1), attn_mask=mask,
+                q, k.repeat_interleave(Q_HEADS // KV_HEADS, dim=1), v.repeat_interleave(Q_HEADS // KV_HEADS, dim=1), attn_mask=mask,
             )
         flat = read.transpose(1, 2).flatten(-2)
         if qat is None:
@@ -183,13 +186,13 @@ class Core(nn.Module):
         super().__init__()
         self.attention = Attention()
         self.router = linear(EXPERTS)
-        self.gate = nn.Parameter(torch.empty(EXPERTS, WIDTH, WIDTH))
+        self.gate = nn.Parameter(torch.empty(EXPERTS, EXPERT_FFN, WIDTH))
         self.up = nn.Parameter(torch.empty_like(self.gate))
         self.down = nn.Parameter(torch.empty_like(self.gate))
         for p, std in ((self.gate, .02), (self.up, .02), (self.down, .02 / math.sqrt(39))):
             nn.init.normal_(p, std=std)
         self.adapters = nn.ModuleList([
-            nn.Sequential(linear(64), linear(WIDTH, 64, std=.001)) for _ in range(2)
+            nn.Sequential(linear(ADAPTER), linear(WIDTH, ADAPTER, std=.001)) for _ in range(PASSES - 1)
         ])
 
 
@@ -197,7 +200,7 @@ class Dense(nn.Module):
     def __init__(self):
         super().__init__()
         self.attention = Attention()
-        self.ffn = SwiGLU(1152)
+        self.ffn = SwiGLU(DENSE_FFN)
 
 
 class R1(nn.Module):
@@ -207,18 +210,19 @@ class R1(nn.Module):
         if backend not in ("torch", "ada", "ada-tiled") or (backend != "torch" and not grouped):
             raise ValueError("Ada training requires a grouped R1 and a supported backend")
         self.backend = backend
-        self.embedding = nn.Embedding(2048, WIDTH)
+        self.program = R1Architecture(refinement)
+        self.embedding = nn.Embedding(VOCAB, WIDTH)
         nn.init.normal_(self.embedding.weight, std=.02)
-        self.dense = nn.ModuleList([Dense() for _ in range(3)])
-        self.core = nn.ModuleList([Core() for _ in range(5)])
+        self.dense = nn.ModuleList([Dense() for _ in range(STEMS + 1)])
+        self.core = nn.ModuleList([Core() for _ in LETTERS])
         self.wide = SwiGLU(refinement, .003)
         self.engram = Engram()
-        self.attention_gain = nn.Parameter(torch.ones(18, WIDTH))
-        self.ffn_gain = nn.Parameter(torch.ones(18, WIDTH))
-        self.reread_gain = nn.Parameter(torch.ones(3, WIDTH))
+        self.attention_gain = nn.Parameter(torch.ones(len(self.program.visits), WIDTH))
+        self.ffn_gain = nn.Parameter(torch.ones(len(self.program.visits), WIDTH))
+        self.reread_gain = nn.Parameter(torch.ones(len(self.program.rereads), WIDTH))
         self.final_gain = nn.Parameter(torch.ones(WIDTH))
-        self.register_buffer("route_ema", torch.full((15, EXPERTS), 1 / EXPERTS))
-        self.register_buffer("route_offset", torch.zeros(15, EXPERTS))
+        self.register_buffer("route_ema", torch.full((SITES, EXPERTS), 1 / EXPERTS))
+        self.register_buffer("route_offset", torch.zeros(SITES, EXPERTS))
 
     def dense_visit(self, x, dense, site, geometry, qat=None, rotation=rotate):
         read, _ = dense.attention(norm(x, self.attention_gain[site]), geometry,
@@ -245,56 +249,58 @@ class R1(nn.Module):
             embedded = self.embedding(ids)
         else:
             embedded = qat.embed(self.embedding.weight, ids)
-        x = self.dense_visit(embedded, self.dense[0], 0, geometry, qat, rotation)
-        x = self.engram(x, ids, pos, qat=qat)
-        x = self.dense_visit(x, self.dense[1], 1, geometry, qat, rotation)
+        x = embedded
+        for i, stem in enumerate(self.program.visits[:STEMS]):
+            x = self.dense_visit(x, self.dense[i], stem.history, geometry, qat, rotation)
+            if stem.inject_engram:
+                x = self.engram(x, ids, pos, qat=qat)
         loads = []
-        for visit in range(3):
-            for letter, core in enumerate(self.core):
-                site = 5 * visit + letter
-                read, kv = core.attention(norm(x, self.attention_gain[site + 2]), geometry,
-                                          gqa=self.gqa, qat=qat, rotation=rotation)
+        for op in self.program.core:
+            visit, site = op.pass_index, op.route_site
+            core = self.core[op.letter]
+            read, kv = core.attention(norm(x, self.attention_gain[op.history]), geometry,
+                                      gqa=self.gqa, qat=qat, rotation=rotation)
+            x = x + read
+            if op.reads == 2:
+                read, _ = core.attention(norm(x, self.reread_gain[visit]), geometry,
+                                         kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
                 x = x + read
-                if letter == 4:
-                    read, _ = core.attention(norm(x, self.reread_gain[visit]), geometry,
-                                             kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
-                    x = x + read
-                tokens = x.flatten(0, 1)
-                z = norm(tokens if all_live else tokens[live], self.ffn_gain[site + 2])
-                with torch.autocast(device_type=x.device.type, enabled=False):
-                    if qat is None:
-                        score = core.router(z).sigmoid()
-                    else:
-                        score = qat.route(core.router, z).sigmoid()
-                expert = (score.detach() + self.route_offset[site]).argsort(
-                    dim=-1, descending=True, stable=True,
-                )[:, :2]
-                mix = score.gather(1, expert)
-                mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
-                u1 = rms(z + self.wide(z, qat=qat))
-                u2 = rms(u1 + self.wide(u1, qat=qat))
-                routes = expert.flatten()
-                if fast:
-                    change, counts = routed_change(
-                        u1, u2, routes, core.gate, core.up, core.down, mix, casts,
-                        tiled=self.backend == "ada-tiled", qat=qat,
-                    )
+            tokens = x.flatten(0, 1)
+            z = norm(tokens if all_live else tokens[live], self.ffn_gain[op.history])
+            with torch.autocast(device_type=x.device.type, enabled=False):
+                if qat is None:
+                    score = core.router(z).sigmoid()
                 else:
-                    execute = grouped_experts if self.grouped else reference_experts
-                    outputs = execute(u1.repeat_interleave(2, 0), u2.repeat_interleave(2, 0), routes,
-                                      core.gate, core.up, core.down, qat=qat)
-                    change = (outputs.reshape(-1, 2, WIDTH) * mix.unsqueeze(-1)).sum(1)
-                    counts = (routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0)
-                if visit:
-                    if qat is None:
-                        change = change + core.adapters[visit - 1](z).float()
-                    else:
-                        adapter = core.adapters[visit - 1]
-                        change = change + qat.project_adapter(adapter[0], adapter[1], z).float()
-                branch = change if all_live else x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
-                x = x + branch.reshape_as(x)
-                loads.append(counts)
-        x = self.dense_visit(x, self.dense[2], 17, geometry, qat, rotation)
+                    score = qat.route(core.router, z).sigmoid()
+            expert = (score.detach() + self.route_offset[site]).argsort(
+                dim=-1, descending=True, stable=True,
+            )[:, :TOP_K]
+            mix = score.gather(1, expert)
+            mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
+            u1 = rms(z + self.wide(z, qat=qat))
+            u2 = rms(u1 + self.wide(u1, qat=qat))
+            routes = expert.flatten()
+            if fast:
+                change, counts = routed_change(
+                    u1, u2, routes, core.gate, core.up, core.down, mix, casts,
+                    tiled=self.backend == "ada-tiled", qat=qat,
+                )
+            else:
+                execute = grouped_experts if self.grouped else reference_experts
+                outputs = execute(u1.repeat_interleave(2, 0), u2.repeat_interleave(2, 0), routes,
+                                  core.gate, core.up, core.down, qat=qat)
+                change = (outputs.reshape(-1, 2, WIDTH) * mix.unsqueeze(-1)).sum(1)
+                counts = (routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0)
+            if op.adapter is not None:
+                if qat is None:
+                    change = change + core.adapters[op.adapter](z).float()
+                else:
+                    adapter = core.adapters[op.adapter]
+                    change = change + qat.project_adapter(adapter[0], adapter[1], z).float()
+            branch = change if all_live else x.new_zeros((segment.numel(), WIDTH)).index_copy(0, live, change)
+            x = x + branch.reshape_as(x)
+            loads.append(counts)
+        x = self.dense_visit(x, self.dense[-1], self.program.visits[-1].history, geometry, qat, rotation)
         final = norm(x, self.final_gain)
         if qat is None:
             return F.linear(final, self.embedding.weight).float(), torch.stack(loads)

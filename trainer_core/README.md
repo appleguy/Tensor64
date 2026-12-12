@@ -17,6 +17,22 @@ python -m trainer_core benchmark --model c2k117m --profile 4090 \
 
 A dry run emits the resolved command, configuration digest and L1 batch geometry. Remove `--dry-run` to execute. Launch once on the machine. The L1 launcher starts its own local ranks. Workers accept the same command via `python -m trainer_core.l1.train_dual` under torchrun. Keep one output directory per independent experiment.
 
+## One logical R1, separate execution plans
+
+`l1/architecture.py` describes the supported F64 and F128 programs with only the Python standard library. A visit has a weight owner, its own history slot, an attention read count and optional routing and adapter indices. E writes once per pass and then rereads that history with a new query before routing. The 15 sites share five sets of expert weights. Export and Tick obtain the same canonical SHA-256 as the launcher.
+
+```sh
+python -m trainer_core.l1.architecture --refinement 128 > r1.json
+python -m trainer_core l1 --model-json r1.json --data data/english \
+    --manifest-sha256 "$MANIFEST_SHA256" --run runs/graph --steps 4096 --dry-run
+```
+
+The launcher verifies the whole document against implemented programs. The equivalent `--refinement 128` is a shorthand. Only the validated choice crosses the worker boundary. A new run writes `model.json` alongside `run-meta.json`. Checkpoint identity covers the program and execution choices separately. Export validates identities and dimensions before packing. Older checkpoints can be exported with checks on available fields and parameter shapes. New training implementations use an explicit fork.
+
+The export sidecar carries the logical document in `architecture` and a matching hash in `config`. Run `codesign.event_sim.l1_r1.simulate_document(meta["architecture"], identity=meta["config"])` to replay the warm R1 schedule with that model. Precision, bank allocation, timing assumptions and tuned GPU kernels sit outside the architecture digest. See [the L1 simulator](../codesign/event_sim/l1_tick.md) for limits.
+
+To add a new architecture, implement its semantics and declare its supported variants in the model module. Add independent tests of history lifetimes, storage, operation counts and the lowered schedule. A handwritten change to a JSON field cannot create unimplemented behavior.
+
 ## L1 on one or two cards
 
 `l1/recipe.py` defines the typed arguments. `experiment.py` builds the launch plan. `l1/runtime.py` checks input identity, handles per-rank random state and controls optional profiling. Both local and distributed training call `ranked_step` in `l1/distributed.py`.

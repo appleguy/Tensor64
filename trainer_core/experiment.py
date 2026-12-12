@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 
+from .l1.architecture import CONTEXT, R1Architecture
 from .l1.recipe import L1
 
 
@@ -63,7 +64,9 @@ def worker_args(recipe: L1 | C2K | Benchmark) -> list[str]:
     """Serialize typed fields to the existing workers without shell interpolation."""
     args = []
     for field, value in asdict(recipe).items():
-        if field == "dry_run" or value is None:
+        # L1.model_json compiles to the validated width. Do not let workers
+        # reread a mutable path between planning and execution.
+        if field in ("dry_run", "model_json") or value is None:
             continue
         name = "--" + field.replace("_", "-")
         if isinstance(value, bool):
@@ -88,7 +91,8 @@ def plan(recipe: L1 | C2K | Benchmark) -> dict:
     result = {"module": module, "config_sha256": hashlib.sha256(encoded).hexdigest()}
     if isinstance(recipe, L1):
         result.update(ranks=recipe.ranks, accumulation=recipe.accumulation,
-                      slots_per_update=recipe.global_rows * 128)
+                      architecture_sha256=R1Architecture(recipe.refinement).digest,
+                      slots_per_update=recipe.global_rows * CONTEXT)
         if recipe.ranks > 1:
             # Prevent torchrun from consuming trainer option prefixes such as --run.
             cmd.extend(["torch.distributed.run", "--standalone", "--local-addr=127.0.0.1",

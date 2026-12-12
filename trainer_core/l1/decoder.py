@@ -18,25 +18,18 @@ exact for these magnitudes), with a separate scalar host oracle. This is not con
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import numpy as np
 
 from . import quant
 
+from .architecture import (
+    BANKS, CONTEXT, EXPERTS, HASH_SALTS, HEAD, KV_HEADS, LETTERS, ORDERS, Q_HEADS, R1Architecture,
+    SITES as SITES, STEMS, VOCAB as VOCAB, WIDTH,
+)
+
 F32 = np.float32
-HEAD = 64
-WIDTH = 512
-VOCAB = 2048
-EXPERTS = 29
-SITES = 15
-KV_HEADS = 4
-Q_HEADS = 8
-BANKS = (1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18)
-HASH_SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617,
-              0x236A71CD, 0xBBEF930D, 0x3107FAB9)
-ORDERS = (2, 3, 3, 3, 4, 4, 4, 4)
 U32 = 0xFFFFFFFF
 SQRT_WIDTH = np.float32(np.sqrt(512.0))
 
@@ -341,7 +334,7 @@ class StepAttention:
             self.cache[key] = kv
         else:
             assert gain_name == "reread_gain"
-            assert self.cache[(prefix, 6 + 5 * gain_index)] is kv
+            assert self.cache[(prefix, self.d.program.rereads[gain_index].history)] is kv
         assert len(kv) == self.index + 1
         visible = self.segment[:len(kv)] == self.segment[self.index]
         if self.segment[self.index] < 0:
@@ -354,6 +347,25 @@ class StepAttention:
 # ---------------------------------------------------------------------------
 
 
+def _row(ids, pos, segment):
+    """Use one reset rule for the attention mask, RoPE and causal Engram."""
+    ids = np.asarray(ids, dtype=np.int64)
+    if ids.ndim != 1 or not 0 < len(ids) <= CONTEXT or np.any((ids < 0) | (ids >= VOCAB)):
+        raise ValueError("expected one R1 row of in-vocabulary IDs")
+    segment = np.zeros_like(ids) if segment is None else np.asarray(segment, dtype=np.int64)
+    if segment.shape != ids.shape:
+        raise ValueError("expected one segment per token")
+    start = np.r_[True, segment[1:] != segment[:-1]]
+    labels = segment[start & (segment >= 0)]
+    if len(np.unique(labels)) != len(labels):
+        raise ValueError("a segment cannot resume after a boundary")
+    index = np.arange(len(ids))
+    relative = np.where(segment < 0, -1, index - np.maximum.accumulate(np.where(start, index, 0)))
+    if pos is not None and not np.array_equal(relative, pos):
+        raise ValueError("positions must reset with segment boundaries")
+    return ids, relative, segment
+
+
 class Decoder:
     def __init__(self, weights: Weights, variant: Variant):
         self.w = weights
@@ -361,7 +373,10 @@ class Decoder:
         self.pack = weights.pack
         self.state = weights.state
         self.refinement = weights.refinement
-        self.rope_cos, self.rope_sin = quant.rope_tables(128)
+        self.program = R1Architecture(self.refinement)
+        if self.pack is not None:
+            self.program.check_config(self.pack.config)
+        self.rope_cos, self.rope_sin = quant.rope_tables(CONTEXT)
         self.guest = variant.guest_nonlinear
         self.proposed = {}
 
@@ -517,10 +532,10 @@ class Decoder:
             if length > step:
                 shifted[step:] = ids[:length - step]
             previous.append(shifted)
-        keys = [previous[0] * 2048 + ids]
+        keys = [previous[0] * VOCAB + ids]
         offset = BANKS[0]
         for index, (salt, size) in enumerate(zip(HASH_SALTS, BANKS[1:])):
-            order = 3 if index < 3 else 4
+            order = ORDERS[index + 1]
             h = np.full(length, salt, dtype=np.uint64)
             terms = list(reversed(previous[:order - 1])) + [ids]
             for term in terms:
@@ -612,13 +627,7 @@ class Decoder:
 
     # -- public -------------------------------------------------------------
     def run(self, ids, forced=None, pos=None, segment=None):
-        ids = np.asarray(ids, dtype=np.int64)
-        if pos is None:
-            pos = np.arange(len(ids), dtype=np.int64)
-        pos = np.asarray(pos, dtype=np.int64)
-        if segment is None:
-            segment = np.zeros(len(ids), dtype=np.int64)
-        segment = np.asarray(segment, dtype=np.int64)
+        ids, pos, segment = _row(ids, pos, segment)
         length = len(ids)
         causal = np.tril(np.ones((length, length), dtype=bool))
         self._mask = ((segment[:, None] == segment[None, :]) & causal & (segment[:, None] >= 0)) | \
@@ -628,13 +637,7 @@ class Decoder:
         return self._run_with(x, ids, pos, attn, forced)
 
     def run_incremental(self, ids, forced=None, pos=None, segment=None):
-        ids = np.asarray(ids, dtype=np.int64)
-        if pos is None:
-            pos = np.arange(len(ids), dtype=np.int64)
-        pos = np.asarray(pos, dtype=np.int64)
-        if segment is None:
-            segment = np.zeros(len(ids), dtype=np.int64)
-        segment = np.asarray(segment, dtype=np.int64)
+        ids, pos, segment = _row(ids, pos, segment)
         attn = StepAttention(self)
         logits, routes = [], []
         for t in range(len(ids)):
@@ -646,7 +649,7 @@ class Decoder:
             out, selected = self._step(x, ids[:t + 1], step_pos, attn, forced, t)
             logits.append(out)
             routes.append(selected)
-        assert len(attn.cache) == 18 and all(len(h) == len(ids) for h in attn.cache.values())
+        assert len(attn.cache) == len(self.program.visits) and all(len(h) == len(ids) for h in attn.cache.values())
         self.last_cache_bytes = sum(v.nbytes for h in attn.cache.values() for v in h.data)
         return np.concatenate(logits, axis=0), np.concatenate(routes, axis=1)
 
@@ -662,34 +665,33 @@ class Decoder:
             table = self.w.state_f32("embedding.weight")
         return np.ascontiguousarray(table[ids], dtype=np.float32)
 
-    def _run_with(self, x, ids, pos, attn, forced):
-        length = len(x)
-        x = self.dense_visit(x, "dense.0", 0, pos, attn)
-        x = (x + self.engram(x, ids, pos)).astype(np.float32)
-        x = self.dense_visit(x, "dense.1", 1, pos, attn)
+    def _run_with(self, x, ids, pos, attn, forced, t=None):
+        for op in self.program.visits[:STEMS]:
+            x = self.dense_visit(x, op.weight, op.history, pos, attn)
+            if op.inject_engram:
+                memory = self.engram(x, ids, pos) if t is None else self.engram_last(x, ids, attn.pos_prefix)
+                x = (x + memory).astype(np.float32)
         routes = []
-        for visit in range(3):
-            for letter in range(5):
-                site = 5 * visit + letter
-                force = None if forced is None else forced[site]
-                z = None
-                x, selected = self.core_visit_routes(x, letter, visit, pos, attn,
-                                                     force, z)
-                routes.append(selected)
-        x = self.dense_visit(x, "dense.2", 17, pos, attn)
-        logits = self.head(x, self.variant.head)
-        return logits, np.stack(routes)
+        for op in self.program.core:
+            force = None if forced is None else forced[op.route_site]
+            if force is not None and t is not None:
+                force = force[t:t + 1]
+            x, selected = self.core_visit_routes(x, op.letter, op.pass_index, pos, attn, force, None)
+            routes.append(selected)
+        coda = self.program.visits[-1]
+        x = self.dense_visit(x, coda.weight, coda.history, pos, attn)
+        return self.head(x, self.variant.head), np.stack(routes)
 
     def core_visit_routes(self, x, letter, visit, pos, attn, forced, _):
-        site = 5 * visit + letter
-        prefix = f"core.{letter}"
-        read, kv = attn.read(f"{prefix}.attention", x, "attention_gain", site + 2, pos)
+        op = self.program.core[len(LETTERS) * visit + letter]
+        site, prefix = op.route_site, op.weight
+        read, kv = attn.read(f"{prefix}.attention", x, "attention_gain", op.history, pos)
         x = (x + read).astype(np.float32)
-        if letter == 4:
+        if op.reads == 2:
             read, _ = attn.read(f"{prefix}.attention", x, "reread_gain", visit, pos,
                                 kv=kv)
             x = (x + read).astype(np.float32)
-        z = self.norm_gain(x, "ffn_gain", site + 2)
+        z = self.norm_gain(x, "ffn_gain", op.history)
         logits = self.router_scores(f"{prefix}.router.weight", z)
         score = sigmoid_guest(logits) if self.guest else sigmoid_float(logits)
         offset = self.w.state_f32("route_offset")[site]
@@ -718,23 +720,9 @@ class Decoder:
                 outputs[rows1, 1] = out[np.searchsorted(rows, rows1)]
         change = (outputs[:, 0] * mix[:, 0, None] +
                   outputs[:, 1] * mix[:, 1, None]).astype(np.float32)
-        if visit:
-            change = (change + self.adapter(z, letter, visit - 1)).astype(np.float32)
+        if op.adapter is not None:
+            change = (change + self.adapter(z, letter, op.adapter)).astype(np.float32)
         return (x + change).astype(np.float32), selected
 
     def _step(self, x, ids, pos, attn, forced, t):
-        prefix_pos = attn.pos_prefix
-        x = self.dense_visit(x, "dense.0", 0, pos, attn)
-        x = (x + self.engram_last(x, ids, prefix_pos)).astype(np.float32)
-        x = self.dense_visit(x, "dense.1", 1, pos, attn)
-        routes = []
-        for visit in range(3):
-            for letter in range(5):
-                site = 5 * visit + letter
-                force = None if forced is None else forced[site][t:t + 1]
-                x, selected = self.core_visit_routes(x, letter, visit, pos, attn,
-                                                     force, None)
-                routes.append(selected)
-        x = self.dense_visit(x, "dense.2", 17, pos, attn)
-        logits = self.head(x, self.variant.head)
-        return logits, np.stack(routes)
+        return self._run_with(x, ids, pos, attn, forced, t=t)

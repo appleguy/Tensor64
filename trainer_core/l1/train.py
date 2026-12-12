@@ -12,7 +12,8 @@ import torch
 
 from .data import digest
 from .distributed import ranked_step
-from .model import CONTEXT, HASH_SALTS, R1
+from .architecture import R1Architecture
+from .model import R1
 from .qat import QAT
 
 SPEC = "2f7a5e2ab6c2f37c935143cdc1b2cd91867afde4caf52e80f4ddd93d745b1b8a"
@@ -115,9 +116,9 @@ def main():
     if json.loads(manifest.read_text())["train"]["sha256"] != digest(raw):
         raise RuntimeError("training data differs from pinned manifest")
     data = np.load(raw, mmap_mode="r")
-    identity = {"spec": SPEC, "manifest": manifest_sha, "ctx": CONTEXT, "passes": 3,
-                "reads": 21, "slots": 18, "refinement": a.refinement, "micro": a.micro,
-                "gqa": a.gqa, "grouped": a.grouped, "seed": a.seed, "salts": HASH_SALTS,
+    identity = {"spec": SPEC, "manifest": manifest_sha, **R1Architecture(a.refinement).identity(),
+                "micro": a.micro,
+                "gqa": a.gqa, "grouped": a.grouped, "seed": a.seed,
                 "torch": str(torch.__version__),
                 "implementation": {p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))}}
     if qat is not None:

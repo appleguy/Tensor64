@@ -13,7 +13,8 @@ import torch.distributed as dist
 from .checkpoint import SingleFlight, durable
 from .data import digest
 from .distributed import make_reducer, ranked_step
-from .model import CONTEXT, HASH_SALTS, R1
+from .architecture import CONTEXT, R1Architecture, canonical
+from .model import R1
 from .qat import QAT
 from .recipe import L1
 from .runtime import open_data, profile_updates, rank_zero_call, rng_states, stop_signals
@@ -74,10 +75,10 @@ def trajectory(args: L1) -> dict:
                          args.qat, args.qat_start)
     return {
         "execution": settings, "device": args.device,
-        "spec": SPEC, "manifest": args.manifest_sha256, "ctx": CONTEXT,
-        "passes": 3, "reads": 21, "slots": 18, "refinement": args.refinement,
+        "spec": SPEC, "manifest": args.manifest_sha256,
+        **R1Architecture(args.refinement).identity(),
         "world": args.ranks, "global_rows": args.global_rows, "micro": args.micro,
-        "grouped": args.device == "cuda", "gqa": True, "seed": args.seed, "salts": HASH_SALTS,
+        "grouped": args.device == "cuda", "gqa": True, "seed": args.seed,
         "torch": str(torch.__version__),
         "implementation": {p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
     }
@@ -106,6 +107,7 @@ def run(args: L1, rank, device):
         if not args.resume:
             args.run.mkdir(parents=True, exist_ok=False)
             (args.run / "run-meta.json").write_text(json.dumps(identity, indent=2) + "\n")
+            (args.run / "model.json").write_bytes(canonical(R1Architecture(args.refinement).document()) + b"\n")
         emit("initializing", pid=os.getpid(), **identity)
 
     rank_zero_call(prepare_run, rank, flag)

@@ -1,8 +1,11 @@
 """The L1 experiment schema. Importing this module does not initialize CUDA."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import json
 from pathlib import Path
 import re
 from typing import Literal
+
+from .architecture import R1Architecture
 
 
 @dataclass(frozen=True)
@@ -25,7 +28,10 @@ class L1:
     """Global rows per update. Each row has 128 input slots."""
     micro: int = 128
     """Rows in one forward per rank. Accumulation is inferred."""
-    refinement: Literal[64, 128] = 128
+    refinement: Literal[64, 128] | None = None
+    """Width of the shared refinement. Defaults to F128 when no program is supplied."""
+    model_json: Path | None = field(default=None, compare=False)
+    """Canonical L1 architecture document. Must agree with any explicit refinement."""
     bucket: int = 25
     """Dense DDP bucket capacity in MiB."""
     writer: Literal["sync", "native", "pinned"] = "pinned"
@@ -48,8 +54,14 @@ class L1:
             raise ValueError("manifest_sha256 must be 64 lowercase hex digits")
         if self.ranks not in (1, 2) or self.device not in ("cpu", "cuda"):
             raise ValueError("expected one or two local ranks on CPU or CUDA")
-        if self.refinement not in (64, 128):
-            raise ValueError("unknown refinement width")
+        if self.model_json is not None:
+            parsed = R1Architecture.from_document(json.loads(self.model_json.read_bytes()))
+            if self.refinement is not None and parsed.refinement != self.refinement:
+                raise ValueError("model document and requested refinement disagree")
+            object.__setattr__(self, "refinement", parsed.refinement)
+        elif self.refinement is None:
+            object.__setattr__(self, "refinement", 128)
+        R1Architecture(self.refinement)
         if min(self.steps, self.micro, self.global_rows, self.checkpoint_every, self.bucket) < 1:
             raise ValueError("step, batch, bucket and save sizes must be positive")
         if self.global_rows % (self.micro * self.ranks):

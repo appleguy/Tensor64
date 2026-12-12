@@ -33,6 +33,27 @@ def test_exact_launch_and_numeric_constraints(tmp_path):
             replace(job, **bad)
 
 
+def test_program_file_and_named_shape_agree(tmp_path):
+    pytest.importorskip("tyro")
+    from trainer_core.__main__ import parse
+    from trainer_core.l1.architecture import R1Architecture
+    args = ["l1", "--data", "input", "--manifest-sha256", "a" * 64, "--run", "job", "--steps", "10"]
+    f = tmp_path / "model.json"
+    desc = R1Architecture(64).document()
+    f.write_text(json.dumps(desc))
+    config = parse([*args, "--model-json", str(f)])
+    assert config == parse([*args, "--refinement", "64"])
+    assert config == parse_args(worker_args(config))
+    assert plan(config)["architecture_sha256"] == R1Architecture(64).digest
+    assert str(f) not in plan(config)["argv"]
+    with pytest.raises(ValueError, match="disagree"):
+        replace(config, refinement=128)
+    desc["visits"][11]["history"] = 6
+    f.write_text(json.dumps(desc))
+    with pytest.raises(ValueError, match="modified"):
+        replace(config)
+
+
 def test_legacy_worker_defaults():
     common = ["--data", "a", "--manifest-sha256", "b" * 64, "--run", "b", "--steps", "1"]
     original = parse_args(common)

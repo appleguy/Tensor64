@@ -294,6 +294,16 @@ class Decode:
         return self.cpu(tag+".route", 512*experts*46.875/self.c.router_mmac + 80*experts,
                         [x], "router")
 
+    def visit_plan(self, stems, letters):
+        """Legacy shape studies. A concrete model supplies its own visit plan."""
+        for i in range(stems):
+            yield f"stem{i}", None, i == 0, False
+        for p in range(3):
+            adapted = self.c.adapters != "none" and (p == 2 or (p == 1 and self.c.adapters != "last"))
+            for j in range(letters):
+                yield f"p{p}.{chr(65+j)}", p, False, adapted
+        yield "coda", None, False, False
+
     def build(self):
         c = self.c
         stems, letters, experts, width = SHAPES[c.shape]
@@ -313,10 +323,7 @@ class Decode:
             sd = self.add(f"engram.sector{i}", 793*46.875, ("cpu", "pi"), [sd],
                           "sd", bytes=512)
         self.static = sd
-        tags = [(f"stem{i}", None) for i in range(stems)]
-        tags += [(f"p{p}.{chr(65+j)}", p) for p in range(3) for j in range(letters)]
-        tags.append(("coda", None))
-        for slot, (tag, p) in enumerate(tags):
+        for slot, (tag, p, inject, adapted) in enumerate(self.visit_plan(stems, letters)):
             norm = self.vector(tag+".norm1", "norm_quant", 512, x)
             early = experts if p is not None and c.early_route else None
             spill = tag == "coda" and self.mem["spill_coda_qo"]
@@ -329,13 +336,13 @@ class Decode:
             else:
                 route = route or self.route(tag, post, experts)
                 adapter = None
-                if c.adapters != "none" and (p == 2 or (p == 1 and c.adapters != "last")):
+                if adapted:
                     low = self.matrix(tag+".adapter_in", 8, 2, post)
                     aq = self.cpu(tag+".adapter_quant", 64*63, [low], "adapter_quant")
                     adapter = self.matrix(tag+".adapter_out", 1, 16, aq)
                 y = self.experts(tag, post, route, width, adapter)
             x = self.vector(tag+".res2", "residual_add", 512, res, y)
-            if slot == 0:
+            if inject:
                 inp = self.cpu("engram.filter", 256*120, [x, sd], "filter_quant")
                 k = self.matrix("engram.k", 4, 16, inp)
                 v = self.matrix("engram.v", 4, 16, inp)
@@ -405,6 +412,8 @@ def simulate(c=Config(), *, decoder=None):
                   utilization=schedule.resource_utilization,
                   critical_ms={k: round(t/MS, 3) for k, t in path.items() if t},
                   removal_delta_ms=savings)
+    if hasattr(graph, "program"):
+        report["model"] = graph.program.identity()
     return report, schedule, graph
 
 
