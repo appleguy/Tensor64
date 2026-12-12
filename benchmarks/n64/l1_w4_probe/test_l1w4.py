@@ -114,6 +114,17 @@ def test_v2_fp32_roundtrip_and_factor_rejection(tmp_path):
     assert "#define W4_QKV 1" in header
     assert "gold[16][1024]" in header
     assert (tmp_path/"fsroot"/"panel.bin").read_bytes() == panel*2
+    fixture.write_bytes(data * 6)
+    g.generate(fixture, tmp_path)
+    header = (tmp_path/"fixture.h").read_text()
+    assert "#define W4_STREAM 1" in header
+    assert "gold[16][3072]" in header and "raw[48][512]" in header
+    assert (tmp_path/"fsroot"/"panel.bin").read_bytes() == panel*6
+    broken = data*6
+    broken[-1] ^= 1
+    fixture.write_bytes(broken)
+    with pytest.raises(AssertionError):
+        g.generate(fixture, tmp_path)
     data[-1] ^= 1
     bad = data + data
     bad[-1] ^= 1
@@ -176,6 +187,38 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
             wrong[target] = ",".join(fields)
             with pytest.raises(AssertionError):
                 check(wrong)
+
+
+def test_expert_stream_rejects_shape_pi_and_signature_drift(tmp_path):
+    import pytest
+    from benchmarks.n64.l1_w4_probe import score_l1w4 as score
+    rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
+    head = "WFOUR,START,5,E3fix-ceea59df," + "b"*64
+    rom.write_bytes(head.encode())
+    lines = ["ROM_SHA256=" + score.sha(rom), "ARES_SHA256=" + "1"*64,
+             head + ",11223344,792576,3,8,1"]
+    for t in range(3):
+        for k in range(6):
+            m = (k+2*t) % 6
+            w = m+7
+            for j in range(8):
+                for z in range(2):
+                    f, i = (j+t+z)&1, (j+t)%8
+                    lines.append(f"WFOUR,R,{t},{m},{f},{i},1,2,3,80,15,85,15,100,792576,0,"
+                                 f"5,000f0305,5,{f*8+i:08x},{8*w},{3 if w<9 else 2},"
+                                 f"{18 if w==7 else 12},0,b,c")
+    lines.append("WFOUR,DONE,5,1,288,6,43")
+    log.write_text("\n".join(lines))
+    assert score.check(log,rom)["checked_i32"] == 884736
+    for index, value in [(11,99), (14,792512), (16,6), (17,"000f0405"), (19,"bad1"),
+                         (20,64), (21,2), (22,12), (23,17), (24,"f"), (25,"d")]:
+        bad = lines.copy()
+        fields = bad[3].split(",")
+        fields[index] = str(value)
+        bad[3] = ",".join(fields)
+        log.write_text("\n".join(bad))
+        with pytest.raises(AssertionError):
+            score.check(log,rom)
 
 
 def test_dual_unsigned_max_and_split_half_join():

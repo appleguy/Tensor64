@@ -16,7 +16,7 @@
 
 DEFINE_RSP_UCODE(rsp_l1w4);
 
-enum { N=512, STRIPES=W4_QKV?32:16, ROWS=STRIPES*32, CASES=8, TRIALS=3, COUNT_HZ=46875000 };
+enum { N=512, STRIPES=W4_STREAM?96:W4_QKV?32:16, ROWS=STRIPES*32, CASES=8, TRIALS=3, COUNT_HZ=46875000 };
 enum { KERNEL, RESIDENT, SHORT, LONG, CPU_LAST, PI_LAST, MODES };
 #define PUBLISHED (SP_DMEM[0xf10 / 4])
 
@@ -26,7 +26,9 @@ typedef struct {
 } operand;
 _Static_assert(sizeof(operand)==1568, "activation DMA length");
 static uint8_t body[STRIPES*8*1032] ALIGNED;
+#if !W4_STREAM
 static uint8_t pending[74304] ALIGNED;
+#endif
 static operand act ALIGNED;
 static uint16_t halves[2*ROWS] ALIGNED;
 static float out[ROWS] ALIGNED;
@@ -41,11 +43,13 @@ static uint32_t hash32(const void *p, unsigned n) {
 }
 
 #if W4_FP
-#if W4_QKV && !T64_W4_CPU
+#if (W4_QKV || W4_STREAM) && !T64_W4_CPU
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if W4_QKV
+#if W4_STREAM
+#define W4_VERSION "5"
+#elif W4_QKV
 #define W4_VERSION "4"
 #else
 #define W4_VERSION "3"
@@ -212,7 +216,7 @@ static void consume(unsigned stripe,float scale,unsigned variant) {
         create_four(out+first);
         create_four(out+first+16);
     }
-    if (W4_QKV || variant==2) {
+    if (W4_STREAM || W4_QKV || variant==2) {
         const uint64_t mask=UINT64_C(0x0000ffff0000ffff);
         for (unsigned i=first; i<first+32; i+=4) {
             const uint16_t *p=halves+2*(i&~7u)+(i&7u);
@@ -233,6 +237,172 @@ static void consume(unsigned stripe,float scale,unsigned variant) {
         out[i]=(float)join(i)*scale;
 }
 
+#if W4_STREAM
+/* A real ordered pair, with all six projection inputs recorded upstream.
+ * PI producer -> RDRAM ring -> RSP -> CPU. Slot i % banks is released
+ * only after HALT. No pre-read from body, which is a boot-only PI oracle.
+ * ready is a count, not an index. Only one PI request can be in flight.
+ * All addresses and lengths are multiples of 64. No partial-line writes. */
+#define W_PI (*(volatile uint32_t *)0xa4600010u)
+enum { MAX_PANELS=18, STRIPE_BYTES=8*1032 };
+static uint8_t ring[3*67584] __attribute__((aligned(2048)));
+typedef struct { uint8_t *dst; unsigned stripe, count; } fragment;
+typedef struct {
+    fragment parts[MAX_PANELS];
+    unsigned issued, ready, n, banks, active_issue;
+    uint32_t status;
+} stream_queue;
+
+static inline void issue(stream_queue *q) {
+    const fragment *p=&q->parts[q->issued++];
+    dma_read_raw_async(p->dst,cart+p->stripe*STRIPE_BYTES,p->count*STRIPE_BYTES);
+}
+
+/* Called only when there is room to issue or demand for the head. */
+static inline void advance(stream_queue *q,unsigned cur,bool active) {
+    if (q->issued!=q->ready) {
+        uint32_t s=W_PI;
+        q->status |= s;
+        if (s&3u) return;
+        q->ready=q->issued;
+    }
+    if (q->issued<q->n && q->issued<cur+q->banks) {
+        issue(q);
+        q->active_issue+=active;
+    }
+}
+
+static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
+    const unsigned width=mode+7; /* stripes, 56..96 DMA tiles */
+    const unsigned banks=width<9?3:2;
+    const unsigned stride=(width*STRIPE_BYTES+2047u)&~2047u;
+    stream_queue q={.banks=banks};
+    if (stride*banks>sizeof(ring)) return false;
+    for (unsigned m=0; m<6; ++m) {
+        for (unsigned s=0; s<16; s+=width) {
+            if (q.n>=MAX_PANELS) return false;
+            q.parts[q.n]=(fragment){ring+(q.n%banks)*stride,m*16+s,width<16-s?width:16-s};
+            ++q.n;
+        }
+    }
+    memset(halves,0xa5,sizeof(halves));
+    data_cache_hit_writeback_invalidate(halves,sizeof(halves));
+    memset(ring,0x5a,stride*banks);
+    data_cache_hit_writeback_invalidate(ring,stride*banks);
+    dma_wait();
+    /* Record a pre-existing boot/DFS/USB latch. Only the initial idle
+     * boundary can clear it. No reset between cases or after a fault. */
+    static uint32_t initial;
+    static bool cold=true;
+    if (cold) {
+        cold=false;
+        initial=W_PI;
+        if (initial&3u) return false;
+        if (initial&4u) {
+            W_PI=3u;
+            __asm__ volatile("sync" ::: "memory");
+            dma_wait();
+        }
+    }
+    if (W_PI&7u) return false;
+    const uint32_t prior=t64_pi_read(), phase=t64_pi_set(T64_PI_WINDOW);
+    if (phase!=T64_PI_WINDOW) { t64_pi_set(prior); return false; }
+    unsigned bad=~0u;
+    uint32_t fault=0;
+    if (!trial && !id && !fast) {
+        /* Check every actual destination and transfer boundary against
+         * the already hashed boot reference once per distinct shape. */
+        for (unsigned i=0; i<q.n; ++i) {
+            const fragment *p=&q.parts[i];
+            const unsigned len=p->count*STRIPE_BYTES, off=p->stripe*STRIPE_BYTES;
+            dma_read_raw_async(p->dst,cart+off,len);
+            dma_wait();
+            fault=W_PI;
+            if ((fault&4u) || memcmp(p->dst,body+off,len)) { bad=i; goto fail; }
+            data_cache_hit_invalidate(p->dst,len);
+        }
+        memset(ring,0x5a,stride*banks);
+        data_cache_hit_writeback_invalidate(ring,stride*banks);
+    }
+
+    float scale[6];
+    uint32_t pack=0,setup=0,active=0,cpu=0,wait=0,first=0;
+    const uint32_t begin=TICKS_READ();
+    issue(&q);
+    for (unsigned i=0; i<q.n; ++i) {
+        const fragment *p=&q.parts[i];
+        const unsigned m=p->stripe/16;
+        advance(&q,i,false);
+        if (!(p->stripe%16)) {
+            uint32_t t=TICKS_READ();
+            scale[m]=prepare(m*CASES+id,fast,1);
+            pack+=TICKS_READ()-t;
+        }
+        if (q.ready<=i) {
+            uint32_t t=TICKS_READ();
+            do {
+                advance(&q,i,false);
+                if (TICKS_READ()-begin>COUNT_HZ) goto fail;
+            } while (q.ready<=i);
+            wait+=TICKS_READ()-t;
+        }
+        const uint32_t t0=TICKS_READ();
+        args[0]=PhysicalAddr(&act);
+        args[1]=PhysicalAddr(p->dst);
+        args[2]=PhysicalAddr(halves+p->stripe*64);
+        args[3]=p->count; args[4]=0; args[5]=fast;
+        data_cache_hit_writeback(args,sizeof(args));
+        rsp_load_data(args,sizeof(args),0xf00);
+        const uint32_t run=TICKS_READ();
+        setup+=run-t0;
+        rsp_run_async();
+        for (unsigned j=0; j<p->count; ++j) {
+            while (PUBLISHED<=j) {
+                if (q.issued<i+banks && q.issued<q.n) advance(&q,i,true);
+                if ((*SP_STATUS&SP_STATUS_HALTED) || TICKS_READ()-begin>COUNT_HZ) {
+                    if (PUBLISHED<=j) goto fail;
+                    break;
+                }
+            }
+            if (!i && !j) first=TICKS_READ()-run;
+            uint32_t t=TICKS_READ();
+            consume(p->stripe+j,scale[m],1);
+            cpu+=TICKS_READ()-t;
+        }
+        while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-begin>COUNT_HZ) goto fail;
+        active+=TICKS_READ()-run;
+        if (PUBLISHED!=p->count) goto fail;
+    }
+    const uint32_t total=TICKS_READ()-begin;
+    dma_wait();
+    q.status |= W_PI;
+    const uint32_t restore=t64_pi_set(prior);
+    if (restore!=prior || (q.status&4u) || q.ready!=q.n || q.issued!=q.n) return false;
+    for (unsigned j=0; j<ROWS; ++j) {
+        int32_t target=gold[fast*CASES+id][j];
+        float ref=factor_for((j/N)*CASES+id);
+        if (scale[j/N]!=ref || join(j)!=target || out[j]!=(float)target*ref) {
+            debugf("ERROR,W4,trial=%u,mode=%u,fast=%u,id=%u,lane=%u,want=%ld,got=%ld\n",
+                   trial,mode,fast,id,j,(long)target,(long)join(j));
+            return false;
+        }
+    }
+    debugf("WFOUR,R,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%08lx,%08lx,%08lx,%08lx,%u,%u,%u,%lu,%08lx,%08lx\n",
+        trial,mode,fast,id,(unsigned long)pack,(unsigned long)setup,(unsigned long)first,
+        (unsigned long)active,(unsigned long)cpu,(unsigned long)(total-wait),
+        (unsigned long)wait,(unsigned long)total,(unsigned)sizeof(body),0u,
+        (unsigned long)prior,(unsigned long)phase,(unsigned long)restore,
+        (unsigned long)hash32(halves,sizeof(halves)),width*8,banks,q.n,
+        (unsigned long)q.active_issue,(unsigned long)q.status,(unsigned long)initial);
+    return true;
+fail:
+    dma_wait();
+    t64_pi_set(prior);
+    debugf("WFOUR,FAIL,%u,%u,%u,%u,%lx,%lx,%lx,%lx\n",bad,q.n,q.issued,q.ready,
+           (unsigned long)fault,(unsigned long)W_PI,(unsigned long)*SP_STATUS,(unsigned long)PUBLISHED);
+    return false;
+}
+#else
 static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     /* Latin rotation gives each (input, math, schedule) all three paths. */
     const unsigned variant=T64_W4_CPU?(trial+mode+id)%3:0;
@@ -365,6 +535,8 @@ fail:
     if (len) { dma_wait(); t64_pi_set(prior); }
     return false;
 }
+
+#endif
 
 int main(void) {
     t64_crash_recovery_install();
