@@ -119,9 +119,9 @@ def listen(port, out, meta, seconds=65):
                     lines = (pending+block).split(b'\n')
                     pending = lines.pop()
                     for line in lines:
-                        if line.startswith((b'GQAX,DONE,', b'WFOUR,DONE,', b'CEIL,DONE,', b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
+                        if line.startswith((b'LBOOT,DONE,', b'GQAX,DONE,', b'WFOUR,DONE,', b'CEIL,DONE,', b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
                             terminal = line.strip().decode(errors='replace')
-                        if line.startswith((b'GQAX,BOOT,', b'GQAX,START,', b'GQAX,DONE,', b'WFOUR,START,', b'WFOUR,DONE,', b'CEIL,START,', b'CEIL,DONE,', b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
+                        if line.startswith((b'LBOOT,', b'GQAX,BOOT,', b'GQAX,START,', b'GQAX,DONE,', b'WFOUR,START,', b'WFOUR,DONE,', b'CEIL,START,', b'CEIL,DONE,', b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
                             print(line.decode(errors='replace').strip(), flush=True)
             finally:
                 if p.poll() is None:
@@ -151,11 +151,17 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
     need(len(w4_versions) <= 1, 'ambiguous W4 version')
     w4 = bool(w4_versions)
     gqa = b'GQAX,START,1,E3fix-ceea59df,' in body
-    need(sha(rom) == expect and len(versions)+int(core)+int(w4)+int(gqa)==1
-         and not ((core or w4 or gqa) and smoke), 'wrong ROM')
+    boot = b'LBOOT,START,1,E3fix-ceea59df,' in body
+    need(sha(rom) == expect and len(versions)+int(core)+int(w4)+int(gqa)+int(boot)==1
+         and not ((core or w4 or gqa or boot) and smoke), 'wrong ROM')
     if core:
         sys.path.insert(0, str(ROOT / 'benchmarks/n64/aggressive_core_probe'))
         from score_ares import score
+    elif boot:
+        sys.path.insert(0, str(ROOT / 'benchmarks/n64/l1_boot_probe'))
+        from score_boot import check as check_boot, media_check
+        manifest = ROOT / 'manifest.json'
+        media_check(rom, manifest)
     elif gqa:
         sys.path.insert(0, str(ROOT / 'benchmarks/n64/l1_gqa_probe'))
         from score_gqa import check as check_gqa
@@ -196,7 +202,13 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
         actual = sha(target)
         meta[name] = actual
         save(receipt, meta)
-        need(actual == sha(expected), 'cart bytes differ at '+name)
+        if boot and name == 'panel':
+            # The SC64 USB logger writes its own mailbox into cart SDRAM.
+            # Still require both model extents and all other ROM bytes exact.
+            meta['readback'] = media_check(expected, manifest, target)
+            save(receipt, meta)
+        else:
+            need(actual == sha(expected), 'cart bytes differ at '+name)
 
     def upload(name, path):
         run(name, ['upload', '--reboot','--save-type','sram','--no-shadow', str(path)], 100)
@@ -227,13 +239,15 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 upload('upload', rom)
                 meta.update(uploaded=stamp())
                 try:
-                    log = listen(port, out, meta, 150 if core or w4 or gqa or versions[0] == 3 else 65)
+                    log = listen(port, out, meta, 150 if boot or core or w4 or gqa or versions[0] == 3 else 65)
                 finally:
                     dump('panel', rom)
                 data = log.read_text(errors='replace').splitlines()
                 need(not any(l.startswith(('ERROR,','T64BENCH,CRASH')) for l in data), 'guest error')
                 if core:
                     meta['verified'] = score(log, rom, console_session=meta['id'])
+                elif boot:
+                    meta['verified'] = check_boot(log, rom, manifest, console_session=meta['id'])
                 elif gqa:
                     meta['verified'] = check_gqa(log, rom, console_session=meta['id'])
                 elif w4:

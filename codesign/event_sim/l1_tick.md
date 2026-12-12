@@ -24,6 +24,7 @@ The example sets a target arithmetic service rate. It does not establish physica
 | Cart | Observed basis | Decision |
 |---|---|---|
 | E3fix | Adopted soak H, clean 22.86 decimal MB/s, repeated Pebble d3-sr runs | Default Tick profile `e3fix` |
+| E3fix 5/3/15/0, warm L1 V3 boot | [5B real routes, PI only](../../benchmarks/n64/l1_boot_probe/l1-boot-check-20261212.md), six 13,737,984 B bursts at 22.921–22.923 MB/s, two complete payload checks | Keep 22.86, no SD or SP concurrency inference |
 | Stock | Clean 19.46 MB/s. E3fix's PWD3 corrupted 42,817 words in the stock comparison and failed Pebble initialization | Explicit `stock` |
 | Stock 5/5/15/1 | ~14.82 MB/s | Explicit `control` only |
 | PWD2 on E3fix | Corrupt payload at multiple transfer sizes | Excluded |
