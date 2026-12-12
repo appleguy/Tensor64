@@ -80,6 +80,35 @@ def check_chain(items,signatures):
     return rows
 
 
+LIVE_PIN="31dcf9663f78f4706f96f7b8a8de1b00a28fd74adbf5edd0865d08bb3b619542"
+
+
+def check_live(items):
+    need(len(items)==512,"prefix rows")
+    rows=[]
+    fingerprints=[{} for _ in range(4)]
+    for pos,x in enumerate(items):
+        step,j=divmod(pos,4)
+        length=(step*53)%128+1
+        group=(length-1)%4
+        arm=(j+step//4)%4
+        need(len(x)==20 and x[:2]==["GQAX","LIVE"] and
+             tuple(map(int,x[2:6]))==(length,group,arm,6),"prefix order or length")
+        tick=list(map(int,x[6:13]))
+        need(all(0<=v<46875000 for v in tick) and min(tick[1:5])>0 and
+             sum(tick[:-1])==tick[-1],"prefix ticks")
+        prior,phase,restored,status=(int(v,16) for v in x[13:17])
+        need(prior==restored and phase==0x000f0305 and not status&7,"prefix PI")
+        need(x[17:19]==["0","0"] and len(x[19])==8,"prefix bytes")
+        fingerprints[arm][length]=x[19]
+        rows.append(dict(length=length,group=group,arm=arm,launches=6,pi_prior=prior,
+                         pi_status=status,output=x[19],
+                         **dict(zip(("issue","send","wait","bridge","finish","drain","total"),tick))))
+    for signatures in fingerprints:
+        need(sha("".join(signatures[i] for i in range(1,129)).encode())==LIVE_PIN,"prefix oracle")
+    return rows
+
+
 def check(log,rom,*,console_session=None,with_rows=False):
     raw=Path(log).read_bytes()
     lines=raw.decode(errors="replace").splitlines()
@@ -100,8 +129,10 @@ def check(log,rom,*,console_session=None,with_rows=False):
     items=[x.split(",") for x in lines if x.startswith("GQAX,")]
     has_writes=b"GQAX,WRITE," in image
     has_chain=b"GQAX,CHAIN," in image
+    has_live=b"GQAX,LIVE," in image
+    need(not has_live or has_chain,"prefix requires chain")
     need(not has_chain or has_writes,"chain requires append test")
-    need(len(items)==(551 if has_chain else 407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
+    need(len(items)==(1063 if has_live else 551 if has_chain else 407 if has_writes else 387) and items[0][:2]==["GQAX","BOOT"],"grid")
     old,idle,loaded=(int(v,16) for v in items[0][2:])
     need((old&3)==0 and (idle&7)==0 and (loaded&7)==0,"PI boot")
     need(items[1]==["GQAX","START","1","E3fix-ceea59df",CAPTURE,FIXTURE,fnv(data),str(len(data)),
@@ -129,8 +160,12 @@ def check(log,rom,*,console_session=None,with_rows=False):
     if has_writes:
         result["writes"]=check_writes(items[386:406],data)
     if has_chain:
-        result["chain"]=check_chain(items[406:-1],signatures)
+        result["chain"]=check_chain(items[406:550],signatures)
         result["chain_pi_bytes"]=72*66048
+    if has_live:
+        result["live"]=check_live(items[550:-1])
+        result["live_pin"]=LIVE_PIN
+        result["live_pi_bytes"]=256*66048
     if ares:
         result["ares_sha"]=ares[0]
     if with_rows:

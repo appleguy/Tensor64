@@ -78,3 +78,33 @@ issue one concurrent 66,048-byte PI transfer with poisoned destination,
 readback and drain. No slow bus profile is allowed. Compare within a ROM
 on identical inputs. Neither timing nor code layout transfers automatically
 between builds. The test scores every intermediate and all output bytes.
+
+## Live lengths
+
+The LIVE panel covers every nonempty prefix of a 128-row bank. It keeps the
+captured Q fixed. This isolates device arithmetic, so no score here estimates
+the quality of a short prompt. Each group compares four paths in rotating
+order. Arms 0/2 bound just the CPU bridge to L live rows. Arms 1/3 also
+shorten both RSP dots and DMA. Arms 2/3 request the same 66,048 PI bytes as
+the contended full-length control. All use the six-launch schedule above.
+Use the no-PI totals and the contended totals separately, including the
+final drain. Always compare full-length timing against the CHAIN emitted
+by the same image.
+
+For paired blocked descriptors only, word 6 can request L = 1..128. Zero
+keeps the fixed path. The CPU owns this field until dispatch. On final
+completion RSP reuses it in the first command as the DONE word. Let T be
+ceil(L/8). One QK pair moves 32+256+512T+64T bytes. Computed tiles are
+contiguous in DMEM with head stride 32T. The final two-row write skips
+512-32T bytes **in RDRAM only**. Each V pair moves 32+512+64L+512 bytes.
+It reads 8L bytes at each 1024-byte pitch and executes 8T MACs per
+feature. LPV lookahead stays within the owned tile, and all final lanes
+beyond L multiply zero coefficients. In both cases the numbers include
+the 32-byte descriptor. IMEM overlays and postprocessing are separate.
+
+The unused K, V and half-scale rows are poisoned. At each length the ROM
+checks every live QK term, every AV sum against a CPU dot, coefficient
+padding and the untouched QK output suffix beyond whole tiles. The host
+also checks the ordered digests of all coefficient vectors, scales and
+FP32 outputs against `generate.live_pin`. Group 3 includes adversarial
+cases. Treat them separately from captured timing.

@@ -140,3 +140,50 @@ def test_command_pipeline(tmp_path):
     invalid.write_text(raw.replace(row,"",1))
     with pytest.raises(ValueError):
         check(invalid,rom)
+
+
+def test_live_prefix(tmp_path):
+    if not os.environ.get("T64_GQA_EMU"):
+        pytest.skip("supply a captured Ares directory")
+    src=Path(os.environ["T64_GQA_EMU"])
+    log=src/"functional.log"
+    rom=src/"l1_gqa_probe.z64"
+    image=rom.read_bytes()
+    score=local("score_gqa")
+    records=score.check(log,rom).get("live",[])
+    if b"GQAX,LIVE," not in image:
+        assert not records
+        return
+    k=image.index(score.MAGIC)
+    data=image[k:k+score.ROW*16]
+    assert local("generate").live_pin(data)==score.LIVE_PIN
+    assert len(records)==512 and len({(t["length"],t["arm"]) for t in records})==512
+    raw=log.read_text()
+    row=next(x for x in raw.splitlines() if x.startswith("GQAX,LIVE,1,0,1,"))
+    invalid=tmp_path/"gqa-live-mutated-20261212.log"
+    for idx,value in [(2,"0"),(3,"1"),(4,"3"),(5,"7"),(8,"0"),(12,"0"),(14,"000f0405"),
+                      (15,"0"),(16,"c"),(17,"1"),(18,"1"),(19,"00000000")]:
+        fields=row.split(",")
+        fields[idx]=value
+        invalid.write_text(raw.replace(row,",".join(fields),1))
+        with pytest.raises(ValueError):
+            score.check(invalid,rom)
+    invalid.write_text(raw.replace(row,"",1))
+    with pytest.raises(ValueError):
+        score.check(invalid,rom)
+
+
+def test_prefix_schedule():
+    sc=local("schedule")
+    emitted=list(sc.short())
+    for count in range(1,17):
+        ops=[]
+        for line in emitted:
+            if "vmacf" in line:
+                ops.append(line)
+                if len(ops)==count*8:
+                    break
+        assert ops==[line for r in (8,16) for line in sc.chunk(r) if "vmacf" in line][:8*count]
+    cuts=[i for i,line in enumerate(emitted) if "beqz" in line]
+    assert [sum("vmacf" in x for x in emitted[:i+2]) for i in cuts]==list(range(8,128,8))
+    assert all("vmacf" in emitted[i+1] for i in cuts)

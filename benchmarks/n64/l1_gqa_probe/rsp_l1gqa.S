@@ -7,6 +7,9 @@
 /* One K or V pair. 000..1ff Q or coefficients, 200..5ff and 600..9ff
  * ping/pong input tiles, a00..dff output, f00..f3f one or two commands.
  * QK: K[position / 8][64][8]. AV: V[d / 8][128][8] or V[128][64].
+ * cmd[6] = 1..128 to compact a live prefix (paired blocked only), 0 legacy.
+ * QK writes ceil(L/8) tiles per head in one skip DMA. AV fetches L*8
+ * bytes from each 1024-byte tile. CPU zeros the padded coefficients.
  * Both heads finish before the next DMA can overwrite their tile.
  */
 .macro waitdma
@@ -26,6 +29,7 @@ _start:
     lw    s3, 12(a0)   /* 0 QK, 1 AV */
     lw    s4, 16(a0)   /* 1 independent sweeps, 0 paired */
     lw    s5, 20(a0)   /* AV only, 1 strided */
+    lw    a3, 24(a0)
     ori   t7, zero, 512
     sllv  t7, t7, s3        /* tile size */
     srl   a1, t7, 2         /* operand bytes/head */
@@ -47,6 +51,21 @@ _start:
     ori   t6, t6, 0xf007
     ori   t7, zero, 8
 .Llinear:
+    ori   t0, zero, 16
+    srlv  v1, t0, s3      /* number of tiles per sweep */
+    beqz  a3, .Lprepared
+    move  t1, zero        /* nonzero only for short AV */
+    beqz  s3, .Lshortk
+    addiu t0, a3, 7
+    sll   t6, a3, 3
+    srl   t1, t0, 3       /* MAC groups, incl partial final group */
+    j     .Lprepared
+    addiu t6, t6, -1
+.Lshortk:
+    srl   v1, t0, 3
+    sll   a2, v1, 5
+.Lprepared:
+    move  k0, t1
     waitdma
 .Lsweep:
     move  t3, s1
@@ -56,8 +75,7 @@ _start:
     mtc0  t6, $2
     addu  t3, t3, t7
     ori   t8, zero, 0xa00
-    ori   s7, zero, 16
-    srlv  s7, s7, s3
+    move  s7, v1
 .Ltile:
     move  t2, t9
     xori  t9, t9, 0x400
@@ -96,11 +114,17 @@ _start:
     lqv   $v22, 0, 224, t1
     lqv   $v23, 0, 240, t1
 .Ldot:
+    bnez  k0, .Lprefix
     vmudl $v29, $v28, $v28
 #include "obj/dot8.inc"
     beqz  s3, .Lextract
     addiu t4, t4, 512
 #include "obj/dot16.inc"
+    j     .Lextract
+    nop
+.Lprefix:
+    move  v0, k0
+#include "obj/short.inc"
 .Lextract:
     /* A = 512*dot in ACC. Exact arithmetic shift right by nine:
        (lo*128 >> 16) + md*128 + (hi*128 << 16), taking low 32 bits.
@@ -136,6 +160,15 @@ _start:
     ori   t9, zero, 0xa00
     sll   t0, a2, 1
     addiu t0, t0, -1
+    beqz  a3, .Lpublish
+    ori   t1, zero, 512
+    bnez  s3, .Lpublish
+    subu  t1, t1, a2
+    sll   t1, t1, 20
+    addiu t0, a2, -1
+    ori   t0, t0, 0x1000
+    or    t0, t0, t1
+.Lpublish:
     mtc0  t9, $0
     mtc0  s2, $1
     mtc0  t0, $3

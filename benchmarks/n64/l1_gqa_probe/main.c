@@ -40,11 +40,14 @@ static float ks[128] A16, vs[128] A16, scratch[128] A16, scores[128] A16;
 static float ws[2] A16, out[2][64] A16;
 static uint8_t pending[DMA_BYTES] A16;
 
-static uint32_t hash32(const void *ptr,unsigned n) {
+static uint32_t extend(uint32_t h,const void *ptr,unsigned n) {
     const uint8_t *b=ptr;
-    uint32_t h=2166136261u;
     for (unsigned i=0;i<n;i++) h=(h^b[i])*16777619u;
     return h;
+}
+
+static uint32_t hash32(const void *ptr,unsigned n) {
+    return extend(2166136261u,ptr,n);
 }
 
 static float scale(uint16_t h) {
@@ -295,7 +298,7 @@ _Static_assert(sizeof(Work)==2832, "DMA region alignment");
 enum { P_ISSUE, P_SEND, P_WAIT, P_SOFT, P_OUT, P_DRAIN, GROUP_BYTES=4*DMA_BYTES };
 typedef struct {
     uint32_t last, ticks[6], start;
-    unsigned calls;
+    unsigned calls,live,compact;
 } Clock;
 static Work work[4] A16;
 static uint32_t batch[2][8] A16;
@@ -307,7 +310,7 @@ static inline void mark(Clock *c,unsigned part) {
     c->last=now;
 }
 
-static void descriptor(unsigned pos,unsigned op) {
+static void descriptor(unsigned pos,unsigned op,unsigned compact) {
     unsigned h=op&3;
     bool av=op>=4;
     uint32_t *b=batch[pos];
@@ -316,15 +319,16 @@ static void descriptor(unsigned pos,unsigned op) {
     b[1]=av?PhysicalAddr(histories[h].v):PhysicalAddr(histories[h].k);
     b[2]=av?PhysicalAddr(w->sums):PhysicalAddr(w->dots);
     b[3]=av;
-    b[4]=b[5]=b[6]=b[7]=0;
+    b[4]=b[5]=b[7]=0;
+    b[6]=compact;
 }
 
 /* IDs 0..3 are QK and 4..7 are AV. Always wait for both descriptors
    before reusing the one command area. A negative next means single. */
 static void launch(Clock *c,unsigned op,int next) {
-    descriptor(0,op);
+    descriptor(0,op,c->compact);
     if (next>=0) {
-        descriptor(1,(unsigned)next);
+        descriptor(1,(unsigned)next,c->compact);
         batch[0][7]=1;
     }
     unsigned bytes=next>=0?64:32;
@@ -347,20 +351,22 @@ static bool collect(Clock *c) {
 
 static void convert_pair(Clock *c,unsigned h) {
     Work *w=&work[h];
-    for (unsigned i=0;i<128;i++) {
+    for (unsigned i=0;i<c->live;i++) {
         ks[i]=scale(histories[h].scales[i][0]);
         vs[i]=scale(histories[h].scales[i][1]);
     }
     for (unsigned q=0;q<2;q++) {
         float mx=-3.4028234e38f;
         float f=w->qs[q]*0.125f;
-        for (unsigned i=0;i<128;i++) {
+        for (unsigned i=0;i<c->live;i++) {
             const float d=(float)unpack(w->dots[q][i/8],i&7);
             const float v=(d*f)*ks[i];
             if (v>mx) mx=v;
             scores[i]=v;
         }
-        w->ws[q]=x5v6_softmax_codes(scores,scratch,128,mx,vs,w->a[q]);
+        w->ws[q]=x5v6_softmax_codes(scores,scratch,c->live,mx,vs,w->a[q]);
+        /* AV always owns a full coefficient vector. Never depend on pad values. */
+        memset(w->a[q]+c->live,0,2*(128-c->live));
     }
     data_cache_hit_writeback(w->a,sizeof(w->a));
     mark(c,P_SOFT);
@@ -421,13 +427,25 @@ static bool chain(Clock *c,unsigned mode) {
     return true;
 }
 
-static bool group_trial(unsigned sweep,unsigned group,unsigned mode) {
+static bool group_trial(unsigned sweep,unsigned group,unsigned mode,unsigned prefix,unsigned arm) {
+    unsigned live=prefix?prefix:128;
+    unsigned compact=(arm&1)?live:0;
+    if (!live || live>128 || arm>3 || group>=4) return false;
     const Pair *p=&panel[4*group];
     memset(work,0xa5,sizeof(work));
     for (unsigned h=0;h<4;h++) {
         memcpy(work[h].q,p[h].q,sizeof(work[h].q));
         memcpy(work[h].qs,p[h].qs,sizeof(work[h].qs));
         for (unsigned t=0;t<128;t++) {
+            if (t>=live) {
+                /* Poison unused storage. V may contribute only through zero coefficients. */
+                histories[h].scales[t][0]=histories[h].scales[t][1]=0x7c00;
+                for (unsigned d=0;d<64;d++) {
+                    histories[h].k[t/8][d][t&7]=(arm&1)?-128:127;
+                    histories[h].v[1024*(d/8)+8*t+(d&7)]=(arm&1)?127:-128;
+                }
+                continue;
+            }
             histories[h].scales[t][0]=p[h].ks[t];
             histories[h].scales[t][1]=p[h].vs[t];
             for (unsigned d=0;d<64;d++) {
@@ -443,7 +461,7 @@ static bool group_trial(unsigned sweep,unsigned group,unsigned mode) {
     for (unsigned i=0;i<sizeof(stream);i++) stream[i]=(uint8_t)~src[i];
     data_cache_hit_writeback_invalidate(stream,sizeof(stream));
     bool pi=mode>=3;
-    Clock c={0};
+    Clock c={.live=live,.compact=compact};
     dma_wait();
     uint32_t inbound=DMA_STATE, prior=t64_pi_read(), phase=t64_pi_set(T64_PI_WINDOW);
     if ((inbound&7) || phase!=T64_PI_WINDOW) {
@@ -462,8 +480,30 @@ static bool group_trial(unsigned sweep,unsigned group,unsigned mode) {
     if (!ok) return false;
     if (pi) data_cache_hit_invalidate(stream,sizeof(stream));
     unsigned errors=0;
+    uint32_t witness=2166136261u;
     for (unsigned h=0;h<4;h++) {
         Work *w=&work[h];
+        if (prefix) {
+            for (unsigned q=0;q<2;q++) {
+                for (unsigned i=0;i<live;i++)
+                    errors+=unpack(w->dots[q][i/8],i&7)!=p[h].qk[q][i];
+                if (compact)
+                    for (unsigned i=(live+7)/8;i<16;i++)
+                        for (unsigned half=0;half<2;half++)
+                            for (unsigned j=0;j<8;j++) errors+=w->dots[q][i][half][j]!=0xa5a5;
+                for (unsigned i=live;i<128;i++) errors+=w->a[q][i]!=0;
+                for (unsigned i=0;i<64;i++) {
+                    int32_t acc=0;
+                    for (unsigned t=0;t<live;t++)
+                        acc+=(int32_t)w->a[q][t]*p[h].v[t][i];
+                    errors+=unpack(w->sums[q][i/8],i&7)!=acc;
+                }
+            }
+            witness=extend(witness,w->a,sizeof(w->a));
+            witness=extend(witness,w->ws,sizeof(w->ws));
+            witness=extend(witness,w->out,sizeof(w->out));
+            continue;
+        }
         for (unsigned q=0;q<2;q++) {
             for (unsigned i=0;i<128;i++)
                 errors+=unpack(w->dots[q][i/8],i&7)!=p[h].qk[q][i];
@@ -475,7 +515,13 @@ static bool group_trial(unsigned sweep,unsigned group,unsigned mode) {
         errors+=memcmp(w->out,p[h].out,sizeof(w->out))!=0;
     }
     unsigned bad=pi && memcmp(stream,src,sizeof(stream));
-    debugf("GQAX,CHAIN,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
+    if (prefix) {
+        debugf("GQAX,LIVE,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
+            live,group,arm,c.calls,(unsigned long)c.ticks[P_ISSUE],(unsigned long)c.ticks[P_SEND],
+            (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
+            (unsigned long)c.ticks[P_DRAIN],(unsigned long)(c.last-begin),(unsigned long)prior,
+            (unsigned long)phase,(unsigned long)restored,(unsigned long)status,errors,bad,(unsigned long)witness);
+    } else debugf("GQAX,CHAIN,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%08lx,%lx,%u,%u,%08lx\n",
         sweep,group,mode,c.calls,(unsigned long)c.ticks[P_ISSUE],(unsigned long)c.ticks[P_SEND],
         (unsigned long)c.ticks[P_WAIT],(unsigned long)c.ticks[P_SOFT],(unsigned long)c.ticks[P_OUT],
         (unsigned long)c.ticks[P_DRAIN],(unsigned long)(c.last-begin),(unsigned long)prior,
@@ -533,9 +579,16 @@ int main(void) {
     for (unsigned t=0;ok && t<6;t++)
         for (unsigned j=0;ok && j<4;j++)
             for (unsigned i=0;ok && i<6;i++) {
-                ok=group_trial(t,(j+t)%4,(i+t+3*j)%6);
+                ok=group_trial(t,(j+t)%4,(i+t+3*j)%6,0,0);
                 sc64aux_poll();
             }
+    for (unsigned i=0;ok && i<128;i++)
+        for (unsigned j=0;ok && j<4;j++) {
+            unsigned live=(i*53)%128+1;
+            unsigned arm=(j+i/4)%4;
+            ok=group_trial(0,(live-1)%4,(arm&2)?5:2,live,arm);
+            sc64aux_poll();
+        }
     debugf("GQAX,DONE,1,%u,%u,%lu,%08lx\n",ok,n,(unsigned long)DONE,(unsigned long)*SP_STATUS);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }

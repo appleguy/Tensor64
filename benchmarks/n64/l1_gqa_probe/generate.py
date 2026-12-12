@@ -48,6 +48,42 @@ def encode(q, qs, ks, vs, k, v, expected=None):
     return blob
 
 
+def live_signature(data,n,group):
+    """Q held fixed, K/V prefix. Hash both coefficients, scales and final outputs in order."""
+    h = 2166136261
+    for head in range(4):
+        j = (4*group+head)*RECORD
+        def get(off,dtype,m):
+            return np.frombuffer(data,dtype,m,j+off).astype(np.dtype(dtype).newbyteorder("="))
+        q = get(0,">i2",128).reshape(2,64)
+        qs = get(256,">f4",2)
+        ks = get(264,">f2",n).astype("f4")
+        vs = get(520,">f2",n).astype("f4")
+        k = get(776,"i1",n*64).reshape(n,64)
+        v = get(8968,"i1",n*64).reshape(n,64)
+        dots = q.astype("i4") @ k.astype("i4").T
+        np.testing.assert_array_equal(dots, get(17160,">i4",256).reshape(2,128)[:,:n])
+        sc = (dots.astype("f4")*qs[:,None])*ks*np.float32(0.125)
+        prob = quant.expf(sc - sc.max(axis=1,keepdims=True))
+        coef = prob / quant.seq_sum(prob,axis=1)[:,None] * vs
+        ws = np.maximum(coef.max(axis=1)/np.float32(32767),np.float32(1e-12))
+        a = np.zeros((2,128),dtype="i2")
+        a[:,:n] = np.rint(coef/ws[:,None]).clip(0,32767).astype("i2")
+        av = a[:,:n].astype("i4") @ v.astype("i4")
+        out = av.astype("f4") * ws[:,None]
+        assert np.all(np.isfinite(out))
+        if n==128:
+            assert out.astype(">f4").tobytes()==data[j+RECORD-512:j+RECORD]
+        for x,t in ((a,">i2"),(ws,">f4"),(out,">f4")):
+            for b in x.astype(t).tobytes():
+                h=((h^b)*16777619)&0xffffffff
+    return f"{h:08x}"
+
+
+def live_pin(data):
+    return sha("".join(live_signature(data,n,(n-1)%4) for n in range(1,129)).encode())
+
+
 def capture(r):
     b = base64.b64decode(r["b64"],validate=True)
     assert sha(b) == r["sha"] and len(b) == 17672
