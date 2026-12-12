@@ -1,0 +1,28 @@
+{
+  "schema": "t64_matched_panel_v2",
+  "status": "Prospective design for a single 8 MiB system. No device results.",
+  "supersedes": "t64_rdram_c2k_dma_v1 reserved only as historical checkout evidence",
+  "controls": "Stock RI/RDRAM. PI Domain 1 E3fix-ceea59df 5/3/15/0. Readback and restore per window. Verify gateware independently.",
+  "design": {
+    "producer_bytes": [
+      57792,
+      74304,
+      262144
+    ],
+    "sp_tile_bytes": 1032,
+    "cpu_burst_read_bytes": 128,
+    "pi_offsets_hex": [
+      "201000",
+      "301000",
+      "401000",
+      "601000"
+    ],
+    "sp_hex": "250000",
+    "cpu_hex": "2a0000",
+    "repetitions": 5,
+    "extra": "1370496 bytes PI through two bands with optional 74304 byte consumers, contrasted against existing no-PI rows."
+  },
+  "primary": "For fixed profile, traffic and trial compare medians of matched concurrent elapsed ticks minus max(PI-alone, combined consumer-only) across addresses. Preserve signed samples. Completion first observed, actual device completion interval censored.",
+  "holdout": "Keep 601000 closed to any fit. Freeze an additive prediction from PI-alone at destination and consumer-only plus interaction measured at 401000, then report signed tick and relative error on all five matched trials for each size and mask.",
+  "limits": "Same controller. Physical address, row phase, video traffic and controller arbitration remain possible causes. The three-way label requires at least one observed busy sample for both DMA masters before a CPU burst. No measured overlap can be inferred from total ticks alone."
+}
