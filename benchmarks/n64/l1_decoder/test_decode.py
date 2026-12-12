@@ -116,3 +116,47 @@ def test_page_correction_is_accounted(tmp_path,monkeypatch):
 def test_exact_mailbox_count(suffix,rows):
     h=("LDEC,START,1,E3fix-ceea59df,m,c,0,0,128"+suffix+"\n").encode()
     assert score.expected_writes(h,128)==rows
+
+
+def test_abba_page_study():
+    h=b"LDEC,START,1,E3fix-ceea59df,m,c,0,0,1,1,1,1,1\n"
+    assert score.expected_writes(h,1)==26
+    rows = []
+    for k in range(16):
+        arm=k//4
+        site=(arm+k)&3
+        page=("12cc0000","13c20000")[site//2]
+        addr=("231300","425b00","231d00","426500")[site]
+        rows.append(f"S,{k},{page},{addr},{int(arm in (1,2))},0,0,0,0,0,33,34,40,f0305,f0305,40,0".split(","))
+    assert len(score.check_study(rows,b""))==16
+    rows[0][5:10]=["1","1","1","32","ab"]
+    assert score.check_study(rows,b"")[0]["got"]==0xab
+    rows[0][8]="33"
+    with pytest.raises(ValueError,match="page witness"):
+        score.check_study(rows,b"")
+    with pytest.raises(ValueError,match="page block count"):
+        score.check_study(rows[:15],b"")
+
+
+def test_loaded_page_study():
+    h=b"LDEC,START,1,E3fix-ceea59df,m,c,0,0,1,1,1,1,1,1\n"
+    assert score.expected_writes(h,1)==58
+    rows=[]
+    for k in range(48):
+        arm=k//6
+        site=(arm+k)%6
+        page=("12cc0000","13c20000","11c60000")[site//2]
+        addr=("231300","425b00","231d00","426500","231b00","426300")[site]
+        load=("1,6500,6506" if arm in (1,2,5,6) else "0,0,0")
+        split=int(arm in (1,3,4,6))
+        rows.append(f"S,{k},{page},{addr},{split},0,0,0,0,0,3300000,7000000,40,f0305,f0305,40,0,{load}".split(","))
+    result=score.check_study(rows,b"",True)
+    from collections import Counter
+    counts=Counter((r["page"],r["dst"],r["active"],r["split"]) for r in result)
+    assert len(counts)==24 and set(counts.values())=={2}
+    for i,index,wrong in [(0,17,"1"), (6,18,"0"), (6,19,"6500"), (0,4,"1"),(3,13,"f0405")]:
+        old=rows[i][index]
+        rows[i][index]=wrong
+        with pytest.raises(ValueError):
+            score.check_study(rows,b"",True)
+        rows[i][index]=old

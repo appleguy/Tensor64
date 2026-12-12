@@ -16,11 +16,11 @@ def sha(value):
 def expected_writes(header, count):
     """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/A][/E], DONE."""
     info = header.strip().split(b",")[1:]
-    require(8 <= len(info) <= 11 and info[0] == b"START" and
+    require(8 <= len(info) <= 13 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
-    edge = len(info) == 11 and info[10] == b"1"
+    edge = len(info) >= 11 and info[10] == b"1"
     stride = 2 + int(len(info) >= 10 and info[9] == b"1") + int(edge)
-    return 5 + int(edge) + count * stride
+    return 5 + int(edge) + count * stride + {12:16, 13:48}.get(len(info),0)
 
 
 def media_check(rom, manifest, readback=None):
@@ -65,6 +65,46 @@ def check_bus(values):
     require(before==restore and fast==end==0xf0305 and err==0,"PI setting or error")
 
 
+def check_study(lines, media, load_test=False):
+    require(len(lines) == (48 if load_test else 16), "page block count")
+    rows = []
+    for k,row in enumerate(lines):
+        require(len(row) == (20 if load_test else 17) and row[:2] == ["S",str(k)], "page block")
+        width=6 if load_test else 4
+        arm=k//width
+        site=(k+arm)%width
+        p=site//2
+        page,addr=[int(x,16) for x in row[2:4]]
+        split,bad,signature,words,first=[int(x) for x in row[4:9]]
+        got=int(row[9],16)
+        dma,ticks=map(int,row[10:12])
+        check_bus(row[12:17])
+        load={}
+        if load_test:
+            active,sp,tail=map(int,row[17:])
+            require(active==int(arm in (1,2,5,6)), "SP mode")
+            require((0<sp<=tail-4<2**32 and sp*128<ticks) if active else
+                    (sp==tail==0), "SP progress")
+            load=dict(active=active,sp_issued=sp,sp_bytes=sp*2048,drained=tail)
+        require(page==(0x12cc0000,0x13c20000,0x11c60000)[p] and
+                addr==(0x230000,0x424800)[site&1]+(0x1300,0x1d00,0x1b00)[p] and
+                split==int(arm in ((1,3,4,6) if load_test else (1,2))), "page condition")
+        require(0<dma<=ticks<46875000*10 and 0<=signature<=bad<=4096 and
+                bad<=words<=(bad-signature)*64+signature and
+                0<=first<4096*64 and 0<=got<2**32, "page bounds")
+        loc=page-0x10000000-128+(first%64)*4
+        want=int.from_bytes(media[loc:loc+4],"big")
+        if bad:
+            require(want!=got and (signature<bad or
+                    (first%64==32 and got>>16==want>>16)), "page witness")
+        else:
+            require(not first and not got, "page clean")
+        rows.append(dict(block=k,page=page,dst=addr,split=split,windows=4096,
+                         bad=bad,signature=signature,words=words,first=first if bad else None,
+                         got=got if bad else None,want=want if bad else None,dma=dma,ticks=ticks,**load))
+    return rows
+
+
 def check(log,rom,manifest,console_session=None):
     d=media_check(rom,manifest)
     blob=Path(log).read_bytes()
@@ -77,10 +117,17 @@ def check(log,rom,manifest,console_session=None):
     ev=[s.split(",")[1:] for s in lines if s.startswith("LDEC,")]
     pin=sha(Path(manifest).read_bytes())
     head,arena,cold=ev[:3]
-    require(8<=len(head)<=11 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
+    require(8<=len(head)<=13 and all(flag in ('0','1') for flag in head[8:]) and head[:5]==["START","1","E3fix-ceea59df",pin,d["capsule"]],"source identity")
     n=int(head[7])
     gqa=len(head)>9 and int(head[9])==1
-    edge = len(head) == 11
+    edge = len(head) >= 11
+    study=[]
+    if len(head)>=12:
+        require(all(flag=="1" for flag in head[11:]) and n<=4, "unexpected page test")
+        load_test=len(head)==13
+        end=4+(48 if load_test else 16)
+        study=check_study(ev[4:end],Path(rom).read_bytes(),load_test)
+        ev=ev[:4]+ev[end:]
     fixes=[]
     if edge:
         require(head[10]=="1","guard mode")
@@ -141,7 +188,7 @@ def check(log,rom,manifest,console_session=None):
     return dict(evidence="PHYS" if console_session else "EMU",scope="teacher forced, real staged Engram rows, no SD",
                 rom=identity,manifest=pin,capsule=d["capsule"],log=sha(blob),arena=arena[1:-1],
                 positions=n,cold=int(cold[1]),pipeline=bool(len(head)>8 and int(head[8])),tokens=tokens,**({"gqa_rsp":gqa} if len(head)>9 else {}),
-                **({"page_guard":fixes} if edge else {}))
+                **({"page_study":study} if study else {}), **({"page_guard":fixes} if edge else {}))
 
 
 if __name__=="__main__":

@@ -20,6 +20,17 @@ $(BUILD_DIR)/page_heads.inc: page_heads.py capsule.bin manifest.json
 	python3 -B page_heads.py > $@.tmp
 	mv $@.tmp $@
 endif
+PAGE_TEST ?= 0
+ifeq ($(PAGE_TEST),1)
+CFLAGS += -DL1_PAGE_TEST=1
+$(BUILD_DIR)/l1_decoder.elf: $(BUILD_DIR)/rsp_dma_loop.o
+$(BUILD_DIR)/rsp_dma_loop.o: rsp_dma_loop.S ../cpu_data_path_probe/rsp_dma_loop.S
+$(BUILD_DIR)/main.o: page_test.h $(BUILD_DIR)/page_test.inc
+$(BUILD_DIR)/page_test.inc: page_test.py page_heads.py capsule.bin manifest.json
+	mkdir -p $(BUILD_DIR)
+	python3 -B page_test.py > $@.tmp
+	mv $@.tmp $@
+endif
 L1_DELAY_MS ?= 0
 CFLAGS += -DL1_DELAY_MS=$(L1_DELAY_MS)
 ifneq ($(filter 1 2,$(TRACE_PI)),)

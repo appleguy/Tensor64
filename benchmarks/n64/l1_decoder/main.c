@@ -90,6 +90,9 @@ static void l1_dma(unsigned bus,unsigned dst,unsigned n) {
     l1_pi_start(bus,dst,n);
     l1_pi_finish();
 }
+#if L1_PAGE_TEST
+#include "page_test.h"
+#endif
 static uint32_t crc(const void *src,unsigned n) {
     const uint8_t *p=src;
     uint32_t c=~0u;
@@ -216,7 +219,12 @@ int main(void) {
     uint32_t incoming=PI_STATE;
     if ((incoming&7)==4) {PI_STATE=1; __asm__ volatile("sync" ::: "memory");}
     uint32_t idle=PI_STATE;
-#if L1_EDGE
+#if L1_PAGE_TEST
+#if !L1_EDGE
+#error Page experiment requires normal guard on decode
+#endif
+#define L1_START_SUFFIX ",1,1,1"
+#elif L1_EDGE
 #define L1_START_SUFFIX ",1"
 #else
 #define L1_START_SUFFIX ""
@@ -237,6 +245,9 @@ int main(void) {
                U(end),U(restore),U(pi_err),ok);
 #if L1_EDGE
         l1_guard_report(128);
+#endif
+#if L1_PAGE_TEST
+        if (ok) l1_exercise_pages();
 #endif
         l1_work *w=l1_reset();
 #if L1_DELAY_MS
