@@ -147,7 +147,8 @@ def verify_story(item, rom_sha, installed):
          and item['ri_changes'] is False and item['terminal'] == 'LDEC,DONE,1,1,128'
          and v['rom'] == item['rom_sha256'] == rom_sha and v['log'] == item['log_sha256']
          and v['evidence'] == 'PHYS', 'wrong story identity')
-    need(v['positions'] == 128 and v['prompt_length'] == 11 and v['generated'] == 118
+    need(v['positions'] == 128 and type(v['prompt_length']) is int and 1 <= v['prompt_length'] < 128
+         and type(v['generated']) is int and v['generated'] == 129 - v['prompt_length']
          and v['wire'] == r['wire'] == 2 and v['gqa_rsp'] and v['pipeline']
          and len(v['page_guard']) == 129
          and all(p['checks'] == p['restored'] > 0 and p['repairs'] == 0 for p in v['page_guard']),

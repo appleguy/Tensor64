@@ -18,13 +18,19 @@ def cname(s):
     return s.upper().replace(".", "_").removesuffix("_WEIGHT")
 
 
-def generate(co, tag, row, out, story=None):
+def generate(co, tag, row, out, story=None, prompt_key=None):
     if not __debug__:
         raise RuntimeError("need validation enabled")
     root = co/"console"/"l1-decode-20261212"
     suffix = "" if story is None else f"-story{story}"
+    if prompt_key is not None:
+        if (story is None or not prompt_key or not prompt_key.isascii()
+                or not prompt_key.replace("-", "").isalnum() or len(prompt_key) > 40):
+            raise ValueError("invalid prompt key")
+        suffix += "-" + prompt_key
     data = np.load(root/f"l1-oracle-{tag}-r{row}{suffix}-20261212.npz", allow_pickle=False)
     ident = json.loads(str(data["identity"]))
+    assert ident.get("prompt_key") == prompt_key
     index_bytes = (co/"deployment"/f"l1-cart-v3-index-{tag}-20261212.json").read_bytes()
     ix = json.loads(index_bytes)
     boot = json.loads((co/"deployment"/f"l1-boot-v3-{tag}-20261212.json").read_bytes())
@@ -191,5 +197,6 @@ if __name__ == "__main__":
     p.add_argument("--tag",default="5b")
     p.add_argument("--row",type=int,default=335)
     p.add_argument("--story",type=int,metavar="SEED")
+    p.add_argument("--prompt-key")
     a=p.parse_args()
-    print(json.dumps(generate(a.co,a.tag,a.row,a.out,a.story),sort_keys=True))
+    print(json.dumps(generate(a.co,a.tag,a.row,a.out,a.story,a.prompt_key),sort_keys=True))

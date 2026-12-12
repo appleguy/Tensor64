@@ -23,6 +23,11 @@ def test_story_keep_and_reentry(tmp_path):
     p = tmp_path/'test.json'
     p.write_text(json.dumps(item))
     assert panel.previous_story(p, installed, 'rom')['restored'] == panel.DEMO
+    for n in (1, 6, 31, 127):
+        panel.verify_story(dict(item, verified=dict(v, prompt_length=n, generated=129-n)), 'rom', installed)
+    for n in (0, 128, True, 11.0):
+        with pytest.raises(ValueError):
+            panel.verify_story(dict(item, verified=dict(v, prompt_length=n, generated=129-n)), 'rom', installed)
     for target in (None,'other'):
         with pytest.raises(ValueError):
             panel.previous_story(p, installed, target)
