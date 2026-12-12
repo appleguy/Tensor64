@@ -308,6 +308,28 @@ def verify_bytes(data: bytes, profile: str) -> dict:
                 errors.append("RI timing sample has malformed numeric fields")
         if actual != expected or len(samples) != len(expected):
             errors.append(f"RI paired raw timing sample set incomplete: expected {len(expected)}, found {len(samples)}")
+        tails = records.get("TAIL", [])
+        tail_by_condition: dict[str, dict[str, str]] = {}
+        for row in tails:
+            condition = row.get("condition", "")
+            if condition in tail_by_condition:
+                errors.append(f"duplicate RI refresh-tail row for {condition}")
+            tail_by_condition[condition] = row
+        if set(tail_by_condition) != {"boot", "candidate"} or len(tails) != 2:
+            errors.append("RI refresh-tail panel set incomplete")
+        for condition in ("boot", "candidate"):
+            row = tail_by_condition.get(condition, {})
+            require(row, "metric", "pi_tail8k", "RI refresh-tail metric")
+            require(row, "n", "896", f"RI refresh-tail sample count ({condition})")
+            try:
+                values = [int(row.get(key, "0")) for key in ("min", "p50", "p95", "p99", "max")]
+            except ValueError:
+                errors.append(f"RI refresh-tail row has malformed numeric fields ({condition})")
+                continue
+            if values[0] <= 0:
+                errors.append(f"RI refresh-tail row has nonpositive raw Count ticks ({condition})")
+            if any(left > right for left, right in zip(values, values[1:])):
+                errors.append(f"RI refresh-tail percentiles are not monotone ({condition})")
         restore = next((r for r in records.get("RESTORE", []) if r.get("profile") == "ri_refresh"), {})
         require(restore, "attempted", "1", "RI restore")
         require(restore, "pass", "1", "RI restore")

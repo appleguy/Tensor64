@@ -56,6 +56,8 @@ def ri_records() -> list[str]:
         for metric in ("row_hit", "row_miss", "sequential_fill", "pi64k", "sp64k", "pi_sp_concurrent"):
             for rep in range(1, 8):
                 rows.append(f"T64LADDER,SAMPLE,condition={condition},chip=2,metric={metric},rep={rep},ticks=10000")
+        rows.append(f"T64LADDER,TAIL,condition={condition},metric=pi_tail8k,n=896,"
+                    "min=30000,p50=30100,p95=30500,p99=31000,max=32000")
     rows.extend([
         "T64LADDER,RESTORE,profile=ri_refresh,attempted=1,pass=1,boot_raw=00003634,readback_raw=00013634,bank16=1",
         "T64LADDER,REGISTER,phase=final,raw=00013634,boot_raw=00003634,masked_match=1,bank16=1",
@@ -182,6 +184,16 @@ class RIRefreshStrictStopTests(unittest.TestCase):
 
     def test_clean_rung_fixture_passes(self) -> None:
         self.assertTrue(verify_bytes(capture(ri_records()), "ri_refresh")["passed"])
+
+    def test_missing_refresh_tail_fails(self) -> None:
+        rows = [row for row in ri_records() if not row.startswith("T64LADDER,TAIL")]
+        self.assert_rejected(rows, "refresh-tail")
+
+    def test_nonmonotone_refresh_tail_fails(self) -> None:
+        rows = [row.replace("p95=30500,p99=31000", "p95=31500,p99=31000")
+                if row.startswith("T64LADDER,TAIL,condition=boot") else row
+                for row in ri_records()]
+        self.assert_rejected(rows, "monotone")
 
     def test_boot_field_mismatch_fails(self) -> None:
         rows = ri_records()

@@ -1,6 +1,7 @@
 /* One-field HOST-built timing-ladder probes. Shared v6 helpers are included so
  * stack placement, code/data isolation, RAS register access, Count timing and
  * crash recovery stay on the existing probe path. */
+#include <stdlib.h>
 #define main t64_ras_original_readonly_main
 #include "main.c"
 #include "../common/t64_status.h"
@@ -26,6 +27,11 @@
 #define LADDER_TIMING_TIMEOUT_TICKS (COUNT_HZ * 30u)
 #define LADDER_CHECK_WORDS 131072u
 #define LADDER_STACK_CANARY_WORDS 64u
+/* Refresh-tail panel: repeated 8 KiB PI reads, each timed issue-to-done.
+ * 128 transfers x 7 windows = 896 samples per condition; the natural phase
+ * drift across ~1.4 s samples every refresh phase without a phase register. */
+#define LADDER_TAIL_TRANSFERS 128u
+#define LADDER_TAIL_BYTES 8192u
 #define LADDER_PAK_SLOW 1
 #define LADDER_RI_REFRESH 2
 #define LADDER_CHIP2_TIGHT 3
@@ -319,8 +325,56 @@ static bool ladder_pi_ref_crc(uint32_t dest, uint32_t *crc_out)
     return ok && !(g_pi_status_last & PI_ERROR_MASK);
 }
 
+/* One 8 KiB PI DMA at the current RI timing, timed issue-to-done. The transfer
+ * length is fixed, so the spread across samples is queueing/refresh tail. */
+static bool ladder_pi_tail_timed(uint32_t dest, uint32_t *ticks_out)
+{
+    uintptr_t dc = KSEG0(dest);
+    data_cache_hit_writeback_invalidate((void *)dc, LADDER_TAIL_BYTES);
+    if (!pi_wait_idle(COUNT_HZ))
+        return false;
+    uint32_t t0 = C0_COUNT();
+    PI_STATUS_REG = 2u;
+    PI_DRAM_REG = dest;
+    PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
+    PI_WR_LEN_REG = LADDER_TAIL_BYTES - 1u;
+    if (!pi_wait_idle(COUNT_HZ))
+        return false;
+    *ticks_out = C0_COUNT() - t0;
+    data_cache_hit_invalidate((void *)dc, LADDER_TAIL_BYTES);
+    g_pi_status_last = PI_STATUS_REG;
+    return !(g_pi_status_last & PI_ERROR_MASK);
+}
+
+static int ladder_u32_cmp(const void *a, const void *b)
+{
+    uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return (x > y) - (x < y);
+}
+
+static uint32_t ladder_pct_index(unsigned percent, unsigned count)
+{
+    unsigned rank = (percent * count + 99u) / 100u;
+    return rank ? rank - 1u : 0u;
+}
+
+static bool ladder_emit_tail(const char *condition, uint32_t *ticks,
+                             unsigned count)
+{
+    qsort(ticks, count, sizeof(*ticks), ladder_u32_cmp);
+    return ladder_emit(LADDER_PREFIX ",TAIL,condition=%s,metric=pi_tail8k,n=%u"
+                       ",min=%" PRIu32 ",p50=%" PRIu32 ",p95=%" PRIu32
+                       ",p99=%" PRIu32 ",max=%" PRIu32 "\n",
+                       condition, count, ticks[0],
+                       ticks[ladder_pct_index(50u, count)],
+                       ticks[ladder_pct_index(95u, count)],
+                       ticks[ladder_pct_index(99u, count)],
+                       ticks[count - 1u]);
+}
+
 static bool ladder_timing_panel(const char *condition, uint32_t base)
 {
+    static uint32_t tail_ticks[LADDER_TAIL_TRANSFERS * REPS_FULL];
     uint32_t samples[LM_COUNT][REPS_FULL] = {{0}};
     uint32_t started = C0_COUNT();
     uintptr_t p0 = KSEG1(base + 0x40000u);
@@ -355,6 +409,12 @@ static bool ladder_timing_panel(const char *condition, uint32_t base)
         enable_interrupts();
         if (!sp_ok || !pi_sp_timed(base, &samples[LM_PI_SP][rep]))
             return false;
+        for (unsigned t = 0; t < LADDER_TAIL_TRANSFERS; ++t) {
+            uint32_t ticks;
+            if (!ladder_pi_tail_timed(base + 0x1A0000u, &ticks))
+                return false;
+            tail_ticks[rep * LADDER_TAIL_TRANSFERS + t] = ticks;
+        }
         if ((uint32_t)(C0_COUNT() - started) > LADDER_TIMING_TIMEOUT_TICKS)
             return false;
     }
@@ -364,6 +424,9 @@ static bool ladder_timing_panel(const char *condition, uint32_t base)
             if (!ladder_emit(LADDER_PREFIX ",SAMPLE,condition=%s,chip=2,metric=%s,rep=%u,ticks=%" PRIu32 "\n",
                              condition, ladder_metric_name[metric], rep + 1u, samples[metric][rep]))
                 return false;
+    if (!ladder_emit_tail(condition, tail_ticks,
+                          LADDER_TAIL_TRANSFERS * REPS_FULL))
+        return false;
     return true;
 }
 
