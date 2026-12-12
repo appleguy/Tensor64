@@ -364,8 +364,9 @@ def timeline(s, r):
     return sorted((a for a in s.spans if r in a.resources), key=lambda a: a.start)
 
 
-def simulate(c=Config()):
-    graph = Decode(c).build()
+def simulate(c=Config(), *, decoder=None):
+    """Run the standard decode graph or an explicitly selected variant factory."""
+    graph = (Decode if decoder is None else decoder)(c).build()
     initial = schedule_frontier(graph.tasks, RESOURCES)
     schedule = initial
     # One deterministic overlap correction around the independent schedule.
