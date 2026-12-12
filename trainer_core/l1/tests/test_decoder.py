@@ -83,6 +83,34 @@ def test_float_incremental_matches_prefix(toy):
     assert np.array_equal(routes, step_routes)
 
 
+@pytest.mark.parametrize("width", [29, 128, 512])
+def test_weight_only_projection_rotating_batch_size(width):
+    rng = np.random.default_rng(7451 + width)
+    engine = decoder.Decoder(decoder.Weights(None, {}, 128), decoder.BASE_VARIANTS["w4"])
+    inputs = rng.standard_normal((17, 512), dtype=np.float32)
+    weight = rng.standard_normal((width, 512), dtype=np.float32)
+    whole = engine._project(inputs, weight)
+    single = np.concatenate([engine._project(row[None], weight) for row in inputs])
+    np.testing.assert_array_equal(whole, single)
+    np.testing.assert_allclose(whole, inputs.astype(np.float64) @ weight.T, atol=5e-5, rtol=5e-6)
+
+
+def test_weight_only_attention_prefix_and_segment_boundaries():
+    rng = np.random.default_rng(7452)
+    n = 45
+    segment = np.repeat([0, 1, 2, -1], [17, 1, 25, 2])
+    visible = np.tril(segment[:, None] == segment) & (segment[:, None] >= 0)
+    np.fill_diagonal(visible, True)
+    q = rng.standard_normal((n, 8, 64), dtype=np.float32)
+    k, v = rng.standard_normal((2, n, 4, 64), dtype=np.float32)
+    attention = decoder.attention_float_batched
+    whole = attention(q, k, v, visible, prefix_exact=True)
+    steps = np.concatenate([attention(q[i:i+1], k[:i+1], v[:i+1], visible[i:i+1, :i+1],
+                                      prefix_exact=True) for i in range(n)])
+    np.testing.assert_array_equal(whole, steps)
+    np.testing.assert_allclose(whole, attention(q, k, v, visible), rtol=1e-5, atol=1e-6)
+
+
 def test_derive_positions_before_hashing_or_reject_mixed_history(toy):
     weights, ids, pos, segment = toy
     engine = decoder.Decoder(weights, decoder.BASE_VARIANTS["float"])

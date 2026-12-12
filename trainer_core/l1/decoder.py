@@ -50,6 +50,10 @@ class Variant:
     fold16: bool = False         # Experimental LUV path, W4 inputs only
 
     @property
+    def weight_only_w4(self) -> bool:
+        return self.weights == "w4" and self.act == "float"
+
+    @property
     def guest_nonlinear(self) -> bool:
         if self.gate == "guest":
             return True
@@ -147,7 +151,7 @@ def rope_apply(x: np.ndarray, cos: np.ndarray, sin: np.ndarray) -> np.ndarray:
 
 
 def attention_float_batched(q: np.ndarray, k: np.ndarray, v: np.ndarray, causal,
-                            heads: int = Q_HEADS) -> np.ndarray:
+                            heads: int = Q_HEADS, *, prefix_exact=False) -> np.ndarray:
     """FP32 causal GQA attention, q [T,H,64], k/v [T,KV,64]."""
     length = q.shape[0]
     heads_per_kv = heads // k.shape[1]
@@ -155,15 +159,27 @@ def attention_float_batched(q: np.ndarray, k: np.ndarray, v: np.ndarray, causal,
     assert causal.shape == (length, len(k))
     for head in range(heads):
         kv = head // heads_per_kv
-        scores = np.matmul(q[:, head, :].astype(np.float32),
-                           k[:, kv, :].astype(np.float32).T)
+        query = q[:, head, :].astype(np.float32)
+        key = k[:, kv, :].astype(np.float32)
+        value = v[:, kv, :].astype(np.float32)
+        if prefix_exact:
+            # Keep the channel reduction independent of the number of keys.
+            scores = np.einsum("id,jd->ij", query, key, optimize=False)
+        else:
+            scores = np.matmul(query, key.T)
         scores = (scores * F32(0.125)).astype(np.float32)
         scores = np.where(causal, scores, F32(-np.inf))
         maximum = scores.max(axis=1, keepdims=True)
-        weights = np.exp((scores - maximum).astype(np.float32)).astype(np.float32)
+        # libm and SIMD expf can round the trailing elements differently.
+        precision = np.float64 if prefix_exact else np.float32
+        weights = np.exp(scores - maximum, dtype=precision).astype(np.float32)
         total = quant.seq_sum(weights, axis=1)[:, None]
         weights = (weights / total).astype(np.float32)
-        out[:, head, :] = np.matmul(weights, v[:, kv, :].astype(np.float32))
+        if prefix_exact:
+            # Increasing-key order. Masked future weights are exactly zero.
+            out[:, head, :] = np.einsum("ij,jd->id", weights, value, optimize=False)
+        else:
+            out[:, head, :] = np.matmul(weights, value)
     return out
 
 
@@ -409,17 +425,29 @@ class Decoder:
             return self.w.dequant_stack(name)
         raise ValueError(f"unknown weight mode {mode}")
 
+    def _project(self, x, weight):
+        """Match incremental GEMV in the weight-only W4 diagnostic.
+
+        GEMM can change reduction order with the number of tokens or selected
+        expert rows. The fixed-point decoder and fast FP baselines have their
+        own numerical contracts.
+        """
+        x = np.asarray(x, dtype=np.float32)
+        if self.variant.weight_only_w4:
+            return np.matmul(x[:, None, :], weight.T)[:, 0, :]
+        return np.matmul(x, weight.T).astype(np.float32)
+
     def linear(self, name: str, x: np.ndarray, component: str = "auto") -> np.ndarray:
         x = np.ascontiguousarray(x, dtype=np.float32)
         if component == "packed":
             return self.gemv_q6(self.w.pack_w4(name), x)
         mode = self._mode(component)
         if mode in ("float", "fp16"):
-            return np.matmul(x, self.matrix(name, component).T).astype(np.float32)
+            return self._project(x, self.matrix(name, component))
         if mode == "w4":
             if self.variant.act == "q6" and component == "auto":
                 return self.gemv_q6(self.w.pack_w4(name), x)
-            return np.matmul(x, self.w.dequant(name).T).astype(np.float32)
+            return self._project(x, self.w.dequant(name))
         raise ValueError(f"unknown weight mode {mode}")
 
     def gemv_q6(self, matrix: quant.W4, x: np.ndarray) -> np.ndarray:
@@ -470,12 +498,12 @@ class Decoder:
         if self.variant.weights == "w4" and self.variant.act == "q6":
             return self.gemv_q6_stack(name, plane, x)
         weight = self.matrix_stack(name)[plane]
-        return np.matmul(np.asarray(x, dtype=np.float32), weight.T).astype(np.float32)
+        return self._project(x, weight)
 
     def router_scores(self, name: str, z: np.ndarray) -> np.ndarray:
         if self.variant.router == "float":
             weight = self.w.state_f32(name)
-            return np.matmul(np.asarray(z, dtype=np.float32), weight.T).astype(np.float32)
+            return self._project(z, weight)
         return quant.w8_scores(self.w.pack_router(name), z)
 
     def gain(self, name: str, index=None):
@@ -517,11 +545,13 @@ class Decoder:
         raise ValueError(mode)
 
     def attend_out(self, prefix, q, history, causal):
+        exact = self.variant.weight_only_w4
         if self.variant.attn in ("float", "fp16"):
-            out = attention_float_batched(q, *history.data, causal)
+            out = attention_float_batched(q, *history.data, causal, prefix_exact=exact)
         elif self.variant.attn == "ideal":
             kc, ks, vc, vs = history.data
-            out = attention_float_batched(q, kc * ks[..., None], vc * vs[..., None], causal)
+            out = attention_float_batched(q, kc * ks[..., None], vc * vs[..., None], causal,
+                                          prefix_exact=exact)
         else:
             qc, qs = quantize_q_heads(q)
             out = quant.attention_fixed(qc, qs, *history.data, causal)
@@ -610,12 +640,11 @@ class Decoder:
             return self.gemv_q6(self.w.pack_w4(b),
                                 self.gemv_q6(self.w.pack_w4(a), z))
         if mode == "float":
-            return np.matmul(np.matmul(z, self.w.state_f32(a).T),
-                             self.w.state_f32(b).T).astype(np.float32)
+            return self._project(self._project(z, self.w.state_f32(a)), self.w.state_f32(b))
         if mode == "w4":
             da = self.w.dequant(a)
             db = self.w.dequant(b)
-            return np.matmul(np.matmul(z, da.T), db.T).astype(np.float32)
+            return self._project(self._project(z, da), db)
         # auto
         return self.linear(b, self.linear(a, z))
 
