@@ -170,21 +170,32 @@ def issue(fast):
 def generate(source=None, root=Path("obj")):
     blob = Path(source).read_bytes() if source else synth()
     panel, activations, gold = build(blob[:173057])
-    assert len(blob) in (140289, 173057, 189473)
+    qkv = len(blob) == 2*189473
+    assert len(blob) in (140289, 173057, 189473) or qkv
+    if qkv:
+        # Q followed by K and V in stripe order. Pin each input representation
+        # independently. Do not share storage if even one input byte differs.
+        part = blob[189473:]
+        assert part[132097:140289] == blob[132097:140289]
+        assert part[173057:] == blob[173057:189473]
+        kv, other, labels = build(part[:173057])
+        assert activations == other
+        panel += kv
+        gold = [a+b for a,b in zip(gold,labels,strict=True)]
     fs = root / "fsroot"
     fs.mkdir(parents=True, exist_ok=True)
     (fs / "panel.bin").write_bytes(panel)
     (root / "exact.inc").write_text(issue(False))
     (root / "fast.inc").write_text(issue(True))
-    h = [f'#define SOURCE_SHA "{sha256(blob).hexdigest()}"',
+    h = [f'#define W4_QKV {int(qkv)}', f'#define SOURCE_SHA "{sha256(blob).hexdigest()}"',
          f'#define PANEL_FNV 0x{fnv(panel):08x}u',
          f'#define PARTIAL_FNV 0x{fnv(panel[:74304]):08x}u',
          f'#define SHORT_FNV 0x{fnv(panel[:16512]):08x}u']
     for decl, data in [("int16_t acts", activations), ("int32_t gold", gold)]:
-        h.append(f"static const {decl}[{len(data)}][512] ALIGNED = {{")
+        h.append(f"static const {decl}[{len(data)}][{len(data[0])}] ALIGNED = {{")
         h.extend("{" + ",".join(map(str, row)) + "}," for row in data)
         h.append("};")
-    if len(blob) == 189473:
+    if qkv or len(blob) == 189473:
         raw = struct.unpack_from(">4096f", blob, 173057)
         factors = struct.unpack_from(">8f", blob, 189441)
 

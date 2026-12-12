@@ -16,7 +16,7 @@
 
 DEFINE_RSP_UCODE(rsp_l1w4);
 
-enum { N=512, STRIPES=16, CASES=8, TRIALS=3, COUNT_HZ=46875000 };
+enum { N=512, STRIPES=W4_QKV?32:16, ROWS=STRIPES*32, CASES=8, TRIALS=3, COUNT_HZ=46875000 };
 enum { KERNEL, RESIDENT, SHORT, LONG, CPU_LAST, PI_LAST, MODES };
 #define PUBLISHED (SP_DMEM[0xf10 / 4])
 
@@ -25,11 +25,11 @@ typedef struct {
     struct { int16_t high, low; } bias[8];
 } operand;
 _Static_assert(sizeof(operand)==1568, "activation DMA length");
-static uint8_t body[16*8*1032] ALIGNED;
+static uint8_t body[STRIPES*8*1032] ALIGNED;
 static uint8_t pending[74304] ALIGNED;
 static operand act ALIGNED;
-static uint16_t halves[2*N] ALIGNED;
-static float out[N] ALIGNED;
+static uint16_t halves[2*ROWS] ALIGNED;
+static float out[ROWS] ALIGNED;
 static uint32_t args[8] ALIGNED;
 static uint32_t cart;
 
@@ -41,8 +41,15 @@ static uint32_t hash32(const void *p, unsigned n) {
 }
 
 #if W4_FP
+#if W4_QKV && !T64_W4_CPU
+#error Build the QKV comparison with T64_W4_CPU=1
+#endif
 #if T64_W4_CPU
+#if W4_QKV
+#define W4_VERSION "4"
+#else
 #define W4_VERSION "3"
+#endif
 _Static_assert(sizeof(((operand *)0)->group[0])==192, "cache line layout");
 #else
 #define W4_VERSION "2"
@@ -205,7 +212,7 @@ static void consume(unsigned stripe,float scale,unsigned variant) {
         create_four(out+first);
         create_four(out+first+16);
     }
-    if (variant==2) {
+    if (W4_QKV || variant==2) {
         const uint64_t mask=UINT64_C(0x0000ffff0000ffff);
         for (unsigned i=first; i<first+32; i+=4) {
             const uint16_t *p=halves+2*(i&~7u)+(i&7u);
@@ -230,8 +237,10 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     /* Latin rotation gives each (input, math, schedule) all three paths. */
     const unsigned variant=T64_W4_CPU?(trial+mode+id)%3:0;
     const bool early=W4_FP && mode>=CPU_LAST;
+#if !W4_QKV
     const bool last=!W4_FP && mode==CPU_LAST;
     const bool delay=!W4_FP && mode==PI_LAST;
+#endif
     const unsigned len=(mode==LONG || (early && mode==PI_LAST))?74304:mode>=SHORT?16512:0;
     uint32_t prior=0,phase=0,restore=0;
     dma_wait();
@@ -246,6 +255,49 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
     }
     memset(halves,0xa5,sizeof(halves));
     data_cache_hit_writeback_invalidate(halves,sizeof(halves));
+#if W4_QKV
+    /* Compare the same trained Q, K and V on every path. Input, weights,
+     * arithmetic and output order stay fixed. Only ownership duration
+     * and number of RSP launches change. RSP output count resets on load. */
+    float scale=0;
+    if (mode==KERNEL) scale=prepare(id,fast,1);
+    uint32_t begin=TICKS_READ(), pi=0, cpu=0, first=0, active=0, pack=0, setup=0;
+    if (early) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+    for (unsigned base=0; base<STRIPES;) {
+        const unsigned count=variant==2?STRIPES:(base?8:16);
+        const uint32_t p0=base?TICKS_READ():begin;
+        if (mode!=KERNEL && (base==0 || variant==0)) scale=prepare(id,fast,1);
+        const uint32_t prepared=TICKS_READ();
+        pack+=prepared-p0;
+        args[0]=PhysicalAddr(&act);
+        args[1]=PhysicalAddr(body+base*8*1032);
+        args[2]=PhysicalAddr(halves+base*64);
+        args[3]=count; args[4]=0; args[5]=fast;
+        data_cache_hit_writeback(args,sizeof(args));
+        rsp_load_data(args,sizeof(args),0xf00);
+        setup+=TICKS_READ()-prepared;
+        if (len && !early && !base) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+        const uint32_t run=TICKS_READ();
+        rsp_run_async();
+        for (unsigned s=0; s<count; ++s) {
+            while (PUBLISHED<=s) {
+                if ((*SP_STATUS&SP_STATUS_HALTED) || TICKS_READ()-run>COUNT_HZ) {
+                    if (PUBLISHED<=s) goto fail;
+                    break;
+                }
+            }
+            if (!base && !s) first=TICKS_READ()-run;
+            if (mode!=KERNEL) {
+                uint32_t t=TICKS_READ();
+                consume(base+s,scale,1);
+                cpu+=TICKS_READ()-t;
+            }
+        }
+        while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-run>COUNT_HZ) goto fail;
+        active+=TICKS_READ()-run;
+        base+=count;
+    }
+#else
     float scale=0;
     if (mode==KERNEL) scale=prepare(id,fast,variant);
     uint32_t begin=TICKS_READ(), pi=0, cpu=0, seen=0;
@@ -284,6 +336,8 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         cpu=TICKS_READ()-a;
     }
     if (delay) { pi=TICKS_READ(); dma_read_async(pending,cart,len); }
+    const uint32_t pack=prepared-begin, setup=launch-prepared, first=seen-run, active=stopped-run;
+#endif
     uint32_t ready=TICKS_READ();
     if (len) dma_wait();
     uint32_t end=TICKS_READ();
@@ -292,7 +346,7 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         if (prior!=restore || hash32(pending,len)!=(len==16512?SHORT_FNV:PARTIAL_FNV)) return false;
     }
     if (mode==KERNEL) data_cache_hit_invalidate(halves,sizeof(halves));
-    for (unsigned j=0; j<N; ++j) {
+    for (unsigned j=0; j<ROWS; ++j) {
         int32_t target=gold[fast*CASES+id][j];
         if (scale!=factor_for(id) || join(j)!=target || (mode!=KERNEL && out[j]!=(float)target*factor_for(id))) {
             debugf("ERROR,W4,trial=%u,mode=%u,fast=%u,id=%u,lane=%u,want=%ld,got=%ld\n",
@@ -301,8 +355,8 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         }
     }
     debugf("WFOUR,R,%u,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%lu,%08lx,%08lx,%08lx,%08lx\n",
-           trial,mode,fast,id,(unsigned long)(prepared-begin),(unsigned long)(launch-prepared),
-           (unsigned long)(seen-run),(unsigned long)(stopped-run),(unsigned long)cpu,
+           trial,mode,fast,id,(unsigned long)pack,(unsigned long)setup,
+           (unsigned long)first,(unsigned long)active,(unsigned long)cpu,
            (unsigned long)(ready-begin),(unsigned long)(end-ready),(unsigned long)(end-begin),len,
            (unsigned long)(len?pi-begin:0),(unsigned long)prior,(unsigned long)phase,
            (unsigned long)restore,(unsigned long)hash32(halves,sizeof(halves)));

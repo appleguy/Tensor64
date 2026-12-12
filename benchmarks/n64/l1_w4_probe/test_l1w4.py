@@ -108,7 +108,18 @@ def test_v2_fp32_roundtrip_and_factor_rejection(tmp_path):
     g.generate(fixture, tmp_path)
     assert "#define W4_FP 1" in (tmp_path/"fixture.h").read_text()
     assert (tmp_path/"fsroot"/"panel.bin").read_bytes() == panel
+    fixture.write_bytes(data + data)
+    g.generate(fixture, tmp_path)
+    header = (tmp_path/"fixture.h").read_text()
+    assert "#define W4_QKV 1" in header
+    assert "gold[16][1024]" in header
+    assert (tmp_path/"fsroot"/"panel.bin").read_bytes() == panel*2
     data[-1] ^= 1
+    bad = data + data
+    bad[-1] ^= 1
+    fixture.write_bytes(bad)
+    with pytest.raises(AssertionError):
+        g.generate(fixture, tmp_path)
     fixture.write_bytes(data)
     with pytest.raises(AssertionError):
         g.generate(fixture, tmp_path)
@@ -119,11 +130,11 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
 
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v in ["1", "2", "3"]:
+    for v in ["1", "2", "3", "4"]:
         head = "WFOUR,START," + v + ",E3fix-ceea59df," + "b"*64
         rom.write_bytes(head.encode())
         lines = ["ROM_SHA256=" + score.sha(rom), "ARES_SHA256=" + "1"*64,
-                 head + ",11223344,132096,3,8,1"]
+                 head + (",11223344,264192,3,8,1" if v == "4" else ",11223344,132096,3,8,1")]
         for t in range(3):
             for k in range(6):
                 m = (k + 2*t) % 6
@@ -137,19 +148,20 @@ def test_wfour_protocol_identity_and_early_dma(tmp_path):
                         row = [t, m, fast, case, 10, 3, 5, 60, 4 if m else 0, 86, 6, 92, length, start]
                         tail = "03,000f0305,03" if length else "0,0,0"
                         lines.append("WFOUR,R," + ",".join(map(str, row)) + f",{tail},{16*fast+case:08x}")
-        lines.append(f"WFOUR,DONE,{v},1,288,16,1")
+        count = 8 if v == "4" else 16
+        lines.append(f"WFOUR,DONE,{v},1,288,{count},1")
 
         def check(records):
             log.write_text("\n".join(records) + "\n")
             return score.check(log, rom)
 
         receipt = check(lines)
-        assert receipt["checked_i32"] == 147456 and receipt["evidence"] == "EMU"
-        prefix = "wide-" if v == "3" else ""
+        assert receipt["checked_i32"] == (294912 if v == "4" else 147456) and receipt["evidence"] == "EMU"
+        prefix = "fused-" if v == "4" else "wide-" if v == "3" else ""
         assert (prefix + "exact-early_long" in receipt["modes"]) == (v != "1")
-        assert len(receipt["modes"]) == (36 if v == "3" else 12)
+        assert len(receipt["modes"]) == (36 if v in ("3","4") else 12)
         mixed = lines.copy()
-        mixed[-1] = f"WFOUR,DONE,{int(v)%3+1},1,288,16,1"
+        mixed[-1] = f"WFOUR,DONE,{int(v)%4+1},1,288,16,1"
         with pytest.raises(AssertionError):
             check(mixed)
         swapped = lines.copy()

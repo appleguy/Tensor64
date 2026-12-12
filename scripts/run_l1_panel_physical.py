@@ -147,7 +147,7 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
     body = rom.read_bytes()
     versions = [v for v in (2, 3) if f'PANEL,START,{v},E3fix-ceea59df,'.encode() in body]
     core = b'CEIL,START,v=2,gateware_required=E3fix-ceea59df,' in body
-    w4_versions = [v for v in (1, 2, 3) if f'WFOUR,START,{v},E3fix-ceea59df,'.encode() in body]
+    w4_versions = [v for v in (1, 2, 3, 4) if f'WFOUR,START,{v},E3fix-ceea59df,'.encode() in body]
     need(len(w4_versions) <= 1, 'ambiguous W4 version')
     w4 = bool(w4_versions)
     need(sha(rom) == expect and len(versions)+int(core)+int(w4)==1

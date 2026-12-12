@@ -35,12 +35,12 @@ def check(log, rom, *, console_session=None, with_rows=False):
     assert len(guest) == 290
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    assert start[6:] == ["132096", "3", "8", "1"]
+    assert start[6:] == ["264192" if v == "4" else "132096", "3", "8", "1"]
     assert len(start[4]) == 64 and int(start[4], 16) and start[4].encode() in body
     assert len(start[5]) == 8 and int(start[5], 16)
-    assert done[:6] == ["WFOUR", "DONE", v, "1", "288", "16"] and len(done) == 7
+    assert done[:6] == ["WFOUR", "DONE", v, "1", "288", "8" if v == "4" else "16"] and len(done) == 7
     assert int(done[6], 16) & 13 == 1
     rows = []
     signatures = {}
@@ -53,7 +53,7 @@ def check(log, rom, *, console_session=None, with_rows=False):
                               for i, v in enumerate(record[2:])), strict=True))
         assert tuple(d[k] for k in FIELDS[:4]) == key
         mode = d["mode"]
-        if v == "3":
+        if v in ("3","4"):
             d["variant"] = (d["trial"] + mode + d["id"]) % 3
         assert all(0 <= d[k] <= d["total"] for k in FIELDS[4:12])
         assert 0 < d["first"] < d["active"] <= d["ready"] < HZ
@@ -67,7 +67,12 @@ def check(log, rom, *, console_session=None, with_rows=False):
             if v != "1" and mode in (4, 5):
                 assert 0 <= d["pi_start"] < d["pack"]
             else:
-                assert d["pack"] <= d["pi_start"] <= d["ready"]
+                if v == "4":
+                    # Pack is the sum over all commands. The PI start follows
+                    # only the first conversion and precedes the next commands.
+                    assert 0 < d["pi_start"] <= d["ready"]
+                else:
+                    assert d["pack"] <= d["pi_start"] <= d["ready"]
             if v == "1" and mode == 5:
                 assert d["pi_start"] >= d["active"] + d["pack"]
             else:
@@ -83,13 +88,16 @@ def check(log, rom, *, console_session=None, with_rows=False):
     result = dict(evidence="PHYS" if console_session else "EMU", count_hz=HZ, log_sha=sha(log),
                   rom_sha=digest, ares_sha=None if console_session else ares[0],
                   fixture=start[4], panel_fnv=start[5], phase="000f0305", signatures=signatures,
-                  trials=len(rows), checked_i32=512*len(rows), modes={})
+                  trials=len(rows), checked_i32=(1024 if v == "4" else 512)*len(rows), modes={})
     modes = MODES
     if v != "1":
         modes = MODES[:4] + ("early_short", "early_long")
         result["input"] = "fp32"
     variants = ("control", "cde", "wide") if v == "3" else ("",)
-    if v == "3":
+    if v == "4":
+        variants = ("separate", "reuse", "fused")
+        result.update(weights=264192, output_rows=1024, macs=524288)
+    if v in ("3","4"):
         result["variant_rule"] = "(trial+mode+id)%3"
     for a, variant in enumerate(variants):
         for f in (0, 1):
