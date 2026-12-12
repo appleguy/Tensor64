@@ -86,3 +86,17 @@ class L1Test(unittest.TestCase):
         self.assertLess(spans["p0.A.e0.gate.0.pi"].start, spans["p0.A.norm2"].end)
         self.assertEqual(early["traffic"], warm["traffic"])
 
+    def test_two_pass_specific_residuals(self):
+        r, s, g = simulate(Config(shape="deep512", adapters="both"))
+        self.assertEqual(r["allocation"]["model_rom"], 64455918)
+        self.assertEqual(r["allocation"]["rdram_margin"], 165736)
+        self.assertTrue(r["allocation"]["spill_coda_qo"])
+        self.assertEqual(r["traffic"]["projection_mac"], 44367872+10*65536)
+        self.assertEqual(r["traffic"]["weight_pi"], 13473792+256*1032)
+        self.assertEqual(r["traffic"]["requests"], 206)
+        extra = [a for a in s.spans if ".adapter_" in a.name and a.name.endswith(".rsp")]
+        self.assertEqual(len(extra), 20)
+        self.assertTrue(all(a.name.startswith(("p1.", "p2.")) for a in extra))
+        self.assertEqual(sum(m["bytes"] for name, m in g.labels.items()
+                             if name.startswith(("coda.q.", "coda.o."))
+                             and m["stage"] == "weights"), 256*1032)
