@@ -1,0 +1,27 @@
+# Paired L1 attention on the RSP
+
+This is a full-context two-head microbenchmark. It consumes distinct queries and a single 128 by 64 K and V plane. It makes no change to the trained attention graph, the repeated reads or the lifetime of any history. Run on stock RI with the E3fix 5/3/15/0 cartridge profile. The runner checks the installed firmware and restores the demo. Emulator output is used for correctness only.
+
+## Arithmetic
+
+Each vector holds eight positions for QK or eight dimensions for AV. LPV places eight signed bytes in the high bits. VMACF multiplies by the signed 16-bit query or the nonnegative coefficient and doubles the product. VMUDL on a zero vector initializes the accumulator without a rounding bias. Every intermediate sum fits in 48 bits, including the synthetic −128 tests. VSAR supplies the three 16-bit limbs. Multiplication by 128 with a 16-bit shift recovers the exact dot product. Only the low two limbs of the resulting accumulator are stored. Saturated destinations are ignored.
+
+The CPU converts positive, normal half scales, computes the stable softmax and scales the integer result. The accelerated arm uses the existing x5v6 softmax helper and folds the power-of-two head scale into the FP32 query scale. Exact output is checked on every row. The retained decoder oracle uses all original division operations. This finite check does not establish universal equivalence of the accelerated helper.
+
+## Service ledger
+
+| Operation | Input | Matrix | Output | Command | Transfers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| QK | 256 | 8,192 | 1,024 | 32 | 19 |
+| AV | 512 | 8,192 | 512 | 32 | 11 |
+
+Transfers count the SP command DMA. An independent sweep repeats only the matrix transfer per head in the same invocation. Paired storage occupies 512 bytes for the operands, 2,048 for the ping/pong tiles, 1,024 for outputs and 32 for the command. Highest used byte is 0xf1f. One transfer runs ahead. The RSP uses the same tile for both queries before it can be overwritten. K uses [16,64,8]. Blocked V uses [8,128,8]. Linear V uses [128,64] and skips 56 bytes after each eight-byte read. The skip field counts bytes per row. Matrix DMA byte counts agree between both paired layouts. The two layouts coexist only in the benchmark.
+
+Modes 0 and 5 use independent sweeps with blocked values. Modes 1 and 3 pair both heads with blocked values. Modes 2 and 4 pair both heads with strided reads of linear values. Modes 3–7 use the accelerated softmax. Modes 6 and 7 repeat modes 3 and 4 with one competing 16,512-byte cart read. That transfer starts before QK and must complete before return. Cold scale reads, SP launch, score conversion, coefficient publication and output scaling enter the timer. Fixture construction, KV append, overlay replacement, comparison and reporting are outside. Do not add a separate command DMA cost to observed wall time.
+
+## Reproduce
+
+1. Capture the paired inputs using `export/l1-fixed-20261211/l1-gqa-capture-20261212.py` under the L1 co-design workspace. Use the verified 3B V3 cart and pinned input windows. Twelve real pairs cover two rows and six read sites. The host checks batch against incremental results at the last query.
+2. Run `python3 generate.py <capture.jsonl> <fresh-directory>` in the host trainer environment. It adds four limit cases. The cross build needs gqa.bin and fixture.h in the build root. The Mac Pro wrapper `console/l1-gqa-20261212/l1-compile-gqa-20261212.py` sends the pinned sources and these two generated inputs.
+3. Run `python3 score_gqa.py functional.log l1_gqa_probe.z64` on the Ares log. Supply that directory as `T64_GQA_EMU` to pytest for transcript fault tests. The paired console runner accepts a previously checked image through `scripts/run_l1_panel_physical.py`. Its existing lock, hold, device identity, firmware comparison and restore requirements apply.
+4. The two-run PHYS replay uses `console/l1-verify-physical-20261212.py gqe1 gqe2`, then `console/l1-gqa-deltas-20261212.py gqe1 gqe2`. Real decoder inputs alone determine the service comparisons. Scaling by 84 illustrates a serialized step and does not price the whole model.

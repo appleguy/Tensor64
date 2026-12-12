@@ -119,9 +119,9 @@ def listen(port, out, meta, seconds=65):
                     lines = (pending+block).split(b'\n')
                     pending = lines.pop()
                     for line in lines:
-                        if line.startswith((b'WFOUR,DONE,', b'CEIL,DONE,', b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
+                        if line.startswith((b'GQAX,DONE,', b'WFOUR,DONE,', b'CEIL,DONE,', b'PANEL,DONE,', b'PANEL,PREFAIL,', b'ERROR,', b'T64BENCH,CRASH')):
                             terminal = line.strip().decode(errors='replace')
-                        if line.startswith((b'WFOUR,START,', b'WFOUR,DONE,', b'CEIL,START,', b'CEIL,DONE,', b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
+                        if line.startswith((b'GQAX,BOOT,', b'GQAX,START,', b'GQAX,DONE,', b'WFOUR,START,', b'WFOUR,DONE,', b'CEIL,START,', b'CEIL,DONE,', b'PANEL,MAP,', b'PANEL,START,', b'PANEL,DONE,', b'PANEL,PREFAIL,')):
                             print(line.decode(errors='replace').strip(), flush=True)
             finally:
                 if p.poll() is None:
@@ -150,11 +150,15 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
     w4_versions = [v for v in range(1, 12) if f'WFOUR,START,{v},E3fix-ceea59df,'.encode() in body]
     need(len(w4_versions) <= 1, 'ambiguous W4 version')
     w4 = bool(w4_versions)
-    need(sha(rom) == expect and len(versions)+int(core)+int(w4)==1
-         and not ((core or w4) and smoke), 'wrong ROM')
+    gqa = b'GQAX,START,1,E3fix-ceea59df,' in body
+    need(sha(rom) == expect and len(versions)+int(core)+int(w4)+int(gqa)==1
+         and not ((core or w4 or gqa) and smoke), 'wrong ROM')
     if core:
         sys.path.insert(0, str(ROOT / 'benchmarks/n64/aggressive_core_probe'))
         from score_ares import score
+    elif gqa:
+        sys.path.insert(0, str(ROOT / 'benchmarks/n64/l1_gqa_probe'))
+        from score_gqa import check as check_gqa
     elif w4:
         sys.path.insert(0, str(ROOT / 'benchmarks/n64/l1_w4_probe'))
         from score_l1w4 import check as check_w4
@@ -223,13 +227,15 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False):
                 upload('upload', rom)
                 meta.update(uploaded=stamp())
                 try:
-                    log = listen(port, out, meta, 150 if core or w4 or versions[0] == 3 else 65)
+                    log = listen(port, out, meta, 150 if core or w4 or gqa or versions[0] == 3 else 65)
                 finally:
                     dump('panel', rom)
                 data = log.read_text(errors='replace').splitlines()
                 need(not any(l.startswith(('ERROR,','T64BENCH,CRASH')) for l in data), 'guest error')
                 if core:
                     meta['verified'] = score(log, rom, console_session=meta['id'])
+                elif gqa:
+                    meta['verified'] = check_gqa(log, rom, console_session=meta['id'])
                 elif w4:
                     meta['verified'] = check_w4(log, rom, console_session=meta['id'])
                 else:
