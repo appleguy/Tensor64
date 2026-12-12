@@ -16,7 +16,7 @@
 
 DEFINE_RSP_UCODE(rsp_l1w4);
 
-#if T64_W4_DIAG && (!W4_STREAM || !T64_W4_SPLIT)
+#if (T64_W4_DIAG || T64_W4_GUARD) && (!W4_STREAM || !T64_W4_SPLIT)
 #error Stream diagnostic requires the split fixture
 #endif
 
@@ -51,7 +51,9 @@ static uint32_t hash32(const void *p, unsigned n) {
 #error Build the QKV comparison with T64_W4_CPU=1
 #endif
 #if T64_W4_CPU
-#if T64_W4_DIAG
+#if T64_W4_GUARD
+#define W4_VERSION "8"
+#elif T64_W4_DIAG
 #define W4_VERSION "7"
 #elif W4_STREAM && T64_W4_SPLIT
 #define W4_VERSION "6"
@@ -261,7 +263,7 @@ typedef struct {
     uint32_t status;
 } stream_queue;
 
-#if T64_W4_DIAG
+#if T64_W4_DIAG || T64_W4_GUARD
 /* Preserve the failing bank before reuse. Rerun from both the same
  * destination and the immutable boot copy with the current RSP operand.
  * No failure may be recovered into a passing measurement. */
@@ -324,6 +326,37 @@ static void trace(const fragment *p,const int32_t *target,unsigned trial,
     debugf("WFOUR,REPLAY,ok=%u,bank=%ld,reference=%ld,operand=%08lx\n",
            a && b,(long)same,(long)ref,(unsigned long)hash32(&act,sizeof(act)));
     debugf("ERROR,W4,bank quarantined\n");
+}
+#endif
+
+#if T64_W4_GUARD
+static inline bool protected_bytes(unsigned last) {
+    const uint8_t *s=signature[last];
+    uint32_t diff=0;
+    for (unsigned k=0; k<4; ++k) {
+        uint32_t ref=((uint32_t)s[2*k]<<16)|s[2*k+1];
+        uint32_t got=(SP_DMEM[0xee0/4+k]>>7)&0x00ff00ff;
+        diff |= got^ref;
+    }
+    return !diff;
+}
+
+/* Known-good command, then isolated data- and scale-byte substitutions
+ * in a disposable RDRAM copy. No change to cart, boot oracle or timings. */
+static unsigned prove_guard(void) {
+    const fragment p={ring,0,1};
+    unsigned passed=0;
+    int32_t v=0;
+    prepare(0,false,1);
+    for (unsigned i=0; i<3; ++i) {
+        memcpy(ring,body,STRIPE_BYTES);
+        if (i) ring[i==1?17:STRIPE_BYTES-1]^=i==1?0x80:1;
+        data_cache_hit_writeback(ring,STRIPE_BYTES);
+        args[6]=0;
+        if (!replay(ring,&p,&v,0,false)) return 0;
+        if (protected_bytes(0)==(i==0) && (i || v==gold[0][0])) passed|=1u<<i;
+    }
+    return passed;
 }
 #endif
 
@@ -438,6 +471,9 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         args[1]=PhysicalAddr(p->dst);
         args[2]=PhysicalAddr(halves+p->stripe*64);
         args[3]=p->count; args[4]=0; args[5]=fast;
+#if T64_W4_GUARD
+        args[6]=p->stripe%16;
+#endif
         data_cache_hit_writeback(args,sizeof(args));
         rsp_load_data(args,sizeof(args),0xf00);
         const uint32_t run=TICKS_READ();
@@ -459,7 +495,16 @@ static bool measure(unsigned fast,unsigned mode,unsigned id,unsigned trial) {
         while (!(*SP_STATUS&SP_STATUS_HALTED)) if (TICKS_READ()-begin>COUNT_HZ) goto fail;
         active+=TICKS_READ()-run;
         if (PUBLISHED!=p->count) goto fail;
-#if T64_W4_DIAG
+#if T64_W4_GUARD
+        if (!protected_bytes(p->stripe+p->count-1)) {
+            const int32_t *target=gold[fast*CASES+id];
+            unsigned lane=p->stripe*32;
+            for (unsigned j=lane; j<(p->stripe+p->count)*32; ++j)
+                if (join(j)!=target[j]) { lane=j; break; }
+            trace(p,target,trial,mode,id,fast,lane,prior);
+            return false;
+        }
+#elif T64_W4_DIAG
         const int32_t *ref=gold[fast*CASES+id];
         for (unsigned j=p->stripe*32; j<(p->stripe+p->count)*32; ++j) {
             if (join(j)!=ref[j] || out[j]!=(float)ref[j]*factor_for(m*CASES+id)) {
@@ -656,6 +701,11 @@ int main(void) {
     }
     debugf("WFOUR,START," W4_VERSION "," T64_PI_REQUIRED ",%s,%08lx,%u,%u,%u,%u\n",
         SOURCE_SHA,(unsigned long)PANEL_FNV,(unsigned)sizeof(body),TRIALS,CASES,ok);
+#if T64_W4_GUARD
+    unsigned proof=ok?prove_guard():0;
+    debugf("WFOUR,GUARD,%u\n",proof);
+    ok=ok && proof==7;
+#endif
     unsigned rows=0;
     for (unsigned t=0; ok && t<TRIALS; ++t)
         for (unsigned k=0; ok && k<MODES; ++k)

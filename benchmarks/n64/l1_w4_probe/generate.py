@@ -86,7 +86,30 @@ def build(blob):
     return bytes(panel), vectors, gold
 
 
-def issue(fast):
+def digest_prefixes(panel):
+    """Per-lane byte permutation, reset at each complete matrix.
+
+    Every single-byte substitution stays distinguishable through later
+    permutations. Multiple errors can cancel. This is no substitute for SHA.
+    """
+    if len(panel) % 8256:
+        raise ValueError("partial stripe")
+    result = []
+    for base in range(0, len(panel), 8256):
+        if base % 132096 == 0:
+            lanes = [0]*8
+        for offset in range(base, base+8256, 1032):
+            for j in range(8):
+                lanes[j] ^= panel[offset+1024+j]
+            for i in range(0, 1024, 8):
+                for j in range(8):
+                    b = panel[offset+i+j]
+                    lanes[j] = (lanes[j] ^ b) if i & 8 else (lanes[j]+b) & 255
+        result.append(bytes(lanes))
+    return result
+
+
+def issue(fast, guard=False):
     """One tile modulo-scheduled across a four-tile DMA record.
 
     512 MACs.  32 LUV, every one hidden by vector math in the steady state.
@@ -106,6 +129,13 @@ def issue(fast):
             # The previous epilogue has already formed H0 and H1.
             if i >= 2:
                 vector.append(f"vand {v(16+j)}, {v(12+j)}, $v20.e0")
+            if guard:
+                # LUV has expanded each byte by << 7. Alternate add and
+                # xor modulo 256 using $v30. Do not read VCO in this span.
+                op = "vxor" if i & 1 else "vaddc"
+                vector.append(f"{op} $v30, $v30, {v(12+j)}")
+                if i < 2:
+                    vector.extend(("vnop", "vnop"))
             vector.append(f"vmadh $v25, {v(12+j)}, {select(0,2*i)}")
             # Last four loads wrap to tile zero at the record boundary.
             scalar[len(vector)] = f"luv {v(12+j)}, 0, {((i+4)%32)*8}, t4"
@@ -115,7 +145,7 @@ def issue(fast):
             vector.append(f"vmadh $v25, {hi}, {select(0,2*k+1)}")
             if not fast:
                 vector.append(f"vmadm $v25, {hi}, {select(8,k)}")
-    assert len(vector) == (94 if fast else 126)
+    assert len(vector) == (94 if fast else 126) + 36*guard
 
     # One scalar slot after a vector. Restrict stores to avoid load/store
     # hazards exactly two cycles apart, even for the discarded first stripe.
@@ -167,7 +197,7 @@ def issue(fast):
     return "\n".join("    " + op for op in code) + "\n"
 
 
-def generate(source=None, root=Path("obj")):
+def generate(source=None, root=Path("obj"), guard=False):
     blob = Path(source).read_bytes() if source else synth()
     panel, activations, gold = build(blob[:173057])
     qkv = len(blob) == 2*189473
@@ -194,11 +224,13 @@ def generate(source=None, root=Path("obj")):
         assert activations == other
         panel += kv
         gold = [a+b for a,b in zip(gold,labels,strict=True)]
+    assert not guard or stream
     fs = root / "fsroot"
     fs.mkdir(parents=True, exist_ok=True)
     (fs / "panel.bin").write_bytes(panel)
-    (root / "exact.inc").write_text(issue(False))
-    (root / "fast.inc").write_text(issue(True))
+    (root / "exact.inc").write_text(issue(False,guard))
+    (root / "fast.inc").write_text(issue(True,guard))
+    (root / "options.inc").write_text(f"#define W4_RSP_GUARD {int(guard)}\n")
     h = [f'#define W4_STREAM {int(stream)}', f'#define W4_QKV {int(qkv)}', f'#define SOURCE_SHA "{sha256(blob).hexdigest()}"',
          f'#define PANEL_FNV 0x{fnv(panel):08x}u',
          f'#define PARTIAL_FNV 0x{fnv(panel[:74304]):08x}u',
@@ -225,10 +257,16 @@ def generate(source=None, root=Path("obj")):
         h += ["};", f"static const float factor[{len(factors)}] = {{" + ",".join(x.hex()+"f" for x in factors) + "};"]
     else:
         h += ['#define W4_FP 0']
+    if guard:
+        h += ["static const uint8_t signature[96][8] ALIGNED = {"]
+        h += ["{" + ",".join(map(str,row)) + "}," for row in digest_prefixes(panel)]
+        h += ["};"]
     (root / "fixture.h").write_text("\n".join(h) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--source")
-    generate(parser.parse_args().source)
+    parser.add_argument("--guard", action="store_true")
+    options = parser.parse_args()
+    generate(options.source, guard=options.guard)

@@ -50,7 +50,7 @@ ALU = {"addiu", "addi", "addu", "add", "subu", "sub", "and", "andi", "or", "ori"
        # does not resolve the multiply latency; listings that care insert nops.
        "mult", "multu", "mfhi", "mflo", "mthi", "mtlo"}
 # Fail closed rather than costing unknown opcodes at one issue cycle.
-VECTOR_OPS = {"vsar", "vand", "vnand", "vor", "vnor", "vxor", "vnxor",
+VECTOR_OPS = {"vnop", "vsar", "vand", "vnand", "vor", "vnor", "vxor", "vnxor",
               "vadd", "vsub", "vaddc", "vsubc", "veq", "vne", "vlt", "vge",
               "vcl", "vch", "vcr", "vmrg", "vabs", "vmudh", "vmadh",
               "vmudl", "vmudm", "vmudn", "vmadm", "vmadn", "vmadl",

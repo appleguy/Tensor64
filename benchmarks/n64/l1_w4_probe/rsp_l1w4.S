@@ -1,4 +1,5 @@
 #include <rsp.inc>
+#include "obj/options.inc"
 .set noreorder
 .set noat
 .text
@@ -8,7 +9,8 @@
  * with eight bytes of slack after each 1032 byte record.
  * [000,620) folded ACT and eight bias words
  * [620,a28) ping [a30,e38) pong [e40,ec0) planar i32 row stripe
- * [ec0,ee0) discard first store, [f00,f18) command, byte 0xf10 is the published stripe count (word).
+ * [ec0,ee0) discard first store, [ee0,ef0) optional guard,
+ * [f00,f20) command, published count at f10, guard resume flag at f18.
  */
 .macro waitdma
 1:
@@ -45,8 +47,22 @@ _start:
     vor   $v29, $v30, $v20.e1
     nop
     vor   $v31, $v30, $v20.e2
+#if W4_RSP_GUARD
+    lw    t7, 0xf18(zero)
+    ori   t8, zero, 0xee0
+    beqz  t7, .Lfresh
+    nop
+    lqv   $v30, 0, 0, t8
+.Lfresh:
+#endif
     waitdma
 .Lstripe:
+#if W4_RSP_GUARD
+    vxor  $v25, $v25, $v25
+#define STRIPE_ZERO $v25
+#else
+#define STRIPE_ZERO $v30
+#endif
     ori   s5, zero, 0x620
     in s5, s1, 1031
     addiu s1, s1, 1032
@@ -54,14 +70,14 @@ _start:
     ori   t3, zero, 0x600
     ori   s7, zero, 8
     ori   t8, zero, 0xe40
-    sqv   $v30, 0, 0, t8
-    sqv   $v30, 0, 16, t8
-    sqv   $v30, 0, 32, t8
-    sqv   $v30, 0, 48, t8
-    sqv   $v30, 0, 64, t8
-    sqv   $v30, 0, 80, t8
-    sqv   $v30, 0, 96, t8
-    sqv   $v30, 0, 112, t8
+    sqv   STRIPE_ZERO, 0, 0, t8
+    sqv   STRIPE_ZERO, 0, 16, t8
+    sqv   STRIPE_ZERO, 0, 32, t8
+    sqv   STRIPE_ZERO, 0, 48, t8
+    sqv   STRIPE_ZERO, 0, 64, t8
+    sqv   STRIPE_ZERO, 0, 80, t8
+    sqv   STRIPE_ZERO, 0, 96, t8
+    sqv   STRIPE_ZERO, 0, 112, t8
 .Lgroup:
     lqv   $v00, 0, 0, t1
     lqv   $v01, 0, 16, t1
@@ -90,9 +106,17 @@ _start:
     in s5, s1, 1031
     addiu s1, s1, 1032
 .Ltile:
+#if W4_RSP_GUARD
+    luv   $v12, 0, 0, t5
+#endif
     move  t2, t4
     move  t9, zero
     ori   a0, zero, 0xec0
+#if W4_RSP_GUARD
+    nop
+    vxor  $v30, $v30, $v12
+    nop
+#endif
     luv   $v12, 0, 0, t4
     luv   $v13, 0, 8, t4
     luv   $v14, 0, 16, t4
@@ -136,6 +160,10 @@ _start:
     sw    s4, 0xf10(zero)
     bne   s4, s3, .Lstripe
     nop
+#if W4_RSP_GUARD
+    ori   t7, zero, 0xee0
+    sqv   $v30, 0, 0, t7
+#endif
     break
     nop
 

@@ -225,11 +225,13 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
     import pytest
     from benchmarks.n64.l1_w4_probe import score_l1w4 as score
     rom, log = tmp_path/"fixture.z64", tmp_path/"guest.log"
-    for v, n in [(6,3), (7,9)]:
+    for v, n in [(6,3), (7,9), (8,3)]:
         head = f"WFOUR,START,{v},E3fix-ceea59df," + "b"*64
         rom.write_bytes(head.encode())
         lines = ["T64RUNNER,SESSION,id=test", "ROM_SHA256=" + score.sha(rom),
                  head + f",11223344,792576,{n},8,1"]
+        if v == 8:
+            lines.append("WFOUR,GUARD,7")
         for t in range(n):
             for k in range(6):
                 m = (k+2*t) % 6
@@ -245,10 +247,45 @@ def test_taper_and_diagnostic_are_distinct_protocols(tmp_path):
         assert result["trials"] == n*96
         assert ("diagnostic" in result) == (v == 7)
         assert "exact-96-24-8-last" in result["modes"]
-        lines[3+3*16] = lines[3+3*16].replace(",96,2,13,",",96,2,12,")
+        assert ("guard" in result) == (v==8)
+        if v == 8:
+            assert result["checks"] == 48*(18+18+12+13+18+18)
+            log.write_text("\n".join(lines).replace("GUARD,7","GUARD,3"))
+            with pytest.raises(AssertionError):
+                score.check(log,rom,console_session="test")
+        row = 3+3*16+(v==8)
+        lines[row] = lines[row].replace(",96,2,13,",",96,2,12,")
         log.write_text("\n".join(lines))
         with pytest.raises(AssertionError):
             score.check(log,rom,console_session="test")
+
+
+def test_guard_permutation_and_issue():
+    from codesign.event_sim.rsp_pipe import parse_listing, simulate
+    import pytest
+    source = bytearray((i*29+17)&255 for i in range(8256))
+    digest = g.digest_prefixes(source)[0]
+    # A single substitution cannot disappear after a suffix composed
+    # entirely of byte-wise additions and XORs, both permutations.
+    for x in range(256):
+        assert len({(x+y)&255 for y in range(256)}) == 256
+        assert len({x^y for y in range(256)}) == 256
+    for i in (0,7,8,15,1023,1024,1031,1032,8255):
+        for bit in range(8):
+            source[i] ^= 1<<bit
+            other = g.digest_prefixes(source)[0]
+            assert [j for j in range(8) if digest[j]!=other[j]] == [i%8]
+            source[i] ^= 1<<bit
+    seq = g.digest_prefixes(source*17)
+    assert seq[16] == seq[0] == digest
+    with pytest.raises(ValueError):
+        g.digest_prefixes(source[:-1])
+    for fast,budget in [(False,699),(True,571)]:
+        p = parse_listing(g.issue(fast,guard=True))
+        assert sum(t.op=="vnop" for t in p)==4
+        assert sum(t.op in ("vxor","vaddc") and t.operands[0]=="$v30" for t in p)==32
+        sim = simulate(p,repeat=4)
+        assert sim.cycles == budget and sim.stalls == {"taken_branch":3}
 
 
 def test_dual_unsigned_max_and_split_half_join():

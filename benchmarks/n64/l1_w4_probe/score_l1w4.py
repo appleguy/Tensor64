@@ -32,13 +32,16 @@ def check(log, rom, *, console_session=None, with_rows=False):
         assert not any(x.startswith("T64RUNNER,SESSION") for x in lines)
 
     guest = [l.split(",") for l in lines if l.startswith("WFOUR,")]
-    assert len(guest) in (290,866)
+    assert len(guest) in (290,291,866)
     start, done = guest[0], guest[-1]
     v = start[2]
-    assert v in ("1", "2", "3", "4", "5", "6", "7") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
+    assert v in ("1", "2", "3", "4", "5", "6", "7", "8") and f"WFOUR,START,{v},E3fix-ceea59df,".encode() in body
     assert start[:4] == ["WFOUR", "START", v, "E3fix-ceea59df"]
-    stream = v in ("5", "6", "7")
-    split = v in ("6", "7")
+    stream = v in ("5", "6", "7", "8")
+    split = v in ("6", "7", "8")
+    if v == "8":
+        assert guest[1] == ["WFOUR", "GUARD", "7"]
+        guest = guest[:1] + guest[2:]
     trials = 9 if v == "7" else 3
     assert len(guest) == trials*96 + 2
     assert start[6:] == ["792576" if stream else "264192" if v == "4" else "132096", str(trials), "8", "1"]
@@ -126,6 +129,8 @@ def check(log, rom, *, console_session=None, with_rows=False):
         modes = ("56x3", "64x3", "72x2", "80x2", "88x2", "96x2")
         if split:
             modes = ("56x2", "56x3", "96x2", "96-24-8-last", "96-24-8-all", "64-48-16-all")
+        if v == "8":
+            result.update(guard="add-xor-byte8", proof=7, checks=sum(d["requests"] for d in rows))
         if v == "7":
             result["diagnostic"] = "per-fragment gold comparison, do not price throughput"
         result.update(weights=792576, output_rows=3072, macs=6*512*512,
