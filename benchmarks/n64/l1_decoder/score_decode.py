@@ -53,7 +53,10 @@ def media_check(rom, manifest, readback=None):
             m["segments"] == [[0x140000,58708480],[0x3900000,66940360]] and
             m["save"] == [0x3fe0000,0x4000000] and m["logger"] == [0x3800000,0x3900000], "map")
     logical,wire=convert(body,m["segments"])
-    require("_wire" not in d,"reserved field")
+    require("_wire" not in d and "_starts" not in d,"reserved field")
+    if b"LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx,%u,%u,V1,%u\n" in body[:0x140000]:
+        require(wire in (1,2),"transfer check requires wire study")
+        d["_starts"]=True
     if wire:
         d["_wire"]=wire
     payload = b"".join(logical[lo:hi] for lo,hi in m["segments"])
@@ -308,6 +311,8 @@ def check(log,rom,manifest,console_session=None):
     fixes=[]
     wire=d.get("_wire",0)
     require(not wire or (edge and len(head) in (11,15,16)),"wire mode requires guard")
+    starts = d.get("_starts",False)
+    require(not starts or len(head)==11,"transfer checks require ordinary decode")
     if edge:
         require(head[10]=="1","guard mode")
         media=Path(rom).read_bytes()
@@ -316,7 +321,9 @@ def check(log,rom,manifest,console_session=None):
         require(len(ev)==5+n*(raw_stride+1),"page record count")
         for j, pos in enumerate(labels):
             row=ev[3+j*(raw_stride+1)]
-            require(len(row)==(10 if wire else 8) and row[:2]==["E",str(pos)],"missing page record")
+            require(len(row)==(12 if starts else 10 if wire else 8) and row[:2]==["E",str(pos)],"missing page record")
+            if starts:
+                require(row[10:]==["V1","33" if pos==128 else "219"],"transfer check count")
             count, repaired=map(int,row[2:4])
             page,dst,got,want=map(lambda x:int(x,16),row[4:8])
             require(1<=count<=(74 if pos==128 else 219) and repaired in (0,1),"page checks")
@@ -336,6 +343,8 @@ def check(log,rom,manifest,console_session=None):
             fixes.append(dict(position=pos,checks=count,repairs=repaired,bus=page,dst=dst,got=got,want=want))
             if wire:
                 fixes[-1]["restored"]=int(row[9])
+            if starts:
+                fixes[-1]["starts"]=int(row[11])
         if wire==2:
             require(any(r["restored"] for r in fixes),"all transforms absent")
         ev=[row for row in ev if row[0]!="E"]

@@ -3,6 +3,9 @@
  * The 2048-byte table is generated from the exact capsule at build.
  * This is NOT a checksum for the rest of a page. */
 #include "page_heads.inc"
+#if L1_CHECK_STARTS
+#include "start_heads.h"
+#endif
 _Static_assert(sizeof(page_heads)==2048,"page head reservation");
 typedef struct {
     uint32_t bus,dst,size;
@@ -54,8 +57,20 @@ static void l1_guard_finish(void) {
             REQUIRE(*data==want);
         }
     }
+#if L1_CHECK_STARTS
+    /* A start can be on a page boundary. Check its logical bytes after
+     * the wire-2 reconstruction and before the bank reaches the SP. */
+    l1_check_start(guard.bus,guard.dst,guard.size);
+#endif
 }
 static void l1_guard_report(unsigned i) {
+#if L1_CHECK_STARTS
+    REQUIRE(l1_starts_seen==(i==128 ? 33u : 219u));
+    debugf("LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx,%u,%u,V1,%u\n",i,guard.checks,guard.fixes,
+           U(guard.corrected),U(guard.address),U(guard.got),U(guard.want),
+           (unsigned)*(const volatile uint32_t *)&page_heads[2],guard.restored,l1_starts_seen);
+    l1_starts_seen=0;
+#else
 #if L1_WIRE
     debugf("LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx,%u,%u\n",i,guard.checks,guard.fixes,
            U(guard.corrected),U(guard.address),U(guard.got),U(guard.want),
@@ -63,6 +78,7 @@ static void l1_guard_report(unsigned i) {
 #else
     debugf("LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx\n",i,guard.checks,guard.fixes,
            U(guard.corrected),U(guard.address),U(guard.got),U(guard.want));
+#endif
 #endif
     memset(&guard,0,sizeof(guard));
 }

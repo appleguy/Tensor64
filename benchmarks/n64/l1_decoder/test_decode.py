@@ -107,6 +107,27 @@ def test_pages_include_segment_beginnings_and_skip_usb():
         page_heads(a+b,doc)
 
 
+def test_starts_bound_to_guest_and_position(tmp_path,monkeypatch):
+    args=receipt(tmp_path,monkeypatch)
+    log,rom,data=args
+    doc=score.media_check(rom,data)
+    doc.update(_wire=2,_starts=True)
+    text=log.read_text().replace("c,8,1\n","c,8,1,1,0,1\n")
+    text=text.replace("LDEC,T,", "LDEC,E,128,40,0,0,0,0,0,2,40,V1,33\nLDEC,T,")
+    text=text.replace("LDEC,DONE,", "LDEC,E,0,104,0,0,0,0,0,2,104,V1,219\nLDEC,DONE,")
+    log.write_text(text)
+    assert [e['starts'] for e in score.check(*args,"fixture")['page_guard']]==[33,219]
+    for old,new in [("V1,219","V1,218"),("V1,33","V1,34"),(",V1,219",""),
+                    ("V1,219","V1,219,1"),("V1,33","V2,33")]:
+        log.write_text(text.replace(old,new))
+        with pytest.raises(ValueError):
+            score.check(*args,"fixture")
+    doc.pop("_starts")
+    log.write_text(text)
+    with pytest.raises(ValueError):
+        score.check(*args,"fixture")
+
+
 def test_page_rebuild_is_not_a_repair(tmp_path,monkeypatch):
     args=receipt(tmp_path,monkeypatch)
     log,rom,data=args

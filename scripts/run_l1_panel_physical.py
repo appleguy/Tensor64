@@ -138,7 +138,12 @@ def listen(port, out, meta, seconds=65):
     return log
 
 
-def verify_story(item, rom_sha, installed):
+def guard_reference(rom_sha, guards):
+    """Bind each page count, planned write, transfer count and position to the build."""
+    return hashlib.sha256(json.dumps([rom_sha, guards], sort_keys=True).encode()).hexdigest()
+
+
+def verify_story(item, rom_sha, installed, reference=None):
     """The previous physical receipt and the new session must pass the same checks."""
     v, r = item['verified'], item['readback']
     need(item['schema'] == 't64.phys.panel.1' and item['gateware'] == 'E3fix-ceea59df'
@@ -151,17 +156,29 @@ def verify_story(item, rom_sha, installed):
          and type(v['generated']) is int and v['generated'] == 129 - v['prompt_length']
          and v['wire'] == r['wire'] == 2 and v['gqa_rsp'] and v['pipeline']
          and len(v['page_guard']) == 129
-         and all(p['checks'] == p['restored'] > 0 and p['repairs'] == 0 for p in v['page_guard']),
+         and all(p['checks'] > 0 and 0 <= p['restored'] <= p['checks']
+                 and p['repairs'] == 0 for p in v['page_guard']),
          'incomplete story or bus recovery')
+    guards = v['page_guard']
+    # Wire 2 sends the high half twice. If both halves were equal already
+    # the guard still checks the word but issues no write. Permit such cases
+    # only with the complete, ROM-matched reference and transfer-start checks.
+    if reference or any('starts' in p for p in guards):
+        need([p.get('starts') for p in guards] == [33] + [219]*128
+             and [p.get('position') for p in guards] == [128, *range(128)]
+             and guard_reference(rom_sha, guards) == (reference or item.get('guard_reference')),
+             'wrong transfer reference')
+    else:
+        need(all(p['checks'] == p['restored'] for p in guards), 'unbound guard history')
     need(v['capsule'] == r['model'] and r['sha256'] == item['panel']
          and r['reconstructed'] is True and r['mailbox_bytes'] == 153600
          and r['mailbox_offset'] == 0x3800000 and r['unexplained'] == 0,
          'story readback')
 
 
-def previous_story(path, installed, target=None):
+def previous_story(path, installed, target=None, reference=None):
     item = json.loads(path.read_bytes())
-    verify_story(item, target or item['rom_sha256'], installed)
+    verify_story(item, target or item['rom_sha256'], installed, reference)
     need(item['status'] == 'passed' and item['finished'], 'unfinished session')
     if target is None:
         need(item.get('parked') == item['panel'] and 'restore_started' not in item,
@@ -215,7 +232,13 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False, *, idle_tv=Fa
     prior = previous_story(ROOT / 'from-idle.json', expected) if from_idle else None
     if idle_tv:
         need(decoder and not smoke, 'only the story decoder can stay visible')
-        qualifier = previous_story(ROOT / 'qualified.json', expected, expect)
+        reference = None
+        if (ROOT / 'functional.log').exists():
+            emu = check_decoder(ROOT / 'functional.log', rom, manifest)
+            need(emu['evidence'] == 'EMU' and emu['rom'] == expect and emu['wire'] == 2,
+                 'wrong emulator reference')
+            reference = guard_reference(expect, emu['page_guard'])
+        qualifier = previous_story(ROOT / 'qualified.json', expected, expect, reference)
     # This console uses the existing scan32 controller record. Honor any additional active hold.
     if 'T64_SC64_HOLD_PATH' in os.environ or Path('/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json').exists():
         require_console_hold('l1_panel_default')
@@ -316,6 +339,8 @@ def physical(rom, expect, out, tag, smoke=False, check_only=False, *, idle_tv=Fa
                     meta['verified'] = check(data, smoke)
                     need(meta['verified'].get('panel_version', 2)==versions[0], 'wrong panel version')
                 if idle_tv:
+                    if reference:
+                        meta['guard_reference'] = reference
                     verify_story(meta, expect, expected)
                     meta['parked'] = meta['panel']
                 save(receipt, meta)

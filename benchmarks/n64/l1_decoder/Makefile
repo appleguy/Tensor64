@@ -12,6 +12,7 @@ PIPELINE ?= 1
 GQA ?= 1
 BALANCE ?= 0
 EDGE ?= 0
+STARTS ?= 0
 WIRE ?= 0
 TV ?= 0
 ifeq ($(TV),1)
@@ -23,6 +24,20 @@ ifneq ($(EDGE),1)
 $(error Wire study requires EDGE)
 endif
 CFLAGS += -DL1_WIRE=1
+endif
+ifeq ($(STARTS),1)
+ifneq ($(EDGE),1)
+$(error STARTS requires the page guard)
+endif
+ifeq ($(WIRE),0)
+$(error STARTS requires a wire study with explicit transport records)
+endif
+CFLAGS += -DL1_CHECK_STARTS=1
+$(BUILD_DIR)/main.o: start_heads.h $(BUILD_DIR)/start_heads.inc
+$(BUILD_DIR)/start_heads.inc: start_heads.py capsule.bin manifest.json model.h
+	mkdir -p $(BUILD_DIR)
+	python3 -B start_heads.py --balance $(BALANCE) > $@.tmp
+	mv $@.tmp $@
 endif
 ifeq ($(EDGE),1)
 CFLAGS += -DL1_EDGE=1
