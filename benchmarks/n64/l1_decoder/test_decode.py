@@ -5,6 +5,23 @@ import pytest
 from benchmarks.n64.l1_decoder import score_decode as score
 
 
+def test_split_timing_excludes_nested_cost():
+    row=["C1","0"]+list(map(str,[1,2,3,4,5,60,10,6,7,8]))
+    # 60 ticks for all stripes, including 50 on SP and 10 in prepare.
+    assert score.split_profile(row,0,111,9,50,6)["stripes"]==60
+    with pytest.raises(ValueError, match="non-overlap"):
+        score.split_profile(row,0,110,9,50,6)
+    with pytest.raises(ValueError, match="nested"):
+        score.split_profile(row,0,111,9,51,6)
+    with pytest.raises(ValueError, match="order"):
+        score.split_profile(row,1,111,9,50,6)
+    with pytest.raises(ValueError, match="order"):
+        score.split_profile(row[:-1],0,111,9,50,6)
+    for bad in ("0","-1","2.0","1_0","1"*12):
+        with pytest.raises(ValueError, match="split timing"):
+            score.split_profile(row[:-1]+[bad],0,111,9,50,6)
+
+
 def test_guest_failure_before_media(tmp_path):
     writes = [b"LDEC,T,72,logits\n", b"LDEC,R,0,1,2,1,2\n", b"LDEC,DONE,1,0,72\n"]
     with pytest.raises(ValueError, match="DONE,1,0,72 LDEC,T,72,logits"):

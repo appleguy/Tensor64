@@ -13,6 +13,14 @@ GQA ?= 1
 BALANCE ?= 0
 EDGE ?= 0
 STARTS ?= 0
+REUSE ?= 0
+SPLIT_TIME ?= 0
+ifeq ($(SPLIT_TIME),1)
+CFLAGS += -DL1_SPLIT_TIME=1
+endif
+ifeq ($(REUSE),1)
+CFLAGS += -DL1_REUSE=1
+endif
 WIRE ?= 0
 TV ?= 0
 ifeq ($(TV),1)

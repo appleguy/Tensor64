@@ -43,6 +43,22 @@ def _finished_screen(folder, writes):
     return images[0]
 
 
+PROFILE_TAG=b"LDEC,C1,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\n"
+PROFILE_FIELDS=("norm","residual","router","activation","quantize","stripes",
+                "prepare","rope","append","sample")
+
+
+def split_profile(row, i, elapsed, pi, sp, att):
+    """C1 windows are disjoint except that stripes contains SP and prepare."""
+    require(len(row)==2+len(PROFILE_FIELDS) and row[:2]==["C1",str(i)],"split timing order")
+    require(all(x.isascii() and x.isdigit() and len(x)<=10 for x in row[2:]),"split timing code")
+    c=dict(zip(PROFILE_FIELDS,map(int,row[2:])))
+    require(all(0<x<elapsed for x in c.values()),"split timing range")
+    require(c["stripes"]>=sp+c["prepare"],"nested launch time")
+    require(sum(c.values())-c["prepare"]+pi+att<=elapsed,"non-overlap time")
+    return c
+
+
 def media_check(rom, manifest, readback=None):
     body = Path(rom).read_bytes()
     raw = Path(manifest).read_bytes()
@@ -53,10 +69,13 @@ def media_check(rom, manifest, readback=None):
             m["segments"] == [[0x140000,58708480],[0x3900000,66940360]] and
             m["save"] == [0x3fe0000,0x4000000] and m["logger"] == [0x3800000,0x3900000], "map")
     logical,wire=convert(body,m["segments"])
-    require("_wire" not in d and "_starts" not in d,"reserved field")
+    require(not {"_wire","_starts","_split"}.intersection(d),"reserved field")
     if b"LDEC,E,%u,%u,%u,%lx,%lx,%08lx,%08lx,%u,%u,V1,%u\n" in body[:0x140000]:
         require(wire in (1,2),"transfer check requires wire study")
         d["_starts"]=True
+    if PROFILE_TAG in body[:0x140000]:
+        require(d.get("_starts") and "sampled" in d,"split timing requires guarded story")
+        d["_split"]=True
     if wire:
         d["_wire"]=wire
     payload = b"".join(logical[lo:hi] for lo,hi in m["segments"])
@@ -285,6 +304,15 @@ def check(log,rom,manifest,console_session=None):
                  for i in range(n)], "on-console feedback")
         ev=[e for e in ev if e[0]!="S"]
     gqa=len(head)>9 and int(head[9])==1
+    profile=[]
+    if d.get("_split"):
+        require(gqa and len(head)==11 and n==128,"split timing mode")
+        for j,e in enumerate(ev):
+            if e[0]=="C1":
+                require(j and ev[j-1][:2]==["A",str(len(profile))],"split timing placement")
+                profile.append(e)
+        require(len(profile)==n,"split timing length")
+        ev=[e for e in ev if e[0]!="C1"]
     edge = len(head) >= 11
     study=[]
     pulse=[]
@@ -379,6 +407,8 @@ def check(log,rom,manifest,console_session=None):
             expected=84*(32+256+576*((i+8)//8)+32+512+64*(i+1)+512)
             require(0<u<t<elapsed and b==expected and c==126,"GQA service or traffic")
             attention=dict(att_ticks=t,att_bytes=b,att_calls=c,imem_ticks=u)
+            if profile:
+                attention["cpu_profile"]=split_profile(profile[i],i,elapsed,pi,sp,t)
         tokens.append(dict(position=i,ticks=elapsed,pi=pi,sp=sp,wide=wide,sp_calls=calls,
                            sp_bytes=sp_bytes,pi_commands=commands,pi_bytes=cart,corrected=c13,rows=lookups,**attention))
     mode = "teacher forced"

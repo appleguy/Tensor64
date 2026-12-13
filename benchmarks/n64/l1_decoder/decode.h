@@ -5,6 +5,9 @@
 #ifndef L1_PIPELINE
 #define L1_PIPELINE 0
 #endif
+#ifndef L1_REUSE
+#define L1_REUSE 0
+#endif
 #ifndef T64_L1_DECODE_H
 #define T64_L1_DECODE_H
 #include <stdint.h>
@@ -23,6 +26,17 @@ typedef struct {
 #include "model.h"
 
 #define REQUIRE(c) do {if (!(c)) l1_fail(__LINE__);} while (0)
+#if L1_SPLIT_TIME
+/* Guest Count ticks. STRIPES encloses SP and PREPARE. All other windows
+ * are disjoint. No profiling counters or register reads in normal builds. */
+enum {NORM,RESIDUAL,ROUTER,ACTIVATE,QUANTIZE,STRIPES,PREPARE,ROPE,KV_APPEND,STORY,NBUCKET};
+static uint32_t l1_prof[NBUCKET];
+#define L1_BEGIN(k) uint32_t start_##k=TICKS_READ()
+#define L1_END(k) (l1_prof[k]+=TICKS_READ()-start_##k)
+#else
+#define L1_BEGIN(k) ((void)0)
+#define L1_END(k) ((void)0)
+#endif
 #ifndef L1_OBSERVE
 #define L1_OBSERVE(id, plane, x, cols, y, rows) ((void)0)
 #endif
@@ -100,6 +114,7 @@ static inline float l1_sigmoid(float v) {
     return 1.0f/(1.0f+x5v6_expf(-v));
 }
 static inline void l1_norm(const float *x, float *out, const uint8_t *gain) {
+    L1_BEGIN(NORM);
     float s=0;
     for (unsigned i=0;i<512;i++) s+=x[i]*x[i];
     float inv=1.0f/sqrtf(s*(1.0f/512.0f)+1.0e-5f);
@@ -107,9 +122,12 @@ static inline void l1_norm(const float *x, float *out, const uint8_t *gain) {
         float t=x[i]*inv;
         out[i]=gain ? t*l1_be32f(gain+4*i) : t;
     }
+    L1_END(NORM);
 }
 static inline void l1_residual(float *x,const float *d) {
+    L1_BEGIN(RESIDUAL);
     for (unsigned i=0;i<512;i++) x[i]+=d[i];
+    L1_END(RESIDUAL);
 }
 static inline uint32_t l1_bus(unsigned src, unsigned n) {
     REQUIRE(src<L1_CART_BYTES && n>0 && n<=L1_CART_BYTES-src && !((src|n)&7));
@@ -160,7 +178,8 @@ static inline int32_t l1_fix(int32_t y,const int16_t *a,unsigned row) {
 #include "rsp_backend.h"
 #else
 static void l1_stripes(const uint8_t *p,unsigned groups,unsigned count,
-                       unsigned start,const int16_t *act,float factor,float *out,int patch) {
+                       unsigned start,const int16_t *act,float factor,float *out,int patch,int prepared) {
+    (void)prepared;
     for (unsigned s=0;s<count;s++,p+=1032*groups) {
         int32_t y[32]={0};
         for (unsigned g=0;g<groups;g++) {
@@ -215,14 +234,25 @@ static inline unsigned l1_slice(unsigned groups,unsigned planes,unsigned total,u
 #endif
 
 /* A PI command never straddles the SC64 USB hole. The producer uses the same stride. */
-static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,float *out,int split) {
+/* A positive prior scale is a one-use promise from the immediately preceding
+ * projection. Its input and width must be identical, and both the int16
+ * activation and the RDRAM operand must still be intact. No cache by pointer
+ * across calls. group-18 uses three different operand images per stripe. */
+static float l1_project_next(l1_work *w,unsigned id,unsigned plane,const float *x,
+                             float *out,int split,float prior) {
     const l1_tensor *m=tensors+id;
     unsigned groups=m->cols>>6, total=m->rows>>5;
     REQUIRE(plane<m->planes && groups && groups<=18 && total && total<=64);
-    float peak=l1_peak(x,m->cols);
-    float scale=(peak>1e-8f?peak:1e-8f)/8191.0f;
-    float inv=1.0f/scale;
-    for (unsigned i=0;i<m->cols;i++) w->a[i]=(int16_t)l1_round(x[i]*inv,8191);
+    float scale=prior;
+    int reuse=L1_REUSE && prior>0.0f;
+    if (!reuse) {
+        L1_BEGIN(QUANTIZE);
+        float peak=l1_peak(x,m->cols);
+        scale=(peak>1e-8f?peak:1e-8f)/8191.0f;
+        float inv=1.0f/scale;
+        for (unsigned i=0;i<m->cols;i++) w->a[i]=(int16_t)l1_round(x[i]*inv,8191);
+        L1_END(QUANTIZE);
+    }
     int patch=id==M_CORE_2_DOWN && plane==13;
     unsigned src=m->cart+plane*total*groups*1032;
     w->mac+=m->rows*m->cols;
@@ -245,7 +275,10 @@ static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,floa
             w->pi_bytes+=n;
             w->commands++;
         }
-        l1_stripes(block,groups,count,s,w->a,scale*0x1p-6f,out,patch);
+        L1_BEGIN(STRIPES);
+        l1_stripes(block,groups,count,s,w->a,scale*0x1p-6f,out,patch,
+                   L1_REUSE && groups<=8 && (reuse || s!=0));
+        L1_END(STRIPES);
 #if defined(L1_TRACE_PI)
         if (!m->ram) {
             l1_probe_slice(w->commands-1,src+s*groups*1032,block,groups,count,s,
@@ -255,6 +288,14 @@ static void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,floa
         s+=count;
     }
     L1_OBSERVE(id,plane,x,m->cols,out,m->rows);
+    return scale;
+}
+static inline float l1_share_scale(unsigned prev,unsigned next,float scale) {
+    return L1_REUSE && tensors[prev].cols<=512 && tensors[prev].cols==tensors[next].cols
+        ? scale : 0.0f;
+}
+static inline void l1_project(l1_work *w,unsigned id,unsigned plane,const float *x,float *out,int split) {
+    (void)l1_project_next(w,id,plane,x,out,split,0.0f);
 }
 static inline void l1_linear(l1_work *w,unsigned id,const float *x,float *out) {
     l1_project(w,id,0,x,out,0);
@@ -262,14 +303,18 @@ static inline void l1_linear(l1_work *w,unsigned id,const float *x,float *out) {
 static void l1_feed(l1_work *w,unsigned block,unsigned plane,const float *g,const float *u,
                     float *out,int split) {
     const uint8_t *ids=feed_id[block];
-    l1_project(w,ids[0],plane,g,w->g,0);
-    l1_project(w,ids[1],plane,u,w->u,0);
+    float scale=l1_project_next(w,ids[0],plane,g,w->g,0,0.0f);
+    l1_project_next(w,ids[1],plane,u,w->u,0,
+                    g==u ? l1_share_scale(ids[0],ids[1],scale) : 0.0f);
+    L1_BEGIN(ACTIVATE);
     for (unsigned i=0;i<tensors[ids[0]].rows;i++)
         w->g[i]=(w->g[i]/(1.0f+x5v6_expf(-w->g[i])))*w->u[i];
+    L1_END(ACTIVATE);
     l1_project(w,ids[2],plane,w->g,out,split);
 }
 
 static void l1_rope(float *x,unsigned heads,unsigned t) {
+    L1_BEGIN(ROPE);
     const float *ca=rope_cosine+t*32,*sa=rope_sine+t*32;
     for (unsigned h=0;h<heads;h++,x+=64)
         for (unsigned i=0;i<32;i++) {
@@ -277,6 +322,7 @@ static void l1_rope(float *x,unsigned heads,unsigned t) {
             x[i]=a*ca[i]-b*sa[i];
             x[i+32]=b*ca[i]+a*sa[i];
         }
+    L1_END(ROPE);
 }
 static void l1_encode_kv(const float *x,int8_t *out,uint16_t *scale) {
     *scale=l1_kv_scale(l1_peak(x,64));
@@ -315,12 +361,13 @@ static void l1_attention(l1_work *w,unsigned block,unsigned history,int reread) 
     unsigned t=w->pos;
     const uint8_t *gain=reread<0 ? l1_gain(M_ATTENTION_GAIN,history) : l1_gain(M_REREAD_GAIN,(unsigned)reread);
     l1_norm(w->x,w->z,gain);
-    l1_linear(w,ids[0],w->z,w->q);
+    float scale=l1_project_next(w,ids[0],0,w->z,w->q,0,0.0f);
     l1_rope(w->q,8,t);
     if (reread<0) {
-        l1_linear(w,ids[1],w->z,w->k);
-        l1_linear(w,ids[2],w->z,w->v);
+        scale=l1_project_next(w,ids[1],0,w->z,w->k,0,l1_share_scale(ids[0],ids[1],scale));
+        l1_project_next(w,ids[2],0,w->z,w->v,0,l1_share_scale(ids[1],ids[2],scale));
         l1_rope(w->k,4,t);
+        L1_BEGIN(KV_APPEND);
         for (unsigned h=0;h<4;h++) {
 #if L1_GQA_RSP && defined(L1_RSP_ONLY)
             l1_append(bank+h,t,w->k+64*h,w->v+64*h);
@@ -329,6 +376,7 @@ static void l1_attention(l1_work *w,unsigned block,unsigned history,int reread) 
             l1_encode_kv(w->v+64*h,bank[h].v[t],&bank[h].scale[t][1]);
 #endif
         }
+        L1_END(KV_APPEND);
         w->kv_writes++;
     }
 #if L1_GQA_RSP && defined(L1_RSP_ONLY)
@@ -438,7 +486,9 @@ static void l1_core(l1_work *w,unsigned site) {
     if (letter==4) l1_attention(w,3+letter,history,(int)pass);
     l1_norm(w->x,w->z,l1_gain(M_FFN_GAIN,history));
     float mix[2];
+    L1_BEGIN(ROUTER);
     l1_router(w,site,ids[0],mix);
+    L1_END(ROUTER);
 #if L1_PIPELINE
     l1_routed_plan(w,site);
 #endif

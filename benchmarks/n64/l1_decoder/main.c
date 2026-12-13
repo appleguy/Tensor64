@@ -147,7 +147,7 @@ __attribute__((noinline)) static void l1_probe_slice(unsigned i,unsigned src,con
     dma_wait();
     unsigned n=groups*count*1032;
     uint32_t crc0=crc(p,n);
-    l1_stripes(p,groups,count,start,act,factor,out,patch);
+    l1_stripes(p,groups,count,start,act,factor,out,patch,0);
     uint32_t repeat=l1_hash_vector(out+start*32,count*32);
     unsigned alt=(i&1)?L1_BANK0:L1_BANK1;
     uint8_t *q=l1_ram(alt);
@@ -159,7 +159,7 @@ __attribute__((noinline)) static void l1_probe_slice(unsigned i,unsigned src,con
         if (!diffs) first=j;
         diffs++;
     }
-    l1_stripes(q,groups,count,start,act,factor,out,patch);
+    l1_stripes(q,groups,count,start,act,factor,out,patch,0);
     uint32_t fresh=l1_hash_vector(out+start*32,count*32);
     t64_pi_set(pi_before);
     debugf("LDEC,SLICE,%u,%u,%u,%u,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx\n",token_i,i,src,n,
@@ -193,6 +193,9 @@ static bool arena(void) {
 }
 static bool execute(l1_work *w,unsigned i) {
     pi_ticks=sp_ticks=sp_bytes=sp_calls=groups18_ticks=0;
+#if L1_SPLIT_TIME
+    memset(l1_prof,0,sizeof(l1_prof));
+#endif
 #if L1_GQA_RSP
     att_ticks=att_bytes=att_calls=imem_ticks=0;
 #endif
@@ -208,7 +211,9 @@ static bool execute(l1_work *w,unsigned i) {
     REQUIRE(i==story.pos);
     unsigned input=story.id;
     l1_decode(w,input);
+    L1_BEGIN(STORY);
     unsigned next=story_step(&story,w->logits);
+    L1_END(STORY);
 #else
     l1_decode(w,tokens[i]);
 #endif
@@ -233,6 +238,15 @@ static bool execute(l1_work *w,unsigned i) {
 #endif
 #if L1_GQA_RSP
     debugf("LDEC,A,%u,%lu,%lu,%lu,%lu\n",i,U(att_ticks),U(att_bytes),U(att_calls),U(imem_ticks));
+#endif
+#if L1_SPLIT_TIME
+#if !L1_GQA_RSP || !defined(L1_STORY) || !L1_CHECK_STARTS || defined(L1_TRACE_PI)
+#error Split timing requires a guarded GQA story
+#endif
+    debugf("LDEC,C1,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\n",i,
+           U(l1_prof[NORM]),U(l1_prof[RESIDUAL]),U(l1_prof[ROUTER]),U(l1_prof[ACTIVATE]),
+           U(l1_prof[QUANTIZE]),U(l1_prof[STRIPES]),U(l1_prof[PREPARE]),
+           U(l1_prof[ROPE]),U(l1_prof[KV_APPEND]),U(l1_prof[STORY]));
 #endif
 #if L1_EDGE
     l1_guard_report(i);

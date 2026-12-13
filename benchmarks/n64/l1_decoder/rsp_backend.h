@@ -14,6 +14,7 @@ static _Alignas(16) uint32_t args[8];
 static uint32_t sp_ticks,sp_bytes,sp_calls,groups18_ticks;
 
 static void prepare(const int16_t *a,unsigned groups) {
+    L1_BEGIN(PREPARE);
     for (unsigned g=0;g<groups;g++) {
         int sum=0;
         for (unsigned j=0;j<32;j++) {
@@ -26,6 +27,7 @@ static void prepare(const int16_t *a,unsigned groups) {
         operand.bias[g].lo=(int16_t)((-sum)&15);
     }
     data_cache_hit_writeback(&operand,sizeof(operand));
+    L1_END(PREPARE);
 }
 static void l1_launch(const uint8_t *p,unsigned groups,unsigned count) {
     args[0]=PhysicalAddr(&operand);
@@ -50,10 +52,12 @@ static inline int32_t l1_join(unsigned i) {
     return (int32_t)(((uint32_t)result[j+8]<<16)|result[j]);
 }
 static void l1_stripes(const uint8_t *p,unsigned groups,unsigned count,unsigned start,
-                       const int16_t *act,float factor,float *out,int patch) {
+                       const int16_t *act,float factor,float *out,int patch,int prepared) {
     out+=32*start;
     if (groups<=8) {
-        prepare(act,groups);
+        /* SP only reads the folded operand in RDRAM. Each launch still
+         * reloads DMEM, and every result still gets its own invalidation. */
+        if (!L1_REUSE || !prepared) prepare(act,groups);
         l1_launch(p,groups,count);
         for (unsigned i=0;i<count*32;i++) {
             int y=l1_join(i);
