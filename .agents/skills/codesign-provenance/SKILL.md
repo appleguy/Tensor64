@@ -17,7 +17,7 @@ candidate architectures.
 
 Private simulator runs belong under the Mac-owned asset store, not GitHub.
 The public checkout may contain reproducible model code, aggregate analyses,
-schemas and non-sensitive source references. Windows-native WRX80 executes
+schemas and non-sensitive source references. WRX80 (Linux) executes
 heavy compute to local scratch; Mac Pro owns repository and catalog writes.
 
 ## Scoring and host-oracle numerics

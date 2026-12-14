@@ -55,9 +55,9 @@ outside Git in the owner-managed private store (previously
 ignored symlinks to Mac-owned private working trees. Never stage them or
 reintroduce old pre-rewrite commits. Read
 `docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md` before changing asset paths,
-archiving, Git history, or cross-host access. WRX80 inference is Windows-native;
-the Studio owns the repository, physical-console work runs where the N64/SC64 is
-attached (owner-gated).
+archiving, Git history, or cross-host access. WRX80 inference runs Linux (LocalAI
+worker plus dockerised vLLM/ninfer); the Studio owns the repository,
+physical-console work runs where the N64/SC64 is attached (owner-gated).
 
 ## Physical and simulator evidence discipline
 - Physical-console measurements are the authority for physical timing and hardware behavior.
