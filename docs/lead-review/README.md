@@ -16,6 +16,22 @@ The command only prepares `TASK.md` and `request.json` in a new directory. It ve
 
 Inspect the prepared assignment, then follow the managed handoff in the lead procedure. Compare what was actually accepted with `request.json`. Record coverage separately. A correct marker shows access to that location and says little about how thoroughly the model reviewed it.
 
+## When to ask again
+
+Use a follow-up if a specific unresolved boundary could change the decision. Keep the first report and score it before sharing any clues. Reuse its exact session for a directed test. If you need independent discovery, use a fresh conversation with the same approved inputs and an answer key withheld from the reviewer. Avoid a new dispatch when a local test will settle the question.
+
+For a completed inline review, write a short `second-brief.md` with the new work ID, permissions, question, output location and managed closeout. Use [followup-v1](followup-v1.md) to test a claim against the original input. A changed source snapshot needs a new first review or an explicitly scoped review of the changes.
+
+```sh
+python3 -B scripts/prepare_lead_review.py --mode followup \
+  --brief "$CASE/second-brief.md" --prior "$CASE/review" \
+  --result "$CASE/review/RESULT.md" --output "$CASE/second-review"
+```
+
+This prepares a short question locally. The receipt records the original request, task and report hashes. The prompt includes neither the original answer nor another copy of the code. It asks for literal ten-character file markers without including the expected values. Verify the original session, report and accepted prompt against native evidence before dispatch. The preparation tool cannot verify that relationship or restore lost context.
+
+Compare the result with an actual execution when applicable. Record separate totals for unaided findings, findings after a hint, plausible claims refuted by tests and failures first discovered during execution. Score proposed simplifications by the invariant they preserve and the control that could disprove them.
+
 ## Compose the assignment
 
 - Give the exact work ID, requester, allowed input, output folder, result file, boundaries and closeout instructions from the managed launcher.

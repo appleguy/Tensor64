@@ -1,5 +1,13 @@
 # Review prompt history
 
+## December 15, 2026 · optional second pass
+
+Keep [version 2](reviewer-v2.md) as the first prompt. Use [followup-v1](followup-v1.md) to question a high-impact assumption in the original session. It generalizes the two directed questions used in the [Savant review](https://studio.scottgoodson.com:15003/t64/reports/l1-savant-review-20261215.html). The general template has been tested for reproducible preparation only. It still needs a matched trial before any claim that it improves discovery.
+
+In a blind pair on two 41-file snapshots, Savant 1.4 Max found all three injected defects on the changed copy. One first answer cited files but omitted all five literal markers. Asking explicitly for the ten hex characters elicited all five from both sessions. Each directed pass identified the first diagnostic update, yet both missed a compiler interaction that stopped the actual GPU trial. In a separate seven-file lesson the model found two of three priority issues and missed direct answer copying. Hence the targeted questions about execution and shortcuts. A narrow follow-up can steer attention away from other defects. Preserve the original answer and do not pool scores across passes.
+
+The local evidence under `codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/review/savant-audit/` includes the original prompts, control outcomes and the limitations of each proposed change. Keep the scoring key local.
+
 ## December 15, 2026 · version 2
 
 Use [version 2](reviewer-v2.md) by default. It asks reviewers of stateful work to trace settings and success conditions through normal runs, tests, fallbacks and restarts. It also asks which other checks protect the result. The conditional paragraph adds 59 words. Skip the extra analysis on a stateless change.

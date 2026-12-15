@@ -100,6 +100,70 @@ class Preparation(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.generate("inline")
 
+    def test_followup_keeps_the_key_and_answer_local(self):
+        self.manifest.write_text("")
+        for i in range(41):
+            f = self.src / f"module{i}.py"
+            f.write_text(f"sample = 'first-source-{i}'\n")
+            with self.manifest.open("a") as out:
+                out.write(f"{digest(f.read_bytes())}  {f.name}\n")
+        first = self.generate("inline")
+        prev = self.root / "review"
+        report = prev / "RESULT.md"
+        report.write_text("Earlier conclusion for local scoring only.")
+        follow = self.root / "follow"
+        meta = prepare(self.spec, follow, "followup", prior=prev, result=report)
+        body = (follow / "TASK.md").read_text()
+        self.assertEqual(meta["template_sha256"],
+                         "c4e70c48dea1f118074788fadc21c110caeef958352fcb85b28bf565874acce2")
+        self.assertEqual(meta["sampled_files"], [1, 11, 21, 31, 41])
+        self.assertIn("ten hexadecimal characters", body)
+        self.assertIn("[1, 11, 21, 31, 41]", body)
+        for item in first["snapshot"]["files"]:
+            self.assertNotIn(item["marker"], body)
+        for text in ("first-source-", report.read_text(), str(self.root)):
+            self.assertNotIn(text, body)
+        self.assertEqual(meta["prior_task_sha256"], first["task_sha256"])
+        self.assertEqual(meta["prior_report_sha256"], digest(report.read_bytes()))
+        self.assertEqual(meta["prior_request_sha256"], digest((prev/"request.json").read_bytes()))
+        self.assertEqual(meta["task_sha256"], digest(body.encode()))
+
+    def test_followup_refuses_missing_or_changed_inputs(self):
+        self.generate("inline")
+        prev = self.root / "review"
+        out = self.root / "second"
+        report = prev / "RESULT.md"
+        report.write_text("  ")
+        with self.assertRaisesRegex(ValueError, "completed first"):
+            prepare(self.spec, out, "followup", prior=prev, result=report)
+        report.write_text("First answer")
+        orig = (prev/"TASK.md").read_bytes()
+        (prev/"TASK.md").write_bytes(orig.replace(b"watermelon", b"Watermelon"))
+        with self.assertRaisesRegex(ValueError, "unchanged inline"):
+            prepare(self.spec, out, "followup", prior=prev, result=report)
+        (prev/"TASK.md").write_bytes(orig)
+        request = json.loads((prev/"request.json").read_bytes())
+        request["snapshot"]["files"][0]["marker"] = "bad-marker"
+        (prev/"request.json").write_text(json.dumps(request))
+        with self.assertRaisesRegex(ValueError, "header differs"):
+            prepare(self.spec, out, "followup", prior=prev, result=report)
+        self.assertFalse(out.exists())
+
+    def test_followup_requires_a_separate_inline_request(self):
+        self.generate("local")
+        prev = self.root / "review"
+        report = prev / "RESULT.md"
+        report.write_text("Local review")
+        out = self.root / "second"
+        args = dict(prior=prev, result=report)
+        for mode, kw in [("followup", {}), ("followup", args), ("local", args),
+                         ("followup", dict(args, source=self.src)),
+                         ("followup", dict(args, version="reviewer-v2.md")),
+                         ("design", dict(version="followup-v1.md"))]:
+            with self.subTest(mode=mode, kw=kw), self.assertRaises(ValueError):
+                prepare(self.spec, out, mode, **kw)
+        self.assertFalse(out.exists())
+
     def test_pinned_version_and_no_empty_review(self):
         a=prepare(self.spec,self.root/"first","design",version="reviewer-v1.md")
         self.assertEqual(a["template_sha256"],digest((PROMPTS/"reviewer-v1.md").read_bytes()))
