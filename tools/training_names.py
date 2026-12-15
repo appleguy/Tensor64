@@ -31,6 +31,16 @@ LEGACY = {
     "e3": ("memory.triple-rate", "Triple the memory table learning rate"),
 }
 ALIASES = {"b6q": "b6qat", "wsd": "wsdqat"}
+# Internal runner keys are intentionally small and stable. Display the same
+# study and title when looking up its input, output directory or command.
+for key, variant in (
+    ("c128", "128-to-128"),
+    ("c256", "256-to-128"),
+    ("c512", "512-to-128"),
+    ("co128", "128-overlap32-to-128"),
+):
+    for prefix in ("", "data-", "run-"):
+        ALIASES[prefix + key] = f"{DESIGN}.context.{variant}"
 for i in range(1, 18):
     source = "fresh" if i >= 6 else "old"
     stage = i - 5 if i >= 6 else i

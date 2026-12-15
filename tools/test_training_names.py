@@ -25,6 +25,13 @@ class TrainingNames(unittest.TestCase):
         self.assertTrue(all(r.logical_name == r.run_key for r in nameset))
         self.assertIn("32 tokens of overlap", nameset[-1].title)
 
+    def test_pilot_sidecars(self):
+        for key, variant in zip(("c128", "c256", "c512", "co128"), names.PILOTS):
+            for prefix in ("", "data-", "run-"):
+                item = names.lookup(prefix + key)
+                self.assertEqual(item.logical_name, "r1-moe29.context." + variant)
+                self.assertEqual(item.run_key, prefix + key)
+
     def test_unknown_never_guesses(self):
         for key in ("trunk99", "foo", "dawn-t8qat-pre", "t8qat2"):
             self.assertEqual(names.lookup(key).display, key)
