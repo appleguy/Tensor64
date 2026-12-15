@@ -14,6 +14,20 @@ BALANCE ?= 0
 EDGE ?= 0
 STARTS ?= 0
 REUSE ?= 0
+ROUTER_LUT ?= 0
+ifeq ($(ROUTER_LUT),1)
+CFLAGS += -DL1_ROUTER_LUT=1
+$(BUILD_DIR)/main.o: router_lut.h
+else ifneq ($(ROUTER_LUT),0)
+$(error ROUTER_LUT must be 0 or 1)
+endif
+# Make the opt-in reversible without a clean, including the 1 -> 0 case.
+.PHONY: force-router-check
+$(BUILD_DIR)/router.config: force-router-check
+	@mkdir -p $(@D)
+	@printf '%s\n' '$(ROUTER_LUT)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+$(BUILD_DIR)/main.o: $(BUILD_DIR)/router.config
 SPLIT_TIME ?= 0
 ifeq ($(SPLIT_TIME),1)
 CFLAGS += -DL1_SPLIT_TIME=1

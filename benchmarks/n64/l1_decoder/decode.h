@@ -447,18 +447,29 @@ static void l1_engram(l1_work *w) {
     for (unsigned i=0;i<512;i++) w->x[i]+=gate*w->value[i];
 }
 
+#ifndef L1_ROUTER_LUT
+#define L1_ROUTER_LUT 0
+#endif
+#if L1_ROUTER_LUT
+#include "router_lut.h"
+#endif
+
 static void l1_router(l1_work *w,unsigned site,unsigned id,float *mix) {
     const uint8_t *p=l1_at(id);
     const uint8_t *offset=l1_at(M_ROUTE_OFFSET)+site*29*4;
     uint8_t *sel=w->routed[site];
     float best=-INFINITY,second=-INFINITY;
     sel[0]=sel[1]=255;
+#if L1_ROUTER_LUT
+    l1_route_dots(w->route,w->z,p);
+#else
     for (unsigned i=0;i<29;i++) {
         float scale=l1_half(l1_be16(p+29*512+2*i)),s=0;
         const int8_t *row=(const int8_t *)(p+512*i);
         for (unsigned c=0;c<512;c++) s+=w->z[c]*((float)row[c]*scale);
         w->route[i]=s;
     }
+#endif
     L1_OBSERVE(id,0,w->z,512,w->route,29);
     w->mac+=512*29;
     w->projections++;
