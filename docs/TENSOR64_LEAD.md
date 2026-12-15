@@ -1,0 +1,38 @@
+# Tensor64 lead operating procedure
+
+**Start here at a handoff, after compaction, or before a consequential change.** Optimize model quality on the intended device. The current owner request and native objective determine scope, priority, permissions and pauses. This procedure records how the lead works. It does not schedule work or grant access.
+
+## Start a work block
+
+1. Read the live objective, the workspace `CURSOR.md` and the lead briefing. From the Tensor64 workspace run `./tools/t64-brief-20261212.py`. If the briefing is stale, reconcile it with the native run and its receipts. Check the exact job, session and working tree before continuing. Preserve pending decisions and single-writer ownership.
+2. State the decision and the smallest observation that could reverse it. Identify the baseline, changed variable, resource owner and measurement environment. Use [plain training names](TRAINING_NAMES.md) and keep the exact job key in the evidence.
+3. Pick a [portfolio lane](PORTFOLIO_LANES.md). Keep active training, scoring and GPU queue changes with the ML seat unless the owner reassigns them. Coordinate directly and wait for acknowledgment of a handoff. Keep the console under one writer. Use the project skills for the relevant hardware or numerical contract.
+4. Check **Reviews** in the briefing. Carry forward any unsolved risk, owner, affected claim and next check. An interrupted review is unresolved until reconciled against the original work ID.
+
+## When to run a review
+
+| Change or decision | What to do before relying on it |
+| --- | --- |
+| Training objective, data packing, precision, kernel, optimizer, checkpoint or restart behavior | Inspect the entire active path and reproduce the riskiest invariant independently. Test a restart or a second microbatch when state carries across a boundary. |
+| Evaluation, teacher, tokenizer, model export or quality claim | Check exact model and tokenizer identity, targets, examples, paired controls, leakage and uncertainty. Inspect at least one wrong-answer counterexample. |
+| FPGA, console runtime, DMA or memory layout change | Ask a reviewer to challenge the interface and a local reviewer to build a failing control. Keep host tests, simulation, routed timing and console evidence distinct. |
+| An unexpected result, disputed interpretation or previously missed bug | Reopen the affected assumptions. Ask a fresh reviewer for an independent diagnosis before sharing the earlier answer. |
+| Small isolated correction or unchanged path | Reuse the existing review if the relevant inputs and assumptions still match. Run the narrow regression and note the scope. |
+
+For consequential work use complementary reviewers by default. Start early enough to change the decision. Avoid repeat runs that ask the same question without a reason. A pending review of one path does not block independent work. If capacity is unavailable, state the coverage gap and run a focused local check. Never treat silence as clearance.
+
+## Run the multi-model audit
+
+1. **Freeze the evidence.** Record the version, entry command, active flags, branch, data identity, baseline and expected behavior. Build an explicit source manifest including launchers, transitive code, generated interfaces, tests and recovery. Identify excluded components. Capture the actual code used on the worker. A checkout with a similar name is insufficient.
+2. **Choose distinct jobs.** Prefer available local or genuinely free routes and reuse eligible specialist sessions. A broad reader checks cross-file assumptions. A local reviewer tries to break the most consequential claim with a small fixture. A design reviewer proposes a simpler architecture and its tradeoffs. One person can cover two roles on a small change. Select from [review history](lead-review/HISTORY.md) and current availability. Do not use a paid fallback by default.
+3. **Choose what the model sees.** Use long context when the bug may cross modules. For an approved hosted review, include the entire relevant source snapshot and make omissions explicit. Keep private inputs, logs, credentials, datasets, checkpoint contents and blind panels local. Put a file marker beside each file. Check the accepted prompt and ask for code facts spanning the snapshot. Transport success cannot prove model attention. If coverage fails, split by subsystem and retain shared interface contracts.
+4. **Dispatch through Temporal.** Follow the installed fleet delegation procedure. Register the work ID and the decision it blocks before depending on it. For OpenCode use `oc-dispatch` with the existing Tensor64 project or an eligible existing session. Preserve requester, model, effort, session, work ID, intent, result path and wake route. Read native state before retrying. Keep review output isolated from production files.
+5. **Use the [versioned prompt](lead-review/README.md).** Each reviewer must cover both correctness and opportunities to simplify or prevent future bugs. Ask what would falsify each claim. Require explicit limits on what was examined. Do not force a minimum number of findings. For stateful jobs, compare the actual values written at initialization with the values consumed on restart. Include the smoke test, normal path and fallback. Check that success requires the intended endpoint.
+6. **Adjudicate independently.** Verify the active path, inputs, file references and control. Reproduce a claimed defect on unchanged code and reverse it on the smallest candidate fix where possible. Have the responsible seat run checks on its hardware. Classify findings as verified, refuted, unresolved or design-only. Multiple model votes cannot replace a test. A real issue in an unused branch is separate from a defect affecting a run.
+7. **Close the loop.** Send verified consequences to the responsible seat. Record affected results, fix, regression, remaining risk and whether any prior comparison must be repeated. Check native closeout separately from the artifact. Keep the [review record](lead-review/record.md) with the dated evidence. Record useful changes to the prompts and routing history.
+
+## Decide and hand off
+
+Keep training-seed uncertainty separate from evaluation-sample uncertainty. When a screen is close, extend matched runs or replicate before changing the recipe. Confirm deployment claims on the deployed path. Report both the effect size and the strongest material limitation. Explain whether a proposed simplification preserves behavior or needs a new quality comparison.
+
+At handoff update the six briefing topics and the move log with `./tools/t64-brief-20261212.py --save` from the workspace. Give **Reviews** the last verified audit, unresolved decisions, evidence path and next trigger. Keep full history in dated evidence. Use the [record template](lead-review/record.md) as a receipt, never as another goal ledger. Save executive findings in the reporting area. Keep owner-facing times in US Pacific. Verify that workspace and seat briefings agree.

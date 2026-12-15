@@ -8,6 +8,10 @@
 
 The current program is **not** primarily a Falcon-H1-90M optimization effort. Falcon remains a valuable calibrated workload, correctness oracle, and source of reusable runtime/kernels, but additional Falcon-specific latency optimization is **paused unless the user explicitly reactivates it**.
 
+## Tensor64 lead and independent reviews
+
+At startup and handoff follow the [lead operating procedure](docs/TENSOR64_LEAD.md). Before relying on a consequential change, run complementary local or free-model reviews against a pinned snapshot. Use the [versioned prompts and review record](docs/lead-review/README.md). Ask separately for reproducible faults and architectural simplifications, verify each finding and carry open risks into the Reviews section of the briefing. Record any coverage gap. Preserve the current objective, pauses and single-writer ownership.
+
 ## Training task names
 
 Use [the training name policy](docs/TRAINING_NAMES.md) for new runs, queue displays and handoffs. Lead with the plain-language title. Use `design.study.variant`, for example `r1-moe29.context.512-to-128`. Keep the design stable across recipe changes. Preserve existing machine identities. See `tools/training_names.py` for display aliases.
