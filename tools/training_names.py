@@ -31,6 +31,21 @@ LEGACY = {
     "e3": ("memory.triple-rate", "Triple the memory table learning rate"),
 }
 ALIASES = {"b6q": "b6qat", "wsd": "wsdqat"}
+GRANULARITY = {}
+for experts, width, selected, seed in (
+    (29, 512, 2, 73),
+    (58, 256, 4, 73),
+    (116, 128, 8, 73),
+    (29, 512, 2, 74),
+):
+    key = f"g{experts}k{selected}s{seed}"
+    logical = f"r1-moe{experts}.granularity.{experts}x{width}-top{selected}.seed{seed}"
+    phrase = f"R1 · {selected} of {experts} experts (width {width}) · from scratch · seed {seed}"
+    if seed == 74:
+        phrase += " (noise control)"
+    GRANULARITY[key] = (logical, phrase)
+    ALIASES["run-" + key] = key
+    ALIASES[logical] = key
 # Internal runner keys are intentionally small and stable. Display the same
 # study and title when looking up its input, output directory or command.
 for key, variant in (
@@ -69,16 +84,20 @@ class Label:
 def label(run_key, logical_name, title):
     """Construct a label without granting it any run identity."""
     parts = logical_name.split(".")
+    if len(parts) == 4 and re.fullmatch(r"seed(?:0|[1-9][0-9]*)", parts[-1]):
+        parts.pop()
     if len(parts) != 3 or not all(PART.fullmatch(s) for s in parts):
-        raise ValueError("Use design.study.variant in lowercase, with optional hyphens")
+        raise ValueError("Use lowercase design.study.variant with an optional .seedN suffix")
     if any(not s.strip() or not s.isprintable() for s in (run_key, title)):
         raise ValueError("A printable run key and plain-language title are required")
     return Label(run_key, logical_name, title)
 
 
 def lookup(run_key):
-    key = run_key.lower()
-    entry = LEGACY.get(ALIASES.get(key, key))
+    key = ALIASES.get(run_key.lower(), run_key.lower())
+    if key in GRANULARITY:
+        return label(run_key, *GRANULARITY[key])
+    entry = LEGACY.get(key)
     if entry is None:
         return Label(run_key, None, "Unmapped training run")
     name, phrase = entry
@@ -97,6 +116,7 @@ def main():
     parser.add_argument("runs", nargs="*")
     parser.add_argument("--queue", type=Path, help="show job names in one existing queue file")
     parser.add_argument("--context", action="store_true", help="include the context pilot designs")
+    parser.add_argument("--granularity", action="store_true", help="include the expert width study")
     parser.add_argument("--json", action="store_true", help="emit records for a dashboard or sidecar")
     parser.add_argument("--strict", action="store_true", help="flag any unmapped keys")
     args = parser.parse_args()
@@ -105,8 +125,10 @@ def main():
         keys.extend(queue_keys(args.queue.read_text(encoding="utf-8").splitlines()))
     if args.context:
         keys.extend(f"{DESIGN}.context.{key}" for key in PILOTS)
+    if args.granularity:
+        keys.extend(GRANULARITY)
     if not keys:
-        parser.error("Specify run keys, --queue FILE, or --context")
+        parser.error("Specify run keys, --queue FILE, --context or --granularity")
     labels = [lookup(k) for k in keys]
     if args.json:
         print(json.dumps([asdict(x) for x in labels], ensure_ascii=False, indent=2))

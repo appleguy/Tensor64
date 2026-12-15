@@ -41,6 +41,29 @@ class TrainingNames(unittest.TestCase):
         q = ["# private", " t8bind p.json  ", "", "trunk9 # comment", "t8bind"]
         self.assertEqual(list(names.queue_keys(q)), ["t8bind", "trunk9", "t8bind"])
 
+    def test_expert_design_and_seed(self):
+        known = {
+            "g29k2s73": "r1-moe29.granularity.29x512-top2.seed73",
+            "g58k4s73": "r1-moe58.granularity.58x256-top4.seed73",
+            "g116k8s73": "r1-moe116.granularity.116x128-top8.seed73",
+            "g29k2s74": "r1-moe29.granularity.29x512-top2.seed74",
+        }
+        for key, logical in known.items():
+            for alias in (key, "run-" + key, logical):
+                entry = names.lookup(alias)
+                self.assertEqual(entry.logical_name, logical)
+                self.assertEqual(entry.run_key, alias)
+                self.assertIn("from scratch", entry.title)
+        self.assertIn("noise control", names.lookup("g29k2s74").title)
+        self.assertIn("8 of 116 experts", names.lookup("g116k8s73").title)
+        self.assertIsNone(names.lookup("g116k8s74").logical_name)
+
+    def test_optional_seed_only(self):
+        self.assertEqual(names.label("k", "a.b.c.seed0", "Title").logical_name, "a.b.c.seed0")
+        for suffix in ("seed", "seed-1", "seed04", "seed1.seed2", "seed1x", "seed1.2"):
+            with self.assertRaises(ValueError):
+                names.label("k", "a.b.c." + suffix, "Title")
+
     def test_reject_bad_labels(self):
         for bad in ("T8Q", "R1.pilot.128", ".pilot.128", "a.b.c.d", "a.b.1/2", "r1..v"):
             with self.assertRaises(ValueError):

@@ -9,10 +9,15 @@ Use a short title first wherever a person reads the queue, launch notice or scor
 | `r1-moe29.context.512-to-128` | R1 · 2 of 29 experts · Train at 512 tokens, evaluate at 128 |
 | `r1-moe29.context.128-overlap32-to-128` | R1 · 2 of 29 experts · Train at 128 with 32 tokens of overlap, evaluate at 128 |
 | `r1-moe29.reading.swapped-evidence` | R1 · 2 of 29 experts · Learn to follow changed evidence |
+| `r1-moe29.granularity.29x512-top2.seed73` | R1 · 2 of 29 experts (width 512) · from scratch · seed 73 |
+| `r1-moe58.granularity.58x256-top4.seed73` | R1 · 4 of 58 experts (width 256) · from scratch · seed 73 |
+| `r1-moe116.granularity.116x128-top8.seed73` | R1 · 8 of 116 experts (width 128) · from scratch · seed 73 |
+| `r1-moe29.granularity.29x512-top2.seed74` | R1 · 2 of 29 experts (width 512) · from scratch · seed 74 (noise control) |
 
 ## What changes the name?
 
 Use three lowercase parts, `design.study.variant`. Hyphens join words. Omit project and activity prefixes.
+When a study compares random seeds, append `.seedN` to distinguish repeats of the same design. The expert study keeps the total expert weight count fixed by making each expert proportionally narrower. A title gives the number used per decision, the total available and the width of one expert. Show its registered runs with `python3 tools/training_names.py --granularity`.
 
 1. **Design.** R1 is the existing L1 architecture. At each routing decision it blends two of 29 experts. Keep `r1-moe29` across changes in training data, schedule, training window, checkpoint and evaluation. Give a material architecture fork a descriptive suffix, such as `r1-moe29-trigram2x` if the three trigram banks double. Reserve a new generation for a genuinely new family. Explain the change relative to the preceding design the first time it appears.
 2. **Study.** Choose a recognizable question such as context, reading, cooldown or memory.
