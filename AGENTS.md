@@ -8,6 +8,10 @@
 
 The current program is **not** primarily a Falcon-H1-90M optimization effort. Falcon remains a valuable calibrated workload, correctness oracle, and source of reusable runtime/kernels, but additional Falcon-specific latency optimization is **paused unless the user explicitly reactivates it**.
 
+## Training task names
+
+Use [the training name policy](docs/TRAINING_NAMES.md) for new runs, queue displays and handoffs. Lead with the plain-language title. Use `design.study.variant`, for example `r1-moe29.context.512-to-128`. Keep the design stable across recipe changes. Preserve existing machine identities. See `tools/training_names.py` for display aliases.
+
 ## Mandatory N64 research skills for hardware and architecture audits
 
 For PI/RDRAM/RSP/SummerCart64 performance, co-design, memory or physical-measurement audits, load and follow `.agents/skills/{n64-reference-research,codesign-provenance,physical-evidence}/SKILL.md`, and use the corpus `~/NVM/workspaces/Tensor64/research/n64-research` (start at its `AGENTS.md` and `n64-reference/RESEARCH_MAP.md`). For RSP kernels, microcode larger than IMEM, or overlay and code-swap planning, load `.agents/skills/n64-rsp-imem-paging/SKILL.md` first: paging code and a calibrated cost model already exist. Skill search: the `skillret` `search_skills` tool. Record primary-source locators, keep physical, simulated, emulator and projected results distinct, and never copy private/restricted sources into this repo. Full skill list: `docs/AGENT_REFERENCE_DETAIL.md`.
