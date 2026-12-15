@@ -71,4 +71,4 @@ physical-console work runs where the N64/SC64 is attached (owner-gated).
 
 Falcon-H1-90M is a reference workload and optional regression oracle only; its gates (`c488897`, `60a76e6`) are in `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Storage
-Bulk Tensor64 data goes on wNVM (`/srv/wNVM` on WRX80; owner 2026-11-17, Vault and NVM are full): training runs and checkpoints, corpora including `t64-corpus`, teacher scores and build intermediates. wNVM is RAID0, so each run's final checkpoints and all logs and text keep a second copy on Vault. Physical SC64 results and other small private assets stay in the owner-managed private store (not in this repo). A scheduled retention sweep quarantines a run's older intermediate checkpoints (keeping final, best and the two newest) and deletes them after 7 days; a `KEEP` file in a run dir exempts it.
+Bulk Tensor64 data goes on wNVM (`/srv/wNVM` on WRX80; owner 2026-11-17). Physical SC64 results and other small private assets stay in the owner-managed private store (not in this repo). What to keep, where, for how long, and what cleans up automatically: `docs/STORAGE_POLICY.md`.
