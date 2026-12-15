@@ -5,6 +5,13 @@ import pytest
 from benchmarks.n64.l1_decoder import score_decode as score
 
 
+def test_split_profile_adds_one_write_per_token():
+    # A split build shares its START header with a regular guarded TV story.
+    header=b"LDEC,START,1,E3fix-ceea59df,m,c,c,8,128,1,1,1\n"
+    assert score.expected_writes(header,128,story=True)==646
+    assert score.expected_writes(header,128,story=True,split=True)==774
+
+
 def test_split_timing_excludes_nested_cost():
     row=["C1","0"]+list(map(str,[1,2,3,4,5,60,10,6,7,8]))
     # 60 ticks for all stripes, including 50 on SP and 10 in prepare.

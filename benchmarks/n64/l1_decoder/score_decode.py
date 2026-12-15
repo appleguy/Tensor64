@@ -17,13 +17,13 @@ def sha(value):
     return hashlib.sha256(value).hexdigest()
 
 
-def expected_writes(header, count, *, story=False):
-    """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E], DONE."""
+def expected_writes(header, count, *, story=False, split=False):
+    """SCREEN, START, ARENA, COLD, optional cold E, then T/P[/S][/A][/E][/C1], DONE."""
     info = header.strip().split(b",")[1:]
     require(8 <= len(info) <= 16 and info[0] == b"START" and
             all(x in (b"0", b"1") for x in info[8:]), "mail header")
     edge = len(info) >= 11 and info[10] == b"1"
-    stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge)
+    stride = 2 + int(story) + int(len(info) >= 10 and info[9] == b"1") + int(edge) + int(split)
     return 5 + int(edge) + count * stride + {12:16, 13:48, 14:64, 15:64, 16:64}.get(len(info),0)
 
 
@@ -98,7 +98,8 @@ def media_check(rom, manifest, readback=None):
                 and all(w.startswith(b"LDEC,") for w in writes[:-2]),"missing story capture")
     else:
         require(writes[0].startswith(b"T64STATUS,SCREEN,phase=BOOT,width=160,height=32,"),"boot capture")
-    require(len(writes)==expected_writes(writes[0 if tv else 1],count,story="sampled" in d)
+    require(len(writes)==expected_writes(writes[0 if tv else 1],count,story="sampled" in d,
+                                         split=bool(d.get("_split")))
             and 1<=count<=128,"incomplete USB")
     # A final TV screenshot replaces every previous debug packet at this offset.
     for part in (writes[-2:] if tv else writes):
