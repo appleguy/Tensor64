@@ -34,6 +34,6 @@ Inspect the prepared assignment, then follow the managed handoff in the lead pro
 
 ## Improve the next prompt
 
-Use one [record](record.md) per decision in the dated project evidence. At closeout count independently verified findings and misses, false positives, design proposals tested and adopted, and incomplete reviews. Track infrastructure failures separately. A review that prevents an unnecessary rewrite can be productive.
+The [interruption exercise](examples/README.md) includes a known failure, passing controls and a refusal. Keep its answer key private from reviewers. Use one [record](record.md) per decision in the dated project evidence. At closeout count independently verified findings and misses, false positives, design proposals tested and adopted, and incomplete reviews. Track infrastructure failures separately. A review that prevents an unnecessary rewrite can be productive.
 
 If a reviewer missed an important invariant, accepted a broken control or produced an unusually useful test, save the smallest representative case. Run the old and proposed prompt against that case and a passing control when practical. Record the new version, reason, evidence and downside in [HISTORY.md](HISTORY.md). Change [CURRENT](CURRENT) only after the change has helped. Revert by restoring the previous filename. Run `python3 -B scripts/test_prepare_lead_review.py` after changing the prompt set. Keep the old prompt and its links so historical findings remain reproducible. Avoid adding one-off incident detail to every future review.
