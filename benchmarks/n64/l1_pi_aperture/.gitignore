@@ -1,0 +1,7 @@
+/obj/
+/*.z64
+/windows.bin
+/witness.h
+/timing.h
+/guest-tests.json
+/__pycache__/

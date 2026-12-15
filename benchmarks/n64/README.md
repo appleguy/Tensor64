@@ -473,6 +473,10 @@ This is an emulator prototype, not a performance-approximate N64 simulator. Gues
 
 The GEMV oracle is an independent int64 accumulation. For each of six shapes, five operand patterns include mixed signed values and both extreme cases. The maximum positive and negative sums are bounded by `K*16384` and `K*(-16256)`; `K≤512`, so both fit signed int32. The RSP uses signed 16-bit lanes and does not saturate.
 
+## PI boundary measurements
+
+Use the [fixed-pattern first-read test](l1_pi_aperture/README.md) for matched 16–40 byte requests at a page edge and in the interior. Use the [boundary fixture](l1_pi_boundary/README.md) for larger, differently aligned ranges. Both preserve the first response for comparison before any recovery.
+
 ## Captures
 
 ### First ROM baseline
