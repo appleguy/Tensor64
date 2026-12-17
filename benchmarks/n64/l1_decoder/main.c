@@ -217,7 +217,11 @@ static bool execute(l1_work *w,unsigned i) {
     unsigned next=story_step(&story,w->logits);
     L1_END(STORY);
 #else
+#ifdef L1_NO_FIXTURE
+    l1_decode(w,0); /* Deploy build: the real prompt source is a later step. */
+#else
     l1_decode(w,tokens[i]);
+#endif
 #endif
     uint32_t dt=TICKS_READ()-t;
 #if defined(L1_TRACE_POS)
@@ -228,9 +232,13 @@ static bool execute(l1_work *w,unsigned i) {
     uint32_t rh=crc(w->routed,30);
     unsigned at=0;
     for (unsigned j=1;j<2048;j++) if (w->logits[j]>w->logits[at]) at=j;
+#ifndef L1_NO_FIXTURE
     int diff=memcmp(w->routed,expected_routes+i*30,30);
     bool ok=w->pos==i+1 && !diff && lh==expect_crc[i] && at==expect_top[i] &&
             end==fast && restore==pi_before && !pi_err;
+#else
+    bool ok=w->pos==i+1 && end==fast && restore==pi_before && !pi_err;
+#endif
     debugf("LDEC,T,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%08lx,%08lx,%u,%u\n",
            i,U(dt),U(pi_ticks),U(sp_ticks),U(groups18_ticks),U(sp_calls),U(sp_bytes),U(w->commands),
            U(w->pi_bytes),U(w->patches),U(w->rows_read),U(lh),U(rh),at,ok);
@@ -253,9 +261,11 @@ static bool execute(l1_work *w,unsigned i) {
 #if L1_EDGE
     l1_guard_report(i);
 #endif
+#ifndef L1_NO_FIXTURE
     if (!ok) for (unsigned j=0;j<15;j++)
         debugf("LDEC,R,%u,%u,%u,%u,%u\n",j,w->routed[j][0],w->routed[j][1],
                expected_routes[i*30+j*2],expected_routes[i*30+j*2+1]);
+#endif
 #if L1_TV
     if (ok) {
         if (i+1 >= L1_PREFIX) tv_append(next);
@@ -268,7 +278,9 @@ static bool execute(l1_work *w,unsigned i) {
 int main(void) {
     t64_crash_recovery_install();
     t64_status_init("L1 Decode","R1 V3");
-    debug_init_usblog();
+#ifndef L1_NO_FIXTURE
+    debug_init_usblog(); /* Deploy builds reclaim the USB logger window. */
+#endif
     debug_init_emulog();
     sc64aux_init(NULL);
     rsp_init();

@@ -99,6 +99,19 @@ $(BUILD_DIR)/page_test.inc: page_test.py page_heads.py capsule.bin manifest.json
 	python3 -B page_test.py > $@.tmp
 	mv $@.tmp $@
 endif
+# Deploy build: no test fixtures, no USB logger, no verification diagnostics.
+DEPLOY ?= 0
+ifeq ($(DEPLOY),1)
+ifneq ($(filter-out 0,$(EDGE) $(WIRE) $(STARTS) $(TV) $(SPLIT_TIME) $(PULSE) $(PAGE_TEST)),)
+$(error DEPLOY=1 excludes the verification build (EDGE/WIRE/STARTS/TV/SPLIT_TIME/PULSE/PAGE_TEST))
+endif
+ifneq ($(SWEEP),0)
+$(error DEPLOY=1 excludes the verification build (SWEEP))
+endif
+CFLAGS += -DL1_NO_FIXTURE -DT64_STATUS_NO_SCREENSHOTS
+else ifneq ($(DEPLOY),0)
+$(error DEPLOY must be 0 or 1)
+endif
 L1_DELAY_MS ?= 0
 CFLAGS += -DL1_DELAY_MS=$(L1_DELAY_MS)
 ifneq ($(filter 1 2,$(TRACE_PI)),)

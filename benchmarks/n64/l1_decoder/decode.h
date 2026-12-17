@@ -404,6 +404,14 @@ static const uint8_t *l1_row(unsigned pos,unsigned bank,uint32_t key) {
     REQUIRE(key==fixture_keys[r]);
     return fixture+r*64;
 }
+#else
+/* Deploy build: no fixture rows. The zero row keeps geometry and ledgers
+ * identical; real Engram rows arrive with the SD tier. */
+static const uint8_t l1_deploy_row[64]={0};
+static const uint8_t *l1_row(unsigned pos,unsigned bank,uint32_t key) {
+    (void)pos;(void)bank;(void)key;
+    return l1_deploy_row;
+}
 #endif
 static void l1_engram(l1_work *w) {
     unsigned pos=w->pos,off=0;
