@@ -133,7 +133,7 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 .PHONY: all
 all: l1_decoder.z64
 l1_decoder.z64: $(BUILD_DIR)/l1_decoder.elf
-$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o $(if $(filter 1,$(GQA)),rsp_l1gqa.o) sc64aux.o crash_recovery.o t64_status.o)
+$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o $(if $(filter 1,$(GQA)),rsp_l1gqa.o) sc64aux.o crash_recovery.o t64_status.o l1_sd_tier.o visitor_cart_reader.o visitor_cart_encode.o)
 $(BUILD_DIR)/rsp_l1gqa.o: export CPATH := $(CURDIR)
 $(BUILD_DIR)/rsp_l1gqa.o: rsp_l1gqa.S ../l1_gqa_probe/rsp_l1gqa.S $(BUILD_DIR)/dot8.inc
 $(BUILD_DIR)/dot8.inc: ../l1_gqa_probe/schedule.py
@@ -154,5 +154,16 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	mkdir -p $(@D)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
+# Step 3a: SD-tier tokenizer staging (g3 visitor sources live in a sibling dir,
+# so the generic n64.mk %.o rule cannot pick them up).
+$(BUILD_DIR)/l1_sd_tier.o: l1_sd_tier.c l1_sd_tier.h ../g3_champ16k_runtime_v1/visitor_cart_reader.h ../g3_champ16k_runtime_v1/visitor_cart_encode.h
+	mkdir -p $(@D)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/visitor_cart_reader.o: ../g3_champ16k_runtime_v1/visitor_cart_reader.c ../g3_champ16k_runtime_v1/visitor_cart_reader.h
+	mkdir -p $(@D)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/visitor_cart_encode.o: ../g3_champ16k_runtime_v1/visitor_cart_encode.c ../g3_champ16k_runtime_v1/visitor_cart_reader.h ../g3_champ16k_runtime_v1/visitor_cart_encode.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
