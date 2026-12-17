@@ -6,7 +6,7 @@
 //	t64calc pi BYTES MBPS            seconds to stream BYTES at decimal MB/s
 //	t64calc rate BYTES SECONDS       decimal MB/s needed to move BYTES in SECONDS
 //	t64calc ledger FILE.json         sum named allocations; compare with RDRAM tiers
-//	t64calc layout FILE.json         validate a deployment_layout_v1 and report RDRAM margins
+//	t64calc layout FILE.json         validate a deployment_layout_v1/v2/v3 and report RDRAM margins
 //	t64calc macs D VOCAB RANK APPS FFN...   per-token MACs of a looped decoder
 //	t64calc rsp MACS MMACS           seconds of RSP compute at MMAC/s
 //	t64calc tiles MACS               32x512 tiles (16,384 MACs each) per token
@@ -117,6 +117,7 @@ func num(s string) float64 {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: t64calc pi|rate|ledger|layout|emit-b07|macs|rsp|tiles|union|consts ... (see source header)")
+	fmt.Fprintln(os.Stderr, "layout options: [--json] [--measured BYTES] [--tolerance BYTES] [--pi-rate BPS]")
 	os.Exit(2)
 }
 

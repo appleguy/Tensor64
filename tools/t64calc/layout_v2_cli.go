@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 )
 
 func containsArg(args []string, value string) bool {
@@ -40,6 +41,52 @@ func parseLayoutTolerance(args []string) ([]string, int64, *LayoutIssue) {
 		return args, 0, &LayoutIssue{"argument_invalid", "--tolerance requires --measured"}
 	}
 	return filtered, tolerance, nil
+}
+
+// parseLayoutPIRate strips --pi-rate bytes/s overrides (both "--pi-rate N"
+// and "--pi-rate=N" forms) from args and returns the highest override seen
+// (0 = none). The override prices the streamed-tier ms/token; it applies to
+// layout-versioned files only.
+func parseLayoutPIRate(args []string) ([]string, float64, *LayoutIssue) {
+	rate := 0.0
+	seen := false
+	filtered := []string{}
+	value := func(s string) float64 {
+		n, err := strconv.ParseFloat(s, 64)
+		if err != nil || n <= 0 {
+			return -1
+		}
+		return n
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--pi-rate":
+			if seen || i+1 >= len(args) {
+				return args, 0, &LayoutIssue{"argument_invalid", "--pi-rate requires one positive byte rate"}
+			}
+			n := value(args[i+1])
+			if n < 0 {
+				return args, 0, &LayoutIssue{"argument_invalid", "--pi-rate must be a positive byte rate in bytes per second"}
+			}
+			rate = n
+			seen = true
+			i++
+		case strings.HasPrefix(arg, "--pi-rate="):
+			if seen {
+				return args, 0, &LayoutIssue{"argument_invalid", "--pi-rate may be provided only once"}
+			}
+			n := value(strings.TrimPrefix(arg, "--pi-rate="))
+			if n < 0 {
+				return args, 0, &LayoutIssue{"argument_invalid", "--pi-rate must be a positive byte rate in bytes per second"}
+			}
+			rate = n
+			seen = true
+		default:
+			filtered = append(filtered, arg)
+		}
+	}
+	return filtered, rate, nil
 }
 
 func runLayoutV2(data []byte, measured *int64, tolerance int64, jsonOutput bool, stdout, stderr io.Writer) int {

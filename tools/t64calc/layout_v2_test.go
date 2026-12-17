@@ -68,6 +68,41 @@ func TestEveryLayoutV2Fixture(t *testing.T) {
 				}
 				return
 			}
+			if version == "deployment-layout-v3" {
+				r3 := CheckLayoutV3(payload, 0)
+				got := []string{}
+				for _, e := range r3.Errors {
+					got = append(got, e.Code)
+				}
+				got = uniqueSorted(got)
+				want := uniqueSorted(f.Expected.Errors)
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("codes=%v want=%v; errors=%+v", got, want, r3.Errors)
+				}
+				if r3.Valid != (f.Expected.Mechanical == "PASS") {
+					t.Fatalf("valid=%t want verdict=%s", r3.Valid, f.Expected.Mechanical)
+				}
+				if f.Expected.Peak > 0 && (len(r3.Tiers) == 0 || r3.Tiers[0].HighWater != f.Expected.Peak) {
+					t.Fatalf("peak=%+v want=%d", r3.Tiers, f.Expected.Peak)
+				}
+				if f.Expected.Schema == "FAIL" && len(r3.Tiers) != 0 {
+					t.Fatal("mechanical checks ran after schema failure")
+				}
+				var out, stderr bytes.Buffer
+				code := runLayout([]string{path, "--json"}, &out, &stderr)
+				if (code == 0) != r3.Valid || stderr.Len() != 0 {
+					t.Fatalf("CLI code=%d stderr=%s", code, stderr.String())
+				}
+				if !json.Valid(out.Bytes()) {
+					t.Fatal("invalid JSON")
+				}
+				again := new(bytes.Buffer)
+				runLayout([]string{path, "--json"}, again, &stderr)
+				if !bytes.Equal(out.Bytes(), again.Bytes()) {
+					t.Fatal("unstable JSON")
+				}
+				return
+			}
 			r := CheckLayoutV2(payload)
 			got := []string{}
 			for _, e := range r.Errors {

@@ -34,11 +34,23 @@ independently to both concurrent bytes and address extent. KSEG0/KSEG1 RDRAM
 addresses normalize to physical offsets. SD file offsets/chunks are sector
 aligned; RDRAM destinations use their declared alignment and DMA granularity.
 
+`deployment-layout-v3` dispatches through the v3 schema and adds the sdtier
+residency model. `--pi-rate BPS` overrides the streamed-tier PI rate (default
+23,000,000 B/s) for the ms/token cost ladder; the schema `pi_rate.report_points`
+report at 23.0 / 30.0 (PWD2 estimate) / 51.8 MB/s (PWD0 ceiling) and the
+effective rate are printed in text and JSON. The freed-vs-free tier report
+checks declared `tiering.report` scalars against the layout arithmetic.
+
 Fixture envelopes are accepted as convenience input; only `layout` is checked.
 The envelope's `expected` metadata never influences the verdict. V1 passes are
 labelled `PASS_LEGACY_ONLY`. V2 reports `PASS` for accounting consistency and
-always keeps `deployment_verified:false`. Accounting fixtures retain their
-opaque historical remainder. Source-bound claims fail `E_COVERAGE` when their
+always keeps `deployment_verified:false`. V3 (`deployment-layout-v3`) adds the
+sdtier residency model: per-region residency descriptors, declared `load_rates`
+with evidence classes, per-phase load budgets, a freed-vs-free tier report, and
+a PI-rate streamed-tier cost model. It reports `PASS` for accounting consistency
+and keeps `deployment_verified` absent (no deployment evidence exists for the
+residency declarations). Accounting fixtures retain their opaque historical
+remainder. Source-bound claims fail `E_COVERAGE` when their
 runtime/build/asset evidence cannot be verified; the current byte-map contract
 alone cannot establish that evidence. Manifest capacities/alignments and layout
 binding references are checked when supplied, without rewriting pack identities.

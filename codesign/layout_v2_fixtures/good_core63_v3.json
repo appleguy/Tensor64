@@ -1,0 +1,397 @@
+{
+  "id": "good_core63_v3_tiered",
+  "description": "Layout v3 accounting fixture: 63% recurrent core (5,248,113 B) resident in RDRAM; dense stems (1,287,936 B) and coda (726,528 B) cartridge-streamed via PI; cold code and tokenizer on the SD tier; UI overlay through a shared RDRAM slot; 88-record PI bank geometry carried from bufcp/RESULT.md section 8. Accounting consistency only; not deployment evidence.",
+  "expected": {
+    "schema": "deployment-layout-v3",
+    "mechanical": "PASS",
+    "errors": [],
+    "rdram_high_water_bytes": 7362048
+  },
+  "layout": {
+    "schema_version": "deployment-layout-v3",
+    "label": "n1-core63-v3-tiered-residency",
+    "coverage": "accounting_fixture",
+    "limitations": [
+      "Accounting fixture: residency, tiering and rate declarations are not deployment evidence; no console run backs this layout.",
+      "The sdtier spec lists a latency-based SD rate (sd_sector_random, latency_ns 798000, request_bytes 512); the deployed v3 schema requires bytes_per_second on every load_rates entry, so latency pricing is unsupported and not declared.",
+      "88-record PI bank geometry is carried from bufcp/RESULT.md section 8 (12 banks x 88 records = 78,144 B/bank -> 937,728 B total; reclaim 647,424 B). The figures imply 888 B/record, not the 1,032 B stripe record; the upstream arithmetic tension is preserved as declared, not recomputed.",
+      "streamed_bytes_per_token counts dense stems + coda only (1,287,936 + 726,528 = 2,014,464 B); overlay and SD-tier loads are per-prompt, not per-token."
+    ],
+    "sources": {
+      "arena_map": {
+        "class": "PHYS",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/N1-INPUTS.md lines 128-149 (i15r2a build arena map)",
+        "notes": "Deployed arena: core dense weights 1,981,440 B at 0x43CB00; dense stems 1,287,936 B at 0x2E9C00; coda 726,528 B at 0x620700; PI weight banks 99,072 B each."
+      },
+      "core63_geometry": {
+        "class": "SPEC",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/memplan/TARGET63.md",
+        "notes": "Recurrent core 5,248,113 B resident; stems and coda cartridge-streamed; SD tier for cold code and the tokenizer; USB logger off."
+      },
+      "pi_cadence": {
+        "class": "PHYS",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/N1-INPUTS.md PI cadence ladder",
+        "notes": "Measured PWD3 cadence ~22.9 MB/s anchors the 23,000,000 B/s default; conflict X2 labels 23 MB/s an optimistic analytic assumption."
+      },
+      "pwd0_ceiling": {
+        "class": "PHYS",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/N1-INPUTS.md (PWD0 measured console ceiling 38.6 ns/halfword)",
+        "notes": "51.8 MB/s ceiling label; PWD0 currently fails as delivered bandwidth."
+      },
+      "pwd2_estimate": {
+        "class": "MODELED",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/N1-INPUTS.md (PWD2 estimate)",
+        "notes": "30.0 MB/s estimate; PWD=2 corrupts on console in 51 s."
+      },
+      "bank_geometry": {
+        "class": "SPEC",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/bufcp/RESULT.md section 8",
+        "notes": "12 banks x 88 records = 78,144 B/bank -> 937,728 B total; reclaim 1,585,152 - 937,728 = 647,424 B. Carried as declared."
+      },
+      "rdram_policy": {
+        "class": "POLICY",
+        "locator": "tools/t64calc/main.go Constants rdram_strict (7,597,480 B)",
+        "notes": "Strict RDRAM policy tier."
+      },
+      "sd_sector": {
+        "class": "SPEC",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sdtier/RESULT.md section 2",
+        "notes": "512 B sector granularity for SD file offsets and chunks."
+      },
+      "stems_coda_bytes": {
+        "class": "PHYS",
+        "locator": "codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/N1-INPUTS.md arena map",
+        "notes": "Dense stems 1,287,936 B; coda 726,528 B; streamed total 2,014,464 B per token."
+      }
+    },
+    "model": {
+      "vocab_size": 8192,
+      "head_rank": 128,
+      "context_length": 128
+    },
+    "phases": [
+      "boot",
+      "load",
+      "prefill",
+      "decode_token",
+      "display",
+      "idle"
+    ],
+    "tiers": [
+      {
+        "id": "rdram",
+        "capacity_bytes": 8388608,
+        "alignment_bytes": 512,
+        "source_ref": "rdram_policy"
+      },
+      {
+        "id": "rsp_dmem",
+        "capacity_bytes": 4096,
+        "alignment_bytes": 512,
+        "source_ref": "rdram_policy"
+      },
+      {
+        "id": "rsp_imem",
+        "capacity_bytes": 4096,
+        "alignment_bytes": 512,
+        "source_ref": "rdram_policy"
+      },
+      {
+        "id": "cart_rom",
+        "capacity_bytes": 67108864,
+        "alignment_bytes": 512,
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "sd",
+        "capacity_bytes": 1048576,
+        "alignment_bytes": 512,
+        "source_ref": "sd_sector"
+      }
+    ],
+    "regions": [
+      {
+        "id": "core",
+        "tier": "rdram",
+        "offset_bytes": 0,
+        "size_bytes": 5248113,
+        "reserved_bytes": 5248512,
+        "alignment_bytes": 512,
+        "role": "recurrent core weights, 63% core plan",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "resident",
+          "load_phase": "boot",
+          "overlap": "none"
+        },
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "stems_staging",
+        "tier": "rdram",
+        "offset_bytes": 5248512,
+        "size_bytes": 1287936,
+        "reserved_bytes": 1288192,
+        "alignment_bytes": 512,
+        "role": "PI staging for dense stems streamed per token",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "streamed",
+          "load_phase": "token",
+          "backing_tier": "cart_rom",
+          "load_bytes": 1287936,
+          "loads_per_token": 1,
+          "overlap": "pi_idle"
+        },
+        "source_ref": "stems_coda_bytes"
+      },
+      {
+        "id": "coda_staging",
+        "tier": "rdram",
+        "offset_bytes": 6536704,
+        "size_bytes": 726528,
+        "reserved_bytes": 727040,
+        "alignment_bytes": 512,
+        "role": "PI staging for coda streamed per token",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "streamed",
+          "load_phase": "token",
+          "backing_tier": "cart_rom",
+          "load_bytes": 726528,
+          "loads_per_token": 1,
+          "overlap": "pi_idle"
+        },
+        "source_ref": "stems_coda_bytes"
+      },
+      {
+        "id": "overlay_slot",
+        "tier": "rdram",
+        "offset_bytes": 7263744,
+        "size_bytes": 32768,
+        "reserved_bytes": 32768,
+        "alignment_bytes": 512,
+        "role": "shared RDRAM slot for UI overlay code",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "resident",
+          "load_phase": "boot",
+          "overlap": "none"
+        },
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "tok_staging",
+        "tier": "rdram",
+        "offset_bytes": 7296512,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 512,
+        "role": "SD staging for the tokenizer tables",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "streamed",
+          "load_phase": "prompt",
+          "backing_tier": "sd",
+          "load_bytes": 65536,
+          "loads_per_prompt": 1,
+          "overlap": "none"
+        },
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "ui_overlay",
+        "tier": "cart_rom",
+        "offset_bytes": 0,
+        "size_bytes": 32768,
+        "reserved_bytes": 32768,
+        "alignment_bytes": 512,
+        "role": "UI overlay code in cartridge ROM, loaded into the RDRAM slot on demand",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "overlay",
+          "load_phase": "on_demand",
+          "overlay_group": "ui",
+          "slot_region_id": "overlay_slot",
+          "backing_tier": "cart_rom",
+          "load_bytes": 32768,
+          "loads_per_prompt": 0,
+          "loads_per_token": 0,
+          "overlap": "pi_idle"
+        },
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "stems_cart",
+        "tier": "cart_rom",
+        "offset_bytes": 32768,
+        "size_bytes": 1287936,
+        "reserved_bytes": 1288192,
+        "alignment_bytes": 512,
+        "role": "dense stems backing store in cartridge ROM",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "backing",
+          "load_phase": "never",
+          "backing_tier": "cart_rom",
+          "overlap": "none"
+        },
+        "source_ref": "stems_coda_bytes"
+      },
+      {
+        "id": "coda_cart",
+        "tier": "cart_rom",
+        "offset_bytes": 1320960,
+        "size_bytes": 726528,
+        "reserved_bytes": 727040,
+        "alignment_bytes": 512,
+        "role": "coda backing store in cartridge ROM",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "backing",
+          "load_phase": "never",
+          "backing_tier": "cart_rom",
+          "overlap": "none"
+        },
+        "source_ref": "stems_coda_bytes"
+      },
+      {
+        "id": "cold_code_backing",
+        "tier": "sd",
+        "offset_bytes": 0,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 512,
+        "role": "cold code backing on the SD tier",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "backing",
+          "load_phase": "never",
+          "backing_tier": "sd",
+          "overlap": "none"
+        },
+        "source_ref": "core63_geometry"
+      },
+      {
+        "id": "tok_backing",
+        "tier": "sd",
+        "offset_bytes": 65536,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 512,
+        "role": "tokenizer table backing on the SD tier",
+        "lifetime": {"kind": "static"},
+        "residency": {
+          "class": "backing",
+          "load_phase": "never",
+          "backing_tier": "sd",
+          "overlap": "none"
+        },
+        "source_ref": "core63_geometry"
+      }
+    ],
+    "transfers": [
+      {
+        "id": "pi_stems",
+        "engine": "PI",
+        "source_region": "stems_cart",
+        "destination_region": "stems_staging",
+        "chunk_bytes": 65536,
+        "transfer_bytes": 1287936,
+        "rate_ref": "pi_bulk_rate",
+        "live_phases": ["decode_token"],
+        "source_ref": "pi_cadence"
+      },
+      {
+        "id": "pi_coda",
+        "engine": "PI",
+        "source_region": "coda_cart",
+        "destination_region": "coda_staging",
+        "chunk_bytes": 65536,
+        "transfer_bytes": 726528,
+        "rate_ref": "pi_bulk_rate",
+        "live_phases": ["decode_token"],
+        "source_ref": "pi_cadence"
+      },
+      {
+        "id": "pi_overlay",
+        "engine": "PI",
+        "source_region": "ui_overlay",
+        "destination_region": "overlay_slot",
+        "chunk_bytes": 32768,
+        "transfer_bytes": 32768,
+        "rate_ref": "pi_bulk_rate",
+        "live_phases": ["decode_token", "display"],
+        "source_ref": "pi_cadence"
+      },
+      {
+        "id": "sd_tok",
+        "engine": "SD",
+        "source_region": "tok_backing",
+        "destination_region": "tok_staging",
+        "chunk_bytes": 512,
+        "transfer_bytes": 65536,
+        "rate_ref": "sd_sector_rate",
+        "live_phases": ["prefill"],
+        "source_ref": "sd_sector"
+      }
+    ],
+    "load_rates": [
+      {
+        "id": "pi_bulk_rate",
+        "engine": "PI",
+        "bytes_per_second": 23000000,
+        "measured_chunk_bytes": 65536,
+        "source_ref": "pi_cadence"
+      },
+      {
+        "id": "sd_sector_rate",
+        "engine": "SD",
+        "bytes_per_second": 1250000,
+        "measured_chunk_bytes": 512,
+        "source_ref": "sd_sector"
+      }
+    ],
+    "load_budgets": [
+      {
+        "phase": "load",
+        "requests": 1,
+        "bytes": 5314048,
+        "time_ns": 231045565,
+        "overlap": "pi_idle",
+        "rate_ref": "pi_bulk_rate",
+        "source_ref": "pi_cadence"
+      },
+      {
+        "phase": "decode_token",
+        "requests": 1,
+        "bytes": 2014464,
+        "time_ns": 87585391,
+        "exposed_time_ns": 87585391,
+        "overlap": "none",
+        "rate_ref": "pi_bulk_rate",
+        "source_ref": "stems_coda_bytes"
+      }
+    ],
+    "streamed_bytes_per_token": 2014464,
+    "pi_rate": {
+      "bytes_per_second": 23000000,
+      "report_points": [
+        {"mbps": 23.0, "label": "default", "source_ref": "pi_cadence"},
+        {"mbps": 30.0, "label": "pwd2_estimate", "source_ref": "pwd2_estimate"},
+        {"mbps": 51.8, "label": "pwd0_ceiling", "source_ref": "pwd0_ceiling"}
+      ],
+      "source_ref": "pi_cadence"
+    },
+    "rdram_policy": {
+      "limit_bytes": 7597480,
+      "source_ref": "rdram_policy"
+    },
+    "tiering": {
+      "report": {
+        "freed_bytes": 4258304,
+        "free_bytes": 235432
+      }
+    }
+  }
+}

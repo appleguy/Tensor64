@@ -757,6 +757,10 @@ func runLayout(args []string, stdout, stderr io.Writer) int {
 	if toleranceIssue != nil {
 		return writeLayoutFailure(stdout, stderr, containsArg(args, "--json"), *toleranceIssue, 2)
 	}
+	args, piRate, piRateIssue := parseLayoutPIRate(args)
+	if piRateIssue != nil {
+		return writeLayoutFailure(stdout, stderr, containsArg(args, "--json"), *piRateIssue, 2)
+	}
 	jsonOutput, file, measured, parseIssue := parseLayoutArgs(args)
 	if parseIssue != nil {
 		return writeLayoutFailure(stdout, stderr, jsonOutput, *parseIssue, 2)
@@ -768,6 +772,9 @@ func runLayout(args []string, stdout, stderr io.Writer) int {
 	payload, version, err := layoutPayload(data)
 	if err != nil {
 		return writeLayoutFailure(stdout, stderr, jsonOutput, LayoutIssue{Code: "E_SCHEMA", Message: err.Error()}, 1)
+	}
+	if version == "deployment-layout-v3" {
+		return runLayoutV3(payload, piRate, measured, tolerance, jsonOutput, stdout, stderr)
 	}
 	if version == "deployment-layout-v2" {
 		return runLayoutV2(payload, measured, tolerance, jsonOutput, stdout, stderr)
@@ -840,7 +847,7 @@ func parseLayoutArgs(args []string) (jsonOutput bool, file string, measured *int
 		}
 	}
 	if file == "" {
-		return jsonOutput, file, measured, &LayoutIssue{Code: "argument_invalid", Message: "usage: t64calc layout FILE.json [--measured BYTES] [--json]"}
+		return jsonOutput, file, measured, &LayoutIssue{Code: "argument_invalid", Message: "usage: t64calc layout FILE.json [--measured BYTES] [--tolerance BYTES] [--pi-rate BPS] [--json]"}
 	}
 	return jsonOutput, file, measured, nil
 }
