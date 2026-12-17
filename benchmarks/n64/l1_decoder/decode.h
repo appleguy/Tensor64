@@ -406,10 +406,18 @@ static const uint8_t *l1_row(unsigned pos,unsigned bank,uint32_t key) {
 }
 #else
 /* Deploy build: no fixture rows. The zero row keeps geometry and ledgers
- * identical; real Engram rows arrive with the SD tier. */
+ * identical; real Engram rows arrive with the SD tier (step 3c). */
+#include "l1_sd_engram.h"
 static const uint8_t l1_deploy_row[64]={0};
+/* One scratch row at a time: l1_engram consumes the returned row before the
+ * next l1_row call, so nothing retains the pointer. */
+static uint8_t l1_sd_row_buf[L1_SD_ENGRAM_ROW_BYTES];
 static const uint8_t *l1_row(unsigned pos,unsigned bank,uint32_t key) {
-    (void)pos;(void)bank;(void)key;
+    (void)pos;(void)bank;
+    /* Before the SD backend is up, or on a failed row read, serve the zero row:
+     * the ledger stays identical and a deploy read never calls l1_fail. */
+    if (l1_sd_engram_is_booted() && l1_sd_engram_row(key,l1_sd_row_buf))
+        return l1_sd_row_buf;
     return l1_deploy_row;
 }
 #endif

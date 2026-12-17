@@ -133,7 +133,7 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 .PHONY: all
 all: l1_decoder.z64
 l1_decoder.z64: $(BUILD_DIR)/l1_decoder.elf
-$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o $(if $(filter 1,$(GQA)),rsp_l1gqa.o) sc64aux.o crash_recovery.o t64_status.o l1_sd_tier.o l1_overlay.o visitor_cart_reader.o visitor_cart_encode.o)
+$(BUILD_DIR)/l1_decoder.elf: $(addprefix $(BUILD_DIR)/,main.o rsp_l1w4.o $(if $(filter 1,$(GQA)),rsp_l1gqa.o) sc64aux.o crash_recovery.o t64_status.o l1_sd_tier.o l1_overlay.o l1_sd_engram.o visitor_cart_reader.o visitor_cart_encode.o)
 $(BUILD_DIR)/rsp_l1gqa.o: export CPATH := $(CURDIR)
 $(BUILD_DIR)/rsp_l1gqa.o: rsp_l1gqa.S ../l1_gqa_probe/rsp_l1gqa.S $(BUILD_DIR)/dot8.inc
 $(BUILD_DIR)/dot8.inc: ../l1_gqa_probe/schedule.py
@@ -144,7 +144,7 @@ $(BUILD_DIR)/rsp_l1w4.o: rsp_l1w4.S ../l1_w4_probe/rsp_l1w4.S $(BUILD_DIR)/optio
 $(BUILD_DIR)/options.inc: ../l1_w4_probe/generate.py
 	mkdir -p $(@D)
 	PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0,"../l1_w4_probe"); import generate as g; from pathlib import Path; Path("obj/exact.inc").write_text(g.issue(False)); Path("obj/fast.inc").write_text(g.issue(True)); Path("obj/options.inc").write_text("#define W4_RSP_GUARD 0\n#define W4_RSP_REFINE 1\n")'
-$(BUILD_DIR)/main.o: main.c decode.h stream.h attention.h ../l1_gqa_probe/l1_bridge.h rsp_backend.h ../common/t64_pi_profile.h model.h identity.h
+$(BUILD_DIR)/main.o: main.c decode.h stream.h attention.h ../l1_gqa_probe/l1_bridge.h rsp_backend.h ../common/t64_pi_profile.h model.h identity.h l1_sd_engram.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
@@ -164,6 +164,10 @@ $(BUILD_DIR)/l1_sd_tier.o: l1_sd_tier.c l1_sd_tier.h ../g3_champ16k_runtime_v1/v
 # Step 3b: RDRAM code-overlay slot with SD backing (same-dir source, explicit
 # rule for the header dependency).
 $(BUILD_DIR)/l1_overlay.o: l1_overlay.c l1_overlay.h
+	mkdir -p $(@D)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
+# Step 3c: deploy Engram rows served from cartridge SD.
+$(BUILD_DIR)/l1_sd_engram.o: l1_sd_engram.c l1_sd_engram.h
 	mkdir -p $(@D)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/visitor_cart_reader.o: ../g3_champ16k_runtime_v1/visitor_cart_reader.c ../g3_champ16k_runtime_v1/visitor_cart_reader.h
