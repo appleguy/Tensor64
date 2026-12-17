@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/deployment_layout_v3.schema.json",
+  "title": "Tensor64 deployment layout v3 (tiered residency + PI rate accounting)",
+  "description": "Layout v3 builds on the deployment-layout-v2 accounting and adds the tiering residency model of integrated-20261214/sdtier (spec section 5, memplan TARGET63): a per-region residency descriptor, a declared load_rates table with evidence classes, per-phase load budgets with overlap reporting, a freed-vs-free tier report, and the PI-rate streamed-tier cost model (default 23,000,000 B/s; report points 23.0, 30.0 PWD2 estimate and 51.8 MB/s PWD0 console ceiling). The USB logger stays off (no usb tier).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "label",
+    "coverage",
+    "sources",
+    "model",
+    "phases",
+    "tiers",
+    "regions",
+    "transfers",
+    "load_rates",
+    "streamed_bytes_per_token",
+    "rdram_policy"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "deployment-layout-v3"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "coverage": {
+      "enum": ["accounting_fixture", "source_bound"]
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["class", "locator"],
+        "properties": {
+          "class": {"enum": ["PHYS", "EMULATED", "MODELED", "POLICY", "SPEC"]},
+          "locator": {"type": "string", "minLength": 1},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vocab_size", "head_rank", "context_length"],
+      "properties": {
+        "vocab_size": {"type": "integer", "minimum": 1},
+        "head_rank": {"type": "integer", "minimum": 1},
+        "context_length": {"type": "integer", "minimum": 1}
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(boot|load|prefill|decode_token|decode_layer_[0-9]+|display|idle)$"
+      }
+    },
+    "tiers": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "capacity_bytes", "alignment_bytes", "source_ref"],
+        "properties": {
+          "id": {"enum": ["rdram", "cart_rom", "sd", "rsp_dmem", "rsp_imem"]},
+          "capacity_bytes": {"type": "integer", "minimum": 1},
+          "alignment_bytes": {"type": "integer", "const": 512, "description": "SD sector alignment; other tiers ignore it"},
+          "source_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "tier",
+          "offset_bytes",
+          "size_bytes",
+          "reserved_bytes",
+          "alignment_bytes",
+          "role",
+          "lifetime",
+          "residency",
+          "source_ref"
+        ],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "tier": {"enum": ["rdram", "cart_rom", "sd", "rsp_dmem", "rsp_imem"]},
+          "offset_bytes": {"type": "integer", "minimum": 0},
+          "size_bytes": {"type": "integer", "minimum": 1},
+          "reserved_bytes": {"type": "integer", "minimum": 0},
+          "alignment_bytes": {"type": "integer", "minimum": 1},
+          "role": {"type": "string", "minLength": 1},
+          "lifetime": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {"enum": ["static", "phases"]},
+              "phases": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {"type": "string", "minLength": 1}
+              }
+            }
+          },
+          "residency": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["class"],
+            "properties": {
+              "class": {"enum": ["resident", "streamed", "overlay", "backing"]},
+              "load_phase": {"enum": ["boot", "prompt", "token", "on_demand", "never"]},
+              "overlay_group": {"enum": ["ui", "diag", "tok_enc", "tok_dec"]},
+              "slot_region_id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+              "backing_tier": {"enum": ["sd", "cart_rom"]},
+              "load_bytes": {"type": "integer", "minimum": 0},
+              "loads_per_prompt": {"type": "integer", "minimum": 0},
+              "loads_per_token": {"type": "integer", "minimum": 0},
+              "overlap": {"enum": ["none", "pi_idle", "compute"]}
+            }
+          },
+          "source_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "transfers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "engine",
+          "source_region",
+          "destination_region",
+          "chunk_bytes",
+          "transfer_bytes",
+          "rate_ref",
+          "live_phases",
+          "source_ref"
+        ],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "engine": {"enum": ["PI", "SD", "SP"]},
+          "source_region": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "destination_region": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "chunk_bytes": {"type": "integer", "minimum": 1},
+          "transfer_bytes": {"type": "integer", "minimum": 1},
+          "rate_ref": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "live_phases": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1}
+          },
+          "source_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "load_rates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "engine", "bytes_per_second", "measured_chunk_bytes", "source_ref"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "engine": {"enum": ["PI", "SD"]},
+          "bytes_per_second": {"type": "number", "exclusiveMinimum": 0},
+          "measured_chunk_bytes": {"type": "integer", "minimum": 1},
+          "source_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "load_budgets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["phase", "requests", "bytes", "time_ns", "overlap"],
+        "properties": {
+          "phase": {"type": "string", "minLength": 1},
+          "requests": {"type": "integer", "minimum": 0},
+          "bytes": {"type": "integer", "minimum": 0},
+          "time_ns": {"type": "integer", "minimum": 0},
+          "exposed_time_ns": {"type": "integer", "minimum": 0},
+          "overlap": {"enum": ["none", "pi_idle", "compute"]},
+          "rate_ref": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "source_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "streamed_bytes_per_token": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Streamed-tier bytes moved per decoded token (stems + coda in the 63% core plan: 2,014,464 B)"
+    },
+    "pi_rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes_per_second", "report_points"],
+      "properties": {
+        "bytes_per_second": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "PI rate used for the streamed-tier ms/token; default 23,000,000 (measured PWD3 cadence ~22.9 MB/s)"
+        },
+        "report_points": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mbps", "label", "source_ref"],
+            "properties": {
+              "mbps": {"type": "number", "exclusiveMinimum": 0},
+              "label": {"enum": ["default", "pwd2_estimate", "pwd0_ceiling"]},
+              "source_ref": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "source_ref": {"type": "string", "minLength": 1}
+      }
+    },
+    "rdram_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit_bytes", "source_ref"],
+      "properties": {
+        "limit_bytes": {"type": "integer", "minimum": 1, "maximum": 8388608},
+        "source_ref": {"type": "string", "minLength": 1}
+      }
+    },
+    "tiering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report"],
+      "properties": {
+        "report": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["freed_bytes", "free_bytes"],
+          "properties": {
+            "freed_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Bytes freed per tier by the tiering plan vs the all-resident baseline"
+            },
+            "free_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Remaining headroom per tier (policy limit minus high-water)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

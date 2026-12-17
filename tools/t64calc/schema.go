@@ -20,6 +20,14 @@ import (
 var layoutSchemas embed.FS
 
 var compiledLayoutSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	return compileLayoutSchemas("deployment_layout_v2.schema.json")
+})
+
+var compiledLayoutV3Schema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	return compileLayoutSchemas("deployment_layout_v3.schema.json")
+})
+
+func compileLayoutSchemas(entry string) (*jsonschema.Schema, error) {
 	c := jsonschema.NewCompiler()
 	c.UseLoader(jsonschema.SchemeURLLoader{})
 	files, err := layoutSchemas.ReadDir("schemas")
@@ -39,11 +47,11 @@ var compiledLayoutSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 			return nil, err
 		}
 	}
-	return c.Compile("https://tensor64.local/schemas/deployment_layout_v2.schema.json")
-})
+	return c.Compile("https://tensor64.local/schemas/" + entry)
+}
 
-func validateV2Schema(data []byte) error {
-	schema, err := compiledLayoutSchema()
+func validateLayoutSchema(data []byte, compiled func() (*jsonschema.Schema, error)) error {
+	schema, err := compiled()
 	if err != nil {
 		return fmt.Errorf("compile embedded schema: %w", err)
 	}
@@ -72,6 +80,14 @@ func validateV2Schema(data []byte) error {
 		return fmt.Errorf("schema validation failed: %s", strings.Join(leaves, "; "))
 	}
 	return err
+}
+
+func validateV2Schema(data []byte) error {
+	return validateLayoutSchema(data, compiledLayoutSchema)
+}
+
+func validateV3Schema(data []byte) error {
+	return validateLayoutSchema(data, compiledLayoutV3Schema)
 }
 
 func layoutPayload(data []byte) ([]byte, string, error) {
