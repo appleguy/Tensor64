@@ -176,3 +176,118 @@ def test_release_resets_and_rejects_twice(dll):
             st.rows, st.sectors, st.bytes) == (0, 0, 0, 0, 0, 0, 0)
     assert dll.l1_sd_engram_release() == 0
     assert dll.l1_sd_engram_attach(_ptr(blob), len(blob)) == 1  # re-attach
+
+
+# --- SD Engram row-layout contract (RUNTIME-NOTES.md, 12-17) -----------------
+# Toy banks in checkpoint order — bank 0 exact bigram, banks 1-3 hashed
+# trigram, banks 4-7 hashed 4-gram — the fixture's real bank shape scaled
+# down. Every row is tagged with its (bank, row-within-bank) pair so the
+# global-key addressing can be checked against the contract. Small synthetic
+# table only: no 512 MiB asset, no SD card, no checkpoint.
+
+TOY_BANK_ROWS = (4, 2, 2, 2, 1, 1, 1, 1)
+REAL_BANK_ROWS = (4194304, 1048576, 1048576, 1048576,
+                  262144, 262144, 262144, 262144)
+
+
+def _bank_offsets(bank_rows):
+    """(per-bank global-row offsets, total rows) for banks in order."""
+    offs, acc = [], 0
+    for n in bank_rows:
+        offs.append(acc)
+        acc += n
+    return offs, acc
+
+
+def _tagged_blob(bank_rows):
+    """fp16-uniform asset: banks concatenated in checkpoint order, 64-byte
+    rows, row tagged with (bank, row-within-bank) in its first two bytes."""
+    out = bytearray()
+    for b, n in enumerate(bank_rows):
+        for r in range(n):
+            row = bytearray(64)
+            row[0] = b
+            row[1] = r
+            for j in range(2, 64):
+                row[j] = (b * 16 + r + j) & 0xFF
+            out += row
+    return bytes(out)
+
+
+def _sectors(rows, row_bytes):
+    """Contract sector count: rps = 512 // row_bytes rows packed per sector,
+    the bank's last sector padded (pad = 512 - rps*row_bytes, never read)."""
+    rps = 512 // row_bytes
+    return -(-rows // rps)
+
+
+def test_contract_fp16_multi_bank_host_backend(dll):
+    """Global row keys address the concatenated banks in checkpoint order:
+    key = bank offset + row-within-bank, served by the module's host
+    backend (blob row key*64)."""
+    offs, total = _bank_offsets(TOY_BANK_ROWS)
+    blob = _tagged_blob(TOY_BANK_ROWS)
+    _boot(dll, blob)
+    dst = c.create_string_buffer(64)
+    for b, (off, n) in enumerate(zip(offs, TOY_BANK_ROWS)):
+        for r in range(n):
+            key = off + r
+            assert dll.l1_sd_engram_row(key, dst) == 1
+            got = dst.raw
+            assert got[0] == b and got[1] == r  # bank tag, row tag
+            assert got == blob[key * 64:(key + 1) * 64]
+    st = dll.l1_sd_engram_stats_get()
+    assert st.rows == total and st.bytes == total * 64 and st.sectors == 0
+
+
+def test_contract_fp16_console_addressing_reference():
+    """Pure-Python reference of the console addressing: global row i at
+    LBA base + i/8, in-sector offset (i%8)*64. It reproduces the same bytes
+    as the host blob path and needs ceil(rows/8) sectors (last padded)."""
+    offs, total = _bank_offsets(TOY_BANK_ROWS)
+    blob = _tagged_blob(TOY_BANK_ROWS)
+    base = 1000  # non-zero base: the contract adds it to every LBA
+    n_sectors = _sectors(total, 64)
+    image = blob + b"\x00" * ((-total * 64) % 512)  # pad the last sector
+    assert len(image) == n_sectors * 512
+    for key in range(total):
+        lba = base + key // 8
+        in_sector = (key % 8) * 64
+        row = image[(lba - base) * 512 + in_sector:
+                    (lba - base) * 512 + in_sector + 64]
+        assert row == blob[key * 64:(key + 1) * 64]
+
+
+def test_contract_compact_q8_per_bank_base_reference():
+    """Pure-Python reference of the compact-row contract: q8 rows (36 B)
+    pack 14 per sector with 8 B pad, and each bank's last sector is padded,
+    so bases are per-bank cumulative sector counts, not cumulative rows/8."""
+    row_bytes = 36
+    rps = 512 // row_bytes          # 14
+    pad = 512 - rps * row_bytes     # 8
+    assert (rps, pad) == (14, 8)
+    bases, acc = [], 0
+    for n in TOY_BANK_ROWS:
+        bases.append(acc)
+        acc += _sectors(n, row_bytes)
+    assert acc == sum(_sectors(n, row_bytes) for n in TOY_BANK_ROWS)
+    for b, (base, n) in enumerate(zip(bases, TOY_BANK_ROWS)):
+        for r in range(n):
+            lba = base + r // rps
+            off = (r % rps) * row_bytes
+            assert off + row_bytes <= 512 - pad   # never touches the pad
+            assert lba < base + _sectors(n, row_bytes)  # stays in the bank
+            if b + 1 < len(bases):
+                assert lba < bases[b + 1]  # no crossing into the next bank
+
+
+def test_contract_real_geometry_sector_counts():
+    """Real-geometry sector counts from the contract's per-bank formula,
+    matching integrated-20261214/rowlayout/RESULT.md: fp16 1,048,576 /
+    all-q8 599,191 / all-q4 299,599."""
+    assert sum(REAL_BANK_ROWS) == 8388608  # × 64 B = exactly 512 MiB
+    fp16 = sum(_sectors(n, 64) for n in REAL_BANK_ROWS)
+    q8 = sum(_sectors(n, 36) for n in REAL_BANK_ROWS)
+    q4 = sum(_sectors(n, 18) for n in REAL_BANK_ROWS)
+    assert (fp16, q8, q4) == (1048576, 599191, 299599)
+    assert q8 * 512 == 306785792 and q4 * 512 == 153394688
