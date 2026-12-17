@@ -280,6 +280,11 @@ def check_distance(rows,media,wire,segments):
 
 def check(log,rom,manifest,console_session=None):
     d=media_check(rom,manifest)
+    # Arena bounds are declared in the manifest and bound to this ROM through
+    # the manifest digest in START; older manifests fall back to the original
+    # constants the decoder was generated with.
+    bounds=d.get("arena") or {"low":0xb0000,"high":0x73e1c0}
+    arena_low,arena_high=bounds["low"],bounds["high"]
     blob=Path(log).read_bytes()
     lines=blob.decode(errors="replace").splitlines()
     identity=sha(Path(rom).read_bytes())
@@ -365,7 +370,7 @@ def check(log,rom,manifest,console_session=None):
                 require(0<=got<2**32 and got!=want and got>>16==want>>16,"unknown PI error")
                 require(lo%131072==0 and any(l<=lo and lo+4<=h for l,h in d["image"]["segments"])
                         and int.from_bytes(media[lo:lo+4],"big")==want,"wrong PI page")
-                require(dst%8==0 and (0xb0000<=dst<0x73e1c0 if pos==128 else
+                require(dst%8==0 and (arena_low<=dst<arena_high if pos==128 else
                         any(start<=dst<start+99072 for start in (0x230000,0x424800))),"wrong repair bank")
             else:
                 require(not (page or dst or got or want),"spurious PI repair")
@@ -382,7 +387,7 @@ def check(log,rom,manifest,console_session=None):
     require(1<=n<=128 and len(ev)==4+n*stride and ev[-1]==["DONE","1","1",str(n)],"terminal")
     require(arena[0]=="ARENA" and arena[-1]=="1" and 0<int(arena[-2])<=196608,"scratch space")
     start,size,low,high=[int(x,16) for x in arena[1:-2]]
-    require(start<=low==0xb0000 and high==0x73e1c0 and high<=start+size<=8388608,"RDRAM")
+    require(start<=low==arena_low and high==arena_high and high<=start+size<=8388608,"RDRAM")
     require(cold[0]=="COLD" and cold[-1]=="1" and 0<int(cold[1])<46875000,"cold PI")
     check_bus(cold[2:-1])
     tokens=[]

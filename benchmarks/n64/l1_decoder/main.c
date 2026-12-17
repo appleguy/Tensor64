@@ -16,8 +16,6 @@
 _Static_assert(DECODE_COUNT>0 && DECODE_COUNT<=128,"decode positions");
 #define PI_STATE (*(volatile uint32_t *)(uintptr_t)0xa4600010u)
 #define U(v) ((unsigned long)(v))
-#define LOW 0xb0000u
-#define HIGH 0x73e1c0u
 #define L1_RSP_ONLY 1
 static uint32_t crc_table[256],pi_ticks,pi_before,pi_err;
 static unsigned token_i,mark,site_id;
@@ -60,6 +58,10 @@ static void l1_probe_slice(unsigned,unsigned,const uint8_t *,unsigned,unsigned,u
                            const int16_t *,float,float *,int,const float *,unsigned);
 #endif
 #include "decode.h"
+/* Arena bounds come from the generated layout (model.h via decode.h) and are
+ * bound to this cartridge through the manifest digest in identity.h. */
+#define LOW L1_ARENA_LOW
+#define HIGH L1_ARENA_HIGH
 #include "story.h"
 #if L1_TV
 #include "story_tv.h"

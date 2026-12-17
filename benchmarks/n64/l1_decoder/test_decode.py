@@ -53,7 +53,8 @@ def receipt(tmp_path, monkeypatch, **extras):
     data = tmp_path/"manifest.json"
     log = tmp_path/"guest.log"
     rom.write_bytes(b"example")
-    doc = {"capsule":"ab"*32,"routes":[[[2,3]]*15],"valid_rows":[0],"c13":[0],"top":[12],"crc":[7]}
+    doc = {"capsule":"ab"*32,"routes":[[[2,3]]*15],"valid_rows":[0],"c13":[0],"top":[12],"crc":[7],
+           "arena":{"low":0xb0000,"high":0x73e1c0}}
     doc.update(extras)
     data.write_text(json.dumps(doc))
     monkeypatch.setattr(score,"media_check",lambda a,b:doc)

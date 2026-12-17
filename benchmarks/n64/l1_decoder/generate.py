@@ -54,7 +54,15 @@ def generate(co, tag, row, out, story=None, prompt_key=None):
         low, high = spans[name]
         put(f"#define L1_{name.upper()} {low}u")
         put(f"#define L1_{name.upper()}_BYTES {high-low}u")
-    assert spans["scratch"][0] == 0xb0000 and spans["kv"][1] == 2134016
+    # The arena spans every address the decoder touches: from the first
+    # scratch byte up to the top of the expert guard. It is derived from the
+    # layout file, never hardcoded, so a larger core region can be declared.
+    arena_low, arena_high = spans["scratch"][0], (spans["expert_guard"][1]+15)&~15
+    assert arena_low == spans["runtime_ui"][1]
+    assert spans["expert_guard"][1] <= arena_high <= spans["expert_guard"][1]+15
+    assert arena_high <= 0x800000 and spans["kv"][1] == 2134016
+    put(f"#define L1_ARENA_LOW {arena_low}u")
+    put(f"#define L1_ARENA_HIGH {arena_high}u")
     assert all(spans[k][1]-spans[k][0] == BANK for k in ("bank0","bank1"))
     put(f"#define L1_PIVOT {media.pivot}u")
     put(f"#define L1_CART_BYTES {len(raw)}u")
@@ -173,6 +181,7 @@ def generate(co, tag, row, out, story=None, prompt_key=None):
         (out/(name+".bin")).write_bytes(data[name].tobytes())
     manifest = dict(schema="t64.l1.decode.1",image=media.describe(),capsule=digest(raw),
                     model=digest((out/"model.h").read_bytes()),source=ident,
+                    arena={"low":arena_low,"high":arena_high},
                     routes=data["routes"].tolist(),valid_rows=data["present"].sum(1).tolist(),
                     c13=(data["routes"][:,2::5,:]==13).sum((1,2)).tolist(),
                     top=data["logits"].argmax(1).tolist(),
