@@ -61,6 +61,7 @@ class Preparation(unittest.TestCase):
         known = {
             "reviewer-v1.md": "daa1b520f30a5b5a827e3566005a8fc3a394ad862fc68dbb85d4b5c1a087fd76",
             "reviewer-v2.md": "fcc9bd47d769a5b1e7dddc7630333b79bfd34afbed4b1b513825b4d54f24ea4c",
+            "reviewer-v3.md": "df403a08f8366dd1e63d5db38850bbbb161122175006d8cf90dc0849de1840f1",
         }
         for version, expected in known.items():
             with self.subTest(version=version):

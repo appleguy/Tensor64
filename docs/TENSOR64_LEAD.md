@@ -11,7 +11,9 @@
 
 ## Choose a model and record what worked
 
-Check the workspace file `reporting/open-model-capabilities.md` when assigning work. Keep lead quota for decisions and verification. Use local OpenCode for project inputs and genuine free routes for public, synthetic or explicitly approved material. Pin the exact route and effort, verify zero cost and no paid fallback before a hosted call, and keep each free model to one lane at a time. Reuse the same eligible thread for follow-ups. Start an independent session when a blind test requires it. Batch independent work, use one completion wake and leave the lead idle while blocked.
+Check the workspace file `reporting/open-model-capabilities.md` when assigning work. Keep lead quota for decisions and verification. The owner permits Tensor64 source on hosted free routes. Check the complete assignment, file contents and attachments for keys, tokens and other secrets before sending. Keep secrets out of every prompt. Pin the exact route and effort, verify zero cost and no paid fallback before a hosted call, and keep each free model to one lane at a time. Reuse the same eligible thread for follow-ups. Start an independent session when a blind test requires it. Batch independent work, use one completion wake and leave the lead idle while blocked.
+
+Match the reviewer to a failure mode using recent, verified results from ML and the lead. Use DS4 Max for cross-component investigations and ERNIE High for executable counterexamples. Give Savant the complete relevant path. Request one short, saved finding before deeper analysis, then rebuild any kernel from the generator. Give Beam and Iceman bounded independent challenges. Keep Qwen4 on inventories and reproducible mechanical comparisons. Give it no deciding vote, critical handoff or sole ownership of a reference. Choose judges by blind calibration and preserve their independent votes. When quotas are tight, combine related checks in one task and spend lead time reproducing the failure that would change the decision.
 
 At closeout, update the guide for **each model that actually ran**, including corrected and inconclusive work. Keep the dated evidence and link it from the summary. Record the task, input scope, exact model and effort, independent check, what changed, what failed or remains unknown, and one instruction for the next dispatch. Separate availability and delivery failures from reasoning errors. Attribute a continuation to its actual model. Never infer authorship from the folder name. Tell ML about verified contributions for its contributor list.
 
@@ -33,11 +35,25 @@ For consequential work use complementary reviewers by default. Start early enoug
 
 1. **Freeze the evidence.** Record the version, entry command, active flags, branch, data identity, baseline and expected behavior. Build an explicit source manifest including launchers, transitive code, generated interfaces, tests and recovery. Identify excluded components. Capture the actual code used on the worker. A checkout with a similar name is insufficient.
 2. **Choose distinct jobs.** Prefer available local or genuinely free routes and reuse eligible specialist sessions. A broad reader checks cross-file assumptions. A local reviewer tries to break the most consequential claim with a small fixture. A design reviewer proposes a simpler architecture and its tradeoffs. One person can cover two roles on a small change. Select from [review history](lead-review/HISTORY.md) and current availability. Do not use a paid fallback by default.
-3. **Choose what the model sees.** Use long context when the bug may cross modules. For an approved hosted review, include the entire relevant source snapshot and make omissions explicit. Keep private inputs, logs, credentials, datasets, checkpoint contents and blind panels local. Put a file marker beside each file. Check the accepted prompt and ask for code facts spanning the snapshot. Transport success cannot prove model attention. If coverage fails, split by subsystem and retain shared interface contracts.
+3. **Choose what the model sees.** Use long context when the bug may cross modules. For an approved hosted review, include the entire relevant source snapshot and make omissions explicit. Strip credentials and irrelevant logs. Use synthetic fixtures or small checked inputs where possible. Keep judge answer keys separate from ballots and protect the blind split. Put a file marker beside each file. Check the accepted prompt and ask for code facts spanning the snapshot. Transport success cannot prove model attention. If coverage fails, split by subsystem and retain shared interface contracts.
 4. **Dispatch through Temporal.** Follow the installed fleet delegation procedure. Register the work ID and the decision it blocks before depending on it. For OpenCode use `oc-dispatch` with the existing Tensor64 project or an eligible existing session. Preserve requester, model, effort, session, work ID, intent, result path and wake route. Read native state before retrying. Keep review output isolated from production files.
 5. **Use the [versioned prompt](lead-review/README.md).** Each reviewer must cover both correctness and opportunities to simplify or prevent future bugs. Ask what would falsify each claim. Require explicit limits on what was examined. Do not force a minimum number of findings. For stateful jobs, compare the actual values written at initialization with the values consumed on restart. Include the smoke test, normal path and fallback. Check that success requires the intended endpoint.
 6. **Adjudicate independently.** Verify the active path, inputs, file references and control. Reproduce a claimed defect on unchanged code and reverse it on the smallest candidate fix where possible. Have the responsible seat run checks on its hardware. Classify findings as verified, refuted, unresolved or design-only. A real issue in an unused branch is separate from a defect affecting a run. When a decision still hinges on an assumption, preserve the original report and use a [targeted second pass](lead-review/README.md#when-to-ask-again). Record the two outcomes separately.
 7. **Close the loop.** Send verified consequences to the responsible seat. Record affected results, fix, regression, remaining risk and whether any prior comparison must be repeated. Check native closeout separately from the artifact. Keep the [review record](lead-review/record.md) with the dated evidence. Record useful changes to the prompts and routing history.
+
+## Cover the full path
+
+Track one falsifiable claim per affected area in the same review record. Reopen it when a dependency changes. Reuse existing evidence if its inputs, effective configuration and decision still match.
+
+| Area | Minimum challenge |
+| --- | --- |
+| Training, infrastructure and recovery | Reconcile actual host, GPU UUID, code, optimizer and cursor with the job. Force the rare branch and restart. Compare the resulting update with the control. |
+| Model and tokenizer | Check history shorter than each n-gram order and the first tokens after reset. Compare stored precision and replay the ordered expert IDs. A matching histogram can conceal different choices. |
+| Evaluation | Challenge the frozen split, masks, scorer and comparator. Mutate one stage or identity, repeat with many ties and check a positive control. Separate document uncertainty from variation across training runs. |
+| Planner and kernels | Follow a real route to packed addresses, the last partial tile and the next token. Rebuild the generator, check linked instruction and data memory, test lifetime conflicts and include transfer tails. |
+| Console and reporting | Trace CPU logits to IDs and CRCs, boot identities, visible commits, rollover and memory high water. Label stand-ins explicitly. Trace each claim in the brief back to raw evidence. |
+
+Use the [N1 evidence checker](../tools/n1_readiness/README.md) for the 32×3 decision. A synthetic pass or a clean reviewer report cannot promote a model. Keep outstanding uncertainty with the responsible seat.
 
 ## Checks that reviewers can miss
 
@@ -46,6 +62,8 @@ For consequential work use complementary reviewers by default. Start early enoug
 - Keep independent checks separate from the implementation they test. A design that removes duplicated production state can help. A shared mistake in both the grader and generator can hide a defect.
 
 ## Decide and hand off
+
+For N1 32 × 3, use the [readiness review](../tools/n1_readiness/README.md) before changing the deployed comparison. Check useful machine activity as well as quality for any claim above 1,030 ms per token. Keep the source captures and report what would reverse the decision.
 
 Keep training-seed uncertainty separate from evaluation-sample uncertainty. When a screen is close, extend matched runs or replicate before changing the recipe. Confirm deployment claims on the deployed path. Report both the effect size and the strongest material limitation. Explain whether a proposed simplification preserves behavior or needs a new quality comparison.
 

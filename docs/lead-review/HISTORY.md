@@ -1,5 +1,9 @@
 # Review prompt history
 
+## December 19, 2026 · counterexamples at the decision boundary
+
+[Version 3](reviewer-v3.md) adds a test of reachability, a known-good control and an attempt to change the decision. The N1 review exposed three reasons for this. A 6–4 result with 190 ties already failed the confidence test, while 4–0 with 196 ties could pass. Two agreeing CRC records could both be wrong. Seven repeated doc128 rows were legitimate in the original ordered ledger. The checked fixtures live in [test_readiness.py](../../tools/n1_readiness/test_readiness.py) and the dated lead evidence under `readiness-20261219`. The extra questions can narrow a broad review. Keep the candidate separate from the default until a comparison shows a benefit.
+
 ## December 15, 2026 · optional second pass
 
 Keep [version 2](reviewer-v2.md) as the first prompt. Use [followup-v1](followup-v1.md) to question a high-impact assumption in the original session. It generalizes the two directed questions used in the [Savant review](https://studio.scottgoodson.com:15003/t64/reports/l1-savant-review-20261215.html). The general template has been tested for reproducible preparation only. It still needs a matched trial before any claim that it improves discovery.

@@ -16,6 +16,10 @@ The command only prepares `TASK.md` and `request.json` in a new directory. It ve
 
 Inspect the prepared assignment, then follow the managed handoff in the lead procedure. Compare what was actually accepted with `request.json`. Record coverage separately. A correct marker shows access to that location and says little about how thoroughly the model reviewed it.
 
+## Choosing a first pass
+
+Use [version 3](reviewer-v3.md) with `--version reviewer-v3.md` for a disputed measurement or a checker that can accept a plausible wrong result. It asks for an ordinary passing input, a specific counterexample, and evidence of decision impact. Keep [version 2](reviewer-v2.md) available for a matched comparison. Compare the same snapshot, model and effort in independent sessions. Record reachability, false alarms and missing coverage alongside verified findings. A different number of reported issues alone is inconclusive.
+
 ## When to ask again
 
 Use a follow-up if a specific unresolved boundary could change the decision. Keep the first report and score it before sharing any clues. Reuse its exact session for a directed test. If you need independent discovery, use a fresh conversation with the same approved inputs and an answer key withheld from the reviewer. Avoid a new dispatch when a local test will settle the question.
