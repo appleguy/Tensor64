@@ -9,6 +9,14 @@
 3. Pick a [portfolio lane](PORTFOLIO_LANES.md). Keep active training, scoring and GPU queue changes with the ML seat unless the owner reassigns them. Coordinate directly and wait for acknowledgment of a handoff. Keep the console under one writer. Use the project skills for the relevant hardware or numerical contract.
 4. Check **Reviews** in the briefing. Carry forward any unsolved risk, owner, affected claim and next check. An interrupted review is unresolved until reconciled against the original work ID.
 
+## Choose a model and record what worked
+
+Check the workspace file `reporting/open-model-capabilities.md` when assigning work. Keep lead quota for decisions and verification. Use local OpenCode for project inputs and genuine free routes for public, synthetic or explicitly approved material. Pin the exact route and effort, verify zero cost and no paid fallback before a hosted call, and keep each free model to one lane at a time. Reuse the same eligible thread for follow-ups. Start an independent session when a blind test requires it. Batch independent work, use one completion wake and leave the lead idle while blocked.
+
+At closeout, update the guide for **each model that actually ran**, including corrected and inconclusive work. Keep the dated evidence and link it from the summary. Record the task, input scope, exact model and effort, independent check, what changed, what failed or remains unknown, and one instruction for the next dispatch. Separate availability and delivery failures from reasoning errors. Attribute a continuation to its actual model. Never infer authorship from the folder name. Tell ML about verified contributions for its contributor list.
+
+For comparisons, freeze the same input, grading criteria and controls. A single example can change a prompt or prompt a check. Require independent repetitions before ranking models broadly. Revisit the summary whenever later evidence contradicts it.
+
 ## When to run a review
 
 | Change or decision | What to do before relying on it |
