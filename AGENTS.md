@@ -10,6 +10,8 @@ The current program is **not** primarily a Falcon-H1-90M optimization effort. Fa
 
 ## Tensor64 lead and independent reviews
 
+Use the [Tensor64 APM project guide](docs/TENSOR64_APM.md) alongside the assigned role and the explicit task. It applies to all Tensor64 seats and project workers, including names beginning with `t64` or `tensor64`.
+
 At startup and handoff follow the [lead operating procedure](docs/TENSOR64_LEAD.md). Before relying on a consequential change, run complementary local or free-model reviews against a pinned snapshot. Use the [versioned prompts and review record](docs/lead-review/README.md). Ask separately for reproducible faults and architectural simplifications, verify each finding and carry open risks into the Reviews section of the briefing. Record any coverage gap. Preserve the current objective, pauses and single-writer ownership.
 
 ## Training task names

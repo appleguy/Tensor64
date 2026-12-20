@@ -33,6 +33,8 @@ jobs:
           uname -m
           python3 --version
           cc --version | head -1
+      - name: Tensor64 APM overlay
+        run: python3 tools/check_tensor64_apm.py
       - name: Portable unit gates
         run: scripts/ci/run-portable-gates.sh
       # Falcon's historical exact-output / exact-pack checks are intentionally
