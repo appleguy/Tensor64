@@ -22,6 +22,6 @@ Card: 128.2 GB (250,347,520 x 512 B), believed Samsung PRO Endurance 128 GB (own
 | rand 4 KiB, new raw region | 341.5 | 357.2 | 612.1 | 2166 |
 
 Reading: the card + USB reader returns a random 512 B in ~0.31-0.34 ms (reader/USB overhead included, so card time <= that), with no span penalty (1 GiB vs whole card +10 us). Through SC64 the same kind of read is 796 us mean. So >=0.45 ms of the console's per-read time is the SC64 path (MCU command/CMD18+CMD12, 50 MHz default mode, 4-bit), not the card; a faster card cannot remove that. UHS-I reader, so card mode differs from the console's default/high-speed mode; confirm by an SC64 run on the new raw region after the card is back in the console.
-Research lane (card comparison): ses_d6a49c62affeo8XwiGjQoH5EA, expected sdcard-20261220/research/RESULT.md.
+Research lane (card comparison): ses_d6a49c62affeoE8XwiGjQoH5EA, expected sdcard-20261220/research/RESULT.md.
 
 Author: tensor64-sc64 (Claude Sonnet 5.5), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
