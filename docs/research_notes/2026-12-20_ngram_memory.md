@@ -32,6 +32,12 @@ About 37% of held-out four-token occurrences were unseen even though all their r
 
 These are marginal effects on the same 512 text windows, 186,916 bytes. They are non-additive. Many gates were already close to one. A small four-gram effect cannot predict a retrained architecture. The separate storage experiment used 8,164 windows after dropping 28 with terminal EOS targets. On both maps, the paired 95% intervals for FP16 and per-row scaled INT8 versus FP32 include zero. Symmetric INT4 raised loss by 0.000304 and 0.000267 bits per byte. No equivalence margin or rare-fact test was applied.
 
+### Factual question dependence
+
+On 100 four-choice questions at step 2,048, the same answers were scored under the true prompt and a length-matched, unrelated prompt. Subtract the unrelated margin from the true margin, where margin means correct log probability less best distractor. Both controls scored 34/100 with the true question. With the unrelated question A scored 26 and B scored 28.
+
+Disabling the entire table changed this question-specific margin by −0.392 nats in A (95% interval −0.737 to −0.052) and −0.306 in B (−0.662 to +0.044). A lost 14 correct answers and gained 10. B lost 12 and gained 4. All individual order intervals include zero for this measure. The result supports testing factual recall separately from average text loss. It cannot identify a row as the store of a fact. See the same experimental checkout at `fe697f0`, `NGRAM-20.md` and `evidence/ngram-factual-20.json` for the paired analysis, source pins and limitations.
+
 ## Derived from the held-out lookup trace
 
 A 512-byte sector holds eight untagged FP16 rows of 32 values. With a 64-byte header, one primary row and six tagged copies fit with aligned payloads. At a 960 MiB total image budget, packing companions beside a trigram reduces eight cold reads to 5.295 and 5.315 on average for full histories in simulation. About 29% of full histories gain nothing. The worst case is still eight reads. This layout uses 448 MiB more than the original. Extra copies preserve the same predictions. To retrieve new facts, train additional distinct entries and a reader that can use them.
