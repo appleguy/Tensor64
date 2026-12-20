@@ -1,5 +1,13 @@
 # N1 ordered-route accounting
 
+## Keras reference replay
+
+Use `--source-format seeded-v1` with the full-size CPU reference produced by `bench/reference_routes.py` in the N1 stack checkout. Supply the checked Keras JSON and the generated route file with its SHA-256. Tick verifies the independent release report, graph bytes, variant, both document resets, five masked positions and the order of all 59,040 expert IDs. KEEP8 must also preserve each first-pass anchor. The replay works with the Python standard library and the graph reader.
+
+This check uses seeded weights. It establishes that Tick consumed the routing decisions from the same reference computation. Actual checkpoint distributions, console placement and device timing require separate evidence. Earlier captures retain their recorded provenance.
+
+## Historical captures
+
 This standalone host tool validates the Keras call order and counts hypothetical expert-object reads with two policies: no retention (every expert access reads once) and an LRU carried across visits and live tokens. A cache key is `(shared core letter, expert ID)`. `--capacity-bytes` and `--expert-bytes` are explicit assumptions, not measured layout. Cache starts empty and is cleared at each reset. Masked records contain no routes; live positions must begin at zero after reset and increase by one. This is not Tick timing, a packed-weight layout, transfer overlap, or a speedup estimate.
 
 An available project artifact is `codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/readiness-20261219/interface/prefix.json` relative to the workspace. Its README and `verify_prefix.py` identify an early step-4096 host control checkpoint and all-live single-document prefixes, with only each prefix's final-token ordered routes. Prefix lengths 1–4 form a contiguous sequence; length 8 leaves three unknown tokens and is excluded. The artifact does **not** identify the Keras graph, and the tool reports that binding as unverified. Weights and mature console layout are absent. No KEEP8 capture is claimed.

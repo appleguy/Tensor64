@@ -6,8 +6,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import struct
 
 from .n1_keras import DEFAULT_STACK, reader
+
+SEEDED_REFERENCE = '4f83c6976849d6e1b4ae134a12c21fa1d03dc38c5f3ecbc1425572dd1ffb8e22'
 
 
 def require(condition, message):
@@ -25,6 +28,39 @@ def parse(raw):
     def bad(value):
         raise ValueError('nonfinite JSON number')
     return json.loads(raw, object_pairs_hook=unique, parse_constant=bad)
+
+
+def _seeded(data, stack, arm, graph_sha):
+    """Verify the ordered routing decisions against the independent CPU parity receipt."""
+    require(isinstance(data, dict) and set(data) == {
+        'format', 'arm', 'graph_sha256', 'reference_sha256', 'tokens'
+    }, 'expected seeded route metadata without checkpoint claims')
+    require(data['format'] == 'n1-seeded-routes-v1' and data['arm'] == arm
+            and data['graph_sha256'] == graph_sha, 'seeded graph or arm mismatch')
+    report = (Path(stack) / 'evidence/v1/report.json').read_bytes()
+    require(sha256(report).hexdigest() == SEEDED_REFERENCE == data['reference_sha256'],
+            'wrong seeded CPU reference')
+    saved = parse(report)['arms'][arm]
+    forward = saved['forward']
+    require(forward['graph_sha'] == saved['graph_sha'] == graph_sha
+            and forward['engines'] == ['reference', 'fx', 'keras']
+            and forward['mask'] == [55, 68, 5] and forward['routes'] == 59040,
+            'wrong reference graph, engines or packed geometry')
+    records = data['tokens']
+    require(isinstance(records, list) and len(records) == 128, 'expected one 128-token reference row')
+    for i, rec in enumerate(records):
+        position = i if i < 55 else i - 55 if i < 123 else 0
+        require(isinstance(rec, dict) and set(rec) == {'live', 'reset', 'position', 'routes'}
+                and rec['live'] is (i < 123) and rec['reset'] is (i in (0, 55))
+                and type(rec['position']) is int and rec['position'] == position,
+                'seeded row boundaries disagree with CPU reference')
+    provenance = {
+        'kind': 'seeded-v1', 'reference_sha256': SEEDED_REFERENCE,
+        'ordered_experts_sha256': forward['equal_hashes']['ordered_experts'],
+        'graph_binding': 'Verified graph, ordered expert IDs and mask against the frozen CPU receipt.',
+        'weights': 'Seeded full-size model. No trained checkpoint or console execution.',
+    }
+    return records, provenance
 
 
 def replay(graph_path, route_path, *, expected_routes_sha, capacity_bytes, expert_bytes,
@@ -83,6 +119,8 @@ def replay(graph_path, route_path, *, expected_routes_sha, capacity_bytes, exper
                       'mask_and_reset':'inferred from verify_prefix.py: all live, one reset; not stored per token',
                       'graph_binding':'unverified: source does not record graph hash',
                       'missing':'only last-token routes for prefixes 1–4; prefix 8 has a gap'}
+    elif source_format == 'seeded-v1':
+        records, provenance = _seeded(data, stack, arm, graph_sha)
     elif source_format == 'ordered-v1':
         require(data.get('format') == 'n1-ordered-routes-v1' and data.get('graph_sha256') == graph_sha and data.get('arm') == arm, 'capture graph or arm mismatch')
         require(re.fullmatch(r'[0-9a-f]{64}', data.get('checkpoint_sha256','')) is not None, 'checkpoint SHA required')
@@ -114,6 +152,10 @@ def replay(graph_path, route_path, *, expected_routes_sha, capacity_bytes, exper
             require(routes == [], 'masked tokens cannot contain routes')
             continue
         require(isinstance(routes,list) and len(routes)==15, 'expected 15 ordered visits')
+        for ids in routes:
+            require(isinstance(ids, list) and len(ids) == 32
+                    and all(type(x) is int and 0 <= x < 256 for x in ids)
+                    and len(set(ids)) == 32, 'invalid ordered expert IDs')
         anchors = {}
         if previous_routes is not None:
             cross_shared += sum(len(set(a) & set(b)) for a,b in zip(previous_routes,routes))
@@ -123,7 +165,6 @@ def replay(graph_path, route_path, *, expected_routes_sha, capacity_bytes, exper
                 pass_shared += len(set(routes[layer]) & set(routes[v*5+layer]))
                 pass_pairs += 1
         for (layer, visit), ids in zip(sites, routes):
-            require(isinstance(ids,list) and len(ids)==32 and all(type(x) is int and 0 <= x < 256 for x in ids) and len(set(ids))==32, 'invalid ordered expert IDs')
             if arm == 'keep8':
                 if visit == 0:
                     anchors[layer] = ids[:8]
@@ -142,6 +183,15 @@ def replay(graph_path, route_path, *, expected_routes_sha, capacity_bytes, exper
                         cache[key] = None
         previous_routes = routes
         live_tokens += 1
+    if source_format == 'seeded-v1':
+        # reference.py hashes the contiguous int64 tensor as [site, live token, rank].
+        ordered = sha256()
+        for site in range(15):
+            for row in records:
+                if row['live']:
+                    ordered.update(struct.pack('<32q', *row['routes'][site]))
+        require(ordered.hexdigest() == provenance['ordered_experts_sha256'],
+                'seeded ordered expert IDs differ from CPU reference')
     return {'format':'n1-route-accounting-v1', 'graph_sha256':graph_sha, 'route_sha256':route_sha,
             'arm':arm, 'provenance':provenance, 'live_tokens':live_tokens, 'masked_tokens':len(records)-live_tokens,
             'resets':resets, 'visits_per_token':15, 'experts_per_visit':32,
@@ -161,7 +211,7 @@ def main(argv=None):
     p.add_argument('--routes-sha256', required=True)
     p.add_argument('--capacity-bytes', type=int, required=True)
     p.add_argument('--expert-bytes', type=int, required=True)
-    p.add_argument('--source-format', choices=('ordered-v1','prefix','flux-npz'), default='ordered-v1')
+    p.add_argument('--source-format', choices=('ordered-v1','seeded-v1','prefix','flux-npz'), default='ordered-v1')
     p.add_argument('--mode', choices=('int','rsp'), default='int')
     p.add_argument('--stack', type=Path, default=DEFAULT_STACK)
     p.add_argument('--metadata', type=Path)

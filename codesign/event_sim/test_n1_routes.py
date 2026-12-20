@@ -12,12 +12,45 @@ PREFIX = L1 / 'cycle-12b-20261212/integrated-20261214/readiness-20261219/interfa
 
 @unittest.skipUnless((GRAPH/'ctrl.keras.json').is_file(), 'local N1 graphs required')
 class RouteTest(unittest.TestCase):
-    def execute(self, data, arm='ctrl', capacity=160):
+    def execute(self, data, arm='ctrl', capacity=160, source_format='ordered-v1'):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'routes.json'
             raw = json.dumps(data).encode()
             path.write_bytes(raw)
-            return route.replay(GRAPH/(arm+'.keras.json'), path, expected_routes_sha=sha256(raw).hexdigest(), capacity_bytes=capacity, expert_bytes=10)
+            return route.replay(GRAPH/(arm+'.keras.json'), path, expected_routes_sha=sha256(raw).hexdigest(),
+                                capacity_bytes=capacity, expert_bytes=10, source_format=source_format)
+
+    def test_seeded_routes_require_original_order_and_packing(self):
+        data = self.fixture()
+        data.pop('checkpoint_sha256')
+        data.pop('provenance')
+        data.update(format='n1-seeded-routes-v1', reference_sha256=route.SEEDED_REFERENCE)
+        template = data['tokens'][0]
+        data['tokens'] = [
+            dict(template, position=i if i < 55 else i - 55, reset=i in (0, 55))
+            for i in range(123)
+        ] + [dict(position=0, reset=False, live=False, routes=[]) for _ in range(5)]
+        # This capture is valid under the generic shape and LRU rules. Recomputing
+        # its file hash cannot make fabricated rankings match the independent run.
+        with self.assertRaisesRegex(ValueError, 'ordered expert IDs differ'):
+            self.execute(data, source_format='seeded-v1')
+        for reason, key, value in (
+            ('without checkpoint', 'checkpoint_sha256', '0'*64),
+            ('reference', 'reference_sha256', '0'*64),
+            ('graph', 'graph_sha256', '0'*64),
+        ):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, reason):
+                self.execute({**data, key: value}, source_format='seeded-v1')
+        data['tokens'][55]['reset'] = False
+        with self.assertRaisesRegex(ValueError, 'boundaries'):
+            self.execute(data, source_format='seeded-v1')
+
+    def test_invalid_id_types_rejected_before_set_accounting(self):
+        for bad in (True, [1], 1.5, '1', None):
+            sample = self.fixture()
+            sample['tokens'][0]['routes'][7][1] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'expert IDs'):
+                self.execute(sample)
 
     def fixture(self, arm='ctrl'):
         graph = (GRAPH/(arm+'.keras.json')).read_bytes()
