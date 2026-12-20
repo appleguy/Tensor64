@@ -4,6 +4,8 @@ description: Use before advising on, planning or reviewing Tensor64 model traini
 ---
 # Tensor64 training knowledge
 
+For n-gram, ngram or Engram questions, start with [N1 memory, primary papers and measured evidence](../../../docs/research_notes/2026-12-20_ngram_memory.md). On Studio open `/Volumes/sNVM/workspaces/Tensor64/research/t64-ml-research/library/notes/2026-ngram-memory.md` for the local papers. Verify source and run pins before extending a result.
+
 Tensor64 co-designs small LMs and an N64 inference engine (target 1.0-1.5 tok/s). Hardware limits, current engine contracts,
 model choices and operating budgets are distinct; the engine and model may change together. Start here, then
 open only the drill-down you need. Labels: MEASURED-PHYS (console), MEASURED-HOST-GPU (WRX80 training), SIM, ANALYTIC,

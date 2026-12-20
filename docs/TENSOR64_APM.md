@@ -12,6 +12,8 @@ APM classes retain their existing meaning. A **seat** keeps project continuity. 
 
 In each decision record, cite the primary sources and identify the strongest applicable baseline, its results and its limitations. Use local tests to check transfer, correctness, quality and cost on our actual workload and hardware. If evidence conflicts, document the mismatch and justify any departure. If no comparable public result exists, record the search gap and label the proposal experimental. A local win alone does not establish the state of the art. Reuse a current review when it covers the decision. Keep private data local.
 
+For **n-gram memory**, start with [Engram research, N1 measurements and SD layout](research_notes/2026-12-20_ngram_memory.md).
+
 ## Active work
 
 - **Lead** follows the live objective and workspace cursor. The active experiment stack is `codesign/l1-20261211/lead/stack-20261219` relative to the Tensor64 workspace. Use the assigned checkout for edits and confirm the active revision before relying on evidence.

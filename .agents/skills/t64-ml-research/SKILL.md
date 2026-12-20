@@ -5,12 +5,14 @@ description: Route Tensor64 machine-learning research, source checks, and memory
 
 # T64 ML Research Library
 
+For n-gram, ngram or Engram questions, start with [N1 memory, primary papers and measured evidence](../../../docs/research_notes/2026-12-20_ngram_memory.md). On Studio open `/Volumes/sNVM/workspaces/Tensor64/research/t64-ml-research/library/notes/2026-ngram-memory.md` for the local papers. Verify source and run pins before extending a result.
+
 Use when a Tensor64 task needs machine-learning papers, model reports/cards, memory mechanisms, small-model recipes, data scaling, quantization, instruction following, or distillation research.
 
 ## Start here
 
-1. Open /Volumes/NVM/t64-ml-research/README.md and GOALS.md.
-2. Use /Volumes/NVM/t64-ml-research/INDEX.md and RESEARCH_MAP.md to find focused notes.
+1. Open /Volumes/sNVM/workspaces/Tensor64/research/t64-ml-research/README.md and GOALS.md.
+2. Use /Volumes/sNVM/workspaces/Tensor64/research/t64-ml-research/INDEX.md and RESEARCH_MAP.md to find focused notes.
 3. Check SOURCES.json for exact source URLs, versions, retrieval dates, and SHA-256 values.
 4. Read COVERAGE.md and UNANSWERED_QUESTIONS.md before extending a topic.
 5. For our own results, recipes and N64 shape limits, read `.agents/skills/t64-training-knowledge/SKILL.md` first.
