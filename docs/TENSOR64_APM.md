@@ -6,6 +6,12 @@ Applies to names beginning with `t64` or `tensor64`, case-insensitively, with a 
 
 APM classes retain their existing meaning. A **seat** keeps project continuity. A **lane** has a bounded assignment and handoff. **Audit** and **mechanical** describe methods within the assigned authority. Confirm the requester, scope, allowed effects, worktree, and evidence destination. Preserve holds and single-writer custody. Pick a [portfolio lane](PORTFOLIO_LANES.md) and route cross-lane decisions through the lead.
 
+## Public state of the art first
+
+**Mandatory for every Tensor64 seat and lane.** Base substantive design choices, experiments, recommendations and reviews primarily on the strongest relevant public evidence. Start with current primary research, official specifications and proven open implementations. Prefer methods demonstrated under comparable conditions. Check important counterevidence and distinguish reproduced results from preliminary claims.
+
+In each decision record, cite the primary sources and identify the strongest applicable baseline, its results and its limitations. Use local tests to check transfer, correctness, quality and cost on our actual workload and hardware. If evidence conflicts, document the mismatch and justify any departure. If no comparable public result exists, record the search gap and label the proposal experimental. A local win alone does not establish the state of the art. Reuse a current review when it covers the decision. Keep private data local.
+
 ## Active work
 
 - **Lead** follows the live objective and workspace cursor. The active experiment stack is `codesign/l1-20261211/lead/stack-20261219` relative to the Tensor64 workspace. Use the assigned checkout for edits and confirm the active revision before relying on evidence.

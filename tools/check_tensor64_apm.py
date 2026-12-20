@@ -6,7 +6,8 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 OVERLAY = Path("docs/TENSOR64_APM.md")
-HEADINGS = {"# Tensor64 APM overlay", "## Scope and roles", "## Active work", "## Git, CI, and proof"}
+RESEARCH = "## Public state of the art first"
+HEADINGS = {"# Tensor64 APM overlay", "## Scope and roles", RESEARCH, "## Active work", "## Git, CI, and proof"}
 REQUIRED_SOPS = {
     Path("AGENTS.md"),
     Path("docs/TENSOR64_LEAD.md"),
@@ -31,6 +32,11 @@ def check_overlay(root: Path) -> list[str]:
         return [f"Cannot read {OVERLAY} as UTF-8"]
 
     errors = [f"Missing heading: {heading}" for heading in sorted(HEADINGS - set(text.splitlines()))]
+    research = text.partition(RESEARCH + "\n")[2].partition("\n## ")[0].casefold()
+    for term in ("mandatory", "public evidence", "cite the primary sources",
+                 "local tests", "justify any departure", "search gap"):
+        if term not in research:
+            errors.append(f"Missing public research requirement: {term}")
     for term in ("`t64`", "`tensor64`", "case-insensitively", "no separator", "seat",
                  "lane", "audit", "mechanical", "Git", "CI", "Slurm", "oc-dispatch"):
         if term.casefold() not in text.casefold():
