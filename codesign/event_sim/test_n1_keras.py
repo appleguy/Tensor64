@@ -1,5 +1,6 @@
 """N1 adapter acceptance against the checked local v1 graphs and M19 artifacts."""
 import contextlib
+import copy
 import io
 import json
 from pathlib import Path
@@ -21,6 +22,14 @@ class N1KerasTest(unittest.TestCase):
             with self.subTest(arm=arm):
                 result, plan, schedule = n1.simulate_keras(self.graph(arm), policy='structure')
                 self.assertEqual((result['arm'], result['visits'], result['held_blocks']), (arm,15,held))
+                attn = result["attention"]
+                histories = attn["logical_histories"]
+                self.assertEqual(len(histories), 18)
+                self.assertEqual([histories[f"A{turn}"]["weight_group"] for turn in (1,2,3)],
+                                 ["A", "A", "A"])
+                self.assertEqual({k for k, v in histories.items() if v["rereads"]}, {"E1","E2","E3"})
+                self.assertEqual(attn["history_bytes"], 1216512)
+                self.assertFalse(attn["physical_addresses_verified"])
                 self.assertIsNone(result['elapsed_us'])
                 self.assertIsNone(plan)
                 self.assertIsNone(schedule)
@@ -28,6 +37,42 @@ class N1KerasTest(unittest.TestCase):
             n1.simulate_keras(self.graph('passbias'), policy='cold')
         with self.assertRaisesRegex(ValueError, 'only valid for ctrl'):
             n1.simulate_keras(self.graph('keep8'), policy='m19')
+
+    def test_reject_attention_alias_or_omission(self):
+        with n1.reader(n1.DEFAULT_STACK) as reader:
+            data, summary = reader.lower(self.graph("ctrl").read_text(), n1.DEFAULT_PLANNER)
+        visits = summary["visit_map"]
+        for name, key, value in (
+            ("B2.qkv0.0", "reads", ["A.qkv.0"]),
+            ("B2.qkv0.0", "deps", ["B1.route.1"]),
+            ("E2.qkv1.1", "reads", ["E.qkv.0"]),
+            ("A3.o0.0", "dur", 0),
+            ("E3.norm2", "deps", ["E3.o0.1"]),
+        ):
+            with self.subTest(name=name, key=key):
+                bad = copy.deepcopy(data)
+                next(op for op in bad["ops"] if op["id"] == name)[key] = value
+                with self.assertRaisesRegex(ValueError, name):
+                    n1.attention_contract(bad, visits)
+        alias = copy.deepcopy(visits)
+        alias[5]["planner_site"] = "A1"
+        with self.assertRaisesRegex(ValueError, "history"):
+            n1.attention_contract(data, alias)
+        alias = copy.deepcopy(visits)
+        alias[9]["last_reread"] = ["E1.qkv1.0", "E1.o1.0"]
+        with self.assertRaisesRegex(ValueError, "reread"):
+            n1.attention_contract(data, alias)
+        extra = copy.deepcopy(data)
+        extra["ops"][-1]["reads"].append("A.qkv.1")
+        with self.assertRaisesRegex(ValueError, "projection consumers"):
+            n1.attention_contract(extra, visits)
+        short = copy.deepcopy(data)
+        short["static"]["history"] -= 337920
+        with self.assertRaisesRegex(ValueError, "history budget"):
+            n1.attention_contract(short, visits)
+        next(b for b in data["blocks"] if b["id"] == "B.qkv.0")["uses"].pop()
+        with self.assertRaisesRegex(ValueError, "projection consumers"):
+            n1.attention_contract(data, visits)
 
     def test_m19_and_cold_addressed(self):
         result, plan, schedule = n1.simulate_keras(self.graph('ctrl'), policy='m19')

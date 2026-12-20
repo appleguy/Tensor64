@@ -2,7 +2,13 @@
 
 This adapter reads the three checked N1 Functional JSON variants without Keras or PyTorch. The N1 reader validates topology, shared visits and KEEP8 anchors; the existing M19 rules lower those calls to operations and memory blocks. Tick schedules or replays that workload, and M19's independent checker validates the addressed plan. It does not execute model arithmetic.
 
-From the Tensor64 repository, with the N1 environment installed:
+### Attention history in the M19 profile
+
+All policies check the projection chains before scheduling. Repeated visits share a layer's weight blocks. The simulator records a distinct logical history for each of the 15 visits, the two stems and the coda. Each E visit rereads its own keys and values once. This adds query and output work without creating another history. The v1 planner reserves 1,216,512 bytes across the 18 histories at context 128. The adapter checks that aggregate against the fixed profile. A different profile needs its own budget.
+
+The `attention` receipt records these logical owners and the aggregate allocation. It cannot prove the physical ring-buffer addresses, model arithmetic or actual console timing. The checks leave the planner problem and all task durations unchanged.
+
+### Run from the Tensor64 repository with the N1 environment installed
 
 ```sh
 STACK=../codesign/l1-20261211/lead/stack-20261219

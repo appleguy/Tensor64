@@ -50,6 +50,69 @@ def reader(stack):
         sys.path[:] = saved
 
 
+def attention_contract(problem, visits):
+    """Check the v1 M19 projection schedule and report logical KV ownership.
+
+    The planner models weights and aggregate resident bytes. It has no KV
+    addresses. A history key identifies a logical stream, never a physical
+    address or evidence that the decoder wrote the intended bytes.
+    """
+    ops = {op["id"]: op for op in problem["ops"]}
+    blocks = {block["id"]: block for block in problem["blocks"]}
+    users = defaultdict(list)
+    streams = {}
+    expected = [(role, turn) for turn in (1, 2, 3) for role in "ABCDE"]
+    require(len(visits) == len(expected), "incomplete attention visits")
+
+    def chain(site, parent, parts, successor):
+        for suffix, weight, count in parts:
+            for index in range(count):
+                name = f"{site}.{suffix}.{index}"
+                block = f"{weight}.{index}"
+                op = ops.get(name)
+                require(op and op["group"] == site and op["unit"] == "RSP"
+                        and type(op["dur"]) is int and op["dur"] > 0
+                        and op["reads"] == [block] and parent in op["deps"],
+                        f"{name} missing, miswired or incorrectly priced")
+                users[block].append(name)
+                parent = name
+        require(successor in ops and parent in ops[successor]["deps"],
+                f"{successor} bypasses attention")
+
+    for site, parent in (("stem0", "embed"), ("stem1", "ngram.gate"), ("coda", "E3.final")):
+        chain(site, parent, [(op, f"{site}.{op}", n) for op, n in
+                             (("Q", 4), ("K", 2), ("V", 2), ("O", 4))], site + ".G.0")
+        streams[site] = {"weight_group": site, "rereads": 0}
+
+    for visit, (role, turn) in zip(visits, expected):
+        site = f"{role}{turn}"
+        reread = role == "E"
+        require((visit["layer"], visit["visit"], visit["planner_site"]) ==
+                ("core_" + role, turn, site), "attention visit has wrong weight group or history")
+        expected_reread = [site + ".qkv1.0", site + ".o1.0"] if reread else None
+        require(visit["last_reread"] == expected_reread, f"{site} has wrong attention reread")
+        parts = [("qkv0", role + ".qkv", 4), ("o0", role + ".o", 2)]
+        if reread:
+            # E recomputes Q and reuses this visit's K and V.
+            parts += [("qkv1", role + ".qkv", 2), ("o1", role + ".o", 2)]
+        chain(site, site + ".route.1", parts, site + ".norm2")
+        streams[site] = {"weight_group": role, "rereads": int(reread)}
+
+    reads = defaultdict(list)
+    for op in problem["ops"]:
+        for block in op["reads"]:
+            if block in users:
+                reads[block].append(op["id"])
+    for block, names in users.items():
+        require(block in blocks and blocks[block]["kind"] == "weight"
+                and blocks[block]["uses"] == names == reads[block],
+                f"{block} has inconsistent projection consumers")
+    # The fixed M19 ctx128 plan budgets 9,504 B/position across all 18 histories.
+    require(problem["static"]["history"] == 128 * 9504, "unexpected M19 history budget")
+    return {"logical_histories": streams, "history_bytes": problem["static"]["history"],
+            "physical_addresses_verified": False}
+
+
 def events(problem, lookahead):
     """Translate a generated M19 problem into shared-resource tasks.
 
@@ -249,6 +312,7 @@ def simulate_keras(graph, *, planner=DEFAULT_PLANNER, stack=DEFAULT_STACK, looka
                                for name in ("graph.py", "planning.py")},
             "operations": len(problem["ops"]), "visits": len(inputs["visit_map"]),
             "blocks": len(problem["blocks"]), "held_blocks": inputs["held_block_count"],
+            "attention": attention_contract(problem, inputs["visit_map"]),
             "policy": policy, "cost_case": "M19 console19 PWD0, 51.5 MB/s, 8-byte PI lead-in",
             "uncertainty": "No new console calibration, held-out validation or confidence interval.",
             "open_items": [*inputs["remaining_unknowns"],
