@@ -245,3 +245,6 @@ Astra n64.bin on console: 8/8 bit-exact alone and with PWD0 streaming; 949.8 us/
 
 ## Dec 20 ~9:00 AM PST — host-path timing ROM done
 ladder/hostpath/RESULT.md: real n1_select/bands/filter on VR4300, synthetic inputs. bands+bitwise CRC ≈5.8–6.1 ms/token (planner sample 1.07–1.15 ms); select 235–458 us; filter 345–536 us; BRAM→RDRAM DMA 19.4 MB/s at PWD0 (28 us/512 B). Console restored to 96-A de7ac677 (22.633 ms/frame, run 99-sc64-restore-96A). Next: stem-pause/SD overlap + Engram pattern (read sd-fidelity RESULT).
+
+## Dec 20 8:50 AM PST — console default changed
+Owner: console default = low-intensity idle ROM (ladder/idle/idle.c, mac ~/T64-build/i16-sc64-idle/idle.z64, run-1) instead of Neural Life. Owner photo showed corruption after hours of 96-A run; life-web notified (suspended, unread). Restore any ROM after slots to idle.z64.
