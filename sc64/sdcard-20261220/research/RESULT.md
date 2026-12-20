@@ -1,0 +1,10 @@
+# SD card latency: public numbers (2026-12-20 ~3:40 PM PST) — by tensor64-sc64 (Sonnet 5.5), web search; the qwen4/ds4 lane failed with no output (outcome "failed", empty dir; session ses_d6a49c62affeoe8XwiGjQoH5EA).
+Search snippets only; primary pages not opened. Treat as leads.
+
+- Samsung PRO Endurance 128 GB: official sequential read up to 100 MB/s, write 30 MB/s. No official random IOPS or latency found (2024 datasheet v1.1 exists: https://download.semiconductor.samsung.com/resources/data-sheet/2024_Samsung_Data_sheet_microSD_Card_PRO_Endurance_v.1.1.pdf; table not read).
+- StorageReview review reports 4K random 1,935 IOPS read / 704 write (capacity tested unconfirmed): https://www.storagereview.com/review/samsung-pro-endurance-microsd-review . 1,935 IOPS ~ 517 us per 4K read (likely higher QD / their reader). Ours (USB reader, QD1): 4 KiB 386 us (~2,590 IOPS) -> same order; consistent.
+- A2 class minimum: 4000 read IOPS but needs host command-queue support; SC64/SDIO does not use it. Geerling: A2 cards often no better than A1 for random I/O: https://www.jeffgeerling.com/blog/2019/a2-class-microsd-cards-offer-no-better-performance-raspberry-pi
+- SD Express (PCIe/NVMe): ~20 MB/s 4K random read QD1 (~200 us) on SM2708 test: https://www.computerbase.de/2021-08/sd-express-speicherkarte-erreicht-900-mb-s-und-40.000-iops/ ; AnandTech https://www.anandtech.com/show/16938/silicon-motion-sm2708-sd-express-review-nvme-ssd-served-hot/2 . Needs the PCIe pins; SC64 SD slot is UHS-I-class SDIO, so not usable.
+- No public SLC/industrial microSD QD1 latency benchmark found (vendor datasheets give sequential only).
+Conclusion: best public QD1 random 4K for SD-form cards is ~200 us (SD Express, unusable here); UHS-I cards cluster at ~300-500 us incl. host overhead. Our measured card+reader time (0.31-0.34 ms) is already near that; the SC64 path adds >=0.45 ms. A different UHS-I card can save at most ~0.1 ms of the 0.80 ms.
+Author: tensor64-sc64 (Claude Sonnet 5.5), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
