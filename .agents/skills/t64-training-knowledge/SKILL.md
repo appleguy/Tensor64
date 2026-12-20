@@ -4,6 +4,8 @@ description: Use before advising on, planning or reviewing Tensor64 model traini
 ---
 # Tensor64 training knowledge
 
+Before proposing, starting or extending a run, follow [Decisions before experiments](../../../docs/TENSOR64_APM.md#decisions-before-experiments). Lead and ML name the default action, the missing evidence and the result that would change it. Check prior work first. Reassess immediately at each material result and release capacity once the choice is clear.
+
 For n-gram, ngram or Engram questions, start with [N1 memory, primary papers and measured evidence](../../../docs/research_notes/2026-12-20_ngram_memory.md). On Studio open `/Volumes/sNVM/workspaces/Tensor64/research/t64-ml-research/library/notes/2026-ngram-memory.md` for the local papers. Verify source and run pins before extending a result.
 
 Tensor64 co-designs small LMs and an N64 inference engine (target 1.0-1.5 tok/s). Hardware limits, current engine contracts,

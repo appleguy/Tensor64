@@ -7,7 +7,9 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 OVERLAY = Path("docs/TENSOR64_APM.md")
 RESEARCH = "## Public state of the art first"
-HEADINGS = {"# Tensor64 APM overlay", "## Scope and roles", RESEARCH, "## Active work", "## Git, CI, and proof"}
+DECISIONS = "## Decisions before experiments"
+HEADINGS = {"# Tensor64 APM overlay", "## Scope and roles", RESEARCH, DECISIONS,
+            "## Active work", "## Git, CI, and proof"}
 REQUIRED_SOPS = {
     Path("AGENTS.md"),
     Path("docs/TENSOR64_LEAD.md"),
@@ -37,6 +39,22 @@ def check_overlay(root: Path) -> list[str]:
                  "local tests", "justify any departure", "search gap"):
         if term not in research:
             errors.append(f"Missing public research requirement: {term}")
+    decisions = text.partition(DECISIONS + "\n")[2].partition("\n## ")[0].casefold()
+    for term in ("mandatory for lead and ml", "default action", "what would change the action",
+                 "reusable controls", "skip the experiment", "smallest useful test",
+                 "full cost", "stopping rule", "before launch", "after every material result",
+                 "confidence is sufficient", "withdraw unnecessary follow-ups", "trigger to reopen",
+                 "training infrastructure owns execution"):
+        if term not in decisions:
+            errors.append(f"Missing experiment decision requirement: {term}")
+    for filename, marker in (
+        ("AGENTS.md", "TENSOR64_APM.md#decisions-before-experiments"),
+        ("docs/TENSOR64_LEAD.md", "## Deciding which experiments to run"),
+        (".agents/skills/t64-training-knowledge/SKILL.md", "TENSOR64_APM.md#decisions-before-experiments"),
+    ):
+        file = root / filename
+        if not file.is_file() or marker not in file.read_text(encoding="utf-8"):
+            errors.append(f"Missing experiment decision guidance in {filename}")
     for term in ("`t64`", "`tensor64`", "case-insensitively", "no separator", "seat",
                  "lane", "audit", "mechanical", "Git", "CI", "Slurm", "oc-dispatch"):
         if term.casefold() not in text.casefold():

@@ -10,6 +10,8 @@ The current program is **not** primarily a Falcon-H1-90M optimization effort. Fa
 
 ## Tensor64 lead and independent reviews
 
+**Run experiments only for open decisions.** Lead and ML must follow [Decisions before experiments](docs/TENSOR64_APM.md#decisions-before-experiments). Before committing resources and at every handoff, ask which plausible result would change the action. If none would, stop the plan and release the resources. Make any relevant uncertainty and reason to reopen discoverable.
+
 **Required for substantive decisions.** Follow [Public state of the art first](docs/TENSOR64_APM.md#public-state-of-the-art-first). Start with current public research and authoritative implementations, cite the evidence, and use local tests to verify applicability. Explain departures.
 
 Use the [Tensor64 APM project guide](docs/TENSOR64_APM.md) alongside the assigned role and the explicit task. It applies to all Tensor64 seats and project workers, including names beginning with `t64` or `tensor64`.

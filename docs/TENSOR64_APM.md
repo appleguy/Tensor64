@@ -14,6 +14,14 @@ In each decision record, cite the primary sources and identify the strongest app
 
 For **n-gram memory**, start with [Engram research, N1 measurements and SD layout](research_notes/2026-12-20_ngram_memory.md).
 
+## Decisions before experiments
+
+**Mandatory for Lead and ML.** Plan from the design decision back to the missing evidence. State the default action, alternatives, credible costs of a wrong choice and what would change the action. Consult public evidence, prior results and reusable controls first. If every plausible outcome leads to the same action, skip the experiment. Idle GPUs, prepared data and an old queue confer no priority.
+
+Record the smallest useful test, its full cost, primary measure, meaningful effect, uncertainty, stopping rule and decision owner in the existing plan. Rank work by expected decision impact per scarce resource. Reassess before launch and after every material result. Once confidence is sufficient for the stakes, decide now, withdraw unnecessary follow-ups and release capacity. If the decision changes, redirect promptly. Preserve evidence, unresolved risks and the trigger to reopen. Keep safety checks and approved scope intact.
+
+Lead sets priorities and owns the decision. ML challenges the design, states what the evidence supports and updates the recommendation. Training infrastructure owns execution, monitoring and handoffs. It checks that work is still needed before submission or continuation, holds stale requests and confirms changes directly. Follow the [experiment procedure](TENSOR64_LEAD.md#deciding-which-experiments-to-run).
+
 ## Active work
 
 - **Lead** follows the live objective and workspace cursor. The active experiment stack is `codesign/l1-20261211/lead/stack-20261219` relative to the Tensor64 workspace. Use the assigned checkout for edits and confirm the active revision before relying on evidence.
