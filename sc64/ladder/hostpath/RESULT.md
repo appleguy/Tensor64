@@ -35,3 +35,10 @@ Author: tensor64-sc64 (Claude Sonnet 5.5), session c9aede5f-72a2-4fc5-a9f4-a59d4
 | table CRC (+inv) | 1665.4 us | 1661.1 us |
 | reduction only, no CRC | 427.4 us | 626.5 us |
 Table CRC is 3.5× faster but still ~0.5 ms over the 1.07–1.15 ms node; CRC itself ≈1.2 ms (≈0.15 us/byte). Reduction is 0.43–0.63 ms. Next options per ML: slicing-by-4 / RSP CRC / off-path.
+
+## Addendum 8:55 AM PST — slicing-by-4 (run-4-guest_usb.log), CRC only, bit-exact (0 mismatches)
+| | warm | coldD | after filter banks |
+|---|---|---|---|
+| table CRC (1 KB), approx (bands 1.67 ms − reduction 0.43) | ~1.24 ms | | |
+| slicing-by-4 (4 KB) + word loads | 1.088 ms | 1.192 ms | 1.192 ms |
+Only ~0.05–0.15 ms gain; the 4 KB table adds D-cache misses (cold 1.19 ms). Bands total with slice4 ≈ 1.5–1.8 ms (CRC + 0.43–0.63 ms reduction, not fused/measured together) vs node 1.07–1.15: still over. Remaining real options: CRC on RSP, drop/sample the per-token CRC (ML/owner call), or off-path. Console left on idle ROM (run-2).

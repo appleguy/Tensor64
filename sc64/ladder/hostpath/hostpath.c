@@ -77,6 +77,29 @@ int main(void) {
         }
         say("H,bands_TABLECRC_%s_inv,total_us:first=%.1f/min=%.1f/mean=%.1f/max=%.1f,mismatch_vs_bitwise=%d\n", cold ? "coldD" : "warm", s.first, s.mn, s.sum / s.n, s.mx, bad);
     }
+    /* slicing-by-4 (4 KB table) + big-endian word loads; bit-exact check vs bitwise */
+    static uint32_t T4[4][256];
+    for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int b = 0; b < 8; b++) v = (v >> 1) ^ (0xedb88320u & (0u - (v & 1u))); T4[0][i] = v; }
+    for (uint32_t i = 0; i < 256; i++) for (int k = 1; k < 4; k++) T4[k][i] = (T4[k-1][i] >> 8) ^ T4[0][T4[k-1][i] & 0xff];
+    for (int mode = 0; mode < 3; mode++) {
+        st_t s = {0}; int bad = 0;
+        for (int r = 0; r < R; r++) {
+            if (mode) thrash();
+            uint32_t a = TICKS_READ(), crc = 0xffffffffu;
+            for (int i = 0; i < 2048; i++) {
+                uint32_t w = *(const volatile uint32_t *)(logits + 4*i); /* BE word */
+                uint32_t x = crc ^ (((w >> 24) & 0xff) | ((w >> 8) & 0xff00) | ((w << 8) & 0xff0000) | (w << 24)); /* LE load of same bytes */
+                crc = T4[3][x & 0xff] ^ T4[2][(x >> 8) & 0xff] ^ T4[1][(x >> 16) & 0xff] ^ T4[0][x >> 24];
+            }
+            crc = ~crc; uint32_t t = TICKS_READ() - a; acc(&s, t);
+            if (mode == 2) { for (unsigned b = 0; b < 8; b++) n1_filter_bank(fo, hist, wts, b, 3); } /* pollute with filter between reps */
+            n1_bands rf; n1_bands_reset(&rf); unsigned t2 = 0; uint32_t c2 = 0;
+            for (int b = 0; b < 8; b++) n1_bands_add(&rf, 256 * b, logits + 1024 * b, 1024);
+            n1_bands_finish(&rf, &t2, &c2); if (c2 != crc) bad++; sink = crc;
+        }
+        say("H,crc_slice4_%s,total_us(CRC only):first=%.1f/min=%.1f/mean=%.1f/max=%.1f,mismatch=%d\n", mode == 0 ? "warm" : mode == 1 ? "coldD" : "afterFilter", s.first, s.mn, s.sum / s.n, s.mx, bad);
+    }
+    flush();
     /* reduction only (no CRC): same loop minus CRC */
     for (int cold = 0; cold < 2; cold++) {
         st_t s = {0};
