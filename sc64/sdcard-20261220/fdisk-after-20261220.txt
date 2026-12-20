@@ -1,0 +1,9 @@
+Disk: /dev/rdisk7	geometry: 15583/255/63 [250347520 sectors]
+Signature: 0xAA55
+         Starting       Ending
+ #: id  cyl  hd sec -  cyl  hd sec [     start -       size]
+------------------------------------------------------------------------
+ 1: 07 1023 254  63 - 1023 254  63 [      2048 -  238281256] HPFS/QNX/AUX
+ 2: 00    0   0   0 -    0   0   0 [         0 -          0] unused      
+ 3: 00    0   0   0 -    0   0   0 [         0 -          0] unused      
+ 4: 00    0   0   0 -    0   0   0 [         0 -          0] unused      

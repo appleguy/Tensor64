@@ -1,0 +1,2 @@
+rand512 rawpart 5GiB         len=   512 n=3000 mean=308.1 p50=317.0 p90=337.8 p99=376.6 max=1559.8 err=0
+rand4096 rawpart 5GiB        len=  4096 n=2000 mean=341.5 p50=357.2 p90=379.5 p99=612.1 max=2166.2 err=0

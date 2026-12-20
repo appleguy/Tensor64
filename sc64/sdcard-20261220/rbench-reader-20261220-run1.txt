@@ -1,0 +1,6 @@
+rand512 first1GiB            len=   512 n=3000 mean=332.1 p50=330.3 p90=350.4 p99=378.6 max=803.9 err=0
+rand512 first5GiB            len=   512 n=3000 mean=324.4 p50=322.8 p90=339.5 p99=363.9 max=639.1 err=0
+rand512 whole card           len=   512 n=3000 mean=341.6 p50=340.8 p90=364.8 p99=423.4 max=1080.4 err=0
+rand4096 first5GiB           len=  4096 n=2000 mean=385.8 p50=382.7 p90=401.3 p99=508.7 max=1634.4 err=0
+rand64KiB first5GiB          len= 65536 n=500 mean=1097.5 p50=1082.9 p90=1133.1 p99=1680.3 max=2049.6 err=0
+seq 256MiB 1MiB reads: 94.3 MB/s
