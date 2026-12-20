@@ -1,0 +1,9 @@
+*.z64
+*.bin
+*.elf
+*.o
+*.log
+__pycache__/
+run-*/
+vec.h
+vec_body.h

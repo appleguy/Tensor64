@@ -1,0 +1,5 @@
+Extend sdtest.c (same dir; build as before on mac.local ~/T64-build/i16-sc64-sdtest, no coldrun; I run it). Add tests, keep existing ones:
+1. serial_rand8: per token-like iteration do 8 SD reads, each ONE sector at a random sector (rnd % (total-15)), serialized; report total us per 8 (mean/p50/p99/max, n=1000) AND per-read.
+2. overlap: PI stream (as in stream_trial, PWD0) running with SD reads issued as non-blocking as the firmware API allows: start SD read command, keep issuing PI records while SD busy, poll SD completion between records; do 8 random 1-sector reads per 128 records. Report PI MB/s, SD read latency (start->done), PI MB/s vs pi_only, errors. If the firmware only supports blocking SD, say so in RESULT and report the blocking variant per record batch.
+3. Check the return value of every sc64_cmd('C',1,0,0,0) clear and count failures (report CLR_FAIL=n).
+Append results section "Run-2 spec" to RESULT.md (do not overwrite). DONE line: `DONE <work id> <verdict> | 3 lines | path`.

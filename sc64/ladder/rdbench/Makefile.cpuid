@@ -1,0 +1,7 @@
+N64_INST ?= $(HOME)/.local/share/n64-toolchain
+BUILD_DIR = obj
+include $(N64_INST)/include/n64.mk
+export CPATH := $(CURDIR):$(CURDIR)/inc
+all: cpuid.z64
+$(BUILD_DIR)/cpuid.elf: $(addprefix $(BUILD_DIR)/,cpuid.o sc64aux.o rsp_l1w4r.o)
+cpuid.z64: N64_ROM_TITLE = "T64 cpuid"
