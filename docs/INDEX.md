@@ -50,3 +50,5 @@ The following candidates come from the SCO-147 proposal. Their **unverified stat
 - `eval_outputs/open-checkpoints/` and `eval_outputs/open_checkpoints/` — hyphen/underscore path-collision candidate containing separate ignored trees; duplication and current ownership are **unverified status**.
 
 Keep each candidate in place until its original owner and incoming references are checked. The proposal’s candidate list is a review aid, not a cleanup instruction.
+
+- [`sc64/gateware-ideas/GATEWARE-IDEAS.md`](../sc64/gateware-ideas/GATEWARE-IDEAS.md) — SC64 gateware idea register (Engram, n-gram, SD, raw sector, SC64, gateware); paper only, not approved work.
