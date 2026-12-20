@@ -1,0 +1,23 @@
+node,unit,start_us,old_dur_us,max_fixed_dur_us,slack_us,limit,max_either_run_us,max_rsp_run_us,max_pi_run_us,either_busy_us
+embed,CPU,0,571,571,0,"(571, 'edge:ngram.keys:op dep')",0,0,0,0
+ngram.keys,CPU,571,53,53,0,"(53, 'edge:ngram.sd:op dep')",53,53,0,53
+ngram.sd,SD,624,6848,6848,0,"(6848, ""edge:('L', 'stem0.U.2', 0):unit CPU"")",6848,6848,6848,6848
+ngram.filter,CPU,15913,1069,1069,0,"(1069, ""edge:('L', 'stem1.G.2', 0):unit CPU"")",411,0,411,411
+ngram.gate,CPU,18398,2138,2138,0,"(2138, ""edge:('L', 'stem1.D.1', 0):unit CPU"")",588,0,588,588
+A1.select,CPU,37386,281,281,0,"(281, ""edge:('L', 'A1.x0a', 0):routing"")",281,281,0,281
+B1.select,CPU,66891,281,281,0,"(281, ""edge:('L', 'B1.x0a', 0):routing"")",281,281,168,281
+C1.select,CPU,96396,281,281,0,"(281, ""edge:('L', 'C1.x0a', 0):routing"")",281,281,168,281
+D1.select,CPU,125901,281,281,0,"(281, ""edge:('L', 'D1.x0a', 0):routing"")",281,281,168,281
+E1.select,CPU,155406,281,281,0,"(281, ""edge:('L', 'E1.x0a', 0):routing"")",281,281,168,281
+A2.select,CPU,184947,281,281,0,"(281, ""edge:('L', 'A2.x0a', 0):routing"")",281,281,132,281
+B2.select,CPU,214452,281,281,0,"(281, ""edge:('L', 'B2.x0a', 0):routing"")",281,281,168,281
+C2.select,CPU,243957,281,281,0,"(281, ""edge:('L', 'C2.x0a', 0):routing"")",281,281,168,281
+D2.select,CPU,273462,281,281,0,"(281, ""edge:('L', 'D2.x0a', 0):routing"")",186,186,0,186
+E2.select,CPU,302967,281,281,0,"(281, ""edge:('L', 'E2.x0a', 0):routing"")",281,281,186,281
+A3.select,CPU,332867,281,281,0,"(281, ""edge:('L', 'A3.x0a', 0):routing"")",281,281,0,281
+B3.select,CPU,362372,281,281,0,"(281, ""edge:('L', 'B3.x0a', 0):routing"")",281,281,168,281
+C3.select,CPU,391877,281,281,0,"(281, ""edge:('L', 'C3.x0a', 0):routing"")",281,281,168,281
+D3.select,CPU,421382,281,281,0,"(281, ""edge:('L', 'D3.x0a', 0):routing"")",281,281,168,281
+E3.select,CPU,450887,281,281,0,"(281, ""edge:('L', 'E3.x0a', 0):routing"")",281,281,252,281
+join,CPU,500317,943,943,0,"(943, 'edge:sample:op dep')",943,0,943,943
+sample,CPU,501260,1068,1068,0,"(1068, 'edge:END:token end')",260,0,260,260

@@ -1,0 +1,175 @@
+{
+  "case": "primary",
+  "exported_nodes": 1183,
+  "issue_us": 5,
+  "planned_end_us": 509135,
+  "exported_replay_end_us": 508762,
+  "replay_delta_us": -373,
+  "planned_cpu_adjacent_overlaps_with_holds": 0,
+  "replay_cpu_adjacent_overlaps_with_holds": 115,
+  "replay_cpu_all_pairs_with_holds": 123,
+  "replay_rsp_adjacent_overlaps": 0,
+  "replay_pi_adjacent_overlaps": 0,
+  "planned_flex_swap_failures": 0,
+  "replay_flex_swap_failures": 13,
+  "first_replay_cpu_overlaps": [
+    [
+      [
+        571,
+        576,
+        [
+          "L",
+          "stem1.U.3",
+          0
+        ]
+      ],
+      [
+        571,
+        581,
+        "stem0.Q.0"
+      ]
+    ],
+    [
+      [
+        571,
+        581,
+        "stem0.Q.0"
+      ],
+      [
+        576,
+        629,
+        "ngram.keys"
+      ]
+    ],
+    [
+      [
+        3393,
+        9918,
+        "ngram.sd"
+      ],
+      [
+        3475,
+        3485,
+        "stem0.O.0"
+      ]
+    ],
+    [
+      [
+        12556,
+        12561,
+        [
+          "L",
+          "stem0.U.1",
+          0
+        ]
+      ],
+      [
+        12556,
+        12566,
+        "stem0.G.5"
+      ]
+    ],
+    [
+      [
+        16146,
+        16151,
+        [
+          "L",
+          "stem0.U.5",
+          1
+        ]
+      ],
+      [
+        16146,
+        16156,
+        "stem0.U.6"
+      ]
+    ]
+  ],
+  "first_replay_flex_failures": [
+    [
+      "A1.shared",
+      52825,
+      52852,
+      51756
+    ],
+    [
+      "C1.shared",
+      109844,
+      109871,
+      108775
+    ],
+    [
+      "D1.shared",
+      154523,
+      154550,
+      153454
+    ],
+    [
+      "A2.shared",
+      212203,
+      212230,
+      211134
+    ],
+    [
+      "B2.shared",
+      243326,
+      243353,
+      242257
+    ]
+  ]
+}
+stem0.Q.0 planned 571 replay 571 dur 391 kind rsp
+ngram.keys planned 586 replay 576 dur 53 kind cpu
+stem1.U.3 load planned/replay None 571 CPU issue 5
+{
+  "case": "secondary",
+  "exported_nodes": 1184,
+  "issue_us": 11,
+  "planned_end_us": 502328,
+  "exported_replay_end_us": 502328,
+  "replay_delta_us": 0,
+  "planned_cpu_adjacent_overlaps_with_holds": 0,
+  "replay_cpu_adjacent_overlaps_with_holds": 0,
+  "replay_cpu_all_pairs_with_holds": 0,
+  "replay_rsp_adjacent_overlaps": 0,
+  "replay_pi_adjacent_overlaps": 0,
+  "planned_flex_swap_failures": 0,
+  "replay_flex_swap_failures": 8,
+  "first_replay_cpu_overlaps": [],
+  "first_replay_flex_failures": [
+    [
+      "A2.shared",
+      202298,
+      202325,
+      201229
+    ],
+    [
+      "D2.shared",
+      291172,
+      291199,
+      290103
+    ],
+    [
+      "D2.adapter",
+      281569,
+      281596,
+      281210
+    ],
+    [
+      "A3.shared",
+      351864,
+      351891,
+      350795
+    ],
+    [
+      "A3.adapter",
+      340974,
+      341001,
+      340615
+    ]
+  ]
+}
+stem0.Q.0 planned 571 replay 571 dur 391 kind rsp
+ngram.keys planned 571 replay 571 dur 53 kind cpu
+stem1.U.3 load planned/replay None 17650 CPU issue 11

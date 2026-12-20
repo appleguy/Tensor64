@@ -1,0 +1,23 @@
+node,unit,start_us,old_dur_us,max_fixed_dur_us,slack_us,limit,max_either_run_us,max_rsp_run_us,max_pi_run_us,either_busy_us
+embed,CPU,0,571,571,0,"(571, 'edge:stem0.Q.0:op dep')",0,0,0,0
+ngram.keys,CPU,586,53,376,323,"(376, 'next:CPU')",53,53,53,53
+ngram.sd,SD,3485,6525,6525,0,"(6525, 'next:CPU')",6525,1475,6525,6525
+ngram.filter,CPU,20963,1069,1069,0,"(1069, 'edge:ngram.kv.0:op dep')",1026,0,1026,1026
+ngram.gate,CPU,23448,2138,2138,0,"(2138, 'edge:stem1.Q.0:op dep')",610,0,610,610
+A1.select,CPU,42436,398,398,0,"(398, ""edge:('L', 'A1.x0a', 0):routing"")",218,0,218,218
+B1.select,CPU,71918,398,398,0,"(398, ""edge:('L', 'B1.x0a', 0):routing"")",0,0,0,0
+C1.select,CPU,101400,398,398,0,"(398, ""edge:('L', 'C1.x0a', 0):routing"")",166,0,166,166
+D1.select,CPU,130882,398,398,0,"(398, ""edge:('L', 'D1.x0a', 0):routing"")",130,0,130,130
+E1.select,CPU,160374,398,398,0,"(398, ""edge:('L', 'E1.x0a', 0):routing"")",398,398,0,398
+A2.select,CPU,190225,398,398,0,"(398, ""edge:('L', 'A2.x0a', 0):routing"")",0,0,0,0
+B2.select,CPU,219696,398,398,0,"(398, ""edge:('L', 'B2.x0a', 0):routing"")",148,0,148,148
+C2.select,CPU,249161,398,398,0,"(398, ""edge:('L', 'C2.x0a', 0):routing"")",148,0,148,148
+D2.select,CPU,278632,398,398,0,"(398, ""edge:('L', 'D2.x0a', 0):routing"")",150,0,150,150
+E2.select,CPU,308113,398,398,0,"(398, ""edge:('L', 'E2.x0a', 0):routing"")",398,398,258,398
+A3.select,CPU,338323,398,398,0,"(398, ""edge:('L', 'A3.x0a', 0):routing"")",34,0,34,34
+B3.select,CPU,367773,398,398,0,"(398, ""edge:('L', 'B3.x0a', 0):routing"")",212,0,212,212
+C3.select,CPU,397223,398,398,0,"(398, ""edge:('L', 'C3.x0a', 0):routing"")",320,0,320,320
+D3.select,CPU,426673,398,398,0,"(398, ""edge:('L', 'D3.x0a', 0):routing"")",166,0,166,166
+E3.select,CPU,456276,398,555,157,"(555, 'next:CPU')",398,398,398,398
+join,CPU,505873,2108,2108,0,"(2108, 'edge:sample:op dep')",0,0,0,0
+sample,CPU,507981,1154,1154,0,"(1154, 'edge:END:token end')",0,0,0,0

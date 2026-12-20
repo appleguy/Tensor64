@@ -1,0 +1,102 @@
+
+primary /Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/unified-planner-20261217/display320-20261218/run-m19/out/k32x3keep0-r51.5-console19-m32.addr.json
+ops 606
+blocks 660
+loads 576
+issue_us 5
+planned_end_us 509135
+cpu_op_us 13063
+sd_cpu_us 6525
+launch_cpu_us 6800
+issue_cpu_us 2880
+cpu_busy_union_us 29268
+rsp_busy_us 456595
+pi_busy_us 493980
+rsp_pi_either_us 500647
+rsp_pi_neither_us 8488
+launch_holds 536
+resource_overlaps {'CPU': 0, 'PI': 0, 'RSP': 0}
+error_counts {}
+graph_edges 15063
+address_war_edges 10045
+ram_peak 5990776
+ram_cap 6024416
+address_errors 0
+planned_graph_edge_violations 0
+limited_replay_end_us 508762
+replay_delta_us -373
+first_errors []
+wrote /Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/review-20261220/nano/primary-full-windows.csv
+embed dur 571 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 571
+ngram.keys dur 53 RSP 53 PI 53 both 53 either 53 max_runs 53 53 53 53 deficit 0
+ngram.sd dur 6525 RSP 1475 PI 6525 both 1475 either 6525 max_runs 1475 6525 1475 6525 deficit 0
+ngram.filter dur 1069 RSP 0 PI 1026 both 0 either 1026 max_runs 0 1026 0 1026 deficit 43
+ngram.gate dur 2138 RSP 0 PI 610 both 0 either 610 max_runs 0 610 0 610 deficit 1528
+A1.select dur 398 RSP 0 PI 218 both 0 either 218 max_runs 0 218 0 218 deficit 180
+B1.select dur 398 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 398
+C1.select dur 398 RSP 0 PI 166 both 0 either 166 max_runs 0 166 0 166 deficit 232
+D1.select dur 398 RSP 0 PI 130 both 0 either 130 max_runs 0 130 0 130 deficit 268
+E1.select dur 398 RSP 398 PI 0 both 0 either 398 max_runs 398 0 0 398 deficit 0
+A2.select dur 398 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 398
+B2.select dur 398 RSP 0 PI 148 both 0 either 148 max_runs 0 148 0 148 deficit 250
+C2.select dur 398 RSP 0 PI 148 both 0 either 148 max_runs 0 148 0 148 deficit 250
+D2.select dur 398 RSP 0 PI 150 both 0 either 150 max_runs 0 150 0 150 deficit 248
+E2.select dur 398 RSP 398 PI 258 both 258 either 398 max_runs 398 258 258 398 deficit 0
+A3.select dur 398 RSP 0 PI 34 both 0 either 34 max_runs 0 34 0 34 deficit 364
+B3.select dur 398 RSP 0 PI 212 both 0 either 212 max_runs 0 212 0 212 deficit 186
+C3.select dur 398 RSP 0 PI 320 both 0 either 320 max_runs 0 320 0 320 deficit 78
+D3.select dur 398 RSP 0 PI 166 both 0 either 166 max_runs 0 166 0 166 deficit 232
+E3.select dur 398 RSP 398 PI 398 both 398 either 398 max_runs 398 398 398 398 deficit 0
+join dur 2108 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 2108
+sample dur 1154 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 1154
+
+secondary /Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/unified-planner-20261217/out/k32x3keep0-r51.5-measured-m32.addr.json
+ops 606
+blocks 660
+loads 577
+issue_us 11
+planned_end_us 502328
+cpu_op_us 10057
+sd_cpu_us 6848
+launch_cpu_us 0
+issue_cpu_us 6347
+cpu_busy_union_us 23252
+rsp_busy_us 451795
+pi_busy_us 493576
+rsp_pi_either_us 498646
+rsp_pi_neither_us 3682
+launch_holds 0
+resource_overlaps {'CPU': 0, 'PI': 0, 'RSP': 0}
+error_counts {}
+graph_edges 18528
+address_war_edges 13505
+ram_peak 6002112
+ram_cap 6060320
+address_errors 0
+planned_graph_edge_violations 0
+limited_replay_end_us 502328
+replay_delta_us 0
+first_errors []
+wrote /Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/review-20261220/nano/secondary-full-windows.csv
+embed dur 571 RSP 0 PI 0 both 0 either 0 max_runs 0 0 0 0 deficit 571
+ngram.keys dur 53 RSP 53 PI 0 both 0 either 53 max_runs 53 0 0 53 deficit 0
+ngram.sd dur 6848 RSP 6848 PI 6848 both 6848 either 6848 max_runs 6848 6848 6848 6848 deficit 0
+ngram.filter dur 1069 RSP 0 PI 411 both 0 either 411 max_runs 0 411 0 411 deficit 658
+ngram.gate dur 2138 RSP 0 PI 588 both 0 either 588 max_runs 0 588 0 588 deficit 1550
+A1.select dur 281 RSP 281 PI 0 both 0 either 281 max_runs 281 0 0 281 deficit 0
+B1.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+C1.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+D1.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+E1.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+A2.select dur 281 RSP 281 PI 132 both 132 either 281 max_runs 281 132 132 281 deficit 0
+B2.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+C2.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+D2.select dur 281 RSP 186 PI 0 both 0 either 186 max_runs 186 0 0 186 deficit 95
+E2.select dur 281 RSP 281 PI 186 both 186 either 281 max_runs 281 186 186 281 deficit 0
+A3.select dur 281 RSP 281 PI 0 both 0 either 281 max_runs 281 0 0 281 deficit 0
+B3.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+C3.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+D3.select dur 281 RSP 281 PI 168 both 168 either 281 max_runs 281 168 168 281 deficit 0
+E3.select dur 281 RSP 281 PI 252 both 252 either 281 max_runs 281 252 252 281 deficit 0
+join dur 943 RSP 0 PI 943 both 0 either 943 max_runs 0 943 0 943 deficit 0
+sample dur 1068 RSP 0 PI 260 both 0 either 260 max_runs 0 260 0 260 deficit 808

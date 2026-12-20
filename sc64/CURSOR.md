@@ -237,3 +237,8 @@ Astra n64.bin on console: 8/8 bit-exact alone and with PWD0 streaming; 949.8 us/
 - SD run-1 done (sdtest/RESULT.md, annotated per lead). Run-2 (serial_rand8, overlap, clear check) dispatched to sdtest lane as work t64.sc64-sdtest-run2 (session ses_d704fa33...); I run its ROM when built.
 - Kernel plan sent to ML 2:32 PM: order pair+gemv real+IMEM overlay (~5 PM), refine/shared (~7 PM), rest after ABI. Waiting: ML ABI/page tags/SD pattern; lead fixture readiness-20261219/interface for T>=3 replay.
 - Screen: life-web V31 ROM (run 66) on console. Next test will blank it; restore afterwards.
+
+## 7:00 PM PST Dec 19
+- SD run-2 done on console (overlap PI -0.5%, 8 random reads serial 6.35 ms; overlap read latency quantized to record period). Code in Tensor64/repo/sc64 (0ba104b72).
+- Image lane t64.sc64-n1-image died (output truncation, no files). Shared Temporal off: no new lane. Doing image build myself in pieces. Facts: map.json cart = 47 block classes (5 layers A-E x 256 experts @41,280 B; stem/coda/head/qkv/o/route @33,024/66,048; shared 99,072); weights.npz 325 arrays (core.N.{adapters,attention.{q,k,v,o},gate,up,down,router,shared.*}.codes/scales/exp). Missing: block->tensor-slice table.
+- 5:55 AM PST Dec 20: ran skeleton DMA split (m19/RESULT-dma-split.md): in-skeleton PI rate 49.36 MB/s, load overhead only 2.2 ms; planner 51.5 MB/s is the optimism. Console restored to life-web 93-A erelu ROM (run 94-sc64-restore-erelu, 23.304 ms/frame). ds4 review done; nano review still running (replay audit: CPU select/join/sample zero slack). Console is LLM-allocated; life-web asks per slot.

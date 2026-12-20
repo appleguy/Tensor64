@@ -1,0 +1,66 @@
+
+ primary planned_end 509135 replay_end 508762 delta -373 planned_pred_violations 0 planned_resource_overlaps 0
+embed old 571 max_fixed 571 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (571, 'dep:stem0.Q.0')
+ngram.keys old 53 max_fixed 673 slack 620 RSP/PI/both/either 53 53 53 53 max_runs 53 53 53 53 limit (673, "dep:['L', 'stem0.U.3', 0]")
+ngram.sd old 6525 max_fixed 6535 slack 10 RSP/PI/both/either 1475 6525 1475 6525 max_runs 1475 6525 1475 6525 limit (6535, "dep:['L', 'B.shared', 0]")
+ngram.filter old 1069 max_fixed 1069 slack 0 RSP/PI/both/either 0 1026 0 1026 max_runs 0 1026 0 1026 limit (1069, 'dep:ngram.kv.0')
+ngram.gate old 2138 max_fixed 2138 slack 0 RSP/PI/both/either 0 610 0 610 max_runs 0 610 0 610 limit (2138, 'dep:stem1.Q.0')
+A1.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 218 0 218 max_runs 0 218 0 218 limit (398, "dep:['L', 'A1.x0a', 0]")
+B1.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (398, "dep:['L', 'B1.x0a', 0]")
+C1.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 166 0 166 max_runs 0 166 0 166 limit (398, "dep:['L', 'C1.x0a', 0]")
+D1.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 130 0 130 max_runs 0 130 0 130 limit (398, "dep:['L', 'D1.x0a', 0]")
+E1.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 398 0 0 398 max_runs 398 0 0 398 limit (398, "dep:['L', 'E1.x0a', 0]")
+A2.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (398, "dep:['L', 'A2.x0a', 0]")
+B2.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 148 0 148 max_runs 0 148 0 148 limit (398, "dep:['L', 'B2.x0a', 0]")
+C2.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 148 0 148 max_runs 0 148 0 148 limit (398, "dep:['L', 'C2.x0a', 0]")
+D2.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 150 0 150 max_runs 0 150 0 150 limit (398, "dep:['L', 'D2.x0a', 0]")
+E2.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 398 258 258 398 max_runs 398 258 258 398 limit (398, "dep:['L', 'E2.x0a', 0]")
+A3.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 34 0 34 max_runs 0 34 0 34 limit (398, "dep:['L', 'A3.x0a', 0]")
+B3.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 212 0 212 max_runs 0 212 0 212 limit (398, "dep:['L', 'B3.x0a', 0]")
+C3.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 320 0 320 max_runs 0 320 0 320 limit (398, "dep:['L', 'C3.x0a', 0]")
+D3.select old 398 max_fixed 398 slack 0 RSP/PI/both/either 0 166 0 166 max_runs 0 166 0 166 limit (398, "dep:['L', 'D3.x0a', 0]")
+E3.select old 398 max_fixed 737 slack 339 RSP/PI/both/either 398 398 398 398 max_runs 398 398 398 398 limit (737, "dep:['L', 'E3.x0a', 0]")
+join old 2108 max_fixed 2108 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (2108, 'dep:sample')
+sample old 1154 max_fixed 1154 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (1154, 'dep:END')
+scenario baseline replay_end 508762 delta_us 0 planned_start_dep_violations 0 planned_resource_overlaps 0
+scenario cpu_x2 replay_end 520597 delta_us 11835 planned_start_dep_violations 41 planned_resource_overlaps 19
+  shifted_nodes 1182 first [('stem0.Q.0', 571), ('stem0.Q.1', 571), ('stem0.Q.2', 571), ('stem0.Q.3', 571), ('stem0.K.0', 571)]
+scenario select_600us replay_end 511186 delta_us 2424 planned_start_dep_violations 28 planned_resource_overlaps 14
+  shifted_nodes 1173 first [('stem0.O.1', -5050), ('stem0.O.2', -5050), ('stem0.O.3', -5050), ('stem0.G.0', -5050), ('stem0.G.1', -5050)]
+scenario select_1000us replay_end 516209 delta_us 7447 planned_start_dep_violations 30 planned_resource_overlaps 15
+  shifted_nodes 1173 first [('stem0.O.1', -5050), ('stem0.O.2', -5050), ('stem0.O.3', -5050), ('stem0.G.0', -5050), ('stem0.G.1', -5050)]
+scenario join_3000us replay_end 509654 delta_us 892 planned_start_dep_violations 2 planned_resource_overlaps 1
+  shifted_nodes 1173 first [('stem0.O.1', -5050), ('stem0.O.2', -5050), ('stem0.O.3', -5050), ('stem0.G.0', -5050), ('stem0.G.1', -5050)]
+
+ secondary planned_end 502328 replay_end 502328 delta 0 planned_pred_violations 0 planned_resource_overlaps 0
+embed old 571 max_fixed 571 slack 0 RSP/PI/both/either 0 0 0 0 max_runs 0 0 0 0 limit (571, 'dep:ngram.keys')
+ngram.keys old 53 max_fixed 53 slack 0 RSP/PI/both/either 53 0 0 53 max_runs 53 0 0 53 limit (53, 'dep:ngram.sd')
+ngram.sd old 6848 max_fixed 6848 slack 0 RSP/PI/both/either 6848 6848 6848 6848 max_runs 6848 6848 6848 6848 limit (6848, "dep:['L', 'stem0.U.2', 0]")
+ngram.filter old 1069 max_fixed 1069 slack 0 RSP/PI/both/either 0 411 0 411 max_runs 0 411 0 411 limit (1069, "dep:['L', 'stem1.G.2', 0]")
+ngram.gate old 2138 max_fixed 2138 slack 0 RSP/PI/both/either 0 588 0 588 max_runs 0 588 0 588 limit (2138, "dep:['L', 'stem1.D.1', 0]")
+A1.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 0 0 281 max_runs 281 0 0 281 limit (281, "dep:['L', 'A1.x0a', 0]")
+B1.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'B1.x0a', 0]")
+C1.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'C1.x0a', 0]")
+D1.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'D1.x0a', 0]")
+E1.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'E1.x0a', 0]")
+A2.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 132 132 281 max_runs 281 132 132 281 limit (281, "dep:['L', 'A2.x0a', 0]")
+B2.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'B2.x0a', 0]")
+C2.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'C2.x0a', 0]")
+D2.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 186 0 0 186 max_runs 186 0 0 186 limit (281, "dep:['L', 'D2.x0a', 0]")
+E2.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 186 186 281 max_runs 281 186 186 281 limit (281, "dep:['L', 'E2.x0a', 0]")
+A3.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 0 0 281 max_runs 281 0 0 281 limit (281, "dep:['L', 'A3.x0a', 0]")
+B3.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'B3.x0a', 0]")
+C3.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'C3.x0a', 0]")
+D3.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 168 168 281 max_runs 281 168 168 281 limit (281, "dep:['L', 'D3.x0a', 0]")
+E3.select old 281 max_fixed 281 slack 0 RSP/PI/both/either 281 252 252 281 max_runs 281 252 252 281 limit (281, "dep:['L', 'E3.x0a', 0]")
+join old 943 max_fixed 943 slack 0 RSP/PI/both/either 0 943 0 943 max_runs 0 943 0 943 limit (943, 'dep:sample')
+sample old 1068 max_fixed 1068 slack 0 RSP/PI/both/either 0 260 0 260 max_runs 0 260 0 260 limit (1068, 'dep:END')
+scenario baseline replay_end 502328 delta_us 0 planned_start_dep_violations 0 planned_resource_overlaps 0
+scenario cpu_x2 replay_end 512186 delta_us 9858 planned_start_dep_violations 42 planned_resource_overlaps 20
+  shifted_nodes 1183 first [('stem0.Q.0', 571), ('stem0.Q.1', 571), ('stem0.Q.2', 571), ('stem0.Q.3', 571), ('stem0.K.0', 571)]
+scenario select_600us replay_end 506967 delta_us 4639 planned_start_dep_violations 30 planned_resource_overlaps 15
+  shifted_nodes 1059 first [(['L', 'stem1.G.4', 0], -84), (['L', 'ngram.kv.0', 0], -84), (['L', 'stem1.O.0', 0], -84), (['L', 'stem1.U.1', 0], -270), (['L', 'stem1.Q.1', 0], -270)]
+scenario select_1000us replay_end 512967 delta_us 10639 planned_start_dep_violations 30 planned_resource_overlaps 15
+  shifted_nodes 1060 first [(['L', 'stem1.G.4', 0], -84), (['L', 'ngram.kv.0', 0], -84), (['L', 'stem1.O.0', 0], -84), (['L', 'stem1.U.1', 0], -270), (['L', 'stem1.Q.1', 0], -270)]
+scenario join_3000us replay_end 504385 delta_us 2057 planned_start_dep_violations 3 planned_resource_overlaps 1
+  shifted_nodes 93 first [(['L', 'stem1.G.4', 0], -84), (['L', 'ngram.kv.0', 0], -84), (['L', 'stem1.O.0', 0], -84), (['L', 'stem1.U.1', 0], -270), (['L', 'stem1.Q.1', 0], -270)]
