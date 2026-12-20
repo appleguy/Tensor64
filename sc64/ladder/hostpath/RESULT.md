@@ -26,3 +26,12 @@ ROM `ladder/hostpath/hostpath.c` (mac `~/T64-build/i16-sc64-hostpath`, run-1, lo
 Concurrent PI/RSP/SD interference, stem-pause timestamps (SD issue / PI wait / SD end), per-node cycle counts of RSP-adjacent CPU code (join, gate, embed), real Engram access pattern (sd-fidelity RESULT not yet consumed), real inputs.
 
 Author: tensor64-sc64 (Claude Sonnet 5.5), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
+
+## Addendum 8:45 AM PST — table-driven CRC32 (ML request), run-3-guest_usb.log
+`n1_bands_tbl.h` (copy of lead's header, only the CRC inner loop replaced by 256×u32 table, same poly/init/xorout). Bit-exact: 0 mismatches vs bitwise (token and CRC, 100 reps × 2 modes, synthetic).
+| variant | warm | coldD |
+|---|---|---|
+| bitwise (lead's) | 5806.7 us | 6002.9 us |
+| table CRC (+inv) | 1665.4 us | 1661.1 us |
+| reduction only, no CRC | 427.4 us | 626.5 us |
+Table CRC is 3.5× faster but still ~0.5 ms over the 1.07–1.15 ms node; CRC itself ≈1.2 ms (≈0.15 us/byte). Reduction is 0.43–0.63 ms. Next options per ML: slicing-by-4 / RSP CRC / off-path.

@@ -8,6 +8,7 @@
 #include "n1_select.h"
 #include "n1_bands.h"
 #include "n1_filter.h"
+#include "n1_bands_tbl.h"
 #define REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
 #define PI32(a) (*(volatile uint32_t *)(0xA0000000u + (a)))
 #define US(t) ((double)(t) / 46.875)
@@ -60,6 +61,35 @@ int main(void) {
             n1_bands_finish(&bs, &tok, &crc); acc(&s, TICKS_READ() - a); sink = tok ^ crc;
         }
         say("H,bands_%s_%s,total_us:first=%.1f/min=%.1f/mean=%.1f/max=%.1f,per_band_mean_us=%.1f\n", cold ? "coldD" : "warm", inv ? "inv" : "noinv", s.first, s.mn, s.sum / s.n, s.mx, bnd.sum / bnd.n);
+    }
+    flush();
+    n1_crc_init();
+    for (int cold = 0; cold < 2; cold++) {
+        st_t s = {0}, sf = {0}; int bad = 0;
+        for (int r = 0; r < R; r++) {
+            if (cold) thrash();
+            n1_bandt bs; n1_bandt_reset(&bs); unsigned tok = 0; uint32_t crc = 0; uint32_t a = TICKS_READ();
+            for (int b = 0; b < 8; b++) { data_cache_hit_invalidate(logits + 1024 * b, 1024); n1_bandt_add(&bs, 256 * b, logits + 1024 * b, 1024); }
+            n1_bandt_finish(&bs, &tok, &crc); acc(&s, TICKS_READ() - a);
+            n1_bands rf; n1_bands_reset(&rf); unsigned t2 = 0; uint32_t c2 = 0;
+            for (int b = 0; b < 8; b++) n1_bands_add(&rf, 256 * b, logits + 1024 * b, 1024);
+            n1_bands_finish(&rf, &t2, &c2); if (t2 != tok || c2 != crc) bad++; sink = tok ^ crc;
+        }
+        say("H,bands_TABLECRC_%s_inv,total_us:first=%.1f/min=%.1f/mean=%.1f/max=%.1f,mismatch_vs_bitwise=%d\n", cold ? "coldD" : "warm", s.first, s.mn, s.sum / s.n, s.mx, bad);
+    }
+    /* reduction only (no CRC): same loop minus CRC */
+    for (int cold = 0; cold < 2; cold++) {
+        st_t s = {0};
+        for (int r = 0; r < R; r++) {
+            if (cold) thrash();
+            uint32_t a = TICKS_READ(), best = 0; unsigned tk = 0;
+            for (unsigned i = 0; i < 2048; i++) { const uint8_t *p = logits + 4*i; uint32_t w = ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
+                if ((w & 0x7f800000u) == 0x7f800000u) { break; }
+                if ((w << 1) == 0) { w = 0; }
+                uint32_t k = w >> 31 ? ~w : w ^ 0x80000000u; if (!i || k > best) { best = k; tk = i; } }
+            acc(&s, TICKS_READ() - a); sink = tk;
+        }
+        say("H,bands_REDUCE_ONLY_%s,total_us:first=%.1f/min=%.1f/mean=%.1f/max=%.1f\n", cold ? "coldD" : "warm", s.first, s.mn, s.sum / s.n, s.mx);
     }
     flush();
     for (int cold = 0; cold < 2; cold++) {
