@@ -279,8 +279,17 @@ def simulate_keras(graph, *, planner=DEFAULT_PLANNER, stack=DEFAULT_STACK, looka
                 plan, schedule = run_events(problem, lookahead)
                 plan["addr"] = place(problem, plan)
                 plan["cart"] = cart
-                evidence.update(scope="Cold single token. Canonical compute order, early flex, no residency.",
-                                lookahead_ops=lookahead)
+                held = {b["id"]: b for b in problem["blocks"] if b["kind"] == "held"}
+                held_loads = Counter(key for key, _, _ in plan["loads"] if key in held)
+                require(held_loads == Counter(held.keys()) and
+                        all(len(b["uses"]) == 3 for b in held.values()),
+                        "each held slot needs one transfer and three visits")
+                evidence.update(scope="Cold single token. No cross-token carry. "
+                                      "KEEP8 retains its first-pass anchors within this token only.",
+                                lookahead_ops=lookahead, cross_token_carry=False,
+                                held_loads=sum(held_loads.values()),
+                                held_uses=sum(len(b["uses"]) for b in held.values()),
+                                held_raw_bytes=sum(b["raw"] for b in held.values()))
             try:
                 checked = checker.check(problem, plan, require_addr=True)
             except AssertionError as exc:

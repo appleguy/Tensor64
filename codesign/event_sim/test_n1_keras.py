@@ -42,6 +42,13 @@ class N1KerasTest(unittest.TestCase):
                 self.assertEqual(info['addressed_check']['ms'], info['elapsed_us']/1000)
                 self.assertFalse(info['timing_qualified'])
                 self.assertIn('Cold single token', info['scope'])
+                self.assertFalse(info['cross_token_carry'])
+                count = 40 if arm == 'keep8' else 0
+                self.assertEqual((info['held_loads'], info['held_uses'], info['held_raw_bytes']),
+                                 (count, count * 3, count * 41_280))
+                keys = {b['id'] for b in plan['problem']['blocks'] if b['kind'] == 'held'}
+                self.assertCountEqual([(k, i) for k, i, t in plan['plan']['loads'] if k in keys],
+                                      [(k, 0) for k in keys])
                 self.assertTrue(plan['plan']['addr'])
                 self.assertTrue(schedule.spans)
 
