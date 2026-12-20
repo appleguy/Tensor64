@@ -1,5 +1,11 @@
 # Tick: Tensor64 event-based simulator (panelist front door)
 
+For N1, start with the [Keras Functional input](n1_keras.md) and
+[ordered expert-route accounting](n1_routes.md). The current N1 structure
+is supplied by the training graph. Tick and the M19 planner supply hardware
+costs and placement. Older ONNX material remains available for reproducing
+historical work. No ONNX export is needed for N1.
+
 For the three-pass L1 MoE, see [L1 decode and PI timing history](l1_tick.md).
 The L1 default is **E3fix 5/3/15/0 at 22.86 MB/s**. Stock requires 5/4/15/0.
 Legacy frozen predictions retain their original assumptions.
