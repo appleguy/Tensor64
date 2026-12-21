@@ -25,7 +25,7 @@ reviewed manifest, never a recursive delete on a variable path.
 
 ## What runs automatically (as of 2026-12-14)
 
-`/srv/wNVM/bin/t64-settle.py`, hourly on WRX80 (`t64-settle.timer`), for the
+`/srv/wNVM/bin/t64-settle.py`, hourly on WRX80 (`t64-settle.timer`, a systemd **user** timer: check with `systemctl --user list-timers`), for the
 `l1-flagship-20261212` run folder only. It recognizes runs by name:
 
 - moves a verified trunk checkpoint to Flux once a newer trunk has verified;
@@ -51,3 +51,13 @@ Keeping an eye on training data handling is part of the `tensor64-ml` seat's sta
 (`/srv/wNVM/bin/t64_retention.py`) sweeps only that tree: it quarantines older step
 checkpoints and deletes them after 7 days (a `KEEP` file exempts a run). Do not point it
 at `/srv/wNVM/t64`: it does not protect `latest.pt`.
+
+## Cache and log cleanup (2026-12-20, training-infra)
+
+`~/bin/t64-cache-clean.sh` on flux and x570, daily 04:20 local (user timer `t64-cache-clean.timer`, linger on). It removes pip/uv cache files unused for 3 days, Hugging Face `.incomplete`/`.lock` debris older than 3 days, journal older than 3 days, and the user's `/tmp` files older than 3 days. It never touches run folders, checkpoints or Hugging Face model snapshots. First run: flux journal 1.1 GB to 0.47 GB, pip 270 MB to 142 MB.
+
+## Run-folder retention on WRX80 (state 2026-12-20)
+
+Only `t64-settle` (flagship folder, above) deletes automatically. `t64-retention.timer` is dry-run only. Everything else under `/srv/wNVM/t64` is deleted by hand from an owner/ml-approved list (`research-20261219/retention-20261220/APPROVAL-20261220.md`, log in `DELETED-20261220.md`), after checking `/srv/wNVM/t64/retention/RETENTION-KEEP.txt`, run metadata, Slurm history, CURSORs and transcripts. Absence of citations is never a reason to delete. Extending `t64-settle` to other folders needs a written age/class/studied-tag rule from ml first; none exists yet.
+
+— Claude Sonnet 5.5 (tensor64-training-infra)
