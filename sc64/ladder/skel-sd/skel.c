@@ -74,6 +74,15 @@ static const uint32_t spin_ucode[6] __attribute__((aligned(8))) = { 0x8C010000u,
 static uint8_t *arena, *ar, *bank0, *bank1, *opnd;
 static _Alignas(16) uint8_t zero4k[4096]; static _Alignas(16) uint32_t args[16]; static _Alignas(16) uint32_t gargs[12]; static _Alignas(16) uint8_t sdbuf[512]; static _Alignas(16) uint8_t head8[16];
 static uint32_t sd_base, sd_ok, sd_fail;
+#ifndef SDPROF
+#define SDPROF profile(0x10, 3)
+#endif
+#ifndef SDFAST
+#define SDFAST 1
+#endif
+#ifndef SDREARM
+#define SDREARM 1
+#endif
 #ifndef SDASYNC
 #define SDASYNC 1
 #endif
@@ -129,8 +138,16 @@ static void sdA_step(void) {
         if (sr & (1u << 31)) { sdA_stt_sum += TICKS_READ() - a; return; }
         if (TICKS_READ() - sdA_t0 < 400 * 47u) { sdA_early++; }
         sdA_lat += TICKS_READ() - sdA_t0; sdA_err |= (sr >> 30) & 1; sdA_infl = 0;
+#if SDFAST
+        sc64_cmd('C', 1, 0, 0, 0);
+#if SDREARM
+        arm(2); profile(0x28, 0);
+#endif
+        uint32_t c0 = TICKS_READ(); SDPROF; data_cache_hit_invalidate(sdA_buf, 512); dma(sdA_buf, 0x1FFE0000u, 512); profile(0x28, 0); sdA_cp += TICKS_READ() - c0;   /* valid BRAM copy: pwd3 armed, sc64/bramsweep */
+#else
         sc64_cmd('C', 1, 0, 0, 0); arm(2); profile(0x28, 0);
         uint32_t c0 = TICKS_READ(); data_cache_hit_invalidate(sdA_buf, 512); dma(sdA_buf, 0x1FFE0000u, 512); sdA_cp += TICKS_READ() - c0;
+#endif
         { uint32_t x = 0; for (int q = 0; q < 512; q += 4) x ^= *(volatile uint32_t *)(sdA_buf + q) * (q + 1); sdA_xsum ^= x; if (memcmp(sdA_buf, sdA_prev, 512)) sdA_chg++; memcpy(sdA_prev, sdA_buf, 512); }
         if (++sdA_k >= 8) { sdA_on = 0; en[sdA_node] = now_rel(); done[sdA_node] = 1; sdA_stt_sum += TICKS_READ() - a; return; }
     }
@@ -246,7 +263,7 @@ int main(void) {
             if (rp >= nr && lp >= nl && cp >= nc && rsp_busy < 0 && pi_busy < 0) break;
         }
         uint32_t tend = now_rel(); arm(0);
-        if (SDASYNC && tk < 2 && sd_ok) { static _Alignas(16) uint8_t vb[512]; slow(); int ok = disk_read(0, (BYTE *)UncachedAddr(vb), sdA_last, 1) == RES_OK && !memcmp(vb, sdA_prev, 512); say("V,%d,last_sector_matches_fatfs=%d\n", tk, ok); } tot_bad += bad_words;
+        if (SDASYNC && tk < 6 && sd_ok) { static _Alignas(16) uint8_t vb[512]; slow(); data_cache_hit_invalidate(vb, 512); int ok = disk_read(0, (BYTE *)UncachedAddr(vb), sdA_last, 1) == RES_OK; data_cache_hit_invalidate(vb, 512); ok = ok && !memcmp(vb, sdA_prev, 512); int nz = 0; for (int q = 0; q < 512; q++) nz += vb[q] != 0; say("V,%d,nonzero=%d\n", tk, nz); say("V,%d,last_sector_matches_fatfs=%d\n", tk, ok); } tot_bad += bad_words;
         for (int i = 0; i < NN - 1; i++) { uint32_t w = st[i] > rdy[i] ? st[i] - rdy[i] : 0; wait_kind[NK[i]] += w; if (TO_US(w) > 50) late_n[NK[i]]++; }
         tok_ms[tk] = TO_US(tend) / 1000.0; sum += tok_ms[tk]; if (tok_ms[tk] < mn) mn = tok_ms[tk]; if (tok_ms[tk] > mx) mx = tok_ms[tk];
         if (LOGEVERY == 1 || tk % LOGEVERY == 0 || bad_words || tk == NTOK - 1) {
