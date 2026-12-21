@@ -248,3 +248,9 @@ ladder/hostpath/RESULT.md: real n1_select/bands/filter on VR4300, synthetic inpu
 
 ## Dec 20 8:50 AM PST — console default changed
 Owner: console default = low-intensity idle ROM (ladder/idle/idle.c, mac ~/T64-build/i16-sc64-idle/idle.z64, run-1) instead of Neural Life. Owner photo showed corruption after hours of 96-A run; life-web notified (suspended, unread). Restore any ROM after slots to idle.z64.
+
+## 2026-12-20 ~1:05 PM PST — SD async arm (skel-sd) run
+No-SD floor 510.1 ms; serialized SD 515.30; async-BRAM (poll >=900 us) 516.2 (+0.9 vs serialized; PI-idle step cost 1.17 ms/token). Early SCR polling bogus. BRAM copy != FatFs sector (unresolved). Console on idle ROM. See m19/RESULT-sd-async.md (commit 5c14a68a2).
+
+## Dec 20 5:25 PM PST — CRC/bands decision (ML acting lead)
+Option D: keep bit-exact 256xu32 table CRC per token (bands ~1.67 ms measured); planner node budget +0.5 ms (~0.1% of 509 ms token); no sampling; RSP CRC deferred to gateware register (G9); CRC-in-PI-stalls only if budget binds. Planner budget edit belongs to the planner owner (not changed by sc64 seat).
