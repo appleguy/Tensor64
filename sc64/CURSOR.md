@@ -254,3 +254,5 @@ No-SD floor 510.1 ms; serialized SD 515.30; async-BRAM (poll >=900 us) 516.2 (+0
 
 ## Dec 20 5:25 PM PST — CRC/bands decision (ML acting lead)
 Option D: keep bit-exact 256xu32 table CRC per token (bands ~1.67 ms measured); planner node budget +0.5 ms (~0.1% of 509 ms token); no sampling; RSP CRC deferred to gateware register (G9); CRC-in-PI-stalls only if budget binds. Planner budget edit belongs to the planner owner (not changed by sc64 seat).
+
+- 7:37 PM PST Dec 20: canonical PWD0 head/page-start rule = 8 B lead-in + 128 KiB page-start re-read (core63/N1-DESIGN.md v0.13 l.313/325/349, wraprule/RESULT.md); PWD0 ROM window verified in pwd0verify/RESULT.md; BRAM window cannot do PWD0 even with those rules (sdbram/RESULT.md), keep 0.81 ms/token slow copy.

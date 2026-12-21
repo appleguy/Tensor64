@@ -1,4 +1,6 @@
 # Valid BRAM->RDRAM copy cost, SD command-path profile, ROM-window check (2026-12-20 ~7:55 PM PST)
+
+> **Canonical rule (ML 2026-12-20 7:24 PM PST, agent text):** the PWD0 page-start/first-word defect is KNOWN and handled by the documented rules: 8 B lead-in (start each load 8 B early so the bad first word lands in a spare slot), no head on a 128 KiB page start (use the head re-read there, 3x8 B at slow timing), page split at 128 KiB. See `core63/N1-DESIGN.md` v0.13 lines 313/325/349, `wraprule/RESULT.md`, CURSOR Dec 18 entries. Nothing below is a new finding about that defect.
 Diag ROM `sdprof/sdtest.c`; logs `run-1-guest_usb.log`, `run-2-guest_usb.log` (run-3, a chunked-DMA extension, produced no output: coldrun receipt stayed "starting", suspected hang; not usable). Idle ROM restored (run-7). Raw region sectors; PI boot ("slow") timing unless stated.
 
 ## 1. Valid copy cost (feeds planner)
