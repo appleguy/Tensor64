@@ -17,7 +17,7 @@ Fixed plan cannot just lengthen `ngram.sd` (CPU/bus overlap); no ortools here fo
 N1 still fits with huge margin vs a 1.03 s/token budget (+1.3 ms = 0.13%). A re-solve could hide some of it; and the copy could be cheaper with a faster-but-valid profile for the BRAM window (untested).
 ## 3. SD command path (software-only view)
 io_r(SCR) 2.9 us, io_w 2.7 us, unlock (3 writes) 8.1 us; `'I'` 159 us (same with/without unlock: unlock per command adds nothing measurable); `I+s` blocking 701 us (also same without unlock); `'s'` dispatch write 2.7 us then 544 us (min 490, max 657) until CMD_BUSY clears. So per random read: ~159 us `'I'` (MCU command latency, not PI traffic) + ~544 us for `'s'` (CMD18 + data + CMD12 R1b busy wait in firmware, `sd.c:565-600`, `sd_cmd` R1b busy loop) vs card+reader ~310-340 us. Software-only levers: (a) none from unlock; (b) fewer, larger reads (layout: anchor+companions, 8 sectors = 979 us vs 8 x 796); (c) hide `'I'` (159 us) by issuing it while the previous `'s'` is... NOT possible (one command in flight); (d) no CMD17 path. The remaining ~0.45 ms is firmware/MCU, not removable without firmware/gateware.
-## 4. ROM/SDRAM window at PWD0 (ML asked to confirm unaffected) - NOT confirmed
+## 4. SUPERSEDED (harness artifact; see ../pwd0verify/RESULT.md: PWD0 ROM window byte-exact with head-fix). Original text:
 Plain single DMAs from NORMAL+0x300000, PWD0 vs boot-timing truth (slow-vs-slow 0 diffs; PWD0-vs-PWD0 2 diffs, i.e. deterministic):
 | size | differing bytes PWD0 vs slow |
 |---|---|
