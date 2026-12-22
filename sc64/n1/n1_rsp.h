@@ -45,17 +45,56 @@ static int sc64_cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) {
 }
 static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x53430000u | m); armed = m; arm_t = TICKS_READ(); }
 #endif
-static void pi_disarm(void) { if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
+static void ld_drain(void);
+static void pi_disarm(void) { ld_drain(); if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
 static void pi_dma(uint32_t ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; pi_idle(); REG(0x10) = 2; }
+static void pi_ready(void) {                   /* PWD0 window open; PI idle, interrupts off */
+    if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = v != 0; }
+    if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(2);
+}
+/* ---- background expert loads. Right after routing the 32 experts are queued and read one after another into a ring of slots, driven by the PI interrupt,
+ * while attention and the refine steps run. Same PWD0 rules as n1_read. ld.used slots have been released by the pair kernel. */
+enum { XBYTES = 41280 };
+static uint8_t *slot[20]; static int nslot; static uint32_t t_load;
+static struct { uint32_t off[32], cart, ram, left; int n, next, used; volatile int loaded, busy; uint32_t last; } ld;
+static void pi_go(uint32_t ram, uint32_t cart, uint32_t n) { REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; }
+static void ld_step(void) {                    /* PI idle, interrupts off: start the next burst or stop */
+    if (!ld.left) {
+        if (ld.next == ld.n || ld.next == ld.used + nslot) { ld.busy = 0; pi_boot(); return; }
+        ld.cart = 0x10000000u + n1_cart(ld.off[ld.next]); ld.ram = PhysicalAddr(slot[ld.next % nslot]); ld.left = XBYTES; ld.next++; ld.busy = 1;
+#ifdef SLOWPI
+        pi_profile(0x40, 4);
+#else
+        pi_ready(); pi_profile(0x28, 0);
+#endif
+    }
+    uint32_t k = 0x20000u - (ld.cart & 0x1FFFF); if (k > ld.left) k = ld.left;
+#ifndef SLOWPI
+    if (ld.cart & 0x1FFFF) pi_go(ld.ram - 8, ld.cart - 8, k + 8);                 /* the 8 bytes before the data are spare, or already read: see ld_irq */
+    else
+#endif
+    pi_go(ld.ram, ld.cart, k);
+    ld.ram += k; ld.cart += k; ld.left -= k;
+    ld.last = k;
+}
+static void ld_irq(void) {
+    if (!ld.busy || (REG(0x10) & 3)) return;
+#ifndef SLOWPI
+    uint32_t c = ld.cart - ld.last; if (!(c & 0x1FFFF)) { pi_profile(0x40, 3); for (int j = 0; j < 3; j++) pi_dma(ld.ram - ld.last, c, 8); pi_profile(0x28, 0); }
+#endif
+    if (!ld.left) ld.loaded++;
+    ld_step();
+}
+static void ld_kick(void) { disable_interrupts(); if (!ld.busy) { pi_idle(); ld_step(); } enable_interrupts(); }
+static void ld_drain(void) { while (ld.busy) {} }
 static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     uint32_t t = TICKS_READ(), ram = PhysicalAddr(d), cart = 0x10000000u + n1_cart(o); 
     /* one cache op per 16 bytes costs ~90 ns: nothing to flush for uncached buffers, and past the 8 KiB cache size flushing all of it is cheaper */
-    if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } disable_interrupts();
+    if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } ld_drain(); disable_interrupts();
 #ifndef SLOWPI
     if (n >= 4096 && !slow_read) {
-        if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = v != 0; }
-        if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(2);
+        pi_ready();
         pi_profile(0x28, 0);
         while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n;
             if (cart & 0x1FFFF) { volatile uint32_t *q = (volatile uint32_t *)(0xA0000000u + ram - 8); uint32_t a = q[0], b = q[1]; pi_dma(ram - 8, cart - 8, k + 8); q[0] = a; q[1] = b; }
@@ -108,18 +147,18 @@ static const n1_lane *attn_run(int mode, const void *cache, const int16_t *opera
 }
 static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n) { return attn_run(0, kv->k, c4, 1024, (n + 7) >> 3); }
 static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n) { return attn_run(1, kv->v, w, 2048, (n + 15) >> 4); }
-static uint8_t *pb;                            /* uncached: x 0, y 1024, us 2048, lut 2304, experts 0x1000 0x10000 and 0x50000 0x60000, scratch 0x20000, out 0x40000 */
+static uint8_t *pb;                            /* uncached: x 0, y 1024, us 2048, lut 2304, scratch 4096 (832 used), out 5120 */
+static void n1_prefetch(int L, const int16_t *ids) { ld_drain(); for (int e = 0; e < 32; e++) ld.off[e] = N1_EXPERT[L][ids[e]]; ld.n = 32; ld.next = ld.used = ld.loaded = 0; ld.left = 0; ld_kick(); }
 static void n1_rsp_pairs(int64_t *acc, int L, const int16_t *x1, const int16_t *x2, const int64_t *us, const int16_t *ids, const int16_t *mq, int gs, int cs) {
     static uint8_t zero[4096] A16; uint16_t *w = (uint16_t *)(pb + 2048); memcpy(pb, x1, 1024); memcpy(pb + 1024, x2, 1024);
     for (int j = 0; j < 3; j++) for (int i = 0; i < 32; i++) w[32 * j + i] = (uint16_t)(us[i] >> (16 * j));
     rsp_use(UC_PAIR); rsp_load_data(zero, 4096, 0);
-    static const uint32_t bank[2][2] = { { 0x1000, 0x10000 }, { 0x50000, 0x60000 } };
-    for (int e = 0; e <= 32; e += 2) { const uint32_t *bk = bank[e >> 1 & 1], *pk = bank[(e >> 1 & 1) ^ 1];     /* load pair e while the kernel runs pair e - 2 */
-        if (e) { const uint32_t a[14] = { 1, PhysicalAddr(pb), PhysicalAddr(pb + 1024), PhysicalAddr(pb + pk[0]), PhysicalAddr(pb + pk[1]), PhysicalAddr(pb + 131072), PhysicalAddr(pb + 2048), PhysicalAddr(pb + 2304), PhysicalAddr(pb + 262144), 1 + (e > 2), gs, cs, mq[e - 2], mq[e - 1] };
-            memcpy(args, a, sizeof a); data_cache_hit_writeback(args, 64); rsp_load_data(args, 56, 4032); rsp_start(); }
-        if (e < 32) { n1_read(pb + bk[0], N1_EXPERT[L][ids[e]], 41280); n1_read(pb + bk[1], N1_EXPERT[L][ids[e + 1]], 41280); }
-        uint32_t t = TICKS_READ(); if (e) rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; }
-    const uint16_t *o = (const uint16_t *)(pb + 262144);
+    for (int e = 0; e < 32; e += 2) { uint32_t t = TICKS_READ(); while (ld.loaded < e + 2) if (TICKS_READ() - t > 23437500u) { n1_err = "expert load timeout"; return; }
+        t_load += TICKS_READ() - t;
+        const uint32_t a[14] = { 1, PhysicalAddr(pb), PhysicalAddr(pb + 1024), PhysicalAddr(slot[e % nslot]), PhysicalAddr(slot[(e + 1) % nslot]), PhysicalAddr(pb + 4096), PhysicalAddr(pb + 2048), PhysicalAddr(pb + 2304), PhysicalAddr(pb + 5120), 1 + (e > 0), gs, cs, mq[e], mq[e + 1] };
+        memcpy(args, a, sizeof a); data_cache_hit_writeback(args, 64); rsp_load_data(args, 56, 4032); rsp_start();
+        t = TICKS_READ(); rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; ld.used = e + 2; ld_kick(); }
+    const uint16_t *o = (const uint16_t *)(pb + 5120);
     for (int i = 0; i < 512; i++) { int b = 96 * (i / 32) + (i & 31); acc[i] = ((int64_t)(int16_t)o[b + 64] << 32) + ((uint32_t)o[b + 32] << 16) + o[b]; }
 }
 
@@ -169,12 +208,15 @@ static void n1_boot(void) { for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 
 static const char *n1_setup(void) {
     static const char *volatile id = N1_IMAGE; (void)id;   /* mkrom.py looks for it in the program */
     static char e[40]; int r = sd_open(N1_TABLE); if (r) { snprintf(e, sizeof e, "SD table, stage %d", r); return e; }
-    n1_res = memalign(16, N1_RESIDENT_BYTES + 32); n1_buf = memalign(16, 700032); pb = malloc_uncached(0x70000); n1_st = memalign(16, sizeof *n1_st);
+    n1_res = memalign(16, N1_RESIDENT_BYTES + 32); n1_buf = memalign(16, 700032); pb = malloc_uncached(0x2000); n1_st = memalign(16, sizeof *n1_st);
     if (!n1_res || !n1_buf || !pb || !n1_st) return "out of memory (needs the Expansion Pak)";
     data_cache_hit_writeback_invalidate(n1_st, sizeof *n1_st);   /* the caches in it are written uncached */
     n1_res += 16; n1_buf += 16;                /* n1_read uses the 8 bytes before a buffer */
     uint32_t rn = (N1_RESIDENT_BYTES + 15) & ~15u; int tr = 0;
     for (; tr < 3; tr++) { n1_read(n1_res, RES_OFF, rn); slow_read = 1; n1_read(n1_buf, RES_OFF, rn); slow_read = 0; if (!memcmp(n1_res, n1_buf, rn)) break; }
     if (tr == 3) return "tables read differently twice";
-    memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all(); return n1_err;
+    memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all();
+    while (nslot < 20 && (nslot < 4 || heap_free() > 0x20000 + XBYTES + 48)) { uint8_t *q = memalign(16, XBYTES + 32); if (!q) break; data_cache_hit_writeback_invalidate(q, XBYTES + 32); slot[nslot++] = q + 16; }
+    if (nslot < 4) return "out of memory for experts";
+    register_PI_handler(ld_irq); set_PI_interrupt(1); return n1_err;
 }

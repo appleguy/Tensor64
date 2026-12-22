@@ -43,6 +43,7 @@ static uint32_t n1_crcs(const int16_t *x, int n) { uint32_t c = ~0u; for (int i 
 #endif
 #ifdef N1_RSP                          /* exact replacements supplied by the includer */
 static void n1_rsp_gemv(int64_t *o, const uint8_t *t, int rows, int cols, const int16_t *q);
+static void n1_prefetch(int L, const int16_t *ids);            /* start loading the routed experts */
 static void n1_rsp_w8(int32_t *d, const uint8_t *block, uint32_t cart, const int16_t *x);
 static void n1_rsp_pairs(int64_t *acc, int L, const int16_t *x1, const int16_t *x2, const int64_t *us, const int16_t *ids, const int16_t *mq, int gs, int cs);
 /* d[query head][position] = sum of c * key; c is 4 times the operand (fits 16 bits). a[query head][dim] = sum of w * value, w zero past the last position */
@@ -210,6 +211,9 @@ static void n1_route(int16_t *ids, int16_t *mq, int L, int site, const float *z)
     N1_TRACE("route.q", n1_crcs(q, 512)); n1_w8(s, N1_ROUTE[L], q, 1.f / 256.f); N1_TRACE("route.logit", n1_crcf(s, 256));
     N1_T0; for (int i = 0; i < 256; i++) { s[i] = n1_sig(s[i]); o[i] = s[i] + n1_resf(RES_ROUTE_OFFSET, 256 * site + i); }
     float t = 0; for (int e = 0; e < 32; e++) { int b = -1; for (int i = 0; i < 256; i++) if (o[i] > -INFINITY && (b < 0 || o[i] > o[b])) b = i; ids[e] = b; o[b] = -INFINITY; t = e ? t + s[b] : s[b]; }
+#ifdef N1_RSP
+    n1_prefetch(L, ids);
+#endif
     if (t < 1e-9f) t = 1e-9f;
     for (int e = 0; e < 32; e++) { int32_t m = n1_rne(s[ids[e]] / t * 32768.f); mq[e] = m > 32767 ? 32767 : m; }
     N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, 32)); N1_TRACE("route.mix", n1_crcs(mq, 32));
