@@ -101,11 +101,14 @@ int main(void) {
     n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, DIM, "Loading..."); show();
 #ifdef SELFTEST
+#ifdef N1_EMU
+    debug_init_isviewer();
+#endif
     debug_init_usblog(); wait_ms(1500); for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
 #endif
     const char *e = n1_setup(); pi_disarm();
 #ifdef SELFTEST
-    debugf("SETUP,%s\n", e ? e : "ok"); dump = !e; debugf("SCREEN menu\n");
+    debugf("SETUP,%s\n", e ? e : "ok"); debugf("MEM,kept=%d,slots=%d,free=%d\n", nkept, nslot, heap_free()); dump = !e; debugf("SCREEN menu\n");
     if (e) fail(e, 0); else { menu(3); 
 #ifdef SAMPTEST
         static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 } }; for (int k = 0; k < 6 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
