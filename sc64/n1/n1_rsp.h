@@ -54,7 +54,8 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
             ram += k; cart += k; n -= k; }
     } else
 #endif
-    { pi_profile(5, 4); pi_dma(ram, cart, n); }
+    /* while armed, a burst that crosses 128 KiB wraps, whatever the timing: split here too */
+    { pi_profile(5, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
     pi_boot(); enable_interrupts(); t_pi += TICKS_READ() - t;
 }
 
@@ -130,12 +131,12 @@ static int n1_hold(const t64_blk *b, int one) {
     if (nkept == 48 || heap_free() < (int)n + 0x20000) return 0;
     uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
-        if (t == 3) { n1_err = "weights read differently twice"; return 0; } if (!o) kept[nkept].cart = b->cart; }
+        if (t == 3) { n1_err = "weights read differently twice"; free(p - 16); return 0; } if (!o) kept[nkept].cart = b->cart; }
     kept[nkept++].p = p; kept_bytes += n; return 1;
 }
 static void n1_hold_all(void) {
     n1_hold(N1_REFINE[0], 0);
-    for (int L = 0; L < 5; L++) { n1_hold(N1_QKV[L], 0); n1_hold(N1_O[L], 0); n1_hold(N1_SHARED[L], 0); for (const t64_blk *b = N1_ROUTE[L]; b->bytes; b++) n1_hold(b, 1); }
+    for (int L = 0; L < 5 && !n1_err; L++) { n1_hold(N1_QKV[L], 0); n1_hold(N1_O[L], 0); n1_hold(N1_SHARED[L], 0); for (const t64_blk *b = N1_ROUTE[L]; b->bytes; b++) n1_hold(b, 1); }
     for (const t64_blk *b = N1_HEAD[0]; b->bytes; b++) if (!n1_hold(b, 1)) return;
     for (int L = 0; L < 5; L++) if (!n1_hold(N1_AD2[L], 0) || !n1_hold(N1_AD3[L], 0)) return;
 }
