@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """preview.py SRCDIR IMAGEDIR TOKENIZER PROMPTS.jsonl OUT.md [SEEDS]: the Varied text the demo will show for every built-in prompt
-and seed, from the C decoder on the host (same seed, same text as the console). Sampler settings are demo.c's story settings."""
+and seed, from the C decoder on the host (same seed, same text as the console). Sampler settings are demo.c's (stories 0.7, prompts starting Question 0.3)."""
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from tokenizers import Tokenizer
@@ -13,7 +13,7 @@ subprocess.run(['cc', '-O3', '-std=gnu11', '-ffp-contract=off', '-I', src, '-I',
 def run(job):
     text, seed = job
     ids = tok.encode(text).ids
-    r = subprocess.run([exe, image, '0.7', '1.2', '0.9', '40', str(seed), '128', *map(str, ids)], capture_output=True, text=True, check=True)
+    r = subprocess.run([exe, image, '0.3' if text.startswith('Question') else '0.7', '1.2', '0.9', '40', str(seed), '128', *map(str, ids)], capture_output=True, text=True, check=True)
     gen = [int(line.split()[2]) for line in r.stdout.splitlines() if line.startswith('T ')]
     words = tok.decode([t for t in gen if t]).strip()
     w = words.lower().split(); grams = [tuple(w[i:i+4]) for i in range(len(w) - 3)]

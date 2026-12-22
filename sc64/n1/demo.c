@@ -18,11 +18,11 @@ static void keys(void) {
 #include "vocab.h"
 #include "n1_state.h"
 #include "sampler.h"
-/* style 0: greedy, matches the host reference. Style 1: sampled; questions use the repetition penalty only, stories draw at random. Same seed, same text. */
+/* style 0: greedy, matches the host reference. Style 1: sampled; questions draw close to the best token (temp 0.3), stories more freely. Same seed, same text. */
 static int style = 1; static uint32_t seed = 1;   /* starts Varied; seeds cycle 1..10, the ones preview.py shows */
 static n1_samp pick(int q, int st, uint32_t sd) {
     if (!st) return (n1_samp){ 0, 1, 1, 40, 0 };
-    if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 1.f, 1.2f, 1.f, 1, 0 };
+    if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 0.3f, 1.2f, 0.9f, 40, sd };
     return (n1_samp){ 0.7f, 1.2f, 0.9f, 40, sd };
 }
 #define COLS 35
@@ -150,7 +150,7 @@ int main(void) {
         /* every prompt in Exact and with each Varied seed the demo can use, a third of them per ROM; ids q * 11 + seed + 1 */
         for (int k = SOAKPART; k < NPROMPT * 11 && !n1_err; k += 3) run(k / 11, k + 1, pick(k / 11, k % 11 != 0, k % 11));
 #elif defined(SAMPTEST)
-        static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 } }; for (int k = 0; k < 6 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
+        static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 }, { 5, 1 } }; for (int k = 0; k < 7 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
 #else
         for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 0, 0));
 #endif
