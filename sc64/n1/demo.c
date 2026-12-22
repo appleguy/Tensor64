@@ -15,11 +15,13 @@ static void keys(void) {
 }
 #define N1_SITE(i) keys()
 #include "n1_rsp.h"
+#include "sc64aux.h"
 #include "vocab.h"
 #include "n1_state.h"
 #include "sampler.h"
 /* style 0: greedy, matches the host reference. Style 1: sampled; questions draw close to the best token (temp 0.3), stories more freely. Same seed, same text. */
 static int style = 1; static uint32_t seed = 1;   /* starts Varied; seeds cycle 1..10, the ones preview.py shows */
+static uint32_t good_seed(int q, uint32_t sd) { while (prompts[q].skip >> sd & 1) sd = sd % 10 + 1; return sd; }   /* steps over seeds that loop */
 static n1_samp pick(int q, int st, uint32_t sd) {
     if (!st) return (n1_samp){ 0, 1, 1, 40, 0 };
     if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 0.3f, 1.2f, 0.9f, 40, sd };
@@ -134,6 +136,7 @@ static void run(int q, int id, n1_samp sp) {
 int dump;
 #endif
 int main(void) {
+    sc64aux_init(NULL);   // lets the next ROM boot by a soft reset (sc64deployer upload --reboot), no power cycle
     n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, DIM, "Loading..."); show();
 #ifdef SELFTEST
@@ -147,16 +150,16 @@ int main(void) {
     debugf("SETUP,%s\n", e ? e : "ok"); debugf("MEM,kept=%d,slots=%d,free=%d\n", nkept, nslot, heap_free()); dump = !e; debugf("SCREEN menu\n");
     if (e) fail(e, 0); else { menu(3); 
 #ifdef SOAKPART
-        /* every prompt in Exact and with each Varied seed the demo can use, a third of them per ROM; ids q * 11 + seed + 1 */
-        for (int k = SOAKPART; k < NPROMPT * 11 && !n1_err; k += 3) run(k / 11, k + 1, pick(k / 11, k % 11 != 0, k % 11));
+        /* every prompt with each Varied seed the demo can use, a third of them per ROM; ids q * 10 + seed */
+        for (int k = SOAKPART; k < NPROMPT * 10 && !n1_err; k += 3) if (!(prompts[k / 10].skip >> (k % 10 + 1) & 1)) run(k / 10, k + 1, pick(k / 10, 1, k % 10 + 1));
 #elif defined(SAMPTEST)
         static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 }, { 5, 1 } }; for (int k = 0; k < 7 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
 #else
-        for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 0, 0));
+        for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 1, good_seed(q, 1)));   /* sampled: greedy loops on the TV */
 #endif
     }
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
     if (e) { fail(e, 0); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); while (style && prompts[sel].skip >> seed & 1) seed = seed % 10 + 1; run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
+    for (int sel = 0;;) { sel = menu(sel); if (style) seed = good_seed(sel, seed); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
 }

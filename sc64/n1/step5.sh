@@ -41,7 +41,7 @@ build)
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
-    for pair in demotest:greedy samptest:samp; do p=${pair%:*}
+    for pair in demotest:demo samptest:samp; do p=${pair%:*}
         run $p $p "$W/run-$p.log" 1300
         python3 -I - "$W/expect-${pair#*:}.txt" "$W/run-$p.log" <<'PY'
 import sys
@@ -54,7 +54,7 @@ PY
     run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them
     awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
-soak)                                 # optional, about an hour: every prompt in Exact and seeds 1..10, against the host
+soak)                                 # optional, about an hour: every prompt with seeds 1..10 (sampled), against the host
     [ -e "$W/expect-soak.txt" ] || T64_SOAK=1 python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
     for i in 1 2 3; do run soak$i soak$i "$W/run-soak$i.log" 1500; done
     cat "$W"/run-soak[123].log > "$W/run-soak.log"

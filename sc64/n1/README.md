@@ -52,11 +52,11 @@ N64 toolchain (`N64_INST`) and the SC64 on USB. `NAME` is a new label for each m
     bash step5.sh build EXPORT.npz NAME   # no console needed
     bash step5.sh test NAME               # needs the console
     bash step5.sh card NAME               # only after a passed test
-    bash step5.sh soak NAME               # optional, about an hour: all prompts and seeds
+    bash step5.sh soak NAME               # optional, about an hour: all prompts, sampled seeds
 
 - **build** checks the export, packs the ROM image and SD table (`../image/pack_n1.py`), computes the
   expected output with the C decoder on the host, stores the prompt states and builds the ROMs.
-- **test** runs an Exact and a Varied self-test ROM on the console, then reads all 1,280 experts at the
+- **test** runs two sampled self-test ROMs on the console, then reads all 1,280 experts at the
   fast cart timing and compares them with slow reads.
 - **card** copies the table and demo ROM to the SD card and reads both back.
 

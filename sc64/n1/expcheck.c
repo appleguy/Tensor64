@@ -6,10 +6,12 @@
 #include <malloc.h>
 static void pi_disarm(void);
 #include "n1_rsp.h"
+#include "sc64aux.h"
 enum { PASSES = 5 };
 static uint32_t T[256], ref[5][256];
 static uint32_t crc(const uint8_t *p, uint32_t n) { uint32_t c = ~0u; while (n--) c = c >> 8 ^ T[(c ^ *p++) & 255]; return ~c; }
 int main(void) {
+    sc64aux_init(NULL);   // lets the next ROM boot by a soft reset (sc64deployer upload --reboot), no power cycle
     n1_boot(); debug_init_usblog(); rsp_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); display_show(display_get()); wait_ms(1500);
     for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
     for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0); T[i] = c; }
