@@ -6,7 +6,7 @@
 static char line[900]; static int ln; static int g_site, g_pos;
 #define N1_TRACE(n, c) (ln += snprintf(line + ln, sizeof line - ln, " %s=%08lx", n, (unsigned long)(c)))
 #include "n1.h"
-static void n1_read(void *d, uint32_t o, uint32_t n) { data_cache_hit_writeback_invalidate(d, n); dma_read_raw_async(d, 0x10000000u + o, n); dma_wait(); }
+static void n1_read(void *d, uint32_t o, uint32_t n) { data_cache_hit_writeback_invalidate(d, n); dma_read_raw_async(d, 0x10000000u + n1_cart(o), n); dma_wait(); }
 #define RES_OFF ((N1_CART_END + 15u) & ~15u)
 #define IN_OFF ((RES_OFF + N1_RESIDENT_BYTES + 15u) & ~15u)
 static n1_kv kv[15][N1_WIN]; static float x[512] __attribute__((aligned(16))); static uint32_t h[4] __attribute__((aligned(16))), sitew[4] __attribute__((aligned(16)));

@@ -27,7 +27,7 @@ static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     static const uint32_t fast[4] = { 5, 4, 15, 0 }; volatile uint32_t *R = (volatile uint32_t *)0xA4600014u; uint32_t old[4], t = TICKS_READ();   /* LAT PWD PGS RLS; SD access keeps the boot timing */
     dma_wait(); for (int i = 0; i < 4; i++) { old[i] = R[i]; R[i] = fast[i]; }
-    data_cache_hit_writeback_invalidate(d, n); dma_read_raw_async(d, 0x10000000u + o, n); dma_wait(); for (int i = 0; i < 4; i++) R[i] = old[i];
+    data_cache_hit_writeback_invalidate(d, n); dma_read_raw_async(d, 0x10000000u + n1_cart(o), n); dma_wait(); for (int i = 0; i < 4; i++) R[i] = old[i];
     t_pi += TICKS_READ() - t; }
 
 /* ---- RSP */
