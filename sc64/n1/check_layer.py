@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_layer.py make IMAGEDIR SITES OUT.bin   pack host layer inputs (big-endian) for the C layer
    check_layer.py cmp IMAGEDIR LOG             compare 'site pos op crc' lines with the n1ref trace"""
-import json, struct, sys
+import json, re, struct, sys
 import numpy as np
 d = sys.argv[2]
 if sys.argv[1] == 'make':
@@ -27,4 +27,5 @@ else:
           if len(w) != 4 or not (w[0].lstrip('-').isdigit() and w[1].isdigit()): continue
           k = (int(w[0]), int(w[1]), w[2]); g = want.get(k) == w[3]; ok += g; bad += not g; seen.add(k[:2])
           if not g and first is None: first = (k, w[3], want.get(k))
-    print(f'{ok} checksums match, {bad} differ, {len(seen)} layer visits; first difference {first}'); sys.exit(bad > 0 or not ok or 'S,err=none' not in open(sys.argv[3], errors='replace').read())   # the S line ends a complete run
+    log = open(sys.argv[3], errors='replace').read(); m = re.search(r'IN,sites=(\d+),pos=(\d+)', log); want_n = int(m[1]) * int(m[2]) if m else '?'
+    print(f'{ok} checksums match, {bad} differ, {len(seen)} of {want_n} layer visits; first difference {first}'); sys.exit(bad > 0 or len(seen) != want_n or 'S,err=none' not in log)   # IN starts a run and gives its size, S ends it

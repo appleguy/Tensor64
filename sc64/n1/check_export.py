@@ -7,7 +7,7 @@ depends on the weights alone. A bound under 2^31 means no prompt can overflow it
 import argparse, hashlib, json, sys
 import numpy as np
 
-X, LUTMAX = 8191, 32640                       # operand limit; silu LUT peak (n1ref.LUT, Q12)
+X, LUTMAX = 8191, 32640                       # operand limit; silu LUT peak (n1ref.LUT, Q11)
 H = (LUTMAX * X + 16384) >> 15                # hidden value before the mix weight (n1_mf)
 I32 = 2.0 ** 31
 ap = argparse.ArgumentParser(); ap.add_argument('npz'); ap.add_argument('--expect'); a = ap.parse_args()

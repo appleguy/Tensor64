@@ -28,4 +28,5 @@ demo.z64: N64_ROM_TITLE = "Tensor64 N1"
 samptest.z64: N64_ROM_TITLE = "T64 N1 samptest"
 demotest.z64: N64_ROM_TITLE = "T64 N1 demotest"
 # headers are not tracked by n64.mk here: rebuild on any change
+$(BUILD_DIR)/romcheck.o: n1_map.h
 $(addprefix $(BUILD_DIR)/,token.o demo.o demotest.o samptest.o layer.o expcheck.o): sampler.h n1.h n1_rsp.h n1_map.h vocab.h demo.c n1_state.h

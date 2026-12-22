@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decode every packed block with unpackers that do not call the packer, and require that the blocks
 of each tensor cover it exactly once. Usage: readback_n1.py OUTDIR  (exit 0 = exact)"""
-import json, re, sys
+import hashlib, json, re, sys
 from pathlib import Path
 import numpy as np
 from readback_n1_image import unpack_dense, unpack_pair, tiles_to_mat
@@ -55,6 +55,8 @@ for n, r in M['resident'].items():
         same(n, raw.tobytes() == const[n]); continue
     if r['fmt'] == 'dense-w4': w4(n, raw, [n])
     else: same(n, np.array_equal(np.frombuffer(raw.tobytes(), '>f4').reshape(r['shape']), z[n]))
+for f, r in M['files'].items():                    # whole files: the checks above do not see bytes outside blocks, or a table that is gone
+    same('file '+f, (O/f).exists() and hashlib.file_digest(open(O/f, 'rb'), 'sha256').hexdigest() == r['sha256'])
 if (O/'engram_rows.bin').exists():
     same('engram rows', np.array_equal(np.memmap(O/'engram_rows.bin', '>f2', 'r').reshape(-1, 32), z['engram.rows.weight']))
 print(f"cart blocks read {len(used)}/{len(M['cart'])}, resident {len(M['resident'])}, sd {(O/'engram_rows.bin').exists()}, bad {len(bad)}", bad[:10])

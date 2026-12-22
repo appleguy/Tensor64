@@ -134,8 +134,11 @@ class N1:
         q = np.clip(np.sign(v)*np.floor(f32(np.abs(v)+F(.5))), -32767, 32767); s.t(f'route{site}.q', q, '>i2')
         sat['router_peak'] = max(sat.get('router_peak', 0), int(np.abs(q).max())); logit = f32(f32(f32(c@q)*rs)*F(1/256))
         sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:32]
-        mix = f32(sc[ids]/max(seq(sc[ids]), F(1e-9))); s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)
-        return ids, s.t(f'route{site}.mix', np.clip(np.rint(f32(mix*F(32768))), 0, 32767).astype('i8'), '>i2')
+        tot = max(seq(sc[ids]), F(1e-9)); mix = f32(sc[ids]/tot); s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)
+        w = F(sc[ids].max()/tot); k = 0               # shared headroom, as n1.h n1_choose: the largest weight still fits
+        while k < 8 and F(w*F(32768 << (k+1))) <= F(32767): k += 1
+        s.mixk = k
+        return ids, s.t(f'route{site}.mix', np.clip(np.rint(f32(mix*F(32768 << k))), 0, 32767).astype('i8'), '>i2')
     def experts(s, L, site, u1, u2, ids, mq):
         x1, k1 = pow2(u1); x2, k2 = pow2(u2); s.t(f'pair{site}.x1', x1, '>i2'); s.t(f'pair{site}.x2', x2, '>i2')
         U = s.i.mats(f'up_shared{L}', [(32, 512)], raw=s.i.seg(f'core.{ord(L)-65}.up_shared'))[0].gold(x2)
@@ -148,7 +151,7 @@ class N1:
             if n: sat['content'] = sat.get('content', 0)+n
             acc += d.gold(mf(mf(act, np.clip(c, -8191, 8191)), m))
         if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
-        return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+4)))*GAIN))
+        return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+4+s.mixk)))*GAIN))
     def core(s, L, v, x):
         i, site = s.i, 5*v+ord(L)-65
         if s.dump is not None: s.dump[f'x.{site}.{len(s.ids)-1}'] = x

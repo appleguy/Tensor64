@@ -36,4 +36,5 @@ for a, n, *_ in heads:
 rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + 0x40000        # N1_ST_OFF in n1_state.h
 for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
 if st: assert len(rom) <= at, 'inputs reach into the stored states'; rom += bytes(at - len(rom)) + open(st, 'rb').read()
+elif len(rom) <= at: rom += bytes(at + 8 - len(rom))   # no stored states: wipe the magic of any an earlier ROM left in cart memory
 rom += bytes(-len(rom) % 1024); assert len(rom) <= 0x3FE0000, 'reaches the save area'; open(o, 'wb').write(rom); print(len(rom))
