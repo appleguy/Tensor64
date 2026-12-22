@@ -15,7 +15,7 @@ else:
     want = {}
     for t in json.load(open(d+'/trace.json'))[0]['traces']:
         for name, crc, *_ in t['ops']:
-            k, _, op = name.partition('.')
+            k, _, op = name.partition('.'); want[99, t['pos'], name] = crc
             for pre, off, tag in (('site', 2, ''), ('route', 0, 'route.'), ('pair', 0, ''), ('core', 0, '')):
                 if k.startswith(pre) and k[len(pre):].isdigit(): want[int(k[len(pre):])-off, t['pos'], 'pair' if pre == 'pair' and op == 'out' else tag+op] = crc
     ok = bad = 0; first = None; seen = set()
@@ -24,7 +24,7 @@ else:
         if w[:1] == ['V']: rows = [(w[1], w[2], *t.split('=')) for t in w[3:]]
         else: rows = [w]
         for w in rows:
-          if len(w) != 4 or not (w[0].isdigit() and w[1].isdigit()): continue
+          if len(w) != 4 or not (w[0].lstrip('-').isdigit() and w[1].isdigit()): continue
           k = (int(w[0]), int(w[1]), w[2]); g = want.get(k) == w[3]; ok += g; bad += not g; seen.add(k[:2])
           if not g and first is None: first = (k, w[3], want.get(k))
     print(f'{ok} checksums match, {bad} differ, {len(seen)} layer visits; first difference {first}'); sys.exit(bad > 0 or not ok)
