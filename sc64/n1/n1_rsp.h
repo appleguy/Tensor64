@@ -15,6 +15,7 @@ static uint32_t t_cpu[2];
 #define N1_T1(k) (t_cpu[k] += TICKS_READ() - t0_)
 #define N1_KVW(p) ((n1_kvb *)UncachedAddr(p))
 #include "n1.h"
+_Static_assert(N1_WIN == 128, "the memory map below (speed patch 14) assumes 128 positions");
 static void pi_disarm(void);
 static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.total - s.used; }
 #define RES_OFF ((N1_CART_END + 15u) & ~15u)
@@ -162,15 +163,17 @@ typedef struct { int16_t x[8][64], seed[8][4]; } A16 n1_opnd;
 _Static_assert(sizeof(n1_opnd) == 1088, "operand");
 /* what both kernels want to know about 64 inputs with that sum */
 static inline void w4_seed(int16_t *s, int sum) { int a = -sum, v = 17 * a; s[0] = a >> 4; s[1] = a & 15; s[2] = v >> 16; s[3] = v; }
-static n1_opnd opnd[5]; static struct { float f; int k; } opi[5]; static uint16_t res[4][64 * 36] A16; static float resf[4]; static int res_on = -1;   /* the result being written */
+static n1_opnd opnd[5]; static struct { float f; int k; } opi[5]; 
+#define res ((uint16_t (*)[4096])(n1_m + 0x1800))      /* 64 * 36 used of each, see n1_m */
+ static float resf[4]; static int res_on = -1;   /* the result being written */
 #ifndef N1_SERIAL
 static uint32_t args[16] A16;
 #endif
 #define W4_DONE (*(volatile uint32_t *)0xA4000F10u)
 static void w4_pack(n1_opnd *o, const float *x, float inv, int k) {
     for (int g = 0; g < k; g++) { int sum = 0; int16_t *q = o->x[g];
-        for (int j = 0; j < 64; j += 8, x += 8, q += 8) { N1_OWN1(q); N1_8(int v = n1_ri(x[j] * inv); q[j] = v; sum += v;); }
-        w4_seed(o->seed[g], sum); }
+        for (int j = 0; j < 64; j += 8, x += 8, q += 8) { uint32_t u[8]; n1_round4(u, x, inv); n1_round4(u + 4, x + 4, inv); N1_OWN1(q); N1_8(q[j] = u[j]; sum += u[j];); }
+        w4_seed(o->seed[g], sum - 64 * 0x4B400000u); }
     data_cache_hit_writeback(o->x, k * sizeof o->x[0]); data_cache_hit_writeback(o->seed, sizeof o->seed);
 }
 static void w4_run(const n1_opnd *o, const uint8_t *t, uint16_t *out, int blocks, int skip, int k) {
@@ -211,12 +214,17 @@ static void n1_w8_get(float *y, int i, float m) {
     while (*u == INT32_MIN) if ((*SP_STATUS & SP_STATUS_HALTED) || TICKS_READ() - t0 > 23437500u) { if (*u == INT32_MIN) { n1_err = "w8 timeout"; return; } }
     t_idle += TICKS_READ() - t0; t0 = TICKS_READ(); const int32_t *d = w8r.d[i]; const float *s = w8s[i]; for (int r = 0; r < 128; r += 8, d += 8, s += 8, y += 8) { float v[8]; N1_8(v[j] = (float)d[j];); N1_8(v[j] = v[j] * s[j] * m;); N1_OWN(y); N1_8(y[j] = v[j];); } t_w8 += TICKS_READ() - t0;
 }
-static const n1_lane *attn_run(int mode, const void *cache, const int16_t *operand, uint32_t bytes, int blocks) {
-    static n1_lane out[128] A16; rsp_use(UC_ATTN); args[0] = mode; args[1] = PhysicalAddr(cache); args[2] = PhysicalAddr(operand); args[3] = PhysicalAddr(out); args[4] = blocks; args[5] = N1_KVN * sizeof(n1_kvb);
-    data_cache_hit_writeback(operand, bytes); data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(out, sizeof out); rsp_load_data(args, 24, 0xf00); rsp_start(); n1_idle(); return out;
+#define dots ((n1_lane *)(n1_m + 0xb000))
+#define sums ((n1_lane *)(n1_m + 0x9000))
+
+static void attn_run(int mode, const void *cache, const int16_t *operand, uint32_t bytes, n1_lane *out, uint32_t size, int blocks, int heads) {
+    data_cache_hit_writeback(operand, bytes); data_cache_hit_invalidate(out, size); rsp_use(UC_ATTN); args[0] = mode; args[1] = PhysicalAddr(cache); args[2] = PhysicalAddr(operand); args[3] = PhysicalAddr(out); args[4] = blocks; args[5] = N1_KVN * sizeof(n1_kvb); args[6] = heads;
+    data_cache_hit_writeback(args, 32); rsp_load_data(args, 32, 0xf00); rsp_start();
 }
-static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n) { return attn_run(0, kv->b->k, c4, 1024, (n + 7) >> 3); }
-static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n) { return attn_run(1, kv->b->v, w, 2048, (n + 15) >> 4); }
+static void n1_rsp_dots_go(const n1_kv *kv, const int16_t *c4, int n) { attn_run(0, kv->b->k, c4, 1024, dots, 4096, (n + 7) >> 3, 4); }
+static const n1_lane *n1_rsp_dots_get(void) { n1_idle(); return dots; }
+static void n1_rsp_sums_go(const n1_kv *kv, const int16_t *w, int n, int h) { attn_run(1, kv->b->v[h], w, 512, sums + 16 * h, 16 * sizeof *sums, (n + 15) >> 4, 1); }
+static const n1_lane *n1_rsp_sums_get(void) { return sums; }
 static uint8_t *pb;                            /* uncached: us 2048, lut 2304, scratch 4096 (832 used) */
 /* One area of RAM holds everything that is read from the cart in every token: slots of one expert each, and over them the dense matrices.
  * The first slots are divided among the layers: slots from[L] to from[L+1] keep experts of layer L from one pass to the next; the rest serve reads just ahead of their use.
@@ -225,7 +233,10 @@ static uint8_t *pb;                            /* uncached: us 2048, lut 2304, s
  *   Over the head: the Engram matrix, then gate, up, down of stem 1, whose q/k/v and o go to 0.
  * Dense matrices are numbered in the order of use, 18 per token: stem 0, Engram, stem 1, coda, two parts of the head. */
 #ifndef N1_RESERVE
-#define N1_RESERVE 0x29000                     /* left for everything allocated after the setup */
+#define N1_RESERVE 0x9000                      /* left free: nothing big is allocated after the setup. The stack has its own 64 KiB */
+#endif
+#ifndef LOOK
+#define LOOK 20                                /* slots for reading ahead; the others hold experts: HOLDS, which add up to 48, and equal shares of the rest */
 #endif
 #ifndef AHEAD
 #define AHEAD 32                              /* how many experts of the forecast to read */
@@ -264,8 +275,8 @@ static void den_stems(int c) {
 enum { KVB = N1_WIN / 16 * N1_KVN * sizeof(n1_kvb) };
 static int slots_at(int p) { int n = (KVB - 16 - (p / 16 + 1) * (KVB / (N1_WIN / 16))) / SLOT; return nbase + (n < 0 ? 0 : n > NSLOT - nbase ? NSLOT - nbase : n); }
 static void slots_for(int p) {
-    static const uint8_t holds[5] = { HOLDS }; int n = slots_at(p), e = n - nbase; for (int i = nslot; i < n; i++) { slot[i].tick = slot[i].need = 0; slot[i].who = -1; } nslot = n;
-    for (int L = 0; L < 5; L++) from[L + 1] = from[L] + holds[L] + (e + 4 - L) / 5;
+    static const uint8_t holds[5] = { HOLDS }; int n = slots_at(p), e = n - LOOK - 48; for (int i = nslot; i < n; i++) { slot[i].tick = slot[i].need = 0; slot[i].who = -1; } nslot = n;
+    for (int L = 0; L < 5; L++) from[L + 1] = from[L] + holds[L] + (e < 0 ? 0 : (e + 4 - L) / 5);
 }
 /* a first token, or one after an error, starts with an empty queue */
 static void n1_wake(int p) {
@@ -273,6 +284,8 @@ static void n1_wake(int p) {
     den_next = -1; ld_resume();
 }
 static void n1_rest(void) { ld_free(den_x); ld_pause(); }
+/* after a token: lets the background reads for the next one run until pi_disarm. No other use of the PI in between */
+static void n1_go_on(void) { if (!n1_err) ld_resume(); }
 static void n1_freed(void) { ld_free(den_x); }
 static const uint8_t *n1_streamed(const t64_blk *b) {  /* next dense matrix; the RSP may still be reading the one before it */
     if (ad_now.slot >= 0 && ad_now.cart == b->cart) { ld_wait(ad_now.item, &t_pi); return slot[ad_now.slot].p; }
@@ -330,7 +343,9 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
         ex.guesses = g; ld_resume(); }
 }
 /* two experts per launch, see gen_pair.py. The sums are integers, 8 rows of low halves then 8 of high halves, and stay in RAM between launches */
-static struct { const int16_t *mq; int e, run; } pj; static n1_lane pout[64] A16;
+static struct { const int16_t *mq; int e, run; } pj; 
+#define pout ((n1_lane *)(n1_m + 0x9800))
+
 static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2], pad[2]; int16_t k[16]; } pcmd A16;
 _Static_assert(sizeof pcmd == 96, "pair command");
 static void pairs_next(void) {
@@ -356,7 +371,7 @@ static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum
     n1_opnd *o = opnd + 2; if (cs < 2) { n1_err = "content shift"; return; }
     for (int g = 0; g < 8; g++) { w4_seed(o->seed[g], sum[g]); memcpy(xseed[8 + g], o->seed[g], 8); }
     data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], 1, 0, 8); res_on = 1;
-    data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, sizeof pout); data_cache_hit_writeback_invalidate(pout, sizeof pout);
+    data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, 2048); data_cache_hit_writeback_invalidate(pout, 2048);
     uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 8191, -8191 }; memcpy(pcmd.k, k, sizeof k);
     pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
     rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
@@ -410,7 +425,7 @@ static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) i
 static uint32_t hold_sum; static int hold_dry;
 static int n1_hold(const t64_blk *b, int one) {
     uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; } if (hold_dry) { hold_sum += n + 96; return 1; }
-    if (nkept == 26 || heap_free() < (int)n + 0x20000) return 0;
+    if (nkept == 26 || heap_free() < (int)n + 0x4000) return 0;
     uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
         if (t == 3) { n1_err = "weights read differently twice"; free(p - 16); return 0; } if (!o) kept[nkept].cart = b->cart; }

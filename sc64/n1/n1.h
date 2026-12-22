@@ -56,8 +56,9 @@ static const uint32_t *n1_rsp_pairs_get(void);              /* 64 blocks of eigh
 /* d[query head][position] = sum of c * key; c is 4 times the operand (fits 16 bits). a[query head][dim] = sum of w * value, w zero past the last position */
 typedef struct { uint16_t lo[8]; int16_t hi[8]; } n1_lane;
 #define LANE(b, i) ((int32_t)((uint32_t)(b)[(i) >> 3].hi[(i) & 7] << 16 | (b)[(i) >> 3].lo[(i) & 7]))
-static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n);     /* [4][16][2] */
-static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n);      /* [4][8][2] */
+/* go: start. get: wait and give the result. sums_go: the two heads that use keys and values h, get: all four pairs */
+static void n1_rsp_dots_go(const n1_kv *kv, const int16_t *c4, int n); static const n1_lane *n1_rsp_dots_get(void);     /* [4][16][2] */
+static void n1_rsp_sums_go(const n1_kv *kv, const int16_t *w, int n, int h); static const n1_lane *n1_rsp_sums_get(void);      /* [4][8][2] */
 #else
 #define N1_GEMV(o, t, rows, cols, q) n1_gold(o, t, rows, cols, q, 0)
 #endif
@@ -99,6 +100,69 @@ static inline float n1_expn(float x) {
 }
 static inline float n1_exp(float x) { return n1_expn(x > 87.f ? 87.f : x); }
 static float n1_sig(float x) { return 1.f / (1.f + n1_exp(-x)); }
+/* e[0] = n1_exp(x), e[1] = n1_exp(y). The two polynomials take turns, so that an addition stands between any two multiplications: no nops for the VR4300's multiplication bug */
+#ifdef __mips__
+static inline void n1_exp2(float *e, float x, float y) {
+    float v, w, m, n, p, q; int a, b, s, t;
+    __asm__(".set push\n.set noreorder\n"
+        "mul.s %[v],%[x],%[l]\n"
+        "add.s %[m],%[v],%[g]\n"
+        "mul.s %[w],%[y],%[l]\n"
+        "add.s %[n],%[w],%[g]\n"
+        "sub.s %[p],%[m],%[g]\n"
+        "sub.s %[q],%[n],%[g]\n"
+        "sub.s %[v],%[v],%[p]\n"
+        "sub.s %[w],%[w],%[q]\n"
+        "mul.s %[v],%[v],%[k]\n"
+        "mfc1 %[a],%[m]\n"
+        "mul.s %[w],%[w],%[k]\n"
+        "mfc1 %[b],%[n]\n"
+        "mul.s %[p],%[v],%[c0]\n"
+        "addu %[a],%[a],%[z]\n"
+        "mul.s %[q],%[w],%[c0]\n"
+        "add.s %[p],%[p],%[c1]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[c1]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[c2]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[c2]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[c3]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[c3]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[c4]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[c4]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[h]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[h]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[o]\n"
+        "mul.s %[p],%[p],%[v]\n"
+        "add.s %[q],%[q],%[o]\n"
+        "mul.s %[q],%[q],%[w]\n"
+        "add.s %[p],%[p],%[o]\n"
+        "addu %[b],%[b],%[z]\n"
+        "sll %[s],%[a],23\n"
+        "sll %[t],%[b],23\n"
+        "mtc1 %[s],%[m]\n"
+        "mtc1 %[t],%[n]\n"
+        "mul.s %[p],%[p],%[m]\n"
+        "add.s %[q],%[q],%[o]\n"
+        "mul.s %[q],%[q],%[n]\n"
+        "nop\n"
+        ".set pop" : [v] "=&f"(v), [w] "=&f"(w), [m] "=&f"(m), [n] "=&f"(n), [p] "=&f"(p), [q] "=&f"(q), [a] "=&r"(a), [b] "=&r"(b), [s] "=&r"(s), [t] "=&r"(t)
+        : [x] "f"(x), [y] "f"(y), [z] "r"(127 - 0x4B400000), [l] "f"(0x1.715476p+0f), [g] "f"(12582912.f), [k] "f"(0x1.62e43p-1f), [c0] "f"(0x1.a01a02p-13f), [c1] "f"(0x1.6c16c2p-10f), [c2] "f"(0x1.111112p-7f), [c3] "f"(0x1.555556p-5f), [c4] "f"(0x1.555556p-3f), [h] "f"(0.5f), [o] "f"(1.f));
+    if (__builtin_expect((unsigned)(a - 4) > 240, 0)) p = n1_exp(x);       /* near the ends, where n1_exp clamps */
+    if (__builtin_expect((unsigned)(b - 4) > 240, 0)) q = n1_exp(y);
+    e[0] = p; e[1] = q;
+}
+#else
+static inline void n1_exp2(float *e, float x, float y) { e[0] = n1_exp(x); e[1] = n1_exp(y); }
+#endif
 /* the statements for j = 0 to 7, written out, so that eight values stay in registers. Loops read eight of one array, then eight of the next: arrays that share cache lines then cost one miss per line, not one per value */
 #define N1_8(...) do { { enum { j = 0 }; __VA_ARGS__ } { enum { j = 1 }; __VA_ARGS__ } { enum { j = 2 }; __VA_ARGS__ } { enum { j = 3 }; __VA_ARGS__ } { enum { j = 4 }; __VA_ARGS__ } { enum { j = 5 }; __VA_ARGS__ } { enum { j = 6 }; __VA_ARGS__ } { enum { j = 7 }; __VA_ARGS__ } } while (0)
 /* sigmoid within 0.0004, from a table; for decisions that do not need the last bit */
@@ -109,23 +173,218 @@ static float n1_peak(const float *x, int n) { const n1_ua *u = (const n1_ua *)x;
 #else
 static float n1_peak(const float *x, int n) { float a = 0; for (int i = 0; i < n; i++) { float b = fabsf(x[i]); if (!(b <= 3e38f)) n1_err = "nonfinite"; if (b > a) a = b; } return a; }
 #endif
+/* The work arrays, placed for the 8 KiB direct-mapped data cache: what is used together lies at different offsets in 8 KiB, and arrays that are never needed at the same time share memory.
+ * 0x0000 x: the state   0x0800 Z: the normalised vector of the moment (z, u1, u2, ts, av, xr, first part of q)   0x1000 T: the sum before it (t, r, kr, rest of q)   0x1800, then every 0x2000: RSP results, 0x1200 each
+ * in the gaps: 0x2c00 w   0x3000 a, mid, s   0x5000 route.q, c   0x7000 wq, x1   0x9000 sums   0x9800 pout   0xb000 dots */
+static uint8_t n1_m[0xc000] __attribute__((aligned(0x2000)));
+#define N1_MF(o) ((float *)(n1_m + (o)))
+#define N1_MH(o) ((int16_t *)(n1_m + (o)))
 /* Results are written eight at a time to whole cache lines. N1_OWN takes the two lines without reading them from RAM first; every byte must then be written, so such arrays are aligned to 16 */
 #define N1_A16 __attribute__((aligned(16)))
 #ifdef __mips__
 #define N1_OWN(p) __asm__ volatile("cache 0xd,0(%0); cache 0xd,16(%0)" :: "r"(p) : "memory")
 #define N1_OWN1(p) __asm__ volatile("cache 0xd,0(%0)" :: "r"(p) : "memory")
+/* n bytes at p will not be read again before they are written: drop them from the cache instead of writing them to RAM. Whole lines of an N1_A16 array only */
+static inline void n1_dead(void *p, int n) { for (char *c = p, *e = c + n; c < e; c += 64) __asm__ volatile("cache 0x11,0(%0); cache 0x11,16(%0); cache 0x11,32(%0); cache 0x11,48(%0)" :: "r"(c) : "memory"); }
 #else
 #define N1_OWN(p) ((void)0)
 #define N1_OWN1(p) ((void)0)
+static void n1_dead(void *p, int n) { memset(p, 0xFF, n); }      /* not a number, so that a wrong use shows */
 #endif
 static inline uint32_t n1_mag(float v) { uint32_t u; memcpy(&u, &v, 4); return u & 0x7fffffff; }
 static inline float n1_top(uint32_t m) { float a; memcpy(&a, &m, 4); if (!(a <= 3e38f)) n1_err = "nonfinite"; return a; }
 /* y = x / rms(x) * gain, s the sum of squares of x; returns the peak of y. gain: resident offset or ~0u */
 static float n1_inv;                            /* 1 / rms of the last n1_norm */
+/* The inner steps of the long loops. In the assembly another instruction stands between any two multiplications, so the VR4300's multiplication bug needs no nops */
+#ifdef __mips__
+/* v = t * f */
+static inline void n1_conv4(float *v, int t0, int t1, int t2, int t3, float f) {
+    float a, b, c, d; __asm__(".set push\n.set noreorder\n"
+        "mtc1 %4,%0\n"
+        "mtc1 %5,%1\n"
+        "mtc1 %6,%2\n"
+        "mtc1 %7,%3\n"
+        "cvt.s.w %0,%0\n"
+        "cvt.s.w %1,%1\n"
+        "mul.s %0,%0,%8\n"
+        "cvt.s.w %2,%2\n"
+        "mul.s %1,%1,%8\n"
+        "cvt.s.w %3,%3\n"
+        "mul.s %2,%2,%8\n"
+        "nop\n"
+        "mul.s %3,%3,%8\n"
+        "nop\n"
+        ".set pop" : "=&f"(a), "=&f"(b), "=&f"(c), "=&f"(d) : "r"(t0), "r"(t1), "r"(t2), "r"(t3), "f"(f)); v[0] = a; v[1] = b; v[2] = c; v[3] = d;
+}
+/* y = b + t * f, y is one cache line and may be b; returns s + the squares of y, added in order */
+static inline float n1_add4(float *y, const float *b, int t0, int t1, int t2, int t3, float f, float s) {
+    float a0, a1, a2, a3, e0, e1, e2, e3; __asm__ volatile(".set push\n.set noreorder\n"
+        "lwc1 %[e0],0(%[b])\n"
+        "lwc1 %[e1],4(%[b])\n"
+        "lwc1 %[e2],8(%[b])\n"
+        "lwc1 %[e3],12(%[b])\n"
+        "cache 0xd,0(%[y])\n"
+        "mtc1 %[t0],%[a0]\n"
+        "mtc1 %[t1],%[a1]\n"
+        "mtc1 %[t2],%[a2]\n"
+        "mtc1 %[t3],%[a3]\n"
+        "cvt.s.w %[a0],%[a0]\n"
+        "cvt.s.w %[a1],%[a1]\n"
+        "mul.s %[a0],%[a0],%[f]\n"
+        "cvt.s.w %[a2],%[a2]\n"
+        "mul.s %[a1],%[a1],%[f]\n"
+        "add.s %[a0],%[e0],%[a0]\n"
+        "mul.s %[a2],%[a2],%[f]\n"
+        "cvt.s.w %[a3],%[a3]\n"
+        "add.s %[a1],%[e1],%[a1]\n"
+        "mul.s %[a3],%[a3],%[f]\n"
+        "add.s %[a2],%[e2],%[a2]\n"
+        "mul.s %[e0],%[a0],%[a0]\n"
+        "add.s %[a3],%[e3],%[a3]\n"
+        "mul.s %[e1],%[a1],%[a1]\n"
+        "add.s %[s],%[s],%[e0]\n"
+        "mul.s %[e2],%[a2],%[a2]\n"
+        "add.s %[s],%[s],%[e1]\n"
+        "mul.s %[e3],%[a3],%[a3]\n"
+        "add.s %[s],%[s],%[e2]\n"
+        "swc1 %[a0],0(%[y])\n"
+        "swc1 %[a1],4(%[y])\n"
+        "swc1 %[a2],8(%[y])\n"
+        "add.s %[s],%[s],%[e3]\n"
+        "swc1 %[a3],12(%[y])\n"
+        ".set pop" : [s] "+f"(s), [a0] "=&f"(a0), [a1] "=&f"(a1), [a2] "=&f"(a2), [a3] "=&f"(a3), [e0] "=&f"(e0), [e1] "=&f"(e1), [e2] "=&f"(e2), [e3] "=&f"(e3)
+        : [y] "r"(y), [b] "r"(b), [t0] "r"(t0), [t1] "r"(t1), [t2] "r"(t2), [t3] "r"(t3), [f] "f"(f) : "memory"); return s;
+}
+/* y = x * k * g, y is one cache line and not x; u: the bits of y */
+static inline void n1_gain4(float *y, const float *x, const n1_fa *g, float k, uint32_t *u) {
+    float a, b, c, d; uint32_t t0, t1, t2, t3; __asm__ volatile(".set push\n.set noreorder\n"
+        "cache 0xd,0(%[y])\n"
+        "lwc1 %[a],0(%[x])\n"
+        "lwc1 %[b],4(%[x])\n"
+        "mul.s %[a],%[a],%[k]\n"
+        "lwc1 %[c],0(%[g])\n"
+        "mul.s %[b],%[b],%[k]\n"
+        "lwc1 %[d],4(%[g])\n"
+        "mul.s %[a],%[a],%[c]\n"
+        "lwc1 %[c],8(%[x])\n"
+        "mul.s %[b],%[b],%[d]\n"
+        "lwc1 %[d],12(%[x])\n"
+        "mul.s %[c],%[c],%[k]\n"
+        "mfc1 %[t0],%[a]\n"
+        "mul.s %[d],%[d],%[k]\n"
+        "swc1 %[a],0(%[y])\n"
+        "lwc1 %[a],8(%[g])\n"
+        "mfc1 %[t1],%[b]\n"
+        "mul.s %[c],%[c],%[a]\n"
+        "lwc1 %[a],12(%[g])\n"
+        "swc1 %[b],4(%[y])\n"
+        "mul.s %[d],%[d],%[a]\n"
+        "mfc1 %[t2],%[c]\n"
+        "swc1 %[c],8(%[y])\n"
+        "mfc1 %[t3],%[d]\n"
+        "swc1 %[d],12(%[y])\n"
+        ".set pop" : [a] "=&f"(a), [b] "=&f"(b), [c] "=&f"(c), [d] "=&f"(d), [t0] "=&r"(t0), [t1] "=&r"(t1), [t2] "=&r"(t2), [t3] "=&r"(t3) : [y] "r"(y), [x] "r"(x), [g] "r"(g), [k] "f"(k) : "memory"); u[0] = t0; u[1] = t1; u[2] = t2; u[3] = t3;
+}
+/* the same without g */
+static inline void n1_scale4(float *y, const float *x, float k, uint32_t *u) {
+    float a, b, c, d; uint32_t t0, t1, t2, t3; __asm__ volatile(".set push\n.set noreorder\n"
+        "cache 0xd,0(%[y])\n"
+        "lwc1 %[a],0(%[x])\n"
+        "lwc1 %[b],4(%[x])\n"
+        "mul.s %[a],%[a],%[k]\n"
+        "lwc1 %[c],8(%[x])\n"
+        "mul.s %[b],%[b],%[k]\n"
+        "lwc1 %[d],12(%[x])\n"
+        "mul.s %[c],%[c],%[k]\n"
+        "mfc1 %[t0],%[a]\n"
+        "mul.s %[d],%[d],%[k]\n"
+        "swc1 %[a],0(%[y])\n"
+        "mfc1 %[t1],%[b]\n"
+        "swc1 %[b],4(%[y])\n"
+        "mfc1 %[t2],%[c]\n"
+        "swc1 %[c],8(%[y])\n"
+        "mfc1 %[t3],%[d]\n"
+        "swc1 %[d],12(%[y])\n"
+        ".set pop" : [a] "=&f"(a), [b] "=&f"(b), [c] "=&f"(c), [d] "=&f"(d), [t0] "=&r"(t0), [t1] "=&r"(t1), [t2] "=&r"(t2), [t3] "=&r"(t3) : [y] "r"(y), [x] "r"(x), [k] "f"(k) : "memory"); u[0] = t0; u[1] = t1; u[2] = t2; u[3] = t3;
+}
+/* u = the bits of x * k + 12582912: 0x4B400000 + the rounded product */
+static inline void n1_round4(uint32_t *u, const float *x, float k) {
+    float a, b, c, d; uint32_t t0, t1, t2, t3; __asm__(".set push\n.set noreorder\n"
+        "lwc1 %[a],0(%[x])\n"
+        "lwc1 %[b],4(%[x])\n"
+        "mul.s %[a],%[a],%[k]\n"
+        "lwc1 %[c],8(%[x])\n"
+        "mul.s %[b],%[b],%[k]\n"
+        "lwc1 %[d],12(%[x])\n"
+        "mul.s %[c],%[c],%[k]\n"
+        "add.s %[a],%[a],%[m]\n"
+        "mul.s %[d],%[d],%[k]\n"
+        "add.s %[b],%[b],%[m]\n"
+        "mfc1 %[t0],%[a]\n"
+        "add.s %[c],%[c],%[m]\n"
+        "mfc1 %[t1],%[b]\n"
+        "add.s %[d],%[d],%[m]\n"
+        "mfc1 %[t2],%[c]\n"
+        "mfc1 %[t3],%[d]\n"
+        "nop\n"
+        ".set pop" : [a] "=&f"(a), [b] "=&f"(b), [c] "=&f"(c), [d] "=&f"(d), [t0] "=&r"(t0), [t1] "=&r"(t1), [t2] "=&r"(t2), [t3] "=&r"(t3) : [x] "r"(x), [k] "f"(k), [m] "f"(12582912.f), "m"(*(const float (*)[4])x)); u[0] = t0; u[1] = t1; u[2] = t2; u[3] = t3;
+}
+/* the same with the product rounded from a double first */
+static inline void n1_roundd2(uint32_t *u, const float *x, double k) {
+    double a, b; uint32_t t0, t1; __asm__(".set push\n.set noreorder\n"
+        "lwc1 %[a],0(%[x])\n"
+        "lwc1 %[b],4(%[x])\n"
+        "cvt.d.s %[a],%[a]\n"
+        "mul.d %[a],%[a],%[k]\n"
+        "cvt.d.s %[b],%[b]\n"
+        "mul.d %[b],%[b],%[k]\n"
+        "cvt.s.d %[a],%[a]\n"
+        "cvt.s.d %[b],%[b]\n"
+        "add.s %[a],%[a],%[m]\n"
+        "add.s %[b],%[b],%[m]\n"
+        "mfc1 %[t0],%[a]\n"
+        "mfc1 %[t1],%[b]\n"
+        "nop\n"
+        ".set pop" : [a] "=&f"(a), [b] "=&f"(b), [t0] "=&r"(t0), [t1] "=&r"(t1) : [x] "r"(x), [k] "f"(k), [m] "f"(12582912.f), "m"(*(const float (*)[2])x)); u[0] = t0; u[1] = t1;
+}
+/* w = (float)(w * k) * v; u: the bits of w */
+static inline void n1_quot2(uint32_t *u, float *w, const float *v, double k) {
+    double a, b; float e, g; uint32_t t0, t1; __asm__ volatile(".set push\n.set noreorder\n"
+        "lwc1 %[a],0(%[w])\n"
+        "lwc1 %[b],4(%[w])\n"
+        "cvt.d.s %[a],%[a]\n"
+        "mul.d %[a],%[a],%[k]\n"
+        "cvt.d.s %[b],%[b]\n"
+        "lwc1 %[e],0(%[v])\n"
+        "mul.d %[b],%[b],%[k]\n"
+        "cvt.s.d %[a],%[a]\n"
+        "lwc1 %[g],4(%[v])\n"
+        "mul.s %[a],%[a],%[e]\n"
+        "cvt.s.d %[b],%[b]\n"
+        "mul.s %[b],%[b],%[g]\n"
+        "mfc1 %[t0],%[a]\n"
+        "swc1 %[a],0(%[w])\n"
+        "mfc1 %[t1],%[b]\n"
+        "swc1 %[b],4(%[w])\n"
+        ".set pop" : [a] "=&f"(a), [b] "=&f"(b), [e] "=&f"(e), [g] "=&f"(g), [t0] "=&r"(t0), [t1] "=&r"(t1) : [w] "r"(w), [v] "r"(v), [k] "f"(k) : "memory"); u[0] = t0; u[1] = t1;
+}
+#else
+static void n1_scale4(float *y, const float *x, float k, uint32_t *u) { for (int j = 0; j < 4; j++) y[j] = x[j] * k; memcpy(u, y, 16); }
+static void n1_gain4(float *y, const float *x, const uint8_t *g, float k, uint32_t *u) { for (int j = 0; j < 4; j++) { uint32_t b; float f; memcpy(&b, g + 4 * j, 4); b = BE32(b); memcpy(&f, &b, 4); y[j] = x[j] * k; y[j] *= f; } memcpy(u, y, 16); }
+static void n1_roundd2(uint32_t *u, const float *x, double k) { for (int j = 0; j < 2; j++) { float a = (float)((double)x[j] * k) + 12582912.f; memcpy(u + j, &a, 4); } }
+static void n1_quot2(uint32_t *u, float *w, const float *v, double k) { for (int j = 0; j < 2; j++) w[j] = (float)((double)w[j] * k) * v[j]; memcpy(u, w, 8); }
+#endif
 static float n1_norm(float *y, const float *x, float s, uint32_t gain) {
     float inv = n1_inv = 1.f / sqrtf(s / 512.f + 1e-5f); uint32_t m = 0;
-    for (int i = 0; i < N1_W; i += 8, x += 8, y += 8) { float v[8]; N1_8(v[j] = x[j] * inv;); if (gain != ~0u) N1_8(v[j] *= n1_resf(gain, i + j);); N1_OWN(y); N1_8(uint32_t u = n1_mag(v[j]); y[j] = v[j]; if (u > m) m = u;); }
-    return n1_top(m);
+#ifdef __mips__
+    const n1_fa *g = (const n1_fa *)(n1_res + gain);
+#else
+    const uint8_t *g = n1_res + gain;
+#endif
+#define N1_M1(j) { uint32_t b = u[j] << 1; if (b > m) m = b; }
+#define N1_M4 N1_M1(0) N1_M1(1) N1_M1(2) N1_M1(3)
+    uint32_t u[4]; if (gain != ~0u) for (int i = 0; i < N1_W; i += 4) { n1_gain4(y + i, x + i, g + 4 * i / (int)sizeof *g, inv, u); N1_M4 } else for (int i = 0; i < N1_W; i += 4) { n1_scale4(y + i, x + i, inv, u); N1_M4 }
+    return n1_top(m >> 1);
 }
 static float n1_rms(float *y, const float *x, uint32_t gain) { float s = 0; for (int i = 0; i < N1_W; i += 8) N1_8(s += x[i + j] * x[i + j];); return n1_norm(y, x, s, gain); }
 
@@ -178,8 +437,8 @@ static void n1_w4_8(float *v, const int64_t *o, float f) { n1_out(v, o, 8, f); }
 #else
 /* eight sums kept as [8 low halves][8 high halves], times f */
 static inline void n1_lane8(float *v, const n1_ua *b, float f) {
-#define N1_2(i) { uint32_t lo = b[i], hi = b[i + 4]; v[2 * i] = (float)(int32_t)((hi & 0xffff0000u) | lo >> 16) * f; v[2 * i + 1] = (float)(int32_t)(hi << 16 | (lo & 0xffff)) * f; }
-    N1_2(0) N1_2(1) N1_2(2) N1_2(3)
+#define N1_2(i) uint32_t l##i = b[i], h##i = b[i + 4]; int p##i = (h##i & 0xffff0000u) | l##i >> 16, q##i = h##i << 16 | (l##i & 0xffff);
+    N1_2(0) N1_2(1) n1_conv4(v, p0, q0, p1, q1, f); N1_2(2) N1_2(3) n1_conv4(v + 4, p2, q2, p3, q3, f);
 }
 #define N1_RES const n1_ua
 #define n1_w4_8 n1_lane8
@@ -187,7 +446,14 @@ static const n1_ua *n1_w4_at(int r, int i); static float n1_w4_f(int r);
 #endif
 /* y = b + result, y may be b; returns the sum of squares of y */
 static float n1_w4_add(float *y, const float *b, int r) {
-    float s = 0, f = n1_w4_f(r); for (int i = 0; i < 512; i += 8, y += 8, b += 8) { float v[8]; N1_RES *o = n1_w4_at(r, i); n1_w4_8(v, o, f); N1_8(v[j] = b[j] + v[j];); N1_OWN(y); N1_8(y[j] = v[j]; s += v[j] * v[j];); }
+    float s = 0, f = n1_w4_f(r);
+#ifdef N1_RSP
+    for (int i = 0; i < 512; i += 8, y += 8, b += 8) { const n1_ua *o = n1_w4_at(r, i); uint32_t l, h, k, m; l = o[0]; h = o[4]; k = o[1]; m = o[5];
+        s = n1_add4(y, b, (h & 0xffff0000u) | l >> 16, h << 16 | (l & 0xffff), (m & 0xffff0000u) | k >> 16, m << 16 | (k & 0xffff), f, s); l = o[2]; h = o[6]; k = o[3]; m = o[7];
+        s = n1_add4(y + 4, b + 4, (h & 0xffff0000u) | l >> 16, h << 16 | (l & 0xffff), (m & 0xffff0000u) | k >> 16, m << 16 | (k & 0xffff), f, s); }
+    return s;
+#endif
+    for (int i = 0; i < 512; i += 8, y += 8, b += 8) { float v[8]; N1_RES *o = n1_w4_at(r, i); n1_w4_8(v, o, f); N1_8(v[j] = b[j] + v[j];); N1_OWN(y); N1_8(y[j] = v[j]; s += v[j] * v[j];); }
     return s;
 }
 /* a = a * result; returns the peak of a */
@@ -211,7 +477,7 @@ static const uint8_t *n1_load(const t64_blk *b) { const uint8_t *k = N1_KEPT(b->
 #define TILES(r, c) ((r) / 32 * ((c) / 64) * N1_TILE)
 /* a = g * sigmoid(g), g rows 0..h of result r */
 static void n1_glu(float *a, int r, int h) {
-    float f = n1_w4_f(r); for (int i = 0; i < h; i += 8, a += 8) { float v[8]; N1_RES *o = n1_w4_at(r, i); n1_w4_8(v, o, f); N1_OWN(a); for (int j = 0; j < 8; j++) a[j] = v[j] * n1_sig(v[j]); }
+    float f = n1_w4_f(r); for (int i = 0; i < h; i += 8, a += 8) { float v[8]; N1_RES *o = n1_w4_at(r, i); n1_w4_8(v, o, f); N1_OWN(a); for (int j = 0; j < 8; j += 2) { float e[2]; n1_exp2(e, -v[j], -v[j + 1]); a[j] = v[j] * (1.f / (1.f + e[0])); a[j + 1] = v[j + 1] * (1.f / (1.f + e[1])); } }
 }
 /* gate and up of h rows each from result r, gated in a; returns the peak */
 static float n1_gate(float *a, int r, int h) { n1_glu(a, r, h); return n1_w4_mul(a, r, h, h); }
@@ -250,15 +516,18 @@ static void n1_kvq(int8_t *q, float *scale, const float *x) {
 /* the product of the q tiles (then k and v when append) with x is already running into result 0 */
 /* x += attention; returns the sum of squares of x */
 static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append) {
-    static float q[1024] N1_A16, w[N1_WIN], av[512] N1_A16; static int16_t c[512] __attribute__((aligned(16))), wq[8][N1_WIN] __attribute__((aligned(16))); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15;
+    float *const q = N1_MF(0x800), *const w = N1_MF(0x2c00), *const av = N1_MF(0x800); int16_t *const c = N1_MH(0x5400), (*const wq)[N1_WIN] = (int16_t (*)[N1_WIN])N1_MH(0x7000); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15; n1_kvb *o = N1_KVW(kv->b + N1_KVN * (p >> 4)); int8_t b[64] __attribute__((aligned(4)));
     n1_w4_get(q, 0, 0, 512); n1_rope(q, 8, p);
-    for (int h = 0; h < 8; h++) { float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; float s = qs[h] = a / 8191.f; double is = 1.0 / (double)s; for (int i = 64 * h; i < 64 * h + 64; i++) c[i] = 4 * n1_ri((float)((double)q[i] * is)); }
-    if (append) { float *k = q + 512, *v = q + 768; n1_w4_get(k, 0, 512, 256); n1_rope(k, 4, p); n1_w4_get(v, 0, 768, 256); n1_kvb *o = N1_KVW(kv->b + N1_KVN * (p >> 4));
-        for (int h = 0; h < 4; h++) { int8_t b[64] __attribute__((aligned(4))); n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3 & 1][i][p & 7] = b[i];
-            n1_kvq(b, &kv->vs[h][p], v + 64 * h); for (int g = 0; g < 8; g++) memcpy(o->v[h][g][p & 15], b + 8 * g, 8); } }
+    for (int h = 0; h < 8; h++) { float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; float s = qs[h] = a / 8191.f; double is = 1.0 / (double)s; for (int i = 64 * h; i < 64 * h + 64; i += 2) { uint32_t u[2]; n1_roundd2(u, q + i, is); c[i] = u[0] << 2; c[i + 1] = u[1] << 2; } }
+    n1_dead(q, 2048);
+    if (append) { float *k = q + 512; n1_w4_get(k, 0, 512, 256); n1_rope(k, 4, p); for (int h = 0; h < 4; h++) { n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3 & 1][i][p & 7] = b[i]; } }
+#ifdef N1_RSP
+    n1_rsp_dots_go(kv, c, n);
+#endif
+    if (append) { float *v = q + 512; n1_w4_get(v, 0, 768, 256); for (int h = 0; h < 4; h++) { n1_kvq(b, &kv->vs[h][p], v + 64 * h); for (int g = 0; g < 8; g++) memcpy(o->v[h][g][p & 15], b + 8 * g, 8); } n1_dead(v, 1024); }
     N1_T0;
 #ifdef N1_RSP
-    const n1_lane *D = n1_rsp_dots(kv, c, n);
+    const n1_lane *D = n1_rsp_dots_get();
 #else
     static int32_t d[8][N1_WIN], acc[512];
     for (int h = 0; h < 8; h++) for (int t = 0; t < n; t++) { int32_t s = 0; for (int i = 0; i < 64; i++) s += (c[64 * h + i] >> 2) * kv->b[N1_KVN * (t >> 4)].k[h / 2][t >> 3 & 1][i][t & 7]; d[h][t] = s; }
@@ -267,19 +536,23 @@ static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append) 
     for (int h = 0; h < 8; h++) { const float *ks = kv->ks[h / 2], *vs = kv->vs[h / 2]; float mx = -INFINITY, tot = 0, mc = 0, f = qs[h] * 0.125f;
 #ifdef N1_RSP
         const n1_ua *b = (const n1_ua *)(D + 32 * (h >> 1) + (h & 1));
-        for (int t = 0; t < n; t += 8, b += 16) for (int i = 0; i < 4; i++) { uint32_t lo = b[i], hi = b[i + 4]; int32_t l = (hi & 0xffff0000u) | lo >> 16, r = hi << 16 | (lo & 0xffff);
-            float u = (float)l * f * ks[t + 2 * i], v = (float)r * f * ks[t + 2 * i + 1]; w[t + 2 * i] = u; w[t + 2 * i + 1] = v; if (t + 2 * i < n && u > mx) mx = u; if (t + 2 * i + 1 < n && v > mx) mx = v; }
+        for (int t = 0; t < n; t += 8, b += 16) { float v[8]; n1_lane8(v, b, f); N1_8(v[j] *= ks[t + j];); N1_8(w[t + j] = v[j];); if (t + 8 <= n) N1_8(if (v[j] > mx) mx = v[j];); else for (int i = t; i < n; i++) if (w[i] > mx) mx = w[i]; }
 #else
         for (int t = 0; t < n; t++) { w[t] = (float)d[h][t] * f * ks[t]; if (w[t] > mx) mx = w[t]; }
 #endif
-        for (int t = 0; t < n; t++) { float e = n1_expn(w[t] - mx); w[t] = e; tot = t ? tot + e : e; }
-        double it = 1.0 / (double)tot; for (int t = 0; t < n; t++) { float a = (float)((double)w[t] * it) * vs[t]; w[t] = a; if (a > mc) mc = a; }
+        w[n] = mx; for (int t = 0; t < n; t += 2) { float e[2]; n1_exp2(e, w[t] - mx, w[t + 1] - mx); w[t] = e[0]; tot = t ? tot + e[0] : e[0]; if (t + 1 < n) { w[t + 1] = e[1]; tot += e[1]; } }
+        double it = 1.0 / (double)tot; int32_t mb = 0; for (int t = 0; t < n - 1; t += 2) { uint32_t u[2]; n1_quot2(u, w + t, vs + t, it); if ((int32_t)u[0] > mb) mb = u[0]; if ((int32_t)u[1] > mb) mb = u[1]; }
+        memcpy(&mc, &mb, 4); if (n & 1) { float a = (float)((double)w[n - 1] * it) * vs[n - 1]; w[n - 1] = a; if (a > mc) mc = a; }
         float u = mc / 32767.f; if (u < 1e-12f) u = 1e-12f; ws[h] = u; double iu = 1.0 / (double)u;
-        for (int t = 0; t < n; t++) wq[h][t] = n1_ri((float)((double)w[t] * iu));      /* 0 to 32767: weights and scales are not negative */
-        for (int t = n; t < n16; t++) wq[h][t] = 0; }
+        w[n] = 0; for (int t = 0; t < n; t += 2) { uint32_t u[2]; n1_roundd2(u, w + t, iu); wq[h][t] = u[0]; wq[h][t + 1] = u[1]; }      /* 0 to 32767: weights and scales are not negative */
+        for (int t = n; t < n16; t++) wq[h][t] = 0;
 #ifdef N1_RSP                                   /* 128 * 32767 * 128 < 2^31 */
-    const n1_lane *S = n1_rsp_sums(kv, wq[0], n); uint32_t top = 0;
-    for (int h = 0; h < 8; h++) { float *y = av + 64 * h, f = ws[h]; const n1_ua *b = (const n1_ua *)(S + 16 * (h >> 1) + (h & 1));
+        if (h & 1) n1_rsp_sums_go(kv, wq[h - 1], n, h >> 1);
+#endif
+    }
+#ifdef N1_RSP
+    const n1_lane *S = n1_rsp_sums_get(); uint32_t top = 0;
+    for (int h = 0; h < 8; h++) { if (h == 6) n1_idle(); float *y = av + 64 * h, f = ws[h]; const n1_ua *b = (const n1_ua *)(S + 16 * (h >> 1) + (h & 1));
         for (int i = 0; i < 64; i += 8, y += 8, b += 16) { float v[8]; n1_lane8(v, b, f); N1_OWN(y); N1_8(uint32_t u = n1_mag(v[j]); y[j] = v[j]; if (u > top) top = u;); } }
     float pk = n1_top(top);
 #else
@@ -288,7 +561,7 @@ static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append) 
     float pk = n1_peak(av, 512);
 #endif
     N1_T1(0); N1_TRACE(append ? "av" : "av.reread", n1_crcf(av, 512));
-    n1_w4_prep(0, av, 512, pk); n1_w4_go(0, 0, n1_load(lo), 512); float ss = n1_w4_add(x, x, 0);
+    n1_w4_prep(0, av, 512, pk); n1_dead(av, 2048); n1_w4_go(0, 0, n1_load(lo), 512); float ss = n1_w4_add(x, x, 0);
     N1_TRACE(append ? "attn" : "attn.reread", n1_rcrc(0)); return ss;
 }
 
@@ -303,7 +576,8 @@ static inline int32_t n1_mf(int32_t a, int32_t b) { int32_t r = (a * b + 16384) 
 /* go: start the 32 experts. get: their sum */
 static int64_t n1_ea[512];
 static int n1_mixk;       /* mixture weights carry this many extra bits (set by n1_choose) */
-static int16_t n1_x1[512] N1_A16; static int n1_k1;
+#define n1_x1 N1_MH(0x7000)
+ static int n1_k1;
 /* first the input of the gates, as soon as it is known; a1, a2: peaks */
 static void n1_experts_x1(const float *u1, float a1) {
     int sum[8]; n1_k1 = n1_pow2(n1_x1, u1, a1, sum);
@@ -377,13 +651,13 @@ static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
 /* ---- one core visit, in place. kv: this visit's 128-entry cache.
  * The order of the products keeps the RSP busy: whatever does not depend on the main chain runs while the CPU prepares the chain's next operand */
 static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
-    static float z[512] N1_A16, ts[512] N1_A16, t[512] N1_A16, u1[512] N1_A16, u2[512] N1_A16, a[128] N1_A16, mid[64] N1_A16, s[256] N1_A16; static int16_t ids[32], mq[32], q[512] N1_A16; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
+    float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3200), *const s = N1_MF(0x3300); int16_t *const q = N1_MH(0x5000); static int16_t ids[32], mq[32]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
     N1_SITE(site);
-    k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_routeq(q, z); n1_w8_go(N1_ROUTE[L], q); n1_w4_prep(0, z, 512, k);
+    k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_routeq(q, z); n1_w8_go(N1_ROUTE[L], q); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
     n1_w8_get(s, 0, 1.f / 256.f);
-    n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s);
+    n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s); n1_dead(s, 1024);
     ss = n1_attn(x, N1_O[L], kv, p, 1);
-    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0); }
+    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0); }
     k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * (site + 2)); n1_w4_prep(1, z, 512, k); const float inv = n1_inv;
     const t64_blk *ad = pass == 1 ? N1_AD2[L] : N1_AD3[L];
     /* two refine steps, each t = z + glu(z); beside them the shared glu of z (operand 3, results 2) and the adapter of z (operand 4, result 3) */
@@ -391,18 +665,18 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
     n1_w4_go(1, 2, n1_load(N1_SHARED[L]), 256); n1_w4_prep(2, a, 128, k); n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
     k = n1_gate(a, 2, 128); n1_w4_prep(3, a, 128, k);
     if (pass) n1_w4_go(1, 3, n1_load(ad), 64);
-    ss = n1_w4_add(t, z, 1); const float p1 = n1_norm(u1, t, ss, ~0u); n1_w4_prep(2, u1, 512, p1);
+    ss = n1_w4_add(t, z, 1); n1_dead(z, 2048); const float p1 = n1_norm(u1, t, ss, ~0u); n1_dead(t, 2048); n1_w4_prep(2, u1, 512, p1);
     n1_w4_go(2, 1, n1_load(N1_REFINE[0]), 256); if (pass) { n1_w4_get(mid, 3, 0, 64); n1_w4_prep(4, mid, 64, n1_peak(mid, 64)); } k = n1_gate(a, 1, 128);
     n1_w4_go(3, 2, n1_load(N1_SHARED[L]) + G, 512); n1_w4_prep(2, a, 128, k); n1_experts_x1(u1, p1);
     n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
     if (pass) n1_w4_go(4, 3, n1_load(ad) + TILES(64, 512), 512);
-    ss = n1_w4_add(t, u1, 1); k = n1_norm(u2, t, ss, ~0u);
-    n1_experts_go(L, u2, k, ids, mq); n1_w4_get(ts, 2, 0, 512);      /* results 2 and 3 are left alone by the experts */
-    if (pass) n1_w4_get(t, 3, 0, 512); else memset(t, 0, sizeof t);
+    ss = n1_w4_add(t, u1, 1); n1_dead(u1, 2048); k = n1_norm(u2, t, ss, ~0u); n1_dead(t, 2048);
+    n1_experts_go(L, u2, k, ids, mq); n1_dead(u2, 2048); n1_w4_get(ts, 2, 0, 512);      /* results 2 and 3 are left alone by the experts */
+    if (pass) n1_w4_get(t, 3, 0, 512); else memset(t, 0, 2048);
 #ifdef N1_RSP
     n1_rsp_ahead(x, ts, t, inv, site);
 #endif
-    n1_experts_get(x, ts, t);
+    n1_experts_get(x, ts, t); n1_dead(ts, 2048); n1_dead(t, 2048);
     N1_TRACE("out", n1_crcf(x, 512));
 }
 
@@ -411,22 +685,22 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
 static void n1_row(uint8_t *dst, uint32_t row);
 typedef struct { n1_kv kv[18]; int16_t ids[N1_WIN]; float raw[4][256]; int n; } n1_state;   /* kv: stem0 stem1 core[15] coda */
 static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
-    static float z[512] N1_A16, r[512] N1_A16, a[1152] N1_A16; const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; float k;
-    N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k);
+    static float a[1152] N1_A16; float *const z = N1_MF(0x800), *const r = N1_MF(0x1000); const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; float k;
+    N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
 #ifdef N1_RSP
     const uint8_t *w = n1_load(b[0]);          /* q, k and v together */
 #else
     uint8_t *w = n1_buf; n1_stage(b[0]); n1_buf += TILES(512, 512); n1_stage(b[1]); n1_buf += TILES(256, 512); n1_stage(b[2]); n1_buf = w;
 #endif
     n1_w4_go(0, 0, w, 1024); float ss = n1_attn(x, b[3], kv, p, 1);
-    k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * gi); n1_w4_prep(1, z, 512, k);
+    k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * gi); n1_w4_prep(1, z, 512, k); n1_dead(z, 2048);
     n1_w4_go(1, 1, n1_load(b[4]), 1152); n1_w4_go(1, 2, n1_load(b[5]), 1152); n1_glu(a, 1, 1152); k = n1_w4_mul(a, 2, 0, 1152);
-    n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); for (int i = 0; i < 512; i++) x[i] += r[i];
+    n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); n1_dead(a, sizeof a); for (int i = 0; i < 512; i++) x[i] += r[i]; n1_dead(r, 2048);
 }
 static void n1_engram(float *x, n1_state *s) {
     static const uint32_t size[8] = { 1u << 22, 1u << 20, 1u << 20, 1u << 20, 1u << 18, 1u << 18, 1u << 18, 1u << 18 };
     static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
-    static float f[256], xr[512] N1_A16, kr[512] N1_A16; int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
+    static float f[256]; float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
     for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[64];
         if (p < order - 1) memset(raw + 32 * b, 0, 128);
         else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= size[b] - 1; }
@@ -443,7 +717,7 @@ static void n1_engram(float *x, n1_state *s) {
 }
 /* append token, fill y[2048] (aligned to 16), return the greedy choice (lowest id wins a tie) */
 static int n1_step(n1_state *s, int tok, float *y) {
-    static float x[512] N1_A16, z[512] N1_A16; static int16_t q[512] __attribute__((aligned(16))); int p = s->n; if (p >= N1_WIN) { n1_err = "window full"; return 0; } if ((uintptr_t)y & 15) { n1_err = "y alignment"; return 0; }
+    float *const x = N1_MF(0), *const z = N1_MF(0x800); int16_t *const q = N1_MH(0x5000); int p = s->n; if (p >= N1_WIN) { n1_err = "window full"; return 0; } if ((uintptr_t)y & 15) { n1_err = "y alignment"; return 0; }
     s->ids[p] = tok; s->n = p + 1;
     const t64_blk *b = &N1_HEAD[0][tok / 128]; static uint8_t e[528] __attribute__((aligned(16)));
     /* cart reads stay 8-byte aligned in RAM and even on the cart */

@@ -31,7 +31,7 @@ int main(void) {
     const uint32_t *p = in + 1; float total = 0; int steps = 0;
     for (uint32_t q = 0; q < in[0]; q++) { int n = p[0], m = p[1], t = 0; const uint32_t *id = p + 2; p += 2 + n; s->n = 0;
         for (int i = 0; i < m; i++) {
-            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_cpu[0] = t_cpu[1] = t_pi = t_sd = t_gemv = t_pair = t_load = t_idle = t_w8 = ld_n = t_rest = 0; 
+            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_cpu[0] = t_cpu[1] = t_pi = t_sd = t_gemv = t_pair = t_load = t_idle = t_w8 = ld_n = t_rest = 0; rest_t = TICKS_READ(); 
 #ifdef N1_SERIAL
             memset(k_t, 0, sizeof k_t); memset(k_n, 0, sizeof k_n); memset(k_blk, 0, sizeof k_blk); k_cart = 0;
             static int ev_done; ev_on = i == 55 && !ev_done; if (ev_on) ev_n = 0;

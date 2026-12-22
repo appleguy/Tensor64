@@ -16,6 +16,7 @@ static void keys(void) {
 #define N1_SITE(i) keys()
 #include "n1_rsp.h"
 #include "vocab.h"
+#include "n1_state.h"
 #include "sampler.h"
 /* style 0: greedy, matches the host reference. Style 1: sampled; questions use the repetition penalty only, stories draw at random. Same seed, same text. */
 static int style = 1; static uint32_t seed = 1;   /* starts Varied; seeds cycle 1..10, the ones preview.py shows */
@@ -64,10 +65,15 @@ static void layout(void) {
         st[n] = i; en[n++] = e; i = e; if (i < tn && (text[i] == '\n' || text[i] == ' ')) i++; }
     int first = n > LINES ? n - LINES : 0; for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
+#define MENU 5                                  /* prompts on screen; the list scrolls */
 static int menu(int sel) {
-    pressed = 0;
+    static int top; pressed = 0;
     for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64"); put(3, 0, WHITE, "Pick a prompt:");
-        for (int i = 0; i < NPROMPT; i++) { const char *s = prompts[i].text; int r = 6 + 3 * i, c = 2; if (i == sel) put(r, 0, GOLD, ">");
+        if (sel < top) top = sel;
+        if (sel >= top + MENU) top = sel - MENU + 1;
+        if (top) put(5, 0, DIM, "^");
+        if (top + MENU < NPROMPT) put(ROWS - 3, 0, DIM, "v");
+        for (int i = top; i < NPROMPT && i < top + MENU; i++) { const char *s = prompts[i].text; int r = 6 + 3 * (i - top), c = 2; if (i == sel) put(r, 0, GOLD, ">");
             for (; *s && *s != '\n'; s++) { int w = 0; if (*s == ' ') while (s[1 + w] > ' ') w++; if (*s == ' ' && c + 1 + w > COLS) { c = 2; r++; continue; } if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
         put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); put(ROWS - 1, 0, DIM, "Left/Right: style"); put(ROWS - 1, 19, GOLD, style ? "Varied" : "Exact"); show();
 #ifdef SELFTEST
@@ -83,26 +89,38 @@ static int menu(int sel) {
 static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); if (back) put(ROWS - 1, 0, DIM, "A or B: menu"); show(); }
 static void run(int q, int id, n1_samp sp) {
     int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
-    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
-    for (int i = 0; i < N1_WIN; i++) {
+    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0, i0 = 0;
+#if !defined SELFTEST || defined N1_SKIPREAD    /* the self test reads the prompt, compares and then goes on from the stored state */
+    if (n1_state_load(q, prompts[q].ids, n - 1)) { i0 = n - 1;
+#ifdef N1_EMU
+        emu_row += n > 3 ? 8 * n - 27 : n > 2;     /* the rows of the tokens not read: 0, 1, 4, then 8 each */
+#endif
+    }
+#endif
+    for (int i = i0; i < N1_WIN; i++) {
+#ifdef SELFTEST
+        if (i == n - 1) { pi_disarm(); int d = n1_state_diff(q, prompts[q].ids, i); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, prompts[q].ids, i); } }
+#endif
         memset(scr[ROWS - 2], ' ', COLS);
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
-        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm();
+        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); 
         if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; }
+        n1_go_on();      /* the cart keeps reading for the next token while this one is drawn; not after an error */
 #ifdef SELFTEST
         uint32_t crc = n1_crcf(y, 2048);
 #endif
         if (i >= n - 1) t = n1_sample(y, n1_st->ids + n, i - n + 1, &sp);
         float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef SELFTEST
-        debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10);
+        pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10); n1_go_on();
 #endif
-        if (n1_err) { fail(n1_err, 1); return; }
+        if (n1_err) { pi_disarm(); fail(n1_err, 1); return; }
         if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
-        if (pressed & K_BACK) return;
+        if (pressed & K_BACK) { pi_disarm(); return; }
     }
+    pi_disarm();
     memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b); put(ROWS - 1, 0, DIM, "A or B: menu"); layout();
 #ifdef SELFTEST
 #ifndef SOAKPART

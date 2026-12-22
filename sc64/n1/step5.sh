@@ -29,12 +29,15 @@ build)
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
     python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
-    python3 "$N/preview.py" "$N" "$W/img" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/preview.md"   # every Varied text the demo can show: read it
+    # the state after each built-in prompt, stored in the ROM so the first word comes at once; made anew with every build (weights, prompts, layout)
+    cc -O3 -std=gnu11 -ffp-contract=off -I "$N" -I "$W/img" -I "$W" "$N/host_state.c" -lm -o "$W/host_state"
+    "$W/host_state" "$W/img" "$W/state.bin"
+    [ -n "${T64_NOPREVIEW:-}" ] || python3 "$N/preview.py" "$N" "$W/img" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/preview.md"   # every Varied text the demo can show: read it
     mac "[ ! -e ~/$T ] && mkdir -p ~/$T/obj ~/$T/img && cd ~/$BASE && cp -R inc prompts.bin ~/$T/ && cp obj/{options,exact,fast}.inc ~/$T/obj/"
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
-    scp -q "$W/img/n1_map.h" "$W/vocab.h" "mac.local:$T/"
-    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 | tail -1; done && ls -l *-rom.z64"
+    scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
+    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin >/dev/null || exit 1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
@@ -44,7 +47,8 @@ test)
 import sys
 def T(p): return {(f[1], f[2]): (f[3], f[4]) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4}
 E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items())
-print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n); sys.exit(not E or n < len(E))
+S = [l.strip().split(',') for l in open(sys.argv[2], errors='replace') if l.startswith('STATE,')]; good = sum(f[2] == '0' for f in S); runs = len({k[0] for k in C})
+print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n, 'stored states matching', good, 'of', runs); sys.exit(not E or n < len(E) or good < runs or len(S) != good)
 PY
     done
     run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin]: program (< 2 MiB) + cart image + resident + inputs"""
+"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin] [--state STATE.bin]: program (< 2 MiB) + cart image + resident + inputs + stored prompt states (host_state.c)"""
 import struct, sys, re, json, hashlib, os, subprocess, tempfile
-p, d, o, *i = sys.argv[1:]; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
+a = sys.argv[1:]; st = a.pop(a.index('--state') + 1) if '--state' in a else None; p, d, o, *i = [x for x in a if x != '--state']; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
 m = json.load(open(d+'/manifest.json'))['files']; hd = open(d+'/n1_map.h').read()
 for f in ('cart.bin', 'resident.bin'): assert hashlib.sha256(open(d+'/'+f, 'rb').read()).hexdigest() == m[f]['sha256'], f+' differs from the manifest'
 with tempfile.TemporaryDirectory() as t: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_map.py'), d, t+'/m'], check=True); assert open(t+'/m').read() == hd, 'n1_map.h does not fit this image: run gen_map.py'
@@ -33,5 +33,7 @@ for a, n, *_ in heads:
     w = bytes(rom[a:a+65536]); q = bytearray(65536)
     for r in range(128): q[4096*(r >> 3) + 2*(r & 3) + (r >> 2 & 1):4096*((r >> 3) + 1):8] = w[512*r:512*(r+1)]
     rom[a:a+66048] = q + struct.pack('>128f', *struct.unpack('>128e', rom[a+65536:a+65792])); assert n == 66048
-for b in [res, *(open(f, 'rb').read() for f in i)]: rom += bytes(-len(rom) % 16)+b
-rom += bytes(-len(rom) % 1024); assert len(rom) <= 0x4000000; open(o, 'wb').write(rom); print(len(rom))
+rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + 0x40000        # N1_ST_OFF in n1_state.h
+for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
+if st: assert len(rom) <= at, 'inputs reach into the stored states'; rom += bytes(at - len(rom)) + open(st, 'rb').read()
+rom += bytes(-len(rom) % 1024); assert len(rom) <= 0x3FE0000, 'reaches the save area'; open(o, 'wb').write(rom); print(len(rom))
