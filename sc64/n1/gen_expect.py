@@ -14,7 +14,7 @@ def run(run_id, q, style, seed):
     r = subprocess.run([exe, image, *map(str, s), '128', *map(str, ids)], capture_output=True, text=True, check=True)
     return [f'T {run_id} {line[2:]}' for line in r.stdout.splitlines() if line.startswith('T ')]
 def runs(jobs):                                   # host runs in parallel, lines kept in order
-    with ThreadPoolExecutor(8) as ex: return [l for lines in ex.map(lambda j: run(*j), jobs) for l in lines]
+    with ThreadPoolExecutor(int(os.environ.get('T64_JOBS', 2))) as ex: return [l for lines in ex.map(lambda j: run(*j), jobs) for l in lines]
 greedy = runs([(q + 1, q, 0, 0) for q in range(len(prompts))])
 samp = runs([(k + 1, q, 1, seed) for k, (q, seed) in enumerate([(0, 0), (1, 0), (2, 0), (3, 1), (4, 1), (3, 2)])])
 soak = runs([(k + 1, k // 11, int(k % 11 != 0), k % 11) for k in range(len(prompts) * 11)])   # soak1..3.z64

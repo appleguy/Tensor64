@@ -19,7 +19,7 @@ def run(job):
     w = words.lower().split(); grams = [tuple(w[i:i+4]) for i in range(len(w) - 3)]
     repeat = 1 - len(set(grams)) / len(grams) if grams else 0.0
     return text, seed, len(gen), repeat, words
-with ThreadPoolExecutor(8) as ex:
+with ThreadPoolExecutor(int(os.environ.get('T64_JOBS', 2))) as ex:
     rows = list(ex.map(run, [(t, s) for t in P for s in range(1, seeds + 1)]))
 with open(out, 'w') as f:
     for t in P:
