@@ -14,7 +14,7 @@ static void keys(void) {
 #include "vocab.h"
 #include "sampler.h"
 /* style 0: greedy, matches the host reference. Style 1: sampled; questions use the repetition penalty only, stories draw at random. Same seed, same text. */
-static int style; static uint32_t seed = 1;
+static int style = 1; static uint32_t seed = 1;   /* starts Varied; seeds cycle 1..10, the ones preview.py shows */
 static n1_samp pick(int q, int st, uint32_t sd) {
     if (!st) return (n1_samp){ 0, 1, 1, 40, 0 };
     if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 1.f, 1.2f, 1.f, 1, 0 };
@@ -119,5 +119,5 @@ int main(void) {
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
     if (e) { fail(e, 0); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed++; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
+    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
 }
