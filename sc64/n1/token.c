@@ -17,7 +17,13 @@ static void trace_site(int i) { if (g_trace) { line_out(); g_site = i; ln = snpr
 static uint32_t in[1024] A16; static float y[2048];
 int main(void) {
     n1_boot();
-    debug_init_usblog(); rsp_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); display_show(display_get()); wait_ms(1500);
+    
+#ifdef N1_EMU
+    debug_init_isviewer();
+#else
+    debug_init_usblog();
+#endif
+    rsp_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); display_show(display_get()); wait_ms(1500);
     for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
     const char *err = n1_setup(); pi_disarm(); debugf("KEPT,%d,bytes=%lu,free=%d\n", nkept, (unsigned long)kept_bytes, heap_free()); debugf("SD,csize=%lu,breaks=%lu,mem=%d\n", (unsigned long)sd_csize, (unsigned long)sd_breaks, get_memory_size()); wait_ms(100);
     if (err) { debugf("ERR,%s\nSAVE_DMA_COMPLETE,DONE\n", err); while (1) {} }

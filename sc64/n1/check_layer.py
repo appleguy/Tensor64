@@ -27,4 +27,4 @@ else:
           if len(w) != 4 or not (w[0].lstrip('-').isdigit() and w[1].isdigit()): continue
           k = (int(w[0]), int(w[1]), w[2]); g = want.get(k) == w[3]; ok += g; bad += not g; seen.add(k[:2])
           if not g and first is None: first = (k, w[3], want.get(k))
-    print(f'{ok} checksums match, {bad} differ, {len(seen)} layer visits; first difference {first}'); sys.exit(bad > 0 or not ok)
+    print(f'{ok} checksums match, {bad} differ, {len(seen)} layer visits; first difference {first}'); sys.exit(bad > 0 or not ok or 'S,err=none' not in open(sys.argv[3], errors='replace').read())   # the S line ends a complete run

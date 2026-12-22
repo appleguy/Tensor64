@@ -6,7 +6,7 @@
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
 #include "n64bin.h"
-DEFINE_RSP_UCODE(rsp_l1w4r); DEFINE_RSP_UCODE(rsp_route);
+DEFINE_RSP_UCODE(rsp_l1w4r); DEFINE_RSP_UCODE(rsp_route); DEFINE_RSP_UCODE(rsp_attn);
 #define N1_TOKEN
 #define N1_RSP
 static const uint8_t *n1_find(uint32_t cart);
@@ -14,6 +14,7 @@ static const uint8_t *n1_find(uint32_t cart);
 static uint32_t t_cpu[2];
 #define N1_T0 uint32_t t0_ = TICKS_READ()
 #define N1_T1(k) (t_cpu[k] += TICKS_READ() - t0_)
+#define N1_KVW(p) ((n1_kv *)UncachedAddr(p))
 #include "n1.h"
 static void pi_disarm(void);
 static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.total - s.used; }
@@ -33,12 +34,17 @@ static void pi_profile(uint32_t lat, uint32_t pwd) { pi_idle(); REG(0x14) = lat;
 static void pi_boot(void) { pi_idle(); for (int i = 0; i < 4; i++) REG(0x14 + 4 * i) = boot_pi[i]; }
 static void io_w(uint32_t a, uint32_t v) { pi_idle(); PI32(a) = v; pi_idle(); }
 static uint32_t io_r(uint32_t a) { pi_idle(); uint32_t v = PI32(a); pi_idle(); return v; }
+#ifdef N1_EMU                                  /* emulator build: no SC64 registers, Engram rows replayed from the ROM */
+static int sc64_cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) { if (r1) *r1 = 0; return 0; }
+static void pi_arm(int m) { pi_boot(); armed = m; arm_t = TICKS_READ(); }
+#else
 static void sc64_unlock(void) { io_w(0x1FFF0010u, 0); io_w(0x1FFF0010u, 0x5F554E4C); io_w(0x1FFF0010u, 0x4F434B5F); }
 static int sc64_cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) {
     sc64_unlock(); io_w(0x1FFF0004u, a); io_w(0x1FFF0008u, b); io_w(0x1FFF0000u, (uint32_t)c); uint32_t v; int n = 2000000; while (((v = io_r(0x1FFF0000u)) >> 31) && --n) {}
     if (r1) *r1 = io_r(0x1FFF0008u); return !n || (v >> 30 & 1);
 }
 static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x53430000u | m); armed = m; arm_t = TICKS_READ(); }
+#endif
 static void pi_disarm(void) { if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
 static void pi_dma(uint32_t ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; pi_idle(); REG(0x10) = 2; }
 static int slow_read;                          /* 1: standard timing for this read */
@@ -48,7 +54,7 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
     if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } disable_interrupts();
 #ifndef SLOWPI
     if (n >= 4096 && !slow_read) {
-        if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = 0; }
+        if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = v != 0; }
         if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(2);
         pi_profile(0x28, 0);
         while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n;
@@ -63,14 +69,14 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
 }
 
 /* ---- RSP */
-enum { UC_NONE, UC_GEMV, UC_PAIR, UC_ROUTE }; static int uc;
+enum { UC_NONE, UC_GEMV, UC_PAIR, UC_ROUTE, UC_ATTN }; static int uc;
 static void rsp_start(void) { *SP_PC = 0; rsp_run_async(); }
-static void rsp_finish(const char *who) { uint32_t t = TICKS_READ(); while (!(*SP_STATUS & SP_STATUS_HALTED)) if (TICKS_READ() - t > 23437500u) { n1_err = who; *SP_STATUS = SP_WSTATUS_SET_HALT; break; } }
+static void rsp_finish(const char *who) { uint32_t t = TICKS_READ(); while (!(*SP_STATUS & SP_STATUS_HALTED)) if (TICKS_READ() - t > 23437500u) { n1_err = who; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; break; } }
 static void rsp_go(const char *who) { rsp_start(); rsp_finish(who); }
 static void rsp_use(int want) {
     if (uc == want) return; uc = want; rsp_wait();
     if (want == UC_PAIR) rsp_load_code(n64bin, sizeof n64bin, 0);
-    else { rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : &rsp_route; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0); }
+    else { rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : want == UC_ROUTE ? &rsp_route : &rsp_attn; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0); }
 }
 static struct { struct { uint32_t pair[32]; uint16_t rem[32]; } g[8]; struct { int16_t hi, lo; } bias[8]; } A16 opnd;
 _Static_assert(sizeof opnd == 1568, "operand");
@@ -96,6 +102,12 @@ static void n1_rsp_w8(int32_t *d, const uint8_t *b, uint32_t cart, const int16_t
     for (int r = 0; r < 128; r++) { const uint16_t *p = res + 24 * r; int64_t s = 0; for (int l = 0; l < 8; l++) s += ((int64_t)(int16_t)p[16 + l] << 32) + ((uint32_t)p[8 + l] << 16) + p[l]; d[r] = (int32_t)((s - ((int64_t)wsum[k].sum[r] << 21)) >> 8); }
     t_w8 += TICKS_READ() - t0;
 }
+static const n1_lane *attn_run(int mode, const void *cache, const int16_t *operand, uint32_t bytes, int blocks) {
+    static n1_lane out[128] A16; rsp_use(UC_ATTN); args[0] = mode; args[1] = PhysicalAddr(cache); args[2] = PhysicalAddr(operand); args[3] = PhysicalAddr(out); args[4] = blocks;
+    data_cache_hit_writeback(operand, bytes); data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(out, sizeof out); rsp_load_data(args, 24, 0xf00); rsp_go("attention timeout"); return out;
+}
+static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n) { return attn_run(0, kv->k, c4, 1024, (n + 7) >> 3); }
+static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n) { return attn_run(1, kv->v, w, 2048, (n + 15) >> 4); }
 static uint8_t *pb;                            /* uncached: x 0, y 1024, us 2048, lut 2304, experts 0x1000 0x10000 and 0x50000 0x60000, scratch 0x20000, out 0x40000 */
 static void n1_rsp_pairs(int64_t *acc, int L, const int16_t *x1, const int16_t *x2, const int64_t *us, const int16_t *ids, const int16_t *mq, int gs, int cs) {
     static uint8_t zero[4096] A16; uint16_t *w = (uint16_t *)(pb + 2048); memcpy(pb, x1, 1024); memcpy(pb + 1024, x2, 1024);
@@ -112,6 +124,13 @@ static void n1_rsp_pairs(int64_t *acc, int L, const int16_t *x1, const int16_t *
 }
 
 /* ---- Engram table: file on SD, read by sector through a cluster map (the file may be fragmented) */
+#ifdef N1_EMU
+static uint32_t sd_csize, sd_breaks, emu_row;
+static int sd_open(const char *path) { return 0; }
+static void n1_row(uint8_t *d, uint32_t r) {
+    static uint8_t b[96] A16; n1_read(b + 16, IN_OFF + 4096 + 72 * emu_row++, 72); uint32_t h; memcpy(&h, b + 16, 4); if (h != r) n1_err = "row replay"; memcpy(d, b + 24, 64);
+}
+#else
 static uint32_t *sd_map, sd_csize, sd_breaks, sd_db; static uint8_t sec[512] A16; static uint32_t sec_no = ~0u;
 static int sd_open(const char *path) {         /* 0 = ok, else the stage that failed */
     static FIL f; if (!debug_init_sdfs("sd:/", -1)) return 1;
@@ -125,6 +144,7 @@ static int sd_open(const char *path) {         /* 0 = ok, else the stage that fa
 static void n1_row(uint8_t *d, uint32_t r) {
     uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; else sec_no = s; }
     memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; }
+#endif
 
 /* Core weights are used three times a token: keep them in RAM, then as much of the head and adapters as fits. Each block is checked against a second read at standard timing. */
 static struct { uint32_t cart; uint8_t *p; } kept[52]; static int nkept; static uint32_t kept_bytes;
@@ -147,9 +167,11 @@ static n1_state *n1_st;
 /* boot_pi must be read before anything else changes the PI timing: call first in main */
 static void n1_boot(void) { for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i); }
 static const char *n1_setup(void) {
+    static const char *volatile id = N1_IMAGE; (void)id;   /* mkrom.py looks for it in the program */
     static char e[40]; int r = sd_open(N1_TABLE); if (r) { snprintf(e, sizeof e, "SD table, stage %d", r); return e; }
     n1_res = memalign(16, N1_RESIDENT_BYTES + 32); n1_buf = memalign(16, 700032); pb = malloc_uncached(0x70000); n1_st = memalign(16, sizeof *n1_st);
     if (!n1_res || !n1_buf || !pb || !n1_st) return "out of memory (needs the Expansion Pak)";
+    data_cache_hit_writeback_invalidate(n1_st, sizeof *n1_st);   /* the caches in it are written uncached */
     n1_res += 16; n1_buf += 16;                /* n1_read uses the 8 bytes before a buffer */
     uint32_t rn = (N1_RESIDENT_BYTES + 15) & ~15u; int tr = 0;
     for (; tr < 3; tr++) { n1_read(n1_res, RES_OFF, rn); slow_read = 1; n1_read(n1_buf, RES_OFF, rn); slow_read = 0; if (!memcmp(n1_res, n1_buf, rn)) break; }

@@ -63,6 +63,9 @@ def main():
     ap.add_argument('npz'); ap.add_argument('out', type=Path)
     ap.add_argument('--plan', type=Path, default=PLAN); ap.add_argument('--embed'); ap.add_argument('--no-sd', action='store_true')
     a = ap.parse_args(); a.out.mkdir(parents=True, exist_ok=True)
+    side = Path(a.npz+'.json')
+    if not side.exists() or sha(a.npz) not in side.read_text():
+        raise SystemExit('export does not match the sha256 in '+str(side))
     npz = np.load(a.npz, allow_pickle=False); src = load(npz, a.embed)
     cart = {n: BASE+o for n, o in json.load(open(a.plan))['plan']['cart'].items()}
     blobs = {n: block(src, n) for n in cart}
@@ -71,6 +74,8 @@ def main():
         raise SystemExit(f'image {end} B exceeds the 64 MiB cart')
     img = np.zeros(end, 'u1'); last = BASE; prev = 'program'
     for n in sorted(cart, key=cart.get):
+        if cart[n] % 8:
+            raise SystemExit('not 8-byte aligned: '+n)
         if cart[n] < last:
             raise SystemExit(f'overlap {prev} {n}')
         img[cart[n]:cart[n]+len(blobs[n])] = blobs[n]; last = cart[n]+len(blobs[n]); prev = n
@@ -82,6 +87,8 @@ def main():
     for L in range(5):
         put(f'core.{L}.up_shared', src.dense(f'core.{L}.up_shared'), 'dense-w4')
     for n in FLOATS:
+        if not np.isfinite(src.z[n]).all():
+            raise SystemExit('not finite: '+n)
         put(n, src.z[n].astype('>f4'), 'f32be')
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from trainer_core.l1 import quant

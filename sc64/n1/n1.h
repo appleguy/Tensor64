@@ -20,7 +20,12 @@ static uint8_t *n1_res;                       /* resident.bin, 8-byte aligned */
 static uint8_t *n1_buf;                       /* weight staging, 304 KiB */
 static const char *n1_err;
 static uint32_t n1_sat;                       /* expert content lanes clipped to 13 bits */
-typedef struct { int8_t k[4][64], v[4][64]; float ks[4], vs[4]; } n1_kv;
+/* one layer's cache. Keys: dims down, 8 positions across. Values: positions down, 8 dims across. The attention kernel reads both as is.
+ * On the console k and v are written uncached and never read by the CPU. */
+typedef struct { int8_t k[4][N1_WIN / 8][64][8], v[4][8][N1_WIN][8]; float ks[4][N1_WIN], vs[4][N1_WIN]; } __attribute__((aligned(16))) n1_kv;
+#ifndef N1_KVW
+#define N1_KVW(p) (p)                   /* address to write the cache through */
+#endif
 
 static uint32_t n1_crc_tab[256];
 static uint32_t n1_crc32(uint32_t c, uint32_t word, int bytes) {   /* big-endian bytes of word */
@@ -40,6 +45,11 @@ static uint32_t n1_crcs(const int16_t *x, int n) { uint32_t c = ~0u; for (int i 
 static void n1_rsp_gemv(int64_t *o, const uint8_t *t, int rows, int cols, const int16_t *q);
 static void n1_rsp_w8(int32_t *d, const uint8_t *block, uint32_t cart, const int16_t *x);
 static void n1_rsp_pairs(int64_t *acc, int L, const int16_t *x1, const int16_t *x2, const int64_t *us, const int16_t *ids, const int16_t *mq, int gs, int cs);
+/* d[query head][position] = sum of c * key; c is 4 times the operand (fits 16 bits). a[query head][dim] = sum of w * value, w zero past the last position */
+typedef struct { uint16_t lo[8]; int16_t hi[8]; } n1_lane;
+#define LANE(b, i) ((int32_t)((uint32_t)(b)[(i) >> 3].hi[(i) & 7] << 16 | (b)[(i) >> 3].lo[(i) & 7]))
+static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n);     /* [4][16][2] */
+static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n);      /* [4][8][2] */
 #define N1_GEMV n1_rsp_gemv
 #else
 #define N1_GEMV(o, t, rows, cols, q) n1_gold(o, t, rows, cols, q, 0)
@@ -137,20 +147,33 @@ static void n1_kvq(int8_t *q, float *scale, const float *x) {
     for (int i = 0; i < 64; i++) q[i] = n1_clip(n1_rne(x[i] * inv), 127);
 }
 static void n1_attn(float *y, const uint8_t *tq, const uint8_t *tk, const uint8_t *tv, const uint8_t *to_, const t64_blk *lo, const float *x, n1_kv *kv, int p, int append) {
-    static float q[512], w[N1_WIN], av[512];
-    if (append) { static float k[256], v[256]; n1_w4(k, tk, 256, 512, x); n1_w4(v, tv, 256, 512, x); n1_rope(k, 4, p);
-        for (int h = 0; h < 4; h++) { n1_kvq(kv[p].k[h], &kv[p].ks[h], k + 64 * h); n1_kvq(kv[p].v[h], &kv[p].vs[h], v + 64 * h); } }
+    static float q[512], w[N1_WIN], av[512]; static int32_t d[8][N1_WIN], acc[512]; static int16_t c[512] __attribute__((aligned(16))), wq[8][N1_WIN] __attribute__((aligned(16))); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15;
+    if (append) { static float k[256], v[256]; n1_w4(k, tk, 256, 512, x); n1_w4(v, tv, 256, 512, x); n1_rope(k, 4, p); n1_kv *o = N1_KVW(kv);
+        for (int h = 0; h < 4; h++) { int8_t b[64] __attribute__((aligned(4))); n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3][i][p & 7] = b[i];
+            n1_kvq(b, &kv->vs[h][p], v + 64 * h); for (int g = 0; g < 8; g++) memcpy(o->v[h][g][p], b + 8 * g, 8); } }
     n1_w4(q, tq, 512, 512, x); n1_rope(q, 8, p);
-    N1_T0; for (int h = 0; h < 8; h++) {
-        int16_t c[64]; float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; float qs = a / 8191.f, mx = -INFINITY, tot = 0, mc = 0;
-        for (int i = 0; i < 64; i++) c[i] = n1_clip(n1_rne(q[64 * h + i] / qs), 8191);
-        for (int t = 0; t <= p; t++) { int32_t d = 0; const int8_t *b = kv[t].k[h / 2]; for (int i = 0; i < 64; i += 8) d += c[i] * b[i] + c[i + 1] * b[i + 1] + c[i + 2] * b[i + 2] + c[i + 3] * b[i + 3] + c[i + 4] * b[i + 4] + c[i + 5] * b[i + 5] + c[i + 6] * b[i + 6] + c[i + 7] * b[i + 7]; w[t] = (float)d * qs * kv[t].ks[h / 2] * 0.125f; if (w[t] > mx) mx = w[t]; }
-        for (int t = 0; t <= p; t++) { w[t] = n1_exp(w[t] - mx); tot = t ? tot + w[t] : w[t]; }
-        for (int t = 0; t <= p; t++) { w[t] = w[t] / tot * kv[t].vs[h / 2]; if (w[t] > mc) mc = w[t]; }
-        float ws = mc / 32767.f; if (ws < 1e-12f) ws = 1e-12f; int32_t acc[64] = { 0 };   /* 128 * 32767 * 128 < 2^31 */
-        for (int t = 0; t <= p; t++) { int32_t k = n1_rne(w[t] / ws); if (k < 0) k = 0; if (k > 32767) k = 32767; if (k) { const int8_t *b = kv[t].v[h / 2]; for (int i = 0; i < 64; i += 4) { acc[i] += k * b[i]; acc[i + 1] += k * b[i + 1]; acc[i + 2] += k * b[i + 2]; acc[i + 3] += k * b[i + 3]; } } }
-        for (int i = 0; i < 64; i++) av[64 * h + i] = (float)acc[i] * ws;
-    }
+    N1_T0; for (int h = 0; h < 8; h++) { float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; qs[h] = a / 8191.f;
+        for (int i = 64 * h; i < 64 * h + 64; i++) c[i] = 4 * n1_clip(n1_rne(q[i] / qs[h]), 8191); }
+#ifdef N1_RSP
+    const n1_lane *D = n1_rsp_dots(kv, c, n);
+    for (int h = 0; h < 8; h++) for (int t = 0; t < n; t++) { const n1_lane *b = D + 32 * (h >> 1) + (h & 1) + 2 * (t >> 3); d[h][t] = LANE(b, t & 7); }
+#else
+    for (int h = 0; h < 8; h++) for (int t = 0; t < n; t++) { int32_t s = 0; for (int i = 0; i < 64; i++) s += (c[64 * h + i] >> 2) * kv->k[h / 2][t >> 3][i][t & 7]; d[h][t] = s; }
+#endif
+    for (int h = 0; h < 8; h++) { const float *ks = kv->ks[h / 2], *vs = kv->vs[h / 2]; float mx = -INFINITY, tot = 0, mc = 0;
+        for (int t = 0; t < n; t++) { w[t] = (float)d[h][t] * qs[h] * ks[t] * 0.125f; if (w[t] > mx) mx = w[t]; }
+        for (int t = 0; t < n; t++) { w[t] = n1_exp(w[t] - mx); tot = t ? tot + w[t] : w[t]; }
+        for (int t = 0; t < n; t++) { w[t] = w[t] / tot * vs[t]; if (w[t] > mc) mc = w[t]; }
+        float u = mc / 32767.f; if (u < 1e-12f) u = 1e-12f; ws[h] = u;
+        for (int t = 0; t < n; t++) { int32_t k = n1_rne(w[t] / u); if (k < 0) k = 0; if (k > 32767) k = 32767; wq[h][t] = k; }
+        for (int t = n; t < n16; t++) wq[h][t] = 0; }
+#ifdef N1_RSP                                   /* 128 * 32767 * 128 < 2^31 */
+    const n1_lane *S = n1_rsp_sums(kv, wq[0], n);
+    for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) { const n1_lane *b = S + 16 * (h >> 1) + (h & 1) + 2 * (i >> 3); acc[64 * h + i] = LANE(b, i & 7); }
+#else
+    for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) { int32_t s = 0; for (int t = 0; t < n; t++) s += wq[h][t] * kv->v[h / 2][i >> 3][t][i & 7]; acc[64 * h + i] = s; }
+#endif
+    for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) av[64 * h + i] = (float)acc[64 * h + i] * ws[h];
     N1_T1(0); N1_TRACE(append ? "av" : "av.reread", n1_crcf(av, 512));
     n1_w4(y, lo ? n1_load(lo) : to_, 512, 512, av);
     N1_TRACE(append ? "attn" : "attn.reread", n1_crcf(y, 512));
@@ -212,7 +235,7 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
 /* ---- whole token. The includer also provides n1_row(dst, row): 64 big-endian bytes of the Engram table */
 #ifdef N1_TOKEN
 static void n1_row(uint8_t *dst, uint32_t row);
-typedef struct { n1_kv kv[18][N1_WIN]; int16_t ids[N1_WIN]; float raw[4][256]; int n; } n1_state;   /* kv: stem0 stem1 core[15] coda */
+typedef struct { n1_kv kv[18]; int16_t ids[N1_WIN]; float raw[4][256]; int n; } n1_state;   /* kv: stem0 stem1 core[15] coda */
 static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     static float z[512], r[512]; const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d;
     N1_SITE(gi - 2); n1_rms(z, x, 0, RES_ATTENTION_GAIN + 2048 * gi);
@@ -252,10 +275,10 @@ static int n1_step(n1_state *s, int tok, float *y) {
     n1_read(e, b->cart + 512 * (tok % 128), 512); for (int i = 0; i < 512; i++) x[i] = (int8_t)e[i];
     n1_read(e, b->cart + 65536 + 2 * (tok % 128), 16); float rs = n1_half(e[0] << 8 | e[1]); for (int i = 0; i < 512; i++) x[i] *= rs;
     N1_SITE(99); N1_TRACE("embed", n1_crcf(x, 512));
-    n1_dense(x, 0, 0, s->kv[0], p); N1_SITE(99); N1_TRACE("stem0.out", n1_crcf(x, 512)); n1_engram(x, s);
-    n1_dense(x, 1, 1, s->kv[1], p); N1_SITE(99); N1_TRACE("stem1.out", n1_crcf(x, 512));
-    for (int i = 0; i < 15; i++) n1_core(x, i % 5, i / 5, s->kv[2 + i], p);
-    n1_dense(x, 2, 17, s->kv[17], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
+    n1_dense(x, 0, 0, &s->kv[0], p); N1_SITE(99); N1_TRACE("stem0.out", n1_crcf(x, 512)); n1_engram(x, s);
+    n1_dense(x, 1, 1, &s->kv[1], p); N1_SITE(99); N1_TRACE("stem1.out", n1_crcf(x, 512));
+    for (int i = 0; i < 15; i++) n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
+    n1_dense(x, 2, 17, &s->kv[17], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
     n1_rms(z, x, 0, RES_FINAL_GAIN); float a = n1_peak(z, 512); if (a < 1e-8f) a = 1e-8f; a /= 8191.f; float inv = 1.f / a;
     for (int i = 0; i < 512; i++) q[i] = n1_clip(n1_rne(z[i] * inv), 8191);
     N1_TRACE("head.q", n1_crcs(q, 512)); n1_w8(y, N1_HEAD[0], q, a); n1_peak(y, 2048); int m = 0; for (int i = 1; i < 2048; i++) if (y[i] > y[m]) m = i;

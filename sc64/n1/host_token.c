@@ -11,9 +11,11 @@ static int g_site, g_pos;
 static FILE *cart, *sd;
 static void rd(FILE *f, void *d, uint64_t o, uint32_t n) { if (fseeko(f, o, 0) || fread(d, 1, n, f) != n) { puts("read"); exit(2); } }
 static void n1_read(void *d, uint32_t o, uint32_t n) { rd(cart, d, o, n); }
-static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); }
+static FILE *rowlog;                          /* ROWLOG=file: rows in request order, for the emulator ROM */
+static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); if (rowlog) { uint8_t h[8] = { r >> 24, r >> 16, r >> 8, r }; fwrite(h, 1, 8, rowlog); fwrite(d, 1, 64, rowlog); } }
 int main(int c, char **v) {
     char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb");
+    if (getenv("ROWLOG")) rowlog = fopen(getenv("ROWLOG"), "ab");
     n1_res = malloc(N1_RESIDENT_BYTES); n1_buf = malloc(700000); rd(f, n1_res, 0, N1_RESIDENT_BYTES);
     static n1_state s; static float y[2048]; int n = c - 3, k = atoi(v[2]), t = 0;
     for (int i = 0; i < n + k && i < 128; i++) { g_pos = i; t = n1_step(&s, i < n ? atoi(v[3 + i]) : t, y); printf("T %d %d %08x\n", i, t, n1_crcf(y, 2048)); if (i >= n - 1 && !t) break; }

@@ -6,7 +6,7 @@ if sys.argv[1] == 'cmp':
     r = open(sys.argv[2], 'rb').read(); n = np = 0
     for l in open(sys.argv[3], errors='replace'):
         if l.startswith(('BAD', 'PASS', 'TAB')): print(l.strip())
-        np += l.startswith('PASS')
+        np += l.startswith('PASS') and 'bad=0' in l.split(); n += l.startswith('BAD')
         if l.startswith('X '):
             print(l.strip())
         if l.startswith('D '):

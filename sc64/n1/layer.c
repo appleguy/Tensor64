@@ -9,7 +9,7 @@ static char line[900]; static int ln; static int g_site, g_pos;
 static void n1_read(void *d, uint32_t o, uint32_t n) { data_cache_hit_writeback_invalidate(d, n); dma_read_raw_async(d, 0x10000000u + n1_cart(o), n); dma_wait(); }
 #define RES_OFF ((N1_CART_END + 15u) & ~15u)
 #define IN_OFF ((RES_OFF + N1_RESIDENT_BYTES + 15u) & ~15u)
-static n1_kv kv[15][N1_WIN]; static float x[512] __attribute__((aligned(16))); static uint32_t h[4] __attribute__((aligned(16))), sitew[4] __attribute__((aligned(16)));
+static n1_kv kv[15]; static float x[512] __attribute__((aligned(16))); static uint32_t h[4] __attribute__((aligned(16))), sitew[4] __attribute__((aligned(16)));
 int main(void) {
     debug_init_usblog(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); display_show(display_get()); wait_ms(1500);
     for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
@@ -19,7 +19,7 @@ int main(void) {
     uint32_t o = IN_OFF + 8;
     for (uint32_t s = 0; s < h[0]; s++) for (uint32_t q = 0; q < h[1]; q++, o += 2052) {
         n1_read(sitew, o, 16); n1_read(x, o + 4, 2048); g_site = sitew[0]; g_pos = q; ln = snprintf(line, sizeof line, "V %d %d", g_site, g_pos);
-        uint32_t t = TICKS_READ(); n1_core(x, g_site % 5, g_site / 5, kv[g_site], q); t = TICKS_READ() - t;
+        uint32_t t = TICKS_READ(); n1_core(x, g_site % 5, g_site / 5, &kv[g_site], q); t = TICKS_READ() - t;
         debugf("%s\n", line); wait_ms(60); debugf("MS,%d,%d,%lu\n", g_site, g_pos, (unsigned long)(t / 46875)); wait_ms(20);
     }
     debugf("S,err=%s,clips=%lu\n", n1_err ? n1_err : "none", (unsigned long)n1_sat); wait_ms(100);
