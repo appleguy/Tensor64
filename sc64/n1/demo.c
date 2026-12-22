@@ -94,7 +94,10 @@ static void run(int q, int id, n1_samp sp) {
     }
     memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b); put(ROWS - 1, 0, DIM, "A or B: menu"); layout();
 #ifdef SELFTEST
-    extern int dump; dump = 1; debugf("SCREEN run%d\n", id); show(); return;
+#ifndef SOAKPART
+    extern int dump; dump = 1; debugf("SCREEN run%d\n", id);
+#endif
+    show(); return;
 #endif
     show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); }
 }
@@ -114,7 +117,10 @@ int main(void) {
 #ifdef SELFTEST
     debugf("SETUP,%s\n", e ? e : "ok"); debugf("MEM,kept=%d,slots=%d,free=%d\n", nkept, nslot, heap_free()); dump = !e; debugf("SCREEN menu\n");
     if (e) fail(e, 0); else { menu(3); 
-#ifdef SAMPTEST
+#ifdef SOAKPART
+        /* every prompt in Exact and with each Varied seed the demo can use, a third of them per ROM; ids q * 11 + seed + 1 */
+        for (int k = SOAKPART; k < NPROMPT * 11 && !n1_err; k += 3) run(k / 11, k + 1, pick(k / 11, k % 11 != 0, k % 11));
+#elif defined(SAMPTEST)
         static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 } }; for (int k = 0; k < 6 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
 #else
         for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 0, 0));

@@ -7,6 +7,7 @@ set -euo pipefail
 N=$(cd "$(dirname "$0")" && pwd); I14=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214
 cmd=${1:?build, test or card}
 if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/step5-${2:?name}/exact"; fi   # a new test starts unproven
+if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
 W=$I14/sc64/step5-$name; T=T64-build/n1-step5-$name; BASE=T64-build/n1-p14   # BASE: generated files the program needs (fatfs, options, prompts.bin)
 TOKENIZER=/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json
@@ -33,7 +34,7 @@ build)
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "mac.local:$T/"
-    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck; do python3 mkrom.py \$p.z64 img \$p-rom.z64 | tail -1; done && ls -l *-rom.z64"
+    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 | tail -1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
@@ -49,8 +50,18 @@ PY
     run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them
     awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
+soak)                                 # optional, about an hour: every prompt in Exact and seeds 1..10, against the host
+    for i in 1 2 3; do run soak$i soak$i "$W/run-soak$i.log" 1500; done
+    cat "$W"/run-soak[123].log > "$W/run-soak.log"
+    python3 -I - "$W/expect-soak.txt" "$W/run-soak.log" <<'PY'
+import sys
+def T(p): return {(f[1], f[2]): (f[3], f[4]) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4}
+E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items())
+print('soak expected', len(E), 'exact', n, 'runs finished', len({k[0] for k in C})); sys.exit(not E or n < len(E))
+PY
+    ;;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
     mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_demo.sh ~/$T/demo-rom.z64";;
-*) echo "build, test or card"; exit 2;;
+*) echo "build, test, soak or card"; exit 2;;
 esac

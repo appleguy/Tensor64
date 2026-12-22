@@ -17,6 +17,10 @@ token.z64: N64_ROM_TITLE = "T64 N1 token"
 RSPO = $(addprefix $(BUILD_DIR)/,rsp_rows.o rsp_w8.o rsp_pair.o rsp_attn.o)
 $(BUILD_DIR)/demo.elf: $(BUILD_DIR)/demo.o $(RSPO)
 $(BUILD_DIR)/expcheck.elf: $(BUILD_DIR)/expcheck.o $(RSPO)
+SOAK = soak1 soak2 soak3
+$(foreach s,$(SOAK),$(eval $(BUILD_DIR)/$(s).elf: $(BUILD_DIR)/$(s).o $(RSPO)))
+$(foreach s,$(SOAK),$(eval $(s).z64: N64_ROM_TITLE = "T64 N1 $(s)"))
+$(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(SOAK))): sampler.h n1.h n1_rsp.h n1_map.h vocab.h demo.c demotest.c
 expcheck.z64: N64_ROM_TITLE = "T64 N1 expcheck"
 $(BUILD_DIR)/demotest.elf: $(BUILD_DIR)/demotest.o $(RSPO)
 $(BUILD_DIR)/samptest.elf: $(BUILD_DIR)/samptest.o $(RSPO)
