@@ -16,7 +16,7 @@ int main(void) {
     n1_res = memalign(16, N1_RESIDENT_BYTES + 16); n1_buf = memalign(16, 400000); if (!n1_res || !n1_buf) { debugf("ERR,alloc\n"); while (1) {} }
     n1_read(n1_res, RES_OFF, (N1_RESIDENT_BYTES + 15) & ~15u); n1_read(h, IN_OFF, 16);
     debugf("IN,sites=%lu,pos=%lu,res0=%02x%02x\n", h[0], h[1], n1_res[0], n1_res[1]); wait_ms(100);
-    uint32_t o = IN_OFF + 8;
+    uint32_t o = IN_OFF + 8; static n1_kvb kb[N1_WIN / 16 * N1_KVN]; n1_kv_init(kv, 15, kb);
     for (uint32_t s = 0; s < h[0]; s++) for (uint32_t q = 0; q < h[1]; q++, o += 2052) {
         n1_read(sitew, o, 16); n1_read(x, o + 4, 2048); g_site = sitew[0]; g_pos = q; ln = snprintf(line, sizeof line, "V %d %d", g_site, g_pos);
         uint32_t t = TICKS_READ(); n1_core(x, g_site % 5, g_site / 5, &kv[g_site], q); t = TICKS_READ() - t;

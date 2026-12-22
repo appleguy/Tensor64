@@ -15,7 +15,7 @@ int main(int c, char **v) {
     char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb");
     n1_res = malloc(N1_RESIDENT_BYTES); n1_buf = malloc(700000); rd(f, n1_res, 0, N1_RESIDENT_BYTES);
     n1_samp s = { strtof(v[2], 0), strtof(v[3], 0), strtof(v[4], 0), atoi(v[5]), (uint32_t)strtoul(v[6], 0, 10) };
-    static n1_state st; static float y[2048]; int ngen = atoi(v[7]), n = c - 8, t = 0;
+    static n1_state st; static n1_kvb kb[N1_WIN / 16 * N1_KVN]; n1_kv_init(st.kv, N1_KVN, kb); static float y[2048]; int ngen = atoi(v[7]), n = c - 8, t = 0;
     for (int i = 0; i < N1_WIN && i < n - 1 + ngen; i++) {
         t = n1_step(&st, i < n ? atoi(v[8 + i]) : t, y);
         if (i < n - 1) continue;
