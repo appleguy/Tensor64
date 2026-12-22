@@ -13,9 +13,12 @@ static void keys(void) {
 #include "n1_rsp.h"
 #include "vocab.h"
 #define COLS 35
-#define ROWS 26
+#define ROWS 22
+#define PITCH 10                               /* pixels per row */
+#define TOP 3
+#define LINES (ROWS - TOP - 3)
 #define X0 20
-#define Y0 16
+#define Y0 12
 static char scr[ROWS][COLS + 1]; static uint8_t col[ROWS][COLS]; static float y[2048];
 static const uint32_t PAL[5] = { 0xFFFFFFFF, 0x9FB4D8FF, 0xFFD75EFF, 0x7CE38BFF, 0xFF7A6EFF };
 enum { WHITE, DIM, GOLD, GREEN, RED };
@@ -23,13 +26,13 @@ static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof co
 static void put(int r, int c, int k, const char *s) { for (; *s && c < COLS; s++, c++) { scr[r][c] = *s; col[r][c] = k; } }
 static void show(void) {
     surface_t *d = display_get(); graphics_fill_screen(d, graphics_make_color(10, 14, 30, 255));
-    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (scr[r][c] > ' ') { uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), 0); graphics_draw_character(d, X0 + 8 * c, Y0 + 8 * r, scr[r][c]); }
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (scr[r][c] > ' ') { uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), 0); graphics_draw_character(d, X0 + 8 * c, Y0 + PITCH * r, scr[r][c]); }
 #ifdef SELFTEST
     extern int dump; if (dump) { dump = 0; const uint16_t *f = UncachedAddr(d->buffer); static char l[1400]; for (int r = 0; r < 240; r++) { int n = sprintf(l, "F %d ", r); for (int c = 0; c < 320; c++) n += sprintf(l + n, "%04x", f[r * (d->stride / 2) + c]); debugf("%s\n", l); wait_ms(4); } }
 #endif
     display_show(d);
 }
-/* ---- text area, rows 3..23, word wrap, scrolls */
+/* ---- text area, rows TOP..TOP+LINES-1, word wrap, scrolls */
 static char text[1400]; static uint8_t tcol[1400]; static int tn;
 static void add(const char *s, int n, int k) { for (; n-- && tn < (int)sizeof text; s++) { text[tn] = *s == '\n' || (*s >= ' ' && *s < 127) ? *s : '?'; tcol[tn++] = k; } }
 static void layout(void) {
@@ -37,14 +40,14 @@ static void layout(void) {
     while (i < tn && n < 200) { int e = i, sp = -1; while (e < tn && text[e] != '\n' && e - i < COLS) { if (text[e] == ' ') sp = e; e++; }
         if (e < tn && text[e] != '\n' && text[e] != ' ' && sp > i) e = sp;
         st[n] = i; en[n++] = e; i = e; if (i < tn && (text[i] == '\n' || text[i] == ' ')) i++; }
-    int first = n > 21 ? n - 21 : 0; for (int r = 0; r < 21; r++) { memset(scr[3 + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[3 + r][c] = text[a]; col[3 + r][c] = tcol[a]; } }
+    int first = n > LINES ? n - LINES : 0; for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
 static int menu(int sel) {
     pressed = 0;
     for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64"); put(3, 0, WHITE, "Pick a prompt:");
         for (int i = 0; i < NPROMPT; i++) { const char *s = prompts[i].text; int r = 6 + 3 * i, c = 2; if (i == sel) put(r, 0, GOLD, ">");
-            for (; *s && !(*s == '\n'); s++) { if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
-        put(24, 0, DIM, "Up/Down: choose   A: start"); show();
+            for (; *s && *s != '\n'; s++) { int w = 0; if (*s == ' ') while (s[1 + w] > ' ') w++; if (*s == ' ' && c + 1 + w > COLS) { c = 2; r++; continue; } if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
+        put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); show();
 #ifdef SELFTEST
         return sel;
 #endif
@@ -59,10 +62,10 @@ static void run(int q) {
     int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
     for (int i = 0; i < N1_WIN; i++) {
-        memset(scr[24], ' ', COLS);
-        if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(24, 0, DIM, b); }
-        else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(24, 0, DIM, b); }
-        put(24, 27, DIM, "B: menu"); layout(); show();
+        memset(scr[ROWS - 2], ' ', COLS);
+        if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
+        else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
+        put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
         uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm(); float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef SELFTEST
         debugf("T %d %d %d %08lx %.1f\n", q + 1, i, t, (unsigned long)n1_crcf(y, 2048), ms); wait_ms(10);
@@ -71,7 +74,7 @@ static void run(int q) {
         if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
         if (pressed & K_BACK) return;
     }
-    memset(scr[24], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(24, 0, GOLD, b); put(25, 0, DIM, "A or B: menu"); layout();
+    memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b); put(ROWS - 1, 0, DIM, "A or B: menu"); layout();
 #ifdef SELFTEST
     extern int dump; dump = 1; debugf("SCREEN run%d\n", q + 1); show(); return;
 #endif
