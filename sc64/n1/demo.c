@@ -46,7 +46,17 @@ static void show(void) {
 }
 /* ---- text area, rows TOP..TOP+LINES-1, word wrap, scrolls */
 static char text[1400]; static uint8_t tcol[1400]; static int tn;
-static void add(const char *s, int n, int k) { for (; n-- && tn < (int)sizeof text; s++) { text[tn] = *s == '\n' || (*s >= ' ' && *s < 127) ? *s : '?'; tcol[tn++] = k; } }
+static int utf;                                    /* bytes of a curly quote or dash seen so far: a token may end inside one */
+static void add(const char *s, int n, int k) {     /* the font is ASCII: those become ' " -, other characters one ? (fix from tensor64-redteam) */
+    for (; n-- && tn < (int)sizeof text; s++) { unsigned char c = *s;
+        if (c < 128) { utf = 0; text[tn] = c == '\n' || (c >= ' ' && c < 127) ? c : '?'; }
+        else if (c >= 0xC0) { utf = c == 0xE2; if (utf) continue; text[tn] = '?'; }
+        else if (utf == 1 && c == 0x80) { utf = 2; continue; }
+        else if (utf == 2) { utf = 0; text[tn] = c == 0x98 || c == 0x99 ? '\'' : c == 0x9C || c == 0x9D ? '"' : c == 0x93 || c == 0x94 ? '-' : '?'; }
+        else if (utf == 1) { utf = 0; text[tn] = '?'; }
+        else continue;
+        tcol[tn++] = k; }
+}
 static void layout(void) {
     static int st[200], en[200]; int n = 0, i = 0;
     while (i < tn && n < 200) { int e = i, sp = -1; while (e < tn && text[e] != '\n' && e - i < COLS) { if (text[e] == ' ') sp = e; e++; }
@@ -72,7 +82,7 @@ static int menu(int sel) {
 }
 static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); if (back) put(ROWS - 1, 0, DIM, "A or B: menu"); show(); }
 static void run(int q, int id, n1_samp sp) {
-    int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; n1_st->n = 0;
+    int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
     for (int i = 0; i < N1_WIN; i++) {
         memset(scr[ROWS - 2], ' ', COLS);
