@@ -91,7 +91,7 @@ static uint32_t sd_base, sd_ok, sd_fail;
 #define SDREARM 1
 #endif
 #ifndef SDASYNC
-#define SDASYNC 1
+#define SDASYNC 0  /* async SD dropped 2026-12-21; -DSDASYNC=1 to opt in */
 #endif
 /* arm B: async SD reads into BRAM window issued/polled at PI segment boundaries (sdtest overlap protocol) */
 static int sdA_on, sdA_k, sdA_infl, sdA_node, sdA_err; static uint32_t sdA_t0, sdA_lat, sdA_cp, sdA_stt_sum, sdA_polls, sdA_nsteps, sdA_stt, sdA_tstart;

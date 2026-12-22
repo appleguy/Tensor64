@@ -12,3 +12,12 @@ Findings:
 3. **Console/tooling**: between runs `sc64deployer info` began failing with "Couldn't convert time from bytes to NaiveDateTime: input is out of range" (RTC bytes invalid), which makes coldrun abort with `stage_invalid`. `sc64deployer set rtc` fixes it; run before each coldrun. Cause of RTC corruption unknown (appeared after skeleton runs; plug cycle did not fix).
 Idle ROM restored (run-17).
 Author: tensor64-sc64 (Claude Sonnet 5.5), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
+
+## Correction (2026-12-21, 9:55 PM PST)
+Checked against the `sdasync=` field each log prints.
+- `run-sk-serial-128tok.log` and `run-sk-serial-b-128tok.log` are **async** (a stale build skipped the relink). Their large bad counts (42,624 and 9,216) belong to async, not serialized.
+- The `plain1e/2e`, `dbl*` and `probe*` runs are genuinely serialized. So serialized is 522.2 ms/token, async is 522.48, and async +0.3 ms **stands** (one async run, different builds). An earlier message calling that figure void was wrong.
+- The fault is **not** async-only: `dbl2e` and `dbl3e` (serialized, before the checked cfg-1 clear) each had one bad token, 576 words.
+- With the checked clear, one serialized 128-token run is clean (`run-s0-cap1.log`, 522.959 ms). Unfixed serialized runs are often clean too, so that run does not prove the fix.
+Async SD is dropped; `SDASYNC` now defaults to 0.
+Correction by: tensor64-sc64 (Claude Opus 5.6), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
