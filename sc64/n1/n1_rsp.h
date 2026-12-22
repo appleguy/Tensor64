@@ -25,8 +25,20 @@ static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
 #ifdef N1_SERIAL
 enum { K_ROWS, K_PAIR, K_W8, K_DOTS, K_SUMS, NK }; static uint32_t k_t[NK], k_n[NK], k_blk[NK], k_cart;
 #define N1_COUNT(x) (x)
+/* events of one token, for the schedule solver: COUNT ticks (46.875 MHz), code, argument. Recorded only while ev_on */
+enum { EV_LAUNCH = 0x10, EV_END = 0x20,                      /* + kernel: rows, pair, w8, dots, sums; arg = blocks (pair: experts) */
+    EV_BURST = 1, EV_BURST_END, EV_READ, EV_READ_END,        /* cart: background burst, foreground read; arg = bytes / 8 */
+    EV_WAIT, EV_WAIT_END, EV_SD, EV_SD_END };                 /* wait on the loader (arg = item); Engram row from SD */
+enum { EV_MAX = 6144 };
+static struct { uint32_t t; uint16_t code, arg; } ev[EV_MAX]; static uint32_t ev_n; static volatile int ev_on;
+static inline void ev_put(int code, uint32_t arg) { if (!ev_on) return; uint32_t i = __atomic_fetch_add(&ev_n, 1, __ATOMIC_RELAXED); if (i < EV_MAX) { ev[i].t = TICKS_READ(); ev[i].code = code; ev[i].arg = arg > 65535 ? 65535 : arg; } }
+static uint32_t ev_blk;
+#define N1_EV(c, a) ev_put(c, a)
+#define N1_BLK(n) (ev_blk = (n))
 #else
 #define N1_COUNT(x) ((void)0)
+#define N1_EV(c, a) ((void)0)
+#define N1_BLK(n) ((void)0)
 #endif
 /* ---- PI. PWD0 rules (I14/sc64/PWD0-STANDARD.md): SD use leaves ROM_WRITE_ENABLE (cfg 1) on, which closes the fast window, so clear it and check;
  * arming expires after about 1 s; the first word of a burst can be wrong, so start 8 bytes early (3 slow re-reads at a page start);
@@ -90,10 +102,11 @@ static void ld_step(void) {                    /* PI idle, interrupts off: start
     else
 #endif
     pi_go(ld.ram, ld.cart, k);
-    N1_COUNT(k_cart += k); ld.ram += k; ld.cart += k; ld.left -= k; ld.last = k;
+    N1_COUNT(k_cart += k); N1_EV(EV_BURST, k >> 3); ld.ram += k; ld.cart += k; ld.left -= k; ld.last = k;
 }
 static void ld_irq(void) {
     if (!ld.busy || (REG(0x10) & 3)) return;
+    N1_EV(EV_BURST_END, ld.last >> 3);
 #ifndef SLOWPI
     uint32_t a = ld.ram - ld.last; if (ld.pre) { volatile uint32_t *q = (volatile uint32_t *)(0xA0000000u + a - 8); q[0] = ld.save[0]; q[1] = ld.save[1]; }
     else { pi_profile(0x40, 3); for (int j = 0; j < 3; j++) pi_dma(a, ld.cart - ld.last, 8); }
@@ -106,11 +119,11 @@ static void ld_pause(void) { ld.hold = 1; while (ld.busy) {} }
 static void ld_resume(void) { ld.hold = 0; ld_kick(); }
 static void ld_free(int n) { if (n > ld.freed) { ld.freed = n; ld_kick(); } }
 static void ld_put(uint32_t at, const void *ram, int n, uint32_t step, uint32_t size, int need, int tick) { if (ld.put - ld.freed >= NQ) { n1_err = "load queue"; return; } ld.q[ld.put % NQ] = (ld_item){ at, PhysicalAddr(ram), step, size, n, need, tick }; MEMORY_BARRIER(); ld.put++; }   /* the PI interrupt may run here: the entry first, then the count */
-static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; uint32_t a = TICKS_READ(); ld_resume(); while (ld.done < n) if (TICKS_READ() - a > 23437500u) { n1_err = "cart load timeout"; return; } *t += TICKS_READ() - a; }
+static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; N1_EV(EV_WAIT, n); uint32_t a = TICKS_READ(); ld_resume(); while (ld.done < n) if (TICKS_READ() - a > 23437500u) { n1_err = "cart load timeout"; return; } *t += TICKS_READ() - a; N1_EV(EV_WAIT_END, n); }
 static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     uint32_t t = TICKS_READ(), ram = PhysicalAddr(d), cart = 0x10000000u + n1_cart(o); 
-    N1_COUNT(k_cart += n);
+    N1_COUNT(k_cart += n); N1_EV(EV_READ, n >> 3);
     /* one cache op per 16 bytes costs ~90 ns: nothing to flush for uncached buffers, and past the 8 KiB cache size flushing all of it is cheaper */
     if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } int hold = ld.hold; ld_pause(); disable_interrupts();
 #ifndef SLOWPI
@@ -125,7 +138,7 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
 #endif
     /* while armed, a burst that crosses 128 KiB wraps, whatever the timing: split here too */
     { pi_profile(0x40, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
-    pi_boot(); enable_interrupts(); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
+    pi_boot(); enable_interrupts(); N1_EV(EV_READ_END, 0); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
 }
 
 /* ---- RSP */
@@ -136,8 +149,9 @@ static uint32_t t_idle;                        /* CPU time spent waiting for the
 static void n1_idle(void) { if (*SP_STATUS & SP_STATUS_HALTED) return; uint32_t t = TICKS_READ(); rsp_finish("RSP timeout"); t_idle += TICKS_READ() - t; }
 #ifdef N1_SERIAL
 static uint32_t args[16] A16;
-static void rsp_start(void) { *SP_PC = 0; uint32_t t = TICKS_READ(); rsp_run_async(); rsp_finish("RSP timeout");
-    int k = uc == UC_GEMV ? K_ROWS : uc == UC_PAIR ? K_PAIR : uc == UC_W8 ? K_W8 : args[0] ? K_SUMS : K_DOTS; k_t[k] += TICKS_READ() - t; k_n[k]++; }
+static void rsp_start(void) { *SP_PC = 0; int k = uc == UC_GEMV ? K_ROWS : uc == UC_PAIR ? K_PAIR : uc == UC_W8 ? K_W8 : args[0] ? K_SUMS : K_DOTS;
+    uint32_t blk = k == K_ROWS ? args[3] : k == K_PAIR ? 2 : k == K_W8 ? ev_blk : args[4]; N1_EV(EV_LAUNCH + k, blk); uint32_t t = TICKS_READ(); rsp_run_async(); rsp_finish("RSP timeout");
+    k_t[k] += TICKS_READ() - t; k_n[k]++; N1_EV(EV_END + k, blk); }
 #else
 static void rsp_start(void) { *SP_PC = 0; rsp_run_async(); }
 #endif
@@ -189,7 +203,7 @@ static void n1_w8_go(const t64_blk *b, const int16_t *x) {
     for (; b->bytes && n < 16; b++, n++) { const uint8_t *p = n1_find(b->cart); if (!p) { n1_err = "8-bit block not in memory"; return; } a[3 + n] = PhysicalAddr(p); w8s[n] = (const float *)(p + 65536); }
     a[0] = PhysicalAddr(x); a[1] = PhysicalAddr(w8r.d); a[2] = n; a[3 + n] = a[3]; data_cache_hit_writeback(x, 1024); data_cache_hit_writeback(a, sizeof a); data_cache_hit_invalidate(w8r.d, 512 * n);
     for (int k = 0; k < n; k++) *(volatile int32_t *)UncachedAddr(&w8r.d[k][127]) = INT32_MIN;              /* no sum can be this: 512 * 128 * 32767 < 2^31 */
-    rsp_load_data(a, sizeof a, 0xf00); N1_COUNT(k_blk[K_W8] += n); rsp_start(); t_w8 += TICKS_READ() - t0;
+    rsp_load_data(a, sizeof a, 0xf00); N1_COUNT(k_blk[K_W8] += n); N1_BLK(n); rsp_start(); t_w8 += TICKS_READ() - t0;
 }
 static void n1_w8_get(float *y, int i, float m) {
     volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ();
@@ -294,8 +308,8 @@ static int sd_open(const char *path) {         /* 0 = ok, else the stage that fa
     return 0;
 }
 static void n1_row(uint8_t *d, uint32_t r) {
-    uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; else sec_no = s; }
-    memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; }
+    N1_EV(EV_SD, r & 65535); uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; else sec_no = s; }
+    memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; N1_EV(EV_SD_END, 0); }
 #endif
 
 /* Core weights are used three times a token: keep them in RAM, then as much of the head and adapters as fits. Each block is checked against a second read at standard timing. */

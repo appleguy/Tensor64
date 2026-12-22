@@ -1,6 +1,6 @@
 #!/bin/bash
 # step5.sh build EXPORT.npz NAME   pack the export, make the host references and the ROMs. No console use.
-# step5.sh test NAME               both self-tests on the console against the host; needs the console free.
+# step5.sh test NAME               both self-tests against the host, then every expert read at fast timing; needs the console free.
 # step5.sh card NAME               after an exact test: put the Engram table and the demo ROM on the SD card.
 # Runs on the Studio from repo/sc64/n1; the ROMs are built on mac.local. NAME is new for each export.
 set -euo pipefail
@@ -24,7 +24,7 @@ build)
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "mac.local:$T/n1_map.h"
-    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest; do python3 mkrom.py \$p.z64 img \$p-rom.z64 | tail -1; done && ls -l *-rom.z64"
+    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck; do python3 mkrom.py \$p.z64 img \$p-rom.z64 | tail -1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
@@ -38,7 +38,9 @@ E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items
 print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n); sys.exit(not E or n < len(E))
 PY
     done
-    touch "$W/exact"; echo "both exact";;
+    mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=900 bash run_console.sh ~/$T/expcheck-rom.z64 ~/$T/run-expcheck"   # experts carry no data check: read all of them
+    scp -q "mac.local:$T/run-expcheck/guest_usb.log" "$W/run-expcheck.log"; awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
+    touch "$W/exact"; echo "both exact, every expert read right";;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
     mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_demo.sh ~/$T/demo-rom.z64";;
