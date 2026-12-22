@@ -28,10 +28,17 @@ static uint32_t rnd(void) { static uint32_t s = 0x9e3779b9; s ^= s << 13; s ^= s
 static int sc64_cmd(char c, uint32_t d0, uint32_t d1, uint32_t *r0, uint32_t *r1) {
     unlock(); io_w(0x1FFF0004u, d0); io_w(0x1FFF0008u, d1); io_w(0x1FFF0000u, (uint32_t)c);
     uint32_t sr; for (uint32_t n = 2000000; ((sr = io_r(0x1FFF0000u)) & (1u << 31)) && n; n--) {}
+    if (sr & (1u << 31)) { return 1; }
     if (r0) { *r0 = io_r(0x1FFF0004u); }
     if (r1) { *r1 = io_r(0x1FFF0008u); }
     return (sr >> 30) & 1;
 }
+#ifndef CFGFIX
+#define CFGFIX 1
+#endif
+static uint32_t cfg_fail, cfg_tk, cap_n, cap_tk[16], cap_i[16], cap_got[16], cap_exp[16], cap_id[16], cap_fast[16], cap_cfg[16];
+static uint32_t cfg1r(void) { uint32_t a = 0, b = 0xffffffffu; if (sc64_cmd('c', 1, 0, &a, &b)) cfg_fail++; return b; }
+static void cfg_restore(void) { if (sc64_cmd('C', 1, 0, 0, 0) || cfg1r()) cfg_fail++; }
 static uint32_t cfg(uint32_t id) { uint32_t a = 0, b = 0; sc64_cmd('c', id, 0, &a, &b); return b; }
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
@@ -92,7 +99,7 @@ static _Alignas(16) uint8_t sdA_buf[512], sdA_prev[512]; static uint32_t sdA_las
 static void flush(void) { for (char *p = out; p < out + op; ) { char *e = p; while (*e != '\n') e++; *e = 0; debugf("%s\n", p); wait_ms(120); p = e + 1; } op = 0; out[0] = 0; }
 static int rsp_done(void) { return (*SP_STATUS & SP_STATUS_HALTED) != 0; }
 static double iters_per_us = 20.0;
-static uint32_t t0, st[NN], en[NN], rdy[NN]; static uint8_t issued[NN], done[NN];
+static uint32_t cur_tk, t0, st[NN], en[NN], rdy[NN]; static uint8_t issued[NN], done[NN];
 static uint16_t rl[NN], ll[NN], cl[NN]; static int nr, nl, nc, rp, lp, cp;
 static int rsp_busy = -1, pi_busy = -1; static uint32_t head_ticks, nloads, wait_kind[6], late_n[6];
 static uint32_t rsp_issue_ticks, load_issue_ticks, nrsp_launch, bad_words, shift_b;
@@ -164,7 +171,7 @@ static void seg_issue(void) {
     seg_t0 = TICKS_READ(); uint32_t n = seg_left; uint32_t pg = 0x20000u - (seg_cart & 0x1FFFFu); if (n > pg) n = pg;
     seg_len = n;
 #if LEAD
-    if ((seg_cart & 0x1FFFFu) >= 8) { volatile uint32_t *q = (volatile uint32_t *)(arena + seg_dst - 8); lead_sv[0] = q[0]; lead_sv[1] = q[1]; lead_on = 1; dma_start(arena + seg_dst - 8, seg_cart - 8, n + 8); return; }
+    if ((seg_cart & 0x1FFFFu) >= 8 && seg_dst >= 8) { volatile uint32_t *q = (volatile uint32_t *)(arena + seg_dst - 8); lead_sv[0] = q[0]; lead_sv[1] = q[1]; lead_on = 1; dma_start(arena + seg_dst - 8, seg_cart - 8, n + 8); return; }
     lead_on = 0;
 #endif
     dma_start(arena + seg_dst, seg_cart, n);
@@ -197,7 +204,8 @@ static void poll_events(void) {
         uint32_t e = now_rel(); en[i] = e; ld_tot_t += e - st[i]; done[i] = 1; pi_busy = -1;
         { uint32_t o = ld_o, nb = NBYTES[i]; volatile uint32_t *p = (volatile uint32_t *)(arena + NADDR[i]);
           uint32_t m = (nb / 2) & ~3u;
-          if (p[0] != pat(o) || p[1] != pat(o + 4) || p[m / 4] != pat(o + m) || p[nb / 4 - 1] != pat(o + nb - 4) || p[nb / 4 - 2] != pat(o + nb - 8)) { if (!bad_words && dbg_n < 6) { dbg_n++; say("BAD,i=%d,o=%lx,nb=%lu,got=%08lx/%08lx/%08lx/%08lx exp=%08lx/%08lx/%08lx/%08lx\n", i, (unsigned long)o, (unsigned long)nb, (unsigned long)p[0], (unsigned long)p[1], (unsigned long)p[m / 4], (unsigned long)p[nb / 4 - 1], (unsigned long)pat(o), (unsigned long)pat(o + 4), (unsigned long)pat(o + m), (unsigned long)pat(o + nb - 4)); } bad_words++; } }
+          if (p[0] != pat(o) || p[1] != pat(o + 4) || p[m / 4] != pat(o + m) || p[nb / 4 - 1] != pat(o + nb - 4) || p[nb / 4 - 2] != pat(o + nb - 8)) { if (!bad_words && cap_n < 16) { int w = 0; while (w < 3 && p[w] == pat(o + 4 * w)) w++; cap_tk[cap_n] = cur_tk; cap_i[cap_n] = i; cap_got[cap_n] = p[w]; cap_exp[cap_n] = pat(o + 4 * w); slow(); cap_id[cap_n] = io_r(0x1FFF000Cu); cap_fast[cap_n] = io_r(SC64_FAST); cap_cfg[cap_n] = cfg1r(); cap_n++; arm(2); profile(0x28, 0); }   /* capture before any clear; unlock relocks, so re-arm */
+            if (!bad_words && dbg_n < 6) { dbg_n++; say("BAD,i=%d,o=%lx,nb=%lu,got=%08lx/%08lx/%08lx/%08lx exp=%08lx/%08lx/%08lx/%08lx\n", i, (unsigned long)o, (unsigned long)nb, (unsigned long)p[0], (unsigned long)p[1], (unsigned long)p[m / 4], (unsigned long)p[nb / 4 - 1], (unsigned long)pat(o), (unsigned long)pat(o + 4), (unsigned long)pat(o + m), (unsigned long)pat(o + nb - 4)); } bad_words++; } }
     }
 }
 static uint32_t try_start(int allow_cpu_ready) {
@@ -209,9 +217,11 @@ static uint32_t try_start(int allow_cpu_ready) {
 static void sd_poll(void) { uint32_t r; if (rsp_busy >= 0) { if (spin_end) { if ((int32_t)(TICKS_READ() - spin_end) >= 0) { int i = rsp_busy; en[i] = now_rel(); done[i] = 1; rsp_busy = -1; spin_end = 0; } } else if (rsp_done()) { int i = rsp_busy; uint32_t h = TICKS_READ(); run_t[cur_uc] += h - launch_t; run_n[cur_uc]++; last_halt = h; if (HK[i] == 1 && HSPIN[i]) spin_end = h + (uint32_t)(HSPIN[i] * 46.875); else { en[i] = now_rel(); done[i] = 1; rsp_busy = -1; } } }
     if (rsp_busy < 0 && rp < nr && ready(rl[rp], &r)) { start_rsp(rl[rp++], r); nrsp_launch++; } }
 static void sd_token(void) {
+    /* cfg 1 is cleared (checked) below */
     slow(); uint32_t sec;
     for (int k = 0; k < 8; k++) { sec = sd_base + (rnd() % ((512u << 20) / 512u)); if (disk_read(0, (BYTE *)UncachedAddr(sdbuf), sec, 1) != RES_OK) sd_fail++; sd_poll(); }
-    sc64_cmd('C', 1, 0, 0, 0); arm(2); profile(0x28, 0);
+    if (CFGFIX) cfg_restore(); else sc64_cmd('C', 1, 0, 0, 0);
+    arm(2); profile(0x28, 0);
 }
 static void run_cpu(int i, uint32_t r) {
     uint32_t t = now_rel(); st[i] = t; rdy[i] = r; issued[i] = 1;
@@ -245,7 +255,7 @@ int main(void) {
     slow(); bool sdok = debug_init_sdfs("sd:/", -1); sc64_cmd('C', 1, 0, 0, 0);
     FIL fil; FRESULT fr = sdok ? f_open(&fil, "t64_sdtest_512m.bin", FA_READ) : FR_NOT_READY;
     if (fr == FR_OK) { FATFS *fs = fil.obj.fs; sd_base = fs->database + (fil.obj.sclust - 2) * fs->csize; sd_ok = 1; }
-    say("SD,init=%d,open=%d,base=%lu\n", sdok, (int)fr, (unsigned long)sd_base); flush();
+    cfg_restore(); say("SD,init=%d,open=%d,base=%lu\n", sdok, (int)fr, (unsigned long)sd_base); flush();
     disable_interrupts(); unlock(); profile(5, 4);
     rsp_wait();
     iters_per_us = spin_cal(); say("CAL,iters_per_us=%.3f,nodes=%d,arena=%d,gemv_code=%d\n", iters_per_us, NN, ARENA_BYTES, (int)((unsigned)((uint8_t *)rsp_l1w4r.code_end - (uint8_t *)rsp_l1w4r.code))); flush();
@@ -256,6 +266,7 @@ int main(void) {
         rsp_issue_ticks = load_issue_ticks = nrsp_launch = 0; for (int k = 0; k < 4; k++) swap_t[k] = swap_n[k] = prep_t[k] = prep_n[k] = run_t[k] = run_n[k] = 0; gap_t = gap_n = 0; last_halt = 0;
         for (int k = 0; k < 6; k++) wait_kind[k] = late_n[k] = 0;
         shift_b = 0; sdA_on = sdA_infl = sdA_k = 0; sdA_lat = sdA_cp = sdA_stt_sum = sdA_polls = sdA_nsteps = 0; sdA_err = 0; sdA_chg = sdA_early = 0;
+        cur_tk = tk; { slow(); cfg_tk = cfg1r(); if (CFGFIX && cfg_tk) cfg_restore(); }
         arm(2); profile(0x28, 0); t0 = TICKS_READ();
         for (;;) {
             try_start(0); uint32_t r;
@@ -263,7 +274,8 @@ int main(void) {
             if (rp >= nr && lp >= nl && cp >= nc && rsp_busy < 0 && pi_busy < 0) break;
         }
         uint32_t tend = now_rel(); arm(0);
-        if (SDASYNC && tk < 6 && sd_ok) { static _Alignas(16) uint8_t vb[512]; slow(); data_cache_hit_invalidate(vb, 512); int ok = disk_read(0, (BYTE *)UncachedAddr(vb), sdA_last, 1) == RES_OK; data_cache_hit_invalidate(vb, 512); ok = ok && !memcmp(vb, sdA_prev, 512); int nz = 0; for (int q = 0; q < 512; q++) nz += vb[q] != 0; say("V,%d,nonzero=%d\n", tk, nz); say("V,%d,last_sector_matches_fatfs=%d\n", tk, ok); } tot_bad += bad_words;
+        if (cfg_tk) say("C,%d,cfg1_at_start=%lu\n", tk, (unsigned long)cfg_tk);
+        if (SDASYNC && tk < 6 && sd_ok) { static _Alignas(16) uint8_t vb[512]; slow(); data_cache_hit_invalidate(vb, 512); int ok = disk_read(0, (BYTE *)UncachedAddr(vb), sdA_last, 1) == RES_OK; data_cache_hit_invalidate(vb, 512); cfg_restore(); ok = ok && !memcmp(vb, sdA_prev, 512); int nz = 0; for (int q = 0; q < 512; q++) nz += vb[q] != 0; say("V,%d,nonzero=%d\n", tk, nz); say("V,%d,last_sector_matches_fatfs=%d\n", tk, ok); } tot_bad += bad_words;
         for (int i = 0; i < NN - 1; i++) { uint32_t w = st[i] > rdy[i] ? st[i] - rdy[i] : 0; wait_kind[NK[i]] += w; if (TO_US(w) > 50) late_n[NK[i]]++; }
         tok_ms[tk] = TO_US(tend) / 1000.0; sum += tok_ms[tk]; if (tok_ms[tk] < mn) mn = tok_ms[tk]; if (tok_ms[tk] > mx) mx = tok_ms[tk];
         if (LOGEVERY == 1 || tk % LOGEVERY == 0 || bad_words || tk == NTOK - 1) {
@@ -281,6 +293,8 @@ int main(void) {
             for (int i = 0; i < NN; i += 8) { say("N%d", tk); for (int k = i; k < i + 8 && k < NN; k++) say(",%d:%lu:%lu:%lu", k, (unsigned long)(TO_US(st[k]) + 0.5), (unsigned long)(TO_US(en[k]) + 0.5), (unsigned long)(TO_US(rdy[k]) + 0.5)); say("\n"); flush(); }
         }
     }
+    for (uint32_t k = 0; k < cap_n; k++) say("CAP,tk=%lu,load=%lu,got=%08lx,exp=%08lx,id=%08lx,fast=%08lx,cfg1=%lu\n", (unsigned long)cap_tk[k], (unsigned long)cap_i[k], (unsigned long)cap_got[k], (unsigned long)cap_exp[k], (unsigned long)cap_id[k], (unsigned long)cap_fast[k], (unsigned long)cap_cfg[k]);
+    say("CFG,fix=%d,fail=%lu,ncap=%lu\n", CFGFIX, (unsigned long)cfg_fail, (unsigned long)cap_n);
     say("S,tokens=%d,mean_ms=%.3f,min_ms=%.3f,max_ms=%.3f,plan_ms=509.135,bad_total=%lu\n", NTOK, sum / NTOK, mn, mx, (unsigned long)tot_bad);
     slow(); flush();
     debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n");
