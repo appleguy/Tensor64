@@ -5,8 +5,7 @@
 #include <stdio.h>
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
-#include "n64bin.h"
-DEFINE_RSP_UCODE(rsp_l1w4r); DEFINE_RSP_UCODE(rsp_w8); DEFINE_RSP_UCODE(rsp_attn);
+DEFINE_RSP_UCODE(rsp_l1w4r); DEFINE_RSP_UCODE(rsp_w8); DEFINE_RSP_UCODE(rsp_pair); DEFINE_RSP_UCODE(rsp_attn);
 #define N1_TOKEN
 #define N1_RSP
 static const uint8_t *n1_find(uint32_t cart);
@@ -60,14 +59,17 @@ static void pi_ready(void) {                   /* PWD0 window open; PI idle, int
 }
 /* ---- background reads, driven by the PI interrupt while the CPU and RSP compute. One queue in the order of use: per token stem 0, Engram matrix, stem 1,
  * 15 x 32 experts, coda. The last core visit queues the coda and the next token's stems, so they load behind the last experts, the coda and the head.
- * An item starts once ld.freed items have been released by their readers, need being the last one that used its memory. Same PWD0 rules as n1_read. */
-enum { XBYTES = 41280, NQ = 64 };
-static uint8_t *slot[20]; static int nslot; static uint32_t t_load;
-typedef struct { uint32_t at, ram, step, size; int n, need; } ld_item;      /* n pieces of size bytes, step bytes apart in the image, joined in RAM */
-static struct { ld_item q[NQ]; uint32_t cart, ram, left, last, save[2]; int put, blk, pre; volatile int freed, done, busy, hold; } ld;
+ * An item starts once its memory is free: need counts dense matrices released by their readers, tick counts finished expert pairs. Same PWD0 rules as n1_read. */
+#ifndef KEEP
+#define KEEP 2                                 /* experts per layer that stay in RAM for its next pass */
+#endif
+enum { XBYTES = 41280, NQ = 128, NSLOT = 36, HELD = 1 << 30 };
+static struct { uint8_t *p; int tick, who; } slot[NSLOT]; static int nslot; static uint32_t t_load;     /* free after pair number tick; who: layer * 256 + expert while held for the next pass */
+typedef struct { uint32_t at, ram, step, size; int n, need, tick; } ld_item;      /* n pieces of size bytes, step bytes apart in the image, joined in RAM */
+static struct { ld_item q[NQ]; uint32_t cart, ram, left, last, save[2]; int put, blk, pre; volatile int freed, tick, done, busy, hold; } ld;
 static void pi_go(uint32_t ram, uint32_t cart, uint32_t n) { REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; }
 static void ld_step(void) {                    /* PI idle, interrupts off: start the next burst or stop */
-    if (ld.hold || (!ld.left && (ld.done == ld.put || ld.q[ld.done % NQ].need > ld.freed))) { ld.busy = 0; pi_boot(); return; }
+    if (ld.hold || (!ld.left && (ld.done == ld.put || ld.q[ld.done % NQ].need > ld.freed || ld.q[ld.done % NQ].tick > ld.tick))) { ld.busy = 0; pi_boot(); return; }
     if (!ld.left) { const ld_item *t = &ld.q[ld.done % NQ]; ld.cart = 0x10000000u + n1_cart(t->at + ld.blk * t->step); ld.ram = t->ram + ld.blk * t->size; ld.left = t->size; }
     ld.busy = 1;
 #ifdef SLOWPI
@@ -96,7 +98,7 @@ static void ld_kick(void) { disable_interrupts(); if (!ld.busy) { pi_idle(); ld_
 static void ld_pause(void) { ld.hold = 1; while (ld.busy) {} }
 static void ld_resume(void) { ld.hold = 0; ld_kick(); }
 static void ld_free(int n) { if (n > ld.freed) { ld.freed = n; ld_kick(); } }
-static void ld_put(uint32_t at, const void *ram, int n, uint32_t step, uint32_t size, int need) { if (ld.put - ld.freed >= NQ) { n1_err = "load queue"; return; } ld.q[ld.put++ % NQ] = (ld_item){ at, PhysicalAddr(ram), step, size, n, need }; }
+static void ld_put(uint32_t at, const void *ram, int n, uint32_t step, uint32_t size, int need, int tick) { if (ld.put - ld.freed >= NQ) { n1_err = "load queue"; return; } ld.q[ld.put % NQ] = (ld_item){ at, PhysicalAddr(ram), step, size, n, need, tick }; MEMORY_BARRIER(); ld.put++; }   /* the PI interrupt may run here: the entry first, then the count */
 static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; uint32_t a = TICKS_READ(); ld_resume(); while (ld.done < n) if (TICKS_READ() - a > 23437500u) { n1_err = "cart load timeout"; return; } *t += TICKS_READ() - a; }
 static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
@@ -127,8 +129,7 @@ static void n1_idle(void) { if (*SP_STATUS & SP_STATUS_HALTED) return; uint32_t 
 static void rsp_start(void) { *SP_PC = 0; rsp_run_async(); }
 static void rsp_use(int want) {
     n1_idle(); if (uc == want) return; uc = want; rsp_wait();
-    if (want == UC_PAIR) rsp_load_code(n64bin, sizeof n64bin, 0);
-    else { rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : want == UC_W8 ? &rsp_w8 : &rsp_attn; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0); }
+    rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : want == UC_PAIR ? &rsp_pair : want == UC_W8 ? &rsp_w8 : &rsp_attn; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0);
 }
 /* W4 products, see n1.h. Up to 8 groups of 64 inputs fit one launch, which covers every row block; the kernel publishes finished row blocks at 0xf10. */
 typedef struct { struct { uint32_t pair[32]; uint16_t rem[32]; } g[8]; struct { int16_t hi, lo; } bias[8]; } A16 n1_opnd;
@@ -190,45 +191,75 @@ static const n1_lane *n1_rsp_dots(const n1_kv *kv, const int16_t *c4, int n) { r
 static const n1_lane *n1_rsp_sums(const n1_kv *kv, const int16_t *w, int n) { return attn_run(1, kv->v, w, 2048, (n + 15) >> 4); }
 static uint8_t *pb;                            /* uncached: us 2048, lut 2304, scratch 4096 (832 used) */
 /* dense matrices have fixed places: q/k/v, o, gate in n1_buf; up in the expert slots; down over q/k/v and o; the Engram matrix over gate */
+/* the experts of a visit in the order they are used: item is the queue number that brings each one, rank its place in the routing order. After them the queue holds guesses for the next visit */
+static struct { int site, t0, first, last, item[32]; uint8_t slot[32], rank[32], gslot[NSLOT], gid[NSLOT]; int16_t ids[15][32]; } ex = { .site = -1, .last = -1 };
 static int ld_x, ld_stems = -1;                /* the next item to use, or the first expert of this visit; first item of the next token's stems when queued */
 static uint8_t *dplace[5];
+static int busy_until(const uint8_t *p, int n) { int t = 0; for (int i = 0; i < nslot; i++) if (slot[i].p < p + n && p < slot[i].p + XBYTES && slot[i].tick > t) t = slot[i].tick; return t; }
 static int ld_dense(int d, int qo, int g, int u) {      /* arguments: when the places of q/k/v and o, gate, up are free. Returns the first item */
     static const uint8_t b[5] = { 0, 3, 4, 5, 6 }, n[5] = { 8, 4, 9, 9, 9 }; int f = ld.put; const int need[5] = { qo, qo, g, u, f + 2 };
-    for (int i = 0; i < 5; i++) ld_put(N1_DENSE[7 * d + b[i]][0].cart, dplace[i], n[i], 33024, 33024, need[i]);
+    for (int i = 0; i < 5; i++) ld_put(N1_DENSE[7 * d + b[i]][0].cart, dplace[i], n[i], 33024, 33024, need[i], d == 2 ? busy_until(dplace[i], n[i] * 33024) : 0);
     return f;
 }
 static void ld_stem(int c) {                   /* both stems and the Engram matrix between them; c: first item of the dense layer before */
-    int a = ld_dense(0, c + 5, c + 3, c + 4), e = ld.put; ld_put(N1_NGRAM[0][0].cart, dplace[2], 2, 66048, 66048, a + 3); ld_dense(1, a + 5, e + 1, a + 4);
+    int a = ld_dense(0, c + 5, c + 3, c + 4), e = ld.put; ld_put(N1_NGRAM[0][0].cart, dplace[2], 2, 66048, 66048, a + 3, 0); ld_dense(1, a + 5, e + 1, a + 4);
 }
 /* a first token, or one after an error, starts with an empty queue */
-static void n1_wake(void) { if (ld_x != ld_stems) { ld_pause(); ld.put = ld.done = ld.freed = ld.blk = ld.left = ld_x = 0; ld_stem(-5); } ld_stems = -1; ld_resume(); }
+static void n1_wake(void) { if (ld_x != ld_stems) { ld_pause(); ld.put = ld.done = ld.freed = ld.tick = ld.blk = ld.left = ld_x = 0; ex.site = -1; ld_stem(-5); } ld_stems = -1; ld_resume(); }
 static void n1_rest(void) { ld_pause(); }
 static void n1_freed(void) { ld_free(ld_x); }
 static const uint8_t *n1_streamed(const t64_blk *b) {  /* next queued matrix; the RSP may still be reading the one before it */
     int i = ld_x; if (i >= ld.put || ld.q[i % NQ].at != b->cart) { n1_err = "load order"; return n1_buf; }
     ld_x = i + 1; ld_free(i - 1); ld_resume(); ld_wait(i + 1, &t_pi); return (const uint8_t *)(0x80000000u + ld.q[i % NQ].ram);
 }
-static void n1_prefetch(int L, const int16_t *ids, int last) {
-    int s = ld_x = ld.put; ld_free(s); for (int e = 0; e < 32; e++) ld_put(N1_EXPERT[L][ids[e]], slot[e % nslot], 1, 0, XBYTES, e < nslot ? 0 : s + e - nslot + 1);
-    if (last) { int c = ld_dense(2, 0, 0, ld.put); ld_stems = c + 5; ld_stem(c); } ld_resume();
+/* 21 to 25 of a layer's 32 experts come back in its next pass, nearly always the highest ranked. So the two highest stay in RAM, and while the
+ * bus would be idle the next visit's experts are read by guess: its layer's choice one pass earlier, or in pass 0 the token before */
+static void n1_prefetch(int L, const int16_t *ids, int site) {
+    uint8_t rank[256], idle[NSLOT]; int n = 0, f = 0, nf = 0, u = 0, keep = site < 10 && nslot >= 30 ? KEEP : 0; memset(rank, 255, sizeof rank); for (int e = 0; e < 32; e++) rank[ids[e]] = e;
+    if (ex.site != site) { for (int i = 0; i < nslot; i++) { slot[i].tick = 0; slot[i].who = -1; } ex.first = ld.put; }
+    disable_interrupts(); int cut = ld.done + (ld.busy || ld.left || ld.blk), end = ld.put; if (cut < ex.first) cut = ex.first; if (end > cut) ld.put = cut; enable_interrupts();   /* drop the guesses not yet begun */
+    int t0 = ex.t0 = ld.tick; uint32_t got = 0;
+    void use(int i, int item, int r) { ex.slot[n] = i; ex.item[n] = item; ex.rank[n] = r; got |= 1u << r; if (r < keep) { slot[i].tick = HELD; slot[i].who = L << 8 | ids[r]; } else { slot[i].tick = t0 + n / 2 + 1; slot[i].who = -1; } n++; }
+    /* memory for the next read: what is idle now, then what this visit gives back, in order */
+    int next(void) { if (f < nf) return idle[f++]; while (u < n && slot[ex.slot[u]].tick == HELD) u++; return u < n ? ex.slot[u++] : -1; }
+    for (int k = ex.first; k < end; k++) { int i = ex.gslot[k - ex.first], r = rank[ex.gid[k - ex.first]]; if (k < ld.put && r < 32) use(i, k + 1, r); else slot[i].tick = 0; }
+    for (int i = 0; i < nslot; i++) { int w = slot[i].who; if (slot[i].tick == HELD && w >= 0 && w >> 8 == L && !(rank[w & 255] < 32 && got >> rank[w & 255] & 1)) { if (rank[w & 255] < 32) use(i, 0, rank[w & 255]); else { slot[i].tick = 0; slot[i].who = -1; } }
+        if (slot[i].tick <= t0) { slot[i].tick = 0; idle[nf++] = i; } }
+    for (int e = 0; e < 32; e++) if (!(got >> e & 1)) { int i = next(); if (i < 0 || slot[i].tick > t0 + n / 2) { n1_err = "expert slots"; return; }
+        ld_put(N1_EXPERT[L][ids[e]], slot[i].p, 1, 0, XBYTES, 0, slot[i].tick); use(i, ld.put, e); }
+    memcpy(ex.ids[site], ids, 64); ex.first = ld.put; ex.site = site + 1;
+    if (site == 14) { ex.last = site; int c = ld_dense(2, 0, 0, 0); ld_stems = c + 5; ld_stem(c); }
+    else if (site >= 4 || ex.last == 14) { int M = (site + 1) % 5, g = 0; const int16_t *q = ex.ids[site >= 4 ? site - 4 : site + 1];
+        memset(rank, 0, sizeof rank); for (int i = 0; i < nslot; i++) if (slot[i].who >= 0 && slot[i].who >> 8 == M) rank[slot[i].who & 255] = 1;
+        for (int e = 0, i; e < 32; e++) if (!rank[q[e]]) { if ((i = next()) < 0) break; ex.gslot[g] = i; ex.gid[g++] = q[e]; ld_put(N1_EXPERT[M][q[e]], slot[i].p, 1, 0, XBYTES, 0, slot[i].tick); slot[i].tick = HELD; } }
+    ld_resume();
 }
-static struct { const int16_t *x1, *x2, *mq; int gs, cs, e; } pj; static uint16_t pout[1536] A16;
+/* two experts per launch, see gen_pair.py. The sums are integers, 8 rows of low halves then 8 of high halves, and stay in RAM between launches */
+static struct { const int16_t *mq; int e; } pj; static n1_lane pout[64] A16;
+static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2], pad[2]; int16_t k[16]; } pcmd A16;
+_Static_assert(sizeof pcmd == 96, "pair command");
 static void pairs_next(void) {
-    int e = pj.e; ld_wait(ld_x + e + 2, &t_load); if (n1_err) return;
-    const uint32_t a[14] = { 1, PhysicalAddr(pj.x1), PhysicalAddr(pj.x2), PhysicalAddr(slot[e % nslot]), PhysicalAddr(slot[(e + 1) % nslot]), PhysicalAddr(pb + 4096), PhysicalAddr(pb + 2048), PhysicalAddr(pb + 2304), PhysicalAddr(pout), 1 + (e > 0), pj.gs, pj.cs, pj.mq[e], pj.mq[e + 1] };
-    memcpy(args, a, sizeof a); data_cache_hit_writeback(args, 64); rsp_load_data(args, 56, 4032); rsp_start(); pj.e = e + 2;
+    static const uint16_t at[6] = { 0xc20, 0xca0, 0xda0, 0xe20, 0xd20, 0xea0 }; static const uint8_t stripe[6] = { 0, 1, 0, 1, 2, 2 };
+    int e = pj.e, a = ex.item[e], b = ex.item[e + 1]; ld_wait(a > b ? a : b, &t_load); if (n1_err) return;
+    uint32_t p[2] = { PhysicalAddr(slot[ex.slot[e]].p), PhysicalAddr(slot[ex.slot[e + 1]].p) };
+    for (int i = 0; i < 6; i++) pcmd.down[i] = (p[i == 2 || i == 3 || i == 5] + 8 * N1_TILE * stripe[i]) | (uint32_t)at[i] << 20;
+    for (int i = 0; i < 2; i++) { pcmd.up[i] = p[i] + 24 * N1_TILE; pcmd.k[14 + i] = pj.mq[ex.rank[e + i]]; }
+    data_cache_hit_writeback(&pcmd, sizeof pcmd); rsp_load_data(&pcmd, sizeof pcmd, 0xfa0); rsp_start(); pj.e = e + 2;
 }
-/* the shared up projection of x2 first, integers in and out; then the pair kernel over the experts as they arrive */
+/* the shared up projection of x2 first; then the pair kernel over the experts as they arrive */
 static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int16_t *x2, const int16_t *mq, int gs, int cs) {
-    static uint8_t zero[4096] A16; uint16_t *w = (uint16_t *)(pb + 2048); n1_opnd *o = opnd + 2; const int16_t *x = x2;
+    static int16_t seed[16][4] A16; n1_opnd *o = opnd + 2; const int16_t *x = x2; if (cs < 2) { n1_err = "content shift"; return; }
     for (int g = 0; g < 8; g++) { int sum = 0; for (int j = 0; j < 32; j++, x += 2) { int l = x[0], r = x[1]; o->g[g].pair[j] = (uint32_t)l << 16 | (uint16_t)((r >> 4) - l); o->g[g].rem[j] = (uint16_t)(r << 12); sum += l + r; } o->bias[g].hi = (-sum) >> 4; o->bias[g].lo = (-sum) & 15; }
-    data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], 1, 0, 8); res_on = 1; data_cache_hit_writeback(x1, 1024); data_cache_hit_writeback(x2, 1024); data_cache_hit_invalidate(pout, sizeof pout);
-    n1_idle(); for (int i = 0; i < 32; i++) { int32_t u = w4_at(res[1] + 2 * (i & ~7), i & 7); w[i] = u; w[32 + i] = u >> 16; w[64 + i] = u >> 31; }
-    rsp_use(UC_PAIR); rsp_load_data(zero, 4096, 0); pj.x1 = x1; pj.x2 = x2; pj.mq = mq; pj.gs = gs; pj.cs = cs; pj.e = 0; pairs_next();
+    data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], 1, 0, 8); res_on = 1; data_cache_hit_writeback(x1, 1024); data_cache_hit_writeback(x2, 1024);
+    for (int g = 0; g < 16; g++) { int a = 0; const int16_t *v = (g < 8 ? x1 : x2 - 512) + 64 * g; for (int j = 0; j < 64; j++) a -= v[j]; seed[g][0] = a >> 4; seed[g][1] = a & 15; a *= 17; seed[g][2] = a >> 16; seed[g][3] = a; }
+    data_cache_hit_writeback(seed, sizeof seed); memset(pout, 0, sizeof pout); data_cache_hit_writeback_invalidate(pout, sizeof pout);
+    uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 8191, -8191 }; memcpy(pcmd.k, k, sizeof k);
+    pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(x2); pcmd.seeds = PhysicalAddr(seed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
+    rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
 }
 static void n1_rsp_pairs_get(int64_t *acc) {
-    for (;;) { uint32_t t = TICKS_READ(); rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; if (n1_err) return; ld_free(ld_x + pj.e); if (pj.e == 32) { ld_x += 32; break; } pairs_next(); }
-    const uint16_t *o = pout; for (int i = 0; i < 512; i++) { int b = 96 * (i / 32) + (i & 31); acc[i] = ((int64_t)(int16_t)o[b + 64] << 32) + ((uint32_t)o[b + 32] << 16) + o[b]; }
+    for (;;) { uint32_t t = TICKS_READ(); rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; if (n1_err) return; ld.tick = ex.t0 + pj.e / 2; ld_kick(); if (pj.e == 32) { ld_x = ex.first; ld_free(ld_x); break; } pairs_next(); }
+    for (int i = 0; i < 64; i++, acc += 8) for (int j = 0; j < 8; j++) acc[j] = (int32_t)((uint32_t)(uint16_t)pout[i].hi[j] << 16 | pout[i].lo[j]);
 }
 
 /* ---- Engram table: file on SD, read by sector through a cluster map (the file may be fragmented) */
@@ -288,7 +319,10 @@ static const char *n1_setup(void) {
     memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all();
     enum { SLOT = XBYTES + 32 }; uint8_t *q = 0; for (nslot = (heap_free() - 0x20000) / SLOT; nslot > 20 || (nslot >= 8 && !(q = memalign(16, nslot * SLOT + 16))); nslot--) {}
     if (!q) return "out of memory for experts";
-    data_cache_hit_writeback_invalidate(q, nslot * SLOT); for (int i = 0; i < nslot; i++) slot[i] = q + 16 + i * SLOT;
+    data_cache_hit_writeback_invalidate(q, nslot * SLOT);
+    /* the core visits do not use n1_buf when every block of theirs is kept: 16 more slots, first in line so that the coda can load early */
+    int nb = nkept == 52 ? 16 : 0; _Static_assert(16 * SLOT <= 700016, "slots in n1_buf");
+    for (int i = 0; i < nslot; i++) slot[nb + i].p = q + 16 + i * SLOT; for (int i = 0; i < nb; i++) slot[i].p = n1_buf + i * SLOT; nslot += nb;
     dplace[0] = dplace[4] = n1_buf; dplace[1] = n1_buf + 264208; dplace[2] = dplace[1] + 132112; dplace[3] = q + 16;
     _Static_assert(264208 + 132112 + 297216 + 32 <= 700032 && 297216 <= 8 * SLOT - 32, "dense places"); data_cache_hit_writeback_invalidate(n1_buf, 700016);
     register_PI_handler(ld_irq); set_PI_interrupt(1); return n1_err;

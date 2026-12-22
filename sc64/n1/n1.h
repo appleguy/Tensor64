@@ -42,7 +42,7 @@ static uint32_t n1_crcs(const int16_t *x, int n) { uint32_t c = ~0u; for (int i 
 #define N1_SITE(i) ((void)0)           /* core visit 0..14; dense -2, -1, 15; whole-token values 99 */
 #endif
 #ifdef N1_RSP                          /* exact replacements supplied by the includer */
-static void n1_prefetch(int L, const int16_t *ids, int last);  /* start loading the routed experts; after the last core visit also the next dense layers */
+static void n1_prefetch(int L, const int16_t *ids, int site);  /* start loading the routed experts; after the last core visit also the next dense layers */
 static const uint8_t *n1_streamed(const t64_blk *b);           /* dense weights read ahead, in the order n1_step uses them */
 static void n1_freed(void);                                    /* everything asked for so far has been used */
 static void n1_wake(void); static void n1_rest(void);          /* background reads run only inside n1_step */
@@ -271,7 +271,7 @@ static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
     float top[33], t = 0; int m = 0; for (int i = 0; i < 256; i++) { float v = o[i]; if (m == 32 && !(v > top[31])) continue; int j = m < 32 ? m++ : 31; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
     for (int e = 0; e < 32; e++) t = e ? t + s[ids[e]] : s[ids[e]];
 #ifdef N1_RSP
-    n1_prefetch(L, ids, site == 14);
+    n1_prefetch(L, ids, site);
 #endif
     if (t < 1e-9f) t = 1e-9f;
     for (int e = 0; e < 32; e++) { int32_t m = n1_rne(s[ids[e]] / t * 32768.f); mq[e] = m > 32767 ? 32767 : m; }

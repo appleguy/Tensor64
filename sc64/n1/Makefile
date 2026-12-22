@@ -1,4 +1,4 @@
-# Needs beside it: n1_map.h (gen_map.py), n64bin.h, rsp_l1w4r.S, rsp_w8.S (gen_w8.py), rsp_attn.S (gen_attn.py), inc/fatfs, obj/{options,exact,fast}.inc
+# Needs beside it: n1_map.h (gen_map.py), rsp_l1w4r.S, rsp_w8.S (gen_w8.py), rsp_pair.S (gen_pair.py), rsp_attn.S (gen_attn.py), inc/fatfs, obj/{options,exact,fast}.inc
 N64_INST ?= $(HOME)/.local/share/n64-toolchain
 BUILD_DIR = obj
 N64_CFLAGS += -O2 -ffp-contract=off
@@ -11,10 +11,10 @@ all: samptest.z64 demo.z64 demotest.z64 layer.z64 token.z64 romcheck.z64
 $(BUILD_DIR)/romcheck.elf: $(BUILD_DIR)/romcheck.o
 romcheck.z64: N64_ROM_TITLE = "T64 romcheck"
 $(BUILD_DIR)/layer.elf: $(BUILD_DIR)/layer.o
-$(BUILD_DIR)/token.elf: $(addprefix $(BUILD_DIR)/,token.o rsp_l1w4r.o rsp_w8.o rsp_attn.o)
+$(BUILD_DIR)/token.elf: $(addprefix $(BUILD_DIR)/,token.o rsp_l1w4r.o rsp_w8.o rsp_pair.o rsp_attn.o)
 layer.z64: N64_ROM_TITLE = "T64 N1 layer"
 token.z64: N64_ROM_TITLE = "T64 N1 token"
-RSPO = $(addprefix $(BUILD_DIR)/,rsp_l1w4r.o rsp_w8.o rsp_attn.o)
+RSPO = $(addprefix $(BUILD_DIR)/,rsp_l1w4r.o rsp_w8.o rsp_pair.o rsp_attn.o)
 $(BUILD_DIR)/demo.elf: $(BUILD_DIR)/demo.o $(RSPO)
 $(BUILD_DIR)/demotest.elf: $(BUILD_DIR)/demotest.o $(RSPO)
 $(BUILD_DIR)/samptest.elf: $(BUILD_DIR)/samptest.o $(RSPO)
