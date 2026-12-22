@@ -9,8 +9,14 @@
 DEFINE_RSP_UCODE(rsp_l1w4r); DEFINE_RSP_UCODE(rsp_route);
 #define N1_TOKEN
 #define N1_RSP
+static const uint8_t *n1_find(uint32_t cart);
+#define N1_KEPT(c) n1_find(c)
+static uint32_t t_cpu[2];
+#define N1_T0 uint32_t t0_ = TICKS_READ()
+#define N1_T1(k) (t_cpu[k] += TICKS_READ() - t0_)
 #include "n1.h"
 static void pi_disarm(void);
+static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.total - s.used; }
 #define RES_OFF ((N1_CART_END + 15u) & ~15u)
 #define IN_OFF ((RES_OFF + N1_RESIDENT_BYTES + 15u) & ~15u)
 #define A16 __attribute__((aligned(16)))
@@ -34,10 +40,11 @@ static int sc64_cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) {
 static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x53430000u | m); armed = m; arm_t = TICKS_READ(); }
 static void pi_disarm(void) { if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
 static void pi_dma(uint32_t ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; pi_idle(); REG(0x10) = 2; }
+static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     uint32_t t = TICKS_READ(), ram = PhysicalAddr(d), cart = 0x10000000u + n1_cart(o); data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); disable_interrupts();
 #ifndef SLOWPI
-    if (n >= 4096) {
+    if (n >= 4096 && !slow_read) {
         if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = 0; }
         if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(2);
         pi_profile(0x28, 0);
@@ -115,6 +122,23 @@ static void n1_row(uint8_t *d, uint32_t r) {
     uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = s; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; }
     memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; }
 
+/* Core weights are used three times a token: keep them in RAM, then as much of the head and adapters as fits. Each block is checked against a second read at standard timing. */
+static struct { uint32_t cart; uint8_t *p; } kept[48]; static int nkept; static uint32_t kept_bytes;
+static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) if (kept[i].cart == cart) return kept[i].p; return 0; }
+static int n1_hold(const t64_blk *b, int one) {
+    uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; }
+    if (nkept == 48 || heap_free() < (int)n + 0x20000) return 0;
+    uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
+    for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
+        if (t == 3) { n1_err = "weights read differently twice"; return 0; } if (!o) kept[nkept].cart = b->cart; }
+    kept[nkept++].p = p; kept_bytes += n; return 1;
+}
+static void n1_hold_all(void) {
+    n1_hold(N1_REFINE[0], 0);
+    for (int L = 0; L < 5; L++) { n1_hold(N1_QKV[L], 0); n1_hold(N1_O[L], 0); n1_hold(N1_SHARED[L], 0); for (const t64_blk *b = N1_ROUTE[L]; b->bytes; b++) n1_hold(b, 1); }
+    for (const t64_blk *b = N1_HEAD[0]; b->bytes; b++) if (!n1_hold(b, 1)) return;
+    for (int L = 0; L < 5; L++) if (!n1_hold(N1_AD2[L], 0) || !n1_hold(N1_AD3[L], 0)) return;
+}
 static n1_state *n1_st;
 /* boot_pi must be read before anything else changes the PI timing: call first in main */
 static void n1_boot(void) { for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i); }
@@ -123,5 +147,5 @@ static const char *n1_setup(void) {
     n1_res = memalign(16, N1_RESIDENT_BYTES + 32); n1_buf = memalign(16, 700032); pb = malloc_uncached(0x70000); n1_st = memalign(16, sizeof *n1_st);
     if (!n1_res || !n1_buf || !pb || !n1_st) return "out of memory (needs the Expansion Pak)";
     n1_res += 16; n1_buf += 16;                /* n1_read uses the 8 bytes before a buffer */
-    n1_read(n1_res, RES_OFF, (N1_RESIDENT_BYTES + 15) & ~15u); memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); return 0;
+    n1_read(n1_res, RES_OFF, (N1_RESIDENT_BYTES + 15) & ~15u); memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all(); return n1_err;
 }

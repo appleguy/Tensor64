@@ -19,16 +19,16 @@ int main(void) {
     n1_boot();
     debug_init_usblog(); rsp_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE); display_show(display_get()); wait_ms(1500);
     for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
-    const char *err = n1_setup(); pi_disarm(); debugf("SD,csize=%lu,breaks=%lu,mem=%d\n", (unsigned long)sd_csize, (unsigned long)sd_breaks, get_memory_size()); wait_ms(100);
+    const char *err = n1_setup(); pi_disarm(); debugf("KEPT,%d,bytes=%lu,free=%d\n", nkept, (unsigned long)kept_bytes, heap_free()); debugf("SD,csize=%lu,breaks=%lu,mem=%d\n", (unsigned long)sd_csize, (unsigned long)sd_breaks, get_memory_size()); wait_ms(100);
     if (err) { debugf("ERR,%s\nSAVE_DMA_COMPLETE,DONE\n", err); while (1) {} }
     n1_state *s = n1_st; n1_read(in, IN_OFF, sizeof in); pi_disarm();
     const uint32_t *p = in + 1; float total = 0; int steps = 0;
     for (uint32_t q = 0; q < in[0]; q++) { int n = p[0], m = p[1], t = 0; const uint32_t *id = p + 2; p += 2 + n; s->n = 0;
         for (int i = 0; i < m; i++) {
-            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_pi = t_sd = t_gemv = t_pair = t_w8 = 0; uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); a = TICKS_READ() - a; line_out();
+            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_cpu[0] = t_cpu[1] = t_pi = t_sd = t_gemv = t_pair = t_w8 = 0; uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); a = TICKS_READ() - a; line_out();
             if (!g_trace) { total += a / 46875.f; steps++; }
             debugf("T %lu %d %d %08lx %.1f\n", (unsigned long)q, i, t, (unsigned long)n1_crcf(y, 2048), a / 46875.); wait_ms(15);
-            if (i % 16 == 7) { debugf("P %d pi=%.1f sd=%.1f gemv=%.1f pair=%.1f w8=%.1f\n", i, t_pi / 46875., t_sd / 46875., t_gemv / 46875., t_pair / 46875., t_w8 / 46875.); wait_ms(15); }
+            if (i % 16 == 7) { debugf("P %d pi=%.1f sd=%.1f gemv=%.1f pair=%.1f w8=%.1f attn=%.1f choose=%.1f\n", i, t_pi / 46875., t_sd / 46875., t_gemv / 46875., t_pair / 46875., t_w8 / 46875., t_cpu[0] / 46875., t_cpu[1] / 46875.); wait_ms(15); }
             if (n1_err || (i >= n - 1 && !t)) break;
         }
         if (n1_err) break; }
