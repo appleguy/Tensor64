@@ -117,28 +117,47 @@ static void rsp_use(int want) {
     if (want == UC_PAIR) rsp_load_code(n64bin, sizeof n64bin, 0);
     else { rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : want == UC_ROUTE ? &rsp_route : &rsp_attn; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0); }
 }
-static struct { struct { uint32_t pair[32]; uint16_t rem[32]; } g[8]; struct { int16_t hi, lo; } bias[8]; } A16 opnd;
-_Static_assert(sizeof opnd == 1568, "operand");
-static uint16_t res[64 * 48] A16; static uint32_t args[16] A16;
-static void n1_rsp_gemv(int64_t *o, const uint8_t *t, int rows, int cols, const int16_t *q) {
-    uint32_t t0 = TICKS_READ(); int G = cols / 64, R = rows / 32; rsp_use(UC_GEMV);
-    for (int g0 = 0; g0 < G; g0 += 8) { int k = G - g0 < 8 ? G - g0 : 8; const int16_t *a = q + 64 * g0;
-        for (int g = 0; g < k; g++) { int sum = 0; for (int j = 0; j < 32; j++) { int l = *a++, r = *a++; opnd.g[g].pair[j] = (uint32_t)l << 16 | (uint16_t)((r >> 4) - l); opnd.g[g].rem[j] = (uint16_t)((r & 15) << 12); sum += l + r; } opnd.bias[g].hi = (-sum) >> 4; opnd.bias[g].lo = (-sum) & 15; }
-        data_cache_hit_writeback(&opnd, sizeof opnd);
-        /* tiles are row-block major: with 8 groups or fewer one launch covers every row block */
-        int per = G <= 8 ? R : 1; for (int r0 = 0; r0 < R; r0 += per) {
-            args[0] = PhysicalAddr(&opnd); args[1] = PhysicalAddr(t + (r0 * G + g0) * N1_TILE); args[2] = PhysicalAddr(res); args[3] = per; args[4] = args[5] = args[6] = 0; args[7] = k;
-            data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(res, 128 * per); rsp_load_data(args, 32, 0xf00); rsp_go("gemv timeout");
-            for (int i = 0; i < 32 * per; i++) { int j = 2 * (i & ~7) + (i & 7); o[32 * r0 + i] += (int32_t)((uint32_t)res[j + 8] << 16 | res[j]); } } }
+/* W4 products. Up to 8 groups of 64 inputs fit one launch, which covers every row block; wider inputs take several, each packed while the one before runs. */
+typedef struct { struct { uint32_t pair[32]; uint16_t rem[32]; } g[8]; struct { int16_t hi, lo; } bias[8]; } A16 n1_opnd;
+_Static_assert(sizeof(n1_opnd) == 1568, "operand");
+static n1_opnd opnd[2]; static uint16_t res[2][64 * 36] A16; static uint32_t args[16] A16; static uint32_t t_gwait;
+static inline int32_t ri(float v) { v += 12582912.f; int32_t u; memcpy(&u, &v, 4); return u; }      /* 0x4B400000 + nearest even integer */
+static void w4_pack(n1_opnd *o, const float *x, float inv, int k) {
+    for (int g = 0; g < k; g++) { int sum = 0; uint32_t *pr = o->g[g].pair; uint16_t *rm = o->g[g].rem;
+        for (int j = 0; j < 32; j++, x += 2) { int l = ri(x[0] * inv) - 0x4B400000, r = ri(x[1] * inv) - 0x4B400000; pr[j] = (uint32_t)l << 16 | (uint16_t)((r >> 4) - l); rm[j] = (uint16_t)(r << 12); sum += l + r; }
+        o->bias[g].hi = (-sum) >> 4; o->bias[g].lo = (-sum) & 15; }
+    data_cache_hit_writeback(o, sizeof *o);
+}
+static void w4_acc(int32_t *a, const uint16_t *p, int rows, int first) {
+    int32_t bad = 0; for (int i = 0; i < rows; i += 8, p += 16) for (int j = 0; j < 8; j++) { int32_t v = (int32_t)((uint32_t)p[j + 8] << 16 | p[j]); if (first) a[i + j] = v; else { int32_t s = (int32_t)((uint32_t)a[i + j] + (uint32_t)v); bad |= (s ^ v) & (s ^ a[i + j]); a[i + j] = s; } }
+    if (bad < 0) n1_err = "Q6 range";
+}
+static void w4_wait(void) { uint32_t t = TICKS_READ(); rsp_finish("gemv timeout"); t_gwait += TICKS_READ() - t; }
+static void n1_w4(float *y, const uint8_t *t, int rows, int cols, const float *x) {
+    static int32_t a[512]; uint32_t t0 = TICKS_READ(); float pk = n1_peak(x, cols); if (pk < 1e-8f) pk = 1e-8f; float s = pk / 8191.f, inv = 1.f / s, f = s / 64.f; int G = cols / 64, R = rows / 32, n = 0;
+    rsp_use(UC_GEMV);
+    for (int g0 = 0; g0 < G; g0 += 8, n++) { int k = G - g0 < 8 ? G - g0 : 8; n1_opnd *o = opnd + (n & 1); w4_pack(o, x + 64 * g0, inv, k);
+        if (n) { w4_wait(); w4_acc(a, res[~n & 1], rows, n == 1); }
+        args[0] = PhysicalAddr(o); args[1] = PhysicalAddr(t + g0 * N1_TILE); args[2] = PhysicalAddr(res[n & 1]); args[3] = R; args[4] = args[5] = 0; args[6] = (G - k) * N1_TILE; args[7] = k;
+        data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(res[n & 1], 128 * R); rsp_load_data(args, 32, 0xf00); rsp_start(); }
+    w4_wait(); const uint16_t *p = res[~n & 1];
+    if (n > 1) { w4_acc(a, p, rows, 0); for (int i = 0; i < rows; i++) y[i] = (float)a[i] * f; }
+    else for (int i = 0; i < rows; i += 8, p += 16, y += 8) for (int j = 0; j < 8; j++) y[j] = (float)(int32_t)((uint32_t)p[j + 8] << 16 | p[j]) * f;
     t_gemv += TICKS_READ() - t0;
+}
+static void n1_rsp_gemv(int64_t *o, const uint8_t *t, int rows, int cols, const int16_t *q) {    /* integer in, integer out: only the experts' shared up projection */
+    static float x[512]; if (cols > 512) { n1_err = "gemv width"; return; } for (int i = 0; i < cols; i++) x[i] = q[i];
+    rsp_use(UC_GEMV); w4_pack(opnd, x, 1.f, cols / 64); args[0] = PhysicalAddr(opnd); args[1] = PhysicalAddr(t); args[2] = PhysicalAddr(res); args[3] = rows / 32; args[4] = args[5] = args[6] = 0; args[7] = cols / 64;
+    data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(res, 4 * rows); rsp_load_data(args, 32, 0xf00); rsp_go("gemv timeout"); const uint16_t *p = res[0];
+    for (int i = 0; i < rows; i++) { int j = 2 * (i & ~7) + (i & 7); o[i] += (int32_t)((uint32_t)p[j + 8] << 16 | p[j]); }
 }
 static struct { uint32_t cart; int32_t sum[128]; } wsum[26]; static int nsum;   /* 10 router + 16 head blocks */
 static void n1_rsp_w8(int32_t *d, const uint8_t *b, uint32_t cart, const int16_t *x) {
     static uint16_t xq[512] A16; uint32_t t0 = TICKS_READ(); int k = 0; while (k < nsum && wsum[k].cart != cart) k++;
     if (k == nsum) { if (k == 26) { n1_err = "W8 blocks"; return; } nsum++; wsum[k].cart = cart; const int8_t *w = (const int8_t *)b; for (int r = 0; r < 128; r++) { int s = 0; for (int i = 0; i < 512; i++) s += *w++; wsum[k].sum[r] = s; } }
-    for (int i = 0; i < 512; i++) xq[i] = x[i] + 8192; data_cache_hit_writeback(xq, sizeof xq); data_cache_hit_invalidate(res, sizeof res);
+    for (int i = 0; i < 512; i++) xq[i] = x[i] + 8192; data_cache_hit_writeback(xq, sizeof xq); data_cache_hit_invalidate(res, 6144);
     args[0] = PhysicalAddr(xq); args[1] = PhysicalAddr(b); args[2] = PhysicalAddr(res); args[3] = 64; data_cache_hit_writeback(args, 32); rsp_use(UC_ROUTE); rsp_load_data(args, 32, 0xf00); rsp_go("w8 timeout");
-    for (int r = 0; r < 128; r++) { const uint16_t *p = res + 24 * r; int64_t s = 0; for (int l = 0; l < 8; l++) s += ((int64_t)(int16_t)p[16 + l] << 32) + ((uint32_t)p[8 + l] << 16) + p[l]; d[r] = (int32_t)((s - ((int64_t)wsum[k].sum[r] << 21)) >> 8); }
+    for (int r = 0; r < 128; r++) { const uint16_t *p = res[0] + 24 * r; int64_t s = 0; for (int l = 0; l < 8; l++) s += ((int64_t)(int16_t)p[16 + l] << 32) + ((uint32_t)p[8 + l] << 16) + p[l]; d[r] = (int32_t)((s - ((int64_t)wsum[k].sum[r] << 21)) >> 8); }
     t_w8 += TICKS_READ() - t0;
 }
 static const n1_lane *attn_run(int mode, const void *cache, const int16_t *operand, uint32_t bytes, int blocks) {

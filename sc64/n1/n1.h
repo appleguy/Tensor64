@@ -64,7 +64,12 @@ static inline int32_t n1_rne(float x) {
 #endif
 }
 static inline int32_t n1_clip(int32_t x, int32_t m) { return x > m ? m : x < -m ? -m : x; }
+#ifdef __mips__                         /* tables are aligned and big-endian */
+typedef float n1_fa __attribute__((may_alias)); typedef uint32_t n1_ua __attribute__((may_alias));
+static inline float n1_resf(uint32_t off, int i) { return ((const n1_fa *)(n1_res + off))[i]; }
+#else
 static float n1_resf(uint32_t off, int i) { uint32_t u; memcpy(&u, n1_res + off + 4 * i, 4); u = BE32(u); float f; memcpy(&f, &u, 4); return f; }
+#endif
 static float n1_half(uint16_t h) {            /* binary16 to binary32, exact */
     uint32_t e = (h >> 10) & 31, m = h & 1023, u = (uint32_t)(h & 0x8000) << 16; float f;
     if (e == 31) n1_err = "nonfinite half";
@@ -76,16 +81,19 @@ static uint16_t n1_to_half(float f) {         /* nearest even; caller floors at 
     if (e < 1) return 0x0400;
     uint32_t r = ((uint32_t)e << 10) | (m >> 13), t = m & 8191; r += t > 4096 || (t == 4096 && (r & 1)); if (r >= 0x7c00) n1_err = "KV scale range"; return (uint16_t)r;
 }
-static float n1_exp(float x) {
+static inline float n1_exp(float x) {
     if (x < -86.f) return 0;
     if (x > 87.f) x = 87.f;
     int32_t n = n1_rne(x * 0x1.715476p+0f); float r = (x * 0x1.715476p+0f - (float)n) * 0x1.62e43p-1f, p = 0x1.a01a02p-13f;
-    static const float c[7] = { 0x1.6c16c2p-10f, 0x1.111112p-7f, 0x1.555556p-5f, 0x1.555556p-3f, 0.5f, 1.f, 1.f };
-    for (int i = 0; i < 7; i++) p = p * r + c[i];
+    p = p * r + 0x1.6c16c2p-10f; p = p * r + 0x1.111112p-7f; p = p * r + 0x1.555556p-5f; p = p * r + 0x1.555556p-3f; p = p * r + 0.5f; p = p * r + 1.f; p = p * r + 1.f;
     uint32_t b = (uint32_t)(n + 127) << 23; float w; memcpy(&w, &b, 4); return p * w;
 }
 static float n1_sig(float x) { return 1.f / (1.f + n1_exp(-x)); }
+#ifdef __mips__                         /* magnitudes order like their bit patterns; a NaN is above infinity */
+static float n1_peak(const float *x, int n) { const n1_ua *u = (const n1_ua *)x; uint32_t m = 0; for (int i = 0; i < n; i++) { uint32_t b = u[i] & 0x7fffffff; if (b > m) m = b; } float a; memcpy(&a, &m, 4); if (!(a <= 3e38f)) n1_err = "nonfinite"; return a; }
+#else
 static float n1_peak(const float *x, int n) { float a = 0; for (int i = 0; i < n; i++) { float b = fabsf(x[i]); if (!(b <= 3e38f)) n1_err = "nonfinite"; if (b > a) a = b; } return a; }
+#endif
 static void n1_rms(float *y, const float *x, const float *unused, uint32_t gain) {     /* gain: resident offset or ~0u */
     (void)unused; float s = 0; for (int i = 0; i < N1_W; i++) { float q = x[i] * x[i]; s = i ? s + q : q; }
     float inv = 1.f / sqrtf(s / 512.f + 1e-5f); for (int i = 0; i < N1_W; i++) { y[i] = x[i] * inv; if (gain != ~0u) y[i] *= n1_resf(gain, i); }
@@ -106,6 +114,10 @@ static void n1_gold(int64_t *out, const uint8_t *t, int rows, int cols, const in
         for (int r = 0; r < 32; r++) { uint32_t s = t[1024 + r / 8 * 2] << 8 | t[1025 + r / 8 * 2]; out[32 * rb + r] += ((int64_t)(d[r] - 8 * sum) * s) >> 9; }
     }
 }
+/* y = W x. Matrices with the same input that lie one after another are one call with all their rows */
+#ifdef N1_RSP
+static void n1_w4(float *y, const uint8_t *t, int rows, int cols, const float *x);
+#else
 static void n1_w4(float *y, const uint8_t *t, int rows, int cols, const float *x) {
     static int16_t q[1152] __attribute__((aligned(16))); static int64_t o[1152]; float a = n1_peak(x, cols); if (a < 1e-8f) a = 1e-8f;
     float s = a / 8191.f, inv = 1.f / s, f = s / 64.f;
@@ -113,6 +125,7 @@ static void n1_w4(float *y, const uint8_t *t, int rows, int cols, const float *x
     memset(o, 0, rows * sizeof *o); N1_GEMV(o, t, rows, cols, q);
     for (int i = 0; i < rows; i++) { if (o[i] > INT32_MAX || o[i] < INT32_MIN) n1_err = "Q6 range"; y[i] = (float)(int32_t)o[i] * f; }
 }
+#endif
 /* weights already in RAM, by image offset; 0 when not kept. The includer may define N1_KEPT */
 #ifndef N1_KEPT
 #define N1_KEPT(cart) ((const uint8_t *)0)
@@ -120,13 +133,8 @@ static void n1_w4(float *y, const uint8_t *t, int rows, int cols, const float *x
 /* always stages into n1_buf */
 static const uint8_t *n1_stage(const t64_blk *b) { uint32_t n = 0; for (; b->bytes; b++) { n1_read(n1_buf + n, b->cart, b->bytes); n += b->bytes; } return n1_buf; }
 static const uint8_t *n1_load(const t64_blk *b) { const uint8_t *k = N1_KEPT(b->cart); return k ? k : n1_stage(b); }
-static void n1_glu(float *y, const uint8_t *g, const uint8_t *u, const uint8_t *d, int h, const float *x) {
-    static float a[1152], b[1152]; n1_w4(a, g, h, N1_W, x); n1_w4(b, u, h, N1_W, x);
-    for (int i = 0; i < h; i++) a[i] = a[i] * n1_sig(a[i]) * b[i];
-    n1_w4(y, d, N1_W, h, a);
-}
 #define TILES(r, c) ((r) / 32 * ((c) / 64) * N1_TILE)
-static void n1_glu3(float *y, const uint8_t *t, int h, const float *x) { n1_glu(y, t, t + TILES(h, 512), t + 2 * TILES(h, 512), h, x); }
+static void n1_glu3(float *y, const uint8_t *t, int h, const float *x) { static float a[256]; n1_w4(a, t, 2 * h, N1_W, x); for (int i = 0; i < h; i++) a[i] = a[i] * n1_sig(a[i]) * a[h + i]; n1_w4(y, t + 2 * TILES(h, 512), N1_W, h, a); }
 /* ---- W8 rows, 128 per block; logit = (dot * row scale) * m */
 static void n1_w8(float *y, const t64_blk *b, const int16_t *x, float m) {
     static int32_t d[128];
@@ -147,12 +155,14 @@ static void n1_kvq(int8_t *q, float *scale, const float *x) {
     float a = n1_peak(x, 64), s = 1.f; if (a != 0) s = n1_half(n1_to_half(a / 127.f)); float inv = 1.f / s; *scale = s;
     for (int i = 0; i < 64; i++) q[i] = n1_clip(n1_rne(x[i] * inv), 127);
 }
-static void n1_attn(float *y, const uint8_t *tq, const uint8_t *tk, const uint8_t *tv, const uint8_t *to_, const t64_blk *lo, const float *x, n1_kv *kv, int p, int append) {
-    static float q[512], w[N1_WIN], av[512]; static int32_t d[8][N1_WIN], acc[512]; static int16_t c[512] __attribute__((aligned(16))), wq[8][N1_WIN] __attribute__((aligned(16))); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15;
-    if (append) { static float k[256], v[256]; n1_w4(k, tk, 256, 512, x); n1_w4(v, tv, 256, 512, x); n1_rope(k, 4, p); n1_kv *o = N1_KVW(kv);
+/* tiles in t: q, then k and v when append */
+static void n1_attn(float *y, const uint8_t *t4, const t64_blk *lo, const float *x, n1_kv *kv, int p, int append) {
+    static float q[1024], w[N1_WIN], av[512]; static int32_t d[8][N1_WIN], acc[512]; static int16_t c[512] __attribute__((aligned(16))), wq[8][N1_WIN] __attribute__((aligned(16))); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15;
+    n1_w4(q, t4, append ? 1024 : 512, 512, x);
+    if (append) { float *k = q + 512, *v = q + 768; n1_rope(k, 4, p); n1_kv *o = N1_KVW(kv);
         for (int h = 0; h < 4; h++) { int8_t b[64] __attribute__((aligned(4))); n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3][i][p & 7] = b[i];
             n1_kvq(b, &kv->vs[h][p], v + 64 * h); for (int g = 0; g < 8; g++) memcpy(o->v[h][g][p], b + 8 * g, 8); } }
-    n1_w4(q, tq, 512, 512, x); n1_rope(q, 8, p);
+    n1_rope(q, 8, p);
     N1_T0; for (int h = 0; h < 8; h++) { float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; qs[h] = a / 8191.f;
         for (int i = 64 * h; i < 64 * h + 64; i++) c[i] = 4 * n1_clip(n1_rne(q[i] / qs[h]), 8191); }
 #ifdef N1_RSP
@@ -176,7 +186,7 @@ static void n1_attn(float *y, const uint8_t *tq, const uint8_t *tk, const uint8_
 #endif
     for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) av[64 * h + i] = (float)acc[64 * h + i] * ws[h];
     N1_T1(0); N1_TRACE(append ? "av" : "av.reread", n1_crcf(av, 512));
-    n1_w4(y, lo ? n1_load(lo) : to_, 512, 512, av);
+    n1_w4(y, n1_load(lo), 512, 512, av);
     N1_TRACE(append ? "attn" : "attn.reread", n1_crcf(y, 512));
 }
 
@@ -210,7 +220,9 @@ static void n1_route(int16_t *ids, int16_t *mq, int L, int site, const float *z)
     for (int i = 0; i < 512; i++) { float v = z[i] * 256.f, a = floorf(fabsf(v) + 0.5f); if (a > 32767.f) a = 32767.f; q[i] = v < 0 ? -(int)a : (int)a; }
     N1_TRACE("route.q", n1_crcs(q, 512)); n1_w8(s, N1_ROUTE[L], q, 1.f / 256.f); N1_TRACE("route.logit", n1_crcf(s, 256));
     N1_T0; for (int i = 0; i < 256; i++) { s[i] = n1_sig(s[i]); o[i] = s[i] + n1_resf(RES_ROUTE_OFFSET, 256 * site + i); }
-    float t = 0; for (int e = 0; e < 32; e++) { int b = -1; for (int i = 0; i < 256; i++) if (o[i] > -INFINITY && (b < 0 || o[i] > o[b])) b = i; ids[e] = b; o[b] = -INFINITY; t = e ? t + s[b] : s[b]; }
+    /* the 32 largest in order, lowest index first on a tie: insertion into a sorted list */
+    float top[33], t = 0; int m = 0; for (int i = 0; i < 256; i++) { float v = o[i]; if (m == 32 && !(v > top[31])) continue; int j = m < 32 ? m++ : 31; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
+    for (int e = 0; e < 32; e++) t = e ? t + s[ids[e]] : s[ids[e]];
 #ifdef N1_RSP
     n1_prefetch(L, ids);
 #endif
@@ -223,8 +235,8 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
     static float zr[512], z[512], r[512], u1[512], u2[512], ch[512], t[512], mid[64]; static int16_t ids[32], mq[32]; int site = 5 * pass + L; const uint8_t *w;
     N1_SITE(site);
     n1_rms(zr, x, 0, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_route(ids, mq, L, site, zr);
-    w = n1_load(N1_QKV[L]); n1_attn(r, w, w + TILES(512, 512), w + TILES(768, 512), 0, N1_O[L], zr, kv, p, 1);
-    if (L == 4) { for (int i = 0; i < 512; i++) x[i] += r[i]; n1_rms(z, x, 0, RES_REREAD_GAIN + 2048 * pass); w = n1_load(N1_QKV[L]); n1_attn(r, w, 0, 0, 0, N1_O[L], z, kv, p, 0); }
+    w = n1_load(N1_QKV[L]); n1_attn(r, w, N1_O[L], zr, kv, p, 1);
+    if (L == 4) { for (int i = 0; i < 512; i++) x[i] += r[i]; n1_rms(z, x, 0, RES_REREAD_GAIN + 2048 * pass); w = n1_load(N1_QKV[L]); n1_attn(r, w, N1_O[L], z, kv, p, 0); }
     for (int i = 0; i < 512; i++) x[i] += r[i];
     n1_rms(z, x, 0, RES_FFN_GAIN + 2048 * (site + 2));
     w = n1_load(N1_REFINE[0]); n1_glu3(t, w, 128, z); for (int i = 0; i < 512; i++) t[i] = z[i] + t[i]; n1_rms(u1, t, 0, ~0u);
@@ -245,7 +257,7 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     N1_SITE(gi - 2); n1_rms(z, x, 0, RES_ATTENTION_GAIN + 2048 * gi);
     /* one projection at a time: q k v fit the staging buffer together */
     uint8_t *keep = n1_buf; n1_stage(b[0]); n1_buf += TILES(512, 512); n1_stage(b[1]); n1_buf += TILES(256, 512); n1_stage(b[2]); n1_buf = keep;
-    n1_attn(r, keep, keep + TILES(512, 512), keep + TILES(768, 512), 0, b[3], z, kv, p, 1);
+    n1_attn(r, keep, b[3], z, kv, p, 1);
     for (int i = 0; i < 512; i++) x[i] += r[i];
     static float a[1152], c[1152]; n1_rms(z, x, 0, RES_FFN_GAIN + 2048 * gi);
     n1_w4(a, n1_load(b[4]), 1152, 512, z); n1_w4(c, n1_load(b[5]), 1152, 512, z);
@@ -255,7 +267,7 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
 static void n1_engram(float *x, n1_state *s) {
     static const uint32_t size[8] = { 1u << 22, 1u << 20, 1u << 20, 1u << 20, 1u << 18, 1u << 18, 1u << 18, 1u << 18 };
     static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
-    static float f[256], k[512], v[512], xr[512], kr[512]; int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
+    static float f[256], xr[512], kr[512]; int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
     for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[64];
         if (p < order - 1) memset(raw + 32 * b, 0, 128);
         else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= size[b] - 1; }
@@ -265,7 +277,7 @@ static void n1_engram(float *x, n1_state *s) {
     for (int d = 0; d < 4 && d <= p; d++) for (int i = 0; i < 256; i++) f[i] += s->raw[(p - d) & 3][i] * n1_resf(RES_ENGRAM_FILTER, 256 * d + i);
     for (int i = 0; i < 256; i++) if (p < (i < 32 ? 1 : i < 128 ? 2 : 3)) f[i] = 0;
     N1_TRACE("engram.feat", n1_crcf(f, 256));
-    const uint8_t *w = n1_load(N1_NGRAM[0]); n1_w4(k, w, 512, 256, f); n1_w4(v, w + TILES(512, 256), 512, 256, f);
+    const uint8_t *w = n1_load(N1_NGRAM[0]); static float kv[1024]; n1_w4(kv, w, 1024, 256, f); const float *k = kv, *v = kv + 512;
     n1_rms(xr, x, 0, ~0u); n1_rms(kr, k, 0, ~0u); float g = 0; for (int i = 0; i < 512; i++) { float m = xr[i] * kr[i]; g = i ? g + m : m; }
     g = n1_sig(g / sqrtf(512.f)); for (int i = 0; i < 512; i++) x[i] += g * v[i];
     N1_TRACE("engram.out", n1_crcf(x, 512));
