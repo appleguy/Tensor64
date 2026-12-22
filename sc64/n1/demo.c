@@ -130,5 +130,5 @@ int main(void) {
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
     if (e) { fail(e, 0); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
+    for (int sel = 0;;) { sel = menu(sel); while (style && prompts[sel].skip >> seed & 1) seed = seed % 10 + 1; run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
 }
