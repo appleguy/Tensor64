@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""N1 host reference: greedy decoder in the console's integer arithmetic, reading only the packed image.
+
+  n1ref.py IMAGEDIR --prompt "Once upon a time" [-n 64] [--trace T.json]   text and per-op checksums
+  n1ref.py IMAGEDIR --score WINDOWS.npy [--count 8]                       teacher-forced NLL
+
+Binary32 throughout; integer dots are exact. Contract: n1-integer-path-20261221/RESULT.md section 2,
+with RMSNorm eps 1e-5 (trainer). One token at a time with a KV cache, as the console runs.
+Checksums are CRC32 of the big-endian bytes (f32, or int16 where the console holds int16)."""
+import argparse, json, re, sys, time, zlib
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from trainer_core.l1 import quant
+from readback_n1_image import unpack_dense, unpack_pair, tiles_to_mat
+
+F = np.float32
+HX, GAIN, EPS, WINDOW = 7, F(11.3185), F(1e-5), 128
+BANKS = (1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18)
+SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9)
+_t = np.arange(-128, 128)/16.
+LUT = np.rint(4096*_t/(1+np.exp(-_t))).astype('i8')
+sat = {}
+
+
+def f32(x): return np.asarray(x, F)
+def rne(x, m): return np.clip(np.rint(x), -m, m).astype('i8')
+
+
+class W4:
+    def __init__(s, w, q, rows, cols):
+        c, sc = tiles_to_mat(w, q, rows, cols); s.G = cols//64
+        s.w = np.ascontiguousarray(c.astype(F).reshape(rows, s.G, 64).transpose(1, 0, 2))   # [G][rows][64]
+        s.q = np.repeat(sc, 8, axis=1)                                                      # Q15 << exp, per row
+    def gold(s, x):                           # sum over groups of floor(dot * scale / 512); |dot| <= 2^24 is exact in f32
+        d = np.matmul(s.w, x.astype(F).reshape(s.G, 64, 1))[:, :, 0].astype('i8')
+        return ((d*s.q) >> 9).sum(0)
+    def __call__(s, x):
+        a = max(F(np.abs(x).max()), F(1e-8)); sc = F(a/F(8191)); q6 = s.gold(rne(f32(x*F(F(1)/sc)), 8191))
+        if np.abs(q6).max() > 2**31-1: sat['q6'] = sat.get('q6', 0)+1; q6 = np.clip(q6, -2**31, 2**31-1)
+        return f32(f32(q6)*F(sc/F(64)))
+
+
+def seq(x): return np.cumsum(x, dtype=F)[-1]
+def rms(x): return f32(x*F(F(1)/np.sqrt(F(F(seq(f32(x*x))/F(len(x)))+EPS))))
+def sigmoid(x): return f32(F(1)/f32(F(1)+quant.expf(-x)))
+def silu(x): return f32(x*sigmoid(x))
+def heads(f, x): return [np.stack(t) for t in zip(*map(f, x))]     # one scale per 64-wide head
+def mf(a, b): return np.clip((a*b+16384) >> 15, -32768, 32767)
+
+
+def pow2(x):                                  # largest k with amax * 2^k <= 8191, from the binary32 exponent
+    r = F(F(8191)/max(F(np.abs(x).max()), F(1e-8))); k = int(np.frexp(r)[1])-1
+    if not 0 <= k <= 30: raise ValueError(f'pow2 exponent {k}')
+    return rne(f32(x*np.ldexp(F(1), k)), 8191), k
+
+
+class Image:
+    def __init__(s, d):
+        d = Path(d); s.m = json.load(open(d/'manifest.json'))
+        s.cart = np.memmap(d/'cart.bin', 'u1', 'r'); s.res = np.fromfile(d/'resident.bin', 'u1')
+        s.rows = np.memmap(d/'engram_rows.bin', '>f2', 'r').reshape(-1, 32)
+        s.cache = {}
+    def raw(s, pat):
+        ns = sorted((n for n in s.m['cart'] if re.fullmatch(pat, n)), key=lambda n: int((re.findall(r'\d+$', n) or [0])[0]))
+        return np.concatenate([s.cart[o:o+b] for o, b in (s.m['cart'][n] for n in ns)])
+    def mats(s, pat, shapes, unpack=unpack_dense, raw=None):
+        if pat not in s.cache:
+            w, q = unpack((s.raw(pat) if raw is None else raw).reshape(-1, 1032)); i = 0; out = []
+            for r, c in shapes:
+                n = r//32*(c//64); out.append(W4(w[i:i+n], q[i:i+n], r, c)); i += n
+            assert i == len(w), pat
+            s.cache[pat] = out
+        return s.cache[pat]
+    def w8(s, pat):
+        if pat not in s.cache:
+            b = s.raw(pat).reshape(-1, 66048)
+            s.cache[pat] = (np.frombuffer(b[:, :65536].tobytes(), 'i1').reshape(-1, 512).astype('f8'),   # exact integer dots
+                            np.frombuffer(b[:, 65536:65792].tobytes(), '>f2').astype(F))
+        return s.cache[pat]
+    def seg(s, n):
+        r = s.m['resident'][n]; b = s.res[r['off']:r['off']+r['bytes']]
+        return b if r['fmt'] == 'dense-w4' else np.frombuffer(b.tobytes(), '>f4').reshape(r['shape']).astype(F)
+    def expert(s, L, e): return s.mats(f'{L}\\.expert{e}', ((64, 512), (32, 512), (512, 64)), unpack_pair)
+
+
+class N1:
+    def __init__(s, d):
+        s.i = i = Image(d); s.g = {n: i.seg(n) for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter')}
+        s.cos, s.sin = quant.rope_tables(WINDOW)
+        s.head = i.w8(r'head\.\d+')
+        s.reset()
+    def reset(s): s.kv = {}; s.ids = []; s.raws = []; s.tr = None; s.routes = []
+    def t(s, name, x, dt='>f4'):
+        if s.tr is not None: s.tr.append([name, f'{zlib.crc32(np.asarray(x).astype(dt).tobytes()):08x}', int(np.size(x)), dt])
+        return x
+    def glu(s, m, x): return m[2](f32(silu(m[0](x))*m[1](x)))
+    def rope(s, x, p):
+        c, n = s.cos[p], s.sin[p]; a, b = x[:, :32], x[:, 32:]
+        return np.concatenate([f32(f32(a*c)-f32(b*n)), f32(f32(b*c)+f32(a*n))], 1)
+    def attn(s, site, q, k, v, o, x, append=True):
+        p = len(s.ids)-1; tag = f'site{site}'
+        if append:
+            K, V = s.rope(k(x).reshape(4, 64), p), v(x).reshape(4, 64)
+            s.kv.setdefault(site, []).append([*heads(quant.quantize_kv, K), *heads(quant.quantize_kv, V)])
+        Q, qs = heads(quant.quantize_q, s.rope(q(x).reshape(8, 64), p))
+        kc, ks, vc, vs = (np.stack([e[j] for e in s.kv[site]]) for j in range(4))
+        r = quant.attention_fixed(Q[None], qs[None], kc, ks, vc, vs, causal=np.ones((1, len(kc)), bool), heads=8).reshape(-1)
+        return s.t(tag+'.attn' + ('' if append else '.reread'), o(s.t(tag+'.av' + ('' if append else '.reread'), r)))
+    def dense(s, n, gi, site, x):
+        P = {k: s.i.mats(rf'{n}\.{k}\.\d+', [sh])[0] for k, sh in dict(Q=(512, 512), K=(256, 512), V=(256, 512), O=(512, 512), G=(1152, 512), U=(1152, 512), D=(512, 1152)).items()}
+        x = f32(x+s.attn(site, P['Q'], P['K'], P['V'], P['O'], f32(rms(x)*s.g['attention_gain'][gi])))
+        return s.t(n+'.out', f32(x+s.glu((P['G'], P['U'], P['D']), f32(rms(x)*s.g['ffn_gain'][gi]))))
+    def engram(s, x):
+        ids, pos = s.ids, len(s.ids)-1; raw = np.zeros((8, 32), F); off = 0; keys = []
+        for b, n in enumerate(BANKS):
+            order = 2 if b == 0 else 3 if b < 4 else 4
+            if pos >= order-1:
+                if b == 0: r = ids[-2]*2048+ids[-1]
+                else:
+                    h = SALTS[b-1]
+                    for t in ids[-order:]: h = ((h ^ t)*16777619) & 0xffffffff
+                    r = h & (n-1)
+                raw[b] = s.i.rows[off+r]; keys.append(off+r)
+            off += n
+        present = np.repeat([pos >= o-1 for o in (2, 3, 3, 3, 4, 4, 4, 4)], 32)
+        s.raws.append(raw.reshape(-1)); feat = s.raws[-1].copy()
+        for d in range(min(4, pos+1)): feat = f32(feat+f32(s.raws[-1-d]*s.g['engram.filter'][d]))
+        feat = s.t('engram.feat', f32(feat*present)); K, V = s.i.mats(r'ngram\.kv\.\d+', [(512, 256), (512, 256)])
+        g = sigmoid(f32([F(seq(f32(rms(x)*rms(K(feat)))))/F(np.sqrt(F(512)))]))
+        return s.t('engram.out', f32(x+f32(g*V(feat))))
+    def route(s, L, site, zr):
+        c, rs = s.i.w8(rf'{L}\.route\.\d+'); peak = F(np.abs(zr).max())
+        if peak == 0: logit = np.zeros(256, F)
+        else:
+            S = F(F(32767)/peak); v = f32(zr*S); q = np.sign(v)*np.floor(f32(np.abs(v)+F(.5)))
+            s.t(f'route{site}.q', q, '>i2'); logit = f32(f32(f32(c@q)*rs)/S)
+        sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:32]
+        mix = f32(sc[ids]/max(seq(sc[ids]), F(1e-9))); s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)
+        return ids, s.t(f'route{site}.mix', np.clip(np.rint(f32(mix*F(32768))), 0, 32767).astype('i8'), '>i2')
+    def experts(s, L, site, u1, u2, ids, mq):
+        x1, k1 = pow2(u1); x2, k2 = pow2(u2); s.t(f'pair{site}.x1', x1, '>i2'); s.t(f'pair{site}.x2', x2, '>i2')
+        U = s.i.mats(f'up_shared{L}', [(32, 512)], raw=s.i.seg(f'core.{ord(L)-65}.up_shared'))[0].gold(x2)
+        gs, us = k1+2, k2+3-HX
+        if us < 0: raise ValueError(f'content shift {us}')
+        acc = np.zeros(512, 'i8')
+        for e, m in zip(ids, mq):
+            g, u, d = s.i.expert(L, e); act = LUT[128+np.clip(g.gold(x1) >> gs, -128, 127)]
+            c = np.concatenate([u.gold(x2), U]) >> us; n = int((np.abs(c) > 8191).sum())
+            if n: sat['content'] = sat.get('content', 0)+n
+            acc += d.gold(mf(mf(act, np.clip(c, -8191, 8191)), m))
+        if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
+        return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+6)))*GAIN))
+    def core(s, L, v, x):
+        i, site = s.i, 5*v+ord(L)-65; q, k, vv = i.mats(rf'{L}\.qkv\.\d+', [(512, 512), (256, 512), (256, 512)]); o, = i.mats(rf'{L}\.o\.\d+', [(512, 512)])
+        zr = f32(rms(x)*s.g['attention_gain'][site+2])
+        ids, mq = s.route(L, site, zr); r = s.attn(site+2, q, k, vv, o, zr)
+        if L == 'E':
+            x = f32(x+r); r = s.attn(site+2, q, k, vv, o, f32(rms(x)*s.g['reread_gain'][v]), append=False)
+        x = f32(x+r); z = f32(rms(x)*s.g['ffn_gain'][site+2]); W = i.mats('refine', s.wide)
+        u1 = rms(f32(z+s.glu(W, z))); u2 = rms(f32(u1+s.glu(W, u1)))
+        ch = s.experts(L, site, u1, u2, ids, mq); ch = f32(ch+s.glu(i.mats(rf'{L}\.shared', ((128, 512), (128, 512), (512, 128))), z))
+        if v:
+            a, b = i.mats(rf'{L}{v+1}\.adapter', s.adapt); ch = f32(ch+b(a(z)))
+        return s.t(f'core{site}.out', f32(x+ch))
+    wide = ((128, 512), (128, 512), (512, 128)); adapt = ((64, 512), (512, 64))
+    def step(s, tok, trace=False):
+        if len(s.ids) >= WINDOW: raise ValueError('window full')
+        s.tr = [] if trace else None; s.routes = []; s.ids.append(int(tok)); c, rs = s.head
+        x = s.t('embed', f32(c[tok].astype(F)*rs[tok]))
+        x = s.dense('stem1', 1, 1, s.engram(s.dense('stem0', 0, 0, x)))
+        for v in range(3):
+            for L in 'ABCDE': x = s.core(L, v, x)
+        x = f32(rms(s.dense('coda', 17, 17, x))*s.g['final_gain'])
+        a = F(max(F(np.abs(x).max()), F(1e-8))/F(8191)); q = rne(f32(x*F(F(1)/a)), 8191); s.t('head.q', q, '>i2')
+        y = s.t('logits', f32(f32(f32(c@q)*rs)*a))
+        if not np.isfinite(y).all(): raise ValueError('nonfinite logits')
+        return y
+
+
+class Tok:
+    """Byte-level BPE, enough of the GPT-2 scheme for this 2,048-entry vocabulary."""
+    def __init__(s, p):
+        t = json.load(open(p)); s.v = t['model']['vocab']; s.d = {i: k for k, i in s.v.items()}
+        s.r = {tuple(m.split(' ') if isinstance(m, str) else m): i for i, m in enumerate(t['model']['merges'])}
+        keep = [*range(33, 127), *range(161, 173), *range(174, 256)]; ex = [b for b in range(256) if b not in keep]
+        s.b = {b: chr(b) for b in keep} | {b: chr(256+i) for i, b in enumerate(ex)}; s.u = {c: b for b, c in s.b.items()}
+    def encode(s, text):
+        out = []
+        for w in re.findall(r"'(?:[sdmt]|ll|ve|re)| ?[^\W\d_]+| ?\d+| ?(?:[^\s\w]|_)+|\s+(?!\S)|\s+", text):
+            p = [s.b[b] for b in w.encode()]
+            while len(p) > 1:
+                k = min(range(len(p)-1), key=lambda i: s.r.get((p[i], p[i+1]), 1 << 30))
+                if (p[k], p[k+1]) not in s.r: break
+                p[k:k+2] = [p[k]+p[k+1]]
+            out += [s.v[x] for x in p]
+        return out
+    def decode(s, ids): return b''.join(b'<eos>' if i == 0 else bytes(s.u[c] for c in s.d[int(i)]) for i in ids).decode('utf8', 'replace')
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('image'); ap.add_argument('--prompt', action='append'); ap.add_argument('-n', type=int, default=64)
+    ap.add_argument('--trace', type=Path); ap.add_argument('--score'); ap.add_argument('--count', type=int, default=4); ap.add_argument('--start', type=int, default=0)
+    ap.add_argument('--tokenizer', default='/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json')
+    a = ap.parse_args(); m = N1(a.image); tk = Tok(a.tokenizer)
+    if a.score:
+        d = np.load(a.score, mmap_mode='r'); tot = n = 0
+        for w in range(a.start, a.start+a.count):
+            m.reset(); t0 = time.time(); l = k = 0
+            if d[w, 2].any() or (np.diff(d[w, 3]) != 1).any(): print('window', w, 'skipped: more than one document'); continue
+            for x, y, live in zip(d[w, 0], d[w, 1], d[w, 4]):
+                g = m.step(x).astype('f8'); l += live*(np.logaddexp.reduce(g)-g[y]); k += live
+            print(f'window {w} nll/token {l/k:.6f} ({time.time()-t0:.1f}s)', flush=True); tot += l; n += k
+        print(f'mean {tot/max(n, 1):.6f} over {n} tokens, saturations {sat}')
+    traces = []
+    for p in a.prompt or []:
+        m.reset(); ids = tk.encode(p); assert tk.decode(ids) == p, 'tokenizer round trip'; t0 = time.time(); rec = []; crcs = []
+        n0 = len(ids); i = 0
+        while i < len(ids) and i < WINDOW:
+            y = m.step(ids[i], trace=bool(a.trace) and i in (0, n0-1)); i += 1
+            crcs.append(f"{zlib.crc32(y.astype('>f4').tobytes()):08x}")
+            if m.tr: rec.append(dict(pos=i-1, token=ids[i-1], ops=m.tr))
+            if i == len(ids) and len(ids) < n0+a.n:
+                nxt = int(np.argmax(y))
+                if nxt == 0: break
+                ids.append(nxt)
+        print(f'--- {time.time()-t0:.1f}s, {n0} prompt + {len(ids)-n0} new, saturations {sat}\n{tk.decode(ids)}', flush=True)
+        traces.append(dict(prompt=p, prompt_tokens=n0, ids=ids, logit_crc=crcs, traces=rec))
+    if a.trace: a.trace.write_text(json.dumps(traces))
+
+
+if __name__ == '__main__':
+    main()
