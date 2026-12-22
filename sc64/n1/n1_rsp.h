@@ -28,6 +28,7 @@ static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
 #define PI32(a) (*(volatile uint32_t *)(0xA0000000u + (a)))
 static uint32_t boot_pi[4], arm_t; static int armed, cfg_dirty = 1;
 static void pi_idle(void) { while (REG(0x10) & 3) {} }
+/* latency under about 18 can return a late first word when the cart SDRAM is busy: 5 gave about one bad read per 160 tokens */
 static void pi_profile(uint32_t lat, uint32_t pwd) { pi_idle(); REG(0x14) = lat; REG(0x18) = pwd; REG(0x1C) = 15; REG(0x20) = 0; }
 static void pi_boot(void) { pi_idle(); for (int i = 0; i < 4; i++) REG(0x14 + 4 * i) = boot_pi[i]; }
 static void io_w(uint32_t a, uint32_t v) { pi_idle(); PI32(a) = v; pi_idle(); }
@@ -50,12 +51,12 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
         pi_profile(0x28, 0);
         while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n;
             if (cart & 0x1FFFF) { volatile uint32_t *q = (volatile uint32_t *)(0xA0000000u + ram - 8); uint32_t a = q[0], b = q[1]; pi_dma(ram - 8, cart - 8, k + 8); q[0] = a; q[1] = b; }
-            else { pi_dma(ram, cart, k); pi_profile(5, 3); for (int j = 0; j < 3; j++) pi_dma(ram, cart, 8); pi_profile(0x28, 0); }
+            else { pi_dma(ram, cart, k); pi_profile(0x40, 3); for (int j = 0; j < 3; j++) pi_dma(ram, cart, 8); pi_profile(0x28, 0); }
             ram += k; cart += k; n -= k; }
     } else
 #endif
     /* while armed, a burst that crosses 128 KiB wraps, whatever the timing: split here too */
-    { pi_profile(5, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
+    { pi_profile(0x40, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
     pi_boot(); enable_interrupts(); t_pi += TICKS_READ() - t;
 }
 

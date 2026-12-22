@@ -1,5 +1,5 @@
 /* Step 3 ROM: whole greedy tokens from the N1 image, Engram rows from SD. RSP for all matrix work, CPU for the rest.
- * Cart reads of 4 KiB and up use PWD0 (rules in pi_fast below; -DSLOWPI=1 for LAT 5 PWD 4); expert loads overlap the pair kernel.
+ * Cart reads of 4 KiB and up use PWD0 (rules in pi_fast below; -DSLOWPI=1 for LAT 64 PWD 4); expert loads overlap the pair kernel.
  * Prompt block after resident.bin: u32 count, then per prompt u32 n, u32 total, n x u32 ids.
  * Prints "T prompt pos next logit_crc ms" per token and a per-op "V" trace for the first TRACE_POS positions of prompt 0. */
 #include <libdragon.h>
