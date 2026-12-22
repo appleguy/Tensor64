@@ -14,7 +14,7 @@
 #define BE16(x) __builtin_bswap16(x)
 #define BE32(x) __builtin_bswap32(x)
 #endif
-enum { N1_W = 512, N1_WIN = 128, N1_TILE = 1032, N1_HX = 7 };
+enum { N1_W = 512, N1_WIN = 128, N1_TILE = 1032, N1_HX = 5 };   /* HX 5: 0.070 nats better than 7 (ML HX-CHECK.md, December 21, 2026) */
 static void n1_read(void *dst, uint32_t off, uint32_t bytes);
 static uint8_t *n1_res;                       /* resident.bin, 8-byte aligned */
 static uint8_t *n1_buf;                       /* weight staging, 304 KiB */
@@ -178,7 +178,7 @@ static void n1_experts(float *y, int L, const float *u1, const float *u2, const 
         n1_gold(acc, n1_buf + TILES(64, 512) + TILES(32, 512), 512, 64, h, 1);
     }
 #endif
-    for (int i = 0; i < 512; i++) y[i] = (float)acc[i] * 0x1p-13f * 11.3185f;
+    for (int i = 0; i < 512; i++) y[i] = (float)acc[i] * (1.f / (1 << (N1_HX + 6))) * 11.3185f;
     N1_TRACE("pair", n1_crcf(y, 512));
 }
 static void n1_route(int16_t *ids, int16_t *mq, int L, int site, const float *z) {

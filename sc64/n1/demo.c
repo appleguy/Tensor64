@@ -4,14 +4,22 @@
 #include <stdio.h>
 #define N1_TRACE(n, c) ((void)0)
 static uint32_t pressed;                       /* latched during a token, handled between tokens */
-enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8 };
+enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16 };
 static void keys(void) {
     joypad_poll(); joypad_buttons_t b = joypad_get_buttons_pressed(JOYPAD_PORT_1);
-    pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0);
+    pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
 }
 #define N1_SITE(i) keys()
 #include "n1_rsp.h"
 #include "vocab.h"
+#include "sampler.h"
+/* style 0: greedy, matches the host reference. Style 1: sampled; questions use the repetition penalty only, stories draw at random. Same seed, same text. */
+static int style; static uint32_t seed = 1;
+static n1_samp pick(int q, int st, uint32_t sd) {
+    if (!st) return (n1_samp){ 0, 1, 1, 40, 0 };
+    if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 1.f, 1.2f, 1.f, 1, 0 };
+    return (n1_samp){ 0.7f, 1.2f, 0.9f, 40, sd };
+}
 #define COLS 35
 #define ROWS 22
 #define PITCH 10                               /* pixels per row */
@@ -47,28 +55,34 @@ static int menu(int sel) {
     for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64"); put(3, 0, WHITE, "Pick a prompt:");
         for (int i = 0; i < NPROMPT; i++) { const char *s = prompts[i].text; int r = 6 + 3 * i, c = 2; if (i == sel) put(r, 0, GOLD, ">");
             for (; *s && *s != '\n'; s++) { int w = 0; if (*s == ' ') while (s[1 + w] > ' ') w++; if (*s == ' ' && c + 1 + w > COLS) { c = 2; r++; continue; } if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
-        put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); show();
+        put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); put(ROWS - 1, 0, DIM, "Left/Right: style"); put(ROWS - 1, 19, GOLD, style ? "Varied" : "Exact"); show();
 #ifdef SELFTEST
         return sel;
 #endif
         while (!pressed) { keys(); wait_ms(10); }
         if (pressed & K_UP) sel = (sel + NPROMPT - 1) % NPROMPT;
         if (pressed & K_DOWN) sel = (sel + 1) % NPROMPT;
+        if (pressed & K_STYLE) style = !style;
         if (pressed & K_GO) return sel;
         pressed = 0; }
 }
 static void fail(const char *e) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); show(); }
-static void run(int q) {
+static void run(int q, int id, n1_samp sp) {
     int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; n1_st->n = 0;
-    clear(); put(0, 0, GOLD, "TENSOR64"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
+    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
     for (int i = 0; i < N1_WIN; i++) {
         memset(scr[ROWS - 2], ' ', COLS);
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
-        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm(); float ms = (TICKS_READ() - a) / 46875.f;
+        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm();
 #ifdef SELFTEST
-        debugf("T %d %d %d %08lx %.1f\n", q + 1, i, t, (unsigned long)n1_crcf(y, 2048), ms); wait_ms(10);
+        uint32_t crc = n1_crcf(y, 2048);
+#endif
+        if (i >= n - 1) t = n1_sample(y, n1_st->ids + n, i - n + 1, &sp);
+        float ms = (TICKS_READ() - a) / 46875.f;
+#ifdef SELFTEST
+        debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10);
 #endif
         if (n1_err) { fail(n1_err); return; }
         if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
@@ -76,7 +90,7 @@ static void run(int q) {
     }
     memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b); put(ROWS - 1, 0, DIM, "A or B: menu"); layout();
 #ifdef SELFTEST
-    extern int dump; dump = 1; debugf("SCREEN run%d\n", q + 1); show(); return;
+    extern int dump; dump = 1; debugf("SCREEN run%d\n", id); show(); return;
 #endif
     show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); }
 }
@@ -92,9 +106,15 @@ int main(void) {
     const char *e = n1_setup(); pi_disarm();
 #ifdef SELFTEST
     debugf("SETUP,%s\n", e ? e : "ok"); dump = !e; debugf("SCREEN menu\n");
-    if (e) fail(e); else { menu(3); for (int q = 0; q < NPROMPT && !n1_err; q++) run(q); }
+    if (e) fail(e); else { menu(3); 
+#ifdef SAMPTEST
+        static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 } }; for (int k = 0; k < 6 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
+#else
+        for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 0, 0));
+#endif
+    }
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
     if (e) { fail(e); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); run(sel); if (n1_err) while (1) {} }
+    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed++; if (n1_err) while (1) {} }
 }
