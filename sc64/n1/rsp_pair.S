@@ -282,640 +282,632 @@ Preload:
     ldv   $v21, 0, 0, s2
 .balign 8
 Tile:
-    addiu t3, t4, 1024
-    addiu t5, t4, 512
-    ldv   $v21, 8, 0, t3
     luv   $v08, 0, 0, t4
     luv   $v09, 0, 8, t4
+    vmudh $v24, $v22, $v21.e0
     luv   $v10, 0, 16, t4
+    vmadh $v24, $v23, $v21.e1
     luv   $v11, 0, 24, t4
     vand  $v16, $v08, $v20.e0
-    luv   $v12, 0, 32, t4
     vand  $v17, $v09, $v20.e0
-    luv   $v13, 0, 40, t4
+    luv   $v12, 0, 32, t4
     vand  $v18, $v10, $v20.e0
-    luv   $v14, 0, 48, t4
     vand  $v19, $v11, $v20.e0
-    luv   $v15, 0, 56, t4
-    vmudh $v24, $v22, $v21.e0
-    luv   $v08, 0, 64, t4
-    vmadh $v24, $v23, $v21.e1
-    luv   $v09, 0, 72, t4
+    luv   $v13, 0, 40, t4
     vmadh $v24, $v16, $v00.e0
-    luv   $v10, 0, 80, t4
     vand  $v16, $v12, $v20.e0
-    luv   $v11, 0, 88, t4
+    luv   $v14, 0, 48, t4
     vmadh $v24, $v17, $v00.e1
-    luv   $v12, 0, 96, t4
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 104, t4
+    luv   $v15, 0, 56, t4
     vmadh $v24, $v18, $v00.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 112, t4
+    luv   $v08, 0, 64, t4
     vmadh $v24, $v19, $v00.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 120, t4
+    luv   $v09, 0, 72, t4
     vmadh $v24, $v16, $v00.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 128, t4
+    luv   $v10, 0, 80, t4
     vmadh $v24, $v17, $v00.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 136, t4
+    luv   $v11, 0, 88, t4
     vmadh $v24, $v18, $v00.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 144, t4
+    luv   $v12, 0, 96, t4
     vmadh $v24, $v19, $v00.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 152, t4
+    luv   $v13, 0, 104, t4
     vmadh $v24, $v16, $v01.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 160, t4
+    luv   $v14, 0, 112, t4
     vmadh $v24, $v17, $v01.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 168, t4
+    luv   $v15, 0, 120, t4
     vmadh $v24, $v18, $v01.e2
+    addiu t5, t4, 512
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 176, t4
+    luv   $v08, 0, -384, t5
     vmadh $v24, $v19, $v01.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 184, t4
+    luv   $v09, 0, -376, t5
     vmadh $v24, $v16, $v01.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 192, t4
+    luv   $v10, 0, -368, t5
     vmadh $v24, $v17, $v01.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 200, t4
+    luv   $v11, 0, -360, t5
     vmadh $v24, $v18, $v01.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 208, t4
+    luv   $v12, 0, -352, t5
     vmadh $v24, $v19, $v01.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 216, t4
+    luv   $v13, 0, -344, t5
     vmadh $v24, $v16, $v02.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 224, t4
+    luv   $v14, 0, -336, t5
     vmadh $v24, $v17, $v02.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 232, t4
+    luv   $v15, 0, -328, t5
     vmadh $v24, $v18, $v02.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 240, t4
+    luv   $v08, 0, -320, t5
     vmadh $v24, $v19, $v02.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 248, t4
+    luv   $v09, 0, -312, t5
     vmadh $v24, $v16, $v02.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 256, t4
+    luv   $v10, 0, -304, t5
     vmadh $v24, $v17, $v02.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 264, t4
+    luv   $v11, 0, -296, t5
     vmadh $v24, $v18, $v02.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 272, t4
+    luv   $v12, 0, -288, t5
     vmadh $v24, $v19, $v02.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 280, t4
+    luv   $v13, 0, -280, t5
     vmadh $v24, $v16, $v03.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 288, t4
+    luv   $v14, 0, -272, t5
     vmadh $v24, $v17, $v03.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 296, t4
+    luv   $v15, 0, -264, t5
     vmadh $v24, $v18, $v03.e2
+    addiu t3, t4, 1024
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 304, t4
+    luv   $v08, 0, -256, t5
     vmadh $v24, $v19, $v03.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 312, t4
+    luv   $v09, 0, -248, t5
     vmadh $v24, $v16, $v03.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 320, t4
+    luv   $v10, 0, -240, t5
     vmadh $v24, $v17, $v03.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 328, t4
+    luv   $v11, 0, -232, t5
     vmadh $v24, $v18, $v03.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 336, t4
+    luv   $v12, 0, -224, t5
     vmadh $v24, $v19, $v03.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 344, t4
+    luv   $v13, 0, -216, t5
     vmadh $v24, $v16, $v04.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 352, t4
+    luv   $v14, 0, -208, t5
     vmadh $v24, $v17, $v04.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 360, t4
+    luv   $v15, 0, -200, t5
     vmadh $v24, $v18, $v04.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 368, t4
+    luv   $v08, 0, -192, t5
     vmadh $v24, $v19, $v04.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 376, t4
+    luv   $v09, 0, -184, t5
     vmadh $v24, $v16, $v04.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 384, t4
+    luv   $v10, 0, -176, t5
     vmadh $v24, $v17, $v04.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 392, t4
+    luv   $v11, 0, -168, t5
     vmadh $v24, $v18, $v04.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 400, t4
+    luv   $v12, 0, -160, t5
     vmadh $v24, $v19, $v04.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 408, t4
+    luv   $v13, 0, -152, t5
     vmadh $v24, $v16, $v05.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 416, t4
+    luv   $v14, 0, -144, t5
     vmadh $v24, $v17, $v05.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 424, t4
+    luv   $v15, 0, -136, t5
     vmadh $v24, $v18, $v05.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 432, t4
+    luv   $v08, 0, -128, t5
     vmadh $v24, $v19, $v05.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 440, t4
+    luv   $v09, 0, -120, t5
     vmadh $v24, $v16, $v05.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 448, t4
+    luv   $v10, 0, -112, t5
     vmadh $v24, $v17, $v05.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 456, t4
+    luv   $v11, 0, -104, t5
     vmadh $v24, $v18, $v05.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 464, t4
+    luv   $v12, 0, -96, t5
     vmadh $v24, $v19, $v05.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 472, t4
+    luv   $v13, 0, -88, t5
     vmadh $v24, $v16, $v06.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 480, t4
+    luv   $v14, 0, -80, t5
     vmadh $v24, $v17, $v06.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 488, t4
+    luv   $v15, 0, -72, t5
     vmadh $v24, $v18, $v06.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 496, t4
+    luv   $v08, 0, -64, t5
     vmadh $v24, $v19, $v06.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 504, t4
+    luv   $v09, 0, -56, t5
     vmadh $v24, $v16, $v06.e4
     vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 0, t4
+    luv   $v10, 0, -48, t5
     vmadh $v24, $v17, $v06.e5
     vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 8, t4
+    luv   $v11, 0, -40, t5
     vmadh $v24, $v18, $v06.e6
     vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 16, t4
+    luv   $v12, 0, -32, t5
     vmadh $v24, $v19, $v06.e7
     vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 24, t4
+    luv   $v13, 0, -24, t5
     vmadh $v24, $v16, $v07.e0
     vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 32, t4
+    luv   $v14, 0, -16, t5
     vmadh $v24, $v17, $v07.e1
     vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 40, t4
+    luv   $v15, 0, -8, t5
     vmadh $v24, $v18, $v07.e2
     vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 48, t4
+    luv   $v08, 0, 0, t5
     vmadh $v24, $v19, $v07.e3
     vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 56, t4
+    luv   $v09, 0, 8, t5
+    vmadh $v24, $v16, $v07.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 16, t5
+    vmadh $v24, $v17, $v07.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 24, t5
+    vmadh $v24, $v18, $v07.e6
+    vand  $v18, $v10, $v20.e0
+    vmadh $v24, $v19, $v07.e7
+    vand  $v19, $v11, $v20.e0
+    vsar  $v25, COP2_ACC_MD
+    vsar  $v26, COP2_ACC_HI
+    luv   $v12, 0, 32, t5
+    vmudh $v24, $v22, $v21.e0
+    vmadh $v24, $v23, $v21.e1
+    luv   $v13, 0, 40, t5
+    vmadh $v24, $v16, $v00.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 48, t5
+    vmadh $v24, $v17, $v00.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 56, t5
+    vmadh $v24, $v18, $v00.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 64, t5
+    vmadh $v24, $v19, $v00.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 72, t5
+    vmadh $v24, $v16, $v00.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 80, t5
+    vmadh $v24, $v17, $v00.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 88, t5
+    vmadh $v24, $v18, $v00.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 96, t5
+    vmadh $v24, $v19, $v00.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 104, t5
+    vmadh $v24, $v16, $v01.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 112, t5
+    vmadh $v24, $v17, $v01.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 120, t5
+    vmadh $v24, $v18, $v01.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 128, t5
+    vmadh $v24, $v19, $v01.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 136, t5
+    vmadh $v24, $v16, $v01.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 144, t5
+    vmadh $v24, $v17, $v01.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 152, t5
+    vmadh $v24, $v18, $v01.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 160, t5
+    vmadh $v24, $v19, $v01.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 168, t5
+    vmadh $v24, $v16, $v02.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 176, t5
+    vmadh $v24, $v17, $v02.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 184, t5
+    vmadh $v24, $v18, $v02.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 192, t5
+    vmadh $v24, $v19, $v02.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 200, t5
+    vmadh $v24, $v16, $v02.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 208, t5
+    vmadh $v24, $v17, $v02.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 216, t5
+    vmadh $v24, $v18, $v02.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 224, t5
+    vmadh $v24, $v19, $v02.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 232, t5
+    vmadh $v24, $v16, $v03.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 240, t5
+    vmadh $v24, $v17, $v03.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 248, t5
+    vmadh $v24, $v18, $v03.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 256, t5
+    vmadh $v24, $v19, $v03.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 264, t5
+    vmadh $v24, $v16, $v03.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 272, t5
+    vmadh $v24, $v17, $v03.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 280, t5
+    vmadh $v24, $v18, $v03.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 288, t5
+    vmadh $v24, $v19, $v03.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 296, t5
+    vmadh $v24, $v16, $v04.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 304, t5
+    vmadh $v24, $v17, $v04.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 312, t5
+    vmadh $v24, $v18, $v04.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 320, t5
+    vmadh $v24, $v19, $v04.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 328, t5
+    vmadh $v24, $v16, $v04.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 336, t5
+    vmadh $v24, $v17, $v04.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 344, t5
+    vmadh $v24, $v18, $v04.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 352, t5
+    vmadh $v24, $v19, $v04.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 360, t5
+    vmadh $v24, $v16, $v05.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 368, t5
+    vmadh $v24, $v17, $v05.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 376, t5
+    vmadh $v24, $v18, $v05.e2
+    luv   $v09, 0, 392, t5
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 384, t5
+    vmadh $v24, $v19, $v05.e3
+    vand  $v19, $v15, $v20.e0
+    vmadh $v24, $v16, $v05.e4
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 400, t5
+    vmadh $v24, $v17, $v05.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 408, t5
+    vmadh $v24, $v18, $v05.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 416, t5
+    vmadh $v24, $v19, $v05.e7
+    ldv   $v21, 8, 0, t3
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 424, t5
+    vmadh $v24, $v16, $v06.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 432, t5
+    vmadh $v24, $v17, $v06.e1
+    vand  $v17, $v13, $v20.e0
+    luv   $v15, 0, 440, t5
+    vmadh $v24, $v18, $v06.e2
+    vand  $v18, $v14, $v20.e0
+    luv   $v08, 0, 448, t5
+    vmadh $v24, $v19, $v06.e3
+    vand  $v19, $v15, $v20.e0
+    luv   $v09, 0, 456, t5
+    vmadh $v24, $v16, $v06.e4
+    luv   $v15, 0, 504, t5
+    vand  $v16, $v08, $v20.e0
+    luv   $v10, 0, 464, t5
+    vmadh $v24, $v17, $v06.e5
+    vand  $v17, $v09, $v20.e0
+    luv   $v11, 0, 472, t5
+    vmadh $v24, $v18, $v06.e6
+    vand  $v18, $v10, $v20.e0
+    luv   $v12, 0, 480, t5
+    vmadh $v24, $v19, $v06.e7
+    vand  $v19, $v11, $v20.e0
+    luv   $v13, 0, 488, t5
+    vmadh $v24, $v16, $v07.e0
+    vand  $v16, $v12, $v20.e0
+    luv   $v14, 0, 496, t5
+    vmadh $v24, $v17, $v07.e1
+    vand  $v17, $v13, $v20.e0
+    vmadh $v24, $v18, $v07.e2
+    vand  $v18, $v14, $v20.e0
+    vmadh $v24, $v19, $v07.e3
+    vand  $v19, $v15, $v20.e0
     vmadh $v24, $v16, $v07.e4
     vmadh $v24, $v17, $v07.e5
     vmadh $v24, $v18, $v07.e6
     vmadh $v24, $v19, $v07.e7
-    vsar  $v25, COP2_ACC_MD
-    vsar  $v26, COP2_ACC_HI
+    vsar  $v16, COP2_ACC_MD
+    luv   $v08, 0, -512, t5
+    vsar  $v17, COP2_ACC_HI
+    luv   $v09, 0, -504, t5
     vmudh $v24, $v23, $v21.e2
+    luv   $v10, 0, -496, t5
     vmadm $v24, $v23, $v21.e3
+    luv   $v11, 0, -488, t5
     vmadn $v24, $v08, $v00.e0
-    luv   $v08, 0, 64, t4
+    luv   $v12, 0, -480, t5
     vmadn $v24, $v09, $v00.e1
-    luv   $v09, 0, 72, t4
+    luv   $v13, 0, -472, t5
     vmadn $v24, $v10, $v00.e2
-    luv   $v10, 0, 80, t4
+    luv   $v14, 0, -464, t5
     vmadn $v24, $v11, $v00.e3
-    luv   $v11, 0, 88, t4
+    luv   $v15, 0, -456, t5
     vmadn $v24, $v12, $v00.e4
-    luv   $v12, 0, 96, t4
+    luv   $v08, 0, -448, t5
     vmadn $v24, $v13, $v00.e5
-    luv   $v13, 0, 104, t4
+    luv   $v09, 0, -440, t5
     vmadn $v24, $v14, $v00.e6
-    luv   $v14, 0, 112, t4
+    luv   $v10, 0, -432, t5
     vmadn $v24, $v15, $v00.e7
-    luv   $v15, 0, 120, t4
+    luv   $v11, 0, -424, t5
     vmadn $v24, $v08, $v01.e0
-    luv   $v08, 0, 128, t4
+    luv   $v12, 0, -416, t5
     vmadn $v24, $v09, $v01.e1
-    luv   $v09, 0, 136, t4
+    luv   $v13, 0, -408, t5
     vmadn $v24, $v10, $v01.e2
-    luv   $v10, 0, 144, t4
+    luv   $v14, 0, -400, t5
     vmadn $v24, $v11, $v01.e3
-    luv   $v11, 0, 152, t4
+    luv   $v15, 0, -392, t5
     vmadn $v24, $v12, $v01.e4
-    luv   $v12, 0, 160, t4
+    luv   $v08, 0, -384, t5
     vmadn $v24, $v13, $v01.e5
-    luv   $v13, 0, 168, t4
+    luv   $v09, 0, -376, t5
     vmadn $v24, $v14, $v01.e6
-    luv   $v14, 0, 176, t4
+    luv   $v10, 0, -368, t5
     vmadn $v24, $v15, $v01.e7
-    luv   $v15, 0, 184, t4
+    luv   $v11, 0, -360, t5
     vmadn $v24, $v08, $v02.e0
-    luv   $v08, 0, 192, t4
+    luv   $v12, 0, -352, t5
     vmadn $v24, $v09, $v02.e1
-    luv   $v09, 0, 200, t4
+    luv   $v13, 0, -344, t5
     vmadn $v24, $v10, $v02.e2
-    luv   $v10, 0, 208, t4
+    luv   $v14, 0, -336, t5
     vmadn $v24, $v11, $v02.e3
-    luv   $v11, 0, 216, t4
+    luv   $v15, 0, -328, t5
     vmadn $v24, $v12, $v02.e4
-    luv   $v12, 0, 224, t4
+    luv   $v08, 0, -320, t5
     vmadn $v24, $v13, $v02.e5
-    luv   $v13, 0, 232, t4
+    luv   $v09, 0, -312, t5
     vmadn $v24, $v14, $v02.e6
-    luv   $v14, 0, 240, t4
+    luv   $v10, 0, -304, t5
     vmadn $v24, $v15, $v02.e7
-    luv   $v15, 0, 248, t4
+    luv   $v11, 0, -296, t5
     vmadn $v24, $v08, $v03.e0
-    luv   $v08, 0, 256, t4
+    luv   $v12, 0, -288, t5
     vmadn $v24, $v09, $v03.e1
-    luv   $v09, 0, 264, t4
+    luv   $v13, 0, -280, t5
     vmadn $v24, $v10, $v03.e2
-    luv   $v10, 0, 272, t4
+    luv   $v14, 0, -272, t5
     vmadn $v24, $v11, $v03.e3
-    luv   $v11, 0, 280, t4
+    luv   $v15, 0, -264, t5
     vmadn $v24, $v12, $v03.e4
-    luv   $v12, 0, 288, t4
+    luv   $v08, 0, -256, t5
     vmadn $v24, $v13, $v03.e5
-    luv   $v13, 0, 296, t4
+    luv   $v09, 0, -248, t5
     vmadn $v24, $v14, $v03.e6
-    luv   $v14, 0, 304, t4
+    luv   $v10, 0, -240, t5
     vmadn $v24, $v15, $v03.e7
-    luv   $v15, 0, 312, t4
+    luv   $v11, 0, -232, t5
     vmadn $v24, $v08, $v04.e0
-    luv   $v08, 0, 320, t4
+    luv   $v12, 0, -224, t5
     vmadn $v24, $v09, $v04.e1
-    luv   $v09, 0, 328, t4
+    luv   $v13, 0, -216, t5
     vmadn $v24, $v10, $v04.e2
-    luv   $v10, 0, 336, t4
+    luv   $v14, 0, -208, t5
     vmadn $v24, $v11, $v04.e3
-    luv   $v11, 0, 344, t4
+    luv   $v15, 0, -200, t5
     vmadn $v24, $v12, $v04.e4
-    luv   $v12, 0, 352, t4
+    luv   $v08, 0, -192, t5
     vmadn $v24, $v13, $v04.e5
-    luv   $v13, 0, 360, t4
+    luv   $v09, 0, -184, t5
     vmadn $v24, $v14, $v04.e6
-    luv   $v14, 0, 368, t4
+    luv   $v10, 0, -176, t5
     vmadn $v24, $v15, $v04.e7
-    luv   $v15, 0, 376, t4
+    luv   $v11, 0, -168, t5
     vmadn $v24, $v08, $v05.e0
-    luv   $v08, 0, 384, t4
+    luv   $v12, 0, -160, t5
     vmadn $v24, $v09, $v05.e1
-    luv   $v09, 0, 392, t4
+    luv   $v13, 0, -152, t5
     vmadn $v24, $v10, $v05.e2
-    luv   $v10, 0, 400, t4
+    luv   $v14, 0, -144, t5
     vmadn $v24, $v11, $v05.e3
-    luv   $v11, 0, 408, t4
+    luv   $v15, 0, -136, t5
     vmadn $v24, $v12, $v05.e4
-    luv   $v12, 0, 416, t4
+    luv   $v08, 0, -128, t5
     vmadn $v24, $v13, $v05.e5
-    luv   $v13, 0, 424, t4
+    luv   $v09, 0, -120, t5
     vmadn $v24, $v14, $v05.e6
-    luv   $v14, 0, 432, t4
+    luv   $v10, 0, -112, t5
     vmadn $v24, $v15, $v05.e7
-    luv   $v15, 0, 440, t4
+    luv   $v11, 0, -104, t5
     vmadn $v24, $v08, $v06.e0
-    luv   $v08, 0, 448, t4
+    luv   $v12, 0, -96, t5
     vmadn $v24, $v09, $v06.e1
-    luv   $v09, 0, 456, t4
+    luv   $v13, 0, -88, t5
     vmadn $v24, $v10, $v06.e2
-    luv   $v10, 0, 464, t4
+    luv   $v14, 0, -80, t5
     vmadn $v24, $v11, $v06.e3
-    luv   $v11, 0, 472, t4
+    luv   $v15, 0, -72, t5
     vmadn $v24, $v12, $v06.e4
-    luv   $v12, 0, 480, t4
+    luv   $v08, 0, -64, t5
     vmadn $v24, $v13, $v06.e5
-    luv   $v13, 0, 488, t4
+    luv   $v09, 0, -56, t5
     vmadn $v24, $v14, $v06.e6
-    luv   $v14, 0, 496, t4
+    luv   $v10, 0, -48, t5
     vmadn $v24, $v15, $v06.e7
-    luv   $v15, 0, 504, t4
+    luv   $v11, 0, -40, t5
     vmadn $v24, $v08, $v07.e0
-    luv   $v08, 0, 0, t5
+    luv   $v12, 0, -32, t5
     vmadn $v24, $v09, $v07.e1
-    luv   $v09, 0, 8, t5
+    luv   $v13, 0, -24, t5
     vmadn $v24, $v10, $v07.e2
-    luv   $v10, 0, 16, t5
+    luv   $v14, 0, -16, t5
     vmadn $v24, $v11, $v07.e3
-    luv   $v11, 0, 24, t5
+    luv   $v15, 0, -8, t5
     vmadn $v24, $v12, $v07.e4
-    luv   $v12, 0, 32, t5
     vmadn $v24, $v13, $v07.e5
-    luv   $v13, 0, 40, t5
     vmadn $v24, $v14, $v07.e6
-    luv   $v14, 0, 48, t5
     vmadn $v24, $v15, $v07.e7
-    luv   $v15, 0, 56, t5
+    lqv   $v19, 0, 80, t6
     vmadh $v24, $v26, $v20.e2
-    lqv   $v30, 0, 0, t6
     vmadn $v24, $v25, $v20.e2
-    lqv   $v31, 0, 16, t6
     vsar  $v27, COP2_ACC_LO
     vsar  $v28, COP2_ACC_MD
     vsar  $v29, COP2_ACC_HI
-    vmudl $v24, $v25, $v21.e4
-    lqv   $v25, 0, 32, t6
-    vmadm $v24, $v26, $v21.e4
-    lqv   $v26, 0, 48, t6
-    vmadh $v24, $v31, $v20.e1
-    vmadn $v30, $v30, $v20.e1
-    vsar  $v31, COP2_ACC_MD
     vmudl $v24, $v27, $v20.e3
+    luv   $v08, 0, 0, t5
     vmadn $v24, $v28, $v20.e3
+    lqv   $v30, 0, 0, t6
     vmadh $v28, $v29, $v20.e3
-    sqv   $v30, 0, 0, t6
     vsar  $v27, COP2_ACC_LO
-    sqv   $v31, 0, 16, t6
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 64, t5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 72, t5
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 80, t5
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 88, t5
+    lqv   $v31, 0, 16, t6
+    vmudl $v24, $v25, $v21.e4
+    vmadm $v24, $v26, $v21.e4
+    vmadn $v30, $v30, $v20.e1
+    lqv   $v25, 0, 32, t6
+    vmadh $v31, $v31, $v20.e1
+    lqv   $v26, 0, 48, t6
     vmudl $v24, $v27, $v21.e5
     vmadm $v24, $v28, $v21.e5
-    vmadh $v24, $v26, $v20.e1
     vmadn $v25, $v25, $v20.e1
-    vsar  $v26, COP2_ACC_MD
-    vmudh $v24, $v22, $v21.e0
-    vmadh $v24, $v23, $v21.e1
-    vmadh $v24, $v16, $v00.e0
-    sqv   $v25, 0, 32, t6
-    vand  $v16, $v12, $v20.e0
-    sqv   $v26, 0, 48, t6
-    vmadh $v24, $v17, $v00.e1
-    luv   $v12, 0, 96, t5
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 104, t5
-    vmadh $v24, $v18, $v00.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 112, t5
-    vmadh $v24, $v19, $v00.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 120, t5
-    vmadh $v24, $v16, $v00.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 128, t5
-    vmadh $v24, $v17, $v00.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 136, t5
-    vmadh $v24, $v18, $v00.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 144, t5
-    vmadh $v24, $v19, $v00.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 152, t5
-    vmadh $v24, $v16, $v01.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 160, t5
-    vmadh $v24, $v17, $v01.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 168, t5
-    vmadh $v24, $v18, $v01.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 176, t5
-    vmadh $v24, $v19, $v01.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 184, t5
-    vmadh $v24, $v16, $v01.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 192, t5
-    vmadh $v24, $v17, $v01.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 200, t5
-    vmadh $v24, $v18, $v01.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 208, t5
-    vmadh $v24, $v19, $v01.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 216, t5
-    vmadh $v24, $v16, $v02.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 224, t5
-    vmadh $v24, $v17, $v02.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 232, t5
-    vmadh $v24, $v18, $v02.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 240, t5
-    vmadh $v24, $v19, $v02.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 248, t5
-    vmadh $v24, $v16, $v02.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 256, t5
-    vmadh $v24, $v17, $v02.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 264, t5
-    vmadh $v24, $v18, $v02.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 272, t5
-    vmadh $v24, $v19, $v02.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 280, t5
-    vmadh $v24, $v16, $v03.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 288, t5
-    vmadh $v24, $v17, $v03.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 296, t5
-    vmadh $v24, $v18, $v03.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 304, t5
-    vmadh $v24, $v19, $v03.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 312, t5
-    vmadh $v24, $v16, $v03.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 320, t5
-    vmadh $v24, $v17, $v03.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 328, t5
-    vmadh $v24, $v18, $v03.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 336, t5
-    vmadh $v24, $v19, $v03.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 344, t5
-    vmadh $v24, $v16, $v04.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 352, t5
-    vmadh $v24, $v17, $v04.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 360, t5
-    vmadh $v24, $v18, $v04.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 368, t5
-    vmadh $v24, $v19, $v04.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 376, t5
-    vmadh $v24, $v16, $v04.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 384, t5
-    vmadh $v24, $v17, $v04.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 392, t5
-    vmadh $v24, $v18, $v04.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 400, t5
-    vmadh $v24, $v19, $v04.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 408, t5
-    vmadh $v24, $v16, $v05.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 416, t5
-    vmadh $v24, $v17, $v05.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 424, t5
-    vmadh $v24, $v18, $v05.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 432, t5
-    vmadh $v24, $v19, $v05.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 440, t5
-    vmadh $v24, $v16, $v05.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 448, t5
-    vmadh $v24, $v17, $v05.e5
-    vand  $v17, $v09, $v20.e0
-    luv   $v09, 0, 456, t5
-    vmadh $v24, $v18, $v05.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 464, t5
-    vmadh $v24, $v19, $v05.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 472, t5
-    vmadh $v24, $v16, $v06.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 480, t5
-    vmadh $v24, $v17, $v06.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 488, t5
-    vmadh $v24, $v18, $v06.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 496, t5
-    vmadh $v24, $v19, $v06.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 504, t5
-    vmadh $v24, $v16, $v06.e4
-    vand  $v16, $v08, $v20.e0
-    luv   $v08, 0, 0, t5
-    vmadh $v24, $v17, $v06.e5
-    vand  $v17, $v09, $v20.e0
+    sqv   $v30, 0, 0, t6
+    vmadh $v26, $v26, $v20.e1
     luv   $v09, 0, 8, t5
-    vmadh $v24, $v18, $v06.e6
-    vand  $v18, $v10, $v20.e0
-    luv   $v10, 0, 16, t5
-    vmadh $v24, $v19, $v06.e7
-    vand  $v19, $v11, $v20.e0
-    luv   $v11, 0, 24, t5
-    vmadh $v24, $v16, $v07.e0
-    vand  $v16, $v12, $v20.e0
-    luv   $v12, 0, 32, t5
-    vmadh $v24, $v17, $v07.e1
-    vand  $v17, $v13, $v20.e0
-    luv   $v13, 0, 40, t5
-    vmadh $v24, $v18, $v07.e2
-    vand  $v18, $v14, $v20.e0
-    luv   $v14, 0, 48, t5
-    vmadh $v24, $v19, $v07.e3
-    vand  $v19, $v15, $v20.e0
-    luv   $v15, 0, 56, t5
-    vmadh $v24, $v16, $v07.e4
-    vmadh $v24, $v17, $v07.e5
-    vmadh $v24, $v18, $v07.e6
-    vmadh $v24, $v19, $v07.e7
-    vsar  $v25, COP2_ACC_MD
-    vsar  $v26, COP2_ACC_HI
     vmudh $v24, $v23, $v21.e2
+    luv   $v10, 0, 16, t5
     vmadm $v24, $v23, $v21.e3
+    luv   $v11, 0, 24, t5
     vmadn $v24, $v08, $v00.e0
-    luv   $v08, 0, 64, t5
+    luv   $v12, 0, 32, t5
     vmadn $v24, $v09, $v00.e1
-    luv   $v09, 0, 72, t5
+    luv   $v13, 0, 40, t5
     vmadn $v24, $v10, $v00.e2
-    luv   $v10, 0, 80, t5
+    luv   $v14, 0, 48, t5
     vmadn $v24, $v11, $v00.e3
-    luv   $v11, 0, 88, t5
+    luv   $v15, 0, 56, t5
     vmadn $v24, $v12, $v00.e4
-    luv   $v12, 0, 96, t5
+    luv   $v08, 0, 64, t5
     vmadn $v24, $v13, $v00.e5
-    luv   $v13, 0, 104, t5
+    luv   $v09, 0, 72, t5
     vmadn $v24, $v14, $v00.e6
-    luv   $v14, 0, 112, t5
+    luv   $v10, 0, 80, t5
     vmadn $v24, $v15, $v00.e7
-    luv   $v15, 0, 120, t5
+    luv   $v11, 0, 88, t5
     vmadn $v24, $v08, $v01.e0
-    lqv   $v00, 0, 0, s0
+    luv   $v12, 0, 96, t5
     vmadn $v24, $v09, $v01.e1
-    luv   $v08, 0, 128, t5
+    luv   $v13, 0, 104, t5
     vmadn $v24, $v10, $v01.e2
-    luv   $v09, 0, 136, t5
+    luv   $v14, 0, 112, t5
     vmadn $v24, $v11, $v01.e3
-    luv   $v10, 0, 144, t5
+    luv   $v15, 0, 120, t5
     vmadn $v24, $v12, $v01.e4
-    luv   $v11, 0, 152, t5
+    luv   $v08, 0, 128, t5
     vmadn $v24, $v13, $v01.e5
-    luv   $v12, 0, 160, t5
+    luv   $v09, 0, 136, t5
     vmadn $v24, $v14, $v01.e6
-    luv   $v13, 0, 168, t5
+    luv   $v10, 0, 144, t5
     vmadn $v24, $v15, $v01.e7
-    luv   $v14, 0, 176, t5
+    luv   $v11, 0, 152, t5
     vmadn $v24, $v08, $v02.e0
-    luv   $v15, 0, 184, t5
+    luv   $v12, 0, 160, t5
     vmadn $v24, $v09, $v02.e1
-    lqv   $v01, 0, 16, s0
+    luv   $v13, 0, 168, t5
     vmadn $v24, $v10, $v02.e2
-    luv   $v08, 0, 192, t5
+    luv   $v14, 0, 176, t5
     vmadn $v24, $v11, $v02.e3
-    luv   $v09, 0, 200, t5
+    luv   $v15, 0, 184, t5
     vmadn $v24, $v12, $v02.e4
-    luv   $v10, 0, 208, t5
+    luv   $v08, 0, 192, t5
     vmadn $v24, $v13, $v02.e5
-    luv   $v11, 0, 216, t5
+    luv   $v09, 0, 200, t5
     vmadn $v24, $v14, $v02.e6
-    luv   $v12, 0, 224, t5
+    luv   $v10, 0, 208, t5
     vmadn $v24, $v15, $v02.e7
-    luv   $v13, 0, 232, t5
+    luv   $v11, 0, 216, t5
     vmadn $v24, $v08, $v03.e0
-    luv   $v14, 0, 240, t5
+    luv   $v12, 0, 224, t5
     vmadn $v24, $v09, $v03.e1
-    luv   $v15, 0, 248, t5
+    luv   $v13, 0, 232, t5
     vmadn $v24, $v10, $v03.e2
-    lqv   $v02, 0, 32, s0
+    luv   $v14, 0, 240, t5
     vmadn $v24, $v11, $v03.e3
-    luv   $v08, 0, 256, t5
+    luv   $v15, 0, 248, t5
     vmadn $v24, $v12, $v03.e4
-    luv   $v09, 0, 264, t5
+    luv   $v08, 0, 256, t5
     vmadn $v24, $v13, $v03.e5
-    luv   $v10, 0, 272, t5
+    luv   $v09, 0, 264, t5
     vmadn $v24, $v14, $v03.e6
-    luv   $v11, 0, 280, t5
+    luv   $v10, 0, 272, t5
     vmadn $v24, $v15, $v03.e7
-    luv   $v12, 0, 288, t5
+    luv   $v11, 0, 280, t5
     vmadn $v24, $v08, $v04.e0
-    luv   $v13, 0, 296, t5
+    luv   $v12, 0, 288, t5
     vmadn $v24, $v09, $v04.e1
-    luv   $v14, 0, 304, t5
+    luv   $v13, 0, 296, t5
     vmadn $v24, $v10, $v04.e2
-    luv   $v15, 0, 312, t5
+    luv   $v14, 0, 304, t5
     vmadn $v24, $v11, $v04.e3
-    lqv   $v03, 0, 48, s0
+    luv   $v15, 0, 312, t5
     vmadn $v24, $v12, $v04.e4
     luv   $v08, 0, 320, t5
     vmadn $v24, $v13, $v04.e5
@@ -933,13 +925,12 @@ Tile:
     vmadn $v24, $v11, $v05.e3
     luv   $v15, 0, 376, t5
     vmadn $v24, $v12, $v05.e4
-    lqv   $v04, 0, 64, s0
-    vmadn $v24, $v13, $v05.e5
     luv   $v08, 0, 384, t5
-    vmadn $v24, $v14, $v05.e6
+    vmadn $v24, $v13, $v05.e5
     luv   $v09, 0, 392, t5
-    vmadn $v24, $v15, $v05.e7
+    vmadn $v24, $v14, $v05.e6
     luv   $v10, 0, 400, t5
+    vmadn $v24, $v15, $v05.e7
     luv   $v11, 0, 408, t5
     vmadn $v24, $v08, $v06.e0
     luv   $v12, 0, 416, t5
@@ -950,13 +941,12 @@ Tile:
     vmadn $v24, $v11, $v06.e3
     luv   $v15, 0, 440, t5
     vmadn $v24, $v12, $v06.e4
-    lqv   $v05, 0, 80, s0
-    vmadn $v24, $v13, $v06.e5
     luv   $v08, 0, 448, t5
-    vmadn $v24, $v14, $v06.e6
+    vmadn $v24, $v13, $v06.e5
     luv   $v09, 0, 456, t5
-    vmadn $v24, $v15, $v06.e7
+    vmadn $v24, $v14, $v06.e6
     luv   $v10, 0, 464, t5
+    vmadn $v24, $v15, $v06.e7
     luv   $v11, 0, 472, t5
     vmadn $v24, $v08, $v07.e0
     luv   $v12, 0, 480, t5
@@ -967,40 +957,46 @@ Tile:
     vmadn $v24, $v11, $v07.e3
     luv   $v15, 0, 504, t5
     vmadn $v24, $v12, $v07.e4
-    lqv   $v06, 0, 96, s0
+    lqv   $v30, 0, 96, t6
     vmadn $v24, $v13, $v07.e5
-    lqv   $v30, 0, 64, t6
+    lqv   $v03, 0, 48, s0
     vmadn $v24, $v14, $v07.e6
-    lqv   $v31, 0, 80, t6
     vmadn $v24, $v15, $v07.e7
-    lqv   $v07, 0, 112, s0
-    vmadh $v24, $v26, $v20.e2
-    vmadn $v24, $v25, $v20.e2
+    vmadh $v24, $v17, $v20.e2
+    vmadn $v24, $v16, $v20.e2
     vsar  $v27, COP2_ACC_LO
     vsar  $v28, COP2_ACC_MD
     vsar  $v29, COP2_ACC_HI
-    vmudl $v24, $v25, $v21.e6
-    lqv   $v25, 0, 96, t6
-    vmadm $v24, $v26, $v21.e6
-    lqv   $v26, 0, 112, t6
-    vmadh $v24, $v31, $v20.e1
-    vmadn $v30, $v30, $v20.e1
-    vsar  $v31, COP2_ACC_MD
+    sqv   $v26, 0, 48, t6
+    sqv   $v25, 0, 32, t6
     vmudl $v24, $v27, $v20.e3
+    ldv   $v21, 0, 0, s2
     vmadn $v24, $v28, $v20.e3
+    sqv   $v31, 0, 16, t6
     vmadh $v28, $v29, $v20.e3
-    sqv   $v30, 0, 64, t6
+    lqv   $v18, 0, 64, t6
     vsar  $v27, COP2_ACC_LO
-    sqv   $v31, 0, 80, t6
+    lqv   $v31, 0, 112, t6
+    vmudl $v24, $v16, $v21.e6
+    lqv   $v07, 0, 112, s0
+    vmadm $v24, $v17, $v21.e6
+    lqv   $v06, 0, 96, s0
+    vmadn $v18, $v18, $v20.e1
+    lqv   $v05, 0, 80, s0
+    vmadh $v19, $v19, $v20.e1
+    lqv   $v04, 0, 64, s0
     vmudl $v24, $v27, $v21.e7
     vmadm $v24, $v28, $v21.e7
-    ldv   $v21, 0, 0, s2
-    vmadh $v24, $v26, $v20.e1
-    vmadn $v25, $v25, $v20.e1
-    vsar  $v26, COP2_ACC_MD
-    sqv   $v25, 0, 96, t6
+    lqv   $v02, 0, 32, s0
+    vmadn $v30, $v30, $v20.e1
+    sqv   $v18, 0, 64, t6
+    vmadh $v31, $v31, $v20.e1
+    lqv   $v01, 0, 16, s0
+    sqv   $v19, 0, 80, t6
+    lqv   $v00, 0, 0, s0
+    sqv   $v30, 0, 96, t6
     jr    ra
-    sqv   $v26, 0, 112, t6
+    sqv   $v31, 0, 112, t6
 .data
 .balign 8
 .word 0, 0
