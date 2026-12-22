@@ -6,10 +6,15 @@ include $(N64_INST)/include/n64.mk
 # n64.mk sets -ffast-math; its reciprocal division changes the last bit and breaks the checksums
 N64_CFLAGS += -fno-fast-math -ffp-contract=off -fno-math-errno -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation
 export CPATH := $(CURDIR):$(CURDIR)/inc
-all: layer.z64 token.z64 romcheck.z64
+all: demo.z64 demotest.z64 layer.z64 token.z64 romcheck.z64
 $(BUILD_DIR)/romcheck.elf: $(BUILD_DIR)/romcheck.o
 romcheck.z64: N64_ROM_TITLE = "T64 romcheck"
 $(BUILD_DIR)/layer.elf: $(BUILD_DIR)/layer.o
 $(BUILD_DIR)/token.elf: $(addprefix $(BUILD_DIR)/,token.o rsp_l1w4r.o rsp_route.o)
 layer.z64: N64_ROM_TITLE = "T64 N1 layer"
 token.z64: N64_ROM_TITLE = "T64 N1 token"
+RSPO = $(addprefix $(BUILD_DIR)/,rsp_l1w4r.o rsp_route.o)
+$(BUILD_DIR)/demo.elf: $(BUILD_DIR)/demo.o $(RSPO)
+$(BUILD_DIR)/demotest.elf: $(BUILD_DIR)/demotest.o $(RSPO)
+demo.z64: N64_ROM_TITLE = "Tensor64 N1"
+demotest.z64: N64_ROM_TITLE = "T64 N1 demotest"

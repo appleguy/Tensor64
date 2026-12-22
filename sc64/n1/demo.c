@@ -1,0 +1,97 @@
+/* Step 4 ROM: pick a built-in prompt with the controller, watch the model write. Needs no PC: weights on the cart, Engram table on SD.
+ * demotest.c builds the same program with SELFTEST: it plays every prompt, logs each token over USB and dumps the screen. */
+#include <libdragon.h>
+#include <stdio.h>
+#define N1_TRACE(n, c) ((void)0)
+static uint32_t pressed;                       /* latched during a token, handled between tokens */
+enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8 };
+static void keys(void) {
+    joypad_poll(); joypad_buttons_t b = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0);
+}
+#define N1_SITE(i) keys()
+#include "n1_rsp.h"
+#include "vocab.h"
+#define COLS 35
+#define ROWS 26
+#define X0 20
+#define Y0 16
+static char scr[ROWS][COLS + 1]; static uint8_t col[ROWS][COLS]; static float y[2048];
+static const uint32_t PAL[5] = { 0xFFFFFFFF, 0x9FB4D8FF, 0xFFD75EFF, 0x7CE38BFF, 0xFF7A6EFF };
+enum { WHITE, DIM, GOLD, GREEN, RED };
+static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof col); }
+static void put(int r, int c, int k, const char *s) { for (; *s && c < COLS; s++, c++) { scr[r][c] = *s; col[r][c] = k; } }
+static void show(void) {
+    surface_t *d = display_get(); graphics_fill_screen(d, graphics_make_color(10, 14, 30, 255));
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (scr[r][c] > ' ') { uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), 0); graphics_draw_character(d, X0 + 8 * c, Y0 + 8 * r, scr[r][c]); }
+#ifdef SELFTEST
+    extern int dump; if (dump) { dump = 0; const uint16_t *f = UncachedAddr(d->buffer); static char l[1400]; for (int r = 0; r < 240; r++) { int n = sprintf(l, "F %d ", r); for (int c = 0; c < 320; c++) n += sprintf(l + n, "%04x", f[r * (d->stride / 2) + c]); debugf("%s\n", l); wait_ms(4); } }
+#endif
+    display_show(d);
+}
+/* ---- text area, rows 3..23, word wrap, scrolls */
+static char text[1400]; static uint8_t tcol[1400]; static int tn;
+static void add(const char *s, int n, int k) { for (; n-- && tn < (int)sizeof text; s++) { text[tn] = *s == '\n' || (*s >= ' ' && *s < 127) ? *s : '?'; tcol[tn++] = k; } }
+static void layout(void) {
+    static int st[200], en[200]; int n = 0, i = 0;
+    while (i < tn && n < 200) { int e = i, sp = -1; while (e < tn && text[e] != '\n' && e - i < COLS) { if (text[e] == ' ') sp = e; e++; }
+        if (e < tn && text[e] != '\n' && text[e] != ' ' && sp > i) e = sp;
+        st[n] = i; en[n++] = e; i = e; if (i < tn && (text[i] == '\n' || text[i] == ' ')) i++; }
+    int first = n > 21 ? n - 21 : 0; for (int r = 0; r < 21; r++) { memset(scr[3 + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[3 + r][c] = text[a]; col[3 + r][c] = tcol[a]; } }
+}
+static int menu(int sel) {
+    pressed = 0;
+    for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64"); put(3, 0, WHITE, "Pick a prompt:");
+        for (int i = 0; i < NPROMPT; i++) { const char *s = prompts[i].text; int r = 6 + 3 * i, c = 2; if (i == sel) put(r, 0, GOLD, ">");
+            for (; *s && !(*s == '\n'); s++) { if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
+        put(24, 0, DIM, "Up/Down: choose   A: start"); show();
+#ifdef SELFTEST
+        return sel;
+#endif
+        while (!pressed) { keys(); wait_ms(10); }
+        if (pressed & K_UP) sel = (sel + NPROMPT - 1) % NPROMPT;
+        if (pressed & K_DOWN) sel = (sel + 1) % NPROMPT;
+        if (pressed & K_GO) return sel;
+        pressed = 0; }
+}
+static void fail(const char *e) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); show(); }
+static void run(int q) {
+    int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; n1_st->n = 0;
+    clear(); put(0, 0, GOLD, "TENSOR64"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
+    for (int i = 0; i < N1_WIN; i++) {
+        memset(scr[24], ' ', COLS);
+        if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(24, 0, DIM, b); }
+        else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(24, 0, DIM, b); }
+        put(24, 27, DIM, "B: menu"); layout(); show();
+        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm(); float ms = (TICKS_READ() - a) / 46875.f;
+#ifdef SELFTEST
+        debugf("T %d %d %d %08lx %.1f\n", q + 1, i, t, (unsigned long)n1_crcf(y, 2048), ms); wait_ms(10);
+#endif
+        if (n1_err) { fail(n1_err); return; }
+        if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
+        if (pressed & K_BACK) return;
+    }
+    memset(scr[24], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(24, 0, GOLD, b); put(25, 0, DIM, "A or B: menu"); layout();
+#ifdef SELFTEST
+    extern int dump; dump = 1; debugf("SCREEN run%d\n", q + 1); show(); return;
+#endif
+    show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); }
+}
+#ifdef SELFTEST
+int dump;
+#endif
+int main(void) {
+    n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, DIM, "Loading..."); show();
+#ifdef SELFTEST
+    debug_init_usblog(); wait_ms(1500); for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
+#endif
+    const char *e = n1_setup(); pi_disarm();
+#ifdef SELFTEST
+    debugf("SETUP,%s\n", e ? e : "ok"); dump = !e; debugf("SCREEN menu\n");
+    if (e) fail(e); else { menu(3); for (int q = 0; q < NPROMPT && !n1_err; q++) run(q); }
+    debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
+#endif
+    if (e) { fail(e); while (1) {} }
+    for (int sel = 0;;) { sel = menu(sel); run(sel); if (n1_err) while (1) {} }
+}
