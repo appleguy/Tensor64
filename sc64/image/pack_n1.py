@@ -68,8 +68,18 @@ def main():
         raise SystemExit('export does not match the sha256 in '+str(side))
     npz = np.load(a.npz, allow_pickle=False); src = load(npz, a.embed)
     cart = {n: BASE+o for n, o in json.load(open(a.plan))['plan']['cart'].items()}
+    width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
+    wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
+    for n in wide: cart.pop(n, None)
+    passes = src.z['route_offset'].shape[0] // 5                  # core passes; a 4th brings one more adapter per layer
+    extra = [f'{a}4.adapter' for a in 'ABCDE'] if passes == 4 else []
     blobs = {n: block(src, n) for n in cart}
     end = max(cart[n]+len(b) for n, b in blobs.items())
+    end += -end % 8 if wide else 0
+    for n in wide:          # the table's K and V matrices are wider: all their blocks together at the end, the console reads them as one
+        cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
+    for n in extra:
+        end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     if end > 0x4000000:
         raise SystemExit(f'image {end} B exceeds the 64 MiB cart')
     img = np.zeros(end, 'u1'); last = BASE; prev = 'program'
@@ -95,15 +105,29 @@ def main():
     from n1ref import LUT
     for n, t in zip(('rope.cos', 'rope.sin'), quant.rope_tables(128)): put(n, t.astype('>f4'), 'const-f32be')
     put('silu.lut', LUT.astype('>i2'), 'const-i16be')
+    qk = [n for n in ('attention.q_norm', 'attention.k_norm') if n in src.z]     # QK-norm exports only; [stem0 stem1 core A-E coda][64]
+    if qk:
+        assert len(qk) == 2 and all(src.z[n].shape == (8, 64) and np.isfinite(src.z[n]).all() for n in qk), 'bad QK-norm weights'
+        for n in qk: put(n, src.z[n].astype('>f4'), 'f32be')
     (a.out/'resident.bin').write_bytes(res)
     files = ['cart.bin', 'resident.bin']
+    banks = json.loads(str(npz['meta']))['engram_hash']['banks']
     if not a.no_sd:
-        npz['engram.rows.weight'].astype('>f2').tofile(a.out/'engram_rows.bin'); files.append('engram_rows.bin')
-    man = dict(schema='t64-n1-image-v1', export=str(a.npz), export_sha256=sha(a.npz), embed_from=a.embed,
+        rows = npz['engram.rows.weight']
+        if len(rows) != sum(banks) or any(n & (n - 1) for n in banks):
+            raise SystemExit(f'memory table has {len(rows)} rows, banks {banks}')
+        rows.astype('>f2').tofile(a.out/'engram_rows.bin'); files.append('engram_rows.bin')
+    man = dict(schema='t64-n1-image-v1', engram_bits=[n.bit_length() - 1 for n in banks], export=str(a.npz), export_sha256=sha(a.npz), embed_from=a.embed,
                plan=str(a.plan), plan_sha256=sha(a.plan), files={f: dict(bytes=(a.out/f).stat().st_size, sha256=sha(a.out/f)) for f in files},
                cart={n: [cart[n], len(blobs[n])] for n in cart}, resident=seg,
                embedding=dict(codes_sha256=hashlib.sha256(src.z['embedding.weight.codes'].tobytes()).hexdigest(),
                               scales_sha256=hashlib.sha256(src.z['embedding.weight.scales'].astype('<u2').tobytes()).hexdigest()))
+    if width != 32: man['engram_width'] = width
+    if passes != 3: man['passes'] = passes
+    topk = json.loads(str(npz['meta']))['config'].get('topk', 32) if 'meta' in npz.files else 32
+    form = json.loads(str(npz['meta']))['config'].get('expert_form') if 'meta' in npz.files else None
+    if isinstance(form, list) and round(form[1], 4) != 11.3185: man['expert_gain'] = float(form[1])   # the gain on the experts' sum, as trained
+    if topk != 32: man['topk'] = topk        # experts per visit; gen_map.py hands it to the decoder
     np.savez(a.out/'embedding_w8.npz', codes=src.z['embedding.weight.codes'], scales=src.z['embedding.weight.scales'])
     (a.out/'manifest.json').write_text(json.dumps(man))
     print(f"packed {len(cart)} blocks, cart {end} B, resident {len(res)} B, sd {'skipped' if a.no_sd else 'written'}")

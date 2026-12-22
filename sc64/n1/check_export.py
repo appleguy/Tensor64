@@ -25,7 +25,8 @@ shapes = {}
 for k in sorted(z.files):
     if k in ('meta', 'engram.rows.weight'): continue
     v = z[k]; shapes[k] = (list(v.shape), str(v.dtype))
-shapes['engram.rows.weight'] = 'f16 8388608x32'
+rows = sum(meta['engram_hash']['banks'])   # the table itself is checked against this further down
+shapes['engram.rows.weight'] = f"f16 {rows}x{z['engram.filter'].shape[1] // 8}"
 sig = hashlib.sha256(json.dumps([shapes, meta.get('config'), meta.get('engram_hash')], sort_keys=True).encode()).hexdigest()[:16]
 line(a.expect in (None, sig), 'schema+config', f'{sig}' + ('' if a.expect else ' (no --expect given)'))
 
@@ -55,12 +56,14 @@ for n, (L1, S) in A.items():
 for k, b in sorted(cls.items()):
     line(b < I32, f'int32 bound {k}', f'{b / I32:.3f} of 2^31')
 
-# 4. expert down: one int32 sum over 32 experts. h <= H*mq/32768 and, with s15's shared mix scale, sum(mq) <= 16*32768,
-#    so the worst row is H times the 16 largest experts' L1*scale/512 (routing- and input-independent)
+# 4. expert down: one int32 sum over the K experts of a visit. h <= H*mq/32768 and, with s15's shared mix scale, sum(mq) <= full*32768,
+#    full the largest power of two below K, so the worst row is H times the full largest experts' L1*scale/512 (routing- and input-independent)
+K = json.loads(str(z['meta']))['config'].get('topk', 32) if 'meta' in z.files else 32
+full = 1 << ((K - 1).bit_length() - 1)
 for n, (L1, S) in A.items():
     if not (n.endswith('.down') and n.startswith('core.') and L1.shape[0] == 256): continue
     per = np.sort((L1 * S).sum(-1) / 512.0, axis=0)                                            # [experts sorted][rows]
-    b = H * per[-16:].sum(0) + per[-32:].sum(0) + 32
+    b = H * per[-full:].sum(0) + per[-K:].sum(0) + K
     s14 = (H + 1) * per[-1]                                                                    # s14: sum(mq) = 32768
     line(b.max() < I32, f'int32 bound {n} (mqk)', f'{b.max() / I32:.3f} of 2^31 (without mqk {s14.max() / I32:.3f})')
 
@@ -68,12 +71,13 @@ for n, (L1, S) in A.items():
 for n in ['embedding.weight'] + [f'core.{i}.router.weight' for i in range(5)]:
     s = z[n + '.scales']; bad = int((((s >> 10) & 31) == 31).sum()); zero = int((s & 0x7fff == 0).sum()); neg = int((s >> 15).sum())
     line(not bad and not zero and not neg, f'W8 row scales {n}', f'inf/nan {bad}, zero {zero}, negative {neg}')
-for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter'):
+for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter', *(k for k in ('attention.q_norm', 'attention.k_norm') if k in z)):
     v = z[n]; line(bool(np.isfinite(v).all()), f'finite {n}', f'peak {np.abs(v).max():.3f}')
 # router query is int16 at 2^8 and saturates silently; an RMS-normalised vector is at most sqrt(512) times the gain
-q = 256 * np.sqrt(512) * float(np.abs(z['attention_gain'][2:17]).max())
+q = 256 * np.sqrt(512) * float(np.abs(z['attention_gain'][2:-1]).max())
 line(True, 'router q worst case (info)', f'{q:.0f} of 32767' + (' CAN SATURATE (worst case only)' if q > 32767 else ''))
 r = z['engram.rows.weight']; bad = 0; peak = 0.0
+line(len(r) == rows, 'engram rows match the banks', f'{len(r)} rows, banks sum to {rows}')
 for i in range(0, len(r), 1 << 20):
     c = r[i:i + (1 << 20)].view(np.uint16) & 0x7fff
     bad += int((c >= 0x7c00).sum()); peak = max(peak, float(np.where(c < 0x7c00, c, 0).max()))

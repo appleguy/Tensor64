@@ -34,6 +34,14 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def bank_sizes(rows):
+    """The checkpoint's memory-table banks. Only the 3-word banks grow; their size follows from the row count."""
+    o3 = (rows - BANKS[0] - sum(BANKS[4:])) // 3
+    if o3 <= 0 or o3 & (o3 - 1) or BANKS[0] + 3 * o3 + sum(BANKS[4:]) != rows:
+        raise SystemExit(f"unexpected memory table size {rows}")
+    return (BANKS[0], o3, o3, o3, *BANKS[4:])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkpoint")
@@ -68,6 +76,12 @@ def main():
     for name in F32:
         arrays[name] = model[name].float().numpy().copy()
         manifest[name] = "f32"
+    if any(k.endswith(("q_norm", "k_norm")) for k in model):   # QK-norm (T64_QK_NORM=1): one 64-wide gain per attention, in the console's order
+        for kind in ("q_norm", "k_norm"):
+            names = [f"{b}.attention.{kind}" for b in ("dense.0", "dense.1", *(f"core.{i}" for i in range(5)), "dense.2")]
+            # the q/k rows are in the guest half-split layout (export.py permute_interleaved_to_half_split), so the gains move with them
+            arrays[f"attention.{kind}"] = np.stack([model[n].float().numpy() for n in names])[:, np.r_[0:64:2, 1:64:2]]
+            manifest.update(dict.fromkeys(names, "f32"))
     arrays["engram.rows.weight"] = model["engram.rows.weight"].numpy().astype(np.float16)
     manifest["engram.rows.weight"] = "f16"
 
@@ -82,7 +96,7 @@ def main():
         checkpoint_progress=state.get("progress"),
         w4_pack=a.w4_pack, w4_pack_sha256=sha256(a.w4_pack),
         trainer={k: state.get(k) for k in ("run_id", "commit", "trainer_commit", "data_sha")},
-        engram_hash=dict(banks=BANKS, orders=ORDERS, salts=HASH_SALTS),
+        engram_hash=dict(banks=bank_sizes(len(arrays["engram.rows.weight"])), orders=ORDERS, salts=HASH_SALTS),
         config=dict(pack.header["config"], rms_eps=RMS_EPS, rope_theta=ROPE_THETA,
                     w8="embedding/head (tied) and routers; per-row binary16 scale",
                     router_input="int16 at fixed scale 2^8, round half away from zero, clamp +-32767"),

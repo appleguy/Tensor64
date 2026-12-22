@@ -9,7 +9,7 @@
 static FILE *cart, *sd;
 static void rd(FILE *f, void *d, uint64_t o, uint32_t n) { if (fseeko(f, o, 0) || fread(d, 1, n, f) != n) { puts("read"); exit(2); } }
 static void n1_read(void *d, uint32_t o, uint32_t n) { rd(cart, d, o, n); }
-static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); }
+static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, n1_row_at(r), N1_ROW_BYTES); }
 int main(int c, char **v) {
     if (c < 9) return 2;
     char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb");

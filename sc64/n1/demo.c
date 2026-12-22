@@ -30,6 +30,9 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #define COLS 35
 #define ROWS 22
 #define PITCH 10                               /* pixels per row */
+#ifndef N1_FB
+#define N1_FB (N1_PASSES == 4 ? 1 : 2)         /* display buffers. 1 frees 153,600 bytes (3.7 expert slots), which 4 passes need */
+#endif
 #define TOP 3
 #define LINES (ROWS - TOP - 3)
 #define X0 20
@@ -39,9 +42,29 @@ static const uint32_t PAL[5] = { 0xFFFFFFFF, 0x9FB4D8FF, 0xFFD75EFF, 0x7CE38BFF,
 enum { WHITE, DIM, GOLD, GREEN, RED };
 static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof col); }
 static void put(int r, int c, int k, const char *s) { for (; *s && c < COLS; s++, c++) { scr[r][c] = *s; col[r][c] = k; } }
+#if N1_FB == 1
+/* One buffer: it is the one on screen, so nothing is cleared. Only the changed cells are drawn, each in one pass, without waiting for the screen; a cell
+ * caught half written shows for one frame at most. A scroll or a new screen changes many cells: then draw from just after the vertical blank, top down,
+ * ahead of the beam (timing: sc64/fpga-20261221/SCANOUT-20261222.md) */
+static char (*was)[COLS]; static uint8_t (*wasc)[COLS];    /* what is on the screen; from the heap: 1.5 KB in .bss crossed an 8 KB boundary */
+static int differs(int r, int c) { char ch = scr[r][c] > ' ' ? scr[r][c] : ' '; return ch != was[r][c] || (ch != ' ' && col[r][c] != wasc[r][c]); }
+#endif
 static void show(void) {
-    surface_t *d = display_get(); graphics_fill_screen(d, graphics_make_color(10, 14, 30, 255));
+    surface_t *d = display_get();
+#if N1_FB == 1
+    const uint32_t bg = graphics_make_color(10, 14, 30, 255); int n = 0;
+    if (!was) { was = malloc(2 * ROWS * COLS); wasc = (void *)(was + ROWS); graphics_fill_screen(d, bg); memset(was, ' ', ROWS * COLS); }
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) n += differs(r, c);
+    if (n > 2 * COLS) { display_show(d); d = display_get(); }
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+        if (!differs(r, c)) continue;
+        const char ch = scr[r][c] > ' ' ? scr[r][c] : ' '; was[r][c] = ch; wasc[r][c] = col[r][c];
+        if (ch == ' ') { graphics_draw_box(d, X0 + 8 * c, Y0 + PITCH * r, 8, 8, bg); continue; }
+        uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), bg); graphics_draw_character(d, X0 + 8 * c, Y0 + PITCH * r, ch); }
+#else
+    graphics_fill_screen(d, graphics_make_color(10, 14, 30, 255));
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (scr[r][c] > ' ') { uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), 0); graphics_draw_character(d, X0 + 8 * c, Y0 + PITCH * r, scr[r][c]); }
+#endif
 #ifdef SELFTEST
     extern int dump; if (dump) { dump = 0; const uint16_t *f = UncachedAddr(d->buffer); static char l[1400]; for (int r = 0; r < 240; r++) { int n = sprintf(l, "F %d ", r); for (int c = 0; c < 320; c++) n += sprintf(l + n, "%04x", f[r * (d->stride / 2) + c]); debugf("%s\n", l); wait_ms(4); } }
 #endif
@@ -137,7 +160,7 @@ int dump;
 #endif
 int main(void) {
     sc64aux_init(NULL);   // lets the next ROM boot by a soft reset (sc64deployer upload --reboot), no power cycle
-    n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, N1_FB, GAMMA_NONE, FILTERS_RESAMPLE);
     clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, DIM, "Loading..."); show();
 #ifdef SELFTEST
 #ifdef N1_EMU

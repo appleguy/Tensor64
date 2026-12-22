@@ -9,7 +9,7 @@
 static FILE *cart, *sd, *out;
 static void rd(FILE *f, void *d, uint64_t o, uint32_t n) { if (fseeko(f, o, 0) || fread(d, 1, n, f) != n) { puts("read"); exit(2); } }
 static void n1_read(void *d, uint32_t o, uint32_t n) { rd(cart, d, o, n); }
-static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); }
+static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, n1_row_at(r), N1_ROW_BYTES); }
 static void w32(const void *p, int n) { for (int i = 0; i < n; i++) { uint32_t u; memcpy(&u, (const char *)p + 4 * i, 4); u = __builtin_bswap32(u); fwrite(&u, 4, 1, out); } }
 int main(int c, char **v) {
     char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb"); out = fopen(v[2], "wb");
@@ -19,7 +19,7 @@ int main(int c, char **v) {
     fwrite("N1STATE1", 1, 8, out); w32(h + 2, 2); fwrite(im, 1, 64, out); w32(h + 20, 44);
     static n1_state s; static n1_kvb kb[N1_WIN / 16 * N1_KVN]; static float y[2048] __attribute__((aligned(16)));
     for (int q = 0; q < NPROMPT; q++) { int n = prompts[q].n - 1; memset(&s, 0, sizeof s); memset(kb, 0, sizeof kb); n1_kv_init(s.kv, N1_KVN, kb); for (int i = 0; i < n; i++) n1_step(&s, prompts[q].ids[i], y);
-        for (int i = 0; i < 128; i++) { uint16_t u = __builtin_bswap16(i < n ? prompts[q].ids[i] : 0); fwrite(&u, 2, 1, out); } w32(s.raw, 1024);
-        for (int i = 0; i < 18; i++) { for (int k = 0; k < 4; k++) w32(s.kv[i].ks[k], N1_ST_POS); for (int k = 0; k < 4; k++) w32(s.kv[i].vs[k], N1_ST_POS); } fwrite(kb, 1, N1_ST_BLKS(n), out); }
+        for (int i = 0; i < 128; i++) { uint16_t u = __builtin_bswap16(i < n ? prompts[q].ids[i] : 0); fwrite(&u, 2, 1, out); } w32(s.raw, 4 * N1_FEAT);
+        for (int i = 0; i < N1_KVN; i++) { for (int k = 0; k < 4; k++) w32(s.kv[i].ks[k], N1_ST_POS); for (int k = 0; k < 4; k++) w32(s.kv[i].vs[k], N1_ST_POS); } fwrite(kb, 1, N1_ST_BLKS(n), out); }
     printf("%u bytes, %d prompts, err %s\n", at, NPROMPT, n1_err ? n1_err : "none"); return n1_err || fclose(out) != 0;
 }

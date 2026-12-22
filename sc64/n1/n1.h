@@ -7,6 +7,10 @@
 #include <stdint.h>
 #include <string.h>
 #include "n1_map.h"
+#ifndef N1_TOPK
+#define N1_TOPK 32                     /* experts per visit; n1_map.h gives it when the export says otherwise (config.topk) */
+#endif
+_Static_assert(N1_TOPK >= 12 && N1_TOPK <= 48 && !(N1_TOPK & 1), "experts per visit: 12 to 48, even (two per pair kernel; GUESS reads 12)");
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #define BE16(x) (x)
 #define BE32(x) (x)
@@ -23,7 +27,17 @@ static uint32_t n1_sat;                       /* expert content lanes clipped to
 /* one layer's cache. Keys: dims down, 8 positions across. Values: positions down, 8 dims across. The attention kernel reads both as is.
  * On the console k and v are written uncached and never read by the CPU. */
 /* keys and values of 16 positions of one layer. The layers lie side by side, b[N1_KVN * (t / 16)] for position t, so the positions not yet reached are one free piece of RAM, which n1_rsp.h uses for experts */
-enum { N1_KVN = 18 };
+#ifndef N1_PASSES
+#define N1_PASSES 3                   /* core passes; n1_map.h gives 4 for such an image */
+#endif
+_Static_assert(N1_PASSES == 3 || N1_PASSES == 4, "3 or 4 core passes");
+#define N1_SITES (5 * N1_PASSES)      /* core visits per token */
+#if N1_PASSES == 4
+#define N1_AD(pass, L) ((pass) == 1 ? N1_AD2[L] : (pass) == 2 ? N1_AD3[L] : N1_AD4[L])        /* the adapter of a later pass */
+#else
+#define N1_AD(pass, L) ((pass) == 1 ? N1_AD2[L] : N1_AD3[L])
+#endif
+enum { N1_KVN = N1_SITES + 3 };
 typedef struct { int8_t k[4][2][64][8], v[4][8][16][8]; } __attribute__((aligned(16))) n1_kvb;
 typedef struct { n1_kvb *b; float ks[4][N1_WIN] __attribute__((aligned(16))), vs[4][N1_WIN]; } n1_kv;
 static n1_kvb *n1_kv_init(n1_kv *kv, int n, n1_kvb *m) { for (int i = 0; i < n; i++) kv[i].b = m + i; return m; }
@@ -43,7 +57,7 @@ static uint32_t n1_crcs(const int16_t *x, int n) { uint32_t c = ~0u; for (int i 
 #define N1_TRACE(name, crc) ((void)0)
 #endif
 #ifndef N1_SITE
-#define N1_SITE(i) ((void)0)           /* core visit 0..14; dense -2, -1, 15; whole-token values 99 */
+#define N1_SITE(i) ((void)0)           /* core visit 0..N1_SITES-1; dense -2, -1, N1_SITES; whole-token values 99 */
 #endif
 #ifdef N1_RSP                          /* exact replacements supplied by the includer */
 static void n1_prefetch(int L, const int16_t *ids, int site);  /* start loading the routed experts; after the last core visit also the next dense layers */
@@ -513,14 +527,26 @@ static void n1_kvq(int8_t *q, float *scale, const float *x) {
     float a = n1_peak(x, 64), s = 1.f; if (a != 0) s = n1_half(n1_to_half(a / 127.f)); float inv = 1.f / s; *scale = s;
     for (int i = 0; i < 64; i++) q[i] = n1_clip(n1_rne(x[i] * inv), 127);
 }
+#ifdef RES_ATTENTION_Q_NORM
+/* QK-norm (the trainer's T64_QK_NORM, F.rms_norm eps 1e-6): each query and key head is divided by its rms and scaled by 64 learned weights,
+ * before the rotation. Weights per attention: stem0, stem1, core A-E, coda. On when the image has them (resident attention.q_norm, k_norm) */
+static void n1_qk(float *x, int heads, uint32_t res, int at) {
+    float w[64]; for (int i = 0; i < 64; i++) w[i] = n1_resf(res, 64 * at + i);
+    for (int h = 0; h < heads; h++, x += 64) { float a = 0; for (int i = 0; i < 64; i++) a += x[i] * x[i];
+        const float r = 1.f / sqrtf(a * (1.f / 64.f) + 1e-6f); for (int i = 0; i < 64; i++) x[i] = x[i] * r * w[i]; }
+}
+#define N1_QK(x, heads, res, at) n1_qk(x, heads, res, at)
+#else
+#define N1_QK(x, heads, res, at) (void)(at)
+#endif
 /* the product of the q tiles (then k and v when append) with x is already running into result 0 */
 /* x += attention; returns the sum of squares of x */
-static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append) {
+static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append, int at) {      /* at: which attention, for N1_QK */
     float *const q = N1_MF(0x800), *const w = N1_MF(0x2c00), *const av = N1_MF(0x800); int16_t *const c = N1_MH(0x5400), (*const wq)[N1_WIN] = (int16_t (*)[N1_WIN])N1_MH(0x7000); float qs[8], ws[8]; int n = p + 1, n16 = (n + 15) & ~15; n1_kvb *o = N1_KVW(kv->b + N1_KVN * (p >> 4)); int8_t b[64] __attribute__((aligned(4)));
-    n1_w4_get(q, 0, 0, 512); n1_rope(q, 8, p);
+    n1_w4_get(q, 0, 0, 512); N1_QK(q, 8, RES_ATTENTION_Q_NORM, at); n1_rope(q, 8, p);
     for (int h = 0; h < 8; h++) { float a = n1_peak(q + 64 * h, 64); if (a < 1e-8f) a = 1e-8f; float s = qs[h] = a / 8191.f; double is = 1.0 / (double)s; for (int i = 64 * h; i < 64 * h + 64; i += 2) { uint32_t u[2]; n1_roundd2(u, q + i, is); c[i] = u[0] << 2; c[i + 1] = u[1] << 2; } }
     n1_dead(q, 2048);
-    if (append) { float *k = q + 512; n1_w4_get(k, 0, 512, 256); n1_rope(k, 4, p); for (int h = 0; h < 4; h++) { n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3 & 1][i][p & 7] = b[i]; } }
+    if (append) { float *k = q + 512; n1_w4_get(k, 0, 512, 256); N1_QK(k, 4, RES_ATTENTION_K_NORM, at); n1_rope(k, 4, p); for (int h = 0; h < 4; h++) { n1_kvq(b, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3 & 1][i][p & 7] = b[i]; } }
 #ifdef N1_RSP
     n1_rsp_dots_go(kv, c, n);
 #endif
@@ -577,7 +603,10 @@ static inline int32_t n1_mf(int32_t a, int32_t b) { int32_t r = (a * b + 16384) 
 static int64_t n1_ea[512];
 static int n1_mixk;       /* mixture weights carry this many extra bits (set by n1_choose) */
 #define n1_x1 N1_MH(0x7000)
- static int n1_k1;
+ #ifndef N1_EXPERT_GAIN
+#define N1_EXPERT_GAIN 11.3185f          /* on the experts' sum, as trained; n1_map.h gives it when the export says otherwise */
+#endif
+static int n1_k1;
 /* first the input of the gates, as soon as it is known; a1, a2: peaks */
 static void n1_experts_x1(const float *u1, float a1) {
     int sum[8]; n1_k1 = n1_pow2(n1_x1, u1, a1, sum);
@@ -599,7 +628,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
     n1_rsp_pairs_go(n1_res + up[L], x1, sum, mq, gs, cs);
 #else
     static int64_t us[32]; int64_t *acc = n1_ea; memset(us, 0, sizeof us); N1_GEMV(us, n1_res + up[L], 32, 512, x2); memset(acc, 0, sizeof n1_ea);
-    for (int e = 0; e < 32; e++) {
+    for (int e = 0; e < N1_TOPK; e++) {
         int64_t g[64] = { 0 }, c[64] = { 0 }; int16_t h[64]; n1_read(n1_buf, N1_EXPERT[L][ids[e]], 41280);
         n1_gold(g, n1_buf, 64, 512, x1, 1); n1_gold(c, n1_buf + TILES(64, 512), 32, 512, x2, 1); memcpy(c + 32, us, sizeof us);
         for (int i = 0; i < 64; i++) { int64_t a = g[i] >> gs, b = c[i] >> cs; a = a < -128 ? -128 : a > 127 ? 127 : a; if (b > 8191 || b < -8191) { n1_sat++; b = b > 0 ? 8191 : -8191; }
@@ -610,7 +639,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 }
 /* x += their sum + a + b */
 static void n1_experts_get(float *x, const float *a, const float *b) {
-    const float f = 1.f / (float)(1 << (N1_HX + 4 + n1_mixk)) * 11.3185f;      /* the first factor is a power of two */
+    const float f = 1.f / (float)(1 << (N1_HX + 4 + n1_mixk)) * N1_EXPERT_GAIN;      /* the first factor is a power of two */
 #ifdef N1_RSP
     const n1_ua *o = (const n1_ua *)n1_rsp_pairs_get();
 #define N1_CH(v) n1_lane8(v, o, f); o += 8
@@ -624,42 +653,42 @@ static void n1_routeq(int16_t *q, const float *z) {      /* 8 fraction bits, hal
     for (int i = 0; i < 512; i++) { float v = z[i] * 256.f, a = fabsf(v) + 0.5f; int k = a < 32768.f ? (int)a : 32767; q[i] = v < 0 ? -k : k; }
     N1_TRACE("route.q", n1_crcs(q, 512));
 }
-static int16_t n1_like[33];                     /* 32 different experts, best those expected to be chosen next */
-static void n1_like_init(void) { for (int i = 0; i < 32; i++) n1_like[i] = i; for (int i = 0; i < 258; i++) n1_sigt[i] = n1_sig((float)(i - 128) / 16.f); }
+static int16_t n1_like[N1_TOPK + 1];            /* N1_TOPK different experts, best those expected to be chosen next */
+static void n1_like_init(void) { for (int i = 0; i < N1_TOPK; i++) n1_like[i] = i; for (int i = 0; i < 258; i++) n1_sigt[i] = n1_sig((float)(i - 128) / 16.f); }
 static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
     static float o[256]; if (!n1_sigt[128]) n1_like_init(); N1_TRACE("route.logit", n1_crcf(s, 256));
     N1_T0; const uint32_t off = RES_ROUTE_OFFSET + 1024 * site; for (int i = 0; i < 256; i++) { int k = n1_ri(s[i] * 16.f) + 128; if ((unsigned)k > 256) k = k < 0 ? 0 : 256; o[i] = n1_sigt[k] + n1_resf(off, i); }      /* within 0.0084 */
-    /* no 32nd largest is below the smallest of any 32; what is below that for certain needs no exact value */
-    float least = INFINITY; for (int e = 0; e < 32; e++) if (o[n1_like[e]] < least) least = o[n1_like[e]]; least -= 0.0175f;
-    /* the 32 largest in order, lowest index first on a tie: insertion into a sorted list */
-    float top[33], t = 0; int m = 0; for (int i = 0; i < 256; i++) { if (o[i] < least) continue; s[i] = n1_sig(s[i]); float v = s[i] + n1_resf(off, i); if (m == 32 && !(v > top[31])) continue; int j = m < 32 ? m++ : 31; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
-    for (int e = 0; e < 32; e++) t = e ? t + s[ids[e]] : s[ids[e]];
+    /* no N1_TOPK-th largest is below the smallest of any N1_TOPK; what is below that for certain needs no exact value */
+    float least = INFINITY; for (int e = 0; e < N1_TOPK; e++) if (o[n1_like[e]] < least) least = o[n1_like[e]]; least -= 0.0175f;
+    /* the N1_TOPK largest in order, lowest index first on a tie: insertion into a sorted list */
+    float top[N1_TOPK + 1], t = 0; int m = 0; for (int i = 0; i < 256; i++) { if (o[i] < least) continue; s[i] = n1_sig(s[i]); float v = s[i] + n1_resf(off, i); if (m == N1_TOPK && !(v > top[N1_TOPK - 1])) continue; int j = m < N1_TOPK ? m++ : N1_TOPK - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
+    for (int e = 0; e < N1_TOPK; e++) t = e ? t + s[ids[e]] : s[ids[e]];
 #ifdef N1_RSP
     n1_prefetch(L, ids, site);
 #endif
     if (t < 1e-9f) t = 1e-9f;
-    float w = 0; for (int e = 0; e < 32; e++) if (s[ids[e]] > w) w = s[ids[e]];
+    float w = 0; for (int e = 0; e < N1_TOPK; e++) if (s[ids[e]] > w) w = s[ids[e]];
     w /= t;
     int k = 0; while (k < 8 && w * (float)(32768 << (k + 1)) <= 32767.f) k++;       /* shared headroom: largest weight still fits */
     n1_mixk = k;
-    for (int e = 0; e < 32; e++) { int32_t m = n1_rne(s[ids[e]] / t * (float)(32768 << k)); mq[e] = m > 32767 ? 32767 : m; }
+    for (int e = 0; e < N1_TOPK; e++) { int32_t m = n1_rne(s[ids[e]] / t * (float)(32768 << k)); mq[e] = m > 32767 ? 32767 : m; }
 #ifndef N1_RSP
-    memcpy(n1_like, ids, 64);
+    memcpy(n1_like, ids, N1_TOPK * sizeof *ids);
 #endif
-    N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, 32)); N1_TRACE("route.mix", n1_crcs(mq, 32));
+    N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, N1_TOPK)); N1_TRACE("route.mix", n1_crcs(mq, N1_TOPK));
 }
 /* ---- one core visit, in place. kv: this visit's 128-entry cache.
  * The order of the products keeps the RSP busy: whatever does not depend on the main chain runs while the CPU prepares the chain's next operand */
 static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
-    float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3200), *const s = N1_MF(0x3300); int16_t *const q = N1_MH(0x5000); static int16_t ids[32], mq[32]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
+    float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3200), *const s = N1_MF(0x3300); int16_t *const q = N1_MH(0x5000); static int16_t ids[N1_TOPK], mq[N1_TOPK]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
     N1_SITE(site);
     k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_routeq(q, z); n1_w8_go(N1_ROUTE[L], q); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
     n1_w8_get(s, 0, 1.f / 256.f);
     n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s); n1_dead(s, 1024);
-    ss = n1_attn(x, N1_O[L], kv, p, 1);
-    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0); }
+    ss = n1_attn(x, N1_O[L], kv, p, 1, 2 + L);
+    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0, 2 + L); }
     k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * (site + 2)); n1_w4_prep(1, z, 512, k); const float inv = n1_inv;
-    const t64_blk *ad = pass == 1 ? N1_AD2[L] : N1_AD3[L];
+    const t64_blk *ad = N1_AD(pass, L);
     /* two refine steps, each t = z + glu(z); beside them the shared glu of z (operand 3, results 2) and the adapter of z (operand 4, result 3) */
     n1_w4_go(1, 1, n1_load(N1_REFINE[0]), 256); k = n1_gate(a, 1, 128);
     n1_w4_go(1, 2, n1_load(N1_SHARED[L]), 256); n1_w4_prep(2, a, 128, k); n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
@@ -680,10 +709,29 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
     N1_TRACE("out", n1_crcf(x, 512));
 }
 
-/* ---- whole token. The includer also provides n1_row(dst, row): 64 big-endian bytes of the Engram table */
+/* ---- whole token. The includer also provides n1_row(dst, row): the N1_ROW_BYTES of Engram table row `row`, at n1_row_at(row) in the file */
 #ifdef N1_TOKEN
+/* Table rows: N1_ROW_W values (32, or 64) as big-endian binary16, or as one binary16 scale and N1_ROW_W int8 (n1_map.h, image/rows8.py).
+ * A row never crosses a 512-byte sector, so a lookup is one sector read either way. */
+#ifndef N1_ROW_W
+#define N1_ROW_W 32
+#endif
+#define N1_FEAT (8 * N1_ROW_W)                /* features of the memory lookup: eight banks, one row each */
+#ifndef N1_ROW_BYTES
+#define N1_ROW_BYTES (2 * N1_ROW_W)
+#endif
+#define N1_ROW_LOG (N1_ROW_BYTES <= 64 ? 72 : (8 + N1_ROW_BYTES + 7) / 8 * 8)      /* bytes per record of the emulator's replay file */
+#define N1_ROWS_PER_SECTOR (512 / N1_ROW_BYTES)
+static inline uint64_t n1_row_at(uint32_t r) { return 512ull * (r / N1_ROWS_PER_SECTOR) + N1_ROW_BYTES * (r % N1_ROWS_PER_SECTOR); }
 static void n1_row(uint8_t *dst, uint32_t row);
-typedef struct { n1_kv kv[18]; int16_t ids[N1_WIN]; float raw[4][256]; int n; } n1_state;   /* kv: stem0 stem1 core[15] coda */
+static inline void n1_row_values(float *x, const uint8_t *h) {
+#if N1_ROW_BYTES == 2 * N1_ROW_W
+    for (int i = 0; i < N1_ROW_W; i++) x[i] = n1_half(h[2 * i] << 8 | h[2 * i + 1]);
+#else
+    float s = n1_half(h[0] << 8 | h[1]); for (int i = 0; i < N1_ROW_W; i++) x[i] = (float)(int8_t)h[2 + i] * s;   /* exact in binary32 */
+#endif
+}
+typedef struct { n1_kv kv[N1_KVN]; int16_t ids[N1_WIN]; float raw[4][N1_FEAT]; int n; } n1_state;   /* kv: stem0 stem1 core[N1_SITES] coda */
 static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     static float a[1152] N1_A16; float *const z = N1_MF(0x800), *const r = N1_MF(0x1000); const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; float k;
     N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
@@ -692,25 +740,25 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
 #else
     uint8_t *w = n1_buf; n1_stage(b[0]); n1_buf += TILES(512, 512); n1_stage(b[1]); n1_buf += TILES(256, 512); n1_stage(b[2]); n1_buf = w;
 #endif
-    n1_w4_go(0, 0, w, 1024); float ss = n1_attn(x, b[3], kv, p, 1);
+    n1_w4_go(0, 0, w, 1024); float ss = n1_attn(x, b[3], kv, p, 1, d < 2 ? d : 7);
     k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * gi); n1_w4_prep(1, z, 512, k); n1_dead(z, 2048);
     n1_w4_go(1, 1, n1_load(b[4]), 1152); n1_w4_go(1, 2, n1_load(b[5]), 1152); n1_glu(a, 1, 1152); k = n1_w4_mul(a, 2, 0, 1152);
     n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); n1_dead(a, sizeof a); for (int i = 0; i < 512; i++) x[i] += r[i]; n1_dead(r, 2048);
 }
 static void n1_engram(float *x, n1_state *s) {
-    static const uint32_t size[8] = { 1u << 22, 1u << 20, 1u << 20, 1u << 20, 1u << 18, 1u << 18, 1u << 18, 1u << 18 };
+    static const uint8_t bits[8] = N1_BANK_BITS;   /* log2 rows per bank, from the packed table */
     static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
-    static float f[256]; float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
-    for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[64];
-        if (p < order - 1) memset(raw + 32 * b, 0, 128);
-        else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= size[b] - 1; }
-            n1_row(h, off + r); for (int i = 0; i < 32; i++) raw[32 * b + i] = n1_half(h[2 * i] << 8 | h[2 * i + 1]); }
-        off += size[b]; }
+    static float f[N1_FEAT]; float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
+    for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[N1_ROW_BYTES];
+        if (p < order - 1) memset(raw + N1_ROW_W * b, 0, 4 * N1_ROW_W);
+        else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
+            n1_row(h, off + r); n1_row_values(raw + N1_ROW_W * b, h); }
+        off += 1u << bits[b]; }
     memcpy(f, raw, sizeof f);
-    for (int d = 0; d < 4 && d <= p; d++) for (int i = 0; i < 256; i++) f[i] += s->raw[(p - d) & 3][i] * n1_resf(RES_ENGRAM_FILTER, 256 * d + i);
-    for (int i = 0; i < 256; i++) if (p < (i < 32 ? 1 : i < 128 ? 2 : 3)) f[i] = 0;
-    N1_TRACE("engram.feat", n1_crcf(f, 256));
-    const uint8_t *w = n1_load(N1_NGRAM[0]); static float kv[1024] N1_A16; n1_w4_prep(0, f, 256, n1_peak(f, 256)); n1_w4_go(0, 0, w, 1024); n1_w4_get(kv, 0, 0, 1024); n1_freed(); const float *k = kv, *v = kv + 512;
+    for (int d = 0; d < 4 && d <= p; d++) for (int i = 0; i < N1_FEAT; i++) f[i] += s->raw[(p - d) & 3][i] * n1_resf(RES_ENGRAM_FILTER, N1_FEAT * d + i);
+    for (int i = 0; i < N1_FEAT; i++) if (p < (i < N1_ROW_W ? 1 : i < 4 * N1_ROW_W ? 2 : 3)) f[i] = 0;
+    N1_TRACE("engram.feat", n1_crcf(f, N1_FEAT));
+    const uint8_t *w = n1_load(N1_NGRAM[0]); static float kv[1024] N1_A16; n1_w4_prep(0, f, N1_FEAT, n1_peak(f, N1_FEAT)); n1_w4_go(0, 0, w, 1024); n1_w4_get(kv, 0, 0, 1024); n1_freed(); const float *k = kv, *v = kv + 512;
     n1_rms(xr, x, ~0u); n1_rms(kr, k, ~0u); float g = 0; for (int i = 0; i < 512; i++) { float m = xr[i] * kr[i]; g = i ? g + m : m; }
     g = n1_sig(g / sqrtf(512.f)); for (int i = 0; i < 512; i++) x[i] += g * v[i];
     N1_TRACE("engram.out", n1_crcf(x, 512));
@@ -731,8 +779,8 @@ static int n1_step(n1_state *s, int tok, float *y) {
     n1_wake(p); N1_SITE(99); N1_TRACE("embed", n1_crcf(x, 512));
     n1_dense(x, 0, 0, &s->kv[0], p); N1_SITE(99); N1_TRACE("stem0.out", n1_crcf(x, 512)); n1_engram(x, s);
     n1_dense(x, 1, 1, &s->kv[1], p); N1_SITE(99); N1_TRACE("stem1.out", n1_crcf(x, 512));
-    for (int i = 0; i < 15; i++) n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
-    n1_dense(x, 2, 17, &s->kv[17], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
+    for (int i = 0; i < N1_SITES; i++) n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
+    n1_dense(x, 2, N1_SITES + 2, &s->kv[N1_SITES + 2], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
     float a = n1_rms(z, x, RES_FINAL_GAIN); if (a < 1e-8f) a = 1e-8f; a /= 8191.f; float inv = 1.f / a;
     for (int i = 0; i < 512; i++) q[i] = n1_ri(z[i] * inv);
     N1_TRACE("head.q", n1_crcs(q, 512)); n1_w8_go(N1_HEAD[0], q); for (int i = 0; i < 16; i++) n1_w8_get(y + 128 * i, i, a); n1_rest(); n1_peak(y, 2048); int m = 0; for (int i = 1; i < 2048; i++) if (y[i] > y[m]) m = i;

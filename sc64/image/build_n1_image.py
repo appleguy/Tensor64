@@ -80,7 +80,7 @@ def sel(src, name):
         return np.concatenate([src.dense(f'core.{L}.shared.{p}.weight') for p in ('gate', 'up', 'down')])
     if name == 'refine':
         return np.concatenate([src.dense(f'wide.{p}.weight') for p in ('gate', 'up', 'down')])
-    m = re.fullmatch(r'([A-E])([23])\.adapter', name)
+    m = re.fullmatch(r'([A-E])([234])\.adapter', name)
     if m:
         L, P = ord(m[1])-65, int(m[2])-2
         return np.concatenate([src.dense(f'core.{L}.adapters.{P}.{q}.weight') for q in (0, 1)])

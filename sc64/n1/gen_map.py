@@ -13,12 +13,25 @@ L.append('typedef struct { uint32_t cart, bytes; } t64_blk;')
 emit('N1_DENSE', [rf'{s}\.{k}\.\d+' for s in ('stem0', 'stem1', 'coda') for k in 'QKVOGUD'])
 for n, p in (('QKV', r'\.qkv\.\d+'), ('O', r'\.o\.\d+'), ('SHARED', r'\.shared'), ('AD2', r'2\.adapter'), ('AD3', r'3\.adapter'), ('ROUTE', r'\.route\.\d+')):
     emit('N1_'+n, [a+p for a in 'ABCDE'])
+if m.get('passes', 3) == 4:                                           # a 4th core pass: its adapters
+    emit('N1_AD4', [a + r'4\.adapter' for a in 'ABCDE']); L.append('#define N1_PASSES 4')
 emit('N1_REFINE', ['refine']); emit('N1_NGRAM', [r'ngram\.kv\.\d+']); emit('N1_HEAD', [r'head\.\d+'])
 b = {c[f'{a}.expert{e}'][1] for a in 'ABCDE' for e in range(256)}; assert b == {41280}
 L.append('static const uint32_t N1_EXPERT[5][256] = {'+','.join('{'+','.join(str(c[f'{a}.expert{e}'][0])+'u' for e in range(256))+'}' for a in 'ABCDE')+'};')
 for n, r in m['resident'].items(): L.append(f"#define RES_{re.sub(r'[^A-Za-z0-9]', '_', n).upper()} {r['off']}u")
 L.append(f"#define N1_RESIDENT_BYTES {m['files']['resident.bin']['bytes']}u")
 L.append(f"#define N1_TABLE \"t64n1/engram-{m['files']['engram_rows.bin']['sha256'][:12]}.bin\"")   # named by content: a ROM cannot open another model's table
+bits = m.get('engram_bits', [22, 20, 20, 20, 18, 18, 18, 18])      # images from before the bank sizes were recorded
+L.append(f"#define N1_TABLE_BYTES {m['files']['engram_rows.bin']['bytes']}u")
+L.append('#define N1_BANK_BITS {' + ', '.join(map(str, bits)) + '}')
+w = m.get('engram_width', 32)                                         # values per row
+if w != 32: L.append(f"#define N1_ROW_W {w}")
+rb = m.get('engram_row_bytes', 2 * w)                                 # 2 + w: 8-bit rows (image/rows8.py)
+if rb != 64: L.append(f"#define N1_ROW_BYTES {rb}")
+assert m['files']['engram_rows.bin']['bytes'] == 512 * -(-sum(1 << b for b in bits) // (512 // rb)), 'table size does not match the bank sizes'
+if 'expert_gain' in m: L.append('#define N1_EXPERT_GAIN %rf' % m['expert_gain'])
+k = m.get('topk', 32)                                                # experts per visit (pack_n1.py: the export's config.topk)
+if k != 32: L.append(f"#define N1_TOPK {k}")
 L.append(f"#define N1_CART_END {m['files']['cart.bin']['bytes']}u")
 # debugf() builds each USB message in cart memory at 0x03800000 and destroys the block there: the console reads a copy at N1_LOG_COPY (mkrom.py)
 hit = [(n, o) for n, (o, b, *_) in c.items() if o < 0x3802000 and o + b > 0x3800000]; assert [n for n, o in hit if '.expert' not in n] == [], hit

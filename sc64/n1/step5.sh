@@ -23,9 +23,11 @@ build)
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
-    python3 -I -B "$N/check_export.py" "$export_npz" --expect 6eff533406b92096 || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
+    python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     mkdir -p "$W"
-    python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"
+    if [ "${T64_ROWS8:-}" = 1 ]; then   # 8-bit table rows: the 16-bit image stays in img16
+        python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img16"; python3 "$N/../image/rows8.py" "$W/img16" "$W/img"
+    else python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"; fi
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
     python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
@@ -41,6 +43,7 @@ build)
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
+    mac "cd ~/$T && bash sd_states.sh ~/$T"   # before the first ROM runs: one whose states do not fit reads them from the card
     for pair in demotest:demo samptest:samp; do p=${pair%:*}
         run $p $p "$W/run-$p.log" 1300
         python3 -I - "$W/expect-${pair#*:}.txt" "$W/run-$p.log" <<'PY'
@@ -67,6 +70,6 @@ PY
     ;;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
-    mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_demo.sh ~/$T/demo-rom.z64";;
+    mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_states.sh ~/$T && bash sd_demo.sh ~/$T/demo-rom.z64";;
 *) echo "build, test, soak or card"; exit 2;;
 esac

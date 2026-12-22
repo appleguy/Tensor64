@@ -12,7 +12,7 @@ static FILE *cart, *sd;
 static void rd(FILE *f, void *d, uint64_t o, uint32_t n) { if (fseeko(f, o, 0) || fread(d, 1, n, f) != n) { puts("read"); exit(2); } }
 static void n1_read(void *d, uint32_t o, uint32_t n) { rd(cart, d, o, n); }
 static FILE *rowlog;                          /* ROWLOG=file: rows in request order, for the emulator ROM */
-static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); if (rowlog) { uint8_t h[8] = { r >> 24, r >> 16, r >> 8, r }; fwrite(h, 1, 8, rowlog); fwrite(d, 1, 64, rowlog); } }
+static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, n1_row_at(r), N1_ROW_BYTES); if (rowlog) { uint8_t h[8] = { r >> 24, r >> 16, r >> 8, r }, x[N1_ROW_LOG - 8] = { 0 }; memcpy(x, d, N1_ROW_BYTES); fwrite(h, 1, 8, rowlog); fwrite(x, 1, N1_ROW_LOG - 8, rowlog); } }
 int main(int c, char **v) {
     char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb");
     if (getenv("ROWLOG")) rowlog = fopen(getenv("ROWLOG"), "ab");

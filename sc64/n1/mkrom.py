@@ -35,6 +35,9 @@ for a, n, *_ in heads:
     rom[a:a+66048] = q + struct.pack('>128f', *struct.unpack('>128e', rom[a+65536:a+65792])); assert n == 66048
 rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + 0x40000        # N1_ST_OFF in n1_state.h
 for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
+if st and (at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > 0x3FE0000:    # they do not fit: the program reads them from the card
+    print(f'stored states left out of the ROM: copy {st} to the card as t64n1/states-{s[16:80].rstrip(bytes(1)).decode()}.bin'); st = None; open(o + '.needs-states', 'w').close()
+elif os.path.exists(o + '.needs-states'): os.remove(o + '.needs-states')
 if st: assert len(rom) <= at, 'inputs reach into the stored states'; rom += bytes(at - len(rom)) + open(st, 'rb').read()
 elif len(rom) <= at: rom += bytes(at + 8 - len(rom))   # no stored states: wipe the magic of any an earlier ROM left in cart memory
 rom += bytes(-len(rom) % 1024); assert len(rom) <= 0x3FE0000, 'reaches the save area'; open(o, 'wb').write(rom); print(len(rom))

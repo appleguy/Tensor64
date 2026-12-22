@@ -7,6 +7,7 @@ F=$(sed -n 's/^#define N1_TABLE "\(.*\)"$/\1/p' "$D/n1_map.h"); H=$(shasum -a 25
 [ "$F" = "t64n1/engram-$H.bin" ] || { echo "n1_map.h names '$F', the table is $H"; exit 1; }
 plug() { for t in 1 2 3; do ssh -o BatchMode=yes studio /usr/local/bin/python3 /Volumes/sNVM/Ops/tools/n64-plug $1 2>&1 | tail -1 | grep "switch=" && return; sleep 10; done; echo "plug $1 failed"; return 1; }
 same() { rm -f $C; $DEP sd download "$F" $C </dev/null >/dev/null 2>&1 && cmp "$D/engram_rows.bin" $C; }
+while pgrep -f 's0-long51[2]-full' >/dev/null || pgrep -f 'coldru[n]' >/dev/null; do sleep 5; done   # as run_console.sh: never cut the power under another run
 plug off || exit 1
 sleep 5
 if ! same; then
