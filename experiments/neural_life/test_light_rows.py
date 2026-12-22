@@ -7,6 +7,7 @@ SRC=r"""
 #include "life_light_rows.h"
 static uint8_t light[1024];
 static uint16_t up[512],down[512];
+static uint32_t packed_up[512];
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
 static int old_light(int x,int y,int w,int h){
  const int mx=x*32/w,my=y*32/h;
@@ -21,13 +22,19 @@ static int old_light(int x,int y,int w,int h){
 }
 int main(void){
  uint16_t u[1],l[1];
+ uint32_t packed[1];
  for(int a=0;a<256;a++)for(int b=0;b<256;b++){
   u[0]=(uint16_t)a;l[0]=(uint16_t)b;
+  int d=b-a;
+  packed[0]=(uint32_t)(uint16_t)a|((uint32_t)(uint16_t)d<<16);
   for(int fy=0;fy<256;fy++){
    int old=life_light_interpolate_row(u,l,0,fy);
    int fast=life_light_interpolate_row_delta(u,l,0,fy);
-   if(old!=fast){
-    fprintf(stderr,"light delta mismatch u=%d l=%d fy=%d old=%d fast=%d\n",a,b,fy,old,fast);
+   int pfast=life_light_interpolate_rows_packed(packed,0,fy);
+   int pdelta=life_light_interpolate_rows_packed_delta(packed,0,fy);
+   if(old!=fast||old!=pfast||old!=pdelta){
+    fprintf(stderr,"light mismatch u=%d l=%d fy=%d old=%d delta=%d packed=%d pdelta=%d\n",
+        a,b,fy,old,fast,pfast,pdelta);
     return 1;
    }
   }
@@ -76,13 +83,19 @@ int main(void){
    int last_my=-1;
    for(int y=0;y<h;y++){
     int my=y*32/h,fy=((y*32)%h)*256/h;
-    if(my!=last_my){life_light_prepare_rows(light,my,w,up,down);last_my=my;}
+    if(my!=last_my){
+     life_light_prepare_rows(light,my,w,up,down);
+     life_light_prepare_rows_packed(light,my,w,packed_up);
+     last_my=my;
+    }
     for(int x=0;x<w;x++){
      int got=life_light_interpolate_row(up,down,x,fy);
      int want=old_light(x,y,w,h);
-     if(got!=want){
-      fprintf(stderr,"FAIL seed=%d world=%d x=%d y=%d got=%d want=%d\n",
-       seed,w,x,y,got,want);return 1;
+     int pgot=life_light_interpolate_rows_packed_delta(packed_up,x,fy);
+     int pfull=life_light_interpolate_rows_packed(packed_up,x,fy);
+     if(got!=want||pgot!=want||pfull!=want){
+      fprintf(stderr,"FAIL seed=%d world=%d x=%d y=%d got=%d want=%d packed=%d pfull=%d\n",
+       seed,w,x,y,got,want,pgot,pfull);return 1;
      }
     }
    }
@@ -107,7 +120,11 @@ class LightRowsTest(unittest.TestCase):
   with tempfile.TemporaryDirectory(prefix="life-light-rows-") as d:
    path=Path(d)/"test.c";out=Path(d)/"test";path.write_text(SRC)
    for flags in ([],["-DLIFE_TEXTURE_LUT=1","-DLIFE_RIDGE_GLOW=0"],
-                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_RIDGE_GLOW=1"]):
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_RIDGE_GLOW=1"],
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_TEXTURE_V2=1","-DLIFE_CLAMP_BRANCH=0"],
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_TEXTURE_V2=1","-DLIFE_CLAMP_BRANCH=1"],
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_TEXTURE_V2=1","-DLIFE_TEXTURE_LUT_FOLD=1"],
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_TEXTURE_V2=1","-DLIFE_TEXTURE_LUT_FOLD=1","-DLIFE_CLAMP_BRANCH=1"]):
     compile=subprocess.run([cc,"-std=c11","-O2","-Wall","-Wextra","-Werror",
        "-pedantic",*flags,"-I",str(Path(__file__).parent),str(path),"-o",str(out)],
        capture_output=True,text=True,timeout=20)

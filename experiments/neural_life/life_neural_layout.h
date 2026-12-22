@@ -6,6 +6,12 @@
 #define T64_LIFE_NEURAL_LAYOUT_H
 #include <stdint.h>
 #include "weights.h"
+#ifndef LIFE_APPLY_FAST
+#define LIFE_APPLY_FAST 0
+#endif
+#if LIFE_APPLY_FAST
+#include "life_w2_scaled.h"
+#endif
 
 _Static_assert(LIFE_H==40 && LIFE_IN==18 && LIFE_C==8,
                "V29 kernel assumes the current 18x40x8 trained weights");
@@ -15,7 +21,11 @@ static inline void life_neural_output_from_hidden(
     for(int c=0;c<LIFE_C;c++){
         float a=life_b2[c];
         for(int h=0;h<LIFE_H;h++)
+#if LIFE_APPLY_FAST
+            a+=hidden[h]*life_w2_scaled[h][c];
+#else
             a+=hidden[h]*(float)life_w2[h][c]*LIFE_S2;
+#endif
         neural[c]=a*.2f;
     }
 }

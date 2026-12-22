@@ -53,18 +53,35 @@ class V20NativeTests(unittest.TestCase):
         cc=shutil.which("clang") or shutil.which("cc")
         if not cc: self.skipTest("No C compiler")
         with tempfile.TemporaryDirectory(prefix="lf20-") as td:
-            for is_full,mix in ((0,0),(1,0),(2,0),(0,1),(1,1),(2,1),(0,2),(2,2)):  # mix 2 = diag gate on, no mix
-                source=Path(td)/f"source{is_full}_{mix}.c";binary=Path(td)/f"binary{is_full}_{mix}"
-                source.write_text(SRC)
-                args=[cc,"-std=c11","-O2","-Wall","-Wextra","-Werror","-pedantic",
-                      "-DLIFE_FINE_DOUBLE="+str(int(is_full==1)),
-                      "-DLIFE_FINE_WIDE="+str(int(is_full==2)),
-                      "-DLIFE_MIX_NUCLEATION="+str(mix&1),"-DLIFE_DIAG_GATE="+str(mix>>1)]
-                if "clang" in Path(cc).name:args+=["-fno-vectorize","-fno-slp-vectorize"]
-                args+=["-I",str(Path(__file__).parent),str(source),"-o",str(binary)]
-                p=subprocess.run(args,capture_output=True,text=True,timeout=25)
-                self.assertEqual(p.returncode,0,p.stderr)
-                r=subprocess.run([str(binary)],capture_output=True,text=True,timeout=30)
-                self.assertEqual(r.returncode,0,r.stderr)
-                self.assertIn(f"PASS full-width={512 if is_full==2 else (256 if is_full==1 else 128)}",r.stdout)
+            for is_full,mix,fast_scatter,pack_v2,scatter_byte in (
+                    (0,0,0,0,0),(1,0,0,0,0),(2,0,0,0,0),
+                    (0,1,0,0,0),(1,1,0,0,0),(2,1,0,0,0),
+                    (0,2,0,0,0),(2,2,0,0,0),
+                    (0,0,1,0,0),(1,0,1,0,0),(2,0,1,0,0),
+                    (0,1,1,0,0),(1,1,1,0,0),(2,1,1,0,0),
+                    (0,2,1,0,0),(2,2,1,0,0),
+                    # V32 pack v2 requires diagonal gate on, mix off.
+                    (2,2,0,1,0),(2,2,1,1,0),
+                    # Byte-store scatter path on all diag-gate sizes.
+                    (0,2,0,0,1),(2,2,0,0,1),(2,2,1,0,1),
+                    (2,2,1,1,1),(2,2,0,1,1)):  # mix 2 = diag gate on, no mix
+                for pack_u4 in ((0,1) if pack_v2 else (0,)):
+                    tag=f"{is_full}_{mix}_{int(fast_scatter)}_{pack_v2}_{scatter_byte}_{pack_u4}"
+                    source=Path(td)/f"source{tag}.c";binary=Path(td)/f"binary{tag}"
+                    source.write_text(SRC)
+                    args=[cc,"-std=c11","-O2","-Wall","-Wextra","-Werror","-pedantic",
+                          "-DLIFE_FINE_DOUBLE="+str(int(is_full==1)),
+                          "-DLIFE_FINE_WIDE="+str(int(is_full==2)),
+                          "-DLIFE_MIX_NUCLEATION="+str(mix&1),"-DLIFE_DIAG_GATE="+str(mix>>1),
+                          "-DLIFE_VEC2_FAST_SCATTER="+str(fast_scatter),
+                          "-DLIFE_VEC2_PACK_V2="+str(pack_v2),
+                          "-DLIFE_VEC2_PACK_U4="+str(pack_u4),
+                          "-DLIFE_VEC2_SCATTER_BYTE="+str(scatter_byte)]
+                    if "clang" in Path(cc).name:args+=["-fno-vectorize","-fno-slp-vectorize"]
+                    args+=["-I",str(Path(__file__).parent),str(source),"-o",str(binary)]
+                    p=subprocess.run(args,capture_output=True,text=True,timeout=25)
+                    self.assertEqual(p.returncode,0,p.stderr)
+                    r=subprocess.run([str(binary)],capture_output=True,text=True,timeout=30)
+                    self.assertEqual(r.returncode,0,r.stderr)
+                    self.assertIn(f"PASS full-width={512 if is_full==2 else (256 if is_full==1 else 128)}",r.stdout)
 if __name__=="__main__": unittest.main()

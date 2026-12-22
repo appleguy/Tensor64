@@ -1,3 +1,87 @@
+#include <stdint.h>
+#ifndef LIFE_BSS_PAD
+#define LIFE_BSS_PAD 0
+#endif
+#ifndef LIFE_FUSE_ROW
+#define LIFE_FUSE_ROW 0
+#endif
+#ifndef LIFE_FUSE_CDE
+#define LIFE_FUSE_CDE 0
+#endif
+#ifndef LIFE_FUSE_BADGE
+#define LIFE_FUSE_BADGE 0
+#endif
+#ifndef LIFE_FUSE_64
+#define LIFE_FUSE_64 0
+#endif
+#ifndef LIFE_FUSE_DIRECT
+#define LIFE_FUSE_DIRECT 0
+#endif
+#ifndef LIFE_FUSE_UNCACHED
+#define LIFE_FUSE_UNCACHED 0
+#endif
+#ifndef LIFE_FUSE_CACHED64
+#define LIFE_FUSE_CACHED64 0
+#endif
+#ifndef LIFE_FUSE_NOSTORE
+#define LIFE_FUSE_NOSTORE 0
+#endif
+#if LIFE_FUSE_DIRECT && !LIFE_FUSE_ROW
+#error "LIFE_FUSE_DIRECT requires LIFE_FUSE_ROW"
+#endif
+#if LIFE_FUSE_UNCACHED && !LIFE_FUSE_DIRECT
+#error "LIFE_FUSE_UNCACHED requires LIFE_FUSE_DIRECT"
+#endif
+#ifndef LIFE_LIGHT_PACKED
+#define LIFE_LIGHT_PACKED 0
+#endif
+#ifndef LIFE_TEXTURE_SCHED
+#define LIFE_TEXTURE_SCHED 0
+#endif
+#ifndef LIFE_PALETTE_EXT
+#define LIFE_PALETTE_EXT 0
+#endif
+#if LIFE_PALETTE_EXT
+/* Extended clamped palette: index level+28 covers every pass1 level
+ * (-1..361) and sparse-afterglow level (max 934) without per-pixel clamp.
+ * GCC emits static .bss objects in reverse declaration order; the
+ * declarations below are ordered so the palette lands immediately after
+ * the 4 KiB texture LUT, in the disjoint second half of the direct-mapped
+ * 8 KiB D-cache sets (no LUT/palette self-eviction per pixel). */
+#define LIFE_PALETTE_EXT_BIAS 28
+#define LIFE_PALETTE_EXT_COUNT 1024
+#define LIFE_PALETTE_EXT_BYTES (LIFE_PALETTE_EXT_COUNT*2)
+#else
+#define LIFE_PALETTE_EXT_BYTES 0
+#endif
+#if LIFE_FUSE_ROW
+/* Saved RGB5551 cursor background sits after the hot arrays, inside the
+ * existing BSS pad span, so fused rows keep the exact raw64 hot layout. */
+#define LIFE_CUR_BG_DIM 33
+#define LIFE_CURSOR_BG_BYTES 0x8c0
+#else
+#define LIFE_CURSOR_BG_BYTES 0
+#endif
+#if (LIFE_BSS_PAD) >= (LIFE_CURSOR_BG_BYTES + LIFE_PALETTE_EXT_BYTES)
+#define LIFE_BSS_PAD_ACTUAL ((LIFE_BSS_PAD) - LIFE_CURSOR_BG_BYTES - LIFE_PALETTE_EXT_BYTES)
+#else
+#define LIFE_BSS_PAD_ACTUAL (LIFE_BSS_PAD)
+#endif
+#if LIFE_BSS_PAD_ACTUAL
+/* Declared first among the tail objects (emitted last in main.o .bss,
+ * GCC reverse declaration order), shifting only the following libdragon
+ * .bss objects so their cache-line indices can be colored away from the
+ * fine-stage working set. */
+static volatile uint8_t life_bss_pad[LIFE_BSS_PAD_ACTUAL] __attribute__((aligned(32), used));
+#endif
+#if LIFE_FUSE_ROW
+static uint16_t life_cursor_bg[LIFE_CURSOR_BG_BYTES/2]
+    __attribute__((aligned(32), used));
+#endif
+#if LIFE_PALETTE_EXT
+static uint16_t life_palette_ext[LIFE_PALETTE_EXT_COUNT]
+    __attribute__((aligned(32), used));
+#endif
 #include "life_interp.h"
 #include "life_light_rows.h"
 #include "life_mote_sparse.h"
@@ -17,6 +101,31 @@
 #include <string.h>
 #include "weights.h"
 #include "life_neural_layout.h"
+#if LIFE_APPLY_EARLY_RELU
+#include "life_apply_thresh.h"
+#endif
+#ifndef LIFE_APPLY_SPARSE2
+#define LIFE_APPLY_SPARSE2 0
+#endif
+#ifndef LIFE_APPLY_ASM
+#define LIFE_APPLY_ASM 0
+#endif
+#ifndef LIFE_APPLY_EARLY_RELU
+#define LIFE_APPLY_EARLY_RELU 0
+#endif
+#ifndef LIFE_APPLY_FUSED_BLEND
+#define LIFE_APPLY_FUSED_BLEND 0
+#endif
+#ifndef LIFE_GATHER_FAST
+#define LIFE_GATHER_FAST 0
+#endif
+#if LIFE_APPLY_FUSED_BLEND && !LIFE_APPLY_SPARSE2
+#error "LIFE_APPLY_FUSED_BLEND requires LIFE_APPLY_SPARSE2"
+#endif
+#if LIFE_APPLY_SPARSE2
+static float bound(float x);
+#include "life_apply_sparse2.h"
+#endif
 #include "fine_world.h"
 #ifndef LIFE_INTERACTIVE
 #define LIFE_INTERACTIVE 0
@@ -42,6 +151,12 @@
 #define LIFE_NCA_PERIOD 6
 #ifndef LIFE_PARTICLES
 #define LIFE_PARTICLES 1
+#endif
+#ifndef LIFE_MOTE_INTERLEAVED
+#define LIFE_MOTE_INTERLEAVED 0
+#endif
+#ifndef LIFE_BOUND_FAST
+#define LIFE_BOUND_FAST 0
 #endif
 #ifndef LIFE_CAPTURE_PIXELS
 #define LIFE_CAPTURE_PIXELS 0
@@ -188,6 +303,15 @@
 #ifndef LIFE_CPU_PHASE_PROFILE
 #define LIFE_CPU_PHASE_PROFILE 0
 #endif
+#ifndef LIFE_STAGE_TRACE
+#define LIFE_STAGE_TRACE 0
+#endif
+#ifndef LIFE_STAGE_TRACE_FRAMES
+#define LIFE_STAGE_TRACE_FRAMES 64
+#endif
+#ifndef LIFE_STAGE_TRACE_SKIP
+#define LIFE_STAGE_TRACE_SKIP 8
+#endif
 #if LIFE_MOTE_ACTIVE_LIST && !LIFE_MOTE_SPARSE_CLEAR
 #error "Active mote list requires sparse touched-cell clearing"
 #endif
@@ -198,6 +322,15 @@
 #endif
 #if LIFE_TEX_CACHED && LIFE_RDP_PALETTE
 #error "CI8 texture cached CPU alias requires explicit RDP source flush and fencing"
+#endif
+#ifndef LIFE_TEXTURE_FAST
+#define LIFE_TEXTURE_FAST 0
+#endif
+#ifndef LIFE_TEXTURE_SPLIT64
+#define LIFE_TEXTURE_SPLIT64 0
+#endif
+#if LIFE_TEXTURE_FAST && !(LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0 && LIFE_LIGHT_ROW_CACHE && !LIFE_VIDEO_DOWNSAMPLE)
+#error "LIFE_TEXTURE_FAST requires V31 texture LUT/row-cache/480i configuration"
 #endif
 
 #ifndef LIFE_RDP_GROUP_BANDS
@@ -232,6 +365,27 @@
 #endif
 #ifndef LIFE_RSP_VALIDATE
 #define LIFE_RSP_VALIDATE 0
+#endif
+#ifndef LIFE_APPLY_FAST
+#define LIFE_APPLY_FAST 0
+#endif
+#ifndef LIFE_APPLY_STAT
+#define LIFE_APPLY_STAT 0
+#endif
+#ifndef LIFE_MUL_SAFE_SCHED
+#define LIFE_MUL_SAFE_SCHED 0
+#endif
+#ifndef LIFE_MACRO_FAST
+#define LIFE_MACRO_FAST 0
+#endif
+#ifndef LIFE_TEACHER_FAST
+#define LIFE_TEACHER_FAST 0
+#endif
+#ifndef LIFE_TEACHER_V2
+#define LIFE_TEACHER_V2 0
+#endif
+#if LIFE_TEACHER_V2 && !LIFE_TEACHER_FAST
+#error "LIFE_TEACHER_V2 requires LIFE_TEACHER_FAST"
 #endif
 #if LIFE_RSP_FINE && (!LIFE_FINE_WORLD || LIFE_FINE_BANDS != 5)
 #error "RSP fine tile prototype requires five bands of 24 rows each"
@@ -334,9 +488,65 @@
 #ifndef LIFE_VIEW_WORLD
 #define LIFE_VIEW_WORLD 1
 #endif
+#ifndef LIFE_MOTE_SPARSE_TEX
+#define LIFE_MOTE_SPARSE_TEX 0
+#endif
+#ifndef LIFE_MOTE_NO_FLAG
+#define LIFE_MOTE_NO_FLAG 0
+#endif
+#if LIFE_MOTE_NO_FLAG && !(LIFE_MOTE_SPARSE_TEX && LIFE_MOTE_INTERLEAVED && \
+    LIFE_MOTE_ACTIVE_LIST && LIFE_MOTE_SPARSE_CLEAR)
+#error "LIFE_MOTE_NO_FLAG needs sparse-texture interleaved active list"
+#endif
+#ifndef LIFE_STATE_GAP
+#define LIFE_STATE_GAP 0
+#endif
+#ifndef LIFE_MOTE_ROW_COUNTS
+#define LIFE_MOTE_ROW_COUNTS 4096
+#endif
+#ifndef LIFE_TEXTURE_SEQ
+#define LIFE_TEXTURE_SEQ 0
+#endif
+#if LIFE_FUSE_ROW && !(LIFE_FINE_WORLD && LIFE_TEXTURE_FAST && LIFE_VIDEO_480I && LIFE_INTERACTIVE && !LIFE_RDP_PALETTE)
+#error "Row-fused texture/paint needs fine-world 480i fast texture interactive path"
+#endif
+#if LIFE_FUSE_ROW && LIFE_FUSE_PAINT
+#error "Choose one fused paint experiment"
+#endif
+#ifndef LIFE_SNAPSHOT_FUSE
+#define LIFE_SNAPSHOT_FUSE 0
+#endif
+#if LIFE_MOTE_SPARSE_TEX && !(LIFE_FINE_WORLD && LIFE_TEXTURE_FAST && \
+    LIFE_MOTE_INTERLEAVED && LIFE_MOTE_ACTIVE_LIST && LIFE_MOTE_SPARSE_CLEAR)
+#error "Sparse-mote texture overlay needs fine world fast texture and active list"
+#endif
+#if LIFE_SNAPSHOT_FUSE && !(LIFE_RSP_NEURAL && LIFE_FINE_WORLD && LIFE_MACRO_FAST)
+#error "Snapshot fusion needs fine world, RSP neural and macro fast"
+#endif
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+static uint32_t life_texture_oracle_checked,life_texture_oracle_errors;
+#endif
+#if LIFE_MOTE_SPARSE_TEX
+/* Row buckets reuse mote_active_indices storage (full cell index per slot).
+ * Row counts are padded to one 8 KiB D-cache span because the array is
+ * emitted beside life_bss_pad; total added BSS stays a multiple of 8 KiB,
+ * preserving raw64 libdragon BSS cache coloring. */
+static uint16_t mote_row_counts[LIFE_MOTE_ROW_COUNTS] __attribute__((aligned(32)));
+#define mote_row_indices mote_active_indices
+#endif
+#if LIFE_SNAPSHOT_FUSE && LIFE_FINE_WORLD && LIFE_RSP_NEURAL && LIFE_MACRO_FAST
+#if LIFE_STATE_GAP < 128
+static float life_macro_act_array[CELLS] __attribute__((aligned(16)));
+#endif
+#endif
 
 typedef struct { float a[8]; } Cell;
-static Cell state[2][CELLS];
+/* Optional gap between the two state planes shifts the destination plane
+ * out of the source plane's direct-mapped D-cache sets. CELLS=1024 gives a
+ * 32 KiB plane stride (multiple of the 8 KiB D-cache); LIFE_STATE_GAP is
+ * measured in Cell units (32 bytes). */
+static Cell state_storage[2*CELLS + LIFE_STATE_GAP];
+#define STATE_PLANE(n) (state_storage + (size_t)(n)*(CELLS + LIFE_STATE_GAP))
 static int current;
 static int mode = 1; /* bloom first; 0=coral,1=bloom,2=aurora */
 static int cursor_x=16, cursor_y=16;
@@ -365,7 +575,15 @@ static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
 
 #if LIFE_PARTICLES
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
+#if LIFE_MOTE_INTERLEAVED
+/* Same total footprint as the two byte planes: high byte trail, low density.
+ * One halfword load/cache line serves both fields in texture and decay. */
+static uint16_t mote_td[TEX_CELLS] __attribute__((aligned(32)));
+#define MOTE_TRAIL_GET(i) ((unsigned)(mote_td[(i)]>>8))
+#define MOTE_DENS_GET(i)  ((unsigned)(mote_td[(i)]&255u))
+#else
 static uint8_t mote_density[TEX_CELLS], mote_trail[TEX_CELLS];
+#endif
 #if LIFE_MOTE_SPARSE_CLEAR
 static uint32_t mote_touched[LIFE_PARTICLE_COUNT];
 static unsigned mote_touched_n;
@@ -374,13 +592,29 @@ static unsigned mote_touched_n;
 /* Worst-case bounded: each fine pixel may have a still-live afterglow.
  * Sparse list isn't automatically a memory/performance improvement. */
 static uint32_t mote_active_indices[TEX_CELLS];
+#if !LIFE_MOTE_NO_FLAG
 static uint8_t mote_active_flag[TEX_CELLS];
+#endif
 static unsigned mote_active_n;
 #endif
 #if LIFE_CPU_PHASE_PROFILE
 static uint32_t prof_mote_clear,prof_mote_particle,prof_mote_trail;
 static uint32_t prof_neural,prof_snapshot,prof_other,prof_last_mote;
 static uint64_t prof_mote_active_sum;
+#endif
+
+#if LIFE_STAGE_TRACE
+/* Buffered per-stage windows for a physical run. Nothing prints inside the
+   timed loop: the buffer is dumped after the window, one line every
+   STG_DUMP_EVERY display iterations so the slow USB channel cannot drop
+   records. Ticks are 46.875 MHz (TICKS_READ). */
+#define STG_STAGES 4
+#define STG_DUMP_EVERY 3
+static const char *const stg_stage_name[STG_STAGES]=
+    {"macro","fine","texture","paint"};
+static uint32_t stg_frame[LIFE_STAGE_TRACE_FRAMES];
+static uint32_t stg_t[LIFE_STAGE_TRACE_FRAMES][STG_STAGES+1];
+static unsigned stg_count,stg_emit,stg_done;
 #endif
 
 #endif
@@ -440,13 +674,29 @@ static uint32_t next_rand(void) {
     return rng;
 }
 static float bound(float x) {
+#if LIFE_BOUND_FAST
+    uint32_t b;
+    memcpy(&b,&x,sizeof b);
+    uint32_t mag=b&0x7fffffffu;
+    uint32_t is_nan=(uint32_t)(mag>0x7f800000u);
+    uint32_t is_neg=b>>31;
+    uint32_t neg_clamp=is_neg&(uint32_t)(mag!=0u)&(is_nan^1u);
+    uint32_t pos_clamp=(is_neg^1u)&(uint32_t)(b>0x3fa00000u)&(is_nan^1u);
+    uint32_t negmask=0u-neg_clamp;
+    uint32_t posmask=0u-pos_clamp;
+    uint32_t out=(b&~(negmask|posmask))|(posmask&0x3fa00000u);
+    float r;
+    memcpy(&r,&out,sizeof r);
+    return r;
+#else
     return x<0.f?0.f:(x>1.25f?1.25f:x);
+#endif
 }
 static uint16_t rgba5551(int r,int g,int b) {
     return (uint16_t)((((r>>3)&31)<<11)|(((g>>3)&31)<<6)|(((b>>3)&31)<<1)|1);
 }
 static void seed_blob(int cx,int cy,int radius) {
-    Cell *s=state[current];
+    Cell *s=STATE_PLANE(current);
     for(int y=0;y<N;y++) for(int x=0;x<N;x++) {
         int dx=x-cx,dy=y-cy;
         if(dx*dx+dy*dy<radius*radius) {
@@ -469,13 +719,22 @@ static void reset_world(void) {
     }
 #endif
 #if LIFE_PARTICLES
+    #if LIFE_MOTE_INTERLEAVED
+    for(int k=0;k<TEX_CELLS;k++)mote_td[k]=0;
+#else
     for(int k=0;k<TEX_CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
+#endif
 #if LIFE_MOTE_SPARSE_CLEAR
     mote_touched_n=0;
 #endif
 #if LIFE_MOTE_ACTIVE_LIST
     mote_active_n=0;
+#if !LIFE_MOTE_NO_FLAG
     memset(mote_active_flag,0,sizeof(mote_active_flag));
+#endif
+#endif
+#if LIFE_MOTE_SPARSE_TEX
+    memset(mote_row_counts,0,sizeof(mote_row_counts));
 #endif
 
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++){
@@ -484,10 +743,10 @@ static void reset_world(void) {
     }
 #endif
     for(int i=0;i<CELLS;i++) {
-        for(int j=0;j<8;j++)state[0][i].a[j]=0.f;
-        state[0][i].a[0]=1.f;
-        state[0][i].a[4]=1.f;
-        state[0][i].a[5]=.5f;
+        for(int j=0;j<8;j++)STATE_PLANE(0)[i].a[j]=0.f;
+        STATE_PLANE(0)[i].a[0]=1.f;
+        STATE_PLANE(0)[i].a[4]=1.f;
+        STATE_PLANE(0)[i].a[5]=.5f;
     }
     current=0;life_steps=0;
     if(mode==0){seed_blob(16,16,3);seed_blob(9,23,3);seed_blob(25,8,3);}
@@ -496,7 +755,7 @@ static void reset_world(void) {
 #if LIFE_FINE_WORLD
     /* Exact fine driver reinitialized after each controller reset. */
     for(int i=0;i<CELLS;i++){
-        float c=state[current][i].a[1]*255.f;
+        float c=STATE_PLANE(current)[i].a[1]*255.f;
         macro_driver[i]=(uint8_t)(c>255.f?255.f:(c<0.f?0.f:c));
         macro_light[i]=(uint8_t)(26+macro_driver[i]*3/4);
     }
@@ -511,7 +770,7 @@ static void reset_world(void) {
 #endif
 }
 static void disturbance(int type,int cx,int cy,int radius) {
-    Cell *s=state[current];
+    Cell *s=STATE_PLANE(current);
     for(int y=0;y<N;y++) for(int x=0;x<N;x++) {
         int dx=abs(x-cx), dy=abs(y-cy);
         if(dx>16)dx=32-dx;
@@ -525,6 +784,9 @@ static void disturbance(int type,int cx,int cy,int radius) {
     }
 }
 #if LIFE_PARTICLES
+#if LIFE_MACRO_FAST
+static float *life_macro_act_ptr(void);
+#endif
 static void update_motes(void) {
     /* Fixed point Q8.8 motes, reaction gradients produce chemotaxis.
        This secondary velocity field is procedural, not part of the NCA. */
@@ -534,19 +796,35 @@ static void update_motes(void) {
 #if LIFE_MOTE_SPARSE_CLEAR
     /* Exactly the cells touched in the PREVIOUS macro step have
      * nonzero density, so erase them without scanning the whole world. */
+#if LIFE_MOTE_INTERLEAVED
+    life_mote_sparse_clear_td(mote_td,mote_touched,mote_touched_n);
+#else
     life_mote_sparse_clear(mote_density,mote_touched,mote_touched_n);
+#endif
     mote_touched_n=0;
 #else
+#if LIFE_MOTE_INTERLEAVED
+    for(int i=0;i<TEX_CELLS;i++)mote_td[i]&=0xff00u;
+#else
     for(int i=0;i<TEX_CELLS;i++)mote_density[i]=0;
+#endif
 #endif
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_t1=TICKS_READ();
 #endif
-    const Cell *src=state[current];
+#if !LIFE_MACRO_FAST
+    const Cell *src=STATE_PLANE(current);
+#endif
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++) {
         int x=particle_x[k]>>8, y=particle_y[k]>>8;
+#if LIFE_MACRO_FAST
+        const float *ma=life_macro_act_ptr();
+        int dx=(int)(1024.f*(ma[index_of(x+1,y)]-ma[index_of(x-1,y)]));
+        int dy=(int)(1024.f*(ma[index_of(x,y+1)]-ma[index_of(x,y-1)]));
+#else
         int dx=(int)(1024.f*(src[index_of(x+1,y)].a[1]-src[index_of(x-1,y)].a[1]));
         int dy=(int)(1024.f*(src[index_of(x,y+1)].a[1]-src[index_of(x,y-1)].a[1]));
+#endif
         /* Tangent to a chemical membrane, with a swirled background flow. */
         int phase=(x*9+y*5+(int)(life_steps*3)+(k&31)*7)&255;
         int vx=-dy/9+(int)(42.f*phase_sin[phase]);
@@ -560,6 +838,34 @@ static void update_motes(void) {
 #if LIFE_HIRES
         int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+
                 ((particle_x[k]*TEX_W)>>13);
+#if LIFE_MOTE_INTERLEAVED
+        unsigned dens=mote_td[idx]&255u;
+        if(dens<224u){
+#if LIFE_MOTE_SPARSE_CLEAR
+            if(dens==0){
+#if LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_NO_FLAG
+                life_mote_sparse_record_td_rows_nf(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,
+                    mote_row_indices,mote_row_counts,TEX_W);
+#else
+                life_mote_sparse_record_td_rows(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_row_indices,mote_row_counts,TEX_W);
+#endif
+#elif LIFE_MOTE_ACTIVE_LIST
+                life_mote_sparse_record_td(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_active_indices,&mote_active_n);
+#else
+                life_mote_sparse_record_td(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,NULL,NULL,NULL);
+#endif
+            }
+#endif
+            mote_td[idx]=(uint16_t)(mote_td[idx]+28u);
+        }
+#else
         if(mote_density[idx]<224){
 #if LIFE_MOTE_SPARSE_CLEAR
             if(mote_density[idx]==0){
@@ -577,8 +883,37 @@ static void update_motes(void) {
 #endif
             mote_density[idx]+=28;
         }
+#endif
 #else
         int idx=index_of(particle_x[k]>>8,particle_y[k]>>8);
+#if LIFE_MOTE_INTERLEAVED
+        unsigned dens=mote_td[idx]&255u;
+        if(dens<248u){
+#if LIFE_MOTE_SPARSE_CLEAR
+            if(dens==0){
+#if LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_NO_FLAG
+                life_mote_sparse_record_td_rows_nf(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,
+                    mote_row_indices,mote_row_counts,TEX_W);
+#else
+                life_mote_sparse_record_td_rows(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_row_indices,mote_row_counts,TEX_W);
+#endif
+#elif LIFE_MOTE_ACTIVE_LIST
+                life_mote_sparse_record_td(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_active_indices,&mote_active_n);
+#else
+                life_mote_sparse_record_td(mote_td,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,NULL,NULL,NULL);
+#endif
+            }
+#endif
+            mote_td[idx]=(uint16_t)(mote_td[idx]+7u);
+        }
+#else
         if(mote_density[idx]<248){
 #if LIFE_MOTE_SPARSE_CLEAR
             if(mote_density[idx]==0){
@@ -595,22 +930,47 @@ static void update_motes(void) {
             mote_density[idx]+=7;
         }
 #endif
+#endif
     }
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_t2=TICKS_READ();
 #endif
 #if LIFE_MOTE_ACTIVE_LIST
+#if LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_NO_FLAG
+    mote_active_n=life_mote_sparse_decay_td_rows_nf(mote_td,mote_row_indices,
+        mote_row_counts,TEX_H,TEX_W);
+#else
+    mote_active_n=life_mote_sparse_decay_td_rows(mote_td,mote_row_indices,
+        mote_row_counts,mote_active_flag,TEX_H,TEX_W);
+#endif
+#elif LIFE_MOTE_INTERLEAVED
+    mote_active_n=life_mote_sparse_decay_td(mote_td,
+        mote_active_indices,mote_active_flag,mote_active_n);
+#else
     mote_active_n=life_mote_sparse_decay(mote_trail,mote_density,
         mote_active_indices,mote_active_flag,mote_active_n);
+#endif
 #else
     for(int i=0;i<TEX_CELLS;i++) {
         /* Persistent visual memory gives each subcellular mote a visible path. */
+#if LIFE_MOTE_INTERLEAVED
+        uint16_t w=mote_td[i];
+        unsigned trail=w>>8,density=w&255u;
+#if LIFE_HIRES
+        unsigned next=(trail*231u+density*45u)/256u;
+#else
+        unsigned next=(trail*8u+density*2u)/10u;
+#endif
+        mote_td[i]=(uint16_t)(((next>255?255:next)<<8)|density);
+#else
 #if LIFE_HIRES
         unsigned next=(mote_trail[i]*231u+mote_density[i]*45u)/256u;
 #else
         unsigned next=(mote_trail[i]*8u+mote_density[i]*2u)/10u;
 #endif
         mote_trail[i]=(uint8_t)(next>255?255:next);
+#endif
     }
 #endif
 #if LIFE_CPU_PHASE_PROFILE
@@ -650,7 +1010,7 @@ static void micro_step(void){
                Seed a sparse nucleation event in nutrient-rich areas. */
             unsigned v=match?want:src[i];
             if(((life_steps+i*53u)&511u)==0u &&
-               state[current][index_of(x>>1,(y*2)/3)].a[1]>.16f)
+               STATE_PLANE(current)[index_of(x>>1,(y*2)/3)].a[1]>.16f)
                 v=(v+1u)&15u;
             dst[i]=(uint8_t)v;
         }
@@ -661,11 +1021,77 @@ static void micro_step(void){
 
 #if LIFE_RSP_NEURAL
 #include "rsp_neural_l1.h"
+#if LIFE_APPLY_ASM
+#if !(LIFE_APPLY_SPARSE2 && LIFE_APPLY_FUSED_BLEND && LIFE_SNAPSHOT_FUSE && LIFE_MACRO_FAST && LIFE_FINE_WORLD)
+#error "LIFE_APPLY_ASM requires sparse2 fused blend, snapshot fuse, macro fast and fine world"
+#endif
+/* ABI of life_apply_sparse2_batch: a0=first 160-byte HI/MD block,
+ * a1/a2=first selected src/dst cell (128-byte stride), a3=this 20-byte
+ * parameter block. Pointers are 32-bit in the N64 ABI; static asserts pin
+ * the offsets the hand-written prologue loads. */
+typedef struct {
+    float mix;
+    float keep;
+    const uint8_t *driver;
+    const uint8_t *light;
+    float *act;
+} life_apply_asm_params_t;
+_Static_assert(__builtin_offsetof(life_apply_asm_params_t,mix)==0,"asm mix offset");
+_Static_assert(__builtin_offsetof(life_apply_asm_params_t,keep)==4,"asm keep offset");
+_Static_assert(__builtin_offsetof(life_apply_asm_params_t,driver)==8,"asm driver offset");
+_Static_assert(__builtin_offsetof(life_apply_asm_params_t,light)==12,"asm light offset");
+_Static_assert(__builtin_offsetof(life_apply_asm_params_t,act)==16,"asm act offset");
+_Static_assert(sizeof(life_apply_asm_params_t)==20,"asm params size");
+void life_apply_sparse2_batch(const int16_t *hb,const float *s,float *dst,
+                              const life_apply_asm_params_t *p);
+#endif
 #if !LIFE_SKIP_DEAD_QUANT || (N*N/LIFE_NEURAL_STRIDE)!=LN_CELLS
 #error "LIFE_RSP_NEURAL needs LIFE_SKIP_DEAD_QUANT=1 and 256 neural cells/step"
 #endif
 static ln_input_t ln_in __attribute__((aligned(16)));
+#if LIFE_MACRO_FAST
+static union {
+    ln_output_t out;
+    float macro_act[CELLS];
+} ln_out_u __attribute__((aligned(16)));
+#define ln_out (ln_out_u.out)
+#if LIFE_SNAPSHOT_FUSE && LIFE_FINE_WORLD
+/* Fused snapshots run before the RSP result is consumed, so macro_act can't
+ * reuse ln_out. With a 128-cell state gap its 4 KiB sits exactly in the
+ * otherwise unused gap between planes, preserving the hot BSS layout. */
+static float *life_macro_act_ptr(void){
+#if LIFE_STATE_GAP >= 128
+    return (float *)(void *)(state_storage + CELLS);
+#else
+    return life_macro_act_array;
+#endif
+}
+#else
+static float *life_macro_act_ptr(void){return ln_out_u.macro_act;}
+#endif
+_Static_assert(sizeof(ln_out_u)==sizeof(ln_output_t),"macro_act must overlay idle ln_out");
+#else
 static ln_output_t ln_out __attribute__((aligned(16)));
+#endif
+#if LIFE_SNAPSHOT_FUSE && LIFE_FINE_WORLD && LIFE_RSP_NEURAL
+static inline void life_snapshot_values(unsigned i,float v1,float v2,float v6){
+#if LIFE_MACRO_FAST
+    life_macro_act_ptr()[i]=v1;
+#endif
+    /* State channels are bound()ed to [0,1.25], so activator >= 0 and q >= 28. */
+    float activator=v1*255.f;
+    int drv=(int)activator;
+    if(activator>255.f)drv=255;
+    macro_driver[i]=(uint8_t)drv;
+    float q=28.f+168.f*v1+60.f*v2+32.f*v6;
+    int lgt=(int)q;
+    if(q>255.f)lgt=255;
+    macro_light[i]=(uint8_t)lgt;
+}
+static inline void life_snapshot_cell(unsigned i,const float *cell){
+    life_snapshot_values(i,cell[1],cell[2],cell[6]);
+}
+#endif
 static bool ln_ok,ln_ready;
 #if LIFE_RSP_VALIDATE
 static unsigned long ln_errors,ln_checked,ln_quant_errors,ln_float_errors;
@@ -673,13 +1099,64 @@ static unsigned long ln_errors,ln_checked,ln_quant_errors,ln_float_errors;
 #if LIFE_CPU_PHASE_PROFILE
 static uint32_t prof_ln_gather,prof_ln_teacher,prof_ln_wait,prof_ln_apply;
 #endif
+#if LIFE_APPLY_STAT
+static unsigned long apply_stat_steps,apply_stat_active,apply_stat_total;
+#endif
+#if LIFE_SNAPSHOT_FUSE && LIFE_RSP_VALIDATE
+static unsigned long snapshot_errors,snapshot_checked;
+#endif
 /* Gather the quantized inputs of every neural cell in sim_step order, run
  * the RSP first layer, leave exact int32 sums in ln_out (ln_ok on success). */
+static inline int16_t ln_quant(float v){
+    if(v>32767.f)v=32767.f;
+    if(v< -32768.f)v=-32768.f;
+    return (int16_t)v;
+}
 static void ln_run(const Cell *src){
     if(!ln_ready){
         for(int j=0;j<LN_IN;j++)for(int h=0;h<LN_H;h++)ln_in.w1[j*LN_H+h]=life_w1[j][h];
         ln_ready=ln_init();
     }
+#if LIFE_GATHER_FAST
+    /* Selected cells are every LIFE_NEURAL_STRIDE-th linear cell; with
+     * N=32, index_of(x,y)==y*N+x, so iterate directly and avoid the
+     * per-cell modulo branch, row/column pointer arithmetic and variable
+     * 18-way feature branch tree. Neighbor indices use the toroidal masks.
+     * Every state cell is written through bound() at 0..1.25 (and reset /
+     * disturbance values are also in that range), so self features lie in
+     * 0..160 and Laplacian features (range +-5, scaled by 2*128) lie in
+     * +-1280; the float clamps are therefore dead and omitted here. The
+     * checked build's quant_errors oracle still compares every packet
+     * against the clamped reference loop. */
+    const unsigned stride=(unsigned)LIFE_NEURAL_STRIDE;
+    const unsigned first=(stride-(life_steps%stride))%stride;
+    const int16_t qfeed=ln_quant(feed[mode]*life_scale[16]*128.f);
+    const int16_t qkill=ln_quant(kill[mode]*life_scale[17]*128.f);
+    int k=0;
+    for(unsigned i=first;i<(unsigned)CELLS;i+=stride){
+        const float *s=src[i].a;
+        const unsigned row=i&~(unsigned)(N-1);
+        const float *up=src[(i-(unsigned)N)&(unsigned)(CELLS-1)].a;
+        const float *down=src[(i+(unsigned)N)&(unsigned)(CELLS-1)].a;
+        const float *left=src[row|((i-1u)&(unsigned)(N-1))].a;
+        const float *right=src[row|((i+1u)&(unsigned)(N-1))].a;
+        int16_t *out=&ln_in.in[k*LN_INP];
+#define LN_Q_SELF(j) out[j]=(int16_t)(s[j]*life_scale[j]*128.f)
+        LN_Q_SELF(0);LN_Q_SELF(1);LN_Q_SELF(2);LN_Q_SELF(3);
+        LN_Q_SELF(4);LN_Q_SELF(5);LN_Q_SELF(6);LN_Q_SELF(7);
+#undef LN_Q_SELF
+#define LN_Q_LAP(j) do { \
+        float f=up[j]+down[j]+left[j]+right[j]-4.f*s[j]; \
+        out[8+(j)]=(int16_t)(f*life_scale[8+(j)]*128.f); \
+    } while(0)
+        LN_Q_LAP(0);LN_Q_LAP(1);LN_Q_LAP(2);LN_Q_LAP(3);
+        LN_Q_LAP(4);LN_Q_LAP(5);LN_Q_LAP(6);LN_Q_LAP(7);
+#undef LN_Q_LAP
+        out[16]=qfeed;
+        out[17]=qkill;
+        k++;
+    }
+#else
     int k=0;
     for(int y=0;y<N;y++)for(int x=0;x<N;x++){
         unsigned i=index_of(x,y);
@@ -699,6 +1176,7 @@ static void ln_run(const Cell *src){
         }
         k++;
     }
+#endif
     /* Do not wait here: the CPU can run the exact Gray-Scott teacher while
      * the RSP computes the neural first layer from this immutable packet. */
     ln_ok=ln_ready&&ln_submit(&ln_in,&ln_out);
@@ -706,12 +1184,107 @@ static void ln_run(const Cell *src){
 /* Fuse HI/MD recombination, bias/ReLU and second-layer accumulation. The
  * eight channels retain the original h=0..39 float addition order; row-major
  * w2 loads and the absent 40-float hidden scratch reduce CPU apply work. */
+#if LIFE_APPLY_STAT
+#define LIFE_APPLY_STAT_COUNT(v) do{apply_stat_total++;if((v)>0.f)apply_stat_active++;}while(0)
+#else
+#define LIFE_APPLY_STAT_COUNT(v) do{(void)(v);}while(0)
+#endif
+#if !LIFE_APPLY_FUSED_BLEND
 static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_C]){
 #if !LIFE_RSP_VALIDATE
     (void)input;
 #endif
+#if LIFE_APPLY_SPARSE2
+    life_apply_sparse2(&ln_out.hm[k*80],neural);
+#else
     float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];
     float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];
+#if LIFE_APPLY_BLOCK
+    /* Same h=0..39 order and float operations as the APPLY_FAST loop, but
+     * unroll each 8-lane HI/MD block so every load uses a constant offset
+     * from one block base instead of recomputing cell/hidden indices. */
+    const int16_t *hbase=&ln_out.hm[k*80];
+    for(int blk=0;blk<5;blk++){
+        const int16_t *hb=hbase+blk*16;
+        const float *bb=life_b1+blk*8;
+        const float *wb=&life_w2_scaled[blk*8][0];
+#if LIFE_APPLY_EARLY_RELU
+        const int32_t *th=life_relu_threshold+blk*8;
+#if LIFE_MUL_SAFE_SCHED
+/* Hand-scheduled to keep a non-multiply instruction between every pair of
+ * FP multiplies (VR4300 rev 1.x multiplication erratum) while matching the
+ * exact per-channel accumulation order and instruction count of -mno-fix4300. */
+#define LN_APPLY_ACTIVE(off) do { \
+            float v_=acc_*(LIFE_S1/128.f)+bb[(off)]; \
+            LIFE_APPLY_STAT_COUNT(v_); \
+            const float *w_=wb+(off)*8; \
+            float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_; \
+            asm volatile( \
+                "lwc1 %[t0],0(%[w])\n\t" \
+                "lwc1 %[t1],4(%[w])\n\t" \
+                "lwc1 %[t2],8(%[w])\n\t" \
+                "lwc1 %[t3],12(%[w])\n\t" \
+                "mul.s %[t0],%[v],%[t0]\n\t" \
+                "lwc1 %[t4],16(%[w])\n\t" \
+                "mul.s %[t1],%[v],%[t1]\n\t" \
+                "lwc1 %[t5],20(%[w])\n\t" \
+                "mul.s %[t2],%[v],%[t2]\n\t" \
+                "lwc1 %[t6],24(%[w])\n\t" \
+                "mul.s %[t3],%[v],%[t3]\n\t" \
+                "lwc1 %[t7],28(%[w])\n\t" \
+                "mul.s %[t4],%[v],%[t4]\n\t" \
+                "add.s %[a0],%[a0],%[t0]\n\t" \
+                "mul.s %[t5],%[v],%[t5]\n\t" \
+                "add.s %[a1],%[a1],%[t1]\n\t" \
+                "mul.s %[t6],%[v],%[t6]\n\t" \
+                "add.s %[a2],%[a2],%[t2]\n\t" \
+                "mul.s %[t7],%[v],%[t7]\n\t" \
+                "add.s %[a3],%[a3],%[t3]\n\t" \
+                "add.s %[a4],%[a4],%[t4]\n\t" \
+                "add.s %[a5],%[a5],%[t5]\n\t" \
+                "add.s %[a6],%[a6],%[t6]\n\t" \
+                "add.s %[a7],%[a7],%[t7]\n\t" \
+                : [a0] "+f"(a0), [a1] "+f"(a1), [a2] "+f"(a2), [a3] "+f"(a3), \
+                  [a4] "+f"(a4), [a5] "+f"(a5), [a6] "+f"(a6), [a7] "+f"(a7), \
+                  [t0] "=&f"(t0_), [t1] "=&f"(t1_), [t2] "=&f"(t2_), \
+                  [t3] "=&f"(t3_), [t4] "=&f"(t4_), [t5] "=&f"(t5_), \
+                  [t6] "=&f"(t6_), [t7] "=&f"(t7_) \
+                : [v] "f"(v_), [w] "r"(w_) \
+            ); \
+        } while(0)
+#else
+#define LN_APPLY_ACTIVE(off) do { \
+            float v_=acc_*(LIFE_S1/128.f)+bb[(off)]; \
+            LIFE_APPLY_STAT_COUNT(v_); \
+            const float *w_=wb+(off)*8; \
+            a0+=v_*w_[0];a1+=v_*w_[1];a2+=v_*w_[2];a3+=v_*w_[3]; \
+            a4+=v_*w_[4];a5+=v_*w_[5];a6+=v_*w_[6];a7+=v_*w_[7]; \
+        } while(0)
+#endif
+#define LN_APPLY_ONE(off) do { \
+        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[(off)]<<16)|(uint16_t)hb[8+(off)]); \
+        if(acc_>=th[(off)]){ LN_APPLY_ACTIVE(off); } \
+    } while(0)
+#else
+#define LN_APPLY_ONE(off) do { \
+        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[(off)]<<16)|(uint16_t)hb[8+(off)]); \
+        float v_=acc_*(LIFE_S1/128.f)+bb[(off)]; \
+        LIFE_APPLY_STAT_COUNT(v_); \
+        if(v_>0.f){ \
+            const float *w_=wb+(off)*8; \
+            a0+=v_*w_[0];a1+=v_*w_[1];a2+=v_*w_[2];a3+=v_*w_[3]; \
+            a4+=v_*w_[4];a5+=v_*w_[5];a6+=v_*w_[6];a7+=v_*w_[7]; \
+        } \
+    } while(0)
+#endif
+        LN_APPLY_ONE(0);LN_APPLY_ONE(1);LN_APPLY_ONE(2);LN_APPLY_ONE(3);
+        LN_APPLY_ONE(4);LN_APPLY_ONE(5);LN_APPLY_ONE(6);LN_APPLY_ONE(7);
+#undef LN_APPLY_ONE
+#if LIFE_APPLY_EARLY_RELU
+#undef LN_APPLY_ACTIVE
+#endif
+    }
+#else
     for(int h=0;h<LIFE_H;h++){
         int32_t acc=ln_acc(&ln_out,k,h);
 #if LIFE_RSP_VALIDATE
@@ -730,6 +1303,17 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
 #else
         float hidden=v>0.f?v:0.f;
 #endif
+#if LIFE_APPLY_FAST
+        const float *w=life_w2_scaled[h];
+        a0+=hidden*w[0];
+        a1+=hidden*w[1];
+        a2+=hidden*w[2];
+        a3+=hidden*w[3];
+        a4+=hidden*w[4];
+        a5+=hidden*w[5];
+        a6+=hidden*w[6];
+        a7+=hidden*w[7];
+#else
         const int8_t *w=life_w2[h];
         a0+=hidden*(float)w[0]*LIFE_S2;
         a1+=hidden*(float)w[1]*LIFE_S2;
@@ -739,16 +1323,142 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
         a5+=hidden*(float)w[5]*LIFE_S2;
         a6+=hidden*(float)w[6]*LIFE_S2;
         a7+=hidden*(float)w[7]*LIFE_S2;
+#endif
     }
+#endif /* LIFE_APPLY_BLOCK */
     neural[0]=a0*.2f;neural[1]=a1*.2f;
     neural[2]=a2*.2f;neural[3]=a3*.2f;
     neural[4]=a4*.2f;neural[5]=a5*.2f;
     neural[6]=a6*.2f;neural[7]=a7*.2f;
+#endif /* LIFE_APPLY_SPARSE2 */
+}
+#endif /* !LIFE_APPLY_FUSED_BLEND */
+#endif
+#if LIFE_RSP_NEURAL && LIFE_TEACHER_FAST
+/* Fused Gray-Scott teacher pass. Computes each channel's Laplacian where it
+ * is used instead of materialising the 18-float feature and 8-float exact
+ * arrays on the stack. Expression order matches the original scalar loop
+ * exactly, including the unclamped neural-cell destination terms. */
+static __attribute__((noinline)) void life_teacher_image(
+        const Cell *restrict src,Cell *restrict dst,
+        int life_steps,float feed_v,float kill_v){
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++){
+        unsigned i=index_of(x,y);
+        const float *restrict s=src[i].a;
+        const float *restrict up=src[index_of(x,y-1)].a;
+        const float *restrict down=src[index_of(x,y+1)].a;
+        const float *restrict left=src[index_of(x-1,y)].a;
+        const float *restrict right=src[index_of(x+1,y)].a;
+        float u=s[0],v=s[1],uvv=u*v*v;
+        float lap0=up[0]+down[0]+left[0]+right[0]-4.f*s[0];
+        float lap1=up[1]+down[1]+left[1]+right[1]-4.f*s[1];
+        float lap2=up[2]+down[2]+left[2]+right[2]-4.f*s[2];
+        float lap3=up[3]+down[3]+left[3]+right[3]-4.f*s[3];
+        float lap4=up[4]+down[4]+left[4]+right[4]-4.f*s[4];
+        float lap5=up[5]+down[5]+left[5]+right[5]-4.f*s[5];
+        float lap6=up[6]+down[6]+left[6]+right[6]-4.f*s[6];
+        float lap7=up[7]+down[7]+left[7]+right[7]-4.f*s[7];
+        float e0=.16f*lap0-uvv+feed_v*(1.f-u);
+        float e1=.08f*lap1+uvv-(feed_v+kill_v)*v;
+        float e2=.09f*(v-s[2])+.035f*lap2;
+        float e3=.035f*(fabsf(lap1)-s[3])+.025f*lap3;
+        float e4=.016f*(1.f-s[4])-.022f*v*s[4]+.055f*lap4;
+        float e5=.016f*(.5f-s[5])+.05f*lap5;
+        float e6=.027f*(v-s[6])+.02f*lap6;
+        float e7=.009f*(v-s[7])+.012f*lap7;
+        const bool neural_cell=((i+(unsigned)life_steps)%LIFE_NEURAL_STRIDE)==0;
+        if(neural_cell){
+            dst[i].a[0]=e0;dst[i].a[1]=e1;dst[i].a[2]=e2;dst[i].a[3]=e3;
+            dst[i].a[4]=e4;dst[i].a[5]=e5;dst[i].a[6]=e6;dst[i].a[7]=e7;
+        }else{
+            float b1=bound(s[1]+0.f*0.f+1.f*e1);
+            float b2=bound(s[2]+0.f*0.f+1.f*e2);
+            float b6=bound(s[6]+0.f*0.f+1.f*e6);
+            dst[i].a[0]=bound(s[0]+0.f*0.f+1.f*e0);
+            dst[i].a[1]=b1;
+            dst[i].a[2]=b2;
+            dst[i].a[3]=bound(s[3]+0.f*0.f+1.f*e3);
+            dst[i].a[4]=bound(s[4]+0.f*0.f+1.f*e4);
+            dst[i].a[5]=bound(s[5]+0.f*0.f+1.f*e5);
+            dst[i].a[6]=b6;
+            dst[i].a[7]=bound(s[7]+0.f*0.f+1.f*e7);
+#if LIFE_SNAPSHOT_FUSE
+            life_snapshot_values(i,b1,b2,b6);
+#endif
+        }
+    }
+}
+#if LIFE_TEACHER_V2
+/* V2: keep each channel's Laplacian, exact term, bound and store together so
+ * no more than one channel is live in FP registers at a time. This removes
+ * the 40-neighbour spill pressure of the all-channels-at-once body while
+ * preserving every float expression and addition order bit-exactly. */
+static __attribute__((noinline)) void life_teacher_image_v2(
+        const Cell *restrict src,Cell *restrict dst,
+        int life_steps,float feed_v,float kill_v){
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++){
+        unsigned i=index_of(x,y);
+        const float *restrict s=src[i].a;
+        const float *restrict up=src[index_of(x,y-1)].a;
+        const float *restrict down=src[index_of(x,y+1)].a;
+        const float *restrict left=src[index_of(x-1,y)].a;
+        const float *restrict right=src[index_of(x+1,y)].a;
+        const bool neural_cell=((i+(unsigned)life_steps)%LIFE_NEURAL_STRIDE)==0;
+        float u=s[0],v=s[1],uvv=u*v*v;
+        float lap1=up[1]+down[1]+left[1]+right[1]-4.f*s[1];
+        float e,b1=0.f,b2=0.f,b6=0.f;
+        e=.16f*(up[0]+down[0]+left[0]+right[0]-4.f*s[0])-uvv+feed_v*(1.f-u);
+        if(neural_cell)dst[i].a[0]=e;
+        else dst[i].a[0]=bound(s[0]+0.f*0.f+1.f*e);
+        e=.08f*lap1+uvv-(feed_v+kill_v)*v;
+        if(neural_cell)dst[i].a[1]=e;
+        else {float b=bound(s[1]+0.f*0.f+1.f*e);dst[i].a[1]=b;
+#if LIFE_SNAPSHOT_FUSE
+            b1=b;
+#else
+            (void)b1;
+#endif
+        }
+        e=.09f*(v-s[2])+.035f*(up[2]+down[2]+left[2]+right[2]-4.f*s[2]);
+        if(neural_cell)dst[i].a[2]=e;
+        else {float b=bound(s[2]+0.f*0.f+1.f*e);dst[i].a[2]=b;
+#if LIFE_SNAPSHOT_FUSE
+            b2=b;
+#else
+            (void)b2;
+#endif
+        }
+        e=.035f*(fabsf(lap1)-s[3])+.025f*(up[3]+down[3]+left[3]+right[3]-4.f*s[3]);
+        if(neural_cell)dst[i].a[3]=e;
+        else dst[i].a[3]=bound(s[3]+0.f*0.f+1.f*e);
+        e=.016f*(1.f-s[4])-.022f*v*s[4]+.055f*(up[4]+down[4]+left[4]+right[4]-4.f*s[4]);
+        if(neural_cell)dst[i].a[4]=e;
+        else dst[i].a[4]=bound(s[4]+0.f*0.f+1.f*e);
+        e=.016f*(.5f-s[5])+.05f*(up[5]+down[5]+left[5]+right[5]-4.f*s[5]);
+        if(neural_cell)dst[i].a[5]=e;
+        else dst[i].a[5]=bound(s[5]+0.f*0.f+1.f*e);
+        e=.027f*(v-s[6])+.02f*(up[6]+down[6]+left[6]+right[6]-4.f*s[6]);
+        if(neural_cell)dst[i].a[6]=e;
+        else {float b=bound(s[6]+0.f*0.f+1.f*e);dst[i].a[6]=b;
+#if LIFE_SNAPSHOT_FUSE
+            b6=b;
+#else
+            (void)b6;
+#endif
+        }
+        e=.009f*(v-s[7])+.012f*(up[7]+down[7]+left[7]+right[7]-4.f*s[7]);
+        if(neural_cell)dst[i].a[7]=e;
+        else dst[i].a[7]=bound(s[7]+0.f*0.f+1.f*e);
+#if LIFE_SNAPSHOT_FUSE
+        if(!neural_cell)life_snapshot_values(i,b1,b2,b6);
+#endif
+    }
 }
 #endif
+#endif
 static void sim_step(void) {
-    const Cell *src=state[current];
-    Cell *dst=state[!current];
+    const Cell *src=STATE_PLANE(current);
+    Cell *dst=STATE_PLANE(!current);
     float feat[LIFE_IN], neural[LIFE_C], exact[LIFE_C];
 #if LIFE_NEURAL_LAYOUT==0
     float hidden[LIFE_H];
@@ -766,6 +1476,13 @@ static void sim_step(void) {
     int ln_q_rank=0;
 #endif
 #endif
+#if LIFE_RSP_NEURAL && LIFE_TEACHER_FAST && !LIFE_RSP_VALIDATE
+#if LIFE_TEACHER_V2
+    life_teacher_image_v2(src,dst,(int)life_steps,feed[mode],kill[mode]);
+#else
+    life_teacher_image(src,dst,(int)life_steps,feed[mode],kill[mode]);
+#endif
+#else
     for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
         unsigned i=index_of(x,y);
         const float *s=src[i].a;
@@ -850,6 +1567,9 @@ static void sim_step(void) {
          * after RSP results arrive; source state stays immutable. */
         for(int c=0;c<LIFE_C;c++)
             dst[i].a[c]=neural_cell?exact[c]:bound(s[c]+0.f*0.f+1.f*exact[c]);
+#if LIFE_SNAPSHOT_FUSE
+        if(!neural_cell) life_snapshot_cell(i,dst[i].a);
+#endif
 #else
         for(int c=0;c<LIFE_C;c++)
             dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c] +
@@ -860,6 +1580,7 @@ static void sim_step(void) {
 #endif
 #endif /* LIFE_RSP_NEURAL */
     }
+#endif /* LIFE_RSP_NEURAL && LIFE_TEACHER_FAST */
 #if LIFE_RSP_NEURAL
     /* All 1024 scalar teacher terms were computed while the RSP was busy.
      * Only now fence its DMA output, then blend the 256 neural cells using
@@ -872,16 +1593,96 @@ static void sim_step(void) {
     uint32_t prof_ln_wait_end=TICKS_READ();
 #endif
     const int ln_first=(LIFE_NEURAL_STRIDE-(int)(life_steps%LIFE_NEURAL_STRIDE))%LIFE_NEURAL_STRIDE;
+#if LIFE_APPLY_FUSED_BLEND
+    const float ln_keep=1.f-mix;
+#endif
+#if LIFE_APPLY_ASM
+#if LIFE_RSP_VALIDATE
+    static Cell ln_expected[LN_CELLS];
+    for(int k=0;k<LN_CELLS;k++){
+        unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
+        const float *s=src[i].a;
+        const float *teacher=dst[i].a;
+        float ref_neural[LIFE_C];
+        life_neural_group4(&ln_in.in[k*LN_INP],ref_neural);
+        for(int c=0;c<LIFE_C;c++){
+            float ref_blend=bound(s[c]+(ref_neural[c]!=0.f?mix:0.f)*ref_neural[c]+
+                                  (1.f-mix)*teacher[c]);
+            ln_expected[k].a[c]=ref_blend;
+        }
+    }
+#endif
+    if(ln_ok){
+        life_apply_asm_params_t ln_params={
+            mix,ln_keep,
+            &macro_driver[ln_first],&macro_light[ln_first],
+            &life_macro_act_ptr()[ln_first]
+        };
+        life_apply_sparse2_batch(&ln_out.hm[0],src[ln_first].a,dst[ln_first].a,
+                                 &ln_params);
+#if LIFE_RSP_VALIDATE
+        for(int k=0;k<LN_CELLS;k++){
+            unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
+            for(int c=0;c<LIFE_C;c++)
+                if(memcmp(&dst[i].a[c],&ln_expected[k].a[c],sizeof(float)))
+                    ln_float_errors++;
+        }
+#endif
+    }else{
+        for(int k=0;k<LN_CELLS;k++){
+            unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
+            const int16_t *input=&ln_in.in[k*LN_INP];
+            const float *s=src[i].a;
+            life_neural_group4(input,neural);
+            for(int c=0;c<LIFE_C;c++){
+                float teacher=dst[i].a[c];
+                dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c]+
+                                 ln_keep*teacher);
+            }
+#if LIFE_SNAPSHOT_FUSE
+            life_snapshot_cell(i,dst[i].a);
+#endif
+#if LIFE_RSP_VALIDATE
+            for(int c=0;c<LIFE_C;c++)
+                if(memcmp(&dst[i].a[c],&ln_expected[k].a[c],sizeof(float)))
+                    ln_float_errors++;
+#endif
+        }
+    }
+#else
     for(int k=0;k<LN_CELLS;k++){
         unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
         const int16_t *input=&ln_in.in[k*LN_INP];
         const float *s=src[i].a;
-        if(ln_ok) ln_apply_hidden(k,input,neural);
-        else life_neural_group4(input,neural);
 #if LIFE_RSP_VALIDATE
         float ref_neural[LIFE_C];
         life_neural_group4(input,ref_neural);
+#if LIFE_APPLY_FUSED_BLEND
+        float teacher_ref[LIFE_C];
+        for(int c=0;c<LIFE_C;c++)teacher_ref[c]=dst[i].a[c];
 #endif
+#endif
+#if LIFE_APPLY_FUSED_BLEND
+        if(ln_ok){
+            life_apply_sparse2_blend(&ln_out.hm[k*80],s,dst[i].a,mix,ln_keep);
+        }else{
+            life_neural_group4(input,neural);
+            for(int c=0;c<LIFE_C;c++){
+                float teacher=dst[i].a[c];
+                dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c]+
+                                 ln_keep*teacher);
+            }
+        }
+#if LIFE_RSP_VALIDATE
+        for(int c=0;c<LIFE_C;c++){
+            float ref_blend=bound(s[c]+(ref_neural[c]!=0.f?mix:0.f)*ref_neural[c]+
+                                  (1.f-mix)*teacher_ref[c]);
+            if(memcmp(&dst[i].a[c],&ref_blend,sizeof(ref_blend)))ln_float_errors++;
+        }
+#endif
+#else
+        if(ln_ok) ln_apply_hidden(k,input,neural);
+        else life_neural_group4(input,neural);
         for(int c=0;c<LIFE_C;c++){
             float teacher=dst[i].a[c];
             dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c]+
@@ -892,7 +1693,12 @@ static void sim_step(void) {
             if(memcmp(&dst[i].a[c],&ref_blend,sizeof(ref_blend)))ln_float_errors++;
 #endif
         }
+#endif
+#if LIFE_SNAPSHOT_FUSE
+        life_snapshot_cell(i,dst[i].a);
+#endif
     }
+#endif
 #endif /* LIFE_RSP_NEURAL */
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_neural_end=TICKS_READ();
@@ -910,14 +1716,35 @@ static void sim_step(void) {
 #endif
     current=!current;
     ++life_steps;
-#if LIFE_FINE_WORLD
+#if LIFE_FINE_WORLD && !LIFE_SNAPSHOT_FUSE
     for(int i=0;i<CELLS;i++){
-        const float *cell=state[current][i].a;
+        const float *cell=STATE_PLANE(current)[i].a;
+#if LIFE_MACRO_FAST
+        life_macro_act_ptr()[i]=cell[1];
+#endif
         float activator=cell[1]*255.f;
         macro_driver[i]=(uint8_t)(activator<0?0:(activator>255?255:activator));
         float q=28.f+168.f*cell[1]+60.f*cell[2]+32.f*cell[6];
         macro_light[i]=(uint8_t)(q<0?0:(q>255?255:q));
     }
+#endif
+#if LIFE_SNAPSHOT_FUSE && LIFE_RSP_VALIDATE
+    for(int i=0;i<CELLS;i++){
+        const float *cell=STATE_PLANE(current)[i].a;
+        float activator=cell[1]*255.f;
+        uint8_t drv=(uint8_t)(activator<0?0:(activator>255?255:activator));
+        float q=28.f+168.f*cell[1]+60.f*cell[2]+32.f*cell[6];
+        uint8_t lgt=(uint8_t)(q<0?0:(q>255?255:q));
+        int bad=(macro_driver[i]!=drv)||(macro_light[i]!=lgt);
+#if LIFE_MACRO_FAST
+        bad=bad||memcmp(&life_macro_act_ptr()[i],&cell[1],sizeof(float));
+#endif
+        snapshot_checked++;
+        if(bad)snapshot_errors++;
+    }
+    if(life_steps<4||(life_steps%16)==0)
+        debugf("LIFE,SNAPSHOT_CHECK,step=%lu,checked=%lu,errors=%lu\n",
+            (unsigned long)life_steps,snapshot_checked,snapshot_errors);
 #endif
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_snapshot_end=TICKS_READ();
@@ -959,38 +1786,537 @@ static void sim_step(void) {
         prof_mote_active_sum=0;
     }
 #endif
+#if LIFE_APPLY_STAT
+    if((life_steps%16)==0){
+        debugf("LIFE,APPLY_STAT,step=%lu,active=%lu,total=%lu\n",
+            (unsigned long)life_steps,apply_stat_active,apply_stat_total);
+        apply_stat_active=apply_stat_total=0;
+    }
+#endif
 }
 #if LIFE_FINE_WORLD
-#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
-static uint32_t life_texture_oracle_checked,life_texture_oracle_errors;
+#if LIFE_FUSE_UNCACHED
+/* Drop any stale cached alias of a framebuffer band before writing it through
+ * KSEG1 uncached stores, so no future cached read sees old RDRAM data. */
+static inline void life_cache_invalidate_lines(const void *ptr,int lines){
+    const uint8_t *p=(const uint8_t*)ptr;
+    __asm__ __volatile__(
+        "1:\n\t"
+        "cache 0x11,0(%0)\n\t"
+        "addiu %0,%0,16\n\t"
+        "addiu %1,%1,-1\n\t"
+        "bgtz %1,1b\n\t"
+        "nop\n\t"
+        : "+r"(p),"+r"(lines)
+        :
+        : "memory");
+}
 #endif
+#if LIFE_FUSE_ROW && LIFE_FUSE_CDE
+/* Dirty-allocate both scanout rows of a tissue row without refill reads.
+ * Called once per row before palette expansion so the inline asm memory
+ * clobber cannot spill inner-loop state. */
+static inline void life_cache_dirty_pair_lines(void *a,void *b,int lines){
+    __asm__ __volatile__(
+        "1:\n\t"
+        "cache 0x0d,0(%0)\n\t"
+        "cache 0x0d,0(%1)\n\t"
+        "addiu %0,%0,16\n\t"
+        "addiu %1,%1,16\n\t"
+        "addiu %2,%2,-1\n\t"
+        "bgtz %2,1b\n\t"
+        "nop\n\t"
+        : "+r"(a),"+r"(b),"+r"(lines)
+        :
+        : "memory");
+}
+#endif
+#if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
+static int write_fine_texture_band(const uint8_t *phase,int first,int rows,
+        uint16_t *fuse_fb,size_t fuse_stride,const uint16_t *fuse_palette,
+        const uint8_t *fuse_badge){
+#else
 static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
+#endif
     const uint8_t *light=fine_light_snapshot;
 #if LIFE_TEX_CACHED
     uint8_t *pixels=CachedAddr(tex.buffer);
 #else
     uint8_t *pixels=(uint8_t*)tex.buffer;
 #endif
+#if LIFE_FUSE_ROW
+    int fuse_active=0;
+    int fuse_uncached=0;
+#if LIFE_TEXTURE_FAST
+    fuse_active=fuse_fb!=NULL && fuse_palette!=NULL &&
+        (TEX_W&3)==0 && (tex.stride&3)==0 &&
+        (((uintptr_t)fuse_fb)&3u)==0 && ((fuse_stride&1u)==0) &&
+        (((uintptr_t)pixels)&3u)==0;
+#endif
+#if LIFE_FUSE_UNCACHED
+    fuse_uncached=fuse_active && !LIFE_FUSE_NOSTORE && (TEX_W&3)==0 &&
+        ((((uintptr_t)fuse_fb)&7u)==0) && ((fuse_stride&3u)==0);
+    if(fuse_uncached){
+        size_t inv_bytes=(size_t)(2*rows)*fuse_stride*sizeof(uint16_t);
+        life_cache_invalidate_lines(
+            fuse_fb+(size_t)(2*first)*fuse_stride,
+            (int)((inv_bytes+15)/16));
+    }
+#endif
+#if LIFE_TEXTURE_SPLIT64 && !LIFE_FUSE_NOSTORE && (LIFE_FUSE_UNCACHED || LIFE_FUSE_CACHED64)
+    /* Direct 64-bit fused stores need 8-byte row alignment. Otherwise fall
+     * through to the normal texture+rowbuf copy path below. */
+    int fuse_direct=fuse_active && (TEX_W&3)==0 &&
+        ((((uintptr_t)fuse_fb)&7u)==0) && ((fuse_stride&3u)==0);
+#else
+    int fuse_direct=fuse_active;
+#endif
+    uint8_t fuse_rowbuf[TEX_W] __attribute__((uninitialized,aligned(16)));
+#elif LIFE_FUSE_PAINT
+    int fuse_active=0;
+#if LIFE_TEXTURE_FAST
+    fuse_active=fuse_fb!=NULL && fuse_palette!=NULL &&
+        (TEX_W&3)==0 && (tex.stride&3)==0 &&
+        (((uintptr_t)fuse_fb)&3u)==0 && ((fuse_stride&1u)==0) &&
+        (((uintptr_t)pixels)&3u)==0;
+#endif
+#endif
 #if LIFE_LIGHT_ROW_CACHE
-    uint16_t upper_row[TEX_W],lower_row[TEX_W];
+#if LIFE_LIGHT_PACKED
+    uint32_t upper_row[TEX_W] __attribute__((uninitialized));
+#define LIFE_LIGHT_PREP(macro_y_) life_light_prepare_rows_packed(light,macro_y_,TEX_W,upper_row)
+#define LIFE_LIGHT_DELTA(x_,fy_) life_light_interpolate_rows_packed_delta(upper_row,x_,fy_)
+#define LIFE_LIGHT_FULL(x_,fy_) life_light_interpolate_rows_packed(upper_row,x_,fy_)
+#else
+    uint16_t upper_row[TEX_W],lower_row[TEX_W] __attribute__((uninitialized));
+#define LIFE_LIGHT_PREP(macro_y_) life_light_prepare_rows(light,macro_y_,TEX_W,upper_row,lower_row)
+#define LIFE_LIGHT_DELTA(x_,fy_) life_light_interpolate_row_delta(upper_row,lower_row,x_,fy_)
+#define LIFE_LIGHT_FULL(x_,fy_) life_light_interpolate_row(upper_row,lower_row,x_,fy_)
+#endif
     int cached_macro_y=-1;
 #endif
     for(int y=first;y<first+rows;y++){
+#if LIFE_FUSE_ROW
+        uint8_t *tex_dst=pixels+y*tex.stride;
+        uint8_t *dst=fuse_active?fuse_rowbuf:tex_dst;
+#else
         uint8_t *dst=pixels+y*tex.stride;
+#endif
         int macro_y=(y*32)/TEX_H;
 #if LIFE_LIGHT_ROW_CACHE
         if(macro_y!=cached_macro_y){
-            life_light_prepare_rows(light,macro_y,TEX_W,upper_row,lower_row);
+            LIFE_LIGHT_PREP(macro_y);
             cached_macro_y=macro_y;
         }
 #endif
         int fy=((y*32)%TEX_H)*256/TEX_H;
+#if LIFE_FUSE_PAINT
+        uint32_t *fe32=NULL,*fo32=NULL;
+        if(fuse_active){
+            uint16_t *even=fuse_fb+(size_t)(2*y)*fuse_stride;
+            uint16_t *odd=even+fuse_stride;
+            fe32=(uint32_t*)(void*)even;
+            fo32=(uint32_t*)(void*)odd;
+        }
+#endif
+#if LIFE_TEXTURE_FAST
+        if((TEX_W&3)==0 && (tex.stride&3)==0 && (((uintptr_t)dst)&3u)==0
+#if LIFE_TEXTURE_CDE
+           && (TEX_W&15)==0 && (tex.stride&15)==0 && (((uintptr_t)pixels)&15u)==0
+#endif
+        ){
+            const uint8_t *ph=phase+(size_t)y*TEX_W;
+            const uint8_t *en=fine_energy+(size_t)y*TEX_W;
+#if LIFE_MOTE_INTERLEAVED && !LIFE_MOTE_SPARSE_TEX
+            const uint16_t *td=mote_td+(size_t)y*TEX_W;
+#elif !LIFE_MOTE_INTERLEAVED
+            const uint8_t *tr=mote_trail+(size_t)y*TEX_W;
+            const uint8_t *dn=mote_density+(size_t)y*TEX_W;
+#endif
+#if LIFE_FUSE_DIRECT
+            if(fuse_direct){
+                uint16_t *even=fuse_fb+(size_t)(2*y)*fuse_stride;
+                uint16_t *odd=even+fuse_stride;
+                uint32_t *e32=(uint32_t*)(void*)even;
+                uint32_t *o32=(uint32_t*)(void*)odd;
+#if LIFE_FUSE_CDE
+                if(!fuse_uncached && !LIFE_FUSE_NOSTORE)
+                    life_cache_dirty_pair_lines(even,odd,(TEX_W*2+15)/16);
+#endif
+#if LIFE_FUSE_UNCACHED || LIFE_FUSE_CACHED64
+                uint64_t *e64=NULL,*o64=NULL;
+                if((TEX_W&3)==0 && ((((uintptr_t)even)|((uintptr_t)odd))&7u)==0 &&
+                   ((fuse_stride&3u)==0)){
+                    uint8_t *eu,*ou;
+                    if(fuse_uncached){
+                        eu=(uint8_t*)UncachedAddr(even);
+                        ou=(uint8_t*)UncachedAddr(odd);
+                        even=(uint16_t*)(void*)eu;odd=(uint16_t*)(void*)ou;
+                    }else if(LIFE_FUSE_CACHED64 && !LIFE_FUSE_NOSTORE){
+                        eu=(uint8_t*)even;ou=(uint8_t*)odd;
+                    }else{
+                        eu=ou=NULL;
+                    }
+                    if(eu){e64=(uint64_t*)(void*)eu;o64=(uint64_t*)(void*)ou;}
+                }
+#endif
+#if LIFE_TEXTURE_SPLIT64 && !LIFE_FUSE_NOSTORE && (LIFE_FUSE_UNCACHED || LIFE_FUSE_CACHED64)
+                    for(int x=0;x<TEX_W;x+=4){
+                        int l0=LIFE_LIGHT_DELTA(x,fy)
+                            +life_texture_detail_fast(ph[x],en[x]);
+                        int l1=LIFE_LIGHT_DELTA(x+1,fy)
+                            +life_texture_detail_fast(ph[x+1],en[x+1]);
+                        int l2=LIFE_LIGHT_DELTA(x+2,fy)
+                            +life_texture_detail_fast(ph[x+2],en[x+2]);
+                        int l3=LIFE_LIGHT_DELTA(x+3,fy)
+                            +life_texture_detail_fast(ph[x+3],en[x+3]);
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                        const int xs[4]={x,x+1,x+2,x+3};
+                        const uint32_t ps[4]={
+                            life_level_clamp255_v2(l0),life_level_clamp255_v2(l1),
+                            life_level_clamp255_v2(l2),life_level_clamp255_v2(l3)};
+                        for(int vi=0;vi<4;vi++){
+                            int xi=xs[vi],idx=y*TEX_W+xi;
+                            int original=LIFE_LIGHT_DELTA(xi,fy);
+                            original+=life_phase_energy_light(phase[idx],fine_energy[idx]);
+                            original+=(int)fine_energy[idx]/3;
+#if !LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_INTERLEAVED
+                            original+=(int)(mote_td[idx]>>8)*2+(int)(mote_td[idx]&255u)/4;
+#else
+                            original+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
+#endif
+                            uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+                            life_texture_oracle_checked++;
+                            if((uint8_t)ps[vi]!=reference)life_texture_oracle_errors++;
+                        }
+#endif
+#if LIFE_PALETTE_EXT
+                        uint16_t c0=life_palette_ext[l0+LIFE_PALETTE_EXT_BIAS];
+                        uint16_t c1=life_palette_ext[l1+LIFE_PALETTE_EXT_BIAS];
+                        uint16_t c2=life_palette_ext[l2+LIFE_PALETTE_EXT_BIAS];
+                        uint16_t c3=life_palette_ext[l3+LIFE_PALETTE_EXT_BIAS];
+#else
+                        uint32_t p0=life_level_clamp255_v2(l0);
+                        uint32_t p1=life_level_clamp255_v2(l1);
+                        uint32_t p2=life_level_clamp255_v2(l2);
+                        uint32_t p3=life_level_clamp255_v2(l3);
+                        uint16_t c0=fuse_palette[p0],c1=fuse_palette[p1];
+                        uint16_t c2=fuse_palette[p2],c3=fuse_palette[p3];
+#endif
+                        uint32_t a=((uint32_t)c0<<16)|c1;
+                        uint32_t b=((uint32_t)c2<<16)|c3;
+                        uint64_t q=LIFE_CPU_U16QUAD64(a,b);
+                        int qk=x>>2;
+                        e64[qk]=q;o64[qk]=q;
+                    }
+
+#else
+                for(int x=0;x<TEX_W;x+=4){
+                    int l0=LIFE_LIGHT_DELTA(x,fy)
+                        +life_texture_detail_fast(ph[x],en[x]);
+                    int l1=LIFE_LIGHT_DELTA(x+1,fy)
+                        +life_texture_detail_fast(ph[x+1],en[x+1]);
+                    int l2=LIFE_LIGHT_DELTA(x+2,fy)
+                        +life_texture_detail_fast(ph[x+2],en[x+2]);
+                    int l3=LIFE_LIGHT_DELTA(x+3,fy)
+                        +life_texture_detail_fast(ph[x+3],en[x+3]);
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                    const int xs[4]={x,x+1,x+2,x+3};
+                    const uint32_t ps[4]={
+                        life_level_clamp255_v2(l0),life_level_clamp255_v2(l1),
+                        life_level_clamp255_v2(l2),life_level_clamp255_v2(l3)};
+                    for(int vi=0;vi<4;vi++){
+                        int xi=xs[vi],idx=y*TEX_W+xi;
+                        int original=LIFE_LIGHT_DELTA(xi,fy);
+                        original+=life_phase_energy_light(phase[idx],fine_energy[idx]);
+                        original+=(int)fine_energy[idx]/3;
+#if !LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_INTERLEAVED
+                        original+=(int)(mote_td[idx]>>8)*2+(int)(mote_td[idx]&255u)/4;
+#else
+                        original+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
+#endif
+                        uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+                        life_texture_oracle_checked++;
+                        if((uint8_t)ps[vi]!=reference)life_texture_oracle_errors++;
+                    }
+#endif
+#if LIFE_PALETTE_EXT
+                    uint16_t c0=life_palette_ext[l0+LIFE_PALETTE_EXT_BIAS];
+                    uint16_t c1=life_palette_ext[l1+LIFE_PALETTE_EXT_BIAS];
+                    uint16_t c2=life_palette_ext[l2+LIFE_PALETTE_EXT_BIAS];
+                    uint16_t c3=life_palette_ext[l3+LIFE_PALETTE_EXT_BIAS];
+#else
+                    uint32_t p0=life_level_clamp255_v2(l0);
+                    uint32_t p1=life_level_clamp255_v2(l1);
+                    uint32_t p2=life_level_clamp255_v2(l2);
+                    uint32_t p3=life_level_clamp255_v2(l3);
+                    uint16_t c0=fuse_palette[p0],c1=fuse_palette[p1];
+                    uint16_t c2=fuse_palette[p2],c3=fuse_palette[p3];
+#endif
+                    uint32_t a=((uint32_t)c0<<16)|c1;
+                    uint32_t b=((uint32_t)c2<<16)|c3;
+#if !LIFE_FUSE_NOSTORE
+#if LIFE_FUSE_UNCACHED || LIFE_FUSE_CACHED64
+                    if(e64){
+                        uint64_t q=LIFE_CPU_U16QUAD64(a,b);
+                        int qk=x>>2;
+                        e64[qk]=q;o64[qk]=q;
+                    }else
+#endif
+                    {
+                        int pk=x>>1;
+                        e32[pk]=LIFE_CPU_U16PAIR32(a);
+                        e32[pk+1]=LIFE_CPU_U16PAIR32(b);
+                        o32[pk]=LIFE_CPU_U16PAIR32(a);
+                        o32[pk+1]=LIFE_CPU_U16PAIR32(b);
+                    }
+#endif
+                }
+#endif
+#if LIFE_MOTE_SPARSE_TEX
+                uint32_t row_base=(uint32_t)y*TEX_W;
+                unsigned re=mote_row_counts[y];
+                for(unsigned ro=0;ro<re;ro++){
+                    uint32_t idx=mote_row_indices[row_base+ro];
+                    int px=(int)(idx-row_base);
+                    uint16_t w=mote_td[idx];
+                    int lv=LIFE_LIGHT_DELTA(px,fy)
+                        +life_texture_detail_fast(ph[px],en[px])
+                        +(int)(w>>8)*2+(int)(w&255u)/4;
+#if LIFE_PALETTE_EXT
+                    uint16_t col=life_palette_ext[lv+LIFE_PALETTE_EXT_BIAS];
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                    uint32_t pv=life_level_clamp255_v2(lv);
+#endif
+#else
+                    uint32_t pv=life_level_clamp255_v2(lv);
+                    uint16_t col=fuse_palette[pv];
+#endif
+#if !LIFE_FUSE_NOSTORE
+                    even[px]=col;odd[px]=col;
+#endif
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                    int idx2=y*TEX_W+px;
+                    int original=LIFE_LIGHT_DELTA(px,fy);
+                    original+=life_phase_energy_light(phase[idx2],fine_energy[idx2]);
+                    original+=(int)fine_energy[idx2]/3;
+                    original+=(int)(w>>8)*2+(int)(w&255u)/4;
+                    uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+                    life_texture_oracle_checked++;
+                    if((uint8_t)pv!=reference)life_texture_oracle_errors++;
+#endif
+                }
+#endif
+#if LIFE_FUSE_BADGE
+                if(fuse_badge){
+                    const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
+                    for(int x=0;x<TEX_W;x++){
+                        unsigned c=brow[x];
+                        if(c){
+                            uint16_t col=(uint16_t)(c==2?0xd6ff:0x0843);
+#if !LIFE_FUSE_NOSTORE
+                            even[x]=col;odd[x]=col;
+#endif
+                        }
+                    }
+                }
+#endif
+                continue;
+            }
+#endif
+            for(int x=0;x<TEX_W;x+=4){
+#if LIFE_TEXTURE_CDE
+                if((x&15)==0)life_cache_dirty_line(dst+x);
+#endif
+#if LIFE_TEXTURE_SEQ
+#if LIFE_TEXTURE_SCHED
+#define LIFE_TEX_SEQ_BARRIER() do{}while(0)
+#else
+#define LIFE_TEX_SEQ_BARRIER() __asm__ volatile("" : "+r"(packed))
+#endif
+                uint32_t packed=0;
+#define LIFE_TEX_SEQ_ONE(off) do{ \
+                int _tb=LIFE_LIGHT_DELTA(x+(off),fy); \
+                int _tl=_tb+life_texture_detail_fast(ph[x+(off)],en[x+(off)]); \
+                packed=(packed<<8)|life_level_clamp255_v2(_tl); \
+                LIFE_TEX_SEQ_BARRIER(); \
+                }while(0)
+                LIFE_TEX_SEQ_ONE(0);
+                LIFE_TEX_SEQ_ONE(1);
+                LIFE_TEX_SEQ_ONE(2);
+                LIFE_TEX_SEQ_ONE(3);
+#undef LIFE_TEX_SEQ_ONE
+                uint32_t p0=(packed>>24)&255u;
+                uint32_t p1=(packed>>16)&255u;
+                uint32_t p2=(packed>>8)&255u;
+                uint32_t p3=packed&255u;
+#else
+                int b0=LIFE_LIGHT_DELTA(x,fy);
+                int b1=LIFE_LIGHT_DELTA(x+1,fy);
+                int b2=LIFE_LIGHT_DELTA(x+2,fy);
+                int b3=LIFE_LIGHT_DELTA(x+3,fy);
+#if LIFE_MOTE_SPARSE_TEX
+                int l0=b0+life_texture_detail_fast(ph[x],en[x]);
+                int l1=b1+life_texture_detail_fast(ph[x+1],en[x+1]);
+                int l2=b2+life_texture_detail_fast(ph[x+2],en[x+2]);
+                int l3=b3+life_texture_detail_fast(ph[x+3],en[x+3]);
+#elif LIFE_MOTE_INTERLEAVED
+                unsigned w0=td[x],w1=td[x+1],w2=td[x+2],w3=td[x+3];
+                int l0=b0+life_texture_detail_fast(ph[x],en[x])+(int)(w0>>8)*2+(int)(w0&255u)/4;
+                int l1=b1+life_texture_detail_fast(ph[x+1],en[x+1])+(int)(w1>>8)*2+(int)(w1&255u)/4;
+                int l2=b2+life_texture_detail_fast(ph[x+2],en[x+2])+(int)(w2>>8)*2+(int)(w2&255u)/4;
+                int l3=b3+life_texture_detail_fast(ph[x+3],en[x+3])+(int)(w3>>8)*2+(int)(w3&255u)/4;
+#else
+                int l0=b0+life_texture_detail_fast(ph[x],en[x])+(int)tr[x]*2+(int)dn[x]/4;
+                int l1=b1+life_texture_detail_fast(ph[x+1],en[x+1])+(int)tr[x+1]*2+(int)dn[x+1]/4;
+                int l2=b2+life_texture_detail_fast(ph[x+2],en[x+2])+(int)tr[x+2]*2+(int)dn[x+2]/4;
+                int l3=b3+life_texture_detail_fast(ph[x+3],en[x+3])+(int)tr[x+3]*2+(int)dn[x+3]/4;
+#endif
+                uint32_t p0=life_level_clamp255_v2(l0);
+                uint32_t p1=life_level_clamp255_v2(l1);
+                uint32_t p2=life_level_clamp255_v2(l2);
+                uint32_t p3=life_level_clamp255_v2(l3);
+#endif
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                const int xs[4]={x,x+1,x+2,x+3};
+                const uint32_t ps[4]={p0,p1,p2,p3};
+                for(int k=0;k<4;k++){
+                    int xi=xs[k],idx=y*TEX_W+xi;
+                    int original=LIFE_LIGHT_DELTA(xi,fy);
+                    original+=life_phase_energy_light(phase[idx],fine_energy[idx]);
+                    original+=(int)fine_energy[idx]/3;
+#if !LIFE_MOTE_SPARSE_TEX
+#if LIFE_MOTE_INTERLEAVED
+                    original+=(int)(mote_td[idx]>>8)*2+(int)(mote_td[idx]&255u)/4;
+#else
+                    original+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
+#endif
+                    uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+                    life_texture_oracle_checked++;
+                    if((uint8_t)ps[k]!=reference)life_texture_oracle_errors++;
+                }
+#endif
+                /* Canonical big-endian: p0 is the lowest-addressed byte. */
+#if LIFE_TEXTURE_SEQ
+                uint32_t packed_out=packed;
+#else
+                uint32_t packed_out=(p0<<24)|(p1<<16)|(p2<<8)|p3;
+#endif
+                *(uint32_t*)(void*)(dst+x)=LIFE_CPU_BE32(packed_out);
+#if LIFE_FUSE_PAINT
+                if(fuse_active){
+                    uint16_t c0=fuse_palette[p0],c1=fuse_palette[p1];
+                    uint16_t c2=fuse_palette[p2],c3=fuse_palette[p3];
+                    uint32_t a=((uint32_t)c0<<16)|(uint32_t)c1;
+                    uint32_t b=((uint32_t)c2<<16)|(uint32_t)c3;
+                    int k=x>>1;
+                    fe32[k]=LIFE_CPU_U16PAIR32(a);
+                    fe32[k+1]=LIFE_CPU_U16PAIR32(b);
+                    fo32[k]=LIFE_CPU_U16PAIR32(a);
+                    fo32[k+1]=LIFE_CPU_U16PAIR32(b);
+                }
+#endif
+            }
+#if LIFE_MOTE_SPARSE_TEX
+            /* Overlay only nonzero afterglow cells for this row; their
+             * source lines remain hot right after the row sweep. */
+            uint32_t row_base=(uint32_t)y*TEX_W;
+            unsigned re=mote_row_counts[y];
+            for(unsigned ro=0;ro<re;ro++){
+                uint32_t idx=mote_row_indices[row_base+ro];
+                int px=(int)(idx-row_base);
+                uint16_t w=mote_td[idx];
+                int lv=LIFE_LIGHT_DELTA(px,fy)
+                    +life_texture_detail_fast(ph[px],en[px])
+                    +(int)(w>>8)*2+(int)(w&255u)/4;
+                uint32_t pv=life_level_clamp255_v2(lv);
+                dst[px]=(uint8_t)pv;
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+                int idx2=y*TEX_W+px;
+                int original=LIFE_LIGHT_DELTA(px,fy);
+                original+=life_phase_energy_light(phase[idx2],fine_energy[idx2]);
+                original+=(int)fine_energy[idx2]/3;
+                original+=(int)(w>>8)*2+(int)(w&255u)/4;
+                uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+                life_texture_oracle_checked++;
+                if((uint8_t)pv!=reference)life_texture_oracle_errors++;
+#endif
+            }
+#endif
+#if LIFE_FUSE_ROW
+            if(fuse_active){
+                uint16_t *even=fuse_fb+(size_t)(2*y)*fuse_stride;
+                uint16_t *odd=even+fuse_stride;
+#if LIFE_FUSE_CDE
+                life_cache_dirty_pair_lines(even,odd,(TEX_W*2+15)/16);
+#endif
+                const uint32_t *s32=(const uint32_t*)(const void*)fuse_rowbuf;
+                uint32_t *e32=(uint32_t*)(void*)even;
+                uint32_t *o32=(uint32_t*)(void*)odd;
+                const uint16_t *pal=fuse_palette;
+#if LIFE_FUSE_64
+                if(((((uintptr_t)even)|((uintptr_t)odd))&7u)==0 && (TEX_W&7)==0){
+                    uint64_t *e64=(uint64_t*)(void*)even;
+                    uint64_t *o64=(uint64_t*)(void*)odd;
+                    for(int x=0;x<TEX_W;x+=8){
+                        int q=x>>2;
+                        uint32_t w0=LIFE_CPU_BE32(s32[q]);
+                        uint32_t w1=LIFE_CPU_BE32(s32[q+1]);
+                        uint16_t a0=pal[w0>>24],a1=pal[(w0>>16)&255u];
+                        uint16_t a2=pal[(w0>>8)&255u],a3=pal[w0&255u];
+                        uint16_t b0=pal[w1>>24],b1=pal[(w1>>16)&255u];
+                        uint16_t b2=pal[(w1>>8)&255u],b3=pal[w1&255u];
+                        uint64_t p=((uint64_t)a0<<48)|((uint64_t)a1<<32)|
+                                   ((uint64_t)a2<<16)|(uint64_t)a3;
+                        uint64_t r=((uint64_t)b0<<48)|((uint64_t)b1<<32)|
+                                   ((uint64_t)b2<<16)|(uint64_t)b3;
+                        int e=q;
+                        e64[e]=p;e64[e+1]=r;
+                        o64[e]=p;o64[e+1]=r;
+                    }
+                }else
+#endif
+                for(int x=0;x<TEX_W;x+=4){
+                    uint32_t w=LIFE_CPU_BE32(s32[x>>2]);
+                    uint16_t c0=pal[w>>24],c1=pal[(w>>16)&255u];
+                    uint16_t c2=pal[(w>>8)&255u],c3=pal[w&255u];
+                    uint32_t a=((uint32_t)c0<<16)|(uint32_t)c1;
+                    uint32_t b=((uint32_t)c2<<16)|(uint32_t)c3;
+                    int k=x>>1;
+                    e32[k]=LIFE_CPU_U16PAIR32(a);e32[k+1]=LIFE_CPU_U16PAIR32(b);
+                    o32[k]=LIFE_CPU_U16PAIR32(a);o32[k+1]=LIFE_CPU_U16PAIR32(b);
+                }
+#if LIFE_FUSE_BADGE
+                if(fuse_badge){
+                    const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
+                    for(int x=0;x<TEX_W;x++){
+                        unsigned c=brow[x];
+                        if(c){
+                            uint16_t col=(uint16_t)(c==2?0xd6ff:0x0843);
+#if !LIFE_FUSE_NOSTORE
+                            even[x]=col;odd[x]=col;
+#endif
+                        }
+                    }
+                }
+#endif
+                continue;
+            }
+#endif
+            continue;
+        }
+#endif
         for(int x=0;x<TEX_W;x++){
 #if LIFE_LIGHT_ROW_CACHE
 #if LIFE_TEXTURE_LUT
-            int base=life_light_interpolate_row_delta(upper_row,lower_row,x,fy);
+            int base=LIFE_LIGHT_DELTA(x,fy);
 #else
-            int base=life_light_interpolate_row(upper_row,lower_row,x,fy);
+            int base=LIFE_LIGHT_FULL(x,fy);
 #endif
 #else
             int macro_x=(x*32)/TEX_W, next_x=(macro_x+1)&31;
@@ -1032,7 +2358,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
 #endif /* texture LUT or original tint + energy */
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 4
+#if LIFE_MOTE_INTERLEAVED
+            level+=(int)(mote_td[idx]>>8)*2+(int)(mote_td[idx]&255u)/4;
+#else
             level+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
 #endif
             (void)phase;(void)idx;
             uint8_t pixel=(uint8_t)(level<0?0:(level>255?255:level));
@@ -1043,7 +2373,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #else
             original+=(int)fine_energy[idx]/3;
 #endif
+#if LIFE_MOTE_INTERLEAVED
+            original+=(int)(mote_td[idx]>>8)*2+(int)(mote_td[idx]&255u)/4;
+#else
             original+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
             uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
             life_texture_oracle_checked++;
             if(pixel!=reference)life_texture_oracle_errors++;
@@ -1051,16 +2385,54 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
             dst[x]=pixel;
         }
     }
+#if LIFE_RSP_VALIDATE && LIFE_MOTE_SPARSE_TEX
+    for(int y=first;y<first+rows;y++){
+        size_t base=(size_t)y*TEX_W;
+        uint32_t nz=0;
+        for(int x=0;x<TEX_W;x++)if(mote_td[base+x])nz++;
+        uint32_t listed=mote_row_counts[y];
+        life_texture_oracle_checked++;
+        if(nz!=listed)life_texture_oracle_errors++;
+    }
+#endif
     /* CPU makes and consumes this texture; no RDP/PI/SP DMA reader.
        Avoid redundant cache writeback of its 15 KiB live working set. */
+#if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
+    return fuse_active ? (fuse_uncached?2:1) : 0;
+#endif
 }
+#if LIFE_LIGHT_ROW_CACHE
+#undef LIFE_LIGHT_PREP
+#undef LIFE_LIGHT_DELTA
+#undef LIFE_LIGHT_FULL
+#endif
 #endif
 #if LIFE_RSP_VEC2
 #if LIFE_PIPELINE_PROFILE
 static uint32_t life_pipe_submit,life_pipe_prepare,life_pipe_join,life_pipe_scatter,life_pipe_tiles;
+#if LIFE_PACK_TIMERS
+uint32_t life_pack_t[4];
+#endif
 #endif
 /* V20: eight-lane RSP route, 64x8 cells, 128x120 or 256x240.
    The next tile is prepared on CPU while current SP task runs. */
+#if LIFE_RSP_VALIDATE
+static bool lf2_check_scatter(const lf2_output_t *res,const uint8_t *phase,
+                              const uint8_t *energy,int tx,int ty,int tile){
+    for(int y=0;y<LF2_H;y++)for(int x=0;x<LF2_W;x++){
+        unsigned i=(unsigned)y*LF2_W+x;
+        size_t j=(size_t)(ty+y)*LIFE_FINE_W+(size_t)(tx+x);
+        uint16_t v=res->encoded[i];
+        if(phase[j]!=(uint8_t)(v>>8)||energy[j]!=(uint8_t)v){
+            debugf("LIFE,V20_SCATTER_FAIL,gen=%lu,tile=%d,x=%d,y=%d,phase=%u,energy=%u,expected=%u\n",
+                (unsigned long)fine_generation,tile,x,y,
+                (unsigned)phase[j],(unsigned)energy[j],(unsigned)v);
+            return false;
+        }
+    }
+    return true;
+}
+#endif
 static bool lf2_step_band(int first,int rows){
     if(first%LF2_H || rows%LF2_H || LIFE_FINE_W%LF2_W)return false;
     int cols=LIFE_FINE_W/LF2_W;
@@ -1074,6 +2446,308 @@ static bool lf2_step_band(int first,int rows){
     lf2_pack(&lf2_stage[0],oldphase,fine_energy,
              fine_driver_snapshot,fine_generation,0,first);
 #endif
+#if LIFE_VEC2_DIRECT_SCATTER
+    /* Two-slot queueing with RSP-side scatter: the kernel converts encoded
+     * cells and writes phase/energy tiles directly to RDRAM with 2D DMA, so
+     * the CPU scatter pass disappears. Destination lines are invalidated
+     * before submit; later readers fetch fresh RSP-written data. */
+    if(total<=0)return true;
+#if LIFE_VEC2_RSP_PROBE
+    /* Serial diagnostic: pack, submit and immediately wait for the same
+     * tile. The join counter then measures RSP task + syncpoint latency
+     * instead of the hidden pipelined wait. */
+    for(int i=0;i<total;i++){
+        int tx=(i%cols)*LF2_W,ty=first+(i/cols)*LF2_H;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t p0=TICKS_READ();
+#endif
+#if LIFE_VEC2_FAST_PACK
+        lf2_pack_fast(&lf2_stage[0],oldphase,fine_energy,
+                 fine_driver_snapshot,fine_generation,tx,ty);
+#else
+        lf2_pack(&lf2_stage[0],oldphase,fine_energy,
+                 fine_driver_snapshot,fine_generation,tx,ty);
+#endif
+#if LIFE_PIPELINE_PROFILE
+        uint32_t p1=TICKS_READ();
+#endif
+        if(!lf2_submit_direct_slot(&lf2_stage[0],
+            nextphase+(size_t)ty*LIFE_FINE_W+tx,
+            fine_energy+(size_t)ty*LIFE_FINE_W+tx,0))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t p2=TICKS_READ();
+#endif
+        if(!lf2_wait_direct_slot(0))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t p3=TICKS_READ();
+        life_pipe_prepare+=(uint32_t)(p1-p0);
+        life_pipe_submit+=(uint32_t)(p2-p1);
+        life_pipe_join+=(uint32_t)(p3-p2);
+        if(++life_pipe_tiles==480){
+            debugf("LIFE,PIPELINE,tiles=480,submit_ticks=%lu,prepare_overlap_ticks=%lu,post_prepare_join_ticks=%lu,scatter_ticks=%lu\n",
+                (unsigned long)(life_pipe_submit/480),
+                (unsigned long)(life_pipe_prepare/480),
+                (unsigned long)(life_pipe_join/480),
+                (unsigned long)(life_pipe_scatter/480));
+            life_pipe_submit=life_pipe_prepare=life_pipe_join=life_pipe_scatter=life_pipe_tiles=0;
+#if LIFE_PACK_TIMERS
+            debugf("LIFE,PACKT,halo=%lu,energy=%lu,limits=%lu,hash=%lu\n",
+                (unsigned long)life_pack_t[0],(unsigned long)life_pack_t[1],
+                (unsigned long)life_pack_t[2],(unsigned long)life_pack_t[3]);
+            memset(life_pack_t,0,sizeof(life_pack_t));
+#endif
+        }
+#endif
+    }
+    return true;
+#else
+#if LIFE_PIPELINE_PROFILE
+    uint32_t submit0=TICKS_READ();
+#endif
+    if(!lf2_submit_direct_slot(&lf2_stage[0],
+        nextphase+(size_t)first*LIFE_FINE_W,
+        fine_energy+(size_t)first*LIFE_FINE_W,0))return false;
+#if LIFE_PIPELINE_PROFILE
+    life_pipe_submit+=(uint32_t)(TICKS_READ()-submit0);
+#endif
+    for(int i=0;i<total;i++){
+        int slot=i&1;
+        int tx=(i%cols)*LF2_W,ty=first+(i/cols)*LF2_H;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage0=TICKS_READ();
+#endif
+        if(i+1<total){
+            int ni=i+1;
+#if LIFE_VEC2_FAST_PACK
+            lf2_pack_fast(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#else
+            lf2_pack(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#endif
+        }
+#if LIFE_VEC2_PACK_DELAY
+        if(i+1<total){
+            __asm__ __volatile__(
+                "li $t8,%0\n"
+                "1:\n\t"
+                "addiu $t8,$t8,-1\n\t"
+                "bnez $t8,1b\n\t"
+                "nop\n" :: "i"(LIFE_VEC2_PACK_DELAY) : "$t8");
+        }
+#endif
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage1=TICKS_READ();
+#endif
+        if(i+1<total){
+            int ni=i+1,ntx=(ni%cols)*LF2_W,nty=first+(ni/cols)*LF2_H;
+            if(!lf2_submit_direct_slot(&lf2_stage[ni&1],
+                nextphase+(size_t)nty*LIFE_FINE_W+ntx,
+                fine_energy+(size_t)nty*LIFE_FINE_W+ntx,(unsigned)(ni&1)))return false;
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage2=TICKS_READ();
+#endif
+        if(!lf2_wait_direct_slot((unsigned)slot))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage3=TICKS_READ();
+#endif
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            lf2_oracle(&lf2_stage[slot],&lf2_expected);
+            if(!lf2_check_scatter(&lf2_expected,nextphase,fine_energy,
+                                  tx,ty,i))return false;
+            lf2_validation_tiles++;
+        }
+#endif
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage4=TICKS_READ();
+        life_pipe_submit+=(uint32_t)(stage2-stage1);
+        life_pipe_prepare+=(uint32_t)(stage1-stage0);
+        life_pipe_join+=(uint32_t)(stage3-stage2);
+        life_pipe_scatter+=(uint32_t)(stage4-stage3);
+        if(++life_pipe_tiles==480){
+            debugf("LIFE,PIPELINE,tiles=480,submit_ticks=%lu,prepare_overlap_ticks=%lu,post_prepare_join_ticks=%lu,scatter_ticks=%lu\n",
+                (unsigned long)(life_pipe_submit/480),
+                (unsigned long)(life_pipe_prepare/480),
+                (unsigned long)(life_pipe_join/480),
+                (unsigned long)(life_pipe_scatter/480));
+            life_pipe_submit=life_pipe_prepare=life_pipe_join=life_pipe_scatter=life_pipe_tiles=0;
+#if LIFE_PACK_TIMERS
+            debugf("LIFE,PACKT,halo=%lu,energy=%lu,limits=%lu,hash=%lu\n",
+                (unsigned long)life_pack_t[0],(unsigned long)life_pack_t[1],
+                (unsigned long)life_pack_t[2],(unsigned long)life_pack_t[3]);
+            memset(life_pack_t,0,sizeof(life_pack_t));
+#endif
+        }
+#endif
+    }
+    return true;
+#endif /* LIFE_VEC2_RSP_PROBE */
+#elif LIFE_VEC2_PIPE2
+    /* Queue tile i+1 before waiting for tile i: RSP executes queued commands
+     * back-to-back, eliminating the submit-time RSP idle gap while CPU
+     * scatters the finished tile. Double buffers preserve tile lifetimes. */
+    if(total<=0)return true;
+#if LIFE_PIPELINE_PROFILE
+    uint32_t submit0=TICKS_READ();
+#endif
+    if(!lf2_submit_slot(&lf2_stage[0],&lf2_result[0],0))return false;
+#if LIFE_PIPELINE_PROFILE
+    life_pipe_submit+=(uint32_t)(TICKS_READ()-submit0);
+#endif
+    for(int i=0;i<total;i++){
+        int slot=i&1;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage0=TICKS_READ();
+#endif
+        if(i+1<total){
+            int ni=i+1;
+#if LIFE_VEC2_FAST_PACK
+            lf2_pack_fast(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#else
+            lf2_pack(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#endif
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage1=TICKS_READ();
+#endif
+        if(i+1<total){
+            if(!lf2_submit_slot(&lf2_stage[(i+1)&1],&lf2_result[(i+1)&1],(i+1)&1))return false;
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage2=TICKS_READ();
+#endif
+        if(!lf2_wait_slot(&lf2_result[slot],(unsigned)slot))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage3=TICKS_READ();
+#endif
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            lf2_oracle(&lf2_stage[slot],&lf2_expected);
+            for(int k=0;k<LF2_CELLS;k++){
+                if(lf2_result[slot].encoded[k]!=lf2_expected.encoded[k]){
+                    debugf("LIFE,V20_NUMERIC_FAIL,gen=%lu,tile=%d,cell=%d,value=%u,expected=%u\n",
+                        (unsigned long)fine_generation,i,k,
+                        lf2_result[slot].encoded[k],lf2_expected.encoded[k]);
+                    return false;
+                }
+            }
+            lf2_validation_tiles++;
+        }
+#endif
+        lf2_scatter(&lf2_result[slot],nextphase,fine_energy,
+                    (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2 &&
+           !lf2_check_scatter(&lf2_result[slot],nextphase,fine_energy,
+                              (i%cols)*LF2_W,first+(i/cols)*LF2_H,i))return false;
+#endif
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage4=TICKS_READ();
+        life_pipe_submit+=(uint32_t)(stage2-stage1);
+        life_pipe_prepare+=(uint32_t)(stage1-stage0);
+        life_pipe_join+=(uint32_t)(stage3-stage2);
+        life_pipe_scatter+=(uint32_t)(stage4-stage3);
+        if(++life_pipe_tiles==480){
+            debugf("LIFE,PIPELINE,tiles=480,submit_ticks=%lu,prepare_overlap_ticks=%lu,post_prepare_join_ticks=%lu,scatter_ticks=%lu\n",
+                (unsigned long)(life_pipe_submit/480),
+                (unsigned long)(life_pipe_prepare/480),
+                (unsigned long)(life_pipe_join/480),
+                (unsigned long)(life_pipe_scatter/480));
+            life_pipe_submit=life_pipe_prepare=life_pipe_join=life_pipe_scatter=life_pipe_tiles=0;
+        }
+#endif
+    }
+    return true;
+#elif LIFE_PIPE_REORDER
+    /* Submit tile i+1 immediately after waiting for tile i, then scatter i
+     * while the RSP computes i+1. Tile i+1 was already packed in stage
+     * [(i+1)&1] during the previous iteration; its result slot was freed by
+     * the prior scatter. Stage i&1 is reused by tile i+2 only after wait i. */
+    if(total<=0)return true;
+#if LIFE_PIPELINE_PROFILE
+    uint32_t submit0=TICKS_READ();
+#endif
+    if(!lf2_submit(&lf2_stage[0],&lf2_result[0]))return false;
+#if LIFE_PIPELINE_PROFILE
+    life_pipe_submit+=(uint32_t)(TICKS_READ()-submit0);
+#endif
+    for(int i=0;i<total;i++){
+        int slot=i&1;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage0=TICKS_READ();
+#endif
+        if(i+1<total){
+            int ni=i+1;
+#if LIFE_VEC2_FAST_PACK
+            lf2_pack_fast(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#else
+            lf2_pack(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#endif
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage1=TICKS_READ();
+#endif
+        if(!lf2_wait(&lf2_result[slot]))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage2=TICKS_READ();
+#endif
+        if(i+1<total){
+            if(!lf2_submit(&lf2_stage[(i+1)&1],&lf2_result[(i+1)&1]))return false;
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage3=TICKS_READ();
+#endif
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            lf2_oracle(&lf2_stage[slot],&lf2_expected);
+            for(int k=0;k<LF2_CELLS;k++){
+                if(lf2_result[slot].encoded[k]!=lf2_expected.encoded[k]){
+                    debugf("LIFE,V20_NUMERIC_FAIL,gen=%lu,tile=%d,cell=%d,value=%u,expected=%u\n",
+                        (unsigned long)fine_generation,i,k,
+                        lf2_result[slot].encoded[k],lf2_expected.encoded[k]);
+                    return false;
+                }
+            }
+            lf2_validation_tiles++;
+        }
+#endif
+        lf2_scatter(&lf2_result[slot],nextphase,fine_energy,
+                    (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2 &&
+           !lf2_check_scatter(&lf2_result[slot],nextphase,fine_energy,
+                              (i%cols)*LF2_W,first+(i/cols)*LF2_H,i))return false;
+#endif
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage4=TICKS_READ();
+        life_pipe_prepare+=(uint32_t)(stage1-stage0);
+        life_pipe_join+=(uint32_t)(stage2-stage1);
+        life_pipe_submit+=(uint32_t)(stage3-stage2);
+        life_pipe_scatter+=(uint32_t)(stage4-stage3);
+        if(++life_pipe_tiles==480){
+            debugf("LIFE,PIPELINE,tiles=480,submit_ticks=%lu,prepare_overlap_ticks=%lu,post_prepare_join_ticks=%lu,scatter_ticks=%lu\n",
+                (unsigned long)(life_pipe_submit/480),
+                (unsigned long)(life_pipe_prepare/480),
+                (unsigned long)(life_pipe_join/480),
+                (unsigned long)(life_pipe_scatter/480));
+            life_pipe_submit=life_pipe_prepare=life_pipe_join=life_pipe_scatter=life_pipe_tiles=0;
+        }
+#endif
+    }
+    return true;
+#else
     for(int i=0;i<total;i++){
         int slot=i&1;
 #if LIFE_PIPELINE_PROFILE
@@ -1118,6 +2792,11 @@ static bool lf2_step_band(int first,int rows){
 #endif
         lf2_scatter(&lf2_result[slot],nextphase,fine_energy,
                     (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2 &&
+           !lf2_check_scatter(&lf2_result[slot],nextphase,fine_energy,
+                              (i%cols)*LF2_W,first+(i/cols)*LF2_H,i))return false;
+#endif
 #if LIFE_PIPELINE_PROFILE
         uint32_t stage4=TICKS_READ();
         life_pipe_submit+=(uint32_t)(stage1-stage0);
@@ -1135,6 +2814,7 @@ static bool lf2_step_band(int first,int rows){
 #endif
     }
     return true;
+#endif
 }
 #if LIFE_FINE_PREFETCH
 /* Fine band N+1 reads only the immutable OLD phase, the frozen generation
@@ -1204,6 +2884,11 @@ static bool lf2_future_finish(int band,int first,int rows){
 #endif
         lf2_scatter(&lf2_future_output[i],nextphase,fine_energy,
                     (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2 &&
+           !lf2_check_scatter(&lf2_future_output[i],nextphase,fine_energy,
+                              (i%cols)*LF2_W,first+(i/cols)*LF2_H,i))return false;
+#endif
     }
 #if LIFE_PROFILE
     lf2_future_used++;
@@ -1258,7 +2943,11 @@ static bool life_rsp_step_band(int first,int rows){
 #endif
 static void write_texture(void) {
 #if LIFE_FINE_WORLD
+#if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
+    (void)write_fine_texture_band(micro_phase[micro_current],0,TEX_H,NULL,0,NULL,NULL);
+#else
     write_fine_texture_band(micro_phase[micro_current],0,TEX_H);
+#endif
 #else
     uint8_t *pixels=(uint8_t*)tex.buffer;
 #if LIFE_HIRES
@@ -1266,9 +2955,9 @@ static void write_texture(void) {
        No new neural state, VRAM texture caches, or RSP microcode required. */
     uint16_t light[CELLS];
     for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
-        const float *c=state[current][index_of(x,y)].a;
+        const float *c=STATE_PLANE(current)[index_of(x,y)].a;
         float v=c[1],lum=28.f+180.f*v+62.f*c[2]+38.f*c[6];
-        float edge=fabsf(v-state[current][index_of(x+1,y)].a[1])+                   fabsf(v-state[current][index_of(x,y+1)].a[1]);
+        float edge=fabsf(v-STATE_PLANE(current)[index_of(x+1,y)].a[1])+                   fabsf(v-STATE_PLANE(current)[index_of(x,y+1)].a[1]);
         lum+=115.f*edge;
         light[index_of(x,y)]=(uint16_t)(lum<0.f?0.f:(lum>255.f?255.f:lum));
     }
@@ -1287,8 +2976,13 @@ static void write_texture(void) {
             /* Subpixel veins and eddy highlights: bounded, deterministic.
                Tiny phase oscillations are deliberately driven by local
                persistent particle trails instead of global checkerboard. */
+#if LIFE_MOTE_INTERLEAVED
+            int trail=(int)(mote_td[idx]>>8);
+            int spark=(int)(mote_td[idx]&255u);
+#else
             int trail=mote_trail[idx];
             int spark=mote_density[idx];
+#endif
             int wave=(int)(6.f*phase_sin[(x*13+y*7+(int)(frame>>1))&255]);
             f += trail*2+spark/3+(wave*(trail+20))/80;
 #if LIFE_MICRODOMAINS
@@ -1307,13 +3001,18 @@ static void write_texture(void) {
     for(int y=0;y<N;y++) {
         uint8_t *row=pixels+y*tex.stride;
         for(int x=0;x<N;x++) {
-            const float *s=state[current][index_of(x,y)].a;
-            float contour=fabsf(s[1]-state[current][index_of(x+1,y)].a[1])+
-                          fabsf(s[1]-state[current][index_of(x,y+1)].a[1]);
+            const float *s=STATE_PLANE(current)[index_of(x,y)].a;
+            float contour=fabsf(s[1]-STATE_PLANE(current)[index_of(x+1,y)].a[1])+
+                          fabsf(s[1]-STATE_PLANE(current)[index_of(x,y+1)].a[1]);
             float f=24.f+175.f*s[1]+42.f*s[2]+135.f*contour;
             f+=11.f*phase_sin[((x*11+y*7+(int)(frame>>2))&255)];
 #if LIFE_PARTICLES
+#if LIFE_MOTE_INTERLEAVED
+            { unsigned mw=mote_td[index_of(x,y)];
+              f+=.68f*(mw>>8) + .24f*(mw&255u); }
+#else
             f+=.68f*mote_trail[index_of(x,y)] + .24f*mote_density[index_of(x,y)];
+#endif
 #endif
             row[x]=(uint8_t)(f<0.f?0.f:(f>255.f?255.f:f));
         }
@@ -1338,6 +3037,14 @@ static void update_palette(void) {
         palette[i]=rgba5551(r,g,bl);
     }
     data_cache_hit_writeback(palette,sizeof(palette));
+#if LIFE_PALETTE_EXT
+    for(int i=0;i<LIFE_PALETTE_EXT_BIAS;i++)
+        life_palette_ext[i]=palette[0];
+    for(int i=0;i<256;i++)
+        life_palette_ext[i+LIFE_PALETTE_EXT_BIAS]=palette[i];
+    for(int i=LIFE_PALETTE_EXT_BIAS+256;i<LIFE_PALETTE_EXT_COUNT;i++)
+        life_palette_ext[i]=palette[255];
+#endif
 }
 #if LIFE_CAPTURE_PIXELS
 static void __attribute__((noreturn)) capture_pixels(const surface_t *fb) {
@@ -1650,6 +3357,59 @@ static void life_draw_interactive_cursor(surface_t *visible,
     life_flush_cursor_rect(visible,prev_x,prev_y,prev_radius);
     life_flush_cursor_rect(visible,controller.x,controller.y,controller.radius);
 }
+#if LIFE_FUSE_ROW
+/* Fused rows skip tex.buffer stores, so keep the cursor background in a
+ * tiny saved RGB5551 box instead of re-expanding stale texture indices. */
+static int life_cursor_bg_x0,life_cursor_bg_y0,life_cursor_bg_w,life_cursor_bg_h;
+static int life_cursor_bg_valid;
+static void life_cursor_bg_bounds(int cx,int cy,int radius,
+      int *left,int *right,int *top,int *bottom){
+    int r=life_cursor_radius_px(radius)+4;
+    int xcen=life_cursor_display_x(cx);
+    int ycen=cy*LIFE_CUR_YS+LIFE_CUR_YS/2;
+    *left=life_cursor_max(0,xcen-r);
+    *right=life_cursor_min(LIFE_CUR_SCREEN_W-1,xcen+r);
+    *top=life_cursor_max(0,ycen-r);
+    *bottom=life_cursor_min(LIFE_CUR_SCREEN_H-1,ycen+r);
+}
+static void life_cursor_bg_save(uint16_t *fb,size_t stride,
+      int cx,int cy,int radius){
+    int left,right,top,bottom;
+    life_cursor_bg_bounds(cx,cy,radius,&left,&right,&top,&bottom);
+    int w=right-left+1,h=bottom-top+1;
+    if(w<=0||h<=0||w>LIFE_CUR_BG_DIM||h>LIFE_CUR_BG_DIM){
+        life_cursor_bg_valid=0;return;
+    }
+    life_cursor_bg_x0=left;life_cursor_bg_y0=top;
+    life_cursor_bg_w=w;life_cursor_bg_h=h;life_cursor_bg_valid=1;
+    for(int row=0;row<h;row++){
+        const uint16_t *src=fb+(size_t)(top+row)*stride+left;
+        uint16_t *dst=life_cursor_bg+row*w;
+        for(int col=0;col<w;col++)dst[col]=src[col];
+    }
+}
+static void life_cursor_bg_restore(uint16_t *fb,size_t stride,
+      int skip_y0,int skip_y1){
+    if(!life_cursor_bg_valid)return;
+    for(int row=0;row<life_cursor_bg_h;row++){
+        int y=life_cursor_bg_y0+row;
+        if(y>=skip_y0 && y<skip_y1)continue;
+        uint16_t *dst=fb+(size_t)y*stride+life_cursor_bg_x0;
+        const uint16_t *src=life_cursor_bg+row*life_cursor_bg_w;
+        for(int col=0;col<life_cursor_bg_w;col++)dst[col]=src[col];
+    }
+}
+static void life_draw_interactive_cursor_fused(surface_t *visible,
+      int prev_x,int prev_y,int prev_radius,int skip_y0,int skip_y1){
+    uint16_t *fb=(uint16_t*)CachedAddr(visible->buffer);
+    size_t stride=visible->stride/2;
+    life_cursor_bg_restore(fb,stride,skip_y0,skip_y1);
+    life_cursor_bg_save(fb,stride,controller.x,controller.y,controller.radius);
+    life_cursor_draw(fb,stride,&controller);
+    life_flush_cursor_rect(visible,prev_x,prev_y,prev_radius);
+    life_flush_cursor_rect(visible,controller.x,controller.y,controller.radius);
+}
+#endif
 #endif
 #if LIFE_STATUS_ENABLE
 static void life_vi_status(surface_t *visible,const char *msg,
@@ -1857,7 +3617,38 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         (void)tp0;
 #endif
 #endif
+#if !LIFE_RDP_PALETTE
+#if LIFE_PAINT_UNBADGED_FAST && LIFE_VERSION_TAG && LIFE_VERSION_CELLS
+        /* init_version_cells writes only y=scale..8*scale-1 (scale=2
+         * in wide/480i). All later bands have an all-zero badge mask. */
+        const uint8_t *paint_badge=(first<8*((LIFE_FINE_DOUBLE||LIFE_FINE_WIDE)?2:1))
+            ?version_cells:NULL;
+#else
+        const uint8_t *paint_badge=version_cells;
+#endif
+#endif
+#if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
+        uint16_t *fuse_fb=NULL;
+#if !LIFE_RDP_PALETTE
+#if LIFE_FUSE_BADGE
+        if((paint_badge==NULL && band!=0) || (paint_badge!=NULL && band==0))
+            fuse_fb=(uint16_t*)CachedAddr(visible->buffer);
+#else
+        if(paint_badge==NULL && band!=0)
+            fuse_fb=(uint16_t*)CachedAddr(visible->buffer);
+#endif
+#endif
+        int fused=write_fine_texture_band(micro_phase[micro_current^1],first,rows,
+            fuse_fb,visible->stride/2,fuse_fb?palette:NULL,
+#if LIFE_FUSE_BADGE
+            fuse_fb?paint_badge:NULL
+#else
+            NULL
+#endif
+            );
+#else
         write_fine_texture_band(micro_phase[micro_current^1],first,rows);
+#endif
         if(band==0)update_palette();
         uint32_t t3=TICKS_READ();
 #if LIFE_RDP_PALETTE
@@ -1871,13 +3662,8 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #endif
         }
 #else
-#if LIFE_PAINT_UNBADGED_FAST && LIFE_VERSION_TAG && LIFE_VERSION_CELLS
-        /* init_version_cells writes only y=scale..8*scale-1 (scale=2
-         * in wide/480i). All later bands have an all-zero badge mask. */
-        const uint8_t *paint_badge=(first<8*((LIFE_FINE_DOUBLE||LIFE_FINE_WIDE)?2:1))
-            ?version_cells:NULL;
-#else
-        const uint8_t *paint_badge=version_cells;
+#if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
+        if(!fused)
 #endif
         life_fine_paint_band(CachedAddr(visible->buffer),visible->stride/2,
     #if LIFE_TEX_CACHED
@@ -1888,11 +3674,26 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             first,rows);
         /* Cached CPU pixel stores are not coherent with VI scanout;
            flush ONLY the dirty, contiguous output band (not full FB). */
+#if LIFE_FUSE_UNCACHED
+        if(fused!=2)
+#endif
         data_cache_hit_writeback(
             (uint8_t*)CachedAddr(visible->buffer)+(first*LIFE_CUR_YS)*visible->stride,
             (size_t)(rows*LIFE_CUR_YS)*visible->stride);
 #endif
         uint32_t t4=TICKS_READ();
+#if LIFE_STAGE_TRACE
+        if(stg_count<LIFE_STAGE_TRACE_FRAMES &&
+           frame>LIFE_STAGE_TRACE_SKIP){
+            stg_frame[stg_count]=(uint32_t)frame;
+            stg_t[stg_count][0]=t0;
+            stg_t[stg_count][1]=t1;
+            stg_t[stg_count][2]=t2;
+            stg_t[stg_count][3]=t3;
+            stg_t[stg_count][4]=t4;
+            stg_count++;
+        }
+#endif
         if(band==LIFE_FINE_BANDS-1){
             micro_current^=1;
 #if LIFE_RSP_VEC2 && LIFE_RSP_VALIDATE
@@ -1975,8 +3776,21 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         if(frame==1u || cursor_band_redrawn ||
            controller.x!=prev_x || controller.y!=prev_y ||
            controller.radius!=prev_radius ||
-           controller.action!=prev_action || controller.paused!=prev_paused)
+           controller.action!=prev_action || controller.paused!=prev_paused){
+#if LIFE_FUSE_ROW
+            int skip_y0=LIFE_SCREEN_H,skip_y1=-1;
+            if(refreshed_band>=0){
+                int rf_first=refreshed_band*(TEX_H/LIFE_FINE_BANDS);
+                int rf_rows=TEX_H/LIFE_FINE_BANDS;
+                skip_y0=rf_first*LIFE_CUR_YS;
+                skip_y1=(rf_first+rf_rows)*LIFE_CUR_YS;
+            }
+            life_draw_interactive_cursor_fused(visible,prev_x,prev_y,
+                prev_radius,skip_y0,skip_y1);
+#else
             life_draw_interactive_cursor(visible,prev_x,prev_y,prev_radius);
+#endif
+        }
         if(controller.paused)wait_ms(16);
 #endif
 #if LIFE_STATUS_ENABLE
@@ -2005,6 +3819,53 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #if LIFE_USB_CAPTURE
         if(life_usb_capture_wanted((unsigned)frame)) {
             life_usb_capture_frame(visible,LIFE_SCREEN_W,LIFE_SCREEN_H,(unsigned)frame);
+        }
+#endif
+#if LIFE_STAGE_TRACE
+        if(!stg_done && stg_count>=LIFE_STAGE_TRACE_FRAMES &&
+           (frame%STG_DUMP_EVERY)==0){
+            const unsigned total=LIFE_STAGE_TRACE_FRAMES*STG_STAGES;
+            if(stg_emit<8){
+                debugf("PAD,%u\n",stg_emit);
+                stg_emit++;
+            }else if(stg_emit==8){
+                debugf("STG_META,ticks_hz=46875000,frames=%u,bands=%d,first_frame=%lu\n",
+                    (unsigned)LIFE_STAGE_TRACE_FRAMES,LIFE_FINE_BANDS,
+                    (unsigned long)stg_frame[0]);
+                stg_emit++;
+            }else if(stg_emit<9+total){
+                unsigned k=stg_emit-9;
+                unsigned rec=k/STG_STAGES,stage=k%STG_STAGES;
+                debugf("STG,%lu,%s,%lu,%lu\n",
+                    (unsigned long)stg_frame[rec],stg_stage_name[stage],
+                    (unsigned long)stg_t[rec][stage],
+                    (unsigned long)stg_t[rec][stage+1]);
+                stg_emit++;
+            }else if(stg_emit==9+total){
+                uint64_t sum_total=0,sum_stage[STG_STAGES]={0};
+                for(unsigned i=0;i<LIFE_STAGE_TRACE_FRAMES;i++){
+                    sum_total+=(uint32_t)(stg_t[i][4]-stg_t[i][0]);
+                    for(unsigned st=0;st<STG_STAGES;st++)
+                        sum_stage[st]+=(uint32_t)(stg_t[i][st+1]-stg_t[i][st]);
+                }
+                const uint64_t n=LIFE_STAGE_TRACE_FRAMES;
+#define STG_MS(v) (unsigned long)((v)/46875), \
+                  (unsigned long)((((v)%46875)*1000)/46875)
+                debugf("S,frames=%lu,mean_ms=%lu.%03lu,mean_macro_ms=%lu.%03lu,mean_fine_ms=%lu.%03lu,mean_texture_ms=%lu.%03lu,mean_paint_ms=%lu.%03lu\n",
+                    (unsigned long)n,STG_MS(sum_total/n),
+                    STG_MS(sum_stage[0]/n),STG_MS(sum_stage[1]/n),
+                    STG_MS(sum_stage[2]/n),STG_MS(sum_stage[3]/n));
+#undef STG_MS
+                stg_emit++;
+            }else if(stg_emit==10+total){
+                debugf("STATUS,OK,frames=%u,stg_lines=%u\n",
+                    (unsigned)LIFE_STAGE_TRACE_FRAMES,
+                    (unsigned)(LIFE_STAGE_TRACE_FRAMES*STG_STAGES));
+                stg_emit++;
+            }else{
+                debugf("SAVE_DMA_COMPLETE,DONE\n");
+                stg_done=1;
+            }
         }
 #endif
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
@@ -2077,6 +3938,9 @@ static void render_wedges(void) {
     }
 }
 int main(void) {
+#if LIFE_BSS_PAD
+    life_bss_pad[0]=(uint8_t)(uintptr_t)life_bss_pad;
+#endif
     t64_crash_recovery_install();
     life_usb_capture_init();
     debug_init(DEBUG_FEATURE_LOG_USB|DEBUG_FEATURE_LOG_EMU);

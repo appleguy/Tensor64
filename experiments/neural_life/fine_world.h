@@ -10,6 +10,23 @@
 #include <stddef.h>
 #include <string.h>
 
+/* Canonical big-endian 32-bit word from/to native memory order. N64 is
+ * big-endian (identity); host little-endian builds byte-swap. */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && \
+    __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define LIFE_CPU_BE32(x) __builtin_bswap32((uint32_t)(x))
+#define LIFE_CPU_BE64(x) __builtin_bswap64((uint64_t)(x))
+#define LIFE_CPU_U16PAIR32(x) ((((uint32_t)(x))<<16)|(((uint32_t)(x))>>16))
+#define LIFE_CPU_U16QUAD64(a,b) \
+    __builtin_bswap64(((((uint64_t)(uint32_t)(a))<<32)|(uint32_t)(b)))
+#else
+#define LIFE_CPU_BE32(x) ((uint32_t)(x))
+#define LIFE_CPU_BE64(x) ((uint64_t)(x))
+#define LIFE_CPU_U16PAIR32(x) ((uint32_t)(x))
+#define LIFE_CPU_U16QUAD64(a,b) \
+    ((((uint64_t)(uint32_t)(a))<<32)|(uint32_t)(b))
+#endif
+
 #ifndef LIFE_FINE_DOUBLE
 #define LIFE_FINE_DOUBLE 0
 #endif
@@ -22,6 +39,22 @@
 #ifndef LIFE_PAINT_UNBADGED_FAST
 #define LIFE_PAINT_UNBADGED_FAST 0
 #endif
+#ifndef LIFE_PAINT_FAST
+#define LIFE_PAINT_FAST 0
+#endif
+#ifndef LIFE_PAINT_CDE
+#define LIFE_PAINT_CDE 0
+#endif
+#ifndef LIFE_TEXTURE_CDE
+#define LIFE_TEXTURE_CDE 0
+#endif
+static inline void life_cache_dirty_line(const void *p){
+#if defined(__mips__)
+    __asm__ __volatile__("cache 0x0d,0(%0)" :: "r"(p) : "memory");
+#else
+    (void)p;
+#endif
+}
 #ifndef LIFE_VIDEO_DOWNSAMPLE
 #define LIFE_VIDEO_DOWNSAMPLE 0
 #endif
@@ -141,6 +174,63 @@ static inline void life_fine_paint_band(uint16_t *fb,size_t stride,
              * loads/tests per row while preserving both VI fields exactly. */
             uint16_t *even=fb+(size_t)(y*2)*stride;
             uint16_t *odd=even+stride;
+#if LIFE_PAINT_FAST
+#if LIFE_PAINT_CDE
+            /* Full 16-byte line overwrite: dirty-allocate each even/odd
+             * output cache line with CACHE 0x0D instead of paying an RDRAM
+             * write-allocate refill read. The CDE is issued before loading
+             * source/palette so the compiler keeps pixel values in registers. */
+            if(((((uintptr_t)src)|((uintptr_t)even)|((uintptr_t)odd))&15u)==0 &&
+               (texture_stride&7)==0 && (LIFE_FINE_W%8)==0 && (stride&7)==0){
+                const uint32_t *s32=(const uint32_t*)(const void*)src;
+                uint32_t *e32=(uint32_t*)(void*)even;
+                uint32_t *o32=(uint32_t*)(void*)odd;
+                for(int x=0;x<LIFE_FINE_W;x+=8){
+                    int k=x>>1;
+                    life_cache_dirty_line(e32+k);
+                    life_cache_dirty_line(o32+k);
+                    uint32_t w0=LIFE_CPU_BE32(s32[x>>2]);
+                    uint16_t c0=palette[w0>>24];
+                    uint16_t c1=palette[(w0>>16)&255u];
+                    uint16_t c2=palette[(w0>>8)&255u];
+                    uint16_t c3=palette[w0&255u];
+                    uint32_t a=((uint32_t)c0<<16)|(uint32_t)c1;
+                    uint32_t b=((uint32_t)c2<<16)|(uint32_t)c3;
+                    e32[k]=LIFE_CPU_U16PAIR32(a);e32[k+1]=LIFE_CPU_U16PAIR32(b);
+                    o32[k]=LIFE_CPU_U16PAIR32(a);o32[k+1]=LIFE_CPU_U16PAIR32(b);
+                    uint32_t w1=LIFE_CPU_BE32(s32[(x>>2)+1]);
+                    uint16_t c4=palette[w1>>24];
+                    uint16_t c5=palette[(w1>>16)&255u];
+                    uint16_t c6=palette[(w1>>8)&255u];
+                    uint16_t c7=palette[w1&255u];
+                    uint32_t c=((uint32_t)c4<<16)|(uint32_t)c5;
+                    uint32_t d=((uint32_t)c6<<16)|(uint32_t)c7;
+                    e32[k+2]=LIFE_CPU_U16PAIR32(c);e32[k+3]=LIFE_CPU_U16PAIR32(d);
+                    o32[k+2]=LIFE_CPU_U16PAIR32(c);o32[k+3]=LIFE_CPU_U16PAIR32(d);
+                }
+                continue;
+            }
+#endif
+            if(((((uintptr_t)src)|((uintptr_t)even)|((uintptr_t)odd))&3u)==0 &&
+               (texture_stride&3)==0 && (LIFE_FINE_W%4)==0 && (stride&1)==0){
+                const uint32_t *s32=(const uint32_t*)(const void*)src;
+                uint32_t *e32=(uint32_t*)(void*)even;
+                uint32_t *o32=(uint32_t*)(void*)odd;
+                for(int x=0;x<LIFE_FINE_W;x+=4){
+                    uint32_t w=LIFE_CPU_BE32(s32[x>>2]);
+                    uint16_t c0=palette[w>>24];
+                    uint16_t c1=palette[(w>>16)&255u];
+                    uint16_t c2=palette[(w>>8)&255u];
+                    uint16_t c3=palette[w&255u];
+                    uint32_t a=((uint32_t)c0<<16)|(uint32_t)c1;
+                    uint32_t b=((uint32_t)c2<<16)|(uint32_t)c3;
+                    int k=x>>1;
+                    e32[k]=LIFE_CPU_U16PAIR32(a);e32[k+1]=LIFE_CPU_U16PAIR32(b);
+                    o32[k]=LIFE_CPU_U16PAIR32(a);o32[k+1]=LIFE_CPU_U16PAIR32(b);
+                }
+                continue;
+            }
+#endif
             for(int x=0;x<LIFE_FINE_W;x++){
                 uint16_t c=palette[src[x]];
                 even[x]=c;
