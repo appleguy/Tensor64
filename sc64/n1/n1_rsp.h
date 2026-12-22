@@ -21,6 +21,13 @@ static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.to
 #define IN_OFF ((RES_OFF + N1_RESIDENT_BYTES + 15u) & ~15u)
 #define A16 __attribute__((aligned(16)))
 static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
+/* -DN1_SERIAL, a timing build: the CPU waits out every launch, so each kernel is timed alone; also launches, blocks and cart bytes */
+#ifdef N1_SERIAL
+enum { K_ROWS, K_PAIR, K_W8, K_DOTS, K_SUMS, NK }; static uint32_t k_t[NK], k_n[NK], k_blk[NK], k_cart;
+#define N1_COUNT(x) (x)
+#else
+#define N1_COUNT(x) ((void)0)
+#endif
 /* ---- PI. PWD0 rules (I14/sc64/PWD0-STANDARD.md): SD use leaves ROM_WRITE_ENABLE (cfg 1) on, which closes the fast window, so clear it and check;
  * arming expires after about 1 s; the first word of a burst can be wrong, so start 8 bytes early (3 slow re-reads at a page start);
  * no burst crosses 128 KiB; under 4 KiB use slow timing; never log or touch the SD card while armed. */
@@ -83,7 +90,7 @@ static void ld_step(void) {                    /* PI idle, interrupts off: start
     else
 #endif
     pi_go(ld.ram, ld.cart, k);
-    ld.ram += k; ld.cart += k; ld.left -= k; ld.last = k;
+    N1_COUNT(k_cart += k); ld.ram += k; ld.cart += k; ld.left -= k; ld.last = k;
 }
 static void ld_irq(void) {
     if (!ld.busy || (REG(0x10) & 3)) return;
@@ -103,6 +110,7 @@ static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; uint32_t a =
 static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     uint32_t t = TICKS_READ(), ram = PhysicalAddr(d), cart = 0x10000000u + n1_cart(o); 
+    N1_COUNT(k_cart += n);
     /* one cache op per 16 bytes costs ~90 ns: nothing to flush for uncached buffers, and past the 8 KiB cache size flushing all of it is cheaper */
     if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } int hold = ld.hold; ld_pause(); disable_interrupts();
 #ifndef SLOWPI
@@ -126,7 +134,13 @@ enum { UC_NONE, UC_GEMV, UC_PAIR, UC_W8, UC_ATTN }; static int uc;
 static void rsp_finish(const char *who) { uint32_t t = TICKS_READ(); while (!(*SP_STATUS & SP_STATUS_HALTED)) if (TICKS_READ() - t > 23437500u) { n1_err = who; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; break; } }
 static uint32_t t_idle;                        /* CPU time spent waiting for the RSP */
 static void n1_idle(void) { if (*SP_STATUS & SP_STATUS_HALTED) return; uint32_t t = TICKS_READ(); rsp_finish("RSP timeout"); t_idle += TICKS_READ() - t; }
+#ifdef N1_SERIAL
+static uint32_t args[16] A16;
+static void rsp_start(void) { *SP_PC = 0; uint32_t t = TICKS_READ(); rsp_run_async(); rsp_finish("RSP timeout");
+    int k = uc == UC_GEMV ? K_ROWS : uc == UC_PAIR ? K_PAIR : uc == UC_W8 ? K_W8 : args[0] ? K_SUMS : K_DOTS; k_t[k] += TICKS_READ() - t; k_n[k]++; }
+#else
 static void rsp_start(void) { *SP_PC = 0; rsp_run_async(); }
+#endif
 static void rsp_use(int want) {
     n1_idle(); if (uc == want) return; uc = want; rsp_wait();
     rsp_ucode_t *u = want == UC_GEMV ? &rsp_l1w4r : want == UC_PAIR ? &rsp_pair : want == UC_W8 ? &rsp_w8 : &rsp_attn; rsp_load_code(u->code, (uint8_t *)u->code_end - (uint8_t *)u->code, 0); if ((uint8_t *)u->data_end > (uint8_t *)u->data) rsp_load_data(u->data, (uint8_t *)u->data_end - (uint8_t *)u->data, 0);
@@ -135,7 +149,9 @@ static void rsp_use(int want) {
 typedef struct { struct { uint32_t pair[32]; uint16_t rem[32]; } g[8]; struct { int16_t hi, lo; } bias[8]; } A16 n1_opnd;
 _Static_assert(sizeof(n1_opnd) == 1568, "operand");
 static n1_opnd opnd[5]; static struct { float f; int k; } opi[5]; static uint16_t res[4][64 * 36] A16; static float resf[4]; static int res_on = -1;   /* the result being written */
+#ifndef N1_SERIAL
 static uint32_t args[16] A16;
+#endif
 #define W4_DONE (*(volatile uint32_t *)0xA4000F10u)
 static void w4_pack(n1_opnd *o, const float *x, float inv, int k) {
     for (int g = 0; g < k; g++) { int sum = 0; uint32_t *pr = o->g[g].pair; uint16_t *rm = o->g[g].rem;
@@ -145,7 +161,7 @@ static void w4_pack(n1_opnd *o, const float *x, float inv, int k) {
 }
 static void w4_run(const n1_opnd *o, const uint8_t *t, uint16_t *out, int blocks, int skip, int k) {
     rsp_use(UC_GEMV); args[0] = PhysicalAddr(o); args[1] = PhysicalAddr(t); args[2] = PhysicalAddr(out); args[3] = blocks; args[4] = args[5] = 0; args[6] = skip; args[7] = k;
-    data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(out, 128 * blocks); rsp_load_data(args, 32, 0xf00); rsp_start();
+    data_cache_hit_writeback(args, 32); data_cache_hit_invalidate(out, 128 * blocks); rsp_load_data(args, 32, 0xf00); N1_COUNT(k_blk[K_ROWS] += blocks); rsp_start();
 }
 static void n1_w4_prep(int o, const float *x, int cols, float pk) { uint32_t t0 = TICKS_READ(); if (pk < 1e-8f) pk = 1e-8f; float s = pk / 8191.f; opi[o].f = s / 64.f; opi[o].k = cols / 64; w4_pack(opnd + o, x, 1.f / s, cols / 64); t_gemv += TICKS_READ() - t0; }
 static void n1_w4_go(int o, int r, const uint8_t *t, int rows) { w4_run(opnd + o, t, res[r], rows / 32, 0, opi[o].k); resf[r] = opi[o].f; res_on = r; }
@@ -173,7 +189,7 @@ static void n1_w8_go(const t64_blk *b, const int16_t *x) {
     for (; b->bytes && n < 16; b++, n++) { const uint8_t *p = n1_find(b->cart); if (!p) { n1_err = "8-bit block not in memory"; return; } a[3 + n] = PhysicalAddr(p); w8s[n] = (const float *)(p + 65536); }
     a[0] = PhysicalAddr(x); a[1] = PhysicalAddr(w8r.d); a[2] = n; a[3 + n] = a[3]; data_cache_hit_writeback(x, 1024); data_cache_hit_writeback(a, sizeof a); data_cache_hit_invalidate(w8r.d, 512 * n);
     for (int k = 0; k < n; k++) *(volatile int32_t *)UncachedAddr(&w8r.d[k][127]) = INT32_MIN;              /* no sum can be this: 512 * 128 * 32767 < 2^31 */
-    rsp_load_data(a, sizeof a, 0xf00); rsp_start(); t_w8 += TICKS_READ() - t0;
+    rsp_load_data(a, sizeof a, 0xf00); N1_COUNT(k_blk[K_W8] += n); rsp_start(); t_w8 += TICKS_READ() - t0;
 }
 static void n1_w8_get(float *y, int i, float m) {
     volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ();

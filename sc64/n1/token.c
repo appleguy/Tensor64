@@ -31,10 +31,19 @@ int main(void) {
     const uint32_t *p = in + 1; float total = 0; int steps = 0;
     for (uint32_t q = 0; q < in[0]; q++) { int n = p[0], m = p[1], t = 0; const uint32_t *id = p + 2; p += 2 + n; s->n = 0;
         for (int i = 0; i < m; i++) {
-            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_cpu[0] = t_cpu[1] = t_pi = t_sd = t_gemv = t_pair = t_load = t_idle = t_w8 = 0; uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); a = TICKS_READ() - a; line_out();
+            g_pos = i; g_trace = q == 0 && i < TRACE_POS; t_cpu[0] = t_cpu[1] = t_pi = t_sd = t_gemv = t_pair = t_load = t_idle = t_w8 = 0; 
+#ifdef N1_SERIAL
+            memset(k_t, 0, sizeof k_t); memset(k_n, 0, sizeof k_n); memset(k_blk, 0, sizeof k_blk); k_cart = 0;
+#endif
+            uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); a = TICKS_READ() - a; line_out();
             if (!g_trace) { total += a / 46875.f; steps++; }
             debugf("T %lu %d %d %08lx %.1f\n", (unsigned long)q, i, t, (unsigned long)n1_crcf(y, 2048), a / 46875.); wait_ms(15);
             if (i % 16 == 7) { debugf("P %d pi=%.1f sd=%.1f gemv=%.1f idle=%.1f pair=%.1f load=%.1f w8=%.1f attn=%.1f choose=%.1f\n", i, t_pi / 46875., t_sd / 46875., t_gemv / 46875., t_idle / 46875., t_pair / 46875., t_load / 46875., t_w8 / 46875., t_cpu[0] / 46875., t_cpu[1] / 46875.); wait_ms(15); }
+#ifdef N1_SERIAL
+            if (i % 16 == 7) { debugf("K %d ms=%.1f cart=%lu load=%.1f pi=%.1f", i, a / 46875., (unsigned long)k_cart, t_load / 46875., t_pi / 46875.);
+                for (int k = 0; k < NK; k++) debugf(" %s=%.2f/%lu/%lu", (const char *[]){ "rows", "pair", "w8", "dots", "sums" }[k], k_t[k] / 46875., (unsigned long)k_n[k], (unsigned long)k_blk[k]);
+                debugf("\n"); wait_ms(15); }
+#endif
             if (n1_err || (i >= n - 1 && !t)) break;
         }
         if (n1_err) break; }
