@@ -139,9 +139,9 @@ static uint32_t args[16] A16;
 #define W4_DONE (*(volatile uint32_t *)0xA4000F10u)
 static void w4_pack(n1_opnd *o, const float *x, float inv, int k) {
     for (int g = 0; g < k; g++) { int sum = 0; uint32_t *pr = o->g[g].pair; uint16_t *rm = o->g[g].rem;
-        for (int j = 0; j < 32; j++, x += 2) { int l = n1_ri(x[0] * inv), r = n1_ri(x[1] * inv); pr[j] = (uint32_t)l << 16 | (uint16_t)((r >> 4) - l); rm[j] = (uint16_t)(r << 12); sum += l + r; }
+        for (int j = 0; j < 32; j++, x += 2) { int l = n1_ri(x[0] * inv), r = n1_ri(x[1] * inv); if (!(j & 7)) { N1_OWN(pr + j); __asm__ volatile("cache 0xd,0(%0)" :: "r"(rm + j) : "memory"); } pr[j] = (uint32_t)l << 16 | (uint16_t)((r >> 4) - l); rm[j] = (uint16_t)(r << 12); sum += l + r; }
         o->bias[g].hi = (-sum) >> 4; o->bias[g].lo = (-sum) & 15; }
-    data_cache_hit_writeback(o, sizeof *o);
+    data_cache_hit_writeback(o, k * sizeof o->g[0]); data_cache_hit_writeback(o->bias, sizeof o->bias);
 }
 static void w4_run(const n1_opnd *o, const uint8_t *t, uint16_t *out, int blocks, int skip, int k) {
     rsp_use(UC_GEMV); args[0] = PhysicalAddr(o); args[1] = PhysicalAddr(t); args[2] = PhysicalAddr(out); args[3] = blocks; args[4] = args[5] = 0; args[6] = skip; args[7] = k;
@@ -150,20 +150,17 @@ static void w4_run(const n1_opnd *o, const uint8_t *t, uint16_t *out, int blocks
 static void n1_w4_prep(int o, const float *x, int cols, float pk) { uint32_t t0 = TICKS_READ(); if (pk < 1e-8f) pk = 1e-8f; float s = pk / 8191.f; opi[o].f = s / 64.f; opi[o].k = cols / 64; w4_pack(opnd + o, x, 1.f / s, cols / 64); t_gemv += TICKS_READ() - t0; }
 static void n1_w4_go(int o, int r, const uint8_t *t, int rows) { w4_run(opnd + o, t, res[r], rows / 32, 0, opi[o].k); resf[r] = opi[o].f; res_on = r; }
 static inline int32_t w4_at(const uint16_t *p, int j) { return (int32_t)((uint32_t)p[j + 8] << 16 | p[j]); }
-static void n1_w4_get(float *y, int r, int from, int n) {
-    uint32_t t0 = TICKS_READ(), w = 0; const uint16_t *p = res[r] + 2 * from; float f = resf[r];
-    for (int b = from / 32; n > 0; b++, n -= 32) {
-        if (res_on == r && uc == UC_GEMV && (int)W4_DONE <= b) { uint32_t t = TICKS_READ(); while ((int)W4_DONE <= b) { if (TICKS_READ() - t > 23437500u) { n1_err = "gemv timeout"; return; } for (int i = 0; i < 8; i++) __asm__ volatile("nop"); } w += TICKS_READ() - t; }
-        for (int i = 0; i < 4; i++, p += 16, y += 8) for (int j = 0; j < 8; j++) y[j] = (float)w4_at(p, j) * f; }
-    t_idle += w; t_gemv += TICKS_READ() - t0 - w;
-}
+static float n1_w4_f(int r) { return resf[r]; }
+static void w4_wait(int b) { uint32_t t = TICKS_READ(); while ((int)W4_DONE <= b) { if (TICKS_READ() - t > 23437500u) { n1_err = "gemv timeout"; return; } for (int i = 0; i < 8; i++) __asm__ volatile("nop"); } t_idle += TICKS_READ() - t; }
+static const n1_ua *n1_w4_at(int r, int i) { if (!(i & 31) && res_on == r && uc == UC_GEMV && (int)W4_DONE <= i / 32) w4_wait(i / 32); return (const n1_ua *)(res[r] + 2 * (i & ~7)); }
+static void n1_w4_get(float *y, int r, int from, int n) { float f = resf[r]; for (int i = 0; i < n; i += 8, y += 8) { float v[8]; n1_lane8(v, n1_w4_at(r, from + i), f); N1_OWN(y); for (int j = 0; j < 8; j++) y[j] = v[j]; } }
 static void w4_acc(int32_t *a, const uint16_t *p, int rows, int first) {
     int32_t bad = 0; for (int i = 0; i < rows; i += 8, p += 16) for (int j = 0; j < 8; j++) { int32_t v = w4_at(p, j); if (first) a[i + j] = v; else { int32_t s = (int32_t)((uint32_t)a[i + j] + (uint32_t)v); bad |= (s ^ v) & (s ^ a[i + j]); a[i + j] = s; } }
     if (bad < 0) n1_err = "Q6 range";
 }
 /* one launch per 8 groups, each packed while the one before runs; operand slots 3 and 4, result slots 0 and 3 */
-static void n1_w4wide(float *y, const uint8_t *t, int rows, int cols, const float *x) {
-    static int32_t a[512]; uint32_t t0 = TICKS_READ(); float pk = n1_peak(x, cols); if (pk < 1e-8f) pk = 1e-8f; float s = pk / 8191.f, inv = 1.f / s, f = s / 64.f; int G = cols / 64, n = 0;
+static void n1_w4wide(float *y, const uint8_t *t, int rows, int cols, const float *x, float pk) {
+    static int32_t a[512]; uint32_t t0 = TICKS_READ(); if (pk < 1e-8f) pk = 1e-8f; float s = pk / 8191.f, inv = 1.f / s, f = s / 64.f; int G = cols / 64, n = 0;
     for (int g0 = 0; g0 < G; g0 += 8, n++) { int k = G - g0 < 8 ? G - g0 : 8; w4_pack(opnd + 3 + (n & 1), x + 64 * g0, inv, k);
         w4_run(opnd + 3 + (n & 1), t + g0 * N1_TILE, res[n & 1 ? 3 : 0], rows / 32, (G - k) * N1_TILE, k); if (n) w4_acc(a, res[n & 1 ? 0 : 3], rows, n == 1); }
     n1_idle(); res_on = -1; w4_acc(a, res[n & 1 ? 0 : 3], rows, n == 1); for (int i = 0; i < rows; i++) y[i] = (float)a[i] * f;
@@ -181,7 +178,7 @@ static void n1_w8_go(const t64_blk *b, const int16_t *x) {
 static void n1_w8_get(float *y, int i, float m) {
     volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ();
     while (*u == INT32_MIN) if ((*SP_STATUS & SP_STATUS_HALTED) || TICKS_READ() - t0 > 23437500u) { if (*u == INT32_MIN) { n1_err = "w8 timeout"; return; } }
-    t_idle += TICKS_READ() - t0; t0 = TICKS_READ(); const int32_t *d = w8r.d[i]; const float *s = w8s[i]; for (int r = 0; r < 128; r++) y[r] = (float)d[r] * s[r] * m; t_w8 += TICKS_READ() - t0;
+    t_idle += TICKS_READ() - t0; t0 = TICKS_READ(); const int32_t *d = w8r.d[i]; const float *s = w8s[i]; for (int r = 0; r < 128; r += 8, d += 8, s += 8, y += 8) { float v[8]; for (int j = 0; j < 8; j++) v[j] = (float)d[j] * s[j] * m; N1_OWN(y); for (int j = 0; j < 8; j++) y[j] = v[j]; } t_w8 += TICKS_READ() - t0;
 }
 static const n1_lane *attn_run(int mode, const void *cache, const int16_t *operand, uint32_t bytes, int blocks) {
     static n1_lane out[128] A16; rsp_use(UC_ATTN); args[0] = mode; args[1] = PhysicalAddr(cache); args[2] = PhysicalAddr(operand); args[3] = PhysicalAddr(out); args[4] = blocks;
@@ -257,9 +254,9 @@ static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int16_t 
     pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(x2); pcmd.seeds = PhysicalAddr(seed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
     rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
 }
-static void n1_rsp_pairs_get(int64_t *acc) {
-    for (;;) { uint32_t t = TICKS_READ(); rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; if (n1_err) return; ld.tick = ex.t0 + pj.e / 2; ld_kick(); if (pj.e == 32) { ld_x = ex.first; ld_free(ld_x); break; } pairs_next(); }
-    for (int i = 0; i < 64; i++, acc += 8) for (int j = 0; j < 8; j++) acc[j] = (int32_t)((uint32_t)(uint16_t)pout[i].hi[j] << 16 | pout[i].lo[j]);
+static const uint32_t *n1_rsp_pairs_get(void) {
+    for (;;) { uint32_t t = TICKS_READ(); rsp_finish("pair timeout"); t_pair += TICKS_READ() - t; if (n1_err) break; ld.tick = ex.t0 + pj.e / 2; ld_kick(); if (pj.e == 32) { ld_x = ex.first; ld_free(ld_x); break; } pairs_next(); if (n1_err) break; }
+    return (const uint32_t *)pout;
 }
 
 /* ---- Engram table: file on SD, read by sector through a cluster map (the file may be fragmented) */

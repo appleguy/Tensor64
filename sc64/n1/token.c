@@ -14,7 +14,7 @@ static void trace_site(int i) { if (g_trace) { line_out(); g_site = i; ln = snpr
 #define N1_TRACE(n, c) do { if (g_trace) ln += snprintf(line + ln, sizeof line - ln, " %s=%08lx", n, (unsigned long)(c)); } while (0)
 #define N1_SITE(i) trace_site(i)
 #include "n1_rsp.h"
-static uint32_t in[1024] A16; static float y[2048];
+static uint32_t in[1024] A16; static float y[2048] __attribute__((aligned(16)));
 int main(void) {
     n1_boot();
     

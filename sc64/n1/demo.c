@@ -27,7 +27,7 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #define LINES (ROWS - TOP - 3)
 #define X0 20
 #define Y0 12
-static char scr[ROWS][COLS + 1]; static uint8_t col[ROWS][COLS]; static float y[2048];
+static char scr[ROWS][COLS + 1]; static uint8_t col[ROWS][COLS]; static float y[2048] __attribute__((aligned(16)));
 static const uint32_t PAL[5] = { 0xFFFFFFFF, 0x9FB4D8FF, 0xFFD75EFF, 0x7CE38BFF, 0xFF7A6EFF };
 enum { WHITE, DIM, GOLD, GREEN, RED };
 static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof col); }
