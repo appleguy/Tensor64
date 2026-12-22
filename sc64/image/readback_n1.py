@@ -47,8 +47,8 @@ w8('head', join(r'head\.\d+'), emb['codes'], emb['scales'])
 same('unread blocks: '+str(sorted(set(M['cart'])-used)[:5]), used == set(M['cart']))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from trainer_core.l1 import quant
-x = np.arange(-128, 128)/16.
-const = {'silu.lut': np.rint(4096*x/(1+np.exp(-x))).astype('>i2').tobytes(), **{n: t.astype('>f4').tobytes() for n, t in zip(('rope.cos', 'rope.sin'), quant.rope_tables(128))}}
+x = (np.arange(-128, 128)+.5)/8.
+const = {'silu.lut': np.rint(2048*x/(1+np.exp(-x))).astype('>i2').tobytes(), **{n: t.astype('>f4').tobytes() for n, t in zip(('rope.cos', 'rope.sin'), quant.rope_tables(128))}}
 for n, r in M['resident'].items():
     raw = res[r['off']:r['off']+r['bytes']]
     if r['fmt'].startswith('const'):               # generated tables: no source tensor, so generate them again

@@ -319,7 +319,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 #else
     static int16_t x2[512];
 #endif
-    int k2 = n1_pow2(x2, u2, a2, sum), gs = n1_k1 + 2, cs = k2 + 3 - N1_HX;
+    int k2 = n1_pow2(x2, u2, a2, sum), gs = n1_k1 + 3, cs = k2 + 4 - N1_HX;
     N1_TRACE("x1", n1_crcs(x1, 512)); N1_TRACE("x2", n1_crcs(x2, 512)); if (cs < 0) { n1_err = "content shift"; cs = 0; }
 #ifdef N1_RSP
     n1_rsp_pairs_go(n1_res + up[L], x1, sum, mq, gs, cs);
@@ -336,7 +336,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 }
 /* x += their sum + a + b */
 static void n1_experts_get(float *x, const float *a, const float *b) {
-    const float f = 1.f / (float)(1 << (N1_HX + 6 + n1_mixk)) * 11.3185f;      /* the first factor is a power of two */
+    const float f = 1.f / (float)(1 << (N1_HX + 4 + n1_mixk)) * 11.3185f;      /* the first factor is a power of two */
 #ifdef N1_RSP
     const n1_ua *o = (const n1_ua *)n1_rsp_pairs_get();
 #define N1_CH(v) n1_lane8(v, o, f); o += 8
