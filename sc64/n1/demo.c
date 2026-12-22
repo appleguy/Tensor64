@@ -7,6 +7,9 @@ static uint32_t pressed;                       /* latched during a token, handle
 enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16 };
 static void keys(void) {
     joypad_poll(); joypad_buttons_t b = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    static int sx, sy; joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);   /* the stick counts once per push */
+    int x = in.stick_x > 60 ? 1 : in.stick_x < -60 ? -1 : 0, y = in.stick_y > 40 ? 1 : in.stick_y < -40 ? -1 : 0;
+    pressed |= (y != sy && y > 0 ? K_UP : 0) | (y != sy && y < 0 ? K_DOWN : 0) | (x != sx && x ? K_STYLE : 0); sx = x; sy = y;
     pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
 }
 #define N1_SITE(i) keys()
