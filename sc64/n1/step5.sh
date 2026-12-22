@@ -51,6 +51,7 @@ PY
     awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
 soak)                                 # optional, about an hour: every prompt in Exact and seeds 1..10, against the host
+    [ -e "$W/expect-soak.txt" ] || T64_SOAK=1 python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
     for i in 1 2 3; do run soak$i soak$i "$W/run-soak$i.log" 1500; done
     cat "$W"/run-soak[123].log > "$W/run-soak.log"
     python3 -I - "$W/expect-soak.txt" "$W/run-soak.log" <<'PY'

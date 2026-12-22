@@ -17,7 +17,7 @@ def runs(jobs):                                   # host runs in parallel, lines
     with ThreadPoolExecutor(int(os.environ.get('T64_JOBS', 2))) as ex: return [l for lines in ex.map(lambda j: run(*j), jobs) for l in lines]
 greedy = runs([(q + 1, q, 0, 0) for q in range(len(prompts))])
 samp = runs([(k + 1, q, 1, seed) for k, (q, seed) in enumerate([(0, 0), (1, 0), (2, 0), (3, 1), (4, 1), (3, 2)])])
-soak = runs([(k + 1, k // 11, int(k % 11 != 0), k % 11) for k in range(len(prompts) * 11)])   # soak1..3.z64
-for name, lines in (('greedy', greedy), ('samp', samp), ('soak', soak)):
+soak = runs([(k + 1, k // 11, int(k % 11 != 0), k % 11) for k in range(len(prompts) * 11)]) if os.environ.get('T64_SOAK') else []   # soak1..3.z64; long, so only on request
+for name, lines in (('greedy', greedy), ('samp', samp), *([('soak', soak)] if soak else [])):
     open(f'{out}-{name}.txt', 'w').write('\n'.join(lines) + '\n')
     print(name, len(lines))
