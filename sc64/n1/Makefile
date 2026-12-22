@@ -18,3 +18,5 @@ $(BUILD_DIR)/demo.elf: $(BUILD_DIR)/demo.o $(RSPO)
 $(BUILD_DIR)/demotest.elf: $(BUILD_DIR)/demotest.o $(RSPO)
 demo.z64: N64_ROM_TITLE = "Tensor64 N1"
 demotest.z64: N64_ROM_TITLE = "T64 N1 demotest"
+# headers are not tracked by n64.mk here: rebuild on any change
+$(addprefix $(BUILD_DIR)/,token.o demo.o demotest.o layer.o): n1.h n1_rsp.h n1_map.h vocab.h demo.c
