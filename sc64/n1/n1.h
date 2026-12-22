@@ -282,6 +282,7 @@ static int n1_pow2(int16_t *q, const float *x) {
 static inline int32_t n1_mf(int32_t a, int32_t b) { int32_t r = (a * b + 16384) >> 15; return r > 32767 ? 32767 : r < -32768 ? -32768 : r; }
 /* go: start the 32 experts. get: their sum */
 static int64_t n1_ea[512];
+static int n1_mixk;       /* mixture weights carry this many extra bits (set by n1_choose) */
 static void n1_experts_go(int L, const float *u1, const float *u2, const int16_t *ids, const int16_t *mq) {
     static const uint32_t up[5] = { RES_CORE_0_UP_SHARED, RES_CORE_1_UP_SHARED, RES_CORE_2_UP_SHARED, RES_CORE_3_UP_SHARED, RES_CORE_4_UP_SHARED };
     static int16_t x1[512] __attribute__((aligned(16))), x2[512] __attribute__((aligned(16))); int k1 = n1_pow2(x1, u1), k2 = n1_pow2(x2, u2), gs = k1 + 2, cs = k2 + 3 - N1_HX;
@@ -301,7 +302,7 @@ static void n1_experts_go(int L, const float *u1, const float *u2, const int16_t
 }
 /* x += their sum + a + b */
 static void n1_experts_get(float *x, const float *a, const float *b) {
-    const float f = 1.f / (1 << (N1_HX + 6)) * 11.3185f;      /* the first factor is a power of two */
+    const float f = 1.f / (float)(1 << (N1_HX + 6 + n1_mixk)) * 11.3185f;      /* the first factor is a power of two */
 #ifdef N1_RSP
     const n1_ua *o = (const n1_ua *)n1_rsp_pairs_get();
 #define N1_CH(v) n1_lane8(v, o, f); o += 8
@@ -325,7 +326,11 @@ static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
     n1_prefetch(L, ids, site);
 #endif
     if (t < 1e-9f) t = 1e-9f;
-    for (int e = 0; e < 32; e++) { int32_t m = n1_rne(s[ids[e]] / t * 32768.f); mq[e] = m > 32767 ? 32767 : m; }
+    float w = 0; for (int e = 0; e < 32; e++) if (s[ids[e]] > w) w = s[ids[e]];
+    w /= t;
+    int k = 0; while (k < 8 && w * (float)(32768 << (k + 1)) <= 32767.f) k++;       /* shared headroom: largest weight still fits */
+    n1_mixk = k;
+    for (int e = 0; e < 32; e++) { int32_t m = n1_rne(s[ids[e]] / t * (float)(32768 << k)); mq[e] = m > 32767 ? 32767 : m; }
     N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, 32)); N1_TRACE("route.mix", n1_crcs(mq, 32));
 }
 /* ---- one core visit, in place. kv: this visit's 128-entry cache.
