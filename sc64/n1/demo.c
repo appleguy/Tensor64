@@ -80,6 +80,7 @@ static void run(int q, int id, n1_samp sp) {
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
         uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); pi_disarm();
+        if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; }
 #ifdef SELFTEST
         uint32_t crc = n1_crcf(y, 2048);
 #endif

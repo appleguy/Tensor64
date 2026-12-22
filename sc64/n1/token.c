@@ -36,7 +36,7 @@ int main(void) {
             memset(k_t, 0, sizeof k_t); memset(k_n, 0, sizeof k_n); memset(k_blk, 0, sizeof k_blk); k_cart = 0;
             static int ev_done; ev_on = i == 55 && !ev_done; if (ev_on) ev_n = 0;
 #endif
-            uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); a = TICKS_READ() - a; line_out();
+            uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; } a = TICKS_READ() - a; line_out();
             if (!g_trace) { total += a / 46875.f; steps++; }
             debugf("T %lu %d %d %08lx %.1f\n", (unsigned long)q, i, t, (unsigned long)n1_crcf(y, 2048), a / 46875.); wait_ms(15);
             if (i % 16 == 7) { debugf("P %d pi=%.1f sd=%.1f gemv=%.1f idle=%.1f pair=%.1f load=%.1f w8=%.1f attn=%.1f choose=%.1f read=%.2fMB rest=%.1f\n", i, t_pi / 46875., t_sd / 46875., t_gemv / 46875., t_idle / 46875., t_pair / 46875., t_load / 46875., t_w8 / 46875., t_cpu[0] / 46875., t_cpu[1] / 46875., ld_n / 1e6, t_rest / 46875.); wait_ms(15); }

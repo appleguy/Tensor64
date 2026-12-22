@@ -380,11 +380,14 @@ static void n1_rsp_ahead(const float *x, const float *a, const float *b, float i
 /* ---- Engram table: file on SD, read by sector through a cluster map (the file may be fragmented) */
 #ifdef N1_EMU
 static uint32_t sd_csize, sd_breaks, emu_row;
+static int n1_sd_bad;
 static int sd_open(const char *path) { return 0; }
 static void n1_row(uint8_t *d, uint32_t r) {
     static uint8_t b[96] A16; n1_read(b + 16, IN_OFF + 4096 + 72 * emu_row++, 72); uint32_t h; memcpy(&h, b + 16, 4); if (h != r) n1_err = "row replay"; memcpy(d, b + 24, 64);
 }
 #else
+static int n1_sd_bad;          /* a row could not be read: zeros stood in, the caller raises the error after the token. n1_err in mid-token
+                               * would end the waits for the RSP and compute on unfinished data (FPU trap, found by tensor64-fpga) */
 static uint32_t *sd_map, sd_csize, sd_breaks, sd_db; static uint8_t sec[512] A16; static uint32_t sec_no = ~0u;
 static int sd_open(const char *path) {         /* 0 = ok, else the stage that failed */
     static FIL f; if (!debug_init_sdfs("sd:/", -1)) return 1;
@@ -396,7 +399,8 @@ static int sd_open(const char *path) {         /* 0 = ok, else the stage that fa
     return 0;
 }
 static void n1_row(uint8_t *d, uint32_t r) {
-    N1_EV(EV_SD, r & 65535); uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; else sec_no = s; }
+    N1_EV(EV_SD, r & 65535); uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; LBA_t at = sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize;
+        if (disk_read(0, sec, at, 1) != RES_OK && disk_read(0, sec, at, 1) != RES_OK) { n1_sd_bad = 1; memset(d, 0, 64); return; } sec_no = s; }
     memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; N1_EV(EV_SD_END, 0); }
 #endif
 
