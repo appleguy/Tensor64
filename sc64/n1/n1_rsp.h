@@ -123,15 +123,15 @@ static int sd_open(const char *path) {         /* 0 = ok, else the stage that fa
     return 0;
 }
 static void n1_row(uint8_t *d, uint32_t r) {
-    uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = s; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; }
+    uint32_t t = TICKS_READ(), s = r / 8; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; if (disk_read(0, sec, sd_db + (LBA_t)(sd_map[s / sd_csize] - 2) * sd_csize + s % sd_csize, 1) != RES_OK) n1_err = "SD read"; else sec_no = s; }
     memcpy(d, sec + 64 * (r & 7), 64); t_sd += TICKS_READ() - t; }
 
 /* Core weights are used three times a token: keep them in RAM, then as much of the head and adapters as fits. Each block is checked against a second read at standard timing. */
-static struct { uint32_t cart; uint8_t *p; } kept[48]; static int nkept; static uint32_t kept_bytes;
+static struct { uint32_t cart; uint8_t *p; } kept[52]; static int nkept; static uint32_t kept_bytes;
 static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) if (kept[i].cart == cart) return kept[i].p; return 0; }
 static int n1_hold(const t64_blk *b, int one) {
     uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; }
-    if (nkept == 48 || heap_free() < (int)n + 0x20000) return 0;
+    if (nkept == 52 || heap_free() < (int)n + 0x20000) return 0;
     uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
         if (t == 3) { n1_err = "weights read differently twice"; free(p - 16); return 0; } if (!o) kept[nkept].cart = b->cart; }
@@ -147,9 +147,12 @@ static n1_state *n1_st;
 /* boot_pi must be read before anything else changes the PI timing: call first in main */
 static void n1_boot(void) { for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i); }
 static const char *n1_setup(void) {
-    static char e[40]; int r = sd_open("t64n1/engram-mcS4096.bin"); if (r) { snprintf(e, sizeof e, "SD table, stage %d", r); return e; }
+    static char e[40]; int r = sd_open(N1_TABLE); if (r) { snprintf(e, sizeof e, "SD table, stage %d", r); return e; }
     n1_res = memalign(16, N1_RESIDENT_BYTES + 32); n1_buf = memalign(16, 700032); pb = malloc_uncached(0x70000); n1_st = memalign(16, sizeof *n1_st);
     if (!n1_res || !n1_buf || !pb || !n1_st) return "out of memory (needs the Expansion Pak)";
     n1_res += 16; n1_buf += 16;                /* n1_read uses the 8 bytes before a buffer */
-    n1_read(n1_res, RES_OFF, (N1_RESIDENT_BYTES + 15) & ~15u); memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all(); return n1_err;
+    uint32_t rn = (N1_RESIDENT_BYTES + 15) & ~15u; int tr = 0;
+    for (; tr < 3; tr++) { n1_read(n1_res, RES_OFF, rn); slow_read = 1; n1_read(n1_buf, RES_OFF, rn); slow_read = 0; if (!memcmp(n1_res, n1_buf, rn)) break; }
+    if (tr == 3) return "tables read differently twice";
+    memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all(); return n1_err;
 }

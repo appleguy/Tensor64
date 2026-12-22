@@ -18,6 +18,7 @@ b = {c[f'{a}.expert{e}'][1] for a in 'ABCDE' for e in range(256)}; assert b == {
 L.append('static const uint32_t N1_EXPERT[5][256] = {'+','.join('{'+','.join(str(c[f'{a}.expert{e}'][0])+'u' for e in range(256))+'}' for a in 'ABCDE')+'};')
 for n, r in m['resident'].items(): L.append(f"#define RES_{re.sub(r'[^A-Za-z0-9]', '_', n).upper()} {r['off']}u")
 L.append(f"#define N1_RESIDENT_BYTES {m['files']['resident.bin']['bytes']}u")
+L.append(f"#define N1_TABLE \"t64n1/engram-{m['files']['engram_rows.bin']['sha256'][:12]}.bin\"")   # named by content: a ROM cannot open another model's table
 L.append(f"#define N1_CART_END {m['files']['cart.bin']['bytes']}u")
 # debugf() builds each USB message in cart memory at 0x03800000 and destroys the block there: the console reads a copy at N1_LOG_COPY (mkrom.py)
 hit = [(n, o) for n, (o, b, *_) in c.items() if o < 0x3802000 and o + b > 0x3800000]; assert [n for n, o in hit if '.expert' not in n] == [], hit

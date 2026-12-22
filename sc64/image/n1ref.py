@@ -15,7 +15,7 @@ from trainer_core.l1 import quant
 from readback_n1_image import unpack_dense, unpack_pair, tiles_to_mat
 
 F = np.float32
-HX, GAIN, EPS, WINDOW = 7, F(11.3185), F(1e-5), 128
+HX, GAIN, EPS, WINDOW = 5, F(11.3185), F(1e-5), 128
 BANKS = (1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18)
 SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9)
 _t = np.arange(-128, 128)/16.

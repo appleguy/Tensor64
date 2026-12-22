@@ -66,7 +66,7 @@ static int menu(int sel) {
         if (pressed & K_GO) return sel;
         pressed = 0; }
 }
-static void fail(const char *e) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); show(); }
+static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); if (back) put(ROWS - 1, 0, DIM, "A or B: menu"); show(); }
 static void run(int q, int id, n1_samp sp) {
     int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0;
@@ -84,7 +84,7 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef SELFTEST
         debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10);
 #endif
-        if (n1_err) { fail(n1_err); return; }
+        if (n1_err) { fail(n1_err, 1); return; }
         if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
         if (pressed & K_BACK) return;
     }
@@ -106,7 +106,7 @@ int main(void) {
     const char *e = n1_setup(); pi_disarm();
 #ifdef SELFTEST
     debugf("SETUP,%s\n", e ? e : "ok"); dump = !e; debugf("SCREEN menu\n");
-    if (e) fail(e); else { menu(3); 
+    if (e) fail(e, 0); else { menu(3); 
 #ifdef SAMPTEST
         static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 } }; for (int k = 0; k < 6 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
 #else
@@ -115,6 +115,6 @@ int main(void) {
     }
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
-    if (e) { fail(e); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed++; if (n1_err) while (1) {} }
+    if (e) { fail(e, 0); while (1) {} }
+    for (int sel = 0;;) { sel = menu(sel); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed++; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
 }

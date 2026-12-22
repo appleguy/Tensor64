@@ -4,5 +4,5 @@ DEP="$HOME/T64-build/scan32-v4/dist/summercart64_payload/host-tools/sc64deployer
 plug() { for t in 1 2 3; do ssh -o BatchMode=yes studio /usr/local/bin/python3 /Volumes/sNVM/Ops/tools/n64-plug $1 2>&1 | tail -1 | grep "switch=" && return; sleep 10; done; echo "plug $1 failed"; return 1; }
 plug off || exit 1; sleep 5
 $DEP sd ls / </dev/null | head -30
-$DEP sd upload "$1" "$F" </dev/null 2>&1 | tr '\r' '\n' | tail -1; $DEP sd download "$F" /tmp/t64-demo-check.z64 </dev/null >/dev/null 2>&1
+rm -f /tmp/t64-demo-check.z64; $DEP sd upload "$1" "$F" </dev/null 2>&1 | tr '\r' '\n' | tail -1; $DEP sd download "$F" /tmp/t64-demo-check.z64 </dev/null >/dev/null 2>&1
 cmp "$1" /tmp/t64-demo-check.z64 && echo "SD copy verified"; r=$?; rm -f /tmp/t64-demo-check.z64; plug on; exit $r

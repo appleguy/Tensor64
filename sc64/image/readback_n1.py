@@ -45,9 +45,14 @@ w4('refine', get('refine'), [f'wide.{p}.weight' for p in ('gate', 'up', 'down')]
 w4('ngram.kv', join(r'ngram\.kv\.\d+'), ['engram.key.weight', 'engram.value.weight'])
 w8('head', join(r'head\.\d+'), emb['codes'], emb['scales'])
 same('unread blocks: '+str(sorted(set(M['cart'])-used)[:5]), used == set(M['cart']))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from trainer_core.l1 import quant
+x = np.arange(-128, 128)/16.
+const = {'silu.lut': np.rint(4096*x/(1+np.exp(-x))).astype('>i2').tobytes(), **{n: t.astype('>f4').tobytes() for n, t in zip(('rope.cos', 'rope.sin'), quant.rope_tables(128))}}
 for n, r in M['resident'].items():
     raw = res[r['off']:r['off']+r['bytes']]
-    if r['fmt'].startswith('const'): continue      # generated tables, no source tensor
+    if r['fmt'].startswith('const'):               # generated tables: no source tensor, so generate them again
+        same(n, raw.tobytes() == const[n]); continue
     if r['fmt'] == 'dense-w4': w4(n, raw, [n])
     else: same(n, np.array_equal(np.frombuffer(raw.tobytes(), '>f4').reshape(r['shape']), z[n]))
 if (O/'engram_rows.bin').exists():
