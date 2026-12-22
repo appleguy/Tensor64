@@ -6,22 +6,29 @@
 set -euo pipefail
 N=$(cd "$(dirname "$0")" && pwd); I14=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214
 cmd=${1:?build, test or card}
+if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/step5-${2:?name}/exact"; fi   # a new test starts unproven
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
 W=$I14/sc64/step5-$name; T=T64-build/n1-step5-$name; BASE=T64-build/n1-p14   # BASE: generated files the program needs (fatfs, options, prompts.bin)
 TOKENIZER=/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json
 mac() { ssh -o ServerAliveInterval=30 mac.local "bash -c '$1'"; }
+run() { # ROM RUN LOG DEADLINE
+    local d=run-$2-$(date +%m%d-%H%M%S) last
+    mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=$4 bash run_console.sh ~/$T/$1-rom.z64 ~/$T/$d"
+    last=$(mac "ls -dt ~/$T/$d ~/$T/$d-r? 2>/dev/null | head -1"); [ -n "$last" ] || { echo "STOP: no run folder for $2"; exit 6; }
+    rm -f "$3"; scp -q "mac.local:$last/guest_usb.log" "$3"; }
 case $cmd in
 build)
     [ ! -e "$W" ] || { echo "STOP: $W exists"; exit 2; }
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
-    python3 -I -B "$I14/../specialists/redteam/slice6-weights-20261222/host/check_export.py" "$export_npz" --expect 6eff533406b92096 || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
+    python3 -I -B "$N/check_export.py" "$export_npz" --expect 6eff533406b92096 || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     mkdir -p "$W"
     python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
     python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
+    python3 "$N/preview.py" "$N" "$W/img" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/preview.md"   # every Varied text the demo can show: read it
     mac "[ ! -e ~/$T ] && mkdir -p ~/$T/obj ~/$T/img && cd ~/$BASE && cp -R inc prompts.bin ~/$T/ && cp obj/{options,exact,fast}.inc ~/$T/obj/"
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
@@ -31,8 +38,7 @@ build)
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
     for pair in demotest:greedy samptest:samp; do p=${pair%:*}
-        mac "cd ~/T64-build/n1 && bash run_console.sh ~/$T/$p-rom.z64 ~/$T/run-$p"
-        scp -q "mac.local:$T/run-$p/guest_usb.log" "$W/run-$p.log"
+        run $p $p "$W/run-$p.log" 1300
         python3 -I - "$W/expect-${pair#*:}.txt" "$W/run-$p.log" <<'PY'
 import sys
 def T(p): return {(f[1], f[2]): (f[3], f[4]) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4}
@@ -40,8 +46,8 @@ E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items
 print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n); sys.exit(not E or n < len(E))
 PY
     done
-    mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=900 bash run_console.sh ~/$T/expcheck-rom.z64 ~/$T/run-expcheck"   # experts carry no data check: read all of them
-    scp -q "mac.local:$T/run-expcheck/guest_usb.log" "$W/run-expcheck.log"; awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
+    run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them
+    awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
