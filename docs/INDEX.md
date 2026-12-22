@@ -1,5 +1,7 @@
 # Tensor64 document index
 
+**Current work (2026-12-21):** the [project plan](../../PLAN.md) and [workspace entry page](../../CURSOR.md), both in the workspace outside this repo. The "Current" section below was checked on 2026-10-29 and is a guide to older material, not the present plan.
+
 This guide is for navigation, not approval of results. “Current” means a useful present-day entry point based on the repository text checked on 2026-10-29. “Historical” means dated evidence or a past state. “Superseded” below groups candidates named by the repository-organization proposal; candidate status is not proof that files are duplicates or safe to remove.
 
 For **n-gram memory**, start with [Engram research, N1 measurements and SD layout](research_notes/2026-12-20_ngram_memory.md).
