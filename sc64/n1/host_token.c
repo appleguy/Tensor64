@@ -1,0 +1,16 @@
+/* host_token IMAGEDIR NEW id id ...: greedy tokens from the C decoder. Prints "T pos next logit_crc" per step */
+#include <stdio.h>
+#include <stdlib.h>
+#define N1_TOKEN
+#include "n1.h"
+static FILE *cart, *sd;
+static void rd(FILE *f, void *d, uint64_t o, uint32_t n) { if (fseeko(f, o, 0) || fread(d, 1, n, f) != n) { puts("read"); exit(2); } }
+static void n1_read(void *d, uint32_t o, uint32_t n) { rd(cart, d, o, n); }
+static void n1_row(uint8_t *d, uint32_t r) { rd(sd, d, 64ull * r, 64); }
+int main(int c, char **v) {
+    char p[999]; snprintf(p, 999, "%s/cart.bin", v[1]); cart = fopen(p, "rb"); snprintf(p, 999, "%s/engram_rows.bin", v[1]); sd = fopen(p, "rb"); snprintf(p, 999, "%s/resident.bin", v[1]); FILE *f = fopen(p, "rb");
+    n1_res = malloc(N1_RESIDENT_BYTES); n1_buf = malloc(700000); rd(f, n1_res, 0, N1_RESIDENT_BYTES);
+    static n1_state s; static float y[2048]; int n = c - 3, k = atoi(v[2]), t = 0;
+    for (int i = 0; i < n + k && i < 128; i++) { t = n1_step(&s, i < n ? atoi(v[3 + i]) : t, y); printf("T %d %d %08x\n", i, t, n1_crcf(y, 2048)); if (i >= n - 1 && !t) break; }
+    fprintf(stderr, "err %s, clips %u\n", n1_err ? n1_err : "none", n1_sat); return n1_err != 0;
+}

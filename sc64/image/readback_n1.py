@@ -47,6 +47,7 @@ w8('head', join(r'head\.\d+'), emb['codes'], emb['scales'])
 same('unread blocks: '+str(sorted(set(M['cart'])-used)[:5]), used == set(M['cart']))
 for n, r in M['resident'].items():
     raw = res[r['off']:r['off']+r['bytes']]
+    if r['fmt'].startswith('const'): continue      # generated tables, no source tensor
     if r['fmt'] == 'dense-w4': w4(n, raw, [n])
     else: same(n, np.array_equal(np.frombuffer(raw.tobytes(), '>f4').reshape(r['shape']), z[n]))
 if (O/'engram_rows.bin').exists():

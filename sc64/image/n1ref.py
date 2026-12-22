@@ -89,7 +89,7 @@ class N1:
         s.i = i = Image(d); s.g = {n: i.seg(n) for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter')}
         s.cos, s.sin = quant.rope_tables(WINDOW)
         s.head = i.w8(r'head\.\d+')
-        s.reset()
+        s.dump = None; s.reset()
     def reset(s): s.kv = {}; s.ids = []; s.raws = []; s.tr = None; s.routes = []
     def t(s, name, x, dt='>f4'):
         if s.tr is not None: s.tr.append([name, f'{zlib.crc32(np.asarray(x).astype(dt).tobytes()):08x}', int(np.size(x)), dt])
@@ -130,11 +130,9 @@ class N1:
         g = sigmoid(f32([F(seq(f32(rms(x)*rms(K(feat)))))/F(np.sqrt(F(512)))]))
         return s.t('engram.out', f32(x+f32(g*V(feat))))
     def route(s, L, site, zr):
-        c, rs = s.i.w8(rf'{L}\.route\.\d+'); peak = F(np.abs(zr).max())
-        if peak == 0: logit = np.zeros(256, F)
-        else:
-            S = F(F(32767)/peak); v = f32(zr*S); q = np.sign(v)*np.floor(f32(np.abs(v)+F(.5)))
-            s.t(f'route{site}.q', q, '>i2'); logit = f32(f32(f32(c@q)*rs)/S)
+        c, rs = s.i.w8(rf'{L}\.route\.\d+'); v = f32(zr*F(256))          # contract 12-21 4:35 AM: fixed scale 2^8, half away from zero
+        q = np.clip(np.sign(v)*np.floor(f32(np.abs(v)+F(.5))), -32767, 32767); s.t(f'route{site}.q', q, '>i2')
+        sat['router_peak'] = max(sat.get('router_peak', 0), int(np.abs(q).max())); logit = f32(f32(f32(c@q)*rs)*F(1/256))
         sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:32]
         mix = f32(sc[ids]/max(seq(sc[ids]), F(1e-9))); s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)
         return ids, s.t(f'route{site}.mix', np.clip(np.rint(f32(mix*F(32768))), 0, 32767).astype('i8'), '>i2')
@@ -152,7 +150,9 @@ class N1:
         if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
         return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+6)))*GAIN))
     def core(s, L, v, x):
-        i, site = s.i, 5*v+ord(L)-65; q, k, vv = i.mats(rf'{L}\.qkv\.\d+', [(512, 512), (256, 512), (256, 512)]); o, = i.mats(rf'{L}\.o\.\d+', [(512, 512)])
+        i, site = s.i, 5*v+ord(L)-65
+        if s.dump is not None: s.dump[f'x.{site}.{len(s.ids)-1}'] = x
+        q, k, vv = i.mats(rf'{L}\.qkv\.\d+', [(512, 512), (256, 512), (256, 512)]); o, = i.mats(rf'{L}\.o\.\d+', [(512, 512)])
         zr = f32(rms(x)*s.g['attention_gain'][site+2])
         ids, mq = s.route(L, site, zr); r = s.attn(site+2, q, k, vv, o, zr)
         if L == 'E':
@@ -200,7 +200,7 @@ class Tok:
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('image'); ap.add_argument('--prompt', action='append'); ap.add_argument('-n', type=int, default=64)
-    ap.add_argument('--trace', type=Path); ap.add_argument('--score'); ap.add_argument('--count', type=int, default=4); ap.add_argument('--start', type=int, default=0)
+    ap.add_argument('--trace', type=Path); ap.add_argument('--dump', type=Path, help='npz of every core layer input, first prompt'); ap.add_argument('--score'); ap.add_argument('--count', type=int, default=4); ap.add_argument('--start', type=int, default=0)
     ap.add_argument('--tokenizer', default='/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json')
     a = ap.parse_args(); m = N1(a.image); tk = Tok(a.tokenizer)
     if a.score:
@@ -214,10 +214,10 @@ def main():
         print(f'mean {tot/max(n, 1):.6f} over {n} tokens, saturations {sat}')
     traces = []
     for p in a.prompt or []:
-        m.reset(); ids = tk.encode(p); assert tk.decode(ids) == p, 'tokenizer round trip'; t0 = time.time(); rec = []; crcs = []
+        m.reset(); m.dump = {} if a.dump and not traces else None; ids = tk.encode(p); assert tk.decode(ids) == p, 'tokenizer round trip'; t0 = time.time(); rec = []; crcs = []
         n0 = len(ids); i = 0
         while i < len(ids) and i < WINDOW:
-            y = m.step(ids[i], trace=bool(a.trace) and i in (0, n0-1)); i += 1
+            y = m.step(ids[i], trace=bool(a.trace) and i < n0); i += 1
             crcs.append(f"{zlib.crc32(y.astype('>f4').tobytes()):08x}")
             if m.tr: rec.append(dict(pos=i-1, token=ids[i-1], ops=m.tr))
             if i == len(ids) and len(ids) < n0+a.n:
@@ -225,6 +225,7 @@ def main():
                 if nxt == 0: break
                 ids.append(nxt)
         print(f'--- {time.time()-t0:.1f}s, {n0} prompt + {len(ids)-n0} new, saturations {sat}\n{tk.decode(ids)}', flush=True)
+        if m.dump: np.savez(a.dump, ids=ids[:n0], **{k: v for k, v in m.dump.items() if int(k.split('.')[2]) < n0})
         traces.append(dict(prompt=p, prompt_tokens=n0, ids=ids, logit_crc=crcs, traces=rec))
     if a.trace: a.trace.write_text(json.dumps(traces))
 

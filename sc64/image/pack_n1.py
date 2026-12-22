@@ -83,6 +83,11 @@ def main():
         put(f'core.{L}.up_shared', src.dense(f'core.{L}.up_shared'), 'dense-w4')
     for n in FLOATS:
         put(n, src.z[n].astype('>f4'), 'f32be')
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from trainer_core.l1 import quant
+    from n1ref import LUT
+    for n, t in zip(('rope.cos', 'rope.sin'), quant.rope_tables(128)): put(n, t.astype('>f4'), 'const-f32be')
+    put('silu.lut', LUT.astype('>i2'), 'const-i16be')
     (a.out/'resident.bin').write_bytes(res)
     files = ['cart.bin', 'resident.bin']
     if not a.no_sd:

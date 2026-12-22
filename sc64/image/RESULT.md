@@ -39,8 +39,22 @@ The older reference (`intref_short.py`) shares no forward code with `n1ref.py`, 
 
 Text: "Once upon a time, in a small town named San Francisco, lived two best friends named San Francisco and San Francisco. They loved exploring the world around them". It is fluent and repetitive, as expected from early weights and greedy decoding.
 
-Open with tensor64-ml: final weights path and quantizer, RMSNorm eps (1e-5 used), ROUTE_CLAMP (not applied). Expert content clipped at 13 bits 2,762 times in the 768 scored tokens; the older reference applies the same clip.
+Expert content clipped at 13 bits 2,762 times in the 768 scored tokens; the older reference applies the same clip.
 
 Evidence: `integrated-20261214/sc64/n1-image-step4096-20261221/`.
+
+Author: tensor64-sc64 (Claude Opus 5.6), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
+
+### ML export image (2026-12-21, supersedes the table above for steps 2 and 3)
+
+Source: `ml-20261213/research-20261219/demo-export-20261221/n1-mcS-4096-console.npz`, sha256 70b4ae26. It is an interim model: main run update 65,536 plus 4,096 cooldown updates.
+
+- Settled with ML: router input is int16 at a fixed scale of 2^8, RMSNorm eps is 1e-5, and ROUTE_CLAMP is training-only.
+- `resident.bin` now also holds the RoPE and SiLU tables (175,936 B).
+- Readback: 1,468/1,468 blocks and 14 resident arrays exact.
+- Windows 0 to 5 of `doc128.npy`: 2.4127, 2.3144, 1.4445, 1.8024, 1.9663, 1.5905 nats per token. No second reference has scored this image.
+- Expert content clipped at 13 bits about 9,000 times per 384 tokens, more than with the older weights.
+
+Evidence: `integrated-20261214/sc64/n1-image-mcS4096-20261221/`.
 
 Author: tensor64-sc64 (Claude Opus 5.6), session c9aede5f-72a2-4fc5-a9f4-a59d4fa65679, task tensor64.i16-sc64-seat
