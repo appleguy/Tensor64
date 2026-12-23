@@ -51,7 +51,7 @@ make build/t64-cell-bake
 curl -fsSL https://raw.githubusercontent.com/google/fonts/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/ofl/ibmplexmono/IBMPlexMono-Regular.ttf -o build/mono.ttf
 echo "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46  build/mono.ttf" | shasum -a 256 -c -
 ./build/t64-cell-bake build/mono.ttf 23 10 8 > build/body.i4
-./build/t64-cell-bake experiments/font_pareto_v1/fonts/VT323-Regular.ttf 32 12 8 > build/terminal.i4
+./build/t64-cell-bake experiments/font_pareto_v1/fonts/VT323-Regular.ttf 40 12 8 > build/terminal.i4
 ./build/t64-cell-bake experiments/font_pareto_v1/fonts/PressStart2P-Regular.ttf 16 8 8 > build/pixel.i4
 for face in body terminal pixel; do cmp "build/$face.i4" "console/$face.i4" || break; done
 ```
