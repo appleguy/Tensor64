@@ -160,11 +160,17 @@ static int menu(int sel) {
         pressed = 0; }
 }
 static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); if (back) put(ROWS - 1, 0, DIM, "A or B: menu"); show(); }
+#ifdef N1_SPLIT   /* timing build of the self-test (-DN1_SKIPREAD too): only the typed questions, with their card and without, up to the first word */
+static int nocard;
+#endif
 static void run(int q, int id, n1_samp sp) {
     int n = PQ(q, n), t = 0, nf = 0, asked = !strncmp(PQ(q, text), "Question", 8); const uint16_t *ids = PQ(q, ids); char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); float gen = 0; int ng = 0, i0 = 0;
 #ifdef N1_FACTS
     static uint16_t fids[N1_ST_POS + 1 + 64]; static char ftext[N1_FACT_TEXT];
+#ifdef N1_SPLIT
+    if (!nocard)
+#endif
     if (!facts_err && fact_for(q) >= 0 && (nf = n1_fact_get(fact_for(q), fids, ftext))) {   /* "<fact ids> newline <prompt ids>"; the stored state covers the fact, newline and "Question:" */
         fids[nf] = 199; memcpy(fids + nf + 1, PQ(q, ids), 2 * n); n += nf + 1; i0 = n1_fact_take(nf, fids); ids = fids;
         add("Found: ", 7, DIM); add(ftext, strlen(ftext), WHITE); add("\n", 1, DIM);
@@ -188,6 +194,9 @@ static void run(int q, int id, n1_samp sp) {
     }
 #endif
     int start = n;                             /* the first piece that the repetition penalty counts */
+#ifdef N1_SPLIT
+    float sum[4] = { 0 };                      /* ms: all, SD rows, cart, waiting for the RSP */
+#endif
     for (int i = i0; i < N1_WIN; i++) {
 #ifdef SELFTEST
         if (!nf && i == kept) { pi_disarm(); int d = n1_state_diff(q, ids, i); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, ids, i); } }
@@ -199,6 +208,9 @@ static void run(int q, int id, n1_samp sp) {
         int fed = i < n ? ids[i] : t, forced = 0;      /* forced: the next piece is fixed already, nothing to choose */
 #ifdef N1_THINK
         if (th.phase == N1_CUE) fed = n1_think_next(&th);
+#endif
+#ifdef N1_SPLIT
+        uint32_t s0 = t_sd, c0 = t_pi, r0 = t_idle;
 #endif
         uint32_t a = TICKS_READ(); t = n1_step(n1_st, fed, y);
         if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; }
@@ -218,6 +230,12 @@ static void run(int q, int id, n1_samp sp) {
 #endif
         if (i >= n - 1 && !forced) t = n1_sample(y, n1_st->ids + start, i - start + 1, &sp);
         float ms = (TICKS_READ() - a) / 46875.f;
+#ifdef N1_SPLIT
+        { float w[4] = { ms, (t_sd - s0) / 46875.f, (t_pi - c0) / 46875.f, (t_idle - r0) / 46875.f }; for (int j = 0; j < 4; j++) sum[j] += w[j];
+          pi_disarm(); debugf("W %d %d %.1f %.1f %.1f %.1f\n", id, i, w[0], w[1], w[2], w[3]);
+          if (i >= n - 1) { debugf("FIRST,%d,card=%d,from=%d,pieces=%d,ms=%.0f,sd=%.0f,cart=%.0f,rsp=%.0f\n", id, nf, i0, n - i0, sum[0], sum[1], sum[2], sum[3]); wait_ms(20); return; }
+          n1_go_on(); }
+#endif
 #ifdef SELFTEST
         pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10); n1_go_on();
 #endif
@@ -321,6 +339,9 @@ int main(void) {
 #else
         for (int q = 0; q < NPROMPT && !n1_err; q++) {
             int at = q;
+#ifdef N1_SPLIT
+            if (strncmp(prompts[q].text, "Question: ", 10)) continue;
+#endif
 #ifdef N1_ASK                          /* each built-in question is typed on the keyboard and run as the typed prompt: same ids, so the same tokens */
             if (!strncmp(prompts[q].text, "Question: ", 10)) {
                 static n1_kbd k; static char w[N1_ASK_MAX + 1]; const char *a = prompts[q].text + 10; snprintf(w, sizeof w, "%.*s", (int)(strchr(a, '\n') - a), a);
@@ -333,6 +354,9 @@ int main(void) {
             }
 #endif
             run(at, q + 1, pick(at, 1, good_seed(q, 1)));   /* sampled: greedy loops on the TV */
+#ifdef N1_SPLIT
+            nocard = 1; run(at, q + 1, pick(at, 1, good_seed(q, 1))); nocard = 0;
+#endif
         }
 #endif
     }
