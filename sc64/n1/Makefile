@@ -20,7 +20,6 @@ $(BUILD_DIR)/expcheck.elf: $(BUILD_DIR)/expcheck.o $(RSPO)
 SOAK = soak1 soak2 soak3
 $(foreach s,$(SOAK),$(eval $(BUILD_DIR)/$(s).elf: $(BUILD_DIR)/$(s).o $(RSPO)))
 $(foreach s,$(SOAK),$(eval $(s).z64: N64_ROM_TITLE = "T64 N1 $(s)"))
-$(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(SOAK))): sampler.h n1.h n1_rsp.h n1_map.h vocab.h demo.c demotest.c
 expcheck.z64: N64_ROM_TITLE = "T64 N1 expcheck"
 $(BUILD_DIR)/demotest.elf: $(BUILD_DIR)/demotest.o $(RSPO)
 $(BUILD_DIR)/samptest.elf: $(BUILD_DIR)/samptest.o $(RSPO)
@@ -29,7 +28,5 @@ samptest.z64: N64_ROM_TITLE = "T64 N1 samptest"
 demotest.z64: N64_ROM_TITLE = "T64 N1 demotest"
 # every ROM step5.sh boots carries the soft-reset handler
 $(foreach r,demo demotest samptest expcheck $(SOAK),$(eval $(BUILD_DIR)/$(r).elf: $(BUILD_DIR)/sc64aux.o))
-$(BUILD_DIR)/sc64aux.o: sc64aux.h
-# headers are not tracked by n64.mk here: rebuild on any change
-$(BUILD_DIR)/romcheck.o: n1_map.h
-$(addprefix $(BUILD_DIR)/,token.o demo.o demotest.o samptest.o layer.o expcheck.o): sampler.h n1.h n1_rsp.h n1_map.h vocab.h demo.c n1_state.h
+# headers are not tracked by n64.mk here: rebuild every object when any header, or an included .c, changes
+$(patsubst %.c,$(BUILD_DIR)/%.o,$(wildcard *.c)) $(patsubst %.S,$(BUILD_DIR)/%.o,$(wildcard *.S)): $(wildcard *.h) demo.c demotest.c

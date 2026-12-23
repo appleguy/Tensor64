@@ -33,7 +33,7 @@ for a, n, *_ in heads:
     w = bytes(rom[a:a+65536]); q = bytearray(65536)
     for r in range(128): q[4096*(r >> 3) + 2*(r & 3) + (r >> 2 & 1):4096*((r >> 3) + 1):8] = w[512*r:512*(r+1)]
     rom[a:a+66048] = q + struct.pack('>128f', *struct.unpack('>128e', rom[a+65536:a+65792])); assert n == 66048
-rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + 0x40000        # N1_ST_OFF in n1_state.h
+rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + (0x100000 if b'N1EMUGAP' in elf else 0x40000)        # N1_ST_OFF in n1_state.h
 for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
 if st and (at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > 0x3FE0000:    # they do not fit: the program reads them from the card
     print(f'stored states left out of the ROM: copy {st} to the card as t64n1/states-{s[16:80].rstrip(bytes(1)).decode()}.bin'); st = None; open(o + '.needs-states', 'w').close()

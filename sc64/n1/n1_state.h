@@ -6,7 +6,12 @@
 #define N1_ST_HEAD (256 + N1_ST_RAW + N1_KVN * 1024)
 #define N1_ST_BLKS(n) (((n) + 15) / 16 * N1_KVN * (int)sizeof(n1_kvb))
 #ifndef N1_STATE_HOST
+#ifdef N1_EMU   /* the emulator's replayed SD rows follow the inputs (about 400 KB), so its states start further on; mkrom.py finds the mark in the ELF */
+static volatile const char n1_emu_gap[] = "N1EMUGAP";
+#define N1_ST_OFF (IN_OFF + 0x100000u + (n1_emu_gap[0] - 'N'))
+#else
 #define N1_ST_OFF (IN_OFF + 0x40000u)
+#endif
 #define N1_ST_CARD 1u                       /* n1_state_find's value when the prompt's state came from the card and is in area */
 /* The states lie behind the program in the ROM. A ROM they do not fit (mkrom.py then leaves them out) reads the same bytes from a file on the card,
  * t64n1/states-<image>.bin (no drive prefix: this is FatFs itself, which refuses "sd:"), one prompt's state at its start. n1_st_file: n bytes from offset o of the file to the start of area, 0 if it cannot. */
