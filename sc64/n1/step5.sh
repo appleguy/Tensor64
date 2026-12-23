@@ -34,12 +34,16 @@ build)
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
     python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
+    # a next-model export (its own T64_EXPECT) is built with 8-bit rows, 34 bytes each; T64_ROWS8=0 asks for 16-bit ones on purpose
+    next=0; [ "${T64_EXPECT:-6eff533406b92096}" = 6eff533406b92096 ] || [ "${T64_ROWS8:-}" = 0 ] || next=1
+    [ "$next" = 0 ] || [ "${T64_ROWS8:-}" = 1 ] || { echo "STOP: a next-model export needs T64_ROWS8=1"; exit 7; }
     mkdir -p "$W"
     [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
     if [ "${T64_ROWS8:-}" = 1 ]; then   # 8-bit table rows: the 16-bit image stays in img16
         python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img16"; python3 "$N/../image/rows8.py" "$W/img16" "$W/img"
     else python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"; fi
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
+    [ "$next" = 0 ] || rg -qx "#define N1_ROW_BYTES ${T64_ROW_BYTES:-34}" "$W/img/n1_map.h" || { echo "STOP: the map does not say ${T64_ROW_BYTES:-34} bytes per table row"; exit 7; }
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
     if [ "$ASK" != 0 ]; then   # tokenizer tables for typing, and the six card files (stored cards and search index), made anew with the weights
         PY="$SP/.venv/bin/python"; BL="$SP/ref/blink-8M"; mkdir -p "$W/card"
@@ -68,7 +72,9 @@ build)
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
-    mac "cd ~/$T && T64_RELEASE=${T64_RELEASE:-0} bash sd_states.sh ~/$T"   # before the first ROM runs: one whose states do not fit reads them from the card
+    scp -q "$N"/{sd_demo,sd_ask,sd_states,sd_table}.sh "mac.local:$T/"
+    # before the first ROM runs: it opens the table on the card, and one whose states do not fit reads those from the card too
+    mac "cd ~/$T && bash sd_table.sh ~/$T/img && T64_RELEASE=${T64_RELEASE:-0} bash sd_states.sh ~/$T"
     card_files
     for pair in demotest:demo samptest:samp; do p=${pair%:*}
         run $p $p "$W/run-$p.log" 1300
