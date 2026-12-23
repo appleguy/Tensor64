@@ -140,6 +140,15 @@ static int menu(int sel) {
         for (int i = top; i < NITEM && i < top + MENU; i++) { const char *s = ITEM(i); int r = 6 + 3 * (i - top), c = 2; if (i == sel) put(r, 0, GOLD, ">");
             for (; *s && *s != '\n'; s++) { int w = 0; if (*s == ' ') while (s[1 + w] > ' ') w++; if (*s == ' ' && c + 1 + w > COLS) { c = 2; r++; continue; } if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
         put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); put(ROWS - 1, 0, DIM, "Left/Right: style"); put(ROWS - 1, 19, GOLD, style ? "Varied" : "Exact"); show();
+#if !defined SELFTEST && !defined N1_EMU   /* the demo prints nothing over USB: leave "MEN" and 1 (card facts open) or 0 in the last word of the cart's data buffer, for the host to read */
+        { static int marked; if (!marked++) { pi_disarm(); pi_boot(); sc64_unlock();
+#ifdef N1_FACTS
+            io_w(0x1FFE1FFCu, 0x4D454E00u | !facts_err);
+#else
+            io_w(0x1FFE1FFCu, 0x4D454E00u);
+#endif
+        } }
+#endif
 #ifdef SELFTEST
         return sel;
 #endif
