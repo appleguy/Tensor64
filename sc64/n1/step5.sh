@@ -32,6 +32,8 @@ build)
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
+    [ "$(shasum -a 256 "$TOKENIZER" | cut -c1-64)" = 7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9 ] ||      # training's pin (n1data/corpus.py)
+        { echo "STOP: $TOKENIZER is not the tokenizer the model was trained with"; exit 5; }
     python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     mkdir -p "$W"
     [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
@@ -70,14 +72,18 @@ test)
         run $p $p "$W/run-$p.log" 1300
         python3 -I - "$W/expect-${pair#*:}.txt" "$W/run-$p.log" <<'PY'
 import sys
-def T(p): return {(f[1], f[2]): (f[3], f[4]) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4}
-E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items())
+def lines(p): return [((f[1], f[2]), (f[3], f[4])) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4]
+E = dict(lines(sys.argv[1])); L = lines(sys.argv[2]); C = dict(L); n = sum(C.get(k) == v for k, v in E.items()); last = {}
+for r, p in E: last[r] = max(int(p), last.get(r, 0))
+over = sum(int(p) > last.get(r, -1) for (r, p), _ in L); dup = len(L) - len(C)   # a run or a token the host does not have (places before its first are the prompt)
+end = [l.strip() for l in open(sys.argv[2], errors='replace') if l.startswith('S,')]
 S = [l.strip().split(',') for l in open(sys.argv[2], errors='replace') if l.startswith('STATE,')]; good = sum(f[2] == '0' for f in S); runs = len({k[0] for k in C}) - len({l.split()[1] for l in open(sys.argv[1]) if l.startswith('NF ')})   # runs after a card have no stored state
-print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n, 'stored states matching', good, 'of', runs); sys.exit(not E or n < len(E) or good != runs or len(S) != good)
+print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n, 'stored states matching', good, 'of', runs, 'extra', over, 'repeated', dup, 'end', end)
+sys.exit(not E or n < len(E) or over or dup or end != ['S,err=none'] or good != runs or len(S) != good)
 PY
     done
     run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them
-    awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
+    awk '/^(BAD|PASS|S,)/; /^PASS [0-9]+ [a-z]+ experts=1280 bad=0/{n++} /^S,err=none,bad=0/{ok=1} END{if (n != 6) print "expcheck: " n+0 " of 6 passes read every expert"; exit !(ok && n == 6)}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
 soak)                                 # optional, about an hour: every prompt with seeds 1..10 (sampled), against the host
     [ -e "$W/expect-soak.txt" ] || T64_SOAK=1 gen_expect "$W"

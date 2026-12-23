@@ -16,8 +16,10 @@ int main(void) {
     for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
     for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0); T[i] = c; }
     const char *err = n1_setup(); pi_disarm(); debugf("SETUP,%s\n", err ? err : "ok");
-    uint8_t *raw = memalign(16, XBYTES + 32), *b = raw + 16; int total = 0;           /* the loader saves and restores the 8 bytes in front */
-    if (!err && raw) {
+    /* The buffer is expert slot 0 (XBYTES + 32, empty until a model runs). A buffer allocated here did not fit once the slots took the RAM, and the sweep was
+     * skipped while the last line still said bad=0. The loader saves and restores the 8 bytes in front */
+    uint8_t *b = err ? NULL : slot[0].p + 16; int total = 0;
+    if (!err) {
         slow_read = 1;
         for (int L = 0; L < 5; L++) for (int e = 0; e < 256; e++) { n1_read(b, N1_EXPERT[L][e], XBYTES); pi_disarm(); ref[L][e] = crc(b, XBYTES); }
         slow_read = 0;
