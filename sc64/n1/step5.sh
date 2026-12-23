@@ -62,6 +62,7 @@ build)
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
     TK=""; if [ "$ASK" != 0 ]; then scp -q "$W/n1_bpe.bin" "$W/n1_wp.bin" "mac.local:$T/"; scp -qr "$W/card" "mac.local:$T/"; TK="--tok ."; fi
+    [ -z "${T64_AHEAD:-}" ] || [ "$ASK" = 0 ] || XF="$XF -DN1_AHEAD"    # T64_AHEAD=1: a typed question is read while it is typed
     mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 N64_CFLAGS_X=\"$XF\" > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin $TK >/dev/null || exit 1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)

@@ -19,7 +19,15 @@ static void keys(void) {
     pressed |= (y != sy && y > 0 ? K_UP : 0) | (y != sy && y < 0 ? K_DOWN : 0) | (x != sx && x ? K_STYLE : 0); sx = x; sy = y;
     pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
 }
+#ifdef N1_AHEAD                               /* the buttons, and the keyboard while a typed question is read ahead */
+#if !defined N1_ASK || !defined N1_FACTS || !defined N1_MATCH
+#error N1_AHEAD needs N1_ASK, N1_FACTS and N1_MATCH
+#endif
+static void ahead_site(void);
+#define N1_SITE(i) ahead_site()
+#else
 #define N1_SITE(i) keys()
+#endif
 #include "n1_rsp.h"
 #include "sc64aux.h"
 #include "vocab.h"
@@ -221,8 +229,17 @@ static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64")
 #ifdef N1_SPLIT   /* timing build of the self-test (-DN1_SKIPREAD too): only the typed questions, with their card and without, up to the first word */
 static int nocard;
 #endif
+#ifdef N1_AHEAD
+/* on: n1_st holds the first n1_st->n pieces of the prompt that goes with fact card `card` (-1 none), whose own pieces are nf */
+static struct { int on, card, nf; } ahead;
+#endif
 static void run(int q, int id, n1_samp sp) {
-    int n = PQ(q, n), t = 0, nf = 0, asked = !strncmp(PQ(q, text), "Question", 8); const uint16_t *ids = PQ(q, ids); char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
+    int n = PQ(q, n), t = 0, nf = 0, asked = !strncmp(PQ(q, text), "Question", 8); const uint16_t *ids = PQ(q, ids); char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0;
+#ifdef N1_AHEAD
+    int got = q >= NPROMPT && ahead.on && ahead.card == (facts_err ? -1 : typed_fact) ? n1_st->n : 0; ahead.on = 0;   /* pieces already read */
+    if (!got)
+#endif
+    n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); float gen = 0; int ng = 0, i0 = 0;
 #ifdef N1_FACTS
     static uint16_t fids[N1_ST_POS + 1 + 64]; static char ftext[N1_FACT_TEXT];
@@ -230,10 +247,17 @@ static void run(int q, int id, n1_samp sp) {
     if (!nocard)
 #endif
     if (!facts_err && fact_for(q) >= 0 && (nf = n1_fact_get(fact_for(q), fids, ftext))) {   /* "<fact ids> newline <prompt ids>"; the stored state covers the fact, newline and "Question:" */
-        fids[nf] = 199; memcpy(fids + nf + 1, PQ(q, ids), 2 * n); n += nf + 1; i0 = n1_fact_take(nf, fids); ids = fids;
+        fids[nf] = 199; memcpy(fids + nf + 1, PQ(q, ids), 2 * n); n += nf + 1; ids = fids;
+#ifdef N1_AHEAD
+        if (got && got < n && !memcmp(n1_st->ids, fids, 2 * got)) i0 = got; else { got = 0; n1_st->n = 0;
+#endif
+        i0 = n1_fact_take(nf, fids);
         add("Found: ", 7, DIM); add(ftext, strlen(ftext), WHITE); add("\n", 1, DIM);
 #ifdef N1_EMU
         if (i0) emu_row += 8 * i0 - 19;        /* the rows of the tokens not read (i0 >= 3) */
+#endif
+#ifdef N1_AHEAD
+        }
 #endif
     }
 #endif
@@ -244,8 +268,18 @@ static void run(int q, int id, n1_samp sp) {
 #endif
     add(PQ(q, text), strlen(PQ(q, text)), DIM);
     int kept = q < NPROMPT ? n - 1 : N1_ST_ASK;    /* the pieces a stored state covers: all but the last of a built-in prompt, "Question:" of a typed one */
+#ifdef N1_AHEAD
+    if (!nf && got) { if (got < n && !memcmp(n1_st->ids, ids, 2 * got)) i0 = got; else got = 0, n1_st->n = 0; }
+#ifdef SELFTEST
+    debugf("GOT,%d,%d,%d\n", id, got, n);
+#endif
+#endif
 #if !defined SELFTEST || defined N1_SKIPREAD    /* the self test reads the prompt, compares and then goes on from the stored state */
+#ifdef N1_AHEAD
+    if (!nf && !i0 && n1_state_load(q, ids, kept)) { i0 = kept;
+#else
     if (!nf && n1_state_load(q, ids, kept)) { i0 = kept;
+#endif
 #ifdef N1_EMU
         emu_row += kept > 2 ? 8 * kept - 19 : kept > 1;     /* the rows of the tokens not read: 0, 1, 4, then 8 each */
 #endif
@@ -334,16 +368,29 @@ int dump;
 #pragma GCC optimize ("Os")
 #include "n1_kbd.h"
 /* typed becomes the prompt "Question: s\nAnswer:", as the model was trained; 0 if it is too long or the ROM has no tokenizer table */
+#ifdef N1_AHEAD
+static int ask_encode_as(const char *s, const char *tail) {
+    int n = snprintf(typed_text, sizeof typed_text, "Question: %s%s", s, tail);
+#else
 static int ask_encode(const char *s) {
     int n = snprintf(typed_text, sizeof typed_text, "Question: %s\nAnswer:", s);
+#endif
     ld_pause(); pi_disarm(); den_next = -1; cfg_dirty = 1;          /* the tokenizer works in the expert slots, as a stored state's head does */
     int m = n1_bpe_encode(typed_text, n, typed.ids, 64, n1_read, N1_TOK_OFF, area, N1_BPE_SCRATCH);
     data_cache_hit_writeback_invalidate(area, N1_BPE_SCRATCH + 16); /* the expert loader DMAs here with no cache operation */
     typed.text = typed_text; typed.n = m; return m > 0;
 }
+#ifdef N1_AHEAD
+static int ask_encode(const char *s) { return ask_encode_as(s, "\nAnswer:"); }
+static int quiet;                               /* the self-test's searches of parts of a question print nothing */
+#endif
 static void wait_go(void) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } }
 #ifdef N1_MATCH
+#ifdef N1_AHEAD                                  /* the search polls too: a tap must not fall between two polls */
+static int match_read(int f, uint32_t s, uint32_t count, void *d) { ahead_site(); return n1_fact_read(3 + f, s, count, d); }
+#else
 static int match_read(int f, uint32_t s, uint32_t count, void *d) { return n1_fact_read(3 + f, s, count, d); }
+#endif
 /* typed_fact: the stored fact question s asks about, -1 none. The search works in the expert slots */
 static void find(const char *s) {
     static const char im[64] = N1_IMAGE; typed_fact = -1; typed_score = 0; if (facts_err) return;
@@ -355,10 +402,110 @@ static void find(const char *s) {
     data_cache_hit_writeback_invalidate(area, N1_MATCH_BEST + 16);
     if (r >= 0) typed_fact = r;
 #ifdef SELFTEST
+#ifdef N1_AHEAD
+    if (!quiet)
+#endif
     debugf("MATCH,%d,%.3f,%.1f\n", r, typed_score, (TICKS_READ() - t0) / 46875.f);   /* last: ms the search took */
 #endif
 }
 #endif
+#ifdef N1_AHEAD
+/* Read ahead: in the gaps between key presses the question's finished words (all of it once it ends in '?', but never the prompt's last piece) are read
+ * behind the card the search picks for them; a changed card or an edit starts again from the stored state. run() goes on from there. */
+static struct { n1_kbd kbd; uint16_t want[N1_ST_POS + 1 + 64]; char seen[N1_ASK_MAX + 1], part[N1_ASK_MAX + 1], fact[N1_FACT_TEXT]; } *ab;    /* from the heap: */
+static int kbd_r, typing, nwant;                                                                   /* in .bss it crossed an 8 KB boundary */
+static void ahead_buf(void) { if (!ab) ab = calloc(1, sizeof *ab); }
+#ifdef N1_EMU
+static uint32_t row0; static int rows_set;
+#endif
+static void type_keys(void) { if (!typing || kbd_r || !pressed) return; uint32_t p = pressed; pressed = 0; kbd_r = n1_kbd_key(&ab->kbd, p); if (!kbd_r) { n1_kbd_draw(&ab->kbd); show(); } }
+#ifdef SELFTEST
+/* presses fed to the real keyboard loop, one each 200 ms of console time, so tokens run between and under them. The card is forced to the whole
+ * question's: the emulator replays the table rows of that prompt only */
+static uint16_t *feed; static int feeds, fed, forced = -2, reloads; static uint32_t fed_at;
+static void ahead_site(void) { keys(); if (fed < feeds && !pressed && TICKS_READ() - fed_at > TICKS_FROM_MS(200)) { pressed = feed[fed++]; fed_at = TICKS_READ(); } type_keys(); }
+#else
+static void ahead_site(void) { keys(); type_keys(); }
+#endif
+static void ahead_want(const char *s, int card) {
+    int end = s[strlen(s) - 1] == '?'; if (!ask_encode_as(s, end ? "\nAnswer:" : "")) return;
+    int m = typed.n - end, head = ahead.nf ? ahead.nf + 1 : 0;
+    if (ahead.on && ahead.card == card) {                  /* the same card: go on if what was read still begins the prompt */
+        memcpy(ab->want + head, typed.ids, 2 * m); nwant = head + m;
+        if (n1_st->n <= nwant && !memcmp(n1_st->ids, ab->want, 2 * n1_st->n)) return;
+    }
+    int nf = 0, i0 = 0; ahead.on = 0; n1_st->n = 0;
+#ifdef SELFTEST
+    reloads++;
+#endif
+#ifdef N1_EMU
+    if (rows_set) emu_row = row0; else row0 = emu_row, rows_set = 1;       /* the replay goes back to where this question's rows begin */
+#endif
+    if (card >= 0) nf = n1_fact_get(card, ab->want, ab->fact);      /* nothing may use the expert slots until n1_fact_take */
+    if (nf) { ab->want[nf] = 199; memcpy(ab->want + nf + 1, typed.ids, 2 * m); nwant = nf + 1 + m; i0 = n1_fact_take(nf, ab->want); }
+    if (!nf) { memcpy(ab->want, typed.ids, 2 * m); nwant = m; if (m >= N1_ST_ASK && n1_state_load(NPROMPT, ab->want, N1_ST_ASK)) i0 = N1_ST_ASK; }
+#ifdef N1_EMU
+    if (i0) emu_row += 8 * i0 - 19;
+#else
+    (void)i0;
+#endif
+    ahead.on = 1; ahead.card = card; ahead.nf = nf;
+}
+static int ahead_step(void) {
+    if (!ahead.on || n1_st->n >= nwant) return 0;
+    n1_step(n1_st, ab->want[n1_st->n], y); if (n1_sd_bad || n1_err) { n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
+}
+static int ahead_idle(void) {                             /* 1 if there was something to do */
+    const char *k = ab->kbd.s; int len = ab->kbd.len; if (len && k[len - 1] != '?') while (len && k[len - 1] != ' ') len--;
+    while (len && k[len - 1] == ' ') len--;
+    if (!len) return 0;
+    if ((int)strlen(ab->seen) != len || memcmp(ab->seen, k, len)) {
+        memcpy(ab->seen, k, len); ab->seen[len] = 0; find(ab->seen);
+#ifdef SELFTEST
+        if (forced != -2) { debugf("PART,%d,%d,%d\n", len, typed_fact, forced); typed_fact = forced; }
+#endif
+        ahead_want(ab->seen, typed_fact); return 1;
+    }
+    return ahead_step();
+}
+/* the keyboard screen: 1 and typed holds the question, 0 back to the menu */
+static int ask(void) {
+    ahead_buf(); memset(&ab->kbd, 0, sizeof ab->kbd); kbd_r = 0; pressed = 0; ab->seen[0] = 0; ahead.on = 0;
+#ifdef N1_EMU
+    rows_set = 0;
+#endif
+    n1_kbd_draw(&ab->kbd); show(); typing = 1;
+    while (!kbd_r) { ahead_site(); if (!kbd_r && !ahead_idle()) wait_ms(10); }
+    typing = 0; pi_disarm(); if (kbd_r < 0) return 0;
+    if (ask_encode(ab->kbd.s)) { find(ab->kbd.s); return 1; }
+    fail("question too long, or no tokenizer", 1); wait_go(); return 0;
+}
+#ifdef SELFTEST
+/* the presses that type s; on every other question the last but one word is then deleted and typed again, so the read starts over */
+static void press(n1_kbd *k, uint32_t p) { n1_kbd_key(k, p); if (feeds < 1024) feed[feeds++] = p; }
+static void type_in(n1_kbd *k, const char *s, const char *e) {
+    for (; s < e; s++) { char ch = *s; int upper = ch >= 'A' && ch <= 'Z', r = 0, c = 0; if (upper) ch += 32;
+        for (; r < 4; r++) { const char *f = memchr(n1_kbd_keys[r], ch, 10); if (f) { c = f - n1_kbd_keys[r]; break; } }
+        while (k->r != r) press(k, K_DOWN);
+        while (k->c != c) press(k, K_RIGHT);
+        if (upper && k->len) press(k, K_SHIFT);
+        press(k, K_GO); }
+}
+static void ahead_live(int id, const char *s) {
+    static n1_kbd k; memset(&k, 0, sizeof k); if (!feed) feed = malloc(2 * 1024); feeds = fed = 0; reloads = 0;
+    quiet = 1; find(s); forced = typed_fact; const char *end = s + strlen(s), *cut = end;
+    for (int w = 0; w < 2 && cut > s; w++) { cut--; while (cut > s && cut[-1] != ' ') cut--; }
+    if (id & 1) { type_in(&k, s, end); } else {
+        const char *mid = cut; while (mid < end && *mid != ' ') mid++; mid++;            /* typed as far as that word and its space */
+        type_in(&k, s, mid); for (int w = 0; w < 6; w++) press(&k, 0);
+        while (k.len > cut - s) press(&k, K_BACK);
+        type_in(&k, cut, end); }
+    press(&k, K_START); fed_at = TICKS_READ(); uint32_t t0 = fed_at;
+    int ok = ask(); quiet = 0; forced = -2;
+    debugf("AHEAD,%d,ok=%d,same=%d,presses=%d,loads=%d,read=%d,want=%d,s=%.0f\n", id, ok, ok && !strcmp(ab->kbd.s, s), feeds, reloads, ahead.on ? n1_st->n : 0, nwant, (TICKS_READ() - t0) / 46875000.f);
+}
+#endif
+#else
 /* the keyboard screen: 1 and typed holds the question, 0 back to the menu */
 static int ask(void) {
     static n1_kbd k; memset(&k, 0, sizeof k); pressed = 0;
@@ -370,6 +517,7 @@ static int ask(void) {
         return 1; }
     fail("question too long, or no tokenizer", 1); wait_go(); return 0;
 }
+#endif
 #pragma GCC pop_options
 #endif
 int main(void) {
@@ -406,7 +554,11 @@ int main(void) {
 #ifdef N1_ASK                          /* each built-in question is typed on the keyboard and run as the typed prompt: same ids, so the same tokens */
             if (!strncmp(prompts[q].text, "Question: ", 10)) {
                 static n1_kbd k; static char w[N1_ASK_MAX + 1]; const char *a = prompts[q].text + 10; snprintf(w, sizeof w, "%.*s", (int)(strchr(a, '\n') - a), a);
-                int ok = n1_kbd_type(&k, w); if (ok) { static int shot; if (!shot++) { n1_kbd_draw(&k); dump = 1; debugf("SCREEN keyboard\n"); show(); } ok = ask_encode(k.s); }
+                int ok = n1_kbd_type(&k, w); if (ok) { static int shot; if (!shot++) { n1_kbd_draw(&k); dump = 1; debugf("SCREEN keyboard\n"); show(); }
+#ifdef N1_AHEAD
+                    ahead_live(q + 1, k.s);
+#endif
+                    ok = ask_encode(k.s); }
                 debugf("ASK,%d,%s,%d\n", q + 1, !ok ? "not typed" : typed.n == prompts[q].n && !memcmp(typed.ids, prompts[q].ids, 2 * typed.n) ? "same" : "differs", ok ? typed.n : 0);
 #ifdef N1_MATCH
                 if (ok) find(k.s);
