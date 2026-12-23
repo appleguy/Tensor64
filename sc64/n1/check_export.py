@@ -62,6 +62,7 @@ for k, b in sorted(cls.items()):
 # 4. expert down: one int32 sum over the K experts of a visit. h <= H*mq/32768 and, with s15's shared mix scale, sum(mq) <= full*32768,
 #    full the largest power of two below K, so the worst row is H times the full largest experts' L1*scale/512 (routing- and input-independent)
 K = json.loads(str(z['meta']))['config'].get('topk', 32) if 'meta' in z.files else 32
+if z['core.0.router.weight.codes'].shape[0]*2 == z['core.0.gate.codes'].shape[0]: K *= 2    # 128-wide experts as halves: each pick is two
 full = 1 << ((K - 1).bit_length() - 1)
 for n, (L1, S) in A.items():
     if not (n.endswith('.down') and n.startswith('core.') and L1.shape[0] == 256): continue

@@ -98,7 +98,7 @@ Tables:                        /* last down tile: silu table and us into the fre
     dma   zero, t1, t2, COP0_DMA_READ
     lw    t1, 0xfac(zero)
     ori   t2, zero, 512
-    ori   t3, zero, 127
+    ori   t3, zero, 255
     dma   t2, t1, t3, COP0_DMA_READ
     move  s0, s7
     jal   Tile
@@ -116,6 +116,7 @@ Tables:                        /* last down tile: silu table and us into the fre
     ori   fp, zero, 0x820      /* its hidden values */
     addiu a0, t1, 12           /* its mix */
 Act:
+    lh    k0, -36(a0)          /* where its shared values are */
     lsv   $v18, 0, 0, a0
     addiu a1, s6, 256
     ori   a2, zero, 0x920      /* table offsets, a80: content, 9a0: table values */
@@ -147,7 +148,7 @@ Act:
     sqv   $v04, 0, -16, a2
     addiu a3, a3, -1
     bnez  a3, 4b
-    ori   a1, zero, 512
+    move  a1, k0
     ori   t9, zero, 0x920
 6:  lh    t0, 0(t9)
     lh    t1, 2(t9)

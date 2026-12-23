@@ -72,6 +72,12 @@ def main():
     width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
     wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
     for n in wide: cart.pop(n, None)
+    halved = src.z['core.0.router.weight.codes'].shape[0]*2 == src.z['core.0.gate.codes'].shape[0]   # 128-wide experts as 256 halves
+    if halved:
+        for x in 'ABCDE': cart.pop(f'{x}.route.1')
+    shw = src.z['core.0.shared.gate.weight.codes'].shape[0]
+    big = [f'{x}.shared' for x in 'ABCDE'] if shw != 128 else []
+    for n in big: cart.pop(n)
     site2, second = 0, []                                         # a second read of the table: 1 the same features, 2 values of its own in each row
     if any(n.startswith('site2') for n in npz.files):
         with npz.zip.open('engram.rows.weight.npy') as f:         # the shape only: the table is large
@@ -87,7 +93,7 @@ def main():
     end += -end % 8 if wide else 0
     for n in wide:          # the table's K and V matrices are wider: all their blocks together at the end, the console reads them as one
         cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
-    for n in extra:
+    for n in big + extra:
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     for n in second:        # the second read's matrices: one piece at the end, no planned offset moves
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
@@ -139,6 +145,8 @@ def main():
     topk = json.loads(str(npz['meta']))['config'].get('topk', 32) if 'meta' in npz.files else 32
     form = json.loads(str(npz['meta']))['config'].get('expert_form') if 'meta' in npz.files else None
     if isinstance(form, list) and round(form[1], 4) != 11.3185: man['expert_gain'] = float(form[1])   # the gain on the experts' sum, as trained
+    if halved: man['wide'], topk = 1, 2*topk
+    if shw != 128: man['shared_ffn'] = shw
     if topk != 32: man['topk'] = topk        # experts per visit; gen_map.py hands it to the decoder
     np.savez(a.out/'embedding_w8.npz', codes=src.z['embedding.weight.codes'], scales=src.z['embedding.weight.scales'])
     (a.out/'manifest.json').write_text(json.dumps(man))

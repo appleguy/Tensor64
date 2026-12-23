@@ -397,14 +397,14 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
 static struct { const int16_t *mq; int e, run; } pj; 
 #define pout ((n1_lane *)(n1_m + 0x9800))
 
-static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2], pad[2]; int16_t k[16]; } pcmd A16;
+static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2]; int16_t us_at[2], pad[2]; int16_t k[16]; } pcmd A16;
 _Static_assert(sizeof pcmd == 96, "pair command");
 static void pairs_next(void) {
     static const uint16_t at[6] = { 0xc20, 0xca0, 0xda0, 0xe20, 0xd20, 0xea0 }; static const uint8_t stripe[6] = { 0, 1, 0, 1, 2, 2 };
     int e = pj.e, a = ex.item[e], b = ex.item[e + 1]; ld_wait(a > b ? a : b, &t_load); if (n1_err) return;
     uint32_t p[2] = { PhysicalAddr(slot[ex.slot[e]].p), PhysicalAddr(slot[ex.slot[e + 1]].p) };
     for (int i = 0; i < 6; i++) pcmd.down[i] = (p[i == 2 || i == 3 || i == 5] + 8 * N1_TILE * stripe[i]) | (uint32_t)at[i] << 20;
-    for (int i = 0; i < 2; i++) { pcmd.up[i] = p[i] + 24 * N1_TILE; pcmd.k[14 + i] = pj.mq[ex.rank[e + i]]; }
+    for (int i = 0; i < 2; i++) { pcmd.up[i] = p[i] + 24 * N1_TILE; pcmd.k[14 + i] = pj.mq[ex.rank[e + i]]; pcmd.us_at[i] = 0x200 + 128 * (ex.rank[e + i] % N1_PER); }   /* which shared rows: the half's */
     data_cache_hit_writeback(&pcmd, sizeof pcmd); rsp_load_data(&pcmd, sizeof pcmd, 0xfa0); rsp_start(); pj.e = e + 2; pj.run = 1;
 }
 /* keeps the pairs going without waiting for anything; 1 when all are done */
@@ -421,7 +421,7 @@ static int16_t *n1_rsp_x2(void) { return opnd[2].x[0]; }
 static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum, const int16_t *mq, int gs, int cs) {
     n1_opnd *o = opnd + 2; if (cs < 2) { n1_err = "content shift"; return; }
     for (int g = 0; g < 8; g++) { w4_seed(o->seed[g], sum[g]); memcpy(xseed[8 + g], o->seed[g], 8); }
-    data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], 1, 0, 8); res_on = 1;
+    data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], N1_PER, 0, 8); res_on = 1;
     data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, 2048); data_cache_hit_writeback_invalidate(pout, 2048);
     uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 32767, -32767 }; memcpy(pcmd.k, k, sizeof k);
     pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
@@ -434,12 +434,13 @@ static const uint32_t *n1_rsp_pairs_get(void) {
 /* While the pairs run: a forecast of the next visit's experts. Its routing layer sees x + a + b, which is what this visit leaves except for the experts' own sum; on the demo prompts 29 of 32 are right.
  * Only the order of the reads depends on it, so rounding does not matter. inv: 1 / rms of x */
 static void n1_rsp_ahead(const float *x, const float *a, const float *b, float inv, int site) {
-    static int16_t q[512] A16; int16_t *ids = n1_like; static float s[256] A16; if (site >= LAST || n1_err) return; const int M = (site + 1) % 5; const n1_fa *gain = (const n1_fa *)(n1_res + RES_ATTENTION_GAIN + 2048 * (site + 3)), *off = (const n1_fa *)(n1_res + RES_ROUTE_OFFSET + 1024 * (site + 1));
+    static int16_t q[512] A16; int16_t *pick = n1_like, ids[N1_TOPK]; static float s[256] A16; if (site >= LAST || n1_err) return; const int M = (site + 1) % 5; const n1_fa *gain = (const n1_fa *)(n1_res + RES_ATTENTION_GAIN + 2048 * (site + 3)), *off = (const n1_fa *)(n1_res + RES_ROUTE_OFFSET + 1024 * (site + 1));
     inv *= 256.f; for (int i = 0; i < 512; i += 64) { for (int k = i; k < i + 64; k += 8) { float v[8]; N1_8(v[j] = x[k + j];); N1_8(v[j] += a[k + j];); N1_8(v[j] += b[k + j];); N1_8(v[j] *= inv * gain[k + j];); for (int j = 0; j < 8; j++) q[k + j] = v[j] > 32767.f ? 32767 : v[j] < -32767.f ? -32767 : (int)v[j]; } pairs_poll(); }
     uint32_t t = TICKS_READ(); while (!pairs_ended()) if (TICKS_READ() - t > 23437500u) { n1_err = "pair timeout"; return; }
-    t_pair += TICKS_READ() - t; n1_w8_go(N1_ROUTE[M], q); n1_idle(); pairs_poll(); n1_w8_get(s, 0, 1.f / 256.f); n1_w8_get(s + 128, 1, 1.f / 256.f); pairs_poll();
-    float top[N1_TOPK + 1]; int m = 0; for (int i = 0; i < 256; i++) { float v = n1_sigq(s[i]) + off[i]; if (!(i & 63)) pairs_poll();
-        if (m == N1_TOPK && !(v > top[N1_TOPK - 1])) continue; int j = m < N1_TOPK ? m++ : N1_TOPK - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
+    t_pair += TICKS_READ() - t; n1_w8_go(N1_ROUTE[M], q); n1_idle(); pairs_poll(); n1_w8_get(s, 0, 1.f / 256.f); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); pairs_poll();
+    float top[N1_PICKS + 1]; int m = 0; for (int i = 0; i < N1_ROUTES; i++) { float v = n1_sigq(s[i]) + off[i]; if (!(i & 63)) pairs_poll();
+        if (m == N1_PICKS && !(v > top[N1_PICKS - 1])) continue; int j = m < N1_PICKS ? m++ : N1_PICKS - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; pick[j] = pick[j - 1]; } top[j] = v; pick[j] = i; }
+    for (int e = 0; e < N1_TOPK; e++) ids[e] = N1_PER * pick[e / N1_PER] + e % N1_PER;
     pairs_poll(); ex_plan(site, ids, AHEAD, 1);
 }
 
@@ -550,7 +551,7 @@ static const char *n1_setup(void) {
     for (tr = 0; tr < 3; tr++) { n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 1; n1_read(n1_buf, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 0; if (!memcmp(WIDE, n1_buf, 4 * 66048)) break; }
     if (tr == 3) return "tables read differently twice";
 #endif
-    if (nkept != 26 + (N1_SITE2 && N1_ROW_W == 32)) return n1_err ? n1_err : "out of memory for the core";
+    if (nkept != 16 + 5 * (N1_ROUTES / 128) + (N1_SITE2 && N1_ROW_W == 32)) return n1_err ? n1_err : "out of memory for the core";
     data_cache_hit_writeback_invalidate(area - 16, nslot * SLOT + 16);
     nbase = nslot; slots_for(N1_WIN); if (from[5] > nslot - 12) return "too few slots";
 #if defined(N1_SDF) && N1_SDF

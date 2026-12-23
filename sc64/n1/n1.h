@@ -10,6 +10,10 @@
 #ifndef N1_TOPK
 #define N1_TOPK 32                     /* experts per visit; n1_map.h gives it when the export says otherwise (config.topk) */
 #endif
+#ifndef N1_SHARED_FFN
+#define N1_SHARED_FFN 128              /* rows of the always-on layer; n1_map.h gives it when the export says otherwise */
+#endif
+_Static_assert(N1_SHARED_FFN == 128 || N1_SHARED_FFN == 192, "always-on layer: 128 or 192");
 _Static_assert(N1_TOPK >= 12 && N1_TOPK <= 48 && !(N1_TOPK & 1), "experts per visit: 12 to 48, even (two per pair kernel; GUESS reads 12)");
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #define BE16(x) (x)
@@ -17,6 +21,13 @@ _Static_assert(N1_TOPK >= 12 && N1_TOPK <= 48 && !(N1_TOPK & 1), "experts per vi
 #else
 #define BE16(x) __builtin_bswap16(x)
 #define BE32(x) __builtin_bswap32(x)
+#endif
+/* N1_WIDE (n1_map.h): the model has 128 experts 128 wide. Each is two halves of the 64-wide kind, 2w and 2w + 1, half h with shared up rows 32h to 32h + 31.
+ * The router picks N1_PICKS wide experts out of N1_ROUTES; everything after it works on N1_TOPK halves. */
+#ifdef N1_WIDE
+enum { N1_PER = 2, N1_ROUTES = 128, N1_PICKS = N1_TOPK / 2 };
+#else
+enum { N1_PER = 1, N1_ROUTES = 256, N1_PICKS = N1_TOPK };
 #endif
 enum { N1_W = 512, N1_WIN = 128, N1_TILE = 1032, N1_HX = 5 };   /* HX 5: 0.070 nats better than 7 (ML HX-CHECK.md, December 21, 2026) */
 static void n1_read(void *dst, uint32_t off, uint32_t bytes);
@@ -634,10 +645,10 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 #ifdef N1_RSP
     n1_rsp_pairs_go(n1_res + up[L], x1, sum, mq, gs, cs);
 #else
-    static int64_t us[32]; int64_t *acc = n1_ea; memset(us, 0, sizeof us); N1_GEMV(us, n1_res + up[L], 32, 512, x2); memset(acc, 0, sizeof n1_ea);
+    static int64_t us[32 * N1_PER]; int64_t *acc = n1_ea; memset(us, 0, sizeof us); N1_GEMV(us, n1_res + up[L], 32 * N1_PER, 512, x2); memset(acc, 0, sizeof n1_ea);
     for (int e = 0; e < N1_TOPK; e++) {
         int64_t g[64] = { 0 }, c[64] = { 0 }; int16_t h[64]; n1_read(n1_buf, N1_EXPERT[L][ids[e]], 41280);
-        n1_gold(g, n1_buf, 64, 512, x1, 1); n1_gold(c, n1_buf + TILES(64, 512), 32, 512, x2, 1); memcpy(c + 32, us, sizeof us);
+        n1_gold(g, n1_buf, 64, 512, x1, 1); n1_gold(c, n1_buf + TILES(64, 512), 32, 512, x2, 1); memcpy(c + 32, us + 32 * (ids[e] % N1_PER), 32 * sizeof *us);
         for (int i = 0; i < 64; i++) { int64_t a = g[i] >> gs, b = c[i] >> cs; a = a < -128 ? -128 : a > 127 ? 127 : a; if (b > 32767 || b < -32767) { n1_sat++; b = b > 0 ? 32767 : -32767; }
             uint16_t l; memcpy(&l, n1_res + RES_SILU_LUT + 2 * (128 + a), 2); h[i] = n1_mf(n1_mf((int16_t)BE16(l), (int32_t)b), mq[e]); }
         n1_gold(acc, n1_buf + TILES(64, 512) + TILES(32, 512), 512, 64, h, 1);
@@ -660,50 +671,51 @@ static void n1_routeq(int16_t *q, const float *z) {      /* 8 fraction bits, hal
     for (int i = 0; i < 512; i++) { float v = z[i] * 256.f, a = fabsf(v) + 0.5f; int k = a < 32768.f ? (int)a : 32767; q[i] = v < 0 ? -k : k; }
     N1_TRACE("route.q", n1_crcs(q, 512));
 }
-static int16_t n1_like[N1_TOPK + 1];            /* N1_TOPK different experts, best those expected to be chosen next */
-static void n1_like_init(void) { for (int i = 0; i < N1_TOPK; i++) n1_like[i] = i; for (int i = 0; i < 258; i++) n1_sigt[i] = n1_sig((float)(i - 128) / 16.f); }
+static int16_t n1_like[N1_PICKS + 1];           /* N1_PICKS different experts, best those expected to be chosen next */
+static void n1_like_init(void) { for (int i = 0; i < N1_PICKS; i++) n1_like[i] = i; for (int i = 0; i < 258; i++) n1_sigt[i] = n1_sig((float)(i - 128) / 16.f); }
 static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
-    static float o[256]; if (!n1_sigt[128]) n1_like_init(); N1_TRACE("route.logit", n1_crcf(s, 256));
-    N1_T0; const uint32_t off = RES_ROUTE_OFFSET + 1024 * site; for (int i = 0; i < 256; i++) { int k = n1_ri(s[i] * 16.f) + 128; if ((unsigned)k > 256) k = k < 0 ? 0 : 256; o[i] = n1_sigt[k] + n1_resf(off, i); }      /* within 0.0084 */
+    static float o[N1_ROUTES]; int16_t pick[N1_PICKS + 1]; if (!n1_sigt[128]) n1_like_init(); N1_TRACE("route.logit", n1_crcf(s, N1_ROUTES));
+    N1_T0; const uint32_t off = RES_ROUTE_OFFSET + 4 * N1_ROUTES * site; for (int i = 0; i < N1_ROUTES; i++) { int k = n1_ri(s[i] * 16.f) + 128; if ((unsigned)k > 256) k = k < 0 ? 0 : 256; o[i] = n1_sigt[k] + n1_resf(off, i); }      /* within 0.0084 */
     /* no N1_TOPK-th largest is below the smallest of any N1_TOPK; what is below that for certain needs no exact value */
-    float least = INFINITY; for (int e = 0; e < N1_TOPK; e++) if (o[n1_like[e]] < least) least = o[n1_like[e]]; least -= 0.0175f;
+    float least = INFINITY; for (int e = 0; e < N1_PICKS; e++) if (o[n1_like[e]] < least) least = o[n1_like[e]]; least -= 0.0175f;
     /* the N1_TOPK largest in order, lowest index first on a tie: insertion into a sorted list */
-    float top[N1_TOPK + 1], t = 0; int m = 0; for (int i = 0; i < 256; i++) { if (o[i] < least) continue; s[i] = n1_sig(s[i]); float v = s[i] + n1_resf(off, i); if (m == N1_TOPK && !(v > top[N1_TOPK - 1])) continue; int j = m < N1_TOPK ? m++ : N1_TOPK - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; ids[j] = ids[j - 1]; } top[j] = v; ids[j] = i; }
-    for (int e = 0; e < N1_TOPK; e++) t = e ? t + s[ids[e]] : s[ids[e]];
+    float top[N1_PICKS + 1], t = 0; int m = 0; for (int i = 0; i < N1_ROUTES; i++) { if (o[i] < least) continue; s[i] = n1_sig(s[i]); float v = s[i] + n1_resf(off, i); if (m == N1_PICKS && !(v > top[N1_PICKS - 1])) continue; int j = m < N1_PICKS ? m++ : N1_PICKS - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; pick[j] = pick[j - 1]; } top[j] = v; pick[j] = i; }
+    for (int e = 0; e < N1_PICKS; e++) t = e ? t + s[pick[e]] : s[pick[e]];
+    for (int e = 0; e < N1_TOPK; e++) ids[e] = N1_PER * pick[e / N1_PER] + e % N1_PER;
 #ifdef N1_RSP
     n1_prefetch(L, ids, site);
 #endif
     if (t < 1e-9f) t = 1e-9f;
-    float w = 0; for (int e = 0; e < N1_TOPK; e++) if (s[ids[e]] > w) w = s[ids[e]];
+    float w = 0; for (int e = 0; e < N1_PICKS; e++) if (s[pick[e]] > w) w = s[pick[e]];
     w /= t;
     int k = 0; while (k < 8 && w * (float)(32768 << (k + 1)) <= 32767.f) k++;       /* shared headroom: largest weight still fits */
     n1_mixk = k;
-    for (int e = 0; e < N1_TOPK; e++) { int32_t m = n1_rne(s[ids[e]] / t * (float)(32768 << k)); mq[e] = m > 32767 ? 32767 : m; }
+    for (int e = 0; e < N1_TOPK; e++) { int32_t m = n1_rne(s[pick[e / N1_PER]] / t * (float)(32768 << k)); mq[e] = m > 32767 ? 32767 : m; }
 #ifndef N1_RSP
-    memcpy(n1_like, ids, N1_TOPK * sizeof *ids);
+    memcpy(n1_like, pick, N1_PICKS * sizeof *pick);
 #endif
     N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, N1_TOPK)); N1_TRACE("route.mix", n1_crcs(mq, N1_TOPK));
 }
 /* ---- one core visit, in place. kv: this visit's 128-entry cache.
  * The order of the products keeps the RSP busy: whatever does not depend on the main chain runs while the CPU prepares the chain's next operand */
 static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
-    float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3200), *const s = N1_MF(0x3300); int16_t *const q = N1_MH(0x5000); static int16_t ids[N1_TOPK], mq[N1_TOPK]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
+    float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3000 + 4 * N1_SHARED_FFN), *const s = N1_MF(0x3100 + 4 * N1_SHARED_FFN); int16_t *const q = N1_MH(0x5000); static int16_t ids[N1_TOPK], mq[N1_TOPK]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
     N1_SITE(site);
     k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_routeq(q, z); n1_w8_go(N1_ROUTE[L], q); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
     n1_w8_get(s, 0, 1.f / 256.f);
-    n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s); n1_dead(s, 1024);
+    n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s); n1_dead(s, 1024);
     ss = n1_attn(x, N1_O[L], kv, p, 1, 2 + L);
     if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0, 2 + L); }
     k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * (site + 2)); n1_w4_prep(1, z, 512, k); const float inv = n1_inv;
     const t64_blk *ad = N1_AD(pass, L);
     /* two refine steps, each t = z + glu(z); beside them the shared glu of z (operand 3, results 2) and the adapter of z (operand 4, result 3) */
     n1_w4_go(1, 1, n1_load(N1_REFINE[0]), 256); k = n1_gate(a, 1, 128);
-    n1_w4_go(1, 2, n1_load(N1_SHARED[L]), 256); n1_w4_prep(2, a, 128, k); n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
-    k = n1_gate(a, 2, 128); n1_w4_prep(3, a, 128, k);
+    n1_w4_go(1, 2, n1_load(N1_SHARED[L]), 2 * N1_SHARED_FFN); n1_w4_prep(2, a, 128, k); n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
+    k = n1_gate(a, 2, N1_SHARED_FFN); n1_w4_prep(3, a, N1_SHARED_FFN, k);
     if (pass) n1_w4_go(1, 3, n1_load(ad), 64);
     ss = n1_w4_add(t, z, 1); n1_dead(z, 2048); const float p1 = n1_norm(u1, t, ss, ~0u); n1_dead(t, 2048); n1_w4_prep(2, u1, 512, p1);
     n1_w4_go(2, 1, n1_load(N1_REFINE[0]), 256); if (pass) { n1_w4_get(mid, 3, 0, 64); n1_w4_prep(4, mid, 64, n1_peak(mid, 64)); } k = n1_gate(a, 1, 128);
-    n1_w4_go(3, 2, n1_load(N1_SHARED[L]) + G, 512); n1_w4_prep(2, a, 128, k); n1_experts_x1(u1, p1);
+    n1_w4_go(3, 2, n1_load(N1_SHARED[L]) + TILES(2 * N1_SHARED_FFN, 512), 512); n1_w4_prep(2, a, 128, k); n1_experts_x1(u1, p1);
     n1_w4_go(2, 1, n1_load(N1_REFINE[0]) + G, 512);
     if (pass) n1_w4_go(4, 3, n1_load(ad) + TILES(64, 512), 512);
     ss = n1_w4_add(t, u1, 1); n1_dead(u1, 2048); k = n1_norm(u2, t, ss, ~0u); n1_dead(t, 2048);

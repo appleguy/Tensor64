@@ -97,6 +97,7 @@ class N1:
     def __init__(s, d):
         s.i = i = Image(d); s.g = {n: i.seg(n) for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter')}
         s.passes, s.topk = i.m.get('passes', 3), i.m.get('topk', 32)
+        s.per, s.shw = 2 if i.m.get('wide') else 1, i.m.get('shared_ffn', 128)
         s.sites, s.gain = 5*s.passes, F(i.m.get('expert_gain', GAIN))
         s.qk = {k: i.seg(f'attention.{k}_norm') for k in ('q', 'k') if f'attention.{k}_norm' in i.m['resident']}
         s.cos, s.sin = quant.rope_tables(WINDOW)
@@ -157,21 +158,22 @@ class N1:
         c, rs = s.i.w8(rf'{L}\.route\.\d+'); v = f32(zr*F(256))          # contract 12-21 4:35 AM: fixed scale 2^8, half away from zero
         q = np.clip(np.sign(v)*np.floor(f32(np.abs(v)+F(.5))), -32767, 32767); s.t(f'route{site}.q', q, '>i2')
         sat['router_peak'] = max(sat.get('router_peak', 0), int(np.abs(q).max())); logit = f32(f32(f32(c@q)*rs)*F(1/256))
-        sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:s.topk]
-        tot = max(seq(sc[ids]), F(1e-9)); mix = f32(sc[ids]/tot); s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)
-        w = F(sc[ids].max()/tot); k = 0               # shared headroom, as n1.h n1_choose: the largest weight still fits
+        sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:s.topk//s.per]
+        tot = max(seq(sc[ids]), F(1e-9)); mix = f32(sc[ids]/tot); w = F(sc[ids].max()/tot); k = 0
+        if s.per == 2: ids = np.stack([2*ids, 2*ids+1], 1).ravel(); mix = np.repeat(mix, 2)   # halves of each pick, same weight
+        s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)               # shared headroom, as n1.h n1_choose: the largest weight still fits
         while k < 8 and F(w*F(32768 << (k+1))) <= F(32767): k += 1
         s.mixk = k
         return ids, s.t(f'route{site}.mix', np.clip(np.rint(f32(mix*F(32768 << k))), 0, 32767).astype('i8'), '>i2')
     def experts(s, L, site, u1, u2, ids, mq):
         x1, k1 = pow2(u1); x2, k2 = pow2(u2); s.t(f'pair{site}.x1', x1, '>i2'); s.t(f'pair{site}.x2', x2, '>i2')
-        U = s.i.mats(f'up_shared{L}', [(32, 512)], raw=s.i.seg(f'core.{ord(L)-65}.up_shared'))[0].gold(x2)
+        U = s.i.mats(f'up_shared{L}', [(32*s.per, 512)], raw=s.i.seg(f'core.{ord(L)-65}.up_shared'))[0].gold(x2)
         gs, us = k1+5, k2+3-HX
         if us < 0: raise ValueError(f'content shift {us}')
         acc = np.zeros(512, 'i8')
         for e, m in zip(ids, mq):
             g, u, d = s.i.expert(L, e); act = LUT[128+np.clip(g.gold(x1) >> gs, -128, 127)]
-            c = np.concatenate([u.gold(x2), U]) >> us; n = int((np.abs(c) > 32767).sum())
+            c = np.concatenate([u.gold(x2), U[32*(e % s.per):32*(e % s.per)+32]]) >> us; n = int((np.abs(c) > 32767).sum())
             if n: sat['content'] = sat.get('content', 0)+n
             acc += d.gold(mf(mf(act, np.clip(c, -32767, 32767)), m))
         if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
@@ -186,7 +188,7 @@ class N1:
             x = f32(x+r); r = s.attn(site+2, q, k, vv, o, f32(rms(x)*s.g['reread_gain'][v]), at, append=False)
         x = f32(x+r); z = f32(rms(x)*s.g['ffn_gain'][site+2]); W = i.mats('refine', s.wide)
         u1 = rms(f32(z+s.glu(W, z))); u2 = rms(f32(u1+s.glu(W, u1)))
-        ch = s.experts(L, site, u1, u2, ids, mq); ch = f32(ch+s.glu(i.mats(rf'{L}\.shared', ((128, 512), (128, 512), (512, 128))), z))
+        ch = s.experts(L, site, u1, u2, ids, mq); ch = f32(ch+s.glu(i.mats(rf'{L}\.shared', ((s.shw, 512), (s.shw, 512), (512, s.shw))), z))
         if v:
             a, b = i.mats(rf'{L}{v+1}\.adapter', s.adapt); ch = f32(ch+b(a(z)))
         return s.t(f'core{site}.out', f32(x+ch))

@@ -34,6 +34,8 @@ assert m['files']['engram_rows.bin']['bytes'] == 512 * -(-sum(1 << b for b in bi
 if 'expert_gain' in m: L.append('#define N1_EXPERT_GAIN %rf' % m['expert_gain'])
 k = m.get('topk', 32)                                                # experts per visit (pack_n1.py: the export's config.topk)
 if k != 32: L.append(f"#define N1_TOPK {k}")
+if m.get('shared_ffn'): L.append(f"#define N1_SHARED_FFN {m['shared_ffn']}")
+if m.get('wide'): L.append('#define N1_WIDE 1')                    # 128-wide experts, stored as 256 halves (pack_n1.py)
 L.append(f"#define N1_CART_END {m['files']['cart.bin']['bytes']}u")
 # debugf() builds each USB message in cart memory at 0x03800000 and destroys the block there: the console reads a copy at N1_LOG_COPY (mkrom.py)
 hit = [(n, o) for n, (o, b, *_) in c.items() if o < 0x3802000 and o + b > 0x3800000]; assert [n for n, o in hit if '.expert' not in n] == [], hit
