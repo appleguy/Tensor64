@@ -24,9 +24,11 @@ L.append(f"#define N1_TABLE \"t64n1/engram-{m['files']['engram_rows.bin']['sha25
 bits = m.get('engram_bits', [22, 20, 20, 20, 18, 18, 18, 18])      # images from before the bank sizes were recorded
 L.append(f"#define N1_TABLE_BYTES {m['files']['engram_rows.bin']['bytes']}u")
 L.append('#define N1_BANK_BITS {' + ', '.join(map(str, bits)) + '}')
-w = m.get('engram_width', 32)                                         # values per row
+w = m.get('engram_width', 32)                                         # values per row of the first read
 if w != 32: L.append(f"#define N1_ROW_W {w}")
-rb = m.get('engram_row_bytes', 2 * w)                                 # 2 + w: 8-bit rows (image/rows8.py)
+s2 = m.get('site2', 0)                                                # second read: 1 the same features, 2 columns of its own behind the first read's
+if s2: emit('N1_NGRAM2', [r'ngram2\.kv\.\d+']); L.append(f"#define N1_SITE2 {s2}")
+rb = m.get('engram_row_bytes', 2 * w * (2 if s2 == 2 else 1))         # 2 + values: 8-bit rows (image/rows8.py)
 if rb != 64: L.append(f"#define N1_ROW_BYTES {rb}")
 assert m['files']['engram_rows.bin']['bytes'] == 512 * -(-sum(1 << b for b in bits) // (512 // rb)), 'table size does not match the bank sizes'
 if 'expert_gain' in m: L.append('#define N1_EXPERT_GAIN %rf' % m['expert_gain'])

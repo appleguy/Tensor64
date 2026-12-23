@@ -60,14 +60,15 @@ class Image:
     def __init__(s, d):
         d = Path(d); s.m = json.load(open(d/'manifest.json'))
         s.cart = np.memmap(d/'cart.bin', 'u1', 'r'); s.res = np.fromfile(d/'resident.bin', 'u1')
-        s.width = s.m.get('engram_width', 32); s.row_bytes = s.m.get('engram_row_bytes', 2*s.width)
+        s.width = s.m.get('engram_width', 32); s.site2 = s.m.get('site2', 0)     # second read: 1 same features, 2 its own values in each row
+        s.across = s.width*(2 if s.site2 == 2 else 1); s.row_bytes = s.m.get('engram_row_bytes', 2*s.across)
         s.table = np.memmap(d/'engram_rows.bin', 'u1', 'r')
         s.banks = tuple(1 << b for b in s.m['engram_bits']) if 'engram_bits' in s.m else BANKS
         s.cache = {}
     def row(s, r):                                  # table row r; rows never cross a 512-byte sector (n1.h n1_row_at)
         per = 512//s.row_bytes; o = 512*(r//per)+s.row_bytes*(r % per); b = s.table[o:o+s.row_bytes].tobytes()
-        if s.row_bytes == 2*s.width: return np.frombuffer(b, '>f2').astype(F)
-        assert s.row_bytes == 2+s.width, 'unknown table row format'     # one binary16 scale, then int8 codes (image/rows8.py)
+        if s.row_bytes == 2*s.across: return np.frombuffer(b, '>f2').astype(F)
+        assert s.row_bytes == 2+s.across, 'unknown table row format'     # one binary16 scale, then int8 codes (image/rows8.py)
         return f32(np.frombuffer(b, 'i1', offset=2).astype(F)*np.frombuffer(b, '>f2', 1).astype(F)[0])
     def raw(s, pat):
         ns = sorted((n for n in s.m['cart'] if re.fullmatch(pat, n)), key=lambda n: int((re.findall(r'\d+$', n) or [0])[0]))
@@ -101,7 +102,7 @@ class N1:
         s.cos, s.sin = quant.rope_tables(WINDOW)
         s.head = i.w8(r'head\.\d+')
         s.dump = None; s.reset()
-    def reset(s): s.kv = {}; s.ids = []; s.raws = []; s.tr = None; s.routes = []
+    def reset(s): s.kv = {}; s.ids = []; s.raws = []; s.fars = []; s.tr = None; s.routes = []
     def t(s, name, x, dt='>f4'):
         if s.tr is not None: s.tr.append([name, f'{zlib.crc32(np.asarray(x).astype(dt).tobytes()):08x}', int(np.size(x)), dt])
         return x
@@ -126,7 +127,7 @@ class N1:
         x = f32(x+s.attn(site, P['Q'], P['K'], P['V'], P['O'], f32(rms(x)*s.g['attention_gain'][gi]), {'stem0': 0, 'stem1': 1, 'coda': 7}[n]))
         return s.t(n+'.out', f32(x+s.glu((P['G'], P['U'], P['D']), f32(rms(x)*s.g['ffn_gain'][gi]))))
     def engram(s, x):
-        ids, pos = s.ids, len(s.ids)-1; W = s.i.width; raw = np.zeros((8, W), F); off = 0; keys = []
+        ids, pos = s.ids, len(s.ids)-1; W = s.i.width; raw = np.zeros((8, s.i.across), F); off = 0; keys = []
         for b, n in enumerate(s.i.banks):
             order = 2 if b == 0 else 3 if b < 4 else 4
             if pos >= order-1:
@@ -138,11 +139,20 @@ class N1:
                 raw[b] = s.i.row(off+r); keys.append(off+r)
             off += n
         present = np.repeat([pos >= o-1 for o in (2, 3, 3, 3, 4, 4, 4, 4)], W)
-        s.raws.append(raw.reshape(-1)); feat = s.raws[-1].copy()
-        for d in range(min(4, pos+1)): feat = f32(feat+f32(s.raws[-1-d]*s.g['engram.filter'][d]))
-        feat = s.t('engram.feat', f32(feat*present)); K, V = s.i.mats(r'ngram\.kv\.\d+', [(512, 8*W), (512, 8*W)])
+        def mix(rows):
+            feat = rows[-1].copy()
+            for d in range(min(4, pos+1)): feat = f32(feat+f32(rows[-1-d]*s.g['engram.filter'][d]))
+            return f32(feat*present)
+        s.raws.append(raw[:, :W].reshape(-1)); feat = s.t('engram.feat', mix(s.raws))
+        if s.i.site2 == 2:
+            s.fars.append(raw[:, W:].reshape(-1)); s.feat2 = mix(s.fars)
+        else:
+            s.feat2 = feat
+        return s.recall(x, feat, 'ngram', 'engram.out')
+    def recall(s, x, feat, name, tag):
+        K, V = s.i.mats(rf'{name}\.kv\.\d+', [(512, len(feat)), (512, len(feat))])
         g = sigmoid(f32([F(seq(f32(rms(x)*rms(K(feat)))))/F(np.sqrt(F(512)))]))
-        return s.t('engram.out', f32(x+f32(g*V(feat))))
+        return s.t(tag, f32(x+f32(g*V(feat))))
     def route(s, L, site, zr):
         c, rs = s.i.w8(rf'{L}\.route\.\d+'); v = f32(zr*F(256))          # contract 12-21 4:35 AM: fixed scale 2^8, half away from zero
         q = np.clip(np.sign(v)*np.floor(f32(np.abs(v)+F(.5))), -32767, 32767); s.t(f'route{site}.q', q, '>i2')
@@ -187,6 +197,7 @@ class N1:
         x = s.t('embed', f32(c[tok].astype(F)*rs[tok]))
         x = s.dense('stem1', 1, 1, s.engram(s.dense('stem0', 0, 0, x)))
         for v in range(s.passes):
+            if v == 1 and s.i.site2: x = s.recall(x, s.feat2, 'ngram2', 'second.out')
             for L in 'ABCDE': x = s.core(L, v, x)
         x = f32(rms(s.dense('coda', s.sites+2, s.sites+2, x))*s.g['final_gain'])
         a = F(max(F(np.abs(x).max()), F(1e-8))/F(8191)); q = rne(f32(x*F(F(1)/a)), 8191); s.t('head.q', q, '>i2')

@@ -26,7 +26,10 @@ for k in sorted(z.files):
     if k in ('meta', 'engram.rows.weight'): continue
     v = z[k]; shapes[k] = (list(v.shape), str(v.dtype))
 rows = sum(meta['engram_hash']['banks'])   # the table itself is checked against this further down
-shapes['engram.rows.weight'] = f"f16 {rows}x{z['engram.filter'].shape[1] // 8}"
+across = z['engram.filter'].shape[1] // 8
+if 'site2_key.weight.codes' in z.files:     # a second read: rows hold its own values too, or not (the two need different programs)
+    across = z['engram.rows.weight'].shape[1]
+shapes['engram.rows.weight'] = f"f16 {rows}x{across}"
 sig = hashlib.sha256(json.dumps([shapes, meta.get('config'), meta.get('engram_hash')], sort_keys=True).encode()).hexdigest()[:16]
 line(a.expect in (None, sig), 'schema+config', f'{sig}' + ('' if a.expect else ' (no --expect given)'))
 

@@ -33,7 +33,7 @@ int main(int c, char **v) {
     fwrite("N1STATE1", 1, 8, out); w32(h + 2, 2); fwrite(im, 1, 64, out); w32(h + 20, 44);
     static n1_state s; static n1_kvb kb[N1_WIN / 16 * N1_KVN]; static float y[2048] __attribute__((aligned(16)));
     for (int q = 0; q <= NPROMPT; q++) { const uint16_t *ids; int n = prompt(q, &ids) - 1; memset(&s, 0, sizeof s); memset(kb, 0, sizeof kb); n1_kv_init(s.kv, N1_KVN, kb); for (int i = 0; i < n; i++) n1_step(&s, ids[i], y);
-        for (int i = 0; i < 128; i++) { uint16_t u = __builtin_bswap16(i < n ? ids[i] : 0); fwrite(&u, 2, 1, out); } w32(s.raw, 4 * N1_FEAT);
+        for (int i = 0; i < 128; i++) { uint16_t u = __builtin_bswap16(i < n ? ids[i] : 0); fwrite(&u, 2, 1, out); } w32(s.raw, 4 * N1_RAW);
         for (int i = 0; i < N1_KVN; i++) { for (int k = 0; k < 4; k++) w32(s.kv[i].ks[k], N1_ST_POS); for (int k = 0; k < 4; k++) w32(s.kv[i].vs[k], N1_ST_POS); } fwrite(kb, 1, N1_ST_BLKS(n), out); }
     printf("%u bytes, %d prompts, err %s\n", at, NPROMPT, n1_err ? n1_err : "none"); return n1_err || fclose(out) != 0;
 }

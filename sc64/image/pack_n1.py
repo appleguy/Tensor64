@@ -67,13 +67,19 @@ def main():
     if not side.exists() or sha(a.npz) not in side.read_text():
         raise SystemExit('export does not match the sha256 in '+str(side))
     npz = np.load(a.npz, allow_pickle=False)
-    if any(n.startswith('site2') for n in npz.files):     # the console has one read of the memory table: packing would drop the second
-        raise SystemExit('export has a second read of the table (site2_*): the console code does not do it')
     src = load(npz, a.embed)
     cart = {n: BASE+o for n, o in json.load(open(a.plan))['plan']['cart'].items()}
     width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
     wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
     for n in wide: cart.pop(n, None)
+    site2, second = 0, []                                         # a second read of the table: 1 the same features, 2 values of its own in each row
+    if any(n.startswith('site2') for n in npz.files):
+        with npz.zip.open('engram.rows.weight.npy') as f:         # the shape only: the table is large
+            np.lib.format.read_magic(f); across = np.lib.format.read_array_header_1_0(f)[0][1]
+        site2 = {width: 1, 2 * width: 2}.get(across)
+        if not site2:
+            raise SystemExit(f'second read: table rows are {across} values, the first read uses {width}')
+        second = [f'ngram2.kv.{i}' for i in range(src.z['site2_key.weight.codes'].shape[1] // 128)]
     passes = src.z['route_offset'].shape[0] // 5                  # core passes; a 4th brings one more adapter per layer
     extra = [f'{a}4.adapter' for a in 'ABCDE'] if passes == 4 else []
     blobs = {n: block(src, n) for n in cart}
@@ -82,6 +88,8 @@ def main():
     for n in wide:          # the table's K and V matrices are wider: all their blocks together at the end, the console reads them as one
         cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     for n in extra:
+        end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
+    for n in second:        # the second read's matrices: one piece at the end, no planned offset moves
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     if end > 0x4000000:
         raise SystemExit(f'image {end} B exceeds the 64 MiB cart')
@@ -126,6 +134,7 @@ def main():
                embedding=dict(codes_sha256=hashlib.sha256(src.z['embedding.weight.codes'].tobytes()).hexdigest(),
                               scales_sha256=hashlib.sha256(src.z['embedding.weight.scales'].astype('<u2').tobytes()).hexdigest()))
     if width != 32: man['engram_width'] = width
+    if site2: man['site2'] = site2
     if passes != 3: man['passes'] = passes
     topk = json.loads(str(npz['meta']))['config'].get('topk', 32) if 'meta' in npz.files else 32
     form = json.loads(str(npz['meta']))['config'].get('expert_form') if 'meta' in npz.files else None

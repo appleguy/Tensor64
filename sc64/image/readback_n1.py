@@ -43,6 +43,7 @@ for i, n in enumerate(('stem0', 'stem1', 'coda')):
     for k, t in D.items(): w4(f'{n}.{k}', join(rf'{n}\.{k}\.\d+'), [f'dense.{i}.{t}.weight'])
 w4('refine', get('refine'), [f'wide.{p}.weight' for p in ('gate', 'up', 'down')])
 w4('ngram.kv', join(r'ngram\.kv\.\d+'), ['engram.key.weight', 'engram.value.weight'])
+if M.get('site2'): w4('ngram2.kv', join(r'ngram2\.kv\.\d+'), ['site2_key.weight', 'site2_value.weight'])
 w8('head', join(r'head\.\d+'), emb['codes'], emb['scales'])
 same('unread blocks: '+str(sorted(set(M['cart'])-used)[:5]), used == set(M['cart']))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))

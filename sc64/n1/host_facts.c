@@ -39,7 +39,7 @@ int main(int c, char **v) {
         memset(&s, 0, sizeof s); memset(kb, 0, sizeof kb); n1_kv_init(s.kv, N1_KVN, kb); for (int i = 0; i < n; i++) n1_step(&s, ids[i], y);
         blob *r = n > 16 ? &r32 : &r16; n1_fact_info info = { BE32(card | (n - card) << 8), BE32(n > 16 ? n32++ : n16++), { 0 } }; strcpy(info.text, text); add(&index, &info, sizeof info); count++;
         for (int i = 0; i < 128; i++) { uint16_t u = BE16(i < n ? ids[i] : 0); add(r, &u, 2); }
-        add32(r, s.raw, 4 * N1_FEAT);
+        add32(r, s.raw, 4 * N1_RAW);
         for (int i = 0; i < N1_KVN; i++) { for (int k = 0; k < 4; k++) add32(r, s.kv[i].ks[k], N1_ST_POS); for (int k = 0; k < 4; k++) add32(r, s.kv[i].vs[k], N1_ST_POS); }
         add(r, kb, N1_ST_BLKS(n)); size_t whole = 512 * (size_t)N1_FACT_SECS(n > 16 ? 32 : 16); while (r->n % whole) { static const uint8_t z; add(r, &z, 1); }
     }

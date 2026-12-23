@@ -36,7 +36,7 @@ def main(src, dst):
     dst.mkdir(parents=True)
     for f in ('cart.bin', 'resident.bin'):
         shutil.copyfile(src / f, dst / f)
-    width = man.get('engram_width', 32)
+    width = man.get('engram_width', 32) * (2 if man.get('site2') == 2 else 1)     # values in a table row
     ROW, PER = 2 + width, 512 // (2 + width)
     a = np.memmap(src / 'engram_rows.bin', '>f2', 'r').reshape(-1, width)
     h = hashlib.sha256()

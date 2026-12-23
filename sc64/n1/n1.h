@@ -488,6 +488,13 @@ static const uint8_t *n1_load(const t64_blk *b) { const uint8_t *k = N1_KEPT(b->
 static void n1_wake(int p) {} static void n1_rest(void) {} static void n1_freed(void) {}
 static const uint8_t *n1_load(const t64_blk *b) { const uint8_t *k = N1_KEPT(b->cart); return k ? k : n1_stage(b); }
 #endif
+/* the second read's matrices for its one product. 32-wide rows keep them in RAM; there is no room for a second 64-wide pair (n1_rsp.h) */
+#if N1_SITE2 && defined(N1_ROW_W) && N1_ROW_W != 32 && defined(N1_RSP)     /* the map names a row width only here; its default comes later */
+static const uint8_t *n1_second(void); static void n1_second_done(void);
+#elif N1_SITE2
+static const uint8_t *n1_second(void) { return n1_load(N1_NGRAM2[0]); }
+static void n1_second_done(void) {}
+#endif
 #define TILES(r, c) ((r) / 32 * ((c) / 64) * N1_TILE)
 /* a = g * sigmoid(g), g rows 0..h of result r */
 static void n1_glu(float *a, int r, int h) {
@@ -717,21 +724,31 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
 #define N1_ROW_W 32
 #endif
 #define N1_FEAT (8 * N1_ROW_W)                /* features of the memory lookup: eight banks, one row each */
+/* A second read of the table between the first and second core pass (n1_map.h): 0 none, 1 of the same features, 2 of 32 more values that each
+ * row holds for it, behind the 32 of the first read and in the same sector */
+#ifndef N1_SITE2
+#define N1_SITE2 0
+#endif
+#if N1_SITE2 == 2
+_Static_assert(N1_ROW_W == 32, "a row of its own columns is 32 + 32 values, as trained");
+#endif
+#define N1_TAB_W (N1_SITE2 == 2 ? 2 * N1_ROW_W : N1_ROW_W)      /* values in one table row */
+#define N1_RAW (N1_SITE2 == 2 ? 2 * N1_FEAT : N1_FEAT)          /* values kept per position: the first read's, then the second's own */
 #ifndef N1_ROW_BYTES
-#define N1_ROW_BYTES (2 * N1_ROW_W)
+#define N1_ROW_BYTES (2 * N1_TAB_W)
 #endif
 #define N1_ROW_LOG (N1_ROW_BYTES <= 64 ? 72 : (8 + N1_ROW_BYTES + 7) / 8 * 8)      /* bytes per record of the emulator's replay file */
 #define N1_ROWS_PER_SECTOR (512 / N1_ROW_BYTES)
 static inline uint64_t n1_row_at(uint32_t r) { return 512ull * (r / N1_ROWS_PER_SECTOR) + N1_ROW_BYTES * (r % N1_ROWS_PER_SECTOR); }
 static void n1_row(uint8_t *dst, uint32_t row);
 static inline void n1_row_values(float *x, const uint8_t *h) {
-#if N1_ROW_BYTES == 2 * N1_ROW_W
-    for (int i = 0; i < N1_ROW_W; i++) x[i] = n1_half(h[2 * i] << 8 | h[2 * i + 1]);
+#if N1_ROW_BYTES == 2 * N1_TAB_W
+    for (int i = 0; i < N1_TAB_W; i++) x[i] = n1_half(h[2 * i] << 8 | h[2 * i + 1]);
 #else
-    float s = n1_half(h[0] << 8 | h[1]); for (int i = 0; i < N1_ROW_W; i++) x[i] = (float)(int8_t)h[2 + i] * s;   /* exact in binary32 */
+    float s = n1_half(h[0] << 8 | h[1]); for (int i = 0; i < N1_TAB_W; i++) x[i] = (float)(int8_t)h[2 + i] * s;   /* exact in binary32 */
 #endif
 }
-typedef struct { n1_kv kv[N1_KVN]; int16_t ids[N1_WIN]; float raw[4][N1_FEAT]; int n; } n1_state;   /* kv: stem0 stem1 core[N1_SITES] coda */
+typedef struct { n1_kv kv[N1_KVN]; int16_t ids[N1_WIN]; float raw[4][N1_RAW]; int n; } n1_state;   /* kv: stem0 stem1 core[N1_SITES] coda */
 static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     static float a[1152] N1_A16; float *const z = N1_MF(0x800), *const r = N1_MF(0x1000); const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; float k;
     N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
@@ -758,28 +775,52 @@ static int n1_rows(const n1_state *s, uint32_t *row) {
 }
 static void n1_ask(const uint32_t *row, int n); static const uint8_t *n1_asked(int n); static int n1_stuck(void);
 #endif
+/* the four-tap filter over the rows of the last four positions, from value `from` of each position on */
+static void n1_mix(float *f, const n1_state *s, int from) {
+    int p = s->n - 1; memcpy(f, s->raw[p & 3] + from, N1_FEAT * sizeof *f);
+    for (int d = 0; d < 4 && d <= p; d++) for (int i = 0; i < N1_FEAT; i++) f[i] += s->raw[(p - d) & 3][from + i] * n1_resf(RES_ENGRAM_FILTER, N1_FEAT * d + i);
+    for (int i = 0; i < N1_FEAT; i++) if (p < (i < N1_ROW_W ? 1 : i < 4 * N1_ROW_W ? 2 : 3)) f[i] = 0;
+}
+/* x += sigmoid(rms(x) . rms(K f) / sqrt(512)) * V f. w: K then V, 512 rows each; queued: it came off the read-ahead queue */
+static void n1_recall(float *x, const float *f, const uint8_t *w, int queued) {
+    float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); static float kv[1024] N1_A16;
+    n1_w4_prep(0, f, N1_FEAT, n1_peak(f, N1_FEAT)); n1_w4_go(0, 0, w, 1024); n1_w4_get(kv, 0, 0, 1024); if (queued) n1_freed(); const float *k = kv, *v = kv + 512;
+    n1_rms(xr, x, ~0u); n1_rms(kr, k, ~0u); float g = 0; for (int i = 0; i < 512; i++) { float m = xr[i] * kr[i]; g = i ? g + m : m; }
+    g = n1_sig(g / sqrtf(512.f)); for (int i = 0; i < 512; i++) x[i] += g * v[i];
+}
+static float n1_feat[N1_FEAT] N1_A16;         /* this token's features; with N1_SITE2 == 1 read again after the first pass */
+#if N1_SITE2 == 2
+static float n1_far[N1_FEAT] N1_A16;          /* the same filter over the second read's own values */
+#endif
 static void n1_engram(float *x, n1_state *s) {
     static const uint8_t bits[8] = N1_BANK_BITS;   /* log2 rows per bank, from the packed table */
     static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
-    static float f[N1_FEAT]; float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
+    int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
 #ifdef N1_SDF
     const uint8_t *got = n1_asked(p < 1 ? 0 : p < 2 ? 1 : p < 3 ? 4 : 8);
 #endif
     for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[N1_ROW_BYTES];
-        if (p < order - 1) memset(raw + N1_ROW_W * b, 0, 4 * N1_ROW_W);
-        else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
+        if (p < order - 1) { memset(raw + N1_ROW_W * b, 0, 4 * N1_ROW_W);
+#if N1_SITE2 == 2
+            memset(raw + N1_FEAT + N1_ROW_W * b, 0, 4 * N1_ROW_W);
+#endif
+        } else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
 #ifdef N1_SDF
             if (got) memcpy(h, got + ((N1_ROW_BYTES + 7) & ~7) * b, N1_ROW_BYTES); else if (n1_stuck()) memset(h, 0, N1_ROW_BYTES); else      /* stuck card: finish the token on zeros, then the program stops with n1_err */
 #endif
-            n1_row(h, off + r); n1_row_values(raw + N1_ROW_W * b, h); }
+            n1_row(h, off + r);
+#if N1_SITE2 == 2
+            float v[N1_TAB_W]; n1_row_values(v, h); memcpy(raw + N1_ROW_W * b, v, 4 * N1_ROW_W); memcpy(raw + N1_FEAT + N1_ROW_W * b, v + N1_ROW_W, 4 * N1_ROW_W); }
+#else
+            n1_row_values(raw + N1_ROW_W * b, h); }
+#endif
         off += 1u << bits[b]; }
-    memcpy(f, raw, sizeof f);
-    for (int d = 0; d < 4 && d <= p; d++) for (int i = 0; i < N1_FEAT; i++) f[i] += s->raw[(p - d) & 3][i] * n1_resf(RES_ENGRAM_FILTER, N1_FEAT * d + i);
-    for (int i = 0; i < N1_FEAT; i++) if (p < (i < N1_ROW_W ? 1 : i < 4 * N1_ROW_W ? 2 : 3)) f[i] = 0;
-    N1_TRACE("engram.feat", n1_crcf(f, N1_FEAT));
-    const uint8_t *w = n1_load(N1_NGRAM[0]); static float kv[1024] N1_A16; n1_w4_prep(0, f, N1_FEAT, n1_peak(f, N1_FEAT)); n1_w4_go(0, 0, w, 1024); n1_w4_get(kv, 0, 0, 1024); n1_freed(); const float *k = kv, *v = kv + 512;
-    n1_rms(xr, x, ~0u); n1_rms(kr, k, ~0u); float g = 0; for (int i = 0; i < 512; i++) { float m = xr[i] * kr[i]; g = i ? g + m : m; }
-    g = n1_sig(g / sqrtf(512.f)); for (int i = 0; i < 512; i++) x[i] += g * v[i];
+    n1_mix(n1_feat, s, 0);
+#if N1_SITE2 == 2
+    n1_mix(n1_far, s, N1_FEAT);
+#endif
+    N1_TRACE("engram.feat", n1_crcf(n1_feat, N1_FEAT));
+    n1_recall(x, n1_feat, n1_load(N1_NGRAM[0]), 1);
     N1_TRACE("engram.out", n1_crcf(x, 512));
 }
 /* append token, fill y[2048] (aligned to 16), return the greedy choice (lowest id wins a tie) */
@@ -801,7 +842,19 @@ static int n1_step(n1_state *s, int tok, float *y) {
     n1_wake(p); N1_SITE(99); N1_TRACE("embed", n1_crcf(x, 512));
     n1_dense(x, 0, 0, &s->kv[0], p); N1_SITE(99); N1_TRACE("stem0.out", n1_crcf(x, 512)); n1_engram(x, s);
     n1_dense(x, 1, 1, &s->kv[1], p); N1_SITE(99); N1_TRACE("stem1.out", n1_crcf(x, 512));
-    for (int i = 0; i < N1_SITES; i++) n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
+    for (int i = 0; i < N1_SITES; i++) {
+#if N1_SITE2
+        if (i == 5) {                            /* the second read, between the first pass and the second; see n1_second */
+#if N1_SITE2 == 2
+            n1_recall(x, n1_far, n1_second(), 0);
+#else
+            n1_recall(x, n1_feat, n1_second(), 0);
+#endif
+            n1_second_done(); N1_SITE(99); N1_TRACE("second.out", n1_crcf(x, 512));
+        }
+#endif
+        n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
+    }
     n1_dense(x, 2, N1_SITES + 2, &s->kv[N1_SITES + 2], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
     float a = n1_rms(z, x, RES_FINAL_GAIN); if (a < 1e-8f) a = 1e-8f; a /= 8191.f; float inv = 1.f / a;
     for (int i = 0; i < 512; i++) q[i] = n1_ri(z[i] * inv);

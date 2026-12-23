@@ -96,10 +96,11 @@ def sel(src, name):
     if m:
         n = int(m[1])
         return src.dense('embedding.weight')[64*n:64*n+64]
-    m = re.fullmatch(r'ngram\.kv\.(\d+)', name)
+    m = re.fullmatch(r'ngram(2?)\.kv\.(\d+)', name)
     if m:
-        t = np.concatenate([src.dense('engram.key.weight'), src.dense('engram.value.weight')])
-        n = int(m[1])
+        key, value = ('site2_key', 'site2_value') if m[1] else ('engram.key', 'engram.value')     # 2: the second read's
+        t = np.concatenate([src.dense(key+'.weight'), src.dense(value+'.weight')])
+        n = int(m[2])
         return t[64*n:64*n+64]
     return None   # includes *.route.N (W8 router layout UNKNOWN) and anything unrecognised
 

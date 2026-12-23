@@ -295,6 +295,11 @@ static struct { uint32_t cart; int item, slot, tick; } ad = { .slot = -1 }, ad_n
  * with an 8-byte read, so that the numbering of the matrices does not change */
 static uint8_t wide_m[16 + 4 * 66048 + 16] A16, wide_stub[48] A16;
 #define WIDE (wide_m + 16)
+#if N1_SITE2
+/* a second 64-wide pair does not fit beside the expert slots: it takes WIDE for its one product, then the first pair comes back. Two 264 KB cart reads a token */
+static const uint8_t *n1_second(void) { n1_idle(); n1_read(WIDE, N1_NGRAM2[0][0].cart, 4 * 66048); return WIDE; }
+static void n1_second_done(void) { n1_idle(); n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); }
+#endif
 static void den_wide(int need) { ld_put(N1_NGRAM[0][0].cart, wide_stub + 16, 1, 0, 8, need, 0); den[den_put++ % 32] = (__typeof__(den[0])){ N1_NGRAM[0][0].cart, WIDE, ld.put }; }
 #endif
 static void ad_put(void) { ld_put(ad.cart, slot[ad.slot].p, 1, 0, 33024, slot[ad.slot].need, ad.tick); ad.item = ld.put; }
@@ -321,7 +326,8 @@ enum { KVB = N1_WIN / 16 * N1_KVN * sizeof(n1_kvb) };
 static int slots_at(int p) { int n = (KVB - 16 - (p / 16 + 1) * (KVB / (N1_WIN / 16))) / SLOT; return nbase + (n < 0 ? 0 : n > NSLOT - nbase ? NSLOT - nbase : n); }
 static void slots_for(int p) {
     static const uint8_t holds[5] = { HOLDS }; int n = slots_at(p), e = n - LOOK - HELD_SUM; for (int i = nslot; i < n; i++) { slot[i].tick = slot[i].need = 0; slot[i].who = -1; } nslot = n;
-    for (int L = 0; L < 5; L++) from[L + 1] = from[L] + holds[L] + (e < 0 ? 0 : (e + 4 - L) / 5);
+    int short_ = HELD_SUM + 12 - n;               /* slots missing for the holds and the 12 that read ahead: taken off the holds */
+    for (int L = 0; L < 5; L++) from[L + 1] = from[L] + holds[L] - (short_ > 0 ? (short_ + 4 - L) / 5 : 0) + (e < 0 ? 0 : (e + 4 - L) / 5);
 }
 /* a first token, or one after an error, starts with an empty queue */
 static void n1_wake(int p) {
@@ -502,12 +508,12 @@ static int n1_stuck(void) { return 0; }
 #endif
 
 /* Core weights are used three times a token: keep them in RAM. Each block is checked against a second read at standard timing. */
-static struct { uint32_t cart; uint8_t *p; } kept[26]; static int nkept; static uint32_t kept_bytes;
+static struct { uint32_t cart; uint8_t *p; } kept[27]; static int nkept; static uint32_t kept_bytes;
 static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) if (kept[i].cart == cart) return kept[i].p; return 0; }
 static uint32_t hold_sum; static int hold_dry;
 static int n1_hold(const t64_blk *b, int one) {
     uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; } if (hold_dry) { hold_sum += n + 96; return 1; }
-    if (nkept == 26 || heap_free() < (int)n + 0x4000) return 0;
+    if (nkept == 27 || heap_free() < (int)n + 0x4000) return 0;
     uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
         if (t == 3) { n1_err = "weights read differently twice"; free(p - 16); return 0; } if (!o) kept[nkept].cart = b->cart; }
@@ -516,6 +522,9 @@ static int n1_hold(const t64_blk *b, int one) {
 }
 static void n1_hold_all(void) {
     n1_hold(N1_REFINE[0], 0);
+#if N1_SITE2 && N1_ROW_W == 32
+    n1_hold(N1_NGRAM2[0], 0);                  /* the second read's matrices: n1_load() finds them here */
+#endif
     for (int L = 0; L < 5 && !n1_err; L++) { n1_hold(N1_QKV[L], 0); n1_hold(N1_O[L], 0); n1_hold(N1_SHARED[L], 0); for (const t64_blk *b = N1_ROUTE[L]; b->bytes; b++) n1_hold(b, 1); }
 }
 /* boot_pi must be read before anything else changes the PI timing: call first in main */
@@ -540,7 +549,7 @@ static const char *n1_setup(void) {
     for (tr = 0; tr < 3; tr++) { n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 1; n1_read(n1_buf, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 0; if (!memcmp(WIDE, n1_buf, 4 * 66048)) break; }
     if (tr == 3) return "tables read differently twice";
 #endif
-    if (nkept != 26) return n1_err ? n1_err : "out of memory for the core";
+    if (nkept != 26 + (N1_SITE2 && N1_ROW_W == 32)) return n1_err ? n1_err : "out of memory for the core";
     data_cache_hit_writeback_invalidate(area - 16, nslot * SLOT + 16);
     nbase = nslot; slots_for(N1_WIN); if (from[5] > nslot - 12) return "too few slots";
 #if defined(N1_SDF) && N1_SDF
