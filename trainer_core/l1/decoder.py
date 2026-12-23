@@ -310,8 +310,11 @@ class Weights:
         if f16:
             if self._rows_f16 is None:
                 self._rows_f16 = self.pack.engram_rows()
-            return np.asarray(self._rows_f16[keys], dtype=np.float32)
-        table = self.state["engram.rows.weight"]
+            table = self._rows_f16
+        else:
+            table = self.state["engram.rows.weight"]
+        if table.shape[0] != sum(BANKS):   # keys are hashed for these bank sizes: another table reads wrong rows
+            raise ValueError(f"memory table has {table.shape[0]} rows; this decoder is built for {sum(BANKS)}")
         return np.asarray(table[keys], dtype=np.float32)
 
 

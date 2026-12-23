@@ -125,6 +125,18 @@ def test_derive_positions_before_hashing_or_reject_mixed_history(toy):
             run(ids, segment=[0, 1, 0, 1, 2, -1])
 
 
+def test_engram_rows_refuses_a_table_of_other_bank_sizes():
+    class Bigger(_Rows):
+        shape = (_Rows.shape[0] * 2, 32)
+
+    keys = np.array([0, 1])
+    fits = decoder.Weights(None, {"engram.rows.weight": _Rows()}, REFINEMENT)
+    assert fits.engram_rows(keys, False).shape == (2, 32)
+    other = decoder.Weights(None, {"engram.rows.weight": Bigger()}, REFINEMENT)
+    with pytest.raises(ValueError, match="memory table"):
+        other.engram_rows(keys, False)
+
+
 def test_fp16_and_ideal_kv_stay_finite(toy):
     weights, ids, pos, segment = toy
     for name in ("fp16", "ideal_kv"):
