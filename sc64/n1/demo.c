@@ -231,7 +231,21 @@ static int nocard;
 #endif
 #ifdef N1_AHEAD
 /* on: n1_st holds the first n1_st->n pieces of the prompt that goes with fact card `card` (-1 none), whose own pieces are nf */
-static struct { int on, card, nf; } ahead;
+static struct { int on, card, nf, sure;   /* sure: pieces to go back to if the guessed end is wrong, -1 no guess */
+#ifdef N1_EMU
+    uint32_t row;
+#endif
+} ahead;
+static float (*ahead_raw)[N1_RAW];              /* the engram filter's ring of the last 4 positions, as it was before the guess */
+/* a guessed end that want[0..nw) does not begin with is forgotten, the ring with it: positions read since have overwritten older ones there */
+static void ahead_unguess(const void *want, int nw) {
+    if (ahead_raw && ahead.sure >= 0 && (n1_st->n > nw || memcmp(n1_st->ids, want, 2 * n1_st->n))) { n1_st->n = ahead.sure; memcpy(n1_st->raw, ahead_raw, sizeof n1_st->raw);
+#ifdef N1_EMU
+        emu_row = ahead.row;
+#endif
+        ahead.sure = -1;
+    }
+}
 #endif
 static void run(int q, int id, n1_samp sp) {
     int n = PQ(q, n), t = 0, nf = 0, asked = !strncmp(PQ(q, text), "Question", 8); const uint16_t *ids = PQ(q, ids); char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0;
@@ -249,6 +263,7 @@ static void run(int q, int id, n1_samp sp) {
     if (!facts_err && fact_for(q) >= 0 && (nf = n1_fact_get(fact_for(q), fids, ftext))) {   /* "<fact ids> newline <prompt ids>"; the stored state covers the fact, newline and "Question:" */
         fids[nf] = 199; memcpy(fids + nf + 1, PQ(q, ids), 2 * n); n += nf + 1; ids = fids;
 #ifdef N1_AHEAD
+        if (got) ahead_unguess(fids, n - 1), got = n1_st->n;
         if (got && got < n && !memcmp(n1_st->ids, fids, 2 * got)) i0 = got; else { got = 0; n1_st->n = 0;
 #endif
         i0 = n1_fact_take(nf, fids);
@@ -269,6 +284,7 @@ static void run(int q, int id, n1_samp sp) {
     add(PQ(q, text), strlen(PQ(q, text)), DIM);
     int kept = q < NPROMPT ? n - 1 : N1_ST_ASK;    /* the pieces a stored state covers: all but the last of a built-in prompt, "Question:" of a typed one */
 #ifdef N1_AHEAD
+    if (!nf && got) { ahead_unguess(ids, n - 1); got = n1_st->n; }
     if (!nf && got) { if (got < n && !memcmp(n1_st->ids, ids, 2 * got)) i0 = got; else got = 0, n1_st->n = 0; }
 #ifdef SELFTEST
     debugf("GOT,%d,%d,%d\n", id, got, n);
@@ -413,9 +429,18 @@ static void find(const char *s) {
 #ifdef N1_AHEAD
 /* Read ahead: in the gaps between key presses the question's finished words (all of it once it ends in '?', but never the prompt's last piece) are read
  * behind the card the search picks for them; a changed card or an edit starts again from the stored state. run() goes on from there. */
-static struct { n1_kbd kbd; uint16_t want[N1_ST_POS + 1 + 64]; char seen[N1_ASK_MAX + 1], part[N1_ASK_MAX + 1], fact[N1_FACT_TEXT]; } *ab;    /* from the heap: */
+static struct { n1_kbd kbd; uint16_t want[N1_ST_POS + 1 + 64]; char seen[N1_ASK_MAX + 1], part[N1_ASK_MAX + 1], fact[N1_FACT_TEXT];
+#ifdef N1_AHEAD
+    char line[N1_ASK_MAX + 1]; uint32_t at; int guessed;   /* the whole line, when it last changed, and whether its end has been guessed */
+#endif
+} *ab;    /* from the heap: */
 static int kbd_r, typing, nwant;                                                                   /* in .bss it crossed an 8 KB boundary */
-static void ahead_buf(void) { if (!ab) ab = calloc(1, sizeof *ab); }
+static void ahead_buf(void) {
+    if (!ab) ab = calloc(1, sizeof *ab);
+#ifdef N1_AHEAD
+    if (!ahead_raw) ahead_raw = malloc(sizeof n1_st->raw);
+#endif
+}
 #ifdef N1_EMU
 static uint32_t row0; static int rows_set;
 #endif
@@ -424,7 +449,11 @@ static void type_keys(void) { if (!typing || kbd_r || !pressed) return; uint32_t
 /* presses fed to the real keyboard loop, one each 200 ms of console time, so tokens run between and under them. The card is forced to the whole
  * question's: the emulator replays the table rows of that prompt only */
 static uint16_t *feed; static int feeds, fed, forced = -2, reloads; static uint32_t fed_at;
-static void ahead_site(void) { keys(); if (fed < feeds && !pressed && TICKS_READ() - fed_at > TICKS_FROM_MS(200)) { pressed = feed[fed++]; fed_at = TICKS_READ(); } type_keys(); }
+#define FEED_WAIT 0xFFFF                        /* in feed: no press for 24 s */
+static void ahead_site(void) {
+    keys(); if (fed < feeds && !pressed && TICKS_READ() - fed_at > TICKS_FROM_MS(feed[fed] == FEED_WAIT ? 24000 : 200)) { if (feed[fed] != FEED_WAIT) pressed = feed[fed]; fed++; fed_at = TICKS_READ(); }
+    type_keys();
+}
 #else
 static void ahead_site(void) { keys(); type_keys(); }
 #endif
@@ -435,10 +464,10 @@ static void ahead_want(const char *s, int card) {
     if (end) m = typed.n - 4;              /* run() may ask "\nThink:" for "\nAnswer:": only the newline is common, read no further */
 #endif
     if (ahead.on && ahead.card == card) {                  /* the same card: go on if what was read still begins the prompt */
-        memcpy(ab->want + head, typed.ids, 2 * m); nwant = head + m;
+        memcpy(ab->want + head, typed.ids, 2 * m); nwant = head + m; ahead_unguess(ab->want, nwant);
         if (n1_st->n <= nwant && !memcmp(n1_st->ids, ab->want, 2 * n1_st->n)) return;
     }
-    int nf = 0, i0 = 0; ahead.on = 0; n1_st->n = 0;
+    int nf = 0, i0 = 0; ahead.on = 0; n1_st->n = 0; ahead.sure = -1;
 #ifdef SELFTEST
     reloads++;
 #endif
@@ -459,8 +488,31 @@ static int ahead_step(void) {
     if (!ahead.on || n1_err || n1_st->n >= nwant) return 0;
     n1_step(n1_st, ab->want[n1_st->n], y); if (n1_sd_bad || n1_err) { pi_disarm(); n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
 }
+/* The typist has stopped for a second: read on as if the question ends here, with "?" and the cue, so that Enter finds it read. What was read
+ * before the guess stays; ahead_unguess goes back to it if the typing goes on another way */
+#ifndef T_GUESS
+#define T_GUESS '?'                             /* a test build guesses wrong on purpose */
+#endif
+static int ahead_guess(void) {
+    int len = strlen(ab->line); while (len && ab->line[len - 1] == ' ') len--;
+    if (!ahead_raw || !ahead.on || n1_err || ab->guessed || !len || len >= N1_ASK_MAX || ab->line[len - 1] == T_GUESS || TICKS_READ() - ab->at < TICKS_FROM_MS(1000)) return 0;
+    if (ahead.sure < 0 && n1_st->n < nwant) return 0;              /* what was typed is read first */
+    char g[N1_ASK_MAX + 2]; memcpy(g, ab->line, len); g[len] = 0; ab->guessed = 1; find(g);
+#ifdef SELFTEST
+    if (forced != -2) typed_fact = forced;
+#endif
+    g[len] = T_GUESS; g[len + 1] = 0; ahead_want(g, typed_fact);
+    if (ahead.on && ahead.sure < 0) { ahead.sure = n1_st->n; memcpy(ahead_raw, n1_st->raw, sizeof n1_st->raw);
+#ifdef N1_EMU
+        ahead.row = emu_row;
+#endif
+    }
+    return 1;
+}
 static int ahead_idle(void) {                             /* 1 if there was something to do */
-    const char *k = ab->kbd.s; int len = ab->kbd.len; if (len && k[len - 1] != '?') while (len && k[len - 1] != ' ') len--;
+    const char *k = ab->kbd.s; int len = ab->kbd.len;
+    if (strcmp(ab->line, k)) snprintf(ab->line, sizeof ab->line, "%s", k), ab->at = TICKS_READ(), ab->guessed = 0;
+    if (len && k[len - 1] != '?') while (len && k[len - 1] != ' ') len--;
     while (len && k[len - 1] == ' ') len--;
     if (!len) return 0;
     if ((int)strlen(ab->seen) != len || memcmp(ab->seen, k, len)) {
@@ -470,11 +522,11 @@ static int ahead_idle(void) {                             /* 1 if there was some
 #endif
         ahead_want(ab->seen, typed_fact); return 1;
     }
-    return ahead_step();
+    return ahead_step() || ahead_guess();
 }
 /* the keyboard screen: 1 and typed holds the question, 0 back to the menu */
 static int ask(void) {
-    ahead_buf(); memset(&ab->kbd, 0, sizeof ab->kbd); kbd_r = 0; pressed = 0; ab->seen[0] = 0; ahead.on = 0;
+    ahead_buf(); memset(&ab->kbd, 0, sizeof ab->kbd); kbd_r = 0; pressed = 0; ab->seen[0] = 0; ahead.on = 0; ahead.sure = -1; ab->line[0] = 0; ab->guessed = 0;
 #ifdef N1_EMU
     rows_set = 0;
 #endif
@@ -499,9 +551,9 @@ static void ahead_live(int id, const char *s) {
     static n1_kbd k; memset(&k, 0, sizeof k); if (!feed) feed = malloc(2 * 1024); feeds = fed = 0; reloads = 0;
     quiet = 1; find(s); forced = typed_fact; const char *end = s + strlen(s), *cut = end;
     for (int w = 0; w < 2 && cut > s; w++) { cut--; while (cut > s && cut[-1] != ' ') cut--; }
-    if (id & 1) { type_in(&k, s, end); } else {
+    if (id & 1) { type_in(&k, s, end - 1); feed[feeds++] = FEED_WAIT; type_in(&k, end - 1, end); } else {     /* a pause before the "?" */
         const char *mid = cut; while (mid < end && *mid != ' ') mid++; mid++;            /* typed as far as that word and its space */
-        type_in(&k, s, mid); for (int w = 0; w < 6; w++) press(&k, 0);
+        type_in(&k, s, mid); feed[feeds++] = FEED_WAIT;      /* a pause mid-way: the guessed end is wrong and is taken back */
         while (k.len > cut - s) press(&k, K_BACK);
         type_in(&k, cut, end); }
     press(&k, K_START); fed_at = TICKS_READ(); uint32_t t0 = fed_at;
