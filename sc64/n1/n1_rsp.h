@@ -499,7 +499,7 @@ static const uint8_t *n1_asked(int n) {
 #endif
     return ok ? sf_out : 0;
 }
-static int n1_stuck(void) { return sf.state == SF_HUNG; }
+static int n1_stuck(void) { if (sf.state != SF_HUNG) return 0; n1_sd_bad = 1; return 1; }   /* zeros stand in: the step failed, even if the command ends later */
 #else
 static void n1_ask(const uint32_t *row, int n) { sd_tok++; }
 static const uint8_t *n1_asked(int n) { return 0; }

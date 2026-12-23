@@ -59,7 +59,11 @@ static void sf_drain(void) {
     if (sf.state == SF_RUN) sf.state = SF_IDLE; enable_interrupts();
 }
 /* after a token. The error is raised only here: the demo's wait loops stop waiting once n1_err is set, so raising it inside a token leaves the rest of it computing on unfinished data */
-static void sf_end(void) { sf_drain(); if (sf.state == SF_HUNG) n1_err = "SD stuck"; }
+static void sf_end(void) {
+    sf_drain(); if (sf.state != SF_HUNG) return;
+    n1_err = "SD stuck";
+    disable_interrupts(); pi_boot(); if (!(sf_r(0x1FFF0000u) >> 31)) sf.state = SF_IDLE; enable_interrupts();   /* it ended after all: report it once */
+}
 /* first use of the rows. 1: they are in sf_out in the order asked; 0: use n1_row() */
 static int sf_wait(void) {
     sf.t_need += TICKS_READ() - sf.t0;

@@ -285,6 +285,7 @@ static void run(int q, int id, n1_samp sp) {
 #endif
     }
 #endif
+    if (n1_err) { pi_disarm(); fail(n1_err, 1); return; }      /* raised between tokens: none may start on it (FPU trap) */
     int start = n;                             /* the first piece that the repetition penalty counts */
 #ifdef N1_SPLIT
     float sum[4] = { 0 };                      /* ms: all, SD rows, cart, waiting for the RSP */
@@ -430,6 +431,9 @@ static void ahead_site(void) { keys(); type_keys(); }
 static void ahead_want(const char *s, int card) {
     int end = s[strlen(s) - 1] == '?'; if (!ask_encode_as(s, end ? "\nAnswer:" : "")) return;
     int m = typed.n - end, head = ahead.nf ? ahead.nf + 1 : 0;
+#ifdef N1_THINK
+    if (end) m = typed.n - 4;              /* run() may ask "\nThink:" for "\nAnswer:": only the newline is common, read no further */
+#endif
     if (ahead.on && ahead.card == card) {                  /* the same card: go on if what was read still begins the prompt */
         memcpy(ab->want + head, typed.ids, 2 * m); nwant = head + m;
         if (n1_st->n <= nwant && !memcmp(n1_st->ids, ab->want, 2 * n1_st->n)) return;
@@ -452,8 +456,8 @@ static void ahead_want(const char *s, int card) {
     ahead.on = 1; ahead.card = card; ahead.nf = nf;
 }
 static int ahead_step(void) {
-    if (!ahead.on || n1_st->n >= nwant) return 0;
-    n1_step(n1_st, ab->want[n1_st->n], y); if (n1_sd_bad || n1_err) { n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
+    if (!ahead.on || n1_err || n1_st->n >= nwant) return 0;
+    n1_step(n1_st, ab->want[n1_st->n], y); if (n1_sd_bad || n1_err) { pi_disarm(); n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
 }
 static int ahead_idle(void) {                             /* 1 if there was something to do */
     const char *k = ab->kbd.s; int len = ab->kbd.len; if (len && k[len - 1] != '?') while (len && k[len - 1] != ' ') len--;
