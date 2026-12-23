@@ -8,7 +8,7 @@ plug() { for t in 1 2 3; do ssh -n -o BatchMode=yes studio /usr/local/bin/python
 plug off || exit 1
 sleep 5
 $DEP sd mkdir t64n1 </dev/null >/dev/null 2>&1; bad=0
-for f in "$D"/card/*.bin; do n=t64n1/$(basename "$f")
+for f in "$D"/card/*.bin "$D"/card/*.i4; do [ -f "$f" ] || continue; n=t64n1/$(basename "$f")   # .i4: the faces, only with T64_HIRES=1
     rm -f $C; if $DEP sd download "$n" $C </dev/null >/dev/null 2>&1 && cmp -s "$f" $C; then echo "card ok (kept) $n"; continue; fi
     # The ROM takes a file only in one piece, and the card writes a new file into the first free holes: the 15 MB facts32 file came out in pieces
     # ("FACTS,no facts, stage 32"), also under a new name. So a filler first takes the holes, the file lands after it, and the filler is removed.

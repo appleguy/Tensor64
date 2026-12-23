@@ -9,7 +9,7 @@ cmd=${1:?build, test or card}
 if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/step5-${2:?name}/exact"; fi   # a new test starts unproven
 if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
 # Typed questions and hidden table reads are on. T64_ASK=0 builds without typed questions, T64_SDF=0 without hidden reads.
-ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"
+ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"; [ "${T64_HIRES:-0}" != 1 ] || XF="$XF -DN1_HIRES"
 SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
@@ -57,6 +57,8 @@ build)
     [ -n "${T64_NOPREVIEW:-}" ] || python3 "$N/preview.py" "$N" "$W/img" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/preview.md"   # every Varied text the demo can show: read it
     mac "[ ! -e ~/$T ] && mkdir -p ~/$T/obj ~/$T/img && cd ~/$BASE && cp -R inc prompts.bin ~/$T/ && cp obj/{options,exact,fast}.inc ~/$T/obj/"
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
+    R="$N/../../Markdown-Renderer/console"; xxd -i < "$R/terminal.i4" > "$W/t64_font.inc"; scp -q "$R/t64_cells.h" "$W/t64_font.inc" "mac.local:$T/"   # for T64_HIRES=1
+    [ "${T64_HIRES:-0}" != 1 ] || [ ! -d "$W/card" ] || cp "$R/body.i4" "$R/pixel.i4" "$W/card/"   # the faces the menu can change to
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
     TK=""; if [ "$ASK" != 0 ]; then scp -q "$W/n1_bpe.bin" "$W/n1_wp.bin" "mac.local:$T/"; scp -qr "$W/card" "mac.local:$T/"; TK="--tok ."; fi

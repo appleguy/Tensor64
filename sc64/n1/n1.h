@@ -762,6 +762,9 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     n1_w4_go(1, 1, n1_load(b[4]), 1152); n1_w4_go(1, 2, n1_load(b[5]), 1152); n1_glu(a, 1, 1152); k = n1_w4_mul(a, 2, 0, 1152);
     n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); n1_dead(a, sizeof a); for (int i = 0; i < 512; i++) x[i] += r[i]; n1_dead(r, 2048);
 }
+#ifdef N1_HIRES   /* for the screen's monitor: the newest piece's row in each bank and the first read's gate (below 0: none) */
+static struct { uint32_t row[8]; unsigned active; float gate; } n1_seen = { .gate = -1 };
+#endif
 #ifdef N1_SDF
 /* the rows of the newest token in table order: 8, fewer at the start of a text */
 static int n1_rows(const n1_state *s, uint32_t *row) {
@@ -787,6 +790,9 @@ static void n1_recall(float *x, const float *f, const uint8_t *w, int queued) {
     n1_w4_prep(0, f, N1_FEAT, n1_peak(f, N1_FEAT)); n1_w4_go(0, 0, w, 1024); n1_w4_get(kv, 0, 0, 1024); if (queued) n1_freed(); const float *k = kv, *v = kv + 512;
     n1_rms(xr, x, ~0u); n1_rms(kr, k, ~0u); float g = 0; for (int i = 0; i < 512; i++) { float m = xr[i] * kr[i]; g = i ? g + m : m; }
     g = n1_sig(g / sqrtf(512.f)); for (int i = 0; i < 512; i++) x[i] += g * v[i];
+#ifdef N1_HIRES
+    if (n1_seen.gate < 0) n1_seen.gate = g;
+#endif
 }
 static float n1_feat[N1_FEAT] N1_A16;         /* this token's features; with N1_SITE2 == 1 read again after the first pass */
 #if N1_SITE2 == 2
@@ -799,12 +805,18 @@ static void n1_engram(float *x, n1_state *s) {
 #ifdef N1_SDF
     const uint8_t *got = n1_asked(p < 1 ? 0 : p < 2 ? 1 : p < 3 ? 4 : 8);
 #endif
+#ifdef N1_HIRES
+    n1_seen.active = p < 1 ? 0 : p < 2 ? 1 : p < 3 ? 4 : 8; n1_seen.gate = -1;
+#endif
     for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[N1_ROW_BYTES];
         if (p < order - 1) { memset(raw + N1_ROW_W * b, 0, 4 * N1_ROW_W);
 #if N1_SITE2 == 2
             memset(raw + N1_FEAT + N1_ROW_W * b, 0, 4 * N1_ROW_W);
 #endif
         } else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
+#ifdef N1_HIRES
+            n1_seen.row[b] = r;
+#endif
 #ifdef N1_SDF
             if (got) memcpy(h, got + ((N1_ROW_BYTES + 7) & ~7) * b, N1_ROW_BYTES); else if (n1_stuck()) memset(h, 0, N1_ROW_BYTES); else      /* stuck card: finish the token on zeros, then the program stops with n1_err */
 #endif
