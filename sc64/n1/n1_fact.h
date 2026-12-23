@@ -1,5 +1,5 @@
 /* n1_fact.h: facts whose stored states were made on the PC (host_facts.c), read from the card by fact number. Include after n1_state.h. Off unless N1_FACTS.
- * Three files in t64n1/ on the card, each in one piece (checked once), then read by sector. All numbers big-endian.
+ * Three files in t64n1/ on the card, their places found once, then read by sector. All numbers big-endian.
  *   facts-<image>.bin    sector 0: "N1FACTS1", count, sectors per 16-piece record, per 32-piece record, 0, N1_IMAGE (64 bytes); sector 1 + k: pieces, record, text
  *   facts16-<image>.bin  records of facts of up to 16 pieces; facts32-<image>.bin: 17 to 32 pieces
  * A record is the stored state of n1_state.h (ids[128], raw, ks, vs, cache blocks), padded to whole sectors. */
@@ -35,8 +35,9 @@ static void n1_fact_bias(float *y, const uint16_t *fact, int nf, const uint16_t 
 #else
 #define N1_FACT_FILES 3
 #endif
-static uint32_t fact_at[N1_FACT_FILES], fact_secs[N1_FACT_FILES], fact_count; static int fact_extra;
+static uint32_t fact_secs[N1_FACT_FILES], fact_count; static int fact_extra;
 #ifdef N1_EMU   /* the emulator has no card: the ROM holds the three files where the stored states go, behind a sector naming their first sectors */
+static uint32_t fact_at[N1_FACT_FILES];
 static int n1_fact_read(int f, uint32_t s, uint32_t count, uint8_t *d) {
     if (s + count > fact_secs[f]) return 0;
 #ifdef N1_MATCH     /* the word table is far too big for the ROM: only the rows the test asks for, behind two sectors naming them (make_match.py --emu) */
@@ -52,25 +53,33 @@ static int fact_files(void) {
     return 0;
 }
 #else
+/* where each file lies, as runs of consecutive clusters (a fresh copy is one run; a used card may give a file several): the run's first sector
+ * in its file and on the card. All files share the entries */
+enum { FACT_RUNS = 96 };
+static struct { uint32_t sec, lba; } fact_run[FACT_RUNS]; static int fact_end[N1_FACT_FILES];   /* one past each file's last run */
 static int n1_fact_read(int f, uint32_t s, uint32_t count, uint8_t *d) {
     if (s + count > fact_secs[f]) return 0;
-    for (uint32_t at = 0, k; at < count; at += k) { k = count - at < 64 ? count - at : 64; LBA_t l = (LBA_t)fact_at[f] + s + at;
+    for (uint32_t at = 0, k; at < count; at += k) { int i = fact_end[f] - 1; while (fact_run[i].sec > s + at) i--;       /* every file's first run is at 0 */
+        k = count - at < 64 ? count - at : 64; if (i + 1 < fact_end[f] && k > fact_run[i + 1].sec - (s + at)) k = fact_run[i + 1].sec - (s + at);
+        LBA_t l = (LBA_t)fact_run[i].lba + (s + at - fact_run[i].sec);
         if (disk_read(0, d + 512 * at, l, k) != RES_OK && disk_read(0, d + 512 * at, l, k) != RES_OK) return 0; }
     return 1;
 }
-/* first card sector and size of each file; 0 = ok, else the stage that failed */
+/* the runs and size of each file; 0 = ok, else the stage that failed */
 static int fact_files(void) {
     static const char *const name[N1_FACT_FILES] = { "t64n1/facts-" N1_IMAGE ".bin", "t64n1/facts16-" N1_IMAGE ".bin", "t64n1/facts32-" N1_IMAGE ".bin",
 #ifdef N1_MATCH
         "t64n1/words-" N1_IMAGE ".bin", "t64n1/codes-" N1_IMAGE ".bin", "t64n1/keys-" N1_IMAGE ".bin",
 #endif
-    }; static FIL f;
+    }; static FIL f; int runs = 0;
     for (int i = 0; i < N1_FACT_FILES; i++) {
         if (f_open(&f, name[i], FA_READ) != FR_OK) return 10 + i;          /* no drive prefix: this is FatFs itself */
-        FATFS *fs = f.obj.fs; uint32_t bytes = 512 * fs->csize, size = (uint32_t)f_size(&f), n = (uint32_t)(((uint64_t)size + bytes - 1) / bytes), first = 0;
-        for (uint32_t c = 0; c < n; c++) { uint64_t o = (uint64_t)(c + 1) * bytes; if (f_lseek(&f, o > size ? size : o) != FR_OK) return 20 + i;
-            if (!c) first = f.clust; else if (f.clust != first + c) return 30 + i; }   /* not in one piece: copy it again to a fresh card */
-        fact_at[i] = n ? (uint32_t)(fs->database + (LBA_t)(first - 2) * fs->csize) : 0; fact_secs[i] = size / 512; f_close(&f);
+        FATFS *fs = f.obj.fs; uint32_t bytes = 512 * fs->csize, size = (uint32_t)f_size(&f), n = (uint32_t)(((uint64_t)size + bytes - 1) / bytes);
+        for (uint32_t c = 0, last = 0; c < n; c++) { uint64_t o = (uint64_t)(c + 1) * bytes; if (f_lseek(&f, o > size ? size : o) != FR_OK) return 20 + i;
+            if (!c || f.clust != last + 1) { if (runs == FACT_RUNS) return 30 + i;      /* in too many pieces: copy it again to a fresh card */
+                fact_run[runs].sec = c * fs->csize; fact_run[runs++].lba = (uint32_t)(fs->database + (LBA_t)(f.clust - 2) * fs->csize); }
+            last = f.clust; }
+        fact_end[i] = runs; fact_secs[i] = size / 512; f_close(&f);
     }
     return 0;
 }
