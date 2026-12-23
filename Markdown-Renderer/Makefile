@@ -23,8 +23,18 @@ build/t64-md-test: $(CORE) $(DECODER) tests/test_renderer.c renderer.h fonts/fon
 	$(CC) $(CFLAGS) $(INCLUDES) $(DEFINES) \
 	    $(CORE) $(DECODER) tests/test_renderer.c -o $@
 
-test: build/t64-md-preview build/t64-md-test
+build/t64-cell-preview: console/preview.c console/t64_cells.h | build
+	$(CC) $(CFLAGS) $< -o $@ -lm
+
+build/t64-cell-bake: console/bake.c | build
+	$(CC) $(CFLAGS) $< -o $@ $$($(PKG_CONFIG) --cflags --libs freetype2)
+
+build/t64-cell-test: console/test_cells.c console/t64_cells.h | build
+	$(CC) $(CFLAGS) $< -o $@ -lm
+
+test: build/t64-md-preview build/t64-md-test build/t64-cell-test
 	./build/t64-md-test
+	@for face in console/*.i4; do ./build/t64-cell-test < "$$face" || exit 1; done
 	python3 -m unittest discover -s tests -p 'test_*.py'
 demo: build/t64-md-preview
 	./build/t64-md-preview --input samples/showcase.md \
