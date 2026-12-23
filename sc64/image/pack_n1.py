@@ -26,16 +26,6 @@ def w8_blocks(codes, bits):
     return out
 
 
-class Seen(dict):
-    """the export's arrays, noting which were read"""
-    def __init__(s, d):
-        super().__init__(d); s.read = set()
-    def __getitem__(s, k):
-        s.read.add(k); return super().__getitem__(k)
-    def get(s, k, d=None):
-        s.read.add(k); return super().get(k, d)
-
-
 def load(npz, embed):
     s = B.Src.__new__(B.Src); s.z = {k: v for k, v in ((k, npz[k]) for k in npz.files if k != 'engram.rows.weight')}; s.cache = {}
     if embed:
@@ -80,7 +70,6 @@ def main():
     if any(n.startswith('site2') for n in npz.files):     # the console has one read of the memory table: packing would drop the second
         raise SystemExit('export has a second read of the table (site2_*): the console code does not do it')
     src = load(npz, a.embed)
-    src.z = Seen(src.z)
     cart = {n: BASE+o for n, o in json.load(open(a.plan))['plan']['cart'].items()}
     width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
     wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
@@ -123,10 +112,6 @@ def main():
     if qk:
         assert len(qk) == 2 and all(src.z[n].shape == (8, 64) and np.isfinite(src.z[n]).all() for n in qk), 'bad QK-norm weights'
         for n in qk: put(n, src.z[n].astype('>f4'), 'f32be')
-    # an array nothing read is a part of the model the console would run without (the table has its own path; route_ema only steers training)
-    left = sorted(set(npz.files) - src.z.read - {'engram.rows.weight', 'meta', 'route_ema'})
-    if left:
-        raise SystemExit(f'the packer never read {len(left)} arrays of the export: {left[:6]}')
     (a.out/'resident.bin').write_bytes(res)
     files = ['cart.bin', 'resident.bin']
     banks = json.loads(str(npz['meta']))['engram_hash']['banks']

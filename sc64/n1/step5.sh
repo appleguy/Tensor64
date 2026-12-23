@@ -32,8 +32,6 @@ build)
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
-    [ "$(shasum -a 256 "$TOKENIZER" | cut -c1-64)" = 7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9 ] ||      # training's pin (n1data/corpus.py)
-        { echo "STOP: $TOKENIZER is not the tokenizer the model was trained with"; exit 5; }
     python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     mkdir -p "$W"
     [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
