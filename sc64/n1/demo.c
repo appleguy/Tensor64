@@ -252,13 +252,13 @@ static void run(int q, int id, n1_samp sp) {
         if (got && got < n && !memcmp(n1_st->ids, fids, 2 * got)) i0 = got; else { got = 0; n1_st->n = 0;
 #endif
         i0 = n1_fact_take(nf, fids);
-        add("Found: ", 7, DIM); add(ftext, strlen(ftext), WHITE); add("\n", 1, DIM);
 #ifdef N1_EMU
         if (i0) emu_row += 8 * i0 - 19;        /* the rows of the tokens not read (i0 >= 3) */
 #endif
 #ifdef N1_AHEAD
         }
 #endif
+        add("Found: ", 7, DIM); add(ftext, strlen(ftext), WHITE); add("\n", 1, DIM);
     }
 #endif
 #ifdef N1_THINK
