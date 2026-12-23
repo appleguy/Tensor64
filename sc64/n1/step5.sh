@@ -34,6 +34,7 @@ build)
     done
     python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     mkdir -p "$W"
+    [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
     if [ "${T64_ROWS8:-}" = 1 ]; then   # 8-bit table rows: the 16-bit image stays in img16
         python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img16"; python3 "$N/../image/rows8.py" "$W/img16" "$W/img"
     else python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"; fi

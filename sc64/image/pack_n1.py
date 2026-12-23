@@ -66,7 +66,10 @@ def main():
     side = Path(a.npz+'.json')
     if not side.exists() or sha(a.npz) not in side.read_text():
         raise SystemExit('export does not match the sha256 in '+str(side))
-    npz = np.load(a.npz, allow_pickle=False); src = load(npz, a.embed)
+    npz = np.load(a.npz, allow_pickle=False)
+    if any(n.startswith('site2') for n in npz.files):     # the console has one read of the memory table: packing would drop the second
+        raise SystemExit('export has a second read of the table (site2_*): the console code does not do it')
+    src = load(npz, a.embed)
     cart = {n: BASE+o for n, o in json.load(open(a.plan))['plan']['cart'].items()}
     width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
     wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
