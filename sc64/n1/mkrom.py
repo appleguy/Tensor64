@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin] [--state STATE.bin]: program (< 2 MiB) + cart image + resident + inputs + stored prompt states (host_state.c)"""
+"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin] [--state STATE.bin] [--tok TABLEDIR]: program (< 2 MiB) + cart image + resident + inputs + stored prompt states (host_state.c)"""
 import struct, sys, re, json, hashlib, os, subprocess, tempfile
-a = sys.argv[1:]; st = a.pop(a.index('--state') + 1) if '--state' in a else None; p, d, o, *i = [x for x in a if x != '--state']; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
+a = sys.argv[1:]; st = a.pop(a.index('--state') + 1) if '--state' in a else None; tk = a.pop(a.index('--tok') + 1) if '--tok' in a else None; p, d, o, *i = [x for x in a if x not in ('--state', '--tok')]; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
 m = json.load(open(d+'/manifest.json'))['files']; hd = open(d+'/n1_map.h').read()
 for f in ('cart.bin', 'resident.bin'): assert hashlib.sha256(open(d+'/'+f, 'rb').read()).hexdigest() == m[f]['sha256'], f+' differs from the manifest'
 with tempfile.TemporaryDirectory() as t: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_map.py'), d, t+'/m'], check=True); assert open(t+'/m').read() == hd, 'n1_map.h does not fit this image: run gen_map.py'
@@ -10,6 +10,10 @@ assert os.path.getmtime(e) <= os.path.getmtime(p), 'the ROM is older than its EL
 if os.path.basename(p) != 'layer.z64': assert re.search(r'N1_IMAGE "(.*?)"', hd)[1].encode() in elf, 'program was built with another map'
 rom = bytearray(prog.ljust(0x200000, b'\0')+open(d+'/cart.bin', 'rb').read()[0x200000:])
 assert len(prog) <= 0x1E0000                    # n1_map.h: blocks under the USB log buffer are read from a copy
+if tk:                                          # demo.c's N1_TOK_OFF, in the free ROM below that buffer
+    assert len(prog) <= 0x180000
+    for name, at, room in (('n1_bpe.bin', 0x180000, 0x2000), ('n1_wp.bin', 0x182000, 0x40000)):   # gen_tok.py; the second is only for the fact search
+        if os.path.exists(f := os.path.join(tk, name)): t = open(f, 'rb').read(); assert len(t) <= room; rom[at:at+len(t)] = t
 for a, b in re.findall(r'o == (\d+)u \? (\d+)u', open(d+'/n1_map.h').read()): a, b = int(a), int(b); rom[b:b+41280] = rom[a:a+41280]; print('copied %#x to %#x' % (a, b))
 # dense 4-bit matrices: from two columns per byte to two rows per byte, the layout the experts already have. Tile, 1032 bytes: [2 halves][64 columns][8 rows], row r in the low and row r + 8 in the high four bits; then 4 scales
 def rows(b):

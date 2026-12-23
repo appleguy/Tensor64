@@ -37,7 +37,7 @@ for L, A in enumerate('ABCDE'):
     for e in range(256): w4(f'{A}.expert{e}', get(f'{A}.expert{e}'), [c+p for p in ('gate', 'up', 'down')], unpack_pair, e)
     w4(A+'.qkv', join(A+r'\.qkv\.\d+'), [c+f'attention.{p}.weight' for p in 'qkv']); w4(A+'.o', join(A+r'\.o\.\d+'), [c+'attention.o.weight'])
     w4(A+'.shared', get(A+'.shared'), [c+f'shared.{p}.weight' for p in ('gate', 'up', 'down')])
-    for p in (2, 3): w4(f'{A}{p}.adapter', get(f'{A}{p}.adapter'), [c+f'adapters.{p-2}.{q}.weight' for q in (0, 1)])
+    for p in range(2, z['route_offset'].shape[0]//5 + 1): w4(f'{A}{p}.adapter', get(f'{A}{p}.adapter'), [c+f'adapters.{p-2}.{q}.weight' for q in (0, 1)])
     w8(A+'.route', join(A+r'\.route\.\d+'), z[c+'router.weight.codes'], z[c+'router.weight.scales'])
 for i, n in enumerate(('stem0', 'stem1', 'coda')):
     for k, t in D.items(): w4(f'{n}.{k}', join(rf'{n}\.{k}\.\d+'), [f'dense.{i}.{t}.weight'])
@@ -58,6 +58,6 @@ for n, r in M['resident'].items():
 for f, r in M['files'].items():                    # whole files: the checks above do not see bytes outside blocks, or a table that is gone
     same('file '+f, (O/f).exists() and hashlib.file_digest(open(O/f, 'rb'), 'sha256').hexdigest() == r['sha256'])
 if (O/'engram_rows.bin').exists():
-    same('engram rows', np.array_equal(np.memmap(O/'engram_rows.bin', '>f2', 'r').reshape(-1, 32), z['engram.rows.weight']))
+    same('engram rows', np.array_equal(np.memmap(O/'engram_rows.bin', '>f2', 'r').reshape(-1, z['engram.rows.weight'].shape[1]), z['engram.rows.weight']))
 print(f"cart blocks read {len(used)}/{len(M['cart'])}, resident {len(M['resident'])}, sd {(O/'engram_rows.bin').exists()}, bad {len(bad)}", bad[:10])
 sys.exit(bool(bad))

@@ -71,7 +71,12 @@ static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x534300
 #endif
 static void ld_pause(void);
 /* also stops the background reads until the model needs them again */
-static void pi_disarm(void) { ld_pause(); if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
+#if defined(N1_SDF) && N1_SDF
+static void sf_end(void);
+#else
+#define sf_end() ((void)0)
+#endif
+static void pi_disarm(void) { ld_pause(); sf_end(); if (armed) { disable_interrupts(); pi_arm(0); enable_interrupts(); } }
 static void pi_dma(uint32_t ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; pi_idle(); REG(0x10) = 2; }
 static void pi_ready(void) {                   /* PWD0 window open; PI idle, interrupts off */
     if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = v != 0; }
@@ -85,7 +90,13 @@ typedef struct { uint32_t at, ram, step, size; int n, need, tick; } ld_item;    
 static struct { ld_item q[NQ]; uint32_t cart, ram, left, last, save[2]; int put, blk, pre; volatile int freed, tick, done, busy, hold; } ld;
 static void pi_go(uint32_t ram, uint32_t cart, uint32_t n) { REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; }
 static uint32_t ld_n, t_rest, rest_t;          /* bytes read in the background, time without such a read */
+#if defined(N1_SDF) && N1_SDF
+#include "sdf.h"
+#else
+#define sf_step() ((void)0)
+#endif
 static void ld_step(void) {                    /* PI idle, interrupts off: start the next burst or stop */
+    sf_step();
     if (ld.hold || (!ld.left && (ld.done == ld.put || ld.q[ld.done % NQ].need > ld.freed || ld.q[ld.done % NQ].tick > ld.tick))) { if (ld.busy) rest_t = TICKS_READ(); ld.busy = 0; pi_boot(); return; }
     if (!ld.left) { const ld_item *t = &ld.q[ld.done % NQ]; ld.cart = 0x10000000u + n1_cart(t->at + ld.blk * t->step); ld.ram = t->ram + ld.blk * t->size; ld.left = t->size; }
     if (!ld.busy) t_rest += TICKS_READ() - rest_t;
@@ -137,7 +148,7 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
 #endif
     /* while armed, a burst that crosses 128 KiB wraps, whatever the timing: split here too */
     { pi_profile(0x40, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
-    pi_boot(); enable_interrupts(); N1_EV(EV_READ_END, 0); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
+    sf_step(); pi_boot(); enable_interrupts(); N1_EV(EV_READ_END, 0); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
 }
 
 /* ---- RSP */
@@ -428,7 +439,10 @@ static void n1_rsp_ahead(const float *x, const float *a, const float *b, float i
 
 /* ---- Engram table: file on SD, read by sector through a cluster map (the file may be fragmented) */
 #ifdef N1_EMU
-static uint32_t sd_csize, sd_breaks, emu_row;
+static uint32_t sd_csize, sd_breaks;
+#if !defined(N1_SDF) || !N1_SDF
+static uint32_t emu_row;
+#endif
 static int n1_sd_bad;
 static int sd_open(const char *path) { return 0; }
 static void n1_row(uint8_t *d, uint32_t r) {
@@ -457,6 +471,34 @@ static void n1_row(uint8_t *d, uint32_t r) {
     N1_EV(EV_SD, r & 65535); uint32_t t = TICKS_READ(), s = r / N1_ROWS_PER_SECTOR; if (s != sec_no) { sec_no = ~0u; pi_disarm(); cfg_dirty = 1; LBA_t at = sd_db + (LBA_t)(sd_cluster(s / sd_csize) - 2) * sd_csize + s % sd_csize;
         if (disk_read(0, sec, at, 1) != RES_OK && disk_read(0, sec, at, 1) != RES_OK) { n1_sd_bad = 1; memset(d, 0, N1_ROW_BYTES); return; } sec_no = s; }
     memcpy(d, sec + N1_ROW_BYTES * (r % N1_ROWS_PER_SECTOR), N1_ROW_BYTES); t_sd += TICKS_READ() - t; N1_EV(EV_SD_END, 0); }
+#endif
+
+#ifdef N1_SDF
+static uint32_t sd_tok;                        /* tokens counted for the SD line of the self-tests */
+#if N1_SDF
+#ifndef N1_EMU
+static uint32_t n1_lba(uint32_t r) { uint32_t s = r / N1_ROWS_PER_SECTOR; return sd_db + (sd_cluster(s / sd_csize) - 2) * sd_csize + s % sd_csize; }
+#endif
+/* start of a token, before its first cart read. The stock SD driver leaves ROM writes enabled (USB logging puts back what it found), so that setting is cleared and checked here every token */
+static void n1_ask(const uint32_t *row, int n) {
+    uint32_t t = TICKS_READ(); sd_tok++; int hold = ld.hold; ld_pause(); sf_drain(); disable_interrupts(); pi_boot();
+    if (n && !(sf.state == SF_HUNG && sf_r(0x1FFF0000u) >> 31)) { sf.state = SF_IDLE; cfg_dirty = 1; pi_ready(); pi_boot(); for (int j = 0; j < n; j++) { sf.row[j] = row[j]; sf.lba[j] = n1_lba(row[j]); } sf.n = n; sf.j = sf.sub = 0; sf.lists++; sf.t = sf.t0 = t; sf.state = SF_RUN; sf_step(); }
+    enable_interrupts(); if (!hold) ld_resume(); sf.t_ask += TICKS_READ() - t; t_sd += TICKS_READ() - t;
+}
+/* the rows, SF_ROW bytes apart in the order asked, or 0: read them with n1_row() */
+static const uint8_t *n1_asked(int n) {
+    if (!n) return 0; uint32_t t = TICKS_READ(); int ok = sf_wait(); t_sd += TICKS_READ() - t;
+#ifdef N1_EMU
+    if (ok) emu_row += n;
+#endif
+    return ok ? sf_out : 0;
+}
+static int n1_stuck(void) { return sf.state == SF_HUNG; }
+#else
+static void n1_ask(const uint32_t *row, int n) { sd_tok++; }
+static const uint8_t *n1_asked(int n) { return 0; }
+static int n1_stuck(void) { return 0; }
+#endif
 #endif
 
 /* Core weights are used three times a token: keep them in RAM. Each block is checked against a second read at standard timing. */
@@ -501,5 +543,11 @@ static const char *n1_setup(void) {
     if (nkept != 26) return n1_err ? n1_err : "out of memory for the core";
     data_cache_hit_writeback_invalidate(area - 16, nslot * SLOT + 16);
     nbase = nslot; slots_for(N1_WIN); if (from[5] > nslot - 12) return "too few slots";
+#if defined(N1_SDF) && N1_SDF
+    if (!(sf_out = malloc_uncached_aligned(16, 8 * SF_ROW))) return "out of memory for the rows";
+#ifdef N1_EMU
+    if (!(sf_tmp = malloc_uncached_aligned(16, N1_ROW_LOG))) return "out of memory for the rows";
+#endif
+#endif
     register_PI_handler(ld_irq); set_PI_interrupt(1); return n1_err;
 }

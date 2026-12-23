@@ -745,13 +745,32 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     n1_w4_go(1, 1, n1_load(b[4]), 1152); n1_w4_go(1, 2, n1_load(b[5]), 1152); n1_glu(a, 1, 1152); k = n1_w4_mul(a, 2, 0, 1152);
     n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); n1_dead(a, sizeof a); for (int i = 0; i < 512; i++) x[i] += r[i]; n1_dead(r, 2048);
 }
+#ifdef N1_SDF
+/* the rows of the newest token in table order: 8, fewer at the start of a text */
+static int n1_rows(const n1_state *s, uint32_t *row) {
+    static const uint8_t bits[8] = N1_BANK_BITS;
+    static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
+    int p = s->n - 1, n = 0; const int16_t *t = s->ids + p; uint32_t off = 0;
+    for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; if (p < order - 1) break;
+        if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
+        row[n++] = off + r; off += 1u << bits[b]; }
+    return n;
+}
+static void n1_ask(const uint32_t *row, int n); static const uint8_t *n1_asked(int n); static int n1_stuck(void);
+#endif
 static void n1_engram(float *x, n1_state *s) {
     static const uint8_t bits[8] = N1_BANK_BITS;   /* log2 rows per bank, from the packed table */
     static const uint32_t salt[7] = { 0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9 };
     static float f[N1_FEAT]; float *const xr = N1_MF(0x800), *const kr = N1_MF(0x1000); int p = s->n - 1; float *raw = s->raw[p & 3]; const int16_t *t = s->ids + p; uint32_t off = 0;
+#ifdef N1_SDF
+    const uint8_t *got = n1_asked(p < 1 ? 0 : p < 2 ? 1 : p < 3 ? 4 : 8);
+#endif
     for (int b = 0; b < 8; b++) { int order = b == 0 ? 2 : b < 4 ? 3 : 4; uint32_t r; uint8_t h[N1_ROW_BYTES];
         if (p < order - 1) memset(raw + N1_ROW_W * b, 0, 4 * N1_ROW_W);
         else { if (!b) r = t[-1] * 2048 + t[0]; else { r = salt[b - 1]; for (int i = order - 1; i >= 0; i--) r = (r ^ (uint32_t)t[-i]) * 16777619u; r &= (1u << bits[b]) - 1; }
+#ifdef N1_SDF
+            if (got) memcpy(h, got + ((N1_ROW_BYTES + 7) & ~7) * b, N1_ROW_BYTES); else if (n1_stuck()) memset(h, 0, N1_ROW_BYTES); else      /* stuck card: finish the token on zeros, then the program stops with n1_err */
+#endif
             n1_row(h, off + r); n1_row_values(raw + N1_ROW_W * b, h); }
         off += 1u << bits[b]; }
     memcpy(f, raw, sizeof f);
@@ -767,6 +786,9 @@ static void n1_engram(float *x, n1_state *s) {
 static int n1_step(n1_state *s, int tok, float *y) {
     float *const x = N1_MF(0), *const z = N1_MF(0x800); int16_t *const q = N1_MH(0x5000); int p = s->n; if (p >= N1_WIN) { n1_err = "window full"; return 0; } if ((uintptr_t)y & 15) { n1_err = "y alignment"; return 0; }
     s->ids[p] = tok; s->n = p + 1;
+#ifdef N1_SDF
+    { uint32_t row[8]; n1_ask(row, n1_rows(s, row)); }      /* before the first cart read */
+#endif
     const t64_blk *b = &N1_HEAD[0][tok / 128]; static uint8_t e[528] __attribute__((aligned(16)));
     /* cart reads stay 8-byte aligned in RAM and even on the cart */
 #ifdef N1_RSP                                   /* the ROM holds these blocks in the order of w8_prep: eight rows interleaved, scales as floats */

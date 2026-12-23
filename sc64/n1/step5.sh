@@ -8,6 +8,10 @@ N=$(cd "$(dirname "$0")" && pwd); I14=/Volumes/sNVM/workspaces/Tensor64/codesign
 cmd=${1:?build, test or card}
 if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/step5-${2:?name}/exact"; fi   # a new test starts unproven
 if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
+# Typed questions and hidden table reads are on. T64_ASK=0 builds without typed questions, T64_SDF=0 without hidden reads.
+ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"
+SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
+ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
 W=$I14/sc64/step5-$name; T=T64-build/n1-step5-$name; BASE=T64-build/n1-p14   # BASE: generated files the program needs (fatfs, options, prompts.bin)
 TOKENIZER=/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json
@@ -17,6 +21,11 @@ run() { # ROM RUN LOG DEADLINE
     mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=$4 bash run_console.sh ~/$T/$1-rom.z64 ~/$T/$d"
     last=$(mac "ls -dt ~/$T/$d ~/$T/$d-r? 2>/dev/null | head -1"); [ -n "$last" ] || { echo "STOP: no run folder for $2"; exit 6; }
     rm -f "$3"; scp -q "mac.local:$last/guest_usb.log" "$3"; }
+gen_expect() {   # host references; a typed-question build answers the three built-in questions with their facts
+    if [ "$(cat "$1/ask" 2>/dev/null)" = 1 ]; then ASKED=1 FACTS="$1/facts3.tsv" python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"
+    else python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"; fi; }
+card_files() {   # the console must be free: sd_ask.sh switches it off to write
+    if [ "$(cat "$W/ask" 2>/dev/null)" = 1 ]; then mac "cd ~/$T && bash sd_ask.sh ~/$T"; fi; }
 case $cmd in
 build)
     [ ! -e "$W" ] || { echo "STOP: $W exists"; exit 2; }
@@ -30,7 +39,17 @@ build)
     else python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"; fi
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
-    python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
+    if [ "$ASK" != 0 ]; then   # tokenizer tables for typing, and the six card files (stored cards and search index), made anew with the weights
+        PY="$SP/.venv/bin/python"; BL="$SP/ref/blink-8M"; mkdir -p "$W/card"
+        python3 -I "$N/gen_tok.py" --bpe "$TOKENIZER" --wp "$BL/tokenizer.json" --out "$W"
+        head -49 "$ASKIN/lines.txt" > "$W/cards.txt"; head -3 "$ASKIN/lines.txt" > "$W/facts3.txt"
+        for f in cards facts3; do "$PY" -B "$N/make_facts.py" "$TOKENIZER" "$W/$f.txt" "$W/$f.tsv"; done
+        cc -O2 -ffp-contract=off -I "$N" -I "$W/img" -I "$W" "$N/host_facts.c" -lm -o "$W/host_facts"
+        "$W/host_facts" "$W/img" "$W/cards.tsv" "$W/card"
+        "$PY" -B "$N/make_match.py" --facts "$ASKIN/lines.txt" --wordings "$ASKIN/wordings.jsonl" --model "$BL" --out "$W/card" --threshold 0.43 --image "$(sed -n 's/^#define N1_IMAGE "\(.*\)"$/\1/p' "$W/img/n1_map.h")"
+    fi
+    printf '%s\n' "$ASK" > "$W/ask"
+    gen_expect "$W"
     # the state after each built-in prompt, stored in the ROM so the first word comes at once; made anew with every build (weights, prompts, layout)
     cc -O3 -std=gnu11 -ffp-contract=off -I "$N" -I "$W/img" -I "$W" "$N/host_state.c" -lm -o "$W/host_state"
     "$W/host_state" "$W/img" "$W/state.bin"
@@ -39,26 +58,28 @@ build)
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
-    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin >/dev/null || exit 1; done && ls -l *-rom.z64"
+    TK=""; if [ "$ASK" != 0 ]; then scp -q "$W/n1_bpe.bin" "$W/n1_wp.bin" "mac.local:$T/"; scp -qr "$W/card" "mac.local:$T/"; TK="--tok ."; fi
+    mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 N64_CFLAGS_X=\"$XF\" > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin $TK >/dev/null || exit 1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
     mac "cd ~/$T && bash sd_states.sh ~/$T"   # before the first ROM runs: one whose states do not fit reads them from the card
+    card_files
     for pair in demotest:demo samptest:samp; do p=${pair%:*}
         run $p $p "$W/run-$p.log" 1300
         python3 -I - "$W/expect-${pair#*:}.txt" "$W/run-$p.log" <<'PY'
 import sys
 def T(p): return {(f[1], f[2]): (f[3], f[4]) for f in (l.split() for l in open(p, errors='replace')) if f[:1] == ['T'] and len(f) > 4}
 E, C = T(sys.argv[1]), T(sys.argv[2]); n = sum(C.get(k) == v for k, v in E.items())
-S = [l.strip().split(',') for l in open(sys.argv[2], errors='replace') if l.startswith('STATE,')]; good = sum(f[2] == '0' for f in S); runs = len({k[0] for k in C})
-print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n, 'stored states matching', good, 'of', runs); sys.exit(not E or n < len(E) or good < runs or len(S) != good)
+S = [l.strip().split(',') for l in open(sys.argv[2], errors='replace') if l.startswith('STATE,')]; good = sum(f[2] == '0' for f in S); runs = len({k[0] for k in C}) - len({l.split()[1] for l in open(sys.argv[1]) if l.startswith('NF ')})   # runs after a card have no stored state
+print(sys.argv[2].split('/')[-1], 'expected', len(E), 'exact', n, 'stored states matching', good, 'of', runs); sys.exit(not E or n < len(E) or good != runs or len(S) != good)
 PY
     done
     run expcheck expcheck "$W/run-expcheck.log" 900   # experts carry no data check: read all of them
     awk '/^(BAD|PASS|S,)/; /^S,err=none,bad=0/{ok=1} END{exit !ok}' "$W/run-expcheck.log"
     touch "$W/exact"; echo "both exact, every expert read right";;
 soak)                                 # optional, about an hour: every prompt with seeds 1..10 (sampled), against the host
-    [ -e "$W/expect-soak.txt" ] || T64_SOAK=1 python3 "$N/gen_expect.py" "$N" "$W/img" "$W/vocab.h" "$W/expect"
+    [ -e "$W/expect-soak.txt" ] || T64_SOAK=1 gen_expect "$W"
     for i in 1 2 3; do run soak$i soak$i "$W/run-soak$i.log" 1500; done
     cat "$W"/run-soak[123].log > "$W/run-soak.log"
     python3 -I - "$W/expect-soak.txt" "$W/run-soak.log" <<'PY'
@@ -70,6 +91,6 @@ PY
     ;;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
-    mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_states.sh ~/$T && bash sd_demo.sh ~/$T/demo-rom.z64";;
+    mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_states.sh ~/$T"; card_files; mac "cd ~/$T && bash sd_demo.sh ~/$T/demo-rom.z64";;
 *) echo "build, test, soak or card"; exit 2;;
 esac

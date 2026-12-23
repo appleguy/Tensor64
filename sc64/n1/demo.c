@@ -4,12 +4,15 @@
 #include <stdio.h>
 #define N1_TRACE(n, c) ((void)0)
 static uint32_t pressed;                       /* latched during a token, handled between tokens */
-enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16 };
+enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16, K_LEFT = 32, K_RIGHT = 64, K_START = 128, K_SHIFT = 256 };
 static void keys(void) {
     joypad_poll(); joypad_buttons_t b = joypad_get_buttons_pressed(JOYPAD_PORT_1);
     static int sx, sy; joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);   /* the stick counts once per push */
     int x = in.stick_x > 48 ? 1 : in.stick_x < -48 ? -1 : in.stick_x > 24 || in.stick_x < -24 ? sx : 0;   /* held until well back: no double step */
     int y = in.stick_y > 40 ? 1 : in.stick_y < -40 ? -1 : in.stick_y > 20 || in.stick_y < -20 ? sy : 0;
+#ifdef N1_ASK                                  /* the keyboard needs left, right, Start and Z apart */
+    pressed |= ((x != sx && x < 0) || b.d_left || b.c_left ? K_LEFT : 0) | ((x != sx && x > 0) || b.d_right || b.c_right ? K_RIGHT : 0) | (b.start ? K_START : 0) | (b.z || b.r ? K_SHIFT : 0);
+#endif
     pressed |= (y != sy && y > 0 ? K_UP : 0) | (y != sy && y < 0 ? K_DOWN : 0) | (x != sx && x ? K_STYLE : 0); sx = x; sy = y;
     pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
 }
@@ -19,12 +22,48 @@ static void keys(void) {
 #include "vocab.h"
 #include "n1_state.h"
 #include "sampler.h"
+#ifdef N1_ASK                                  /* off by default: a question typed on an on-screen keyboard; the console turns it into piece ids */
+#pragma GCC push_options
+#pragma GCC optimize ("Os")                    /* typing, encoding and searching run once a question: RAM is what is short */
+#include "n1_bpe.h"
+#ifdef N1_MATCH
+#include "n1_match.h"
+#endif
+#pragma GCC pop_options
+#define N1_TOK_OFF 0x180000u                   /* mkrom.py --tok: free ROM between the program and the USB log buffer */
+static char typed_text[100];                   /* "Question: ", up to 80 typed characters, "\nAnswer:" */
+static struct { const char *text; int n; uint16_t ids[64]; uint16_t skip; } typed;
+#define PQ(q, f) ((q) < NPROMPT ? prompts[q].f : typed.f)     /* prompt NPROMPT is the typed one */
+#define NITEM (NPROMPT + 1)
+#define ITEM(i) ((i) < NPROMPT ? prompts[i].text : "Ask a question")
+#else
+#define PQ(q, f) prompts[q].f
+#define NITEM NPROMPT
+#define ITEM(i) prompts[i].text
+#endif
+#ifdef N1_MATCH                                /* off by default: the typed question picks its fact (needs N1_ASK and N1_FACTS) */
+#define N1_WP_OFF (N1_TOK_OFF + 0x2000u)       /* the search's tokenizer table, n1_wp.bin */
+static int typed_fact = -1; static float typed_score;
+#endif
+#ifdef N1_THINK                                /* off by default: a question is thought about first, the thought shown dim (n1_think.h) */
+#include "n1_think.h"
+#endif
+#ifdef N1_FACTS                                /* off by default: a question is answered after its fact, shown to the model as an earlier "Answer:" */
+#include "n1_fact.h"
+static const char *facts_err = "not opened";
+/* stands in for the matcher: the k-th built-in question gets fact k */
+static int fact_for(int q) {
+#ifdef N1_MATCH
+    if (q >= NPROMPT) return typed_fact;       /* what the search found for the typed question */
+#endif
+    if (q >= NPROMPT || strncmp(prompts[q].text, "Question", 8)) return -1; int k = 0; while (q--) k += !strncmp(prompts[q].text, "Question", 8); return k; }
+#endif
 /* style 0: greedy, matches the host reference. Style 1: sampled; questions draw close to the best token (temp 0.3), stories more freely. Same seed, same text. */
 static int style = 1; static uint32_t seed = 1;   /* starts Varied; seeds cycle 1..10, the ones preview.py shows */
-static uint32_t good_seed(int q, uint32_t sd) { while (prompts[q].skip >> sd & 1) sd = sd % 10 + 1; return sd; }   /* steps over seeds that loop */
+static uint32_t good_seed(int q, uint32_t sd) { while (PQ(q, skip) >> sd & 1) sd = sd % 10 + 1; return sd; }   /* steps over seeds that loop */
 static n1_samp pick(int q, int st, uint32_t sd) {
     if (!st) return (n1_samp){ 0, 1, 1, 40, 0 };
-    if (!strncmp(prompts[q].text, "Question", 8)) return (n1_samp){ 0.3f, 1.2f, 0.9f, 40, sd };
+    if (!strncmp(PQ(q, text), "Question", 8)) return (n1_samp){ 0.3f, 1.2f, 0.9f, 40, sd };
     return (n1_samp){ 0.7f, 1.2f, 0.9f, 40, sd };
 }
 #define COLS 35
@@ -97,52 +136,96 @@ static int menu(int sel) {
         if (sel < top) top = sel;
         if (sel >= top + MENU) top = sel - MENU + 1;
         if (top) put(5, 0, DIM, "^");
-        if (top + MENU < NPROMPT) put(ROWS - 3, 0, DIM, "v");
-        for (int i = top; i < NPROMPT && i < top + MENU; i++) { const char *s = prompts[i].text; int r = 6 + 3 * (i - top), c = 2; if (i == sel) put(r, 0, GOLD, ">");
+        if (top + MENU < NITEM) put(ROWS - 3, 0, DIM, "v");
+        for (int i = top; i < NITEM && i < top + MENU; i++) { const char *s = ITEM(i); int r = 6 + 3 * (i - top), c = 2; if (i == sel) put(r, 0, GOLD, ">");
             for (; *s && *s != '\n'; s++) { int w = 0; if (*s == ' ') while (s[1 + w] > ' ') w++; if (*s == ' ' && c + 1 + w > COLS) { c = 2; r++; continue; } if (c == COLS) { c = 2; r++; } scr[r][c] = *s; col[r][c++] = i == sel ? WHITE : DIM; } }
         put(ROWS - 2, 0, DIM, "Up/Down: choose   A: start"); put(ROWS - 1, 0, DIM, "Left/Right: style"); put(ROWS - 1, 19, GOLD, style ? "Varied" : "Exact"); show();
 #ifdef SELFTEST
         return sel;
 #endif
         while (!pressed) { keys(); wait_ms(10); }
-        if (pressed & K_UP) sel = (sel + NPROMPT - 1) % NPROMPT;
-        if (pressed & K_DOWN) sel = (sel + 1) % NPROMPT;
+        if (pressed & K_UP) sel = (sel + NITEM - 1) % NITEM;
+        if (pressed & K_DOWN) sel = (sel + 1) % NITEM;
         if (pressed & K_STYLE) style = !style;
         if (pressed & K_GO) return sel;
         pressed = 0; }
 }
 static void fail(const char *e, int back) { clear(); put(0, 0, GOLD, "TENSOR64"); put(4, 0, RED, "Stopped:"); put(6, 0, WHITE, e); if (back) put(ROWS - 1, 0, DIM, "A or B: menu"); show(); }
 static void run(int q, int id, n1_samp sp) {
-    int n = prompts[q].n, t = 0; char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
-    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); add(prompts[q].text, strlen(prompts[q].text), DIM); float gen = 0; int ng = 0, i0 = 0;
-#if !defined SELFTEST || defined N1_SKIPREAD    /* the self test reads the prompt, compares and then goes on from the stored state */
-    if (n1_state_load(q, prompts[q].ids, n - 1)) { i0 = n - 1;
+    int n = PQ(q, n), t = 0, nf = 0, asked = !strncmp(PQ(q, text), "Question", 8); const uint16_t *ids = PQ(q, ids); char b[40]; uint32_t t0 = TICKS_READ(); (void)t0; pressed = 0; tn = 0; utf = 0; n1_st->n = 0;
+    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); float gen = 0; int ng = 0, i0 = 0;
+#ifdef N1_FACTS
+    static uint16_t fids[N1_ST_POS + 1 + 64]; static char ftext[N1_FACT_TEXT];
+    if (!facts_err && fact_for(q) >= 0 && (nf = n1_fact_get(fact_for(q), fids, ftext))) {   /* "<fact ids> newline <prompt ids>"; the stored state covers the fact, newline and "Question:" */
+        fids[nf] = 199; memcpy(fids + nf + 1, PQ(q, ids), 2 * n); n += nf + 1; i0 = n1_fact_take(nf, fids); ids = fids;
+        add("Found: ", 7, DIM); add(ftext, strlen(ftext), WHITE); add("\n", 1, DIM);
 #ifdef N1_EMU
-        emu_row += n > 3 ? 8 * n - 27 : n > 2;     /* the rows of the tokens not read: 0, 1, 4, then 8 each */
+        if (i0) emu_row += 8 * i0 - 19;        /* the rows of the tokens not read (i0 >= 3) */
 #endif
     }
 #endif
+#ifdef N1_THINK
+    static uint16_t tids[N1_WIN]; n1_think th = { 0 };
+    if (asked) { int m = n1_think_prompt(ids, n, tids); th.phase = m ? N1_THOUGHT : N1_ANSWER; if (m) { ids = tids; n = m; } }
+    if (th.phase == N1_THOUGHT) { add(PQ(q, text), strlen(PQ(q, text)) - 8, DIM); add("\nThink:", 7, DIM); } else     /* what is read: "\nThink:" in place of "\nAnswer:" */
+#endif
+    add(PQ(q, text), strlen(PQ(q, text)), DIM);
+    int kept = q < NPROMPT ? n - 1 : N1_ST_ASK;    /* the pieces a stored state covers: all but the last of a built-in prompt, "Question:" of a typed one */
+#if !defined SELFTEST || defined N1_SKIPREAD    /* the self test reads the prompt, compares and then goes on from the stored state */
+    if (!nf && n1_state_load(q, ids, kept)) { i0 = kept;
+#ifdef N1_EMU
+        emu_row += kept > 2 ? 8 * kept - 19 : kept > 1;     /* the rows of the tokens not read: 0, 1, 4, then 8 each */
+#endif
+    }
+#endif
+    int start = n;                             /* the first piece that the repetition penalty counts */
     for (int i = i0; i < N1_WIN; i++) {
 #ifdef SELFTEST
-        if (i == n - 1) { pi_disarm(); int d = n1_state_diff(q, prompts[q].ids, i); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, prompts[q].ids, i); } }
+        if (!nf && i == kept) { pi_disarm(); int d = n1_state_diff(q, ids, i); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, ids, i); } }
 #endif
         memset(scr[ROWS - 2], ' ', COLS);
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
-        uint32_t a = TICKS_READ(); t = n1_step(n1_st, i < n ? prompts[q].ids[i] : t, y); 
+        int fed = i < n ? ids[i] : t, forced = 0;      /* forced: the next piece is fixed already, nothing to choose */
+#ifdef N1_THINK
+        if (th.phase == N1_CUE) fed = n1_think_next(&th);
+#endif
+        uint32_t a = TICKS_READ(); t = n1_step(n1_st, fed, y);
         if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; }
         n1_go_on();      /* the cart keeps reading for the next token while this one is drawn; not after an error */
 #ifdef SELFTEST
         uint32_t crc = n1_crcf(y, 2048);
 #endif
-        if (i >= n - 1) t = n1_sample(y, n1_st->ids + n, i - n + 1, &sp);
+#ifdef N1_THINK
+        if (th.phase == N1_CUE) { forced = n1_think_cued(&th); if (!forced) start = i + 1; }
+#endif
+#ifdef N1_FACTS
+        int copy = i >= n - 1 && !forced;
+#ifdef N1_THINK
+        if (th.phase == N1_THOUGHT) copy = 0;          /* the card's bonus is for the answer, not the thought */
+#endif
+        if (nf && copy) n1_fact_bias(y, ids, nf, ids + nf, n - nf, q >= NPROMPT ? N1_FACT_BIAS : N1_FACT_BIAS_HAND);
+#endif
+        if (i >= n - 1 && !forced) t = n1_sample(y, n1_st->ids + start, i - start + 1, &sp);
         float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef SELFTEST
         pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10); n1_go_on();
 #endif
         if (n1_err) { pi_disarm(); fail(n1_err, 1); return; }
-        if (i >= n - 1) { gen += ms; ng++; if (!t) break; add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], GREEN); }
+#ifdef N1_THINK
+        if (th.phase) {
+            if (i >= n - 1 && !forced) {
+                gen += ms; ng++; int dim = th.phase == N1_THOUGHT;
+                if (n1_think_take(&th, t)) add((const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t], dim ? DIM : GREEN);
+                if (th.phase == N1_CUE) add("\nAnswer:", 8, DIM);
+                if (th.phase == N1_OVER) break;
+            }
+        } else
+#endif
+        if (i >= n - 1) { gen += ms; ng++; if (!t) break;
+            const char *w = (const char *)vocab_txt + vocab_off[t]; int len = vocab_off[t + 1] - vocab_off[t]; const char *nl = asked && ng > 1 ? memchr(w, '\n', len) : 0;
+            add(w, nl ? nl - w : len, GREEN); if (nl) break; }          /* an answer ends with its line */
         if (pressed & K_BACK) { pi_disarm(); return; }
     }
     pi_disarm();
@@ -158,6 +241,49 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef SELFTEST
 int dump;
 #endif
+#ifdef N1_ASK
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#include "n1_kbd.h"
+/* typed becomes the prompt "Question: s\nAnswer:", as the model was trained; 0 if it is too long or the ROM has no tokenizer table */
+static int ask_encode(const char *s) {
+    int n = snprintf(typed_text, sizeof typed_text, "Question: %s\nAnswer:", s);
+    ld_pause(); pi_disarm(); den_next = -1; cfg_dirty = 1;          /* the tokenizer works in the expert slots, as a stored state's head does */
+    int m = n1_bpe_encode(typed_text, n, typed.ids, 64, n1_read, N1_TOK_OFF, area, N1_BPE_SCRATCH);
+    data_cache_hit_writeback_invalidate(area, N1_BPE_SCRATCH + 16); /* the expert loader DMAs here with no cache operation */
+    typed.text = typed_text; typed.n = m; return m > 0;
+}
+static void wait_go(void) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } }
+#ifdef N1_MATCH
+static int match_read(int f, uint32_t s, uint32_t count, void *d) { return n1_fact_read(3 + f, s, count, d); }
+/* typed_fact: the stored fact question s asks about, -1 none. The search works in the expert slots */
+static void find(const char *s) {
+    static const char im[64] = N1_IMAGE; typed_fact = -1; typed_score = 0; if (facts_err) return;
+    ld_pause(); pi_disarm(); den_next = -1; cfg_dirty = 1;
+#ifdef SELFTEST
+    uint32_t t0 = TICKS_READ();
+#endif
+    int r = n1_match(s, strlen(s), match_read, n1_read, N1_WP_OFF, im, area, N1_MATCH_BEST, &typed_score, 0);
+    data_cache_hit_writeback_invalidate(area, N1_MATCH_BEST + 16);
+    if (r >= 0) typed_fact = r;
+#ifdef SELFTEST
+    debugf("MATCH,%d,%.3f,%.1f\n", r, typed_score, (TICKS_READ() - t0) / 46875.f);   /* last: ms the search took */
+#endif
+}
+#endif
+/* the keyboard screen: 1 and typed holds the question, 0 back to the menu */
+static int ask(void) {
+    static n1_kbd k; memset(&k, 0, sizeof k); pressed = 0;
+    for (int r = 0; !r;) { n1_kbd_draw(&k); show(); while (!pressed) { keys(); wait_ms(10); } uint32_t p = pressed; pressed = 0; r = n1_kbd_key(&k, p); if (r < 0) return 0; }
+    if (ask_encode(k.s)) {
+#ifdef N1_MATCH
+        find(k.s);
+#endif
+        return 1; }
+    fail("question too long, or no tokenizer", 1); wait_go(); return 0;
+}
+#pragma GCC pop_options
+#endif
 int main(void) {
     sc64aux_init(NULL);   // lets the next ROM boot by a soft reset (sc64deployer upload --reboot), no power cycle
     n1_boot(); rsp_init(); joypad_init(); display_init(RESOLUTION_320x240, DEPTH_16_BPP, N1_FB, GAMMA_NONE, FILTERS_RESAMPLE);
@@ -169,6 +295,12 @@ int main(void) {
     debug_init_usblog(); wait_ms(1500); for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
 #endif
     const char *e = n1_setup(); pi_disarm();
+#ifdef N1_FACTS
+    if (!e) { int r = n1_facts_open(); static char f[32]; if (r) { snprintf(f, sizeof f, "no facts, stage %d", r); facts_err = f; } else facts_err = 0; }
+#ifdef SELFTEST
+    debugf("FACTS,%s\n", facts_err ? facts_err : "ok");
+#endif
+#endif
 #ifdef SELFTEST
     debugf("SETUP,%s\n", e ? e : "ok"); debugf("MEM,kept=%d,slots=%d,free=%d\n", nkept, nslot, heap_free()); dump = !e; debugf("SCREEN menu\n");
     if (e) fail(e, 0); else { menu(3); 
@@ -178,11 +310,39 @@ int main(void) {
 #elif defined(SAMPTEST)
         static const struct { int q, seed; } tt[] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 1 }, { 4, 1 }, { 3, 2 }, { 5, 1 } }; for (int k = 0; k < 7 && !n1_err; k++) run(tt[k].q, k + 1, pick(tt[k].q, 1, tt[k].seed));
 #else
-        for (int q = 0; q < NPROMPT && !n1_err; q++) run(q, q + 1, pick(q, 1, good_seed(q, 1)));   /* sampled: greedy loops on the TV */
+        for (int q = 0; q < NPROMPT && !n1_err; q++) {
+            int at = q;
+#ifdef N1_ASK                          /* each built-in question is typed on the keyboard and run as the typed prompt: same ids, so the same tokens */
+            if (!strncmp(prompts[q].text, "Question: ", 10)) {
+                static n1_kbd k; static char w[N1_ASK_MAX + 1]; const char *a = prompts[q].text + 10; snprintf(w, sizeof w, "%.*s", (int)(strchr(a, '\n') - a), a);
+                int ok = n1_kbd_type(&k, w); if (ok) { static int shot; if (!shot++) { n1_kbd_draw(&k); dump = 1; debugf("SCREEN keyboard\n"); show(); } ok = ask_encode(k.s); }
+                debugf("ASK,%d,%s,%d\n", q + 1, !ok ? "not typed" : typed.n == prompts[q].n && !memcmp(typed.ids, prompts[q].ids, 2 * typed.n) ? "same" : "differs", ok ? typed.n : 0);
+#ifdef N1_MATCH
+                if (ok) find(k.s);
+#endif
+                if (ok) at = NPROMPT;
+            }
+#endif
+            run(at, q + 1, pick(at, 1, good_seed(q, 1)));   /* sampled: greedy loops on the TV */
+        }
 #endif
     }
+#ifdef N1_SDF                                   /* microseconds per token; t_rest: time without a background read */
+    { float k = sd_tok ? 1 / 46.875f / sd_tok : 0; debugf("SDF,mode=%d,tokens=%lu,sd_us=%.0f,rest_us=%.0f\n", N1_SDF, (unsigned long)sd_tok, t_sd * k, t_rest * k); wait_ms(20); }
+#if N1_SDF
+    { float k = sf.lists ? 1 / 46.875f / sf.lists : 0; debugf("SDF,lists=%lu,ok=%lu,errors=%lu,steps=%lu,ask_us=%.0f,done_us=%.0f,done_max_us=%.0f,needed_us=%.0f\n", (unsigned long)sf.lists, (unsigned long)sf.ok, (unsigned long)sf.bad, (unsigned long)sf.steps, sf.t_ask * k, sf.t_done * k, sf.t_max / 46.875f, sf.t_need * k); wait_ms(20); }
+#endif
+#endif
+#ifdef N1_ASK
+    debugf("END,free=%d\n", heap_free());
+#endif
     debugf("S,err=%s\n", n1_err ? n1_err : e ? e : "none"); wait_ms(100); debugf("STATUS,heldout_x5_v6,passed\n"); debugf("SAVE_DMA_COMPLETE,DONE\n"); while (1) {}
 #endif
     if (e) { fail(e, 0); while (1) {} }
-    for (int sel = 0;;) { sel = menu(sel); if (style) seed = good_seed(sel, seed); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
+#ifdef N1_ASK
+    for (int sel = NPROMPT;;) { sel = menu(sel); if (sel == NPROMPT && !ask()) continue;
+#else
+    for (int sel = 0;;) { sel = menu(sel);
+#endif
+        if (style) seed = good_seed(sel, seed); run(sel, sel + 1, pick(sel, style, seed)); if (style) seed = seed % 10 + 1; if (n1_err) { pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); } n1_err = 0; } }
 }

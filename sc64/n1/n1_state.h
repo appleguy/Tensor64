@@ -2,6 +2,7 @@
  * File, big-endian: "N1STATE1", count, 0, N1_IMAGE (64 bytes), then {offset, positions} per prompt.
  * Per prompt: ids[128] (16 bits), raw[4][N1_FEAT], for N1_KVN layers ks[4][32] and vs[4][32], then the cache blocks for positions 0 to 15 (and 16 to 31) */
 #define N1_ST_POS 32
+#define N1_ST_ASK 5     /* every typed question starts "Question:", five pieces; their state is stored as prompt NPROMPT's (the typed one) */
 #define N1_ST_RAW (16 * N1_FEAT)            /* bytes of raw[4][N1_FEAT] */
 #define N1_ST_HEAD (256 + N1_ST_RAW + N1_KVN * 1024)
 #define N1_ST_BLKS(n) (((n) + 15) / 16 * N1_KVN * (int)sizeof(n1_kvb))

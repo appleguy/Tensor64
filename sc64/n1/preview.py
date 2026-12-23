@@ -7,13 +7,15 @@ from tokenizers import Tokenizer
 src, image, tokj, prompts, out = sys.argv[1:6]
 seeds = int(sys.argv[6]) if len(sys.argv) > 6 else 10
 tok = Tokenizer.from_file(tokj).compile()
+NL = ','.join(str(i) for s, i in json.load(open(tokj))['model']['vocab'].items() if '\u010a' in s)   # pieces holding a newline
 P = [json.loads(line)['prompt'] for line in open(prompts)]
 exe = os.path.join(tempfile.mkdtemp(), 'host_sample')
 subprocess.run(['cc', '-O3', '-std=gnu11', '-ffp-contract=off', '-I', src, '-I', image, os.path.join(src, 'host_sample.c'), '-lm', '-o', exe], check=True)
 def run(job):
     text, seed = job
     ids = tok.encode(text).ids
-    r = subprocess.run([exe, image, '0.3' if text.startswith('Question') else '0.7', '1.2', '0.9', '40', str(seed), '128', *map(str, ids)], capture_output=True, text=True, check=True)
+    env = dict(os.environ, N1_STOP=NL if text.startswith('Question') else '')   # an answer ends with its line, as in demo.c
+    r = subprocess.run([exe, image, '0.3' if text.startswith('Question') else '0.7', '1.2', '0.9', '40', str(seed), '128', *map(str, ids)], capture_output=True, text=True, check=True, env=env)
     gen = [int(line.split()[2]) for line in r.stdout.splitlines() if line.startswith('T ')]
     words = tok.decode([t for t in gen if t]).strip()
     w = words.lower().split(); grams = [tuple(w[i:i+4]) for i in range(len(w) - 3)]
