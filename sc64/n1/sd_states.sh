@@ -10,6 +10,8 @@ while pgrep -f 's0-long51[2]-full' >/dev/null || pgrep -f 'coldru[n]' >/dev/null
 plug() { for t in 1 2 3; do ssh -o BatchMode=yes studio /usr/local/bin/python3 /Volumes/sNVM/Ops/tools/n64-plug $1 2>&1 | tail -1 | grep "switch=" && return; sleep 10; done; echo "plug $1 failed"; return 1; }
 plug off || exit 1
 sleep 5
+if [ "${T64_RELEASE:-}" != 1 ] && [ -f "$HOME/T64-build/releases/$I.image" ] && rm -f $C && $DEP sd download "$F" $C </dev/null >/dev/null 2>&1 && ! cmp -s "$D/state.bin" $C; then
+    echo "HELD $F: a release uses it (T64_RELEASE=1 replaces it)"; rm -f $C; plug on; exit 1; fi
 $DEP sd mkdir t64n1 </dev/null >/dev/null 2>&1; $DEP sd upload "$D/state.bin" "$F" </dev/null 2>&1 | tr '\r' '\n' | tail -1
 rm -f $C; $DEP sd download "$F" $C </dev/null >/dev/null 2>&1 && cmp "$D/state.bin" $C && echo "states verified: $F"; r=$?
 rm -f $C; plug on; exit $r

@@ -1,7 +1,8 @@
 #!/bin/bash
 # step5.sh build EXPORT.npz NAME   pack the export, make the host references and the ROMs. No console use.
 # step5.sh test NAME               both self-tests against the host, then every expert read at fast timing; needs the console free.
-# step5.sh card NAME               after an exact test: put the Engram table and the demo ROM on the SD card.
+# step5.sh card NAME CARDFILE      after an exact test: put the Engram table and the demo ROM on the SD card as CARDFILE (a test name).
+#                                  T64_RELEASE=1 step5.sh card NAME   releases it as "Tensor64 N1.z64"; the previous one becomes the backup.
 # Runs on the Studio from repo/sc64/n1; the ROMs are built on mac.local. NAME is new for each export.
 set -euo pipefail
 N=$(cd "$(dirname "$0")" && pwd); I14=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214
@@ -25,7 +26,7 @@ gen_expect() {   # host references; a typed-question build answers the three bui
     if [ "$(cat "$1/ask" 2>/dev/null)" = 1 ]; then ASKED=1 FACTS="$1/facts3.tsv" python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"
     else python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"; fi; }
 card_files() {   # the console must be free: sd_ask.sh switches it off to write
-    if [ "$(cat "$W/ask" 2>/dev/null)" = 1 ]; then mac "cd ~/$T && bash sd_ask.sh ~/$T"; fi; }
+    if [ "$(cat "$W/ask" 2>/dev/null)" = 1 ]; then mac "cd ~/$T && T64_RELEASE=${T64_RELEASE:-0} bash sd_ask.sh ~/$T"; fi; }
 case $cmd in
 build)
     [ ! -e "$W" ] || { echo "STOP: $W exists"; exit 2; }
@@ -67,7 +68,7 @@ build)
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
-    mac "cd ~/$T && bash sd_states.sh ~/$T"   # before the first ROM runs: one whose states do not fit reads them from the card
+    mac "cd ~/$T && T64_RELEASE=${T64_RELEASE:-0} bash sd_states.sh ~/$T"   # before the first ROM runs: one whose states do not fit reads them from the card
     card_files
     for pair in demotest:demo samptest:samp; do p=${pair%:*}
         run $p $p "$W/run-$p.log" 1300
@@ -99,6 +100,9 @@ PY
     ;;
 card)
     [ -e "$W/exact" ] || { echo "STOP: no exact test for $name"; exit 4; }
-    mac "cd ~/$T && bash sd_table.sh ~/$T/img && bash sd_states.sh ~/$T"; card_files; mac "cd ~/$T && bash sd_demo.sh ~/$T/demo-rom.z64";;
+    cardfile=${3:-}; [ -n "$cardfile" ] || { [ "${T64_RELEASE:-}" = 1 ] || { echo "STOP: give a test file name, or set T64_RELEASE=1 to release"; exit 7; }; cardfile="Tensor64 N1.z64"; }
+    scp -q "$N"/{sd_demo,sd_ask,sd_states,sd_table}.sh "mac.local:$T/"   # a tree built earlier has older card scripts
+    mac "cd ~/$T && bash sd_table.sh ~/$T/img && T64_RELEASE=${T64_RELEASE:-0} bash sd_states.sh ~/$T"; card_files
+    mac "cd ~/$T && T64_RELEASE=${T64_RELEASE:-0} bash sd_demo.sh ~/$T/demo-rom.z64 \"$cardfile\"";;
 *) echo "build, test, soak or card"; exit 2;;
 esac
