@@ -63,19 +63,27 @@ static uint16_t next_cp(const char *src, size_t len, size_t *at) {
         for (int j=0;j<3 && *at<len && (s[*at]&0xC0)==0x80;j++) (*at)++;
     return '?';
 }
-static void emit(t64_unit *out,size_t cap,size_t *count,uint16_t cp,unsigned style) {
-    if (*count < cap && out) {
-        out[*count].cp=cp;
-        out[*count].style=(uint8_t)(style & 31);
+typedef struct {
+    t64_unit *units;
+    size_t capacity, count;
+    void (*flush)(void *context,const t64_unit *units,size_t count);
+    void *context;
+} token_output;
+
+static void emit(token_output *out,uint16_t cp,unsigned style) {
+    if (out->flush && out->count==out->capacity) {
+        out->flush(out->context,out->units,out->count);
+        out->count=0;
     }
-    (*count)++;
+    if (out->units && out->count<out->capacity)
+        out->units[out->count]=(t64_unit){cp,(uint8_t)(style&31)};
+    out->count++;
 }
 static bool later(const char *p,size_t n,size_t i,const char *pattern,size_t plen) {
     for (size_t j=i;j+plen<=n;j++) if (!memcmp(p+j,pattern,plen)) return true;
     return false;
 }
-static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
-                 size_t *count,unsigned style,unsigned flags,int depth) {
+static void scan(const char *s,size_t len,token_output *out,unsigned style,unsigned flags,int depth) {
     size_t i=0;
     bool literal=(flags&T64_TEXT_LITERAL)!=0;
     /* A '[' before brk_end already failed link lookahead: no ']' or newline
@@ -88,7 +96,7 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
         unsigned char ch=(unsigned char)s[i];
         if (!literal && ch=='\\' && i+1<len && strchr("\\\x60*_{}[]()#+-.!>~|",s[i+1])) {
             i++;
-            size_t next=i; emit(out,cap,count,next_cp(s,len,&next),style); i=next;
+            size_t next=i; emit(out,next_cp(s,len,&next),style); i=next;
             continue;
         }
         if (!literal && ch==0x60 && ((style&T64_STYLE_CODE) || later(s,len,i+1,"\x60",1))) {
@@ -119,7 +127,7 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
                     size_t stop=end+2;
                     while (stop<len && s[stop]!=')' && s[stop]!='\n') stop++;
                     if (stop<len && stop>end+2) {
-                        scan(s+i+1,end-i-1,out,cap,count,style|T64_STYLE_LINK,flags,depth+1);
+                        scan(s+i+1,end-i-1,out,style|T64_STYLE_LINK,flags,depth+1);
                         i=stop+1;continue;
                     }
                 }
@@ -135,7 +143,7 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
                 for (size_t j=0;j<sizeof(entities)/sizeof(entities[0]);j++) {
                     size_t n=strlen(entities[j].ent);
                     if (i+n<=len && !memcmp(s+i,entities[j].ent,n)) {
-                        emit(out,cap,count,(uint16_t)entities[j].chr,style);
+                        emit(out,(uint16_t)entities[j].chr,style);
                         i+=n;found=true;break;
                     }
                 }
@@ -146,14 +154,14 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
         uint16_t cp=next_cp(s,len,&next);
         i=next;
         if (cp=='\r') continue;
-        emit(out,cap,count,cp,style);
+        emit(out,cp,style);
     }
 }
 size_t t64_inline_parse(const char *src,size_t len,t64_unit *out,size_t cap,unsigned flags) {
     if (!src || len>1024u*1024u) return 0;
-    size_t count=0;
-    scan(src,len,out,cap,&count,flags&31,flags,0);
-    return count;
+    token_output output={.units=out,.capacity=cap};
+    scan(src,len,&output,flags&31,flags,0);
+    return output.count;
 }
 
 /* Direct-mapped, no-heap cache: expensive MCUFont optical kerning is computed
@@ -254,21 +262,20 @@ static void draw_line(t64_canvas *c,const t64_unit *u,size_t start,size_t end,
         prev=f;prev_cp=u[i].cp;
     }
 }
-int t64_draw_wrapped(t64_canvas *c,const char *src,size_t len,
-                     int x,int y,int max_width,t64_font base,
-                     uint32_t color,int line_extra,unsigned flags) {
-    if (!src || max_width<=0 || len>1024u*1024u ||
-        (c && (!c->rgb || c->width<=0 || c->height<=0 ||
-               c->stride<c->width*3))) return y;
-    size_t n=t64_inline_parse(src,len,NULL,0,flags);
-    if (n>len || n>32768) return y; /* bounded runtime memory */
-    t64_unit *u=(t64_unit*)malloc((n+1)*sizeof(*u));
-    if (!u) return y;
-    if (t64_inline_parse(src,len,u,n+1,flags)!=n) {free(u);return y;}
-    int advance=t64_font_height(base);
-    if (advance<1) {free(u);return y;}
-    advance+=line_extra;
-    if (advance<1) advance=1;
+typedef struct {
+    t64_canvas *canvas;
+    int x,y,width,advance;
+    t64_font font;
+    uint32_t color;
+    t64_line_map map;
+    void *map_context;
+} wrap_state;
+
+static void layout_units(void *context,const t64_unit *u,size_t n) {
+    wrap_state *state=context;
+    t64_canvas *c=state->canvas;
+    int y=state->y, advance=state->advance;
+    t64_font base=state->font;
     size_t start=0;
     do {
         size_t i=start, last_space=(size_t)-1;
@@ -277,7 +284,7 @@ int t64_draw_wrapped(t64_canvas *c,const char *src,size_t len,
         uint16_t prev_cp=0;
         while (i<n && u[i].cp!='\n') {
             int k=0, step=char_step(&u[i],base,prev,prev_cp,&k);
-            if (width+step>max_width && i>start) break;
+            if (width+step>state->width && i>start) break;
             width+=step;
             if (u[i].cp==' ' || u[i].cp=='\t') last_space=i;
             prev=get_font(unit_font(base,u[i].style));
@@ -288,8 +295,9 @@ int t64_draw_wrapped(t64_canvas *c,const char *src,size_t len,
         if (i<n && u[i].cp!='\n' && last_space!=(size_t)-1 && last_space>start)
             end=last_space;
         while (end>start && (u[end-1].cp==' ' || u[end-1].cp=='\t')) end--;
-        if (c) {
-            draw_line(c,u,start,end,x,y,base,color);
+        int paint_y=state->map?state->map(state->map_context,y,advance):y;
+        if (c && (!state->map || paint_y>=0)) {
+            draw_line(c,u,start,end,state->x,paint_y,base,state->color);
             c->lines++;
         }
         y+=advance;
@@ -298,6 +306,36 @@ int t64_draw_wrapped(t64_canvas *c,const char *src,size_t len,
         else start=i;
         while (start<n && u[start].cp==' ') start++;
     } while (start<n);
-    free(u);
-    return y;
+    state->y=y;
+}
+
+int t64_layout_wrapped(t64_canvas *c,const char *src,size_t len,
+                       int x,int y,int max_width,t64_font base,
+                       uint32_t color,int line_extra,unsigned flags,
+                       t64_line_map map,void *context) {
+    if (!src || max_width<=0 || len>1024u*1024u ||
+        (c && (!c->rgb || c->width<=0 || c->height<=0 ||
+               c->stride<c->width*3))) return y;
+    int advance=t64_font_height(base);
+    if (advance<1) return y;
+    advance+=line_extra;
+    if (advance<1) advance=1;
+    enum { WRAP_UNITS=32768 };
+    size_t capacity=len<WRAP_UNITS?len:WRAP_UNITS;
+    t64_unit *units=malloc((capacity+1)*sizeof(*units));
+    if (!units) return y;
+    wrap_state state={c,x,y,max_width,advance,base,color,map,context};
+    /* Chunk the visible units after parsing. A link target or inline style
+       may span any number of bytes without crossing a parser boundary. */
+    token_output out={units,capacity,0,layout_units,&state};
+    scan(src,len,&out,flags&31,flags,0);
+    layout_units(&state,units,out.count);
+    free(units);
+    return state.y;
+}
+int t64_draw_wrapped(t64_canvas *c,const char *src,size_t len,
+                     int x,int y,int max_width,t64_font base,
+                     uint32_t color,int line_extra,unsigned flags) {
+    return t64_layout_wrapped(c,src,len,x,y,max_width,base,color,line_extra,
+                              flags,NULL,NULL);
 }

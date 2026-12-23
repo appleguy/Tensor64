@@ -1,6 +1,32 @@
 # Tensor64 Markdown Renderer: measured footprint and host performance
 
-**Scope:** 2026-11-02, Apple Silicon Mac Pro host and a cross-compiler that targets MIPS64/N64. These are *HOST* and *CROSS-OBJECT* checks only. **No linked N64 ROM, emulator output, or physical-console runtime evidence exists.**
+## December 23, 2026 · paged Markdown on the Mac Pro
+
+One 1920 × 1080 RGB888 framebuffer uses **6,220,800 bytes**. Increasing the number of pages does not allocate additional framebuffers. The CLI holds the source in memory and lays it out again on each request. Counts include the header and navigation.
+
+| Sample | Page | Lines | Glyphs | Mean host time (ms) |
+|---|---:|---:|---:|---:|
+| [Showcase](samples/showcase.md) | 1 of 1 | 23 | 707 | 1.849 |
+| [Answer fixture](samples/tensor64-answer.md) | 1 of 3 | 21 | 786 | 2.706 |
+| Answer fixture | 2 of 3 | 34 | 552 | 2.669 |
+| Answer fixture | 3 of 3 | 12 | 553 | 2.975 |
+
+These are 100 repetitions per page on the Mac Pro, excluding PNG writing. No clipping or overflow was reported. The showcase PNG still matches [the original](samples/reference-1920x1080.png) byte for byte. The new [memory guide](samples/memory.md) took two pages, with 666 and 787 glyphs, at both 1920 × 1080 and 990 × 1160. The latter was a layout check.
+
+```sh
+make test demo
+./build/t64-md-preview --input samples/tensor64-answer.md --page 2 \
+    --output build/answer-2.png --repeat 100
+cmp preview-1920x1080.png samples/reference-1920x1080.png
+```
+
+The native fixtures and 11 Python tests passed. The native code also passed AddressSanitizer and UndefinedBehaviorSanitizer. The stripped preview binary took 152,376 bytes on the host. Cross-compilation with GCC 16.2.0 for VR4300, o32, `-Os` produced 8,979 text bytes in markdown.o and 5,496 in renderer.o, excluding font data and the MCUFont decoder. None of these figures measures console Markdown speed.
+
+The [640 × 240 console cells](console/README.md) have a different code path. A separate optional emulator build of the demo drew that screen and matched 635 of 635 reference pieces. Its framebuffer takes 307,200 bytes. Physical-console display timing and interaction are still open.
+
+## Original measurements · November 2, 2026
+
+The following results cover the original single-page host and cross-compiled objects.
 
 ## Verification
 
@@ -51,4 +77,6 @@ make test demo
    --output build/render-bench.png --repeat 200
 ```
 
-The `-O2` and ARM hardware measurements do not project directly to an N64 CPU. Any target number must be independently observed after an N64 backend is written.
+The `-O2` and ARM measurements describe the host only.
+
+December update · Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11

@@ -3,6 +3,7 @@
 #include "../renderer.h"
 #include <png.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,22 +49,37 @@ static double now_ms(void) {
     return (double)t.tv_sec*1000.0+(double)t.tv_nsec/1000000.0;
 }
 int main(int argc,char **argv) {
-    const char *input="samples/showcase.md",*output="preview-1920x1080.png";
+    const char *input="samples/showcase.md",*output=NULL;
     int width=1920,height=1080,repeat=1;
-    for (int i=1;i<argc;i++) {
-        if (!strcmp(argv[i],"--input") && ++i<argc) input=argv[i];
-        else if (!strcmp(argv[i],"--output") && ++i<argc) output=argv[i];
-        else if (!strcmp(argv[i],"--width") && ++i<argc) width=atoi(argv[i]);
-        else if (!strcmp(argv[i],"--height") && ++i<argc) height=atoi(argv[i]);
-        else if (!strcmp(argv[i],"--repeat") && ++i<argc) repeat=atoi(argv[i]);
+    size_t page=1,pages=0;
+    for (int i=1;i<argc;i+=2) {
+        const char *key=argv[i],*arg=i+1<argc?argv[i+1]:"";
+        if (!strcmp(key,"--input") && *arg) input=arg;
+        else if (!strcmp(key,"--output") && *arg) output=arg;
+        else if (!strcmp(key,"--width") && *arg) width=atoi(arg);
+        else if (!strcmp(key,"--height") && *arg) height=atoi(arg);
+        else if (!strcmp(key,"--repeat") && *arg) repeat=atoi(arg);
+        else if (!strcmp(key,"--page") && *arg>='0' && *arg<='9') {
+            char *end;
+            errno=0;
+            uintmax_t value=strtoumax(arg,&end,10);
+            if (errno || *end || !value || value>SIZE_MAX) return 2;
+            page=(size_t)value;
+        }
         else {
             fprintf(stderr,"Usage: %s [--input file.md] [--output file.png] "
-                    "[--width 1920] [--height 1080] [--repeat 1]\n",argv[0]);
+                    "[--width 1920] [--height 1080] [--repeat 1] [--page 1]\n",argv[0]);
             return 2;
         }
     }
     if (width<360 || height<240 || width>8192 || height>8192 ||
         repeat<1 || repeat>1000) return 2;
+    char default_output[64];
+    if (!output && page>1) {
+        snprintf(default_output,sizeof(default_output),"preview-%dx%d-page-%zu.png",width,height,page);
+        output=default_output;
+    }
+    if (!output) output="preview-1920x1080.png";
     size_t len=0;
     char *md=read_md(input,&len);
     if (!md) return 2;
@@ -74,8 +90,10 @@ int main(int argc,char **argv) {
     t64_report r={0};
     for (int i=0;i<repeat;i++) {
         t64_canvas c={.rgb=buffer,.width=width,.height=height,.stride=width*3};
-        if (t64_render_markdown(&c,md,len,&r)) {
-            fprintf(stderr,"Renderer error\n");free(md);free(buffer);return 2;
+        if (t64_render_markdown_page(&c,md,len,page-1,&r,&pages)) {
+            if (page>pages && pages) fprintf(stderr,"Page %zu is outside 1-%zu\n",page,pages);
+            else fprintf(stderr,"Renderer error\n");
+            free(md);free(buffer);return 2;
         }
     }
     double render_ms=(now_ms()-started)/(double)repeat;
@@ -85,9 +103,11 @@ int main(int argc,char **argv) {
     }
     printf("HOST  %dx%d  pixels=%zu  rgb_buffer=%zu  "
            "render_avg_ms=%.3f  repeats=%d  lines=%zu  glyphs=%zu  "
-           "clipped_runs=%zu  content_bottom=%d  overflows=%d\n",
+           "clipped_runs=%zu  content_bottom=%d  overflows=%d",
            width,height,(size_t)width*height,total,render_ms,repeat,
            r.lines,r.glyphs,r.clipped_runs,r.bottom,r.overflows);
+    if (pages>1) printf("  page=%zu/%zu",page,pages);
+    putchar('\n');
     free(buffer);free(md);
     return r.overflows ? 3 : 0;
 }

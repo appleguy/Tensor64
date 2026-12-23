@@ -45,7 +45,25 @@ void t64_draw_rule(t64_canvas *canvas, int x, int y, int width, uint32_t color);
 int t64_draw_wrapped(t64_canvas *canvas, const char *src, size_t len,
                      int x, int y, int max_width, t64_font font,
                      uint32_t color, int line_extra, unsigned flags);
+
+/* Layout hook used by Markdown paging. Return a canvas y or -1 to skip
+   painting that line. The returned next y is always in document coordinates. */
+typedef int (*t64_line_map)(void *context, int y, int advance);
+int t64_layout_wrapped(t64_canvas *canvas, const char *src, size_t len,
+                       int x, int y, int max_width, t64_font font,
+                       uint32_t color, int line_extra, unsigned flags,
+                       t64_line_map map, void *context);
 int t64_render_markdown(t64_canvas *canvas, const char *markdown, size_t length,
                         t64_report *report);
+
+/* Page indices are zero-based. Measure without allocating a canvas.
+   A document that fits with its regular margins keeps the unpaged layout.
+   On an out-of-range request, return -1 and provide the measured page count
+   when pages is non-NULL. */
+int t64_measure_markdown(const char *markdown, size_t length, int width,
+                         int height, size_t *pages);
+int t64_render_markdown_page(t64_canvas *canvas, const char *markdown,
+                             size_t length, size_t page, t64_report *report,
+                             size_t *pages);
 
 #endif

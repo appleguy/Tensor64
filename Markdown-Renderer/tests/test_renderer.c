@@ -15,6 +15,88 @@ static void parse_test(const char *text,const char *plain,unsigned required_flag
             assert((units[j].style&required_flag)!=0);
     }
 }
+
+static size_t glyph_count(const char *ascii) {
+    size_t count=0;
+    for (;*ascii;ascii++) if (*ascii!=' ') count++;
+    return count;
+}
+
+static void paging_test(void) {
+    enum {W=720, TALL=4096, PAGE=400};
+    static const char title[]="TENSOR64  /  COMPACT TEXT ENGINE";
+    static const char footer[]="Hinted 4-bit fonts  /  compressed glyphs  /  software RGB";
+    char md[2600], long_line[401];
+    memset(long_line,'W',sizeof(long_line)-1);
+    long_line[sizeof(long_line)-1]=0;
+    int len=snprintf(md,sizeof(md),
+                     "# Title\n\n%s\n\n> %s\n\n- Parent\n  - Nested %s\n\n"
+                     "~~~c\n    %s\n~~~\n\n| Key | Value |\n| --- | --- |\n"
+                     "| %s | Last word |\n\n## Tail\nDone.\n",
+                     long_line,long_line,long_line,long_line,long_line);
+    assert(len>0 && (size_t)len<sizeof(md));
+
+    size_t bytes=(size_t)W*TALL*3;
+    uint8_t *pixels=malloc(bytes);
+    assert(pixels);
+    t64_canvas c={.rgb=pixels,.width=W,.height=TALL,.stride=W*3};
+    t64_report r;
+    assert(t64_render_markdown(&c,md,(size_t)len,&r)==0);
+    assert(!r.clipped_runs && !r.overflows);
+    size_t body=r.glyphs-glyph_count(title)-glyph_count(footer);
+
+    size_t pages;
+    assert(t64_measure_markdown(md,(size_t)len,W,PAGE,&pages)==0 && pages>3);
+    c.height=PAGE;
+    size_t drawn=0, page_bytes=(size_t)W*PAGE*3;
+    memset(pixels+page_bytes,0xa5,16);
+    for (size_t i=0;i<pages;i++) {
+        size_t reported;
+        assert(t64_render_markdown_page(&c,md,(size_t)len,i,&r,&reported)==0);
+        assert(reported==pages && !r.clipped_runs && !r.overflows);
+        char label[32];
+        snprintf(label,sizeof(label),"Page %zu of %zu",i+1,pages);
+        size_t chrome=glyph_count(title)+glyph_count(label);
+        if (i) chrome+=glyph_count("< Previous");
+        if (i+1<pages) chrome+=glyph_count("Next >");
+        assert(r.glyphs>chrome);
+        drawn+=r.glyphs-chrome;
+    }
+    for (size_t i=0;i<16;i++) assert(pixels[page_bytes+i]==0xa5);
+    assert(drawn==body);
+    assert(t64_render_markdown_page(&c,md,(size_t)len,pages,&r,NULL)==-1);
+
+    /* The five-digit marker must travel with its item, even at the page edge. */
+    static const char ordered[]="- pre\n- pre\n- pre\n\n12345. tail\n";
+    c.height=246;
+    assert(t64_measure_markdown(ordered,sizeof(ordered)-1,W,c.height,&pages)==0 && pages==2);
+    assert(t64_render_markdown_page(&c,ordered,sizeof(ordered)-1,0,&r,NULL)==0);
+    assert(r.glyphs==glyph_count(title)+glyph_count("Page 1 of 2")+glyph_count("Next >")+6);
+    assert(!r.clipped_runs && !r.overflows);
+    assert(t64_render_markdown_page(&c,ordered,sizeof(ordered)-1,1,&r,NULL)==0);
+    assert(r.glyphs==glyph_count(title)+glyph_count("Page 2 of 2")+glyph_count("< Previous")+13);
+    assert(!r.clipped_runs && !r.overflows);
+
+    c.width=360;
+    c.height=PAGE;
+    static const char bullet[]="\t\t\t\t\t- tail";
+    static const char nested[]="\t\t\t\t\t99999) tail";
+    assert(t64_render_markdown(&c,bullet,sizeof(bullet)-1,&r)==0);
+    size_t bullet_lines=r.lines, bullet_glyphs=r.glyphs;
+    assert(t64_render_markdown(&c,nested,sizeof(nested)-1,&r)==0);
+    assert(r.lines==bullet_lines+1 && r.glyphs==bullet_glyphs+6);
+    assert(!r.clipped_runs && !r.overflows);
+
+    c.height=240;
+    assert(t64_measure_markdown("Hello",5,c.width,c.height,&pages)==0 && pages==1);
+    assert(t64_render_markdown_page(&c,"Hello",5,0,&r,NULL)==0);
+    assert(!r.clipped_runs && !r.overflows);
+    assert(t64_measure_markdown("\n\n\n",3,c.width,c.height,&pages)==0 && pages==1);
+    assert(t64_render_markdown_page(&c,"\n\n\n",3,0,&r,NULL)==0);
+    assert(!r.clipped_runs && !r.overflows);
+    free(pixels);
+}
+
 int main(void) {
     parse_test("A **B** C","A B C",T64_STYLE_STRONG);
     parse_test("A [B](https://host/) C","A B C",T64_STYLE_LINK);
@@ -119,7 +201,38 @@ int main(void) {
         assert(big_result.glyphs>big);
         free(doc);
     }
+    {
+        /* Keep a long link destination hidden before and after a unit flush. */
+        enum {CHUNK=32768};
+        static const char heading[]="# [Title](";
+        static const char compact[]="# [Title](x)";
+        char *doc=malloc(2*CHUNK+32);
+        assert(doc);
+        memcpy(doc,heading,sizeof(heading)-1);
+        size_t len=sizeof(heading)-1+CHUNK;
+        memset(doc+sizeof(heading)-1,'x',CHUNK);
+        doc[len++]=')';
+        size_t pages;
+        assert(t64_measure_markdown(doc,len,W,H,&pages)==0 && pages==1);
+        t64_report long_link, short_link;
+        assert(t64_render_markdown_page(&c,doc,len,0,&long_link,NULL)==0);
+        assert(t64_render_markdown_page(&c,compact,sizeof(compact)-1,0,&short_link,NULL)==0);
+        assert(long_link.bottom==short_link.bottom && long_link.glyphs==short_link.glyphs);
+
+        static const char tail[]=" [End](";
+        memset(doc,'a',CHUNK);
+        memcpy(doc+CHUNK,tail,sizeof(tail)-1);
+        size_t pos=CHUNK+sizeof(tail)-1;
+        memset(doc+pos,'x',CHUNK);
+        doc[pos+CHUNK]=')';
+        int long_wrap=t64_draw_wrapped(NULL,doc,pos+CHUNK+1,0,0,600,T64_FONT_BODY,0,0,0);
+        doc[pos+1]=')';
+        int short_wrap=t64_draw_wrapped(NULL,doc,pos+2,0,0,600,T64_FONT_BODY,0,0,0);
+        assert(long_wrap==short_wrap && long_wrap>H);
+        free(doc);
+    }
     free(memory);
-    puts("PASS inline/style/UTF8/wrapping/guard/render");
+    paging_test();
+    puts("PASS inline/style/UTF8/wrapping/guard/render/paging");
     return 0;
 }

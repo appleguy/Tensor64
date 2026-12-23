@@ -1,26 +1,28 @@
 # Tensor64 Markdown-Renderer
 
-A compact native-C Markdown layout and text rasterization prototype for **English text**. Host-validated at **1920 × 1080**. Designed for a future low-memory console backend but **not yet integrated with or measured on Nintendo 64**.
+Read English Markdown one page at a time on a host. The portable C renderer measures the document, lays out the requested page and reuses one RGB buffer. The [separate console display](console/README.md) draws 640 × 240 text and the eight memory tracks in 16-bit color. Only the cell display has been integrated in an optional emulator build. The full Markdown layout still runs on the host.
 
-**Start with [PROJECT_RULES.md](PROJECT_RULES.md).** It specifies priorities, exclusions, quality gates and the owner tradeoff checkpoint.
+See [PROJECT_RULES.md](PROJECT_RULES.md) for the original host design brief. The [measurements](MEASUREMENTS.md) separate the December paging results from the November prototype.
 
 ![Rendered Markdown at 1920×1080, using hinted serif, sans and mono fonts](samples/reference-1920x1080.png)
 
 ## Build, test, preview
 
-On macOS with a C compiler, make, Python 3, pkg-config and libpng:
+Start at the repository root on macOS with a C compiler, make, Python 3, pkg-config and libpng.
 
 ```sh
-cd /Volumes/NVM/AI_Coding_Projects/Tensor64/Markdown-Renderer
+cd Markdown-Renderer
 make test
 make demo
 ./build/t64-md-preview --input samples/showcase.md \
     --output preview-1920x1080.png --width 1920 --height 1080
-./build/t64-md-preview --input your-document.md \
-    --output your-page.png --width 1920 --height 1440 --repeat 100
+./build/t64-md-preview --input samples/memory.md --page 1 --output build/one.png
+./build/t64-md-preview --input samples/memory.md --page 2 --output build/two.png
 ```
 
-A PNG is written to the chosen path. The CLI prints actual host render time, image dimensions, glyph/line counts, clipping and whether the document overflows the chosen page. An overflow exits with status 3: text is **not silently declared to fit**. The maximum canvas is currently 8192 × 8192. A 1920×1080 RGB888 buffer is **6,220,800 bytes**; that is a host-demo choice.
+The CLI counts pages from **1**. [Eight reads for one token](samples/memory.md) fills two pages at 1920 × 1080. The log includes `page=1/2`, measurements and any clipping. A one-page document that fits the original margins keeps its original layout. With no output path, page 1 retains the historical name `preview-1920x1080.png`. Later pages get their own dimensions and page number in the filename.
+
+Use `--width` and `--height` to change the viewport (360 × 240 through 8192 × 8192). With `--repeat 100`, timing covers measuring and drawing each time, excluding PNG writing. An invalid page exits with code 2 before writing a file. A rendered page with vertical overflow exits with code 3.
 
 ## Design in one diagram
 
@@ -53,7 +55,16 @@ t64_report report;
 int status = t64_render_markdown(&c, markdown, length, &report);
 ```
 
-Colors are 0xRRGGBB. The caller owns the framebuffer and Markdown bytes. `t64_draw_wrapped(NULL,...)` computes a paragraph's height without touching pixels. These interfaces are not yet frozen as an N64 ABI.
+The original call above draws an unpaginated document. For a viewer, size the page count first or let the draw call return it. The C API counts from **0**.
+
+```c
+size_t pages;
+if (t64_measure_markdown(markdown, length, c.width, c.height, &pages) == 0 && pages > 1) {
+    status = t64_render_markdown_page(&c, markdown, length, 1, &report, &pages);
+}
+```
+
+Colors are 0xRRGGBB. The caller owns the RGB888 framebuffer and Markdown bytes. A 1920 × 1080 frame occupies 6,220,800 bytes. Measurement needs no framebuffer. Each page request scans the source again, so navigation trades some CPU time for bounded layout memory. A page outside the document returns −1 with the page count in `pages`. Use a null page-count pointer when drawing if you already know the range.
 
 ## Supported Markdown subset
 
@@ -61,7 +72,7 @@ ATX headings, paragraphs/soft-line joining, emphasis, strong emphasis, strike, e
 
 It is **not a complete CommonMark parser**: no raw HTML execution, nested lists, raw image embedding, multi-line inline links, complex table alignment, footnotes, or generalized Markdown extension engine. For full CommonMark/GFM in a future product, consider putting a pinned [MD4C](https://github.com/mity/md4c) parser ahead of this rendering backend, then measure the code-size change.
 
-Other deliberate limits: no localization, Unicode shaping or RTL, fallback to '?' for unrepresented glyphs, no runtime outline scaling, no justification/hyphenation, and a 32,768-unit maximum per text-wrapping call. Longer documents work as multiple blocks; an individual enormous block is not fully supported.
+Long lines are parsed before their visible glyphs are laid out in groups of at most 32,768 units. Long link destinations stay hidden. Very long paragraphs can break at the 32,768-byte join buffer or a glyph-group boundary. Table headings do not repeat on later pages. The renderer uses '?' for missing glyphs and supports neither complex text shaping nor right-to-left layout. Fonts are fixed sizes.
 
 ## Fonts, licenses, reproducibility
 
@@ -75,4 +86,6 @@ Generated C glyph assets are checked in so the **runtime build is offline**, nee
 
 See [ENGINE_SELECTION.md](ENGINE_SELECTION.md) for alternatives and evidence levels, and [MEASUREMENTS.md](MEASUREMENTS.md) for measurements. MIPS cross-compilation of the **portable C object files** is a compile/size check only, **not a linked ROM, a renderer running on N64, or a physical-console benchmark**.
 
-Future N64 backend: use 16-bit or tiled output, choose VI resolution from measured scanout/contention, budget framebuffer/quantized-model memory together and test framebuffer placement before claiming feasible full-screen throughput.
+Use the [console build notes](console/README.md) for the smaller display. Its screen, font and token indicators share memory bandwidth with inference. Measure the combined cost on hardware before turning it on by default.
+
+December paging and console additions · Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
