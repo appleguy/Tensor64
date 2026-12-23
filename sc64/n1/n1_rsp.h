@@ -423,7 +423,7 @@ static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum
     for (int g = 0; g < 8; g++) { w4_seed(o->seed[g], sum[g]); memcpy(xseed[8 + g], o->seed[g], 8); }
     data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], 1, 0, 8); res_on = 1;
     data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, 2048); data_cache_hit_writeback_invalidate(pout, 2048);
-    uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 8191, -8191 }; memcpy(pcmd.k, k, sizeof k);
+    uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 32767, -32767 }; memcpy(pcmd.k, k, sizeof k);
     pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
     rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
 }
@@ -544,6 +544,7 @@ static const char *n1_setup(void) {
     uint32_t rn = (N1_RESIDENT_BYTES + 15) & ~15u; int tr = 0;
     for (; tr < 3; tr++) { n1_read(n1_res, RES_OFF, rn); slow_read = 1; n1_read(n1_buf, RES_OFF, rn); slow_read = 0; if (!memcmp(n1_res, n1_buf, rn)) break; }
     if (tr == 3) return "tables read differently twice";
+    if (n1_res[RES_SILU_LUT + 256] || n1_res[RES_SILU_LUT + 257] != 72) return "image has the older gate table";
     memcpy(pb + 2304, n1_res + RES_SILU_LUT, 512); n1_hold_all();
 #if N1_ROW_W != 32
     for (tr = 0; tr < 3; tr++) { n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 1; n1_read(n1_buf, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 0; if (!memcmp(WIDE, n1_buf, 4 * 66048)) break; }

@@ -19,8 +19,8 @@ F = np.float32
 HX, GAIN, EPS, WINDOW = 5, F(11.3185), F(1e-5), 128
 BANKS = (1 << 22, 1 << 20, 1 << 20, 1 << 20, 1 << 18, 1 << 18, 1 << 18, 1 << 18)
 SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9)
-_t = (np.arange(-128, 128)+.5)/8.                  # gate table: -16 to 16, SiLU at the step middles, Q11
-LUT = np.rint(2048*_t/(1+np.exp(-_t))).astype('i8')
+_t = (np.arange(-128, 128)+.5)/2.                  # gate table: -64 to 64, SiLU at the step middles, Q9
+LUT = np.rint(512*_t/(1+np.exp(-_t))).astype('i8')
 sat = {}
 
 
@@ -166,16 +166,16 @@ class N1:
     def experts(s, L, site, u1, u2, ids, mq):
         x1, k1 = pow2(u1); x2, k2 = pow2(u2); s.t(f'pair{site}.x1', x1, '>i2'); s.t(f'pair{site}.x2', x2, '>i2')
         U = s.i.mats(f'up_shared{L}', [(32, 512)], raw=s.i.seg(f'core.{ord(L)-65}.up_shared'))[0].gold(x2)
-        gs, us = k1+3, k2+4-HX
+        gs, us = k1+5, k2+3-HX
         if us < 0: raise ValueError(f'content shift {us}')
         acc = np.zeros(512, 'i8')
         for e, m in zip(ids, mq):
             g, u, d = s.i.expert(L, e); act = LUT[128+np.clip(g.gold(x1) >> gs, -128, 127)]
-            c = np.concatenate([u.gold(x2), U]) >> us; n = int((np.abs(c) > 8191).sum())
+            c = np.concatenate([u.gold(x2), U]) >> us; n = int((np.abs(c) > 32767).sum())
             if n: sat['content'] = sat.get('content', 0)+n
-            acc += d.gold(mf(mf(act, np.clip(c, -8191, 8191)), m))
+            acc += d.gold(mf(mf(act, np.clip(c, -32767, 32767)), m))
         if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
-        return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+4+s.mixk)))*s.gain))
+        return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+3+s.mixk)))*s.gain))
     def core(s, L, v, x):
         i, site = s.i, 5*v+ord(L)-65
         if s.dump is not None: s.dump[f'x.{site}.{len(s.ids)-1}'] = x

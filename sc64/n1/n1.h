@@ -23,7 +23,7 @@ static void n1_read(void *dst, uint32_t off, uint32_t bytes);
 static uint8_t *n1_res;                       /* resident.bin, 8-byte aligned */
 static uint8_t *n1_buf;                       /* weight staging, 304 KiB */
 static const char *n1_err;
-static uint32_t n1_sat;                       /* expert content lanes clipped to 13 bits */
+static uint32_t n1_sat;                       /* expert content lanes clipped to 16 bits */
 /* one layer's cache. Keys: dims down, 8 positions across. Values: positions down, 8 dims across. The attention kernel reads both as is.
  * On the console k and v are written uncached and never read by the CPU. */
 /* keys and values of 16 positions of one layer. The layers lie side by side, b[N1_KVN * (t / 16)] for position t, so the positions not yet reached are one free piece of RAM, which n1_rsp.h uses for experts */
@@ -411,7 +411,7 @@ static float n1_rms(float *y, const float *x, uint32_t gain) { float s = 0; for 
 static void n1_gold(int64_t *out, const uint8_t *t, int rows, int cols, const int16_t *x, int pair) {
     for (int rb = 0; rb < rows / 32; rb++) for (int g = 0; g < cols / 64; g++, t += N1_TILE) {
         int32_t d[32] = { 0 }, sum = 0; const int16_t *a = x + 64 * g; const uint8_t *p = t;
-        for (int c = 0; c < 64; c++) sum += a[c];
+        for (int l = 0; l < 16; l++) { int32_t s = 0; for (int q = 0; q < 64; q += 16) { s += a[q + l]; s = s > 32767 ? 32767 : s < -32768 ? -32768 : s; } sum += s; }   /* four at a time, saturated, as rsp_pair.S adds hidden values */
         if (pair) for (int h = 0; h < 2; h++) for (int c = 0; c < 64; c++) for (int r = 0; r < 8; r++, p++) { d[16 * h + r] += (*p & 15) * a[c]; d[16 * h + 8 + r] += (*p >> 4) * a[c]; }
         else for (int h = 0; h < 4; h++) for (int c = 0; c < 64; c += 2) for (int r = 0; r < 8; r++, p++) d[8 * h + r] += (*p & 15) * a[c] + (*p >> 4) * a[c + 1];
         for (int r = 0; r < 32; r++) { uint32_t s = t[1024 + r / 8 * 2] << 8 | t[1025 + r / 8 * 2]; out[32 * rb + r] += ((int64_t)(d[r] - 8 * sum) * s) >> 9; }
@@ -629,7 +629,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 #else
     static int16_t x2[512];
 #endif
-    int k2 = n1_pow2(x2, u2, a2, sum), gs = n1_k1 + 3, cs = k2 + 4 - N1_HX;
+    int k2 = n1_pow2(x2, u2, a2, sum), gs = n1_k1 + 5, cs = k2 + 3 - N1_HX;
     N1_TRACE("x1", n1_crcs(x1, 512)); N1_TRACE("x2", n1_crcs(x2, 512)); if (cs < 0) { n1_err = "content shift"; cs = 0; }
 #ifdef N1_RSP
     n1_rsp_pairs_go(n1_res + up[L], x1, sum, mq, gs, cs);
@@ -638,7 +638,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
     for (int e = 0; e < N1_TOPK; e++) {
         int64_t g[64] = { 0 }, c[64] = { 0 }; int16_t h[64]; n1_read(n1_buf, N1_EXPERT[L][ids[e]], 41280);
         n1_gold(g, n1_buf, 64, 512, x1, 1); n1_gold(c, n1_buf + TILES(64, 512), 32, 512, x2, 1); memcpy(c + 32, us, sizeof us);
-        for (int i = 0; i < 64; i++) { int64_t a = g[i] >> gs, b = c[i] >> cs; a = a < -128 ? -128 : a > 127 ? 127 : a; if (b > 8191 || b < -8191) { n1_sat++; b = b > 0 ? 8191 : -8191; }
+        for (int i = 0; i < 64; i++) { int64_t a = g[i] >> gs, b = c[i] >> cs; a = a < -128 ? -128 : a > 127 ? 127 : a; if (b > 32767 || b < -32767) { n1_sat++; b = b > 0 ? 32767 : -32767; }
             uint16_t l; memcpy(&l, n1_res + RES_SILU_LUT + 2 * (128 + a), 2); h[i] = n1_mf(n1_mf((int16_t)BE16(l), (int32_t)b), mq[e]); }
         n1_gold(acc, n1_buf + TILES(64, 512) + TILES(32, 512), 512, 64, h, 1);
     }
@@ -646,7 +646,7 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
 }
 /* x += their sum + a + b */
 static void n1_experts_get(float *x, const float *a, const float *b) {
-    const float f = 1.f / (float)(1 << (N1_HX + 4 + n1_mixk)) * N1_EXPERT_GAIN;      /* the first factor is a power of two */
+    const float f = 1.f / (float)(1 << (N1_HX + 3 + n1_mixk)) * N1_EXPERT_GAIN;      /* the first factor is a power of two */
 #ifdef N1_RSP
     const n1_ua *o = (const n1_ua *)n1_rsp_pairs_get();
 #define N1_CH(v) n1_lane8(v, o, f); o += 8
