@@ -1,4 +1,6 @@
-# Training results (MEASURED-HOST-GPU, WRX80 RTX 4090, compiled torch 2.14.1 unless noted)
+# CDB training results · October 2026
+
+These measurements used a WRX80 RTX 4090 and compiled PyTorch 2.14.1 unless noted. For December N1 scores, see [the training guide](SKILL.md).
 
 Metric: fixed G2-val general NLL (seed 1996, n1024 per family, `val_rescore_g2_v1.py` on final.pt after check-train-val).
 Lower is better. Seed noise 0.0026-0.0044; decision margin f = 0.0079 (wave40/41 used 0.0074). Throughput = marginal tok/s
@@ -53,3 +55,15 @@ Engram 12x vs 1.5x rows = COMBOnoC4 - C3' = -0.033 at 650M (one seed, ANALYTIC d
 - Upcycle pair (ledger UPCYCLE PAIR PRE-REGISTRATION 7607acd): CDB3 10B step-25000 state -> MoE vs continued dense, 1B tokens each.
 - KD data recording, cache generation and five-step training smoke exited 0; effectiveness remains unmeasured
   (plan `docs/research_notes/2026-10-22_kd_first_plan_v2.md`). Do not label the running U-MoE upcycle as KD without launch-flag evidence.
+
+## CDB context as of October 22
+
+The [decision ledger](../../../docs/research_notes/ULTRA_DECISION_LEDGER.md) records the arm IDs. These are historical measurements. The engine then targeted 1.0 to 1.5 generated pieces per second. The simulator names and schedule assumptions refer to the October engine.
+
+- CDB3 used width 512, five groups of two unique layers with two tied loops, GQA 8Q/2KV, SwiGLU 1344, 128 positions, 8K vocabulary, 64-wide INT4 tiles and Engram v2 on SD. Its fast PI build held 835.50 ms per token on the console across three trials on October 22.
+- At 650M tokens, increasing Engram from 1.5× to 12× rows improved loss by 0.033 in one seed. Only some schedules hid table reads. The hybrid NorMuon result covered this short horizon. The long runs logged at the time used AdamW.
+- The G2 training view held 38.0B tokens. In 10B tokens, exposure was about 0.25 epochs of general text, 3.2 of facts and 2.9 of Simple English Wikipedia.
+- Tick was the event simulator (`codesign.event_sim`). Sum was the older stage-sum model (`codesign/tools`, SIM v2.3). A bare SIM in a record before October 22 meant Sum. Preserve whether Tick was validated or extrapolated for that comparison.
+- The fixed general evaluation used G2-val, seed 1996 and 1,024 samples. The small MC600 set was too noisy for those margins. The matched comparisons used equal tokens from a shared base and a separate warmup, stable period and decay for each arm.
+
+Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11

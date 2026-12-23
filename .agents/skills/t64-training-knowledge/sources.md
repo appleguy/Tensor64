@@ -1,4 +1,6 @@
-# Plans, pre-registrations and surveys (all under `docs/research_notes/` unless noted)
+# CDB plans and surveys · October 2026
+
+The dated entries below are in `docs/research_notes/` unless noted. For the later N1 cycle, see [the training guide](SKILL.md).
 
 ## Plans and reviews
 - `2026-10-21_moe_engram_long_and_distillation_plan_v1.md`: t64-training's MoE + Engram long-run and distillation plan.
@@ -22,9 +24,12 @@
 - Older background: `2026-10-10_moe_64mb_cartridge_optimization.md`, `2026-10-10_engram_retrieval_slm.md`,
   `2026-10-10_looped_transformer_training_dynamics.md`, `2026-10-10_slm_pretraining_bitwidth_scaling_laws.md`.
 
-## Private library (Mac Pro only, read in place, never copy or upload)
-`/Volumes/NVM/t64-ml-research` (skill `.agents/skills/t64-ml-research`): papers, model cards and source notes with URL,
-version and SHA-256 in `SOURCES.json`; start at `README.md`, `INDEX.md`, `RESEARCH_MAP.md`.
+The October Mac Pro paths were `/Volumes/NVM/t64-ml-research` and `/Volumes/NVM/n64-research`. On Studio use the workspace locations below.
 
-## Hardware side
-`.agents/skills/codesign-provenance`, `physical-evidence`, `n64-reference-research`; corpus `/Volumes/NVM/n64-research`.
+## Finding the current sources
+
+The [ML research guide](../t64-ml-research/SKILL.md) points to the local paper and code archive. On Studio its home is `research/t64-ml-research/` in the Tensor64 workspace. Read the archive in place. Keep commits local and leave it without a remote.
+
+For console evidence, use [the hardware archive](../n64-reference-research/SKILL.md), [physical measurements](../physical-evidence/SKILL.md) and [co-design records](../codesign-provenance/SKILL.md). The Studio hardware collection is in `research/n64-research/`.
+
+Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11

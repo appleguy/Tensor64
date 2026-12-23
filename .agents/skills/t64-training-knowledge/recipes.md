@@ -1,4 +1,6 @@
-# Current recipes (MEASURED-HOST-GPU settings; owner of record: t64-training lane)
+# CDB training recipes · October 2026
+
+The training lane recorded these settings for the October comparisons. Commands and pending experiments below refer to that trainer. For the N1 launcher and decisions, see [the training guide](SKILL.md).
 
 ## Code
 - Trainer `experiments/t64_quality/train_t64cs.py` (flags: `--optimizer`, `--muon-lr-mult`, `--lr-schedule`,
@@ -26,8 +28,8 @@
 ## MoE (A2 shape)
 Shared FFN 704 + 10 experts x F640, top-1, capacity factor 2.0, router decided early from the previous token
 (`prev_token_early`), per-layer router tied across the 2 loops, raw top-1 gate, balance aux loss on, telemetry on;
-925.8M parameters including Engram tables. Tied, prefetchable routing is the current ENGINE contract (`n64_limits.md`);
-another routing scheme needs an implementable lookahead and memory schedule, not a claim of different hardware physics.
+925.8M parameters including Engram tables. Tied, prefetchable routing was the October engine contract ([console limits](n64_limits.md)).
+Other routing schemes require an implementable lookahead and memory schedule.
 
 ## Engram v2
 Hashed n-gram tables, orders 2 and 3, 4 heads, d_head 64, rows 1,179,648 and 1,966,080 ("12x"), 4-bit tables, trained
@@ -64,3 +66,5 @@ does not preserve canonical ngrams (Qwen12K trigrams62.33% FineWeb40/55.51% wiki
 ID/offset-window counts, not teacher quality. Existing ALM CLI loads bf16 original+fp32 converted bodies and calls
 .to(device): no demonstrated3.8 one4090fit or quantized/offload path. Private overnightv2 packet includes1920matched
 training excerpts verified through actual WindowStream; host-admitted original-teacher feasibility comes first.
+
+Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
