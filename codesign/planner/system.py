@@ -3,6 +3,7 @@ card bus. A task is put before an operation of the decoder's program; everything
 
     python3 -B system.py            what each new task costs in the token at position 55
     python3 -B system.py --freeze   data/prediction-system.json, once
+    python3 -B system.py --record F data/forecasts-token.json from the FC and TR lines of an emulator log of the token ROM
     python3 -B system.py --check    against console figures that no constant here comes from, every miss shown
 
 Resources: queueing holds CPU and card bus; the SD card works through its list alone; the CPU sees a finished read only while the card bus is idle, so at the
@@ -131,11 +132,22 @@ def token(tasks=(), display="16", cpu_mem=0.0):
     """The recorded token (position 55) with these tasks: [(place, function of the machine)]"""
     cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
 
-def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16):
-    """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}. One token alone jumps by up to
+TEXT = f"{S.HERE}/data/forecasts-token.json"
+def text(log=None):
+    """Experts and forecasts of the words the console times. The token ROM takes the best word each time; data/forecasts.json is from the card build, which draws
+    its words and leaves the token ROM's text at position 14. This is the token ROM itself in the emulator with the same log (tensor64-speed's fclog.py)."""
+    import measured
+    old, measured.DATA = measured.DATA, TEXT
+    try:
+        if log: measured.record(log)
+        return measured.recorded()
+    finally: measured.DATA = old
+
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms"):
+    """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}, or bytes over the card bus with what="moved". One token alone jumps by up to
     1.3 ms when a foreground read just meets or misses a running transfer; the mean does not."""
     import ahead as A, measured
-    route, fc = measured.recorded(); real, old = T.program(), (T.program, A.M, A.NS); made = []
+    route, fc = text(); real, old = T.program(), (T.program, A.M, A.NS); made = []
     class Run(System, old[1]):
         def __init__(s, *a): super().__init__(*a); made.append(s)
     Run.display, Run.cpu_mem = display, cpu_mem
@@ -145,7 +157,7 @@ def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16):
     places(); out = {}
     try:
         T.program, A.M = (lambda: (Lazy(), *real[1:])), Run
-        for p in at: A.NS = A.slots(p, measured.BASE); ids = range(p - 2, p + 1); out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1]["ms"]; assert not faults(made[-1]), faults(made[-1])[:3]
+        for p in at: A.NS = A.slots(p, measured.BASE); ids = range(p - 2, p + 1); out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1][what]; assert not faults(made[-1]), faults(made[-1])[:3]
     finally: T.program, A.M, A.NS = old
     return out
 def mean(tasks=(), **k): p = positions(tasks, **k); return sum(p.values()) / len(p)
@@ -176,11 +188,12 @@ def freeze(path=f"{S.HERE}/data/prediction-system.json"):
                               why="The probe's 32-bit picture, also twice the bytes, costs the RSP as much again as the first picture did, and that one cost 4.43 ms on the console. The range is the model's own, CPU work 0% to 100% memory reads.")),
         wrong_if=["sectors: the range's upper end holds the 17 us a record that the probe's token shows beyond queue and copy; I read those as the probe's own compare. More than that means a cost this model lacks", "sectors_fast: a freshly landed sector read at fast timing has not been tried; if it returns wrong bytes the time does not count",
                   "wide picture: a change outside the range means that picture bytes are not what costs"],
-        inputs=dict(T.fingerprint(), **{n: sha(n) for n in ("system.py", "ahead.py", "measured.py", "model.py", "data/routes.json", "data/forecasts.json")}, **{f"{n}.csv": hashlib.sha256(open(f"{model.SC64}/{n}.csv", "rb").read()).hexdigest() for n in ("pi", "sd", "bus")})), open(path, "w"), indent=1)
+        inputs=dict(T.fingerprint(), **{n: sha(n) for n in ("system.py", "ahead.py", "measured.py", "model.py", "data/routes.json", "data/forecasts-token.json")}, **{f"{n}.csv": hashlib.sha256(open(f"{model.SC64}/{n}.csv", "rb").read()).hexdigest() for n in ("pi", "sd", "bus")})), open(path, "w"), indent=1)
     print(open(path).read())
 
 if __name__ == "__main__":
     if "--freeze" in sys.argv: freeze(); sys.exit()
+    if "--record" in sys.argv: text(sys.argv[sys.argv.index("--record") + 1]); sys.exit()
     base = T.as_built().now; z = token(); print(f"token without new tasks {z.now:.2f} ms (tensor64-speed's clock {base:.2f})"); say = lambda n, m: print(f"{n:66s}{m.now - z.now:+7.2f} ms  {faults(m)[:2] or ''}")
     if "--check" not in sys.argv:
         for f in (0, 1): say(f"picture off, CPU work {100 * f}% memory", token(display="off", cpu_mem=f)); say(f"32-bit picture, CPU work {100 * f}% memory", token(display="32", cpu_mem=f))

@@ -16,16 +16,19 @@ def stream(mib, n):
     if n: m.sd_collect(n, 72)
     assert not Y.faults(m); return m.now * 1000
 
-def ahead8():
-    """The one blind row: AHEAD 8 against 16, every position. Returns {position: (model 16, model 8, console 16, console 8)}"""
-    con = {a: {int(l.split()[2]): float(l.split()[5]) for l in open(f"{AHEAD8}/a{a}/guest_usb.log", errors="replace") if l.startswith("T 0 ")} for a in (16, 8)}
-    mod = {a: Y.positions(ahead=a) for a in (16, 8)}; return {p: (mod[16][p], mod[8][p], con[16][p], con[8][p]) for p in range(6, 64)}
+LOGS = {32: f"{AHEAD8}/../ahead-ab-20261224/ahead32/run-a32-2/guest_usb.log", 16: f"{AHEAD8}/a16/guest_usb.log", 8: f"{AHEAD8}/a8/guest_usb.log"}
+READ = {32: (20.49, 20.28, 20.45, 20.78), 16: (20.70, 20.53, 20.70, 20.70), 8: (21.32, 21.36, 21.61, 21.65)}     # the same logs, P lines at positions 7, 23, 39, 55, MB
+def lines(f): return [l.split() for l in open(f, errors="replace") if l.startswith("T 0 ")]
+def ahead():
+    """Every position of three builds, model against console. AHEAD 8 for 16 was predicted blind on the wrong text (data/prediction-ahead-8.json); the figures here are on the right one, after the console's."""
+    con = {a: {int(l[2]): float(l[5]) for l in lines(f)} for a, f in LOGS.items()}; mod = {a: Y.positions(ahead=a) for a in LOGS}; at = range(6, 64); print("\nRead-ahead, positions 6-63 (ms): model, console")
+    for a in LOGS: e = [mod[a][p] - con[a][p] for p in at]; print(f"  AHEAD {a}: mean {st.mean(mod[a].values()):.2f}, {st.mean(con[a][p] for p in at):.2f}; position 55 {mod[a][55]:.1f}, {con[a][55]:.1f}; one position: error {min(e):+.1f} to {max(e):+.1f}, correlation over 17-63 {st.correlation([mod[a][p] for p in at[11:]], [con[a][p] for p in at[11:]]):.2f}")
+    for a, b in ((32, 16), (16, 8)): m, c = ({p: x[b][p] - x[a][p] for p in at} for x in (mod, con)); print(f"  {a} to {b}: mean {st.mean(m.values()):+.2f}, {st.mean(c.values()):+.2f}; position 55 {m[55]:+.1f}, {c[55]:+.1f}")
+    for a, got in READ.items(): print(f"  AHEAD {a}, MB read at 7, 23, 39, 55: " + " ".join(f"{v / 1e6:.2f}" for v in Y.positions(ahead=a, at=(7, 23, 39, 55), what="moved").values()) + ",  " + " ".join(f"{v:.2f}" for v in got))
+    print("  blind, AHEAD 16 to 8, as frozen: mean +11.1, position 55 +12.5")
 
 def main(z):
-    x = ahead8(); d = [(b - a, f - e) for a, b, e, f in x.values()]; r = sorted(m - c for m, c in d); n = len(d)
-    print(f"\nAHEAD 8 for 16 (ms a token), blind: model, console\n  mean of positions 6-63: {sum(m for m, _ in d) / n:+.2f}, {sum(c for _, c in d) / n:+.2f}    position 55: {x[55][1] - x[55][0]:+.2f}, {x[55][3] - x[55][2]:+.2f}")
-    print(f"  one position, model minus console: middle {r[n // 2]:+.1f}, from {r[0]:+.1f} to {r[-1]:+.1f}, {sum(abs(v) <= 3 for v in r)} of {n} within 3 ms; correlation {st.correlation(*zip(*d)):.2f}")
-    for a, i in ((16, 0), (8, 1)): e = sorted(v[i] - v[i + 2] for v in x.values()); print(f"  whole token, AHEAD {a}: model minus console, middle {e[n // 2]:+.1f}, from {e[0]:+.1f} to {e[-1]:+.1f}")
+    ahead()
     print("\nSD card (us): model, console"); s = Y.sd()
     for n, (q, w) in COUNTERS.items(): print(f"  probe, {n} records: queue {s['queue'] + n * s['queue_job']:.0f}, {q}; collect {n * (model.pi_us('boot', 72) + s['take']):.0f}, {w}")
     for r in model.rows("sd", lambda r: r["set"] == "held" and r["path"] == "queued"):

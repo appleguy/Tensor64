@@ -54,5 +54,9 @@ class System(unittest.TestCase):
             if n == "queue": s.assertLessEqual(sum(x[1] > b for x in m.jobs if x[0] <= b + 64 * .367) , 64)
     def test_rdp_order(s):
         m = system.token(system.drawing(1500, range(15), 15 * 153600)); s.assertEqual(len(m.draws), 15); s.assertTrue(all(b - a > 153600 / 225e3 for a, b in m.draws)); s.assertEqual(system.faults(m), []); s.assertGreater(m.now, system.token(system.drawing(1500, range(15))).now)
+    def test_reads_what_the_console_read(s):
+        import system_check
+        for a, got in system_check.READ.items():
+            for v, g in zip(system.positions(ahead=a, at=(7, 23, 39, 55), what="moved").values(), got): s.assertAlmostEqual(v / 1e6, g, delta=.0051)
     def test_picture_once(s): z = system.token().now; s.assertLess(system.token(display="off").now, z); s.assertLess(z, system.token(display="32").now)
 if __name__ == "__main__": unittest.main()
