@@ -11,8 +11,10 @@ end of the transfer that runs then; collecting holds CPU and card bus. A drawing
 but a constant share of memory. Memory: the RSP's time per byte grows with the RDP's traffic and with the picture, the RDP's with the RSP's and the card's
 (pairs measured by tensor64-sc64, each weighted with the traffic that is there, as in model.shares()).
 
-CPU and RSP (measured on the console, 12-24): the CPU's loops that run beside a launch take longer than in the serial build; misses() has the figures. Attention costs
-more CPU at later positions; attention() has the counters. positions(grow=False, shared=False) is the model as it was before both.
+Three effects measured on the console on 12-24 are options, off by default, because the default is the model that reads exactly the bytes the console read:
+grow=True      attention costs the CPU more at later positions: attention(). Reads stay exact.
+card=True      the card's transfers take about 3% longer beside a large RSP launch: transfers(). Reads stay exact.
+shared=True    the CPU's loops take longer beside an RSP launch: misses(). Reads one or two experts too many; RESULT.md says where and why.
 
 The display is counted once: timing.calibration() was taken with the 320x240 16-bit picture on, so that picture adds nothing here. "off" takes its share away."""
 import functools, sys
@@ -68,6 +70,19 @@ def sections():
 def softmax(): ops = T.program()[0]; return sum(ops[i][1] for i, x in sections().items() if x == "attention" and ops[i][0] == "work")
 
 @functools.lru_cache(None)
+def transfers(build="console/serial"):
+    """How long the card's transfers take beside each kernel: least squares over the transfers of the serial trace, whose launches have a start and an end. ms per byte alone, ms a transfer, and extra ms per ms beside rows, pair and w8.
+    Beside dots and sums no more than noise: 0. The emulator, the control, shows none."""
+    import numpy as np; runs = []; X = []; y = []; at = go = None
+    for t, c, a in T.load(f"{T.SPEED}/{build}.log"):
+        if 0x10 <= c < 0x15: go = t
+        elif 0x20 <= c < 0x25: runs.append((go, t, c - 0x20))
+        elif c == 1: at = (t, a * 8)
+        elif c == 2 and at: y.append((at[0], t, at[1])); at = None
+    for a, e, n in y: x = [0.0] * 5; [x.__setitem__(k, x[k] + max(0, min(e, g) - max(a, f))) for f, g, k in runs]; X.append([n, 1] + x)
+    c = np.linalg.lstsq(np.array(X), np.array([e - a for a, e, _ in y]), rcond=None)[0]; return dict(byte=float(c[0]), each=float(c[1]), beside={k: float(c[2 + k]) for k in range(3)}, all=[float(v) for v in c[2:]])
+
+@functools.lru_cache(None)
 def pair_cost():
     """The bus probe's pair of a CPU that only misses and an RSP that only moves memory: how much slower the CPU gets, ms per byte the RSP gets slower, and both rates in the pair (bytes/ms)"""
     r = lambda **k: next(x for x in model.rows("bus", lambda x: x["set"] == "fit" and x["vi"] == "1") if all(x[a] == k.get(a, "0") for a in ("cpu", "cpu_gap", "rsp_bytes", "rsp_delay", "rsp_write", "rdp", "pi_bytes")))
@@ -75,7 +90,7 @@ def pair_cost():
     return dict(cpu=c / cb - 1, rsp=(1 / vb - 1 / v) / 1000, alone=c * 1000, cpu_rate=cb * 1000, rsp_rate=vb * 1000)
 
 @functools.lru_cache(None)
-def misses(pick=None, both=False):
+def misses(pick=None, both=False, card=False):
     """The part of the CPU's time that is memory misses, by section, from two console builds of one ROM: a counter in the plain build less the same in the serial build, where no RSP launch runs beside
     the CPU, less that difference in the emulator, which has the same code but no shared memory. choose: its own counter. other: the operand counter and what no counter holds. attention: the control, no more than noise.
     Solved with the RSP slowed too when both is set.
@@ -85,17 +100,22 @@ def misses(pick=None, both=False):
         x = f[b][p]; k = x.get("rsp", dict(rows=0, pair=0, dots=0, sums=0))
         return x["choose"] if sec == "choose" else x["attn"] - k["sums"] if sec == "attention" else x["gemv"] + x["ms"] - sum(x[w] for w in waits) - k["rows"] - k["pair"] - k["dots"]
     net = {sec: [part("console/plain", p, sec) - part("console/serial", p, sec) - ratio * (part("emu/plain", p, sec) - part("emu/serial", p, sec)) for p in f["console/plain"]] for sec in ("choose", "attention", "other")}
-    take = pick or (lambda x: sum(x) / len(x)); spent = lambda m: {sec: sum(b - a for x, a, b in m.work_log if x == sec) for sec in net}; alone = spent(token(shared=False)); f = dict(attention=0.0, choose=0.3, other=0.1)
-    for _ in range(12): got = spent(token(shared="both" if both else True, spread=f)); f = dict(attention=0.0, **{sec: f[sec] * take(net[sec]) / (got[sec] - alone[sec]) for sec in ("choose", "other")})      # until the recorded token shows what the console showed
+    take = pick or (lambda x: sum(x) / len(x)); spent = lambda m: {sec: sum(b - a for x, a, b in m.work_log if x == sec) for sec in net}; alone = spent(token(shared=False, card=card)); f = dict(attention=0.0, choose=0.3, other=0.1)
+    for _ in range(12): got = spent(token(shared="both" if both else True, spread=f, card=card)); f = dict(attention=0.0, **{sec: f[sec] * take(net[sec]) / (got[sec] - alone[sec]) for sec in ("choose", "other")})      # until the recorded token shows what the console showed
     return dict(f, net=net)
 
 class System(T.Cart):
     """cpu_mem: the part of the CPU's work that is memory reads (0 to 1, unknown). display: "16" as calibrated, "off" or "32"."""
-    display = "16"; cpu_mem = 0.0; shared = True; spread = None; grow = True; position = 55
+    display = "16"; cpu_mem = 0.0; shared = False; card = False; spread = None; grow = False; position = 55
     def __init__(s, *a):
         super().__init__(*a); s.stall.update(sd=0.0, sd_bus=0.0); s.jobs = []; s.want = []; s.sd_end = 0.0; s.seen = 0; s.draws = []; s.rdp = []; s.at = 0.0; s.cpu_log = []; s.density = 0.0; s.work_log = []
         if s.display == "off": s.cpu *= 1 - s.cpu_mem * (1 - 1 / memory()["cpu_off"])
         elif s.display == "32": s.cpu *= 1 + s.cpu_mem * (C32 / (1 / 337.00e3))      # no CPU row for 32 bit: the RSP's share taken for it
+    # the card beside the RSP
+    def beside(s, a): f = transfers()["beside"].get(s.kind, 0); return f, max(0.0, s.rsp_end - max(a, s.rsp_from))
+    def alongside(s):
+        """A transfer that just started: the console's time alone, and longer for as long as the launch under way runs beside it"""
+        c = transfers(); a, _, item, n = s.bus[-1]; f, left = s.beside(a); d = n * c["byte"] + c["each"]; end = a + d + f * min(d / (1 - f), left); s.cur = (end, n); s.bus[-1] = (a, end, item, n)
     # memory
     def rate(s, rsp, pi):                                             # ms per byte of the RDP, and its traffic, beside this RSP traffic (bytes/ms)
         m = memory(); return lambda base: base + m["rdp_by_rsp"][0] * min(1, rsp * m["rdp_by_rsp"][1]) + (m["rdp_by_pi"][0] if pi else 0)
@@ -119,7 +139,7 @@ class System(T.Cart):
         sec = sections().get(i, "other")
         if sec == "attention" and s.grow: ms *= 1 + (model.line(attention()["cpu"], s.position) - model.line(attention()["cpu"], 55)) / (s.cpu * softmax())
         if s.shared:
-            left = s.rsp_end - s.now; f = (s.spread if isinstance(s.spread, dict) else misses(s.spread, s.shared == "both"))[sec]
+            left = s.rsp_end - s.now; f = (s.spread if isinstance(s.spread, dict) else misses(s.spread, s.shared == "both", s.card))[sec]
             if f and left > 0 and s.density:
                 c = pair_cost(); F = 1 + f * c["cpu"] * min(1, s.density / c["rsp_rate"]); G = 1 + s.density * c["rsp"] * min(1, f * c["alone"] / F / c["cpu_rate"]) if s.shared == "both" else 1.0; v = min(ms * F, left * G)
                 ms += v - v / F; s.rsp_end += v - v / G; s.rsp[-1] = (s.rsp[-1][0], s.rsp_end, s.rsp[-1][2])
@@ -127,14 +147,17 @@ class System(T.Cart):
     def launch(s, kind):
         j = s.n[kind]; d = s.dur[kind][j]; n = BYTES.get(kind, 0) * s.blk[kind][j]; e = d + n * (memory()["rsp_off"] if s.display == "off" else C32 if s.display == "32" else 0)
         if s.grow and kind in (speed.DOTS, speed.SUMS): e *= grown("dots" if kind == speed.DOTS else "sums", s.position)
-        s.until(s.rsp_end, "rsp"); s.rdp_to(s.now); s.density = n / e; s.dur[kind][j] = s.slowed(e, s.now)
+        s.until(s.rsp_end, "rsp"); s.run_to(s.now); s.rdp_to(s.now); s.density = n / e; s.dur[kind][j] = s.slowed(e, s.now)
         try: super().launch(kind)
         finally: s.dur[kind][j] = d
+        if s.card and s.cur is not None:                              # the transfer under way when the launch starts
+            f, left = s.beside(s.now); d = s.cur[0] - s.now; end = s.cur[0] + f * min(d / (1 - f), left); s.cur = (end, s.cur[1]); s.bus[-1] = (s.bus[-1][0], end, *s.bus[-1][2:])
     def run_to(s, t):
         while s.cur is not None and s.cur[0] <= t: x = s.cur[0]; s.rdp_to(x); super().run_to(x)
         s.rdp_to(t); super().run_to(t)
     def start(s, at):
         old = s.cur; super().start(at)
+        if s.card and s.cur is not None and old is None: s.alongside()
         if s.cur is not None and old is None and s.rdp:
             m = memory(); end, n = s.cur; x = s.bus[-1]; per = s.rate(s.density, True)(s.rdp[0][2]); left = sum(j[1] for j in s.rdp) * per; end += min(1, left / (end - x[0])) * n * m["pi_by_rdp"][0] * min(1, m["pi_by_rdp"][1] / per)
             s.cur = (end, n); s.bus[-1] = (x[0], end, x[2], x[3])
@@ -195,9 +218,9 @@ class Program:
             for f in s.at.get(i, ()): f(s.m)
             yield ("work", s.m.work(i, o[1] * s.m.cpu) / s.m.cpu) if o[0] == "work" else o
 
-def token(tasks=(), display="16", cpu_mem=0.0, shared=True, spread=None):
-    """The recorded token (position 55) with these tasks: [(place, function of the machine)]. shared=False: CPU and RSP do not slow each other, tensor64-speed's clock."""
-    cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem, shared=shared, spread=spread)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
+def token(tasks=(), display="16", cpu_mem=0.0, shared=False, spread=None, card=False):
+    """The recorded token (position 55) with these tasks: [(place, function of the machine)]. As it stands: tensor64-speed's clock."""
+    cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem, shared=shared, spread=spread, card=card)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
 
 TEXT = f"{S.HERE}/data/forecasts-token.json"
 def text(log=None):
@@ -210,18 +233,18 @@ def text(log=None):
         return measured.recorded()
     finally: measured.DATA = old
 
-def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=True, shared=True, spread=None):
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=False, shared=False, spread=None, card=False):
     """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}, or bytes over the card bus with what="moved". One token alone jumps by up to
     1.3 ms when a foreground read just meets or misses a running transfer; the mean does not."""
     import ahead as A, measured
-    route, fc = text(); real, old = T.program(), (T.program, A.M, A.NS); made = []; now = []
+    route, fc = text(); real = T.program(); old = (T.program, A.M, A.NS); made = []; now = []
     class Run(System, old[1]):
         def __init__(s, *a): super().__init__(*a); made.append(s); s.todo = iter(now)
-    Run.display, Run.cpu_mem, Run.grow, Run.shared, Run.spread = display, cpu_mem, grow, shared, spread
+    Run.display, Run.cpu_mem, Run.grow, Run.shared, Run.spread, Run.card = display, cpu_mem, grow, shared, spread, card
     class Lazy(Program):
         def __init__(s): super().__init__(real[0], None, tasks)
         def __iter__(s): s.m = made[-1]; s.m.position = next(s.m.todo); return super().__iter__()
-    places(); softmax(); misses(spread, shared == "both") if shared and not isinstance(spread, dict) else None; out = {}
+    places(); softmax(); misses(spread, shared == "both", card) if shared and not isinstance(spread, dict) else None; out = {}
     try:
         T.program, A.M = (lambda: (Lazy(), *real[1:])), Run
         for p in at: A.NS = A.slots(p, measured.BASE); ids = range(p - 2, p + 1); now[:] = ids; out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1][what]; assert not faults(made[-1]), faults(made[-1])[:3]

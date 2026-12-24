@@ -296,3 +296,57 @@ The token ROM in its normal build with tensor64-speed's event trace (`evt.sh`, t
 3. Only then return to the picture and the board.
 
 Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## Default back to exact reads, and where the extra reads come from (added 5:17 AM PST 12-24)
+
+**The default on main is again the model with exact reads**: 455.86 ms at position 55 and all 12 byte counts equal to the console. It is the same model the frozen predictions used, and gives their figures again (+27.5 and +5.4). Attention by position, card slowdown and CPU slowdown are options of `system.token()` and `system.positions()`: `grow`, `card`, `shared`. The section above describes the state before this change, with other defaults.
+
+### Where the extra reads come from
+
+**The first choice of experts in each token.** When experts are chosen, the decoder drops the read-ahead that has not started yet. Before the first choice the CPU waits for the card, so both start together and the timing is the same at every position.
+
+- In the default model the transfer under way has 0.055 ms left at that moment.
+- The CPU slowdown makes the work before it 0.164 ms longer. So the next expert has already started, and it is read.
+- With that one stretch of about 1 ms not slowed, 11 of 12 points are exact. As it stands, 1 of 12 is. This was a test to find the place, not a fix.
+
+What is wrong is how the slowdown is spread. The console logs give the total for all 15 choices (2.3 to 2.6 ms). I spread it evenly over that CPU time. For the reads to come out right, the part before the first cut must slow by less than 0.055 ms, or 0.106 ms with the card effect below. With all of it placed after the cuts, 11 of 12 points are exact as well. That fits, but no existing log shows it, so I did not put it in: it would be fitting to the check.
+
+### Found on the way: the card is slower beside the vector chip
+
+From the console's serial trace, 685 transfers: 0.836 ms for one expert alone, 0.858 beside a launch. Extra time while they overlap: 3.3% (large products), 2.7% (expert pairs), 4.9% (8-bit products). The emulator, the control, shows no slowing. The model had one flat rate.
+
+| simulated, ms | default | attention | card | attention + card | all three | console |
+|---|---|---|---|---|---|---|
+| points with exact bytes, of 12 | **12** | 12 | 12 | 12 | 1 | |
+| mean, AHEAD 32 | 447.28 | 444.59 | 448.14 | 445.63 | 447.35 | 448.17 |
+| mean, AHEAD 16 | 443.46 | 440.38 | 444.30 | 441.51 | 443.34 | 443.64 |
+| mean, AHEAD 8 | 455.09 | 454.15 | 456.48 | 455.62 | 456.97 | 456.67 |
+| mean size of error at one position, 32 / 16 / 8 | 2.96 / 2.31 / 1.78 | 3.59 / 3.25 / 2.51 | 2.91 / 2.25 / 0.89 | 2.71 / 2.13 / 1.05 | 1.31 / 0.49 / 0.57 | |
+| largest error, 32 / 16 / 8 | 8.2 / 8.3 / 5.8 | 8.6 / 4.3 / 3.5 | 8.5 / 10.7 / 8.5 | 8.1 / 3.0 / 1.9 | 5.3 / 2.2 / 2.4 | |
+| correlation, 32 / 16 / 8 | 0.79 / 0.88 / 0.98 | 0.93 / 0.99 / 0.99 | 0.80 / 0.86 / 0.98 | 0.92 / 0.99 / 1.00 | 0.93 / 0.99 / 0.99 | |
+| 16 to 8, mean | +11.63 | +13.77 | +12.19 | +14.11 | +13.63 | +13.03 |
+| 16 to 8, position 55 | +12.6 | +12.6 | +13.2 | +13.2 | +15.4 | +12.1 |
+| picture off, mean | -2.10 to -3.01 | -1.51 to -2.14 | -2.17 to -2.95 | -1.58 to -2.26 | -2.42 to -2.96 | -4.43 |
+| picture off, position 55 | -3.28 to -4.11 | -3.28 to -4.11 | -2.07 to -2.91 | -2.07 to -2.91 | -2.02 to -2.83 | -4.2 |
+| board, first build | +0.84 to +0.90 | +0.64 to +0.69 | +0.89 to +0.95 | +0.69 to +0.74 | +0.76 to +0.81 | +1.46 |
+| board, viz3 | +1.72 to +1.79 | +1.30 to +1.36 | +1.77 to +1.84 | +1.36 to +1.43 | +1.40 to +1.47 | +3.20 |
+| board, viz4 | +1.05 to +1.11 | +0.83 to +0.88 | +1.11 to +1.17 | +0.85 to +0.91 | +0.89 to +0.95 | +3.16 |
+| lanes | +2.03 to +2.10 | +1.72 to +1.79 | +1.94 to +2.01 | +1.71 to +1.78 | +1.12 to +1.19 | +1.93 |
+| discs | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | -1.03 |
+
+Why none is the default: all three together have the closest token times, but the reads are wrong. Attention with card reads exactly and follows the positions best, but its means are lower than the default's at AHEAD 32 and 16 and its board figures worse. Card alone is mixed: closer means at 32 and 8, larger worst errors, and the picture at position 55 worse. The SD checks are unchanged.
+
+### Ruled out
+
+- **Attention by position**: reads stay exact with it.
+- **The slowdown of the other CPU work**: alone it adds one expert at 1 of 12 points.
+- **The vector chip's own slowing** (the estimate): the same extra reads with and without.
+- **The size of the slowdown**: its lowest measured value gives the same extra reads. They go only between a quarter and half of it.
+- **Time spent on logging in the trace the program comes from**: it is real, about 2 ms in the choices (16.9 against 14.9 ms, emulator), and is still in the model. Taking it out of the choices left 11 of 12 points wrong. One cost per logged event does not fit either: it predicts 0.6 ms in attention where the counters show 1.6.
+- **The card's flat rate alone**: the measured slowing gives back 0.05 ms of the 0.11 ms that is missing.
+
+### What would settle it
+
+The one console run already named (normal build, event trace, position 55) also shows the time from the card wait to the first cut. That gives the slowdown before the cut directly. Until then I stop here.
+
+Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709

@@ -42,7 +42,7 @@ class Inputs(unittest.TestCase):
         for r in model.rows("sd", lambda r: r["load"] == "pi"): t, late, _ = model.sd_seen_us(int(r["sectors_or_depth"]), 4096); s.assertTrue(.93 * t < float(r["p50_us"]) < late and late - t < 86)      # 4 KiB transfers
     def test_frozen(s): s.assertEqual(json.load(open(HERE + "/data/predictions.json")).keys(), model.predict().keys())
 class System(unittest.TestCase):
-    def test_nothing_added(s): m = system.token(shared=False); s.assertAlmostEqual(m.now, timing.as_built().now, places=6); s.assertEqual(system.faults(m), [])
+    def test_nothing_added(s): m = system.token(); s.assertAlmostEqual(m.now, timing.as_built().now, places=6); s.assertEqual(system.faults(m), [])
     def test_seen_at_end_of_transfer(s):
         m = system.token(system.reads(63, "start", 3, 72)); s.assertEqual(system.faults(m), []); seen = next(a for a, b, n in m.cpu_log if n == "collect"); s.assertGreaterEqual(seen, m.jobs[-1][1]); s.assertEqual(len(m.jobs), 63)
         s.assertAlmostEqual(m.jobs[-1][1] - m.jobs[0][0], 63 * .36627, delta=.01)
@@ -57,18 +57,22 @@ class System(unittest.TestCase):
     def test_reads_what_the_console_read(s):
         import system_check
         for a, got in system_check.READ.items():
-            for v, g in zip(system.positions(ahead=a, at=(7, 23, 39, 55), what="moved", shared=False).values(), got): s.assertAlmostEqual(v / 1e6, g, delta=.0051)
-            for v, g in zip(system.positions(ahead=a, at=(7, 23, 39, 55), what="moved").values(), got): s.assertTrue(-.0051 < v / 1e6 - g < 2 * .041984 + .0051)       # a known miss: with shared memory the model reads up to two experts more than the console did
+            for k in ({}, dict(grow=True), dict(card=True), dict(grow=True, card=True)):
+                for v, g in zip(system.positions(ahead=a, at=(7, 23, 39, 55), what="moved", **k).values(), got): s.assertAlmostEqual(v / 1e6, g, delta=.0051)
+            for v, g in zip(system.positions(ahead=a, at=(7, 23, 39, 55), what="moved", shared=True).values(), got): s.assertTrue(-.0051 < v / 1e6 - g < 2 * .041984 + .0051)       # the known miss, why it is off by default
+    def test_transfers_beside_rsp(s):
+        c, e = system.transfers(), system.transfers("emu/serial"); s.assertTrue(all(.02 < v < .06 for v in c["beside"].values())); s.assertTrue(all(v < 0 for v in e["beside"].values()))       # the emulator is the control
+        z, m = system.token(), system.token(card=True); s.assertEqual(system.faults(m), []); d = lambda x: [b - a for a, b, _, n in x.bus if n == 41280]; s.assertLess(max(d(z)) - min(d(z)), 1e-6); s.assertLess(min(d(m)), min(d(z))); s.assertGreater(max(d(m)), max(d(z)))
     def test_picture_once(s): z = system.token().now; s.assertLess(system.token(display="off").now, z); s.assertLess(z, system.token(display="32").now)
     def test_attention_by_position(s):
         a = system.attention()["cpu"]; s.assertAlmostEqual(system.model.line([a[0], a[3]], 23), a[1][1], delta=.1); s.assertAlmostEqual(system.model.line([a[0], a[3]], 39), a[2][1], delta=.3)       # a straight line through the ends finds the middle
         for name in ("plain", "serial"): [s.assertAlmostEqual(x["attn"] - x.get("rsp", dict(sums=0))["sums"], system.model.line(a, p), delta=.25) for p, x in system.counters("console/" + name).items()]        # and the plain build shows the same
-        x = system.positions(at=(7, 55), shared=False); y = system.positions(at=(7, 55), shared=False, grow=False); s.assertLess(x[7], y[7]); s.assertAlmostEqual(x[55], y[55], delta=.5)
+        x = system.positions(at=(7, 55), grow=True); y = system.positions(at=(7, 55)); s.assertLess(x[7], y[7]); s.assertAlmostEqual(x[55], y[55], delta=.5)
     def test_sections(s): v = list(system.sections().values()); ops = timing.program()[0]; s.assertEqual(sum(o == ("launch", system.speed.SUMS) for i, o in enumerate(ops) if system.sections().get(i) == "attention"), 63); s.assertEqual(set(v), {"attention", "choose"})
     def test_shared_memory(s):
-        z, m, f = system.token(shared=False), system.token(), system.misses(); s.assertEqual(system.faults(m), []); s.assertTrue(all(0 < f[k] < 1 for k in ("choose", "other"))); s.assertLess(max(f["net"]["attention"]), 0)       # the control shows no slowing
+        z, m, f = system.token(), system.token(shared=True), system.misses(); s.assertEqual(system.faults(m), []); s.assertTrue(all(0 < f[k] < 1 for k in ("choose", "other"))); s.assertLess(max(f["net"]["attention"]), 0)       # the control shows no slowing
         cpu = lambda x, k: sum(b - a for n, a, b in x.work_log if n == k)
         for k in ("choose", "other"): s.assertAlmostEqual(cpu(m, k) - cpu(z, k), sum(f["net"][k]) / 4, delta=.05)
         busy = lambda x: sum(b - a for a, b, _ in x.rsp); both = system.token(shared="both"); s.assertAlmostEqual(cpu(m, "attention"), cpu(z, "attention"), places=6); s.assertAlmostEqual(busy(m), busy(z), places=6); s.assertGreater(busy(both), busy(z)); s.assertEqual(system.faults(both), [])
-        full = system.token(spread=dict(attention=0, choose=1, other=1)); s.assertGreater(full.now, m.now); s.assertEqual(system.faults(full), [])
+        full = system.token(shared=True, spread=dict(attention=0, choose=1, other=1)); s.assertGreater(full.now, m.now); s.assertEqual(system.faults(full), [])
 if __name__ == "__main__": unittest.main()

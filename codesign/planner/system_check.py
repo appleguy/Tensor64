@@ -26,7 +26,7 @@ def ahead():
     for a, got in READ.items():
         for name, k in MODELS.items(): print(f"  AHEAD {a}, MB read at 7, 23, 39, 55, {name}: " + " ".join(f"{v / 1e6:.2f}" for v in Y.positions(ahead=a, at=(7, 23, 39, 55), what="moved", **k).values()) + ",  " + " ".join(f"{v:.2f}" for v in got))
     print("  blind, AHEAD 16 to 8, as frozen: mean +11.1, position 55 +12.5")
-OLD = dict(grow=False, shared=False); MODELS = dict(old=OLD, attention_only=dict(shared=False), new={}, new_and_RSP_estimated=dict(shared="both"))
+OLD = dict(grow=False, shared=False, card=False); MODELS = dict(old=OLD, attention=dict(OLD, grow=True), card=dict(OLD, card=True), attention_card=dict(OLD, grow=True, card=True), attention_card_CPU=dict(grow=True, card=True, shared=True))
 def one(name, con, mod, at):
     print(f"\nRead-ahead, positions 6-63 (ms), {name}: model, console")
     for a in LOGS: e = [mod[a][p] - con[a][p] for p in at]; print(f"  AHEAD {a}: mean {st.mean(mod[a].values()):.2f}, {st.mean(con[a][p] for p in at):.2f}; position 55 {mod[a][55]:.1f}, {con[a][55]:.1f}; one position: error {min(e):+.1f} to {max(e):+.1f}, mean size {st.mean(map(abs, e)):.2f}; mean error over 6-20, 21-42, 43-63: {st.mean(e[:15]):+.1f} {st.mean(e[15:37]):+.1f} {st.mean(e[37:]):+.1f}; correlation over 17-63 {st.correlation([mod[a][p] for p in at[11:]], [con[a][p] for p in at[11:]]):.2f}")
@@ -43,7 +43,7 @@ def main(z):
     for mib, (none, rows) in PROBE.items(): print(f"    {mib:2d} MiB: " + "  ".join(f"{n}: {stream(mib, n) - stream(mib, 0):+.0f}, {v - none:+d}" for n, v in rows.items()))
     print("\nPicture off (ms a token): model with CPU work 0% to 100% memory, console"); b = {n: Y.mean(**k) for n, k in MODELS.items()}
     for n, k in MODELS.items():
-        z = Y.token(shared=k.get("shared", True)).now; f = lambda c: Y.token(display="off", cpu_mem=c, shared=k.get("shared", True)).now - z
+        z = Y.token(shared=k["shared"], card=k["card"]).now; f = lambda c: Y.token(display="off", cpu_mem=c, shared=k["shared"], card=k["card"]).now - z
         print(f"  {n}: mean of positions 6-63: " + " to ".join(f"{Y.mean(display='off', cpu_mem=c, **k) - b[n]:.2f}" for c in (0, 1)) + f", -4.43    position 55: {f(0):.2f} to {f(1):.2f}, -4.2")
     print("\nLive drawing (ms a token, mean): model without and with the RDP blending the whole area, console. The CPU time of the drawing is the console's own")
     for name, us, at, got in DRAWS: print(f"  {name}: " + "; ".join(f"{n} {Y.mean(Y.drawing(us, at), **k) - b[n]:+.2f} to {Y.mean(Y.drawing(us, at, BOARD * len(at), 'blend'), **k) - b[n]:+.2f}" for n, k in MODELS.items()) + f"; console {got:+.2f}   (drawing {us / 1000:.2f} ms of CPU)")
