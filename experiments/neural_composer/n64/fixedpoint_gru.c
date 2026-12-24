@@ -86,6 +86,7 @@ static bool gru_layer_step(const int8_t *weight_ih, const int8_t *exponent_ih,
             nc_fixedpoint_sat_i32(candidate_pre));
         int32_t candidate_q7 = nc_fixedpoint_sat_i32(
             nc_fixedpoint_round_shift(candidate_q15, -8));
+        if (candidate_q7 > 127) candidate_q7 = 127;
         int64_t mixed_q22 = (int64_t)update * old_hidden[unit]
             + (int64_t)((1 << 15) - update) * candidate_q7;
         int32_t hidden_q7 = nc_fixedpoint_sat_i32(
