@@ -89,6 +89,7 @@ class Image:
         return s.cache[pat]
     def seg(s, n):
         r = s.m['resident'][n]; b = s.res[r['off']:r['off']+r['bytes']]
+        if r['fmt'] == 'gate-w8': return np.frombuffer(b.tobytes(), np.int8).reshape(r['shape'])
         return b if r['fmt'] == 'dense-w4' else np.frombuffer(b.tobytes(), '>f4').reshape(r['shape']).astype(F)
     def expert(s, L, e): return s.mats(f'{L}\\.expert{e}', ((64, 512), (32, 512), (512, 64)), unpack_pair)
 
@@ -100,6 +101,7 @@ class N1:
         s.per, s.shw = 2 if i.m.get('wide') else 1, i.m.get('shared_ffn', 128)
         s.sites, s.gain = 5*s.passes, F(i.m.get('expert_gain', GAIN))
         s.qk = {k: i.seg(f'attention.{k}_norm') for k in ('q', 'k') if f'attention.{k}_norm' in i.m['resident']}
+        s.gate = [i.seg(f'attention.gate_{k}') for k in ('w8', 'sc', 'bias')] if 'attention.gate_w8' in i.m['resident'] else None
         s.cos, s.sin = quant.rope_tables(WINDOW)
         s.head = i.w8(r'head\.\d+')
         s.dump = None; s.reset()
@@ -114,6 +116,11 @@ class N1:
     def qk_norm(s, x, kind, at):                    # [heads][64]; at: stem0 stem1 core A-E coda (n1.h n1_qk)
         if kind not in s.qk: return x
         return np.stack([f32(f32(h*F(F(1)/np.sqrt(F(F(seq(f32(h*h))*F(1/64))+F(1e-6)))))*s.qk[kind][at]) for h in x])
+    def head_gate(s, x, at):                        # n1.h n1_head_gate: x at 2^8 in int16, int8 rows, one sigmoid a query head
+        w, sc, bias = s.gate; v = f32(x*F(256)); a = f32(np.abs(v)+F(0.5))
+        q = np.where(a < 32768, np.minimum(a, F(32767)).astype(np.int64), 32767)*np.where(v < 0, -1, 1)
+        rows = np.empty((8, 512), np.int64); rows[[0, 4, 1, 5, 2, 6, 3, 7]] = w[at].reshape(512, 8).T
+        return sigmoid(f32(f32((rows @ q).astype(F)*sc[at])+bias[at]))
     def attn(s, site, q, k, v, o, x, at, append=True):
         p = len(s.ids)-1; tag = f'site{site}'
         if append:
@@ -121,7 +128,7 @@ class N1:
             s.kv.setdefault(site, []).append([*heads(quant.quantize_kv, K), *heads(quant.quantize_kv, V)])
         Q, qs = heads(quant.quantize_q, s.rope(s.qk_norm(q(x).reshape(8, 64), 'q', at), p))
         kc, ks, vc, vs = (np.stack([e[j] for e in s.kv[site]]) for j in range(4))
-        r = quant.attention_fixed(Q[None], qs[None], kc, ks, vc, vs, causal=np.ones((1, len(kc)), bool), heads=8).reshape(-1)
+        r = quant.attention_fixed(Q[None], qs[None], kc, ks, vc, vs, causal=np.ones((1, len(kc)), bool), heads=8, gate=None if s.gate is None else s.head_gate(x, at)).reshape(-1)
         return s.t(tag+'.attn' + ('' if append else '.reread'), o(s.t(tag+'.av' + ('' if append else '.reread'), r)))
     def dense(s, n, gi, site, x):
         P = {k: s.i.mats(rf'{n}\.{k}\.\d+', [sh])[0] for k, sh in dict(Q=(512, 512), K=(256, 512), V=(256, 512), O=(512, 512), G=(1152, 512), U=(1152, 512), D=(512, 1152)).items()}

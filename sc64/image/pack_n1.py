@@ -126,6 +126,12 @@ def main():
     if qk:
         assert len(qk) == 2 and all(src.z[n].shape == (8, 64) and np.isfinite(src.z[n]).all() for n in qk), 'bad QK-norm weights'
         for n in qk: put(n, src.z[n].astype('>f4'), 'f32be')
+    if 'attention.gate.codes' in src.z:   # attention gate exports only, [stem0 stem1 core A-E coda][8 heads]: codes in rsp_w8's lane order, scales over 256 (the input is at 2^8)
+        c, sc, bias = (src.z[f'attention.gate.{k}'] for k in ('codes', 'scales', 'bias'))
+        assert c.shape == (8, 8, 512) and c.dtype == np.int8 and sc.shape == bias.shape == (8, 8) and np.isfinite(bias).all(), 'bad gate weights'
+        put('attention.gate_w8', c[:, [0, 4, 1, 5, 2, 6, 3, 7]].transpose(0, 2, 1).reshape(8, 4096).copy(), 'gate-w8')
+        put('attention.gate_sc', (sc.astype(np.uint16).view(np.float16).astype(np.float32)/256).astype('>f4'), 'f32be')
+        put('attention.gate_bias', bias.astype('>f4'), 'f32be')
     (a.out/'resident.bin').write_bytes(res)
     files = ['cart.bin', 'resident.bin']
     banks = json.loads(str(npz['meta']))['engram_hash']['banks']

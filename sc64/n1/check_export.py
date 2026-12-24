@@ -77,6 +77,10 @@ for n in ['embedding.weight'] + [f'core.{i}.router.weight' for i in range(5)]:
     line(not bad and not zero and not neg, f'W8 row scales {n}', f'inf/nan {bad}, zero {zero}, negative {neg}')
 for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter', *(k for k in ('attention.q_norm', 'attention.k_norm') if k in z)):
     v = z[n]; line(bool(np.isfinite(v).all()), f'finite {n}', f'peak {np.abs(v).max():.3f}')
+if 'attention.gate.codes' in z:
+    c, s, b = (z[f'attention.gate.{k}'] for k in ('codes', 'scales', 'bias'))
+    bad = int((((s >> 10) & 31) == 31).sum()) + int((s >> 15).sum()) + int((s & 0x7fff == 0).sum())
+    line(c.shape == (8, 8, 512) and c.dtype == np.int8 and not bad and bool(np.isfinite(b).all()), 'attention gate', f'bad scales {bad}, bias peak {np.abs(b).max():.3f}')
 # router query is int16 at 2^8 and saturates silently; an RMS-normalised vector is at most sqrt(512) times the gain
 q = 256 * np.sqrt(512) * float(np.abs(z['attention_gain'][2:-1]).max())
 line(True, 'router q worst case (info)', f'{q:.0f} of 32767' + (' CAN SATURATE (worst case only)' if q > 32767 else ''))

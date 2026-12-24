@@ -333,7 +333,8 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
     """Export one trainer checkpoint (``latest.pt`` state dict) to a pack."""
     model = state["model"]
     # QK-norm gains are not packed: export_n1.py reads them from the checkpoint.
-    check_tensors(model, also=[f"{block}.attention.{kind}" for kind in ("q_norm", "k_norm")
+    # the attention gate's weights and biases go the same way.
+    check_tensors(model, also=[f"{block}.attention.{kind}" for kind in ("q_norm", "k_norm", "gate_weight", "gate_bias")
                                for block in (*(f"dense.{i}" for i in range(STEMS + 1)),
                                              *(f"core.{i}" for i in range(len(LETTERS))))])
     identity = state.get("identity", {})

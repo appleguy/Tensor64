@@ -229,12 +229,24 @@ static void n1_w4wide(float *y, const uint8_t *t, int rows, int cols, const floa
 static struct { int32_t d[16][128]; } w8r A16; static const float *w8s[16];
 /* the head comes from the cart in every token, already in the order of the kernel (mkrom.py); the routing layers stay in RAM */
 static void n1_w8_go(const t64_blk *b, const int16_t *x) {
-    static uint32_t a[20] A16; uint32_t t0 = TICKS_READ(); int n = 0; const uint8_t *big = b->cart == N1_HEAD[0][0].cart ? n1_streamed(b) : 0, *big2 = big ? n1_streamed(b + 10) - 10 * 66048 : 0; rsp_use(UC_W8);
+    static uint32_t a[24] A16; uint32_t t0 = TICKS_READ(); int n = 0; const uint8_t *big = b->cart == N1_HEAD[0][0].cart ? n1_streamed(b) : 0, *big2 = big ? n1_streamed(b + 10) - 10 * 66048 : 0; rsp_use(UC_W8);
     for (; b->bytes && n < 16; b++, n++) { const uint8_t *p = big ? (n < 10 ? big : big2) + 66048 * n : n1_find(b->cart); if (!p) { n1_err = "8-bit block not in memory"; return; } if (big) data_cache_hit_invalidate((void *)(p + 65536), 512); a[3 + n] = PhysicalAddr(p); w8s[n] = (const float *)(p + 65536); }
-    a[0] = PhysicalAddr(x); a[1] = PhysicalAddr(w8r.d); a[2] = n; a[3 + n] = a[3]; data_cache_hit_writeback(x, 1024); data_cache_hit_writeback(a, sizeof a); data_cache_hit_invalidate(w8r.d, 512 * n);
+    a[0] = PhysicalAddr(x); a[1] = PhysicalAddr(w8r.d); a[2] = n; a[3 + n] = a[3]; a[20] = 16; data_cache_hit_writeback(x, 1024); data_cache_hit_writeback(a, sizeof a); data_cache_hit_invalidate(w8r.d, 512 * n);
     for (int k = 0; k < n; k++) *(volatile int32_t *)UncachedAddr(&w8r.d[k][127]) = INT32_MIN;              /* no sum can be this: 512 * 128 * 32767 < 2^31 */
     rsp_load_data(a, sizeof a, 0xf00); N1_COUNT(k_blk[K_W8] += n); N1_BLK(n); rsp_start(); t_w8 += TICKS_READ() - t0;
 }
+#ifdef RES_ATTENTION_GATE_W8
+/* one row group of rsp_w8: the attention gate's 8 rows of 512 weights (resident, in the kernel's lane order) times x */
+static void n1_head_gate_run(const uint8_t *w, const int16_t *x, int32_t *out) {
+    static uint32_t a[24] A16; static int32_t d[128] A16; rsp_use(UC_W8); rsp_wait(); uint32_t t0 = TICKS_READ();
+    a[0] = PhysicalAddr(x); a[1] = PhysicalAddr(d); a[2] = 1; a[3] = a[4] = PhysicalAddr(w); a[20] = 1;
+    data_cache_hit_writeback(w, 4096); data_cache_hit_writeback(x, 1024); data_cache_hit_writeback(a, sizeof a); data_cache_hit_invalidate(d, sizeof d);
+    volatile int32_t *u = (volatile int32_t *)UncachedAddr(d); u[7] = INT32_MIN;              /* rows 0-7 arrive in order; no sum can be this */
+    rsp_load_data(a, sizeof a, 0xf00); rsp_start();
+    while (u[7] == INT32_MIN) if ((*SP_STATUS & SP_STATUS_HALTED) || TICKS_READ() - t0 > 23437500u) { if (u[7] == INT32_MIN) { n1_err = "gate timeout"; break; } }
+    for (int r = 0; r < 8; r++) out[r] = u[r]; t_w8 += TICKS_READ() - t0;
+}
+#endif
 static void n1_w8_get(float *y, int i, float m) {
     volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ(); N1_WAITS(1);
     while (*u == INT32_MIN) if ((*SP_STATUS & SP_STATUS_HALTED) || TICKS_READ() - t0 > 23437500u) { if (*u == INT32_MIN) { n1_err = "w8 timeout"; return; } }

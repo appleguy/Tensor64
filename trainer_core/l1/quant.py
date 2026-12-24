@@ -752,8 +752,11 @@ def attention_ideal(q, k, v, heads: int = 8):
 
 
 def attention_fixed(q_codes, q_scale, k_codes, k_scale, v_codes, v_scale,
-                    causal=None, heads: int = 8):
+                    causal=None, heads: int = 8, gate=None):
     """Batched e2e_core.c attention for a whole causal prefix.
+
+    gate: optional [heads] multipliers on each query head's output scale (the
+    head-wise attention gate, one query row only).
 
     Inputs are [T, heads, 64] for codes and [T, kv_heads] for KV scales.  Every
     query row sums over keys in index order; future keys are excluded before the
@@ -802,6 +805,8 @@ def attention_fixed(q_codes, q_scale, k_codes, k_scale, v_codes, v_scale,
             v_codes[:, kv_head, :].astype(np.float64))
         if np.any(np.abs(accum) > INT32_MAX):
             raise QuantError("V dot exceeds int32")
+        if gate is not None:
+            ws = (ws * np.float32(gate[head])).astype(np.float32)
         out[:, head, :] = accum.astype(np.float32) * ws[:, None]
     return out
 

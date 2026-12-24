@@ -119,7 +119,7 @@ _start:
     vmrg  $v27, $v30, $v31.e0
     move  gp, zero             /* x half: 0 or 200 */
     vxor  $v28, $v27, $v31.e0
-    ori   s3, zero, 16         /* row groups left */
+    lw    s3, 0xf50(zero)      /* row groups a block: 16; the attention gate has one */
     vmudn $v29, $v30, $v30
     ori   t6, zero, 0xc00
     ori   s6, zero, 2048       /* step to the next four chunks: this pass, next pass */
@@ -147,7 +147,7 @@ P('''    beqz  s3, .Lblock
     dma   t1, s2, t7, COP0_DMA_WRITE
     addiu fp, fp, -1
     addiu s2, s2, 512
-    ori   s3, zero, 16
+    lw    s3, 0xf50(zero)
     bnez  fp, .Liter
     ori   t6, zero, 0xc00
 1:  mfc0  t0, COP0_DMA_BUSY

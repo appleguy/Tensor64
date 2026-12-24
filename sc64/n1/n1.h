@@ -521,6 +521,7 @@ static float n1_gate(float *a, int r, int h) { n1_glu(a, r, h); return n1_w4_mul
 /* go: start a layer of up to 16 blocks on x. get: the logits of its block i, waiting for them if needed */
 #ifdef N1_RSP
 static void n1_w8_go(const t64_blk *b, const int16_t *x);
+static void n1_head_gate_run(const uint8_t *w, const int16_t *x, int32_t *out);
 static void n1_w8_get(float *y, int i, float m);
 /* one block for rsp_w8, in place and once: [16 groups][512 columns][8 lanes], lane l = row W8_LANE[l] of the group; then 128 float row scales in the last 512 bytes */
 static void w8_prep(uint8_t *b) {
@@ -537,6 +538,34 @@ static void n1_w8_go(const t64_blk *b, const int16_t *x) {
         for (int r = 0; r < 128; r++) { int32_t d = 0; for (int i = 0; i < 512; i++) d += *w++ * x[i]; const uint8_t *s = n1_buf + 65536 + 2 * r; n1_wd[k][r] = d; n1_ws[k][r] = n1_half(s[0] << 8 | s[1]); } }
 }
 static void n1_w8_get(float *y, int i, float m) { for (int r = 0; r < 128; r++) y[r] = (float)n1_wd[i][r] * n1_ws[i][r] * m; }
+#endif
+
+#ifdef RES_ATTENTION_GATE_W8
+/* Head-wise attention gate (the trainer's T64_ATTN_GATE=head, int8 weights): query head h's output is multiplied by sigmoid(w[h] . z + b[h]),
+ * z the attention's normalised input, here int16 at 2^8 like the router's query. On when the image has the weights. at: stem0 stem1 A-E coda */
+static float n1_head_g[8];
+static void n1_head_gate(int at, const int16_t *q) {
+    int32_t d[8]; const uint8_t *w = n1_res + RES_ATTENTION_GATE_W8 + 4096 * at;
+#ifdef N1_RSP
+    n1_head_gate_run(w, q, d);
+#else
+    static const uint8_t lane[8] = { 0, 4, 1, 5, 2, 6, 3, 7 };
+    for (int l = 0; l < 8; l++) { int32_t s = 0; for (int c = 0; c < 512; c++) s += (int8_t)w[8 * c + l] * q[c]; d[lane[l]] = s; }
+#endif
+    for (int h = 0; h < 8; h++) n1_head_g[h] = n1_sig((float)d[h] * n1_resf(RES_ATTENTION_GATE_SC, 8 * at + h) + n1_resf(RES_ATTENTION_GATE_BIAS, 8 * at + h));
+}
+static void n1_head_gate_z(int at, const float *z) {                    /* where no router query of z exists; the rounding of n1_routeq */
+    static int16_t q[512] __attribute__((aligned(16)));
+    for (int i = 0; i < 512; i++) { float v = z[i] * 256.f, a = fabsf(v) + 0.5f; int k = a < 32768.f ? (int)a : 32767; q[i] = v < 0 ? -k : k; }
+    n1_head_gate(at, q);
+}
+#define N1_HGATE(at, q) n1_head_gate(at, q)
+#define N1_HGATE_Z(at, z) n1_head_gate_z(at, z)
+#define N1_HGATE_F(f, h) ((f) * n1_head_g[h])
+#else
+#define N1_HGATE(at, q) (void)0
+#define N1_HGATE_Z(at, z) (void)0
+#define N1_HGATE_F(f, h) (f)
 #endif
 
 /* ---- attention over kv[0..p]; q/k/v tiles contiguous in t */
@@ -600,12 +629,12 @@ static float n1_attn(float *x, const t64_blk *lo, n1_kv *kv, int p, int append, 
     }
 #ifdef N1_RSP
     const n1_lane *S = n1_rsp_sums_get(); uint32_t top = 0;
-    for (int h = 0; h < 8; h++) { if (h == 6) n1_idle(); float *y = av + 64 * h, f = ws[h]; const n1_ua *b = (const n1_ua *)(S + 16 * (h >> 1) + (h & 1));
+    for (int h = 0; h < 8; h++) { if (h == 6) n1_idle(); float *y = av + 64 * h, f = N1_HGATE_F(ws[h], h); const n1_ua *b = (const n1_ua *)(S + 16 * (h >> 1) + (h & 1));
         for (int i = 0; i < 64; i += 8, y += 8, b += 16) { float v[8]; n1_lane8(v, b, f); N1_OWN(y); N1_8(uint32_t u = n1_mag(v[j]); y[j] = v[j]; if (u > top) top = u;); } }
     float pk = n1_top(top);
 #else
     for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) { int32_t s = 0; for (int t = 0; t < n; t++) s += wq[h][t] * kv->b[N1_KVN * (t >> 4)].v[h / 2][i >> 3][t & 15][i & 7]; acc[64 * h + i] = s; }
-    for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) av[64 * h + i] = (float)acc[64 * h + i] * ws[h];
+    for (int h = 0; h < 8; h++) for (int i = 0; i < 64; i++) av[64 * h + i] = (float)acc[64 * h + i] * N1_HGATE_F(ws[h], h);
     float pk = n1_peak(av, 512);
 #endif
     N1_T1(0); N1_TRACE(append ? "av" : "av.reread", n1_crcf(av, 512));
@@ -706,10 +735,10 @@ static void n1_core(float *x, int L, int pass, n1_kv *kv, int p) {
     float *const z = N1_MF(0x800), *const ts = z, *const u1 = z, *const u2 = z, *const t = N1_MF(0x1000), *const a = N1_MF(0x3000), *const mid = N1_MF(0x3000 + 4 * N1_SHARED_FFN), *const s = N1_MF(0x3100 + 4 * N1_SHARED_FFN); int16_t *const q = N1_MH(0x5000); static int16_t ids[N1_TOPK], mq[N1_TOPK]; int site = 5 * pass + L, G = TILES(256, 512); float k, ss;
     N1_SITE(site);
     k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * (site + 2)); n1_routeq(q, z); n1_w8_go(N1_ROUTE[L], q); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
-    n1_w8_get(s, 0, 1.f / 256.f);
+    n1_w8_get(s, 0, 1.f / 256.f); N1_HGATE(2 + L, q);
     n1_w4_go(0, 0, n1_load(N1_QKV[L]), 1024); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); n1_choose(ids, mq, L, site, s); n1_dead(s, 1024);
     ss = n1_attn(x, N1_O[L], kv, p, 1, 2 + L);
-    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0, 2 + L); }
+    if (L == 4) { k = n1_norm(z, x, ss, RES_REREAD_GAIN + 2048 * pass); n1_w4_prep(0, z, 512, k); N1_HGATE_Z(2 + L, z); n1_dead(z, 2048); n1_w4_go(0, 0, n1_load(N1_QKV[L]), 512); ss = n1_attn(x, N1_O[L], kv, p, 0, 2 + L); }
     k = n1_norm(z, x, ss, RES_FFN_GAIN + 2048 * (site + 2)); n1_w4_prep(1, z, 512, k); const float inv = n1_inv;
     const t64_blk *ad = N1_AD(pass, L);
     /* two refine steps, each t = z + glu(z); beside them the shared glu of z (operand 3, results 2) and the adapter of z (operand 4, result 3) */
@@ -767,7 +796,7 @@ static inline void n1_row_values(float *x, const uint8_t *h) {
 typedef struct { n1_kv kv[N1_KVN]; int16_t ids[N1_WIN]; float raw[4][N1_RAW]; int n; } n1_state;   /* kv: stem0 stem1 core[N1_SITES] coda */
 static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     static float a[1152] N1_A16; float *const z = N1_MF(0x800), *const r = N1_MF(0x1000); const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; float k;
-    N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k); n1_dead(z, 2048);
+    N1_SITE(gi - 2); k = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, k); N1_HGATE_Z(d < 2 ? d : 7, z); n1_dead(z, 2048);
 #ifdef N1_RSP
     const uint8_t *w = n1_load(b[0]);          /* q, k and v together */
 #else

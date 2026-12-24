@@ -108,6 +108,13 @@ def main():
             # the q/k rows are in the guest half-split layout (export.py permute_interleaved_to_half_split), so the gains move with them
             arrays[f"attention.{kind}"] = np.stack([model[n].float().numpy() for n in names])[:, np.r_[0:64:2, 1:64:2]]
             manifest.update(dict.fromkeys(names, "f32"))
+    if any(k.endswith("attention.gate_weight") for k in model):   # attention gate: [stem0 stem1 core A-E coda][8 heads][512], the trainer's fake_w8 rounding
+        blocks = ("dense.0", "dense.1", *(f"core.{i}" for i in range(5)), "dense.2")
+        rows = [quant.quantize_w8(model[f"{b}.attention.gate_weight"].float().numpy()) for b in blocks]
+        arrays["attention.gate.codes"] = np.stack([m.codes for m in rows])
+        arrays["attention.gate.scales"] = np.stack([m.scales.astype(np.uint16) for m in rows])
+        arrays["attention.gate.bias"] = np.stack([model[f"{b}.attention.gate_bias"].float().numpy() for b in blocks])
+        manifest.update({f"{b}.attention.gate_{k}": t for b in blocks for k, t in (("weight", "w8"), ("bias", "f32"))})
     arrays["engram.rows.weight"] = model["engram.rows.weight"].numpy().astype(np.float16)
     manifest["engram.rows.weight"] = "f16"
 
