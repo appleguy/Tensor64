@@ -1,0 +1,54 @@
+{
+ "written": "2026-12-24 04:50 PST",
+ "label": "simulated, written before any console run of these builds",
+ "measure": "sc64/n1 token ROM, first card prompt, mean of positions 6 to 63, change in ms a token against the same ROM without the change (one power cycle, plain build)",
+ "cases": {
+  "sectors_boot": {
+   "build": "T64_SDL list reads: 256 single random sectors queued at the start of the token in lists of at most 63, refilled at the start of core visits 0 to 5; all waited for and copied whole into RAM with sl_take (boot card timing) at the start of visit 6; no checking inside the timed part",
+   "change_ms": 27.5,
+   "range_ms": [
+    26.0,
+    33.3
+   ]
+  },
+  "sectors_fast": {
+   "build": "the same with the copy at the fast card timing (0x28)",
+   "change_ms": 5.36,
+   "range_ms": [
+    3.9,
+    11.1
+   ]
+  },
+  "wide_picture": {
+   "build": "token.c with RESOLUTION_640x240 in place of 320x240, 16 bit: twice the picture bytes",
+   "change_ms": 4.4,
+   "range_ms": [
+    2.94,
+    6.68
+   ],
+   "why": "The probe's 32-bit picture, also twice the bytes, costs the RSP as much again as the first picture did, and that one cost 4.43 ms on the console. The range is the model's own, CPU work 0% to 100% memory reads."
+  }
+ },
+ "wrong_if": [
+  "sectors: the range's upper end holds the 17 us a record that the probe's token shows beyond queue and copy; I read those as the probe's own compare. More than that means a cost this model lacks",
+  "sectors_fast: a freshly landed sector read at fast timing has not been tried; if it returns wrong bytes the time does not count",
+  "wide picture: a change outside the range means that picture bytes are not what costs"
+ ],
+ "inputs": {
+  "replay.py": "430af02b806dc0424fe3e32d5515993935eaec0518390e4a5d30b2b9d324b374",
+  "costs.py": "c693d520d5fc51494fcfe9fd7dd2a7e50b548e5d121292b71b70f1f0cca9519b",
+  "trace.py": "8c4e4b720b1d4af51a268d2f9025be86b539131ba6a1a42d16bf46733c0ba277",
+  "emu/evt.log": "689bf4f30b72e31561701d21c2f5efa6a68e7fea8e6a4425f858de62122b37d6",
+  "console/serial.log": "71606e44560b9f0d2470a83919793f744f268353da261d7834b335482b78d66f",
+  "emu/serial.log": "9c7769aafbd8cdf67c82021b5cab8d99579e1e3cf562bb4e0a35f240d62d4052",
+  "system.py": "16ed5d2544d3f0dbba4dcb3318538952095d334bf1ef230b8bc29059ec23a749",
+  "ahead.py": "6dd1de4c8b55461a0d1d9a5494556ec59146eb24a36198bdf009192e43053f43",
+  "measured.py": "9b21f0143cbb877b7d26d457cbb29c96c2ee3af7f229c7b1a61943b62b5e7b1d",
+  "model.py": "423ede80ca153362396d87909dd3c66882f952600302622900a751086e8c69e7",
+  "data/routes.json": "1e1936aba0a927e49d4916e58185ccbc603e2a8c84525a6bbc6c1d98702fc8b6",
+  "data/forecasts-token.json": "f6737b3ffc40e53f6055999f5353cee04e083acd28836771428a6bc9e4393041",
+  "pi.csv": "50a682fe2c246d26ae6eba0eaabd8d7d767b04871406c34e4e09416517016270",
+  "sd.csv": "83c9d02886a240c4ad128944449e1fe9cdaefa70aee05aa200c62e74cda9b6e0",
+  "bus.csv": "2d6dbee03f46e1f2251a4d32a18b8fe5b9063851f3aa747142b7a696e1902b94"
+ }
+}
