@@ -41,7 +41,8 @@ snapshot, and any run folder or naming pattern outside the one above.
 Keeping an eye on training data handling is part of the `tensor64-ml` seat's standard routine, done with scripts and cheaper sub-agents.
 - Running saves: the fresh-data chain keeps the live checkpoint folder on the WRX Optane (`/srv/qwen-optane/t64-ckpt`, shared with engines-terra, about 30 GB) and copies it back when a segment ends. Recipe key `keep_steps` (multiples of the save interval) also keeps named updates.
 - A refused save crashes the trainer within one update. The chain restores the last good save to the WRX SSDs and resumes after 5 minutes. The chain's trainer refuses below 30 GiB free; older code trees still refuse below 76 GiB.
-- Scripted check every 10 minutes: `codesign/l1-20261211/cycle-12b-20261212/ml-20261213/data-watch/` (managed job, `work.py start data-watchN studio 76000 jobs/data-watch.sh`). It pings the owner's Slack for a stopped or failed chain, refused or missing saves, and low WRX or archive space. It ends on a new problem or after 20 hours: handle it, then start the next `data-watchN`.
+- Scripted check every 10 minutes: `codesign/l1-20261211/cycle-12b-20261212/ml-20261213/data-watch/` (`python3 -B -u data-watch/watch.py`, run as a background task of `tensor64-ml`; Temporal and `work.py` are off). It pings the owner's Slack for a stopped or failed chain, refused or missing saves, and low WRX or archive space. It ends on a new problem or after 20 hours: handle it, then start it again.
+- Long run 7c5606da92b4 and its speed child: milestone weights get a second copy on flux `/mnt/d/Tensor64/milestones/longrun-qk-20261223/` (hash-checked, `SHA256SUMS`), copied by wrx80 `t64/milestone-copy-20261224/copy.sh`.
 - Daily: a Haiku sub-agent compares what is on WRX, the Optane and the Flux archive with this policy and lists anything missing, excess or unarchived.
 
 ## Older data
