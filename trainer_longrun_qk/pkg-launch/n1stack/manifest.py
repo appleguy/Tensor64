@@ -7,7 +7,7 @@ from pathlib import Path
 # Verified in the job 42 receipt and in work-n1q/trainer_core/l1 at both
 # n1pp-20261219 (326d386d) and n1pp-20261219-r2 (d1aa1a7d).
 _SOURCE_SHA256 = {
-    "model.py": "0fbe5032448ec94ac077a242045a7ae14df42470beac1c8cc811d3e02b026d4a",   # 7f78627e + T64_FLEX_ATTN, T64_COMPILE_ATTN, T64_ROUTE_ALL, T64_COMPILE_ROUTE, T64_COMPILE_TAIL (tensor64-trainspeed 12-24, default off)
+    "model.py": "3fec3801696a1da5a3082e22a53986d58fe836f6ade9890a22d984f4d85e202d",   # 7f78627e + T64_FLEX_ATTN, T64_COMPILE_ATTN, T64_ROUTE_ALL, T64_COMPILE_ROUTE, T64_COMPILE_TAIL, T64_COMPILE_VISIT (tensor64-trainspeed 12-24, default off)
     "recipe_flags.py": "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d",
     "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00",
 }

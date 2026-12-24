@@ -2,8 +2,8 @@
 
     python ragged_bench.py --l1 TRAINER_L1_DIR --out RESULT.json [--tokens 16384 --iters 20]
 
-Loads the given trainer's ragged.py and runs Ragged.apply at the long-run expert shape (128 experts x 128 hidden,
-half-shared up 64, top-16, width 512) on random routing. For each mode it sets ragged.PAIR_CFG / HG_SPLIT / OUT_CFG /
+Loads the given trainer's ragged.py and runs Ragged.apply at the long-run expert shape by default (128 experts x 128 hidden,
+half-shared up 64, top-16, width 512; --experts/--hidden/--shared-up/--topk for others) on random routing. For each mode it sets ragged.PAIR_CFG / HG_SPLIT / OUT_CFG /
 WG_CFG (see T64_RAGGED_TUNE in ragged.py), times forward and forward + backward with CUDA events, and compares the output
 and every gradient (inputs, router mix, the three fp32 expert gradients) with the base mode, bit for bit.
 Author: tensor64-trainspeed (Claude Opus 5.5), session 4e74c277-7124-4b6e-b5cd-f45ae4217188.
@@ -46,6 +46,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--tokens", type=int, default=16384)
     ap.add_argument("--iters", type=int, default=20)
+    ap.add_argument("--experts", type=int, default=128)
+    ap.add_argument("--hidden", type=int, default=128)
+    ap.add_argument("--shared-up", type=int, default=64, help="hybrid half-shared up width (T64_HYBRID_SHARED)")
+    ap.add_argument("--topk", type=int, default=16)
     ap.add_argument("--modes", default=",".join(MODES))
     ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
     a = ap.parse_args()
@@ -54,7 +58,7 @@ def main():
     spec.loader.exec_module(R)
     dev = torch.device(a.device)
     g = torch.Generator(device="cpu").manual_seed(0)
-    n, k, E, H, P, D = a.tokens, 16, 128, 128, 64, 512
+    n, k, E, H, P, D = a.tokens, a.topk, a.experts, a.hidden, a.shared_up, 512
     u1 = torch.randn(n, D, generator=g).to(dev).requires_grad_()
     u2 = torch.randn(n, D, generator=g).to(dev).requires_grad_()
     s = torch.randn(n, P, generator=g).to(dev).requires_grad_()

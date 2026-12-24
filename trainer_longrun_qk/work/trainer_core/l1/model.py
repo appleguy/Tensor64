@@ -498,6 +498,42 @@ def tail_region(change, gain, shared, adapter, z16, x, keep):
     return _tail_compiled(change, gain, shared, adapter, z16, x, keep)
 
 
+# T64_COMPILE_VISIT=1 (tensor64-trainspeed 12-24; needs T64_ROUTE_ALL and T64_COMPILE_ROUTE): the visit's head, from
+# the attention norm through attention (and the letter-4 re-read), the residual add and the route block, runs as one
+# compiled region. The residual stream then has a single consumer per region, so its forward adds and the backward
+# gradient fan-in adds (49 + 19 fp32 [micro, 512, 512] adds per micro pass, 35 ms per update on the 3070,
+# GRADADD-20261224.md) fold into neighbouring fused kernels. Same math as the separate regions; close (fusion order).
+# Default 0.
+_CVISIT = os.environ.get("T64_COMPILE_VISIT", "0")
+assert _CVISIT in ("0", "1"), _CVISIT
+COMPILE_VISIT = _CVISIT == "1"
+_visit_compiled = None
+
+
+def _visit_region(attention, router, wide, x, geometry, gqa, attention_gain, reread_gain, ffn_gain, offset, bf=True):
+    """norm_in + attention [+ add_norm + re-read] + residual add + _route_region, as R1.forward's eager code."""
+    h = _norm_bf(x, attention_gain) if bf else _norm(x, attention_gain)
+    read, kv = attention._eager(h, geometry, None, gqa, None, rotate)
+    if reread_gain is not None:
+        x2 = x + read
+        h = _norm(x2, reread_gain)
+        read, _ = attention._eager(h.to(torch.bfloat16) if bf else h, geometry, kv, gqa, None, rotate)
+        y = x2 + read
+    else:
+        y = x + read
+    pre = x.flatten(0, 1) if PREGATE else None
+    z16, expert, mix, u1, u2 = _route_region(router, wide, y.flatten(0, 1), pre, ffn_gain, attention_gain, offset, bf)
+    return y, z16, expert, mix, u1, u2
+
+
+def visit_region(attention, router, wide, x, geometry, gqa, attention_gain, reread_gain, ffn_gain, offset):
+    global _visit_compiled
+    if _visit_compiled is None:
+        _visit_compiled = torch.compile(_visit_region, dynamic=False)
+    return _visit_compiled(attention, router, wide, x, geometry, gqa, attention_gain, reread_gain, ffn_gain, offset,
+                           _bf_ok(x))
+
+
 class SwiGLU(nn.Module):
     def __init__(self, hidden, down_std=.02 / math.sqrt(39)):
         super().__init__()
@@ -694,6 +730,7 @@ class R1(nn.Module):
         plain_route = (COMPILE_ROUTE and self.qat is None and not HOLD and not KEEP and not RF.PASS_EMBED
                        and not ROUTER_IN16 and not ROUTER_QBITS and not RF.PASS_BIAS and RF.ROUTER_TEMP == 1.0
                        and self.route_log is None and (segment.is_cuda or _ROUTE_ANY_DEVICE))
+        visit_fused = COMPILE_VISIT and plain_route and route_all and not (self.gqa and len(geometry) == 4)
         qat = self.qat.forward_scope() if self.qat is not None else None
         if qat is None:
             embedded = self.embedding(ids)
@@ -727,25 +764,32 @@ class R1(nn.Module):
                         x = self.pkm(x, live)
                 layer_in = x
                 geometry = site_geometry[site] if site_geometry is not None else geometry
-                read, kv = core.attention(norm_in(x, self.attention_gain[site + 2]), geometry,
-                                          gqa=self.gqa, qat=qat, rotation=rotation)
-                if letter == 4:
-                    x, h = add_norm(x, read, self.reread_gain[visit])
-                    read, _ = core.attention(h, geometry,
-                                             kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
-                x = x + read
-                tokens = x.flatten(0, 1)
-                if plain_route and not fast:
-                    pre = layer_in.flatten(0, 1) if PREGATE else None
-                    if not use_all:
-                        tokens = tokens[live]
-                        pre = pre[live] if pre is not None else None
-                    z16, expert, mix, u1, u2 = route_region(core.router, self.wide, tokens, pre, self.ffn_gain[site + 2],
-                                                            self.attention_gain[site + 2], self.route_offset[site], use_all)
+                if visit_fused:
+                    x, z16, expert, mix, u1, u2 = visit_region(
+                        core.attention, core.router, self.wide, x, geometry, self.gqa, self.attention_gain[site + 2],
+                        self.reread_gain[visit] if letter == 4 else None, self.ffn_gain[site + 2],
+                        self.route_offset[site])
                     routed = True
                 else:
-                    routed = False
-                    z, z16 = norm_dual(tokens if use_all else tokens[live], self.ffn_gain[site + 2])
+                    read, kv = core.attention(norm_in(x, self.attention_gain[site + 2]), geometry,
+                                              gqa=self.gqa, qat=qat, rotation=rotation)
+                    if letter == 4:
+                        x, h = add_norm(x, read, self.reread_gain[visit])
+                        read, _ = core.attention(h, geometry,
+                                                 kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
+                    x = x + read
+                    tokens = x.flatten(0, 1)
+                    routed = plain_route and not fast
+                    if routed:
+                        pre = layer_in.flatten(0, 1) if PREGATE else None
+                        if not use_all:
+                            tokens = tokens[live]
+                            pre = pre[live] if pre is not None else None
+                        z16, expert, mix, u1, u2 = route_region(core.router, self.wide, tokens, pre,
+                                                                self.ffn_gain[site + 2], self.attention_gain[site + 2],
+                                                                self.route_offset[site], use_all)
+                    else:
+                        z, z16 = norm_dual(tokens if use_all else tokens[live], self.ffn_gain[site + 2])
                 if not routed:
                     if RF.PASS_EMBED:
                         pe = self.pass_embed[visit]
