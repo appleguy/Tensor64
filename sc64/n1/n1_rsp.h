@@ -583,12 +583,13 @@ static int n1_stuck(void) { return 0; }
 static struct { uint32_t cart; uint8_t *p; } kept[27]; static int nkept; static uint32_t kept_bytes;
 static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) if (kept[i].cart == cart) return kept[i].p; return 0; }
 static uint32_t hold_sum; static int hold_dry;
+static uint8_t *hold_next;   /* the kept blocks lie behind the experts, in the same allocation (n1_setup) */
 static int n1_hold(const t64_blk *b, int one) {
-    uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; } if (hold_dry) { hold_sum += n + 96; return 1; }
-    if (nkept == 27 || heap_free() < (int)n + 0x4000) return 0;
-    uint8_t *p = memalign(16, n + 48); if (!p) return 0; p += 16; uint32_t o = 0;
+    uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; } uint32_t room = (n + 63) & ~15u; if (hold_dry) { hold_sum += room; return 1; }   /* 16 bytes free in front, 32 or more behind */
+    if (nkept == 27) return 0;
+    uint8_t *p = hold_next + 16; hold_next += room; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
-        if (t == 3) { n1_err = "weights read differently twice"; free(p - 16); return 0; } if (!o) kept[nkept].cart = b->cart; }
+        if (t == 3) { n1_err = "weights read differently twice"; return 0; } if (!o) kept[nkept].cart = b->cart; }
     if (one) { w8_prep(p); data_cache_writeback_invalidate_all(); }   /* single blocks are the 8-bit layers */
     kept[nkept++].p = p; kept_bytes += n; return 1;
 }
@@ -610,9 +611,11 @@ static const char *n1_setup(void) {
     n1_res += 16;                              /* n1_read uses the 8 bytes before a buffer */
     /* the area takes what the kept blocks and 128 KiB leave; during setup it serves the second reads */
     hold_dry = 1; n1_hold_all(); hold_dry = 0; uint8_t *q = 0; int room = heap_free() - N1_RESERVE - (int)hold_sum;
-    for (nslot = room > 0 ? room / SLOT : 0; nslot >= 1 + D_END / SLOT && (nslot > NSLOT || !(q = memalign(16, nslot * SLOT + 16))); nslot--) {}
+    /* one allocation for the experts and the kept blocks. Block by block the console refused one with twice its size free: newlib asks sbrk for the whole
+     * request, not for what its top chunk is short of, so free memory split between the two serves neither */
+    for (nslot = room > 0 ? room / SLOT : 0; nslot >= 1 + D_END / SLOT && (nslot > NSLOT || !(q = memalign(16, nslot * SLOT + 16 + hold_sum))); nslot--) {}
     if (!q) return "out of memory for experts";
-    n1_buf = area = q + 16; for (int i = 0; i < NSLOT; i++) slot[i].p = i < nslot ? area + i * SLOT : (uint8_t *)kvm + KVB - (i - nslot + 1) * SLOT;
+    n1_buf = area = q + 16; hold_next = area + nslot * SLOT; for (int i = 0; i < NSLOT; i++) slot[i].p = i < nslot ? area + i * SLOT : (uint8_t *)kvm + KVB - (i - nslot + 1) * SLOT;
     uint32_t rn = (N1_RESIDENT_BYTES + 15) & ~15u; int tr = 0;
     for (; tr < 3; tr++) { n1_read(n1_res, RES_OFF, rn); slow_read = 1; n1_read(n1_buf, RES_OFF, rn); slow_read = 0; if (!memcmp(n1_res, n1_buf, rn)) break; }
     if (tr == 3) return "tables read differently twice";
