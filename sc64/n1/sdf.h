@@ -10,6 +10,12 @@
 enum { SF_IDLE, SF_RUN, SF_DONE, SF_BAD, SF_HUNG };
 static struct { volatile int state; int j, n, sub; uint32_t row[8], lba[8], t, t0; uint32_t lists, ok, bad, steps, t_ask, t_done, t_need, t_max; } sf;
 static uint8_t *sf_out;                        /* uncached: SF_ROW bytes per row */
+/* A command moves on only between two bursts, so bursts are kept short while a list is running: a joined load would otherwise go up to 128 KiB (6 ms) without a
+ * look, and the rows landed 6 ms after the token needed them (console). A list on the cart's own queue (sub 3) does not wait for the gaps */
+#ifndef SF_BURST
+#define SF_BURST 0x8000u
+#endif
+static inline uint32_t sf_burst(uint32_t k) { return sf.state == SF_RUN && sf.sub != 3 && k > SF_BURST ? SF_BURST : k; }
 #ifdef N1_EMU                                  /* a model of the firmware: commands take time, rows come from the ROM's replay list, the checks stand in for the card */
 #ifndef SF_EMU_US
 #define SF_EMU_US 900

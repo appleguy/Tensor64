@@ -108,6 +108,7 @@ static uint32_t ld_n, t_rest, rest_t;          /* bytes read in the background, 
 #include "sdf.h"
 #else
 #define sf_step() ((void)0)
+#define sf_burst(k) (k)
 #endif
 static void ld_step(void) {                    /* PI idle, interrupts off: start the next burst or stop */
     sf_step();
@@ -120,7 +121,7 @@ static void ld_step(void) {                    /* PI idle, interrupts off: start
 #else
     pi_ready(); PI_FAST();
 #endif
-    uint32_t k = 0x20000u - (ld.cart & 0x1FFFF); if (k > ld.left) k = ld.left; ld.pre = 0;
+    uint32_t k = 0x20000u - (ld.cart & 0x1FFFF); if (k > ld.left) k = ld.left; k = sf_burst(k); ld.pre = 0;
 #ifndef SLOWPI
     if (ld.cart & 0x1FFFF) { volatile uint32_t *q = (volatile uint32_t *)(0xA0000000u + ld.ram - 8); ld.save[0] = q[0]; ld.save[1] = q[1]; ld.pre = 1; pi_go(ld.ram - 8, ld.cart - 8, k + 8); }
     else
@@ -325,7 +326,8 @@ static void ad_put(void) { ld_put(ad.cart, slot[ad.slot].p, 1, 0, 33024, slot[ad
 static void den_load(uint32_t cart, int at, int n, uint32_t step, int need) {      /* n pieces from the image to area + at, after the experts there */
     int t = 0, size = n * step; for (int i = at / SLOT; i < nslot && i * SLOT < at + size; i++) if (slot[i].tick > t) t = slot[i].tick;
     if (t == HELD) { n1_err = "dense place"; t = 0; }
-    ld_put(cart, area + at, n, step, step, need, t); den[den_put++ % 32] = (__typeof__(den[0])){ cart, area + at, ld.put };
+    ld_put(cart, area + at, 1, 0, size, need, t);       /* the pieces follow each other in the image: one load, so the bus does not stop between them */
+    den[den_put++ % 32] = (__typeof__(den[0])){ cart, area + at, ld.put };
 }
 static int den_layer(int d, int k, int at, int need) { static const uint8_t b[5] = { 0, 3, 4, 5, 6 }, n[5] = { 8, 4, 9, 9, 9 }; den_load(N1_DENSE[7 * d + b[k]][0].cart, at, n[k], 33024, need); return at + n[k] * 33024 + 16; }
 /* the next token's dense matrices up to the coda; c: number of the coda's first one */
