@@ -302,7 +302,12 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef N1_VIZ
     vz_init(); if (vz) { vz->words = 0; vz->on = 1;
 #if N1_VIZ > 1
-        vz_start(); put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory"); put(14, 12, WHITE, "doubt"); put(14, 18, DIM, "experts: RAM"); put(14, 31, RED, "cart"); }
+        vz_start(); put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory"); put(14, 12, WHITE, "doubt");
+#if N1_VIZ == 3
+        put(14, 18, GREEN, "main"); put(14, 23, GOLD, "vector"); put(14, 30, DIM, "cart"); }
+#else
+        put(14, 18, DIM, "experts: RAM"); put(14, 31, RED, "cart"); }
+#endif
 #else
         put(14, 1, GREEN, "sure"); put(14, 7, GOLD, "memory"); put(14, 16, DIM, "experts: RAM"); put(14, 30, RED, "cart"); }
 #endif

@@ -22,6 +22,13 @@ static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.to
 #define IN_OFF ((RES_OFF + N1_RESIDENT_BYTES + 15u) & ~15u)
 #define A16 __attribute__((aligned(16)))
 static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
+/* what the CPU waits for, for the lanes of n1_viz.h: 1 the RSP, 2 the cartridge or the SD card */
+#if defined N1_VIZ && N1_VIZ == 3
+static volatile int n1_waits;
+#define N1_WAITS(k) (n1_waits = (k))
+#else
+#define N1_WAITS(k) ((void)0)
+#endif
 /* -DN1_SERIAL, a timing build: the CPU waits out every launch, so each kernel is timed alone; also launches, blocks and cart bytes */
 #ifdef N1_SERIAL
 enum { K_ROWS, K_PAIR, K_W8, K_DOTS, K_SUMS, NK }; static uint32_t k_t[NK], k_n[NK], k_blk[NK], k_cart;
@@ -136,13 +143,13 @@ static void ld_pause(void) { ld.hold = 1; while (ld.busy) {} }
 static void ld_resume(void) { ld.hold = 0; ld_kick(); }
 static void ld_free(int n) { if (n > ld.freed) { ld.freed = n; ld_kick(); } }
 static void ld_put(uint32_t at, const void *ram, int n, uint32_t step, uint32_t size, int need, int tick) { if (ld.put - ld.done >= NQ) { n1_err = "load queue"; return; } ld.q[ld.put % NQ] = (ld_item){ at, PhysicalAddr(ram), step, size, n, need, tick }; MEMORY_BARRIER(); ld.put++; }   /* the PI interrupt may run here: the entry first, then the count */
-static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; N1_EV(EV_WAIT, n); uint32_t a = TICKS_READ(); ld_resume(); while (ld.done < n) if (TICKS_READ() - a > 23437500u) { n1_err = "cart load timeout"; return; } *t += TICKS_READ() - a; N1_EV(EV_WAIT_END, n); }
+static void ld_wait(int n, uint32_t *t) { if (ld.done >= n) return; N1_EV(EV_WAIT, n); N1_WAITS(2); uint32_t a = TICKS_READ(); ld_resume(); while (ld.done < n) if (TICKS_READ() - a > 23437500u) { n1_err = "cart load timeout"; return; } N1_WAITS(0); *t += TICKS_READ() - a; N1_EV(EV_WAIT_END, n); }
 static int slow_read;                          /* 1: standard timing for this read */
 static void n1_read(void *d, uint32_t o, uint32_t n) {
     uint32_t t = TICKS_READ(), ram = PhysicalAddr(d), cart = 0x10000000u + n1_cart(o); 
     N1_COUNT(k_cart += n); N1_EV(EV_READ, n >> 3);
     /* one cache op per 16 bytes costs ~90 ns: nothing to flush for uncached buffers, and past the 8 KiB cache size flushing all of it is cheaper */
-    if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } int hold = ld.hold; ld_pause(); disable_interrupts();
+    if (((uint32_t)d >> 29) != 5) { if (n >= 8192) data_cache_writeback_invalidate_all(); else data_cache_hit_writeback_invalidate((uint8_t *)d - 16, n + 16); } int hold = ld.hold; N1_WAITS(2); ld_pause(); disable_interrupts();
 #ifndef SLOWPI
     if (n >= 4096 && !slow_read) {
         pi_ready();
@@ -155,7 +162,7 @@ static void n1_read(void *d, uint32_t o, uint32_t n) {
 #endif
     /* while armed, a burst that crosses 128 KiB wraps, whatever the timing: split here too */
     { pi_profile(0x40, 4); while (n) { uint32_t k = 0x20000u - (cart & 0x1FFFF); if (k > n) k = n; pi_dma(ram, cart, k); ram += k; cart += k; n -= k; } }
-    sf_step(); pi_boot(); enable_interrupts(); N1_EV(EV_READ_END, 0); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
+    sf_step(); pi_boot(); enable_interrupts(); N1_WAITS(0); N1_EV(EV_READ_END, 0); if (!hold) ld_resume(); t_pi += TICKS_READ() - t;
 }
 
 /* ---- RSP */
@@ -163,7 +170,7 @@ enum { UC_NONE, UC_GEMV, UC_PAIR, UC_W8, UC_ATTN }; static int uc;
 /* several programs publish progress in DMEM, so wait there; every start waits for the program before it */
 static void rsp_finish(const char *who) { uint32_t t = TICKS_READ(); while (!(*SP_STATUS & SP_STATUS_HALTED)) if (TICKS_READ() - t > 23437500u) { n1_err = who; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; break; } }
 static uint32_t t_idle;                        /* CPU time spent waiting for the RSP */
-static void n1_idle(void) { if (*SP_STATUS & SP_STATUS_HALTED) return; uint32_t t = TICKS_READ(); rsp_finish("RSP timeout"); t_idle += TICKS_READ() - t; }
+static void n1_idle(void) { if (*SP_STATUS & SP_STATUS_HALTED) return; uint32_t t = TICKS_READ(); N1_WAITS(1); rsp_finish("RSP timeout"); N1_WAITS(0); t_idle += TICKS_READ() - t; }
 #ifdef N1_SERIAL
 static uint32_t args[16] A16;
 static void rsp_start(void) { *SP_PC = 0; int k = uc == UC_GEMV ? K_ROWS : uc == UC_PAIR ? K_PAIR : uc == UC_W8 ? K_W8 : args[0] ? K_SUMS : K_DOTS;
@@ -202,7 +209,7 @@ static void n1_w4_prep(int o, const float *x, int cols, float pk) { uint32_t t0 
 static void n1_w4_go(int o, int r, const uint8_t *t, int rows) { w4_run(opnd + o, t, res[r], rows / 32, 0, opi[o].k); resf[r] = opi[o].f; res_on = r; }
 static inline int32_t w4_at(const uint16_t *p, int j) { return (int32_t)((uint32_t)p[j + 8] << 16 | p[j]); }
 static float n1_w4_f(int r) { return resf[r]; }
-static void w4_wait(int b) { uint32_t t = TICKS_READ(); while ((int)W4_DONE <= b) { if (TICKS_READ() - t > 23437500u) { n1_err = "gemv timeout"; return; } for (int i = 0; i < 8; i++) __asm__ volatile("nop"); } t_idle += TICKS_READ() - t; }
+static void w4_wait(int b) { uint32_t t = TICKS_READ(); N1_WAITS(1); while ((int)W4_DONE <= b) { if (TICKS_READ() - t > 23437500u) { n1_err = "gemv timeout"; return; } for (int i = 0; i < 8; i++) __asm__ volatile("nop"); } N1_WAITS(0); t_idle += TICKS_READ() - t; }
 static const n1_ua *n1_w4_at(int r, int i) { if (!(i & 31) && res_on == r && uc == UC_GEMV && (int)W4_DONE <= i / 32) w4_wait(i / 32); return (const n1_ua *)(res[r] + 2 * (i & ~7)); }
 static void n1_w4_get(float *y, int r, int from, int n) { float f = resf[r]; for (int i = 0; i < n; i += 8, y += 8) { float v[8]; n1_lane8(v, n1_w4_at(r, from + i), f); N1_OWN(y); N1_8(y[j] = v[j];); } }
 static void w4_acc(int32_t *a, const uint16_t *p, int rows, int first) {
@@ -228,9 +235,9 @@ static void n1_w8_go(const t64_blk *b, const int16_t *x) {
     rsp_load_data(a, sizeof a, 0xf00); N1_COUNT(k_blk[K_W8] += n); N1_BLK(n); rsp_start(); t_w8 += TICKS_READ() - t0;
 }
 static void n1_w8_get(float *y, int i, float m) {
-    volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ();
+    volatile int32_t *u = (volatile int32_t *)UncachedAddr(&w8r.d[i][127]); uint32_t t0 = TICKS_READ(); N1_WAITS(1);
     while (*u == INT32_MIN) if ((*SP_STATUS & SP_STATUS_HALTED) || TICKS_READ() - t0 > 23437500u) { if (*u == INT32_MIN) { n1_err = "w8 timeout"; return; } }
-    t_idle += TICKS_READ() - t0; t0 = TICKS_READ(); const int32_t *d = w8r.d[i]; const float *s = w8s[i]; for (int r = 0; r < 128; r += 8, d += 8, s += 8, y += 8) { float v[8]; N1_8(v[j] = (float)d[j];); N1_8(v[j] = v[j] * s[j] * m;); N1_OWN(y); N1_8(y[j] = v[j];); } t_w8 += TICKS_READ() - t0;
+    N1_WAITS(0); t_idle += TICKS_READ() - t0; t0 = TICKS_READ(); const int32_t *d = w8r.d[i]; const float *s = w8s[i]; for (int r = 0; r < 128; r += 8, d += 8, s += 8, y += 8) { float v[8]; N1_8(v[j] = (float)d[j];); N1_8(v[j] = v[j] * s[j] * m;); N1_OWN(y); N1_8(y[j] = v[j];); } t_w8 += TICKS_READ() - t0;
 }
 #define dots ((n1_lane *)(n1_m + 0xb000))
 #define sums ((n1_lane *)(n1_m + 0x9000))
@@ -476,16 +483,16 @@ static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum
     rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
 }
 static const uint32_t *n1_rsp_pairs_get(void) {
-    uint32_t t0 = TICKS_READ(), t = t0; while (!n1_err && !pairs_poll()) { uint32_t u = TICKS_READ(); if (*SP_STATUS & SP_STATUS_HALTED) t_load += u - t; else t_pair += u - t; t = u; if (t - t0 > 23437500u) { n1_err = "pair timeout"; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; } }
-    return (const uint32_t *)pout;
+    uint32_t t0 = TICKS_READ(), t = t0; N1_WAITS(1); while (!n1_err && !pairs_poll()) { uint32_t u = TICKS_READ(); if (*SP_STATUS & SP_STATUS_HALTED) t_load += u - t; else t_pair += u - t; t = u; if (t - t0 > 23437500u) { n1_err = "pair timeout"; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; } }
+    N1_WAITS(0); return (const uint32_t *)pout;
 }
 /* While the pairs run: a forecast of the next visit's experts. Its routing layer sees x + a + b, which is what this visit leaves except for the experts' own sum; on the demo prompts 29 of 32 are right.
  * Only the order of the reads depends on it, so rounding does not matter. inv: 1 / rms of x */
 static void n1_rsp_ahead(const float *x, const float *a, const float *b, float inv, int site) {
     static int16_t q[512] A16; int16_t *pick = n1_like, ids[N1_TOPK]; static float s[256] A16; if (site >= LAST || n1_err) return; const int M = (site + 1) % 5; const n1_fa *gain = (const n1_fa *)(n1_res + RES_ATTENTION_GAIN + 2048 * (site + 3)), *off = (const n1_fa *)(n1_res + RES_ROUTE_OFFSET + 4 * N1_ROUTES * (site + 1));
     inv *= 256.f; for (int i = 0; i < 512; i += 64) { for (int k = i; k < i + 64; k += 8) { float v[8]; N1_8(v[j] = x[k + j];); N1_8(v[j] += a[k + j];); N1_8(v[j] += b[k + j];); N1_8(v[j] *= inv * gain[k + j];); for (int j = 0; j < 8; j++) q[k + j] = v[j] > 32767.f ? 32767 : v[j] < -32767.f ? -32767 : (int)v[j]; } pairs_poll(); }
-    uint32_t t = TICKS_READ(); while (!pairs_ended()) if (TICKS_READ() - t > 23437500u) { n1_err = "pair timeout"; return; }
-    t_pair += TICKS_READ() - t; n1_w8_go(N1_ROUTE[M], q); n1_idle(); pairs_poll(); n1_w8_get(s, 0, 1.f / 256.f); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); pairs_poll();
+    uint32_t t = TICKS_READ(); N1_WAITS(1); while (!pairs_ended()) if (TICKS_READ() - t > 23437500u) { n1_err = "pair timeout"; return; }
+    N1_WAITS(0); t_pair += TICKS_READ() - t; n1_w8_go(N1_ROUTE[M], q); n1_idle(); pairs_poll(); n1_w8_get(s, 0, 1.f / 256.f); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); pairs_poll();
     float top[N1_PICKS + 1]; int m = 0; for (int i = 0; i < N1_ROUTES; i++) { float v = n1_sigq(s[i]) + off[i]; if (!(i & 63)) pairs_poll();
         if (m == N1_PICKS && !(v > top[N1_PICKS - 1])) continue; int j = m < N1_PICKS ? m++ : N1_PICKS - 1; for (; j && v > top[j - 1]; j--) { top[j] = top[j - 1]; pick[j] = pick[j - 1]; } top[j] = v; pick[j] = i; }
     for (int e = 0; e < N1_TOPK; e++) ids[e] = N1_PER * pick[e / N1_PER] + e % N1_PER;
@@ -542,7 +549,7 @@ static void n1_ask(const uint32_t *row, int n) {
 }
 /* the rows, SF_ROW bytes apart in the order asked, or 0: read them with n1_row() */
 static const uint8_t *n1_asked(int n) {
-    if (!n) return 0; uint32_t t = TICKS_READ(); int ok = sf_wait(); t_sd += TICKS_READ() - t;
+    if (!n) return 0; uint32_t t = TICKS_READ(); N1_WAITS(2); int ok = sf_wait(); N1_WAITS(0); t_sd += TICKS_READ() - t;
 #ifdef N1_EMU
     if (ok) emu_row += n;
 #endif

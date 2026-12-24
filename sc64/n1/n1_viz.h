@@ -6,6 +6,9 @@
  *   board: every pick mixes 1/8 of its colour into its expert's point (blue: was in RAM; browns and oranges: from the cartridge), and all of it fades by 1/32 a piece, so
  *          a point's brightness is how often the last thirty or so pieces used it and its colour where it came from. The picks of a layer's last visit stand out until its next one.
  *   lamps: an amber glow on each written piece, as strong as the model's doubt before it: (1 - the sum of all p^2)^2. Nothing is lit when it was sure.
+ * -DN1_VIZ=3 is 2 with three lanes in place of the board: the CPU, the RSP and the cartridge, one column per millisecond of the piece, blank where that part waits.
+ *   A timer looks at all three once a millisecond. The upper six lines are the piece being computed, over what is left of the one before; the lower two are the average of the last pieces.
+ *   RSP: orange for the experts, gold for everything else.
  * The board is drawn by the RDP from a list the CPU sends itself: the decoder owns the RSP, so rspq and rdpq cannot run. Nothing here waits: with the RDP
  * still busy an update is left out, and the next one shows it. Busy means a list was sent and its SYNC_FULL interrupt has not come: not DP_STATUS, whose
  * busy bits stood set on the console before anything had been sent, so every update was left out and the wait on leaving a reply never ended. */
@@ -22,7 +25,7 @@ typedef struct { int16_t at; uint8_t n, a, r, c, dr, dc; } vz_lamp;      /* text
 #endif
 static struct {
 #if N1_VIZ > 1
-    uint32_t acc[5 * 256]; uint8_t shape[256]; uint64_t list[VZ_LIST];      /* one point per expert; a soft corner of 16 x 16; both 64-bit aligned, acc at 64 bytes */
+    uint32_t acc[N1_VIZ == 2 ? 5 * 256 : 2]; uint8_t shape[256]; uint64_t list[VZ_LIST];      /* one point per expert; a soft corner of 16 x 16; both 64-bit aligned, acc at 64 bytes */
     vz_lamp lamp[129]; int full, runs; struct { uint8_t r, c, e; } run[VZ_RUNS]; float d; uint16_t unlit;
 #else
     uint8_t cell[5 * 256];                     /* class << 6 | visit % 64; class 3: unlit */
@@ -70,11 +73,65 @@ static void vz_send(uint64_t *q) {
     *DP_STATUS = DP_WSTATUS_RESET_XBUS_DMEM_DMA | DP_WSTATUS_RESET_FREEZE | DP_WSTATUS_RESET_FLUSH; *DP_START = PhysicalAddr(vz->list); *DP_END = PhysicalAddr(q);
 }
 static uint64_t *vz_screen(uint64_t *q) { *q++ = VZ_PIPE; *q++ = 0xFFull << 56 | VU(2) << 51 | VU(vz->pitch - 1) << 32 | PhysicalAddr(vz->fb); return q; }
+#if N1_VIZ == 3
+enum { VL_FULL = 40, VL_TIP = 63 };            /* 64 levels a colour: how brightly a busy millisecond shows, and the newest one */
+static struct { uint8_t c[2][3][512]; uint16_t tlut[256]; } vl A16;       /* colour << 6 | level: the piece being computed, the average */
+#ifdef SELFTEST
+static int vl_busy[3], vl_ms; static uint8_t vl_log[512];
+#endif
+static uint16_t vl_avg[3][512]; static uint8_t vl_s[512]; static volatile int vl_at; static uint32_t vl_t0; static int vl_drawn, vl_timed;
+/* once a millisecond: bit 0 the CPU works, 1 the RSP runs, 2 it runs the experts, 3 the cartridge sends. Late (interrupts were off): the columns between get the same */
+static void vl_tick(int late) {
+    const uint32_t now = TICKS_READ(); (void)late; if (!vz->on || !vl_t0) return;
+    const int w = n1_waits, s = (w ? 0 : 1) | (*SP_STATUS & SP_STATUS_HALTED ? 0 : uc == UC_PAIR ? 6 : 2) | (ld.busy || w == 2 ? 8 : 0); int x = (now - vl_t0) / 46875; if (x > 511) x = 511;
+    int a = vl_at; while (a <= x) vl_s[a++] = s; vl_at = a;
+}
+static void vz_lanes_on(void) {
+    static const uint8_t c[4][3] = { { 90, 230, 130 }, { 255, 200, 80 }, { 255, 110, 40 }, { 110, 175, 255 } };
+    if (!vl_timed) { for (int k = 0; k < 4; k++) for (int l = 0; l < 64; l++) { const float u[3] = { 20, 28, 52 }; float v[3], a = l < 48 ? l / 48.f : 1, w = l < 48 ? 0 : (l - 47) / 16.f; for (int i = 0; i < 3; i++) v[i] = u[i] + (c[k][i] - u[i]) * a, v[i] += (255 - v[i]) * w; vl.tlut[64 * k + l] = vz_rgb(v[0], v[1], v[2]); }
+        vl_timed = 1; timer_init(); new_timer(46875, TF_CONTINUOUS, vl_tick); }      /* the library's timers are in use already, and they set COMPARE */
+    vl_t0 = 0; vl_at = vl_drawn = 0; memset(vl.c, 0, sizeof vl.c); memset(vl_avg, 0, sizeof vl_avg); data_cache_hit_writeback(&vl, sizeof vl);
+}
+/* a piece starts: the one before goes into the average and stays as a shadow */
+static void vz_lanes_new(void) {
+    disable_interrupts(); const int n = vl_at; vl_at = 0; vl_t0 = TICKS_READ(); enable_interrupts();
+    if (n > 1) { int b[3] = { 0 };
+        for (int x = 0; x < 512; x++) { const int s = x < n ? vl_s[x] : 0, on[3] = { s & 1, s >> 1 & 1, s >> 3 & 1 }, k[3] = { 0, 1 + (s >> 2 & 1), 3 };
+            for (int l = 0; l < 3; l++) { b[l] += on[l]; int a = vl_avg[l][x]; a += ((on[l] ? 47 * 256 : 0) - a) / 8; vl_avg[l][x] = a; vl.c[1][l][x] = (l == 1 ? !on[1] && vl.c[1][1][x] >> 6 ? vl.c[1][1][x] >> 6 : k[1] : k[l]) << 6 | a >> 8; vl.c[0][l][x] = k[l] << 6 | (on[l] ? 12 : 0); } }
+        data_cache_hit_writeback(vl.c, sizeof vl.c);
+#ifdef SELFTEST
+        for (int l = 0; l < 3; l++) vl_busy[l] = b[l]; vl_ms = n; memcpy(vl_log, vl_s, 512);
+#endif
+    }
+    vl_drawn = 0;
+}
+static void vz_lanes(void) {
+    if (vz_busy) { vz->skipped++; return; }
+    const int n = vl_at; int x = vl_drawn ? vl_drawn - 1 : 0;       /* the last one drawn was the tip */
+    for (; x < n; x++) { const int s = vl_s[x], v = x == n - 1 ? VL_TIP : VL_FULL; vl.c[0][0][x] = s & 1 ? v : 0; vl.c[0][1][x] = s & 2 ? (s & 4 ? 128 : 64) | v : 0; vl.c[0][2][x] = s & 8 ? 192 | v : 0; }
+    vl_drawn = n; data_cache_hit_writeback(vl.c[0], sizeof vl.c[0]);
+    uint64_t *q = vz_screen(vz->list); *q++ = VZ_CLIP(VZ_X, VZ_BOARD, VZ_X + 512, VZ_BOARD + 30); *q++ = VZ_SOM | SOM_TLUT_RGBA16; *q++ = VZ_CC(RDPQ_COMBINER1((0, 0, 0, TEX0), (0, 0, 0, 1)));
+    *q++ = 0xE6ull << 56; *q++ = 0xE8ull << 56; *q++ = 0xFDull << 56 | VU(2) << 51 | PhysicalAddr(vl.tlut); *q++ = 0xF5ull << 56 | VU(256) << 32 | VU(6) << 24; *q++ = 0xF0ull << 56 | VU(6) << 24 | (4 * 255) << 12;
+    for (int k = 0; k < 2; k++) {
+        *q++ = 0xE6ull << 56; *q++ = 0xE8ull << 56; *q++ = 0xFDull << 56 | VU(2) << 53 | VU(1) << 51 | VU(511) << 32 | PhysicalAddr(vl.c[k]);
+        *q++ = 0xF5ull << 56 | VU(2) << 53 | VU(1) << 51 | VU(64) << 41 | VU(7) << 24; *q++ = 0xF4ull << 56 | VU(7) << 24 | (4 * 511) << 12 | 4 * 2;
+        *q++ = 0xF5ull << 56 | VU(2) << 53 | VU(1) << 51 | VU(64) << 41; *q++ = 0xF2ull << 56 | (4 * 511) << 12 | 4 * 2;
+        for (int l = 0; l < 3; l++) { const int y = VZ_BOARD + 10 * l + 6 * k; *q++ = VZ_BOX(0xE4, VZ_X, y, VZ_X + 512, y + (k ? 2 : 6)); *q++ = VU(32 * l) << 32 | 1024 << 16; }
+        *q++ = VZ_PIPE; }
+    vz_send(q);
+}
+#endif
 /* a new reply: nothing exposed, no lamps but the one on the label */
 static void vz_start(void) {
-    vz_wait(); for (int i = 0; i < 5 * 256; i++) vz->acc[i] = 0x141C34FF;
+    vz_wait();
+#if N1_VIZ == 3
+    vz_lanes_on();
+#else
+    for (int i = 0; i < 5 * 256; i++) vz->acc[i] = 0x141C34FF;
+#endif
     memset(vz->lamp, 0, sizeof vz->lamp); vz->lamp[128] = (vz_lamp){ 0, 5, 128, 14, 12, VZ_OFF, 0 }; vz->full = 1; vz->runs = 0;
 }
+#if N1_VIZ == 2
 /* the layer as exposed so far, its new picks on top, and then those into the exposure: the list never reads what it wrote itself */
 static void vz_board(int L, int fade, const uint8_t *id, const uint8_t *from) {
     static const uint32_t c[3] = { 0x1890FF20, 0xB8601020, 0xFF780820 }, now[3] = { 0xB0F0FFE0, 0xE0B080E0, 0xFFE0A0E0 };
@@ -92,6 +149,7 @@ static void vz_board(int L, int fade, const uint8_t *id, const uint8_t *from) {
     for (int k = 0; k < 3; k++) { *q++ = VZ_PIPE; *q++ = 0xFAull << 56 | c[k]; for (int n = 0; n < N1_TOPK; n++) if (from[n] == k) { int x = id[n] & 127, v = 2 * L + (id[n] >> 7); *q++ = VZ_BOX(0xF6, x, v, x + 1, v + 1); } }
     vz_send(q);
 }
+#endif
 /* the layout tells which text offsets each row holds (row < 0: it starts) */
 static void vz_lay(int row, int st, int en) {
     if (!vz || !vz->on) return;
@@ -162,6 +220,9 @@ static void vz_draw(void) {
 #endif
 /* called at every N1_SITE: at site s + 1 the loader still holds what it did for visit s */
 static void viz_site(int i) {
+#if N1_VIZ == 3
+    if (!vz || !vz->on) return; const uint32_t t0 = TICKS_READ(); if (i == -2) vz_lanes_new(); if (i < 99) vz_lanes(); vz->ticks += TICKS_READ() - t0;
+#else
     if (!vz || !vz->on || i < 1 || i > N1_SITES) return;
     const uint32_t t0 = TICKS_READ(); int s = i - 1, L = s % 5;
 #if N1_VIZ > 1
@@ -175,6 +236,7 @@ static void viz_site(int i) {
     vz_draw();
 #endif
     vz->ticks += TICKS_READ() - t0;
+#endif
 }
 /* before the sampler changes y: its largest value and the sum of e^(y - largest); what is more than 8 below adds under 2%. best: where the largest is, -1 not known (a fact card changed y) */
 static void viz_look(const float *y, int best) {
@@ -204,6 +266,12 @@ static void viz_word(const float *y, int t, const int16_t *hist, int n, float re
 static void viz_log(void) {
 #if N1_VIZ > 1
     if (vz && vz->on && vz->words) debugf("VZD %d d=%.4f a=%d n=%d\n", vz->words, vz->d, vz->lamp[vz->words - 1].a, vz->lamp[vz->words - 1].n);
+#endif
+#if N1_VIZ == 3
+    if (vz && vz->on && vl_ms) debugf("VZL %d %d %d %d\n", vl_ms, vl_busy[0], vl_busy[1], vl_busy[2]);      /* of the piece before: samples, and of them busy */
+#ifdef VL_LOG
+    if (vz && vz->on && vl_ms) { static char h[513]; for (int i = 0; i < 512; i++) h[i] = i < vl_ms ? 'A' + vl_log[i] : '-'; h[512] = 0; debugf("VLS %s\n", h); }
+#endif
 #endif
     if (vz && vz->on && vz->words) debugf("VZ %d p=%.4f gate=%.4f skipped=%lu us=%.0f\n", vz->words, vz->p, vz->g, (unsigned long)vz->skipped, vz->ticks / 46.875f), vz->ticks = 0; }
 #endif
