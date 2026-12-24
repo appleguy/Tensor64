@@ -447,7 +447,7 @@ static const uint32_t *n1_rsp_pairs_get(void) {
 /* While the pairs run: a forecast of the next visit's experts. Its routing layer sees x + a + b, which is what this visit leaves except for the experts' own sum; on the demo prompts 29 of 32 are right.
  * Only the order of the reads depends on it, so rounding does not matter. inv: 1 / rms of x */
 static void n1_rsp_ahead(const float *x, const float *a, const float *b, float inv, int site) {
-    static int16_t q[512] A16; int16_t *pick = n1_like, ids[N1_TOPK]; static float s[256] A16; if (site >= LAST || n1_err) return; const int M = (site + 1) % 5; const n1_fa *gain = (const n1_fa *)(n1_res + RES_ATTENTION_GAIN + 2048 * (site + 3)), *off = (const n1_fa *)(n1_res + RES_ROUTE_OFFSET + 1024 * (site + 1));
+    static int16_t q[512] A16; int16_t *pick = n1_like, ids[N1_TOPK]; static float s[256] A16; if (site >= LAST || n1_err) return; const int M = (site + 1) % 5; const n1_fa *gain = (const n1_fa *)(n1_res + RES_ATTENTION_GAIN + 2048 * (site + 3)), *off = (const n1_fa *)(n1_res + RES_ROUTE_OFFSET + 4 * N1_ROUTES * (site + 1));
     inv *= 256.f; for (int i = 0; i < 512; i += 64) { for (int k = i; k < i + 64; k += 8) { float v[8]; N1_8(v[j] = x[k + j];); N1_8(v[j] += a[k + j];); N1_8(v[j] += b[k + j];); N1_8(v[j] *= inv * gain[k + j];); for (int j = 0; j < 8; j++) q[k + j] = v[j] > 32767.f ? 32767 : v[j] < -32767.f ? -32767 : (int)v[j]; } pairs_poll(); }
     uint32_t t = TICKS_READ(); while (!pairs_ended()) if (TICKS_READ() - t > 23437500u) { n1_err = "pair timeout"; return; }
     t_pair += TICKS_READ() - t; n1_w8_go(N1_ROUTE[M], q); n1_idle(); pairs_poll(); n1_w8_get(s, 0, 1.f / 256.f); if (N1_ROUTES > 128) n1_w8_get(s + 128, 1, 1.f / 256.f); pairs_poll();
