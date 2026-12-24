@@ -99,6 +99,51 @@ _QK_NORM = os.environ.get("T64_QK_NORM", "0")
 assert _QK_NORM in ("0", "1"), _QK_NORM
 QK_NORM = _QK_NORM == "1"
 assert not (QK_NORM and os.environ.get("T64_FUSED_ATTN", "1") == "1"), "T64_QK_NORM=1 needs T64_FUSED_ATTN=0"
+# T64_FLEX_ATTN=1 (tensor64-trainspeed 12-24): on CUDA the eager attention path runs torch FlexAttention with a
+# document-causal block mask (fully masked 128x128 blocks are skipped) instead of SDPA's memory-efficient kernel with
+# a dense [B, 8, T, T] float mask. Same mask, rotary and QK-norm math; the kernels differ, so results are close, not
+# bit-identical. Default 0.
+# T64_COMPILE_ATTN=1 (tensor64-trainspeed 12-24): on CUDA, without QAT, each eager attention call (projections,
+# QK-norm, rotary, SDPA or Flex, output projection) runs as one torch.compile region, so the QK-norm and rotary
+# elementwise chains become fused kernels. One graph serves every layer. Close, not bit-identical. Default 0.
+_FLEX = os.environ.get("T64_FLEX_ATTN", "0")
+assert _FLEX in ("0", "1"), _FLEX
+FLEX_ATTN = _FLEX == "1"
+_CATT = os.environ.get("T64_COMPILE_ATTN", "0")
+assert _CATT in ("0", "1"), _CATT
+COMPILE_ATTN = _CATT == "1"
+_flex_compiled = None
+_attn_compiled = None
+_block_mask_compiled = None
+
+
+def flex_attention(q, k, v, block_mask):
+    global _flex_compiled
+    if torch.compiler.is_compiling():  # already inside a compiled attention region
+        from torch.nn.attention.flex_attention import flex_attention as fa
+        return fa(q, k, v, block_mask=block_mask, enable_gqa=True)
+    if _flex_compiled is None:
+        from torch.nn.attention.flex_attention import flex_attention as fa
+        _flex_compiled = torch.compile(fa, dynamic=False)
+    return _flex_compiled(q, k, v, block_mask=block_mask, enable_gqa=True)
+
+
+def flex_histories(segment, pos):
+    """histories() with a FlexAttention BlockMask in place of the dense [B, 1, T, T] mask."""
+    global _block_mask_compiled
+    if _block_mask_compiled is None:  # eager create_block_mask costs ~4.5 ms per 32-row pass on the 4090
+        from torch.nn.attention.flex_attention import create_block_mask
+        _block_mask_compiled = torch.compile(create_block_mask, dynamic=False)
+    seg = segment
+
+    def document(b, h, q, kv):
+        sq, sk = seg[b, q], seg[b, kv]
+        return ((q >= kv) & (sq == sk) & (sq >= 0)) | ((sq < 0) & (q == kv))
+    length = segment.size(1)
+    block = _block_mask_compiled(document, segment.size(0), None, length, length, device=segment.device)
+    frequency = 10000 ** (-torch.arange(0, HEAD, 2, device=segment.device).float() / HEAD)
+    angle = pos[:, None, :, None] * frequency
+    return block, angle.cos(), angle.sin()
 
 
 def _rms(x):
@@ -320,6 +365,14 @@ class Attention(nn.Module):
     def forward(self, z, geometry, kv=None, gqa=False, qat=None, rotation=rotate):
         if gqa and len(geometry) == 4:
             return self._fused(z, geometry, kv, qat)
+        if COMPILE_ATTN and qat is None and rotation is rotate and z.is_cuda:
+            global _attn_compiled
+            if _attn_compiled is None:
+                _attn_compiled = torch.compile(_attention_region, dynamic=False)
+            return _attn_compiled(self, z, geometry, kv, gqa)
+        return self._eager(z, geometry, kv, gqa, qat, rotation)
+
+    def _eager(self, z, geometry, kv, gqa, qat, rotation):
         mask, cos, sin = geometry
         def heads(x):
             return x.unflatten(-1, (-1, HEAD)).transpose(1, 2)
@@ -343,7 +396,9 @@ class Attention(nn.Module):
                 k, v = qat.encode_kv(k), qat.encode_kv(v)
             kv = k, v
         k, v = kv
-        if gqa:
+        if FLEX_ATTN and not torch.is_tensor(mask):  # BlockMask from flex_histories
+            read = flex_attention(q, k, v, mask)
+        elif gqa:
             read = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, enable_gqa=True)
         else:
             read = F.scaled_dot_product_attention(
@@ -369,6 +424,78 @@ class Attention(nn.Module):
         if qat is None:
             return self.o(flat).float(), kv
         return qat.linear(self.o, flat).float(), kv
+
+
+def _attention_region(module, z, geometry, kv, gqa):
+    return module._eager(z, geometry, kv, gqa, None, rotate)
+
+
+# T64_ROUTE_ALL=1 (tensor64-trainspeed 12-24): the expert block runs on every position instead of gathering the live
+# ones (segment >= 0) and scattering back with index_add. Dead positions (EOS inputs, ~19 of 32,768 per update) get
+# their change multiplied by 0 (so no gradient reaches the router, experts, shared FFN or adapters from them) and
+# their routes are taken out of the balance counts. Live rows see the same per-row math; close, not bit-identical,
+# because GEMM algorithm choice and weight-gradient row grouping follow the row count. 4090 trace: the gather/scatter
+# is 14 ms of 584 per update (tensor64-profiler GLUE-4090-20261224.md). Default 0.
+_ROUTE_ALL = os.environ.get("T64_ROUTE_ALL", "0")
+assert _ROUTE_ALL in ("0", "1"), _ROUTE_ALL
+ROUTE_ALL = _ROUTE_ALL == "1"
+# T64_COMPILE_ROUTE=1 (tensor64-trainspeed 12-24): the per-visit block from the FFN norm to the expert inputs (norm,
+# PREGATE norm, router, sigmoid, top-k, mix, u1/u2 with the wide SwiGLU) runs as one torch.compile region; with
+# T64_ROUTE_ALL its shapes are fixed. That block is 80 ms of 584 on the 4090, 60 ms of it glue in ~3,400 kernels
+# (GLUE-4090-20261224.md). Close (inductor keeps fused intermediates in fp32). Default 0.
+_CROUTE = os.environ.get("T64_COMPILE_ROUTE", "0")
+assert _CROUTE in ("0", "1"), _CROUTE
+COMPILE_ROUTE = _CROUTE == "1"
+_route_compiled = None
+_ROUTE_ANY_DEVICE = False  # tests only: allow the region off CUDA
+
+
+def _route_region(router, wide, tokens, pre, ffn_gain, attention_gain, offset, bf=True):
+    """Eager-equivalent of R1.forward's route block for the plain configuration (no QAT, HOLD, KEEP, pass embed or
+    bias, router quantisation or temperature). bf: bf16 autocast on CUDA (norm_dual's bf16 copy), as _bf_ok."""
+    z, z16 = _norm_dual(tokens, ffn_gain) if bf else (_norm(tokens, ffn_gain),) * 2
+    zr = _norm(pre, attention_gain) if pre is not None else z
+    with torch.autocast(device_type=tokens.device.type, enabled=False):
+        score = router(zr).sigmoid()
+    expert = (score.detach() + offset).argsort(dim=-1, descending=True, stable=True)[:, :TOPK]
+    mix = score.gather(1, expert)
+    mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
+    u1 = _rms(z + wide(z16))
+    u2 = _rms(u1 + wide(u1))
+    return z16, expert, mix, u1, u2
+
+
+def route_region(router, wide, tokens, pre, ffn_gain, attention_gain, offset, static):
+    global _route_compiled
+    if _route_compiled is None:
+        _route_compiled = torch.compile(_route_region, dynamic=not static)
+    return _route_compiled(router, wide, tokens, pre, ffn_gain, attention_gain, offset, _bf_ok(tokens))
+
+
+# T64_COMPILE_TAIL=1 (tensor64-trainspeed 12-24; needs T64_ROUTE_ALL): the visit's tail after the experts (MoE gain,
+# shared FFN, pass adapter, dead-row mask, residual add) as one compiled region. Residual tail 13 ms + shared FFN and
+# adapter glue ~7 ms on the 4090 (GLUE-4090-20261224.md). Close (fused intermediates stay fp32). Default 0.
+_CTAIL = os.environ.get("T64_COMPILE_TAIL", "0")
+assert _CTAIL in ("0", "1"), _CTAIL
+COMPILE_TAIL = _CTAIL == "1"
+_tail_compiled = None
+
+
+def _tail_region(change, gain, shared, adapter, z16, x, keep):
+    if gain != 1.0:
+        change = change * gain
+    if shared is not None:
+        change = change + shared(z16)
+    if adapter is not None:
+        change = change + adapter(z16).float()
+    return x + (change * keep).to(x.dtype).reshape_as(x)
+
+
+def tail_region(change, gain, shared, adapter, z16, x, keep):
+    global _tail_compiled
+    if _tail_compiled is None:
+        _tail_compiled = torch.compile(_tail_region, dynamic=False)
+    return _tail_compiled(change, gain, shared, adapter, z16, x, keep)
 
 
 class SwiGLU(nn.Module):
@@ -527,7 +654,10 @@ class R1(nn.Module):
         return x + dense.ffn(h, qat=qat)
 
     def forward(self, ids, segment, pos):
-        geometry = histories(segment, pos)
+        if FLEX_ATTN and segment.is_cuda and HIST is None and not (self.backend != "torch" and FUSED_ATTN):
+            geometry = flex_histories(segment, pos)
+        else:
+            geometry = histories(segment, pos)
         dense_geometry, site_geometry = geometry, None
         if HIST is not None:
             mask, cos, sin = geometry
@@ -554,6 +684,16 @@ class R1(nn.Module):
                 geometry = (*geometry, segment.to(torch.int32).contiguous())
             casts = {}  # Scope to this forward. No cross-update BF16 snapshots.
         all_live = fast and live.numel() == segment.numel()
+        route_all = ROUTE_ALL and not fast and not HOLD and not RF.PKM
+        if route_all:
+            keep = (segment >= 0).flatten()
+            dead = (~keep).nonzero().flatten()
+            keep = keep.to(torch.float32)[:, None]
+        use_all = all_live or route_all
+        tail = (COMPILE_TAIL and route_all and self.qat is None and (segment.is_cuda or _ROUTE_ANY_DEVICE))
+        plain_route = (COMPILE_ROUTE and self.qat is None and not HOLD and not KEEP and not RF.PASS_EMBED
+                       and not ROUTER_IN16 and not ROUTER_QBITS and not RF.PASS_BIAS and RF.ROUTER_TEMP == 1.0
+                       and self.route_log is None and (segment.is_cuda or _ROUTE_ANY_DEVICE))
         qat = self.qat.forward_scope() if self.qat is not None else None
         if qat is None:
             embedded = self.embedding(ids)
@@ -595,56 +735,67 @@ class R1(nn.Module):
                                              kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
                 x = x + read
                 tokens = x.flatten(0, 1)
-                z, z16 = norm_dual(tokens if all_live else tokens[live], self.ffn_gain[site + 2])
-                if RF.PASS_EMBED:
-                    pe = self.pass_embed[visit]
-                    z = z + pe
-                    z16 = z16 + pe.to(z16.dtype)
-                zr = z
-                if PREGATE:
-                    pre = layer_in.flatten(0, 1)
-                    zr = norm(pre if all_live else pre[live], self.attention_gain[site + 2])
-                with torch.autocast(device_type=x.device.type, enabled=False):
-                    if ROUTER_IN16:
-                        zr = router_in16(zr)
-                    if qat is None and ROUTER_QBITS:
-                        from .qat import fake_w8, fake_w4
-                        rw = fake_w8(core.router.weight) if ROUTER_QBITS == 8 else fake_w4(core.router.weight)
-                        logit = F.linear(zr.float(), rw)
-                    elif qat is None:
-                        logit = core.router(zr)
-                    else:
-                        logit = qat.route(core.router, zr)
-                    if RF.PASS_BIAS and visit:
-                        logit = logit + self.pass_bias[visit - 1, letter].float()
-                    score = logit.sigmoid()
-                if HOLD and visit:
-                    expert = held[letter]
+                if plain_route and not fast:
+                    pre = layer_in.flatten(0, 1) if PREGATE else None
+                    if not use_all:
+                        tokens = tokens[live]
+                        pre = pre[live] if pre is not None else None
+                    z16, expert, mix, u1, u2 = route_region(core.router, self.wide, tokens, pre, self.ffn_gain[site + 2],
+                                                            self.attention_gain[site + 2], self.route_offset[site], use_all)
+                    routed = True
                 else:
-                    sel = score.detach() + self.route_offset[site]
-                    if KEEP and visit:
-                        anchor = held[letter][:, :KEEP]
-                        fresh = sel.scatter(1, anchor, float("-inf")).argsort(dim=-1, descending=True, stable=True)[:, :TOPK - KEEP]
-                        expert = torch.cat([anchor, fresh], 1)
+                    routed = False
+                    z, z16 = norm_dual(tokens if use_all else tokens[live], self.ffn_gain[site + 2])
+                if not routed:
+                    if RF.PASS_EMBED:
+                        pe = self.pass_embed[visit]
+                        z = z + pe
+                        z16 = z16 + pe.to(z16.dtype)
+                    zr = z
+                    if PREGATE:
+                        pre = layer_in.flatten(0, 1)
+                        zr = norm(pre if use_all else pre[live], self.attention_gain[site + 2])
+                    with torch.autocast(device_type=x.device.type, enabled=False):
+                        if ROUTER_IN16:
+                            zr = router_in16(zr)
+                        if qat is None and ROUTER_QBITS:
+                            from .qat import fake_w8, fake_w4
+                            rw = fake_w8(core.router.weight) if ROUTER_QBITS == 8 else fake_w4(core.router.weight)
+                            logit = F.linear(zr.float(), rw)
+                        elif qat is None:
+                            logit = core.router(zr)
+                        else:
+                            logit = qat.route(core.router, zr)
+                        if RF.PASS_BIAS and visit:
+                            logit = logit + self.pass_bias[visit - 1, letter].float()
+                        score = logit.sigmoid()
+                    if HOLD and visit:
+                        expert = held[letter]
                     else:
-                        expert = sel.argsort(dim=-1, descending=True, stable=True)[:, :TOPK]
-                    if HOLD or (KEEP and not visit):
-                        held[letter] = expert
-                mix = score.gather(1, expert)
-                if RF.ROUTER_TEMP != 1.0:
-                    mix = mix.pow(RF.ROUTER_TEMP)
-                if self.route_log is not None:
-                    with torch.no_grad():
-                        sc = score.detach().float(); p = sc / sc.sum(1, keepdim=True).clamp_min(1e-9)
-                        tv = (sc + self.route_offset[site]).topk(TOPK + 1, dim=1).values
-                        self.route_log.append((visit, letter, expert.detach().cpu(), (-(p * p.clamp_min(1e-12).log()).sum(1)).cpu(), (tv[:, TOPK - 1] - tv[:, TOPK]).cpu()))
-                mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
-                if KEEP:
-                    if self.keep_mass.device != mix.device:
-                        self.keep_mass = self.keep_mass.to(mix.device)
-                    self.keep_mass[site] += mix.detach()[:, :KEEP].sum() / max(mix.size(0), 1)
-                u1 = rms(z + self.wide(z16, qat=qat))
-                u2 = rms(u1 + self.wide(u1, qat=qat))
+                        sel = score.detach() + self.route_offset[site]
+                        if KEEP and visit:
+                            anchor = held[letter][:, :KEEP]
+                            fresh = sel.scatter(1, anchor, float("-inf")).argsort(dim=-1, descending=True, stable=True)[:, :TOPK - KEEP]
+                            expert = torch.cat([anchor, fresh], 1)
+                        else:
+                            expert = sel.argsort(dim=-1, descending=True, stable=True)[:, :TOPK]
+                        if HOLD or (KEEP and not visit):
+                            held[letter] = expert
+                    mix = score.gather(1, expert)
+                    if RF.ROUTER_TEMP != 1.0:
+                        mix = mix.pow(RF.ROUTER_TEMP)
+                    if self.route_log is not None:
+                        with torch.no_grad():
+                            sc = score.detach().float(); p = sc / sc.sum(1, keepdim=True).clamp_min(1e-9)
+                            tv = (sc + self.route_offset[site]).topk(TOPK + 1, dim=1).values
+                            self.route_log.append((visit, letter, expert.detach().cpu(), (-(p * p.clamp_min(1e-12).log()).sum(1)).cpu(), (tv[:, TOPK - 1] - tv[:, TOPK]).cpu()))
+                    mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
+                    if KEEP:
+                        if self.keep_mass.device != mix.device:
+                            self.keep_mass = self.keep_mass.to(mix.device)
+                        self.keep_mass[site] += mix.detach()[:, :KEEP].sum() / max(mix.size(0), 1)
+                    u1 = rms(z + self.wide(z16, qat=qat))
+                    u2 = rms(u1 + self.wide(u1, qat=qat))
                 routes = expert.flatten()
                 if fast:
                     assert EXPERT_FORM == "std"
@@ -665,7 +816,7 @@ class R1(nn.Module):
                     else:
                         from .tiled import tiled_experts
                         change, counts = tiled_experts(u1, u2, us_out, expert, core.gate, core.up, core.down, mix, TILE)
-                    if MOE_GAIN != 1.0:
+                    if MOE_GAIN != 1.0 and not tail:
                         change = change * MOE_GAIN
                 else:
                     execute = grouped_experts if self.grouped else reference_experts
@@ -679,21 +830,28 @@ class R1(nn.Module):
                     outputs = execute(u1.repeat_interleave(TOPK, 0), up_src, routes,
                                       core.gate, core.up, core.down, qat=qat)
                     change = (outputs.reshape(-1, TOPK, WIDTH) * mix.unsqueeze(-1)).sum(1)
-                    if MOE_GAIN != 1.0:
+                    if MOE_GAIN != 1.0 and not tail:
                         change = change * MOE_GAIN
                     counts = (routes[:, None] == torch.arange(EXPERTS, device=x.device)).sum(0)
-                if core.shared is not None:
-                    change = change + core.shared(z16, qat=qat)
-                if visit:
-                    if qat is None:
-                        change = change + core.adapters[visit - 1](z16).float()
-                    else:
-                        adapter = core.adapters[visit - 1]
-                        change = change + qat.project_adapter(adapter[0], adapter[1], z16).float()
-                if all_live:
-                    x = x + change.reshape_as(x)
+                if tail:  # route_all, so never the fast path
+                    x = tail_region(change, MOE_GAIN, core.shared, core.adapters[visit - 1] if visit else None, z16, x, keep)
                 else:
-                    x = x.flatten(0, 1).index_add(0, live, change.to(x.dtype)).reshape_as(x)
+                    if core.shared is not None:
+                        change = change + core.shared(z16, qat=qat)
+                    if visit:
+                        if qat is None:
+                            change = change + core.adapters[visit - 1](z16).float()
+                        else:
+                            adapter = core.adapters[visit - 1]
+                            change = change + qat.project_adapter(adapter[0], adapter[1], z16).float()
+                    if all_live:
+                        x = x + change.reshape_as(x)
+                    elif route_all:
+                        x = x + (change * keep).to(x.dtype).reshape_as(x)
+                    else:
+                        x = x.flatten(0, 1).index_add(0, live, change.to(x.dtype)).reshape_as(x)
+                if route_all and dead.numel():
+                    counts = counts - torch.bincount(expert[dead].flatten(), minlength=EXPERTS).to(counts.dtype)
                 loads[site] = counts
                 if asks and RF.PKM_LATE:  # values one core later: the same sum as adding them before the next core
                     x = self.pkm(asked, live, onto=x)

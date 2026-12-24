@@ -20,17 +20,130 @@ from .qat import QAT
 SPEC = "2f7a5e2ab6c2f37c935143cdc1b2cd91867afde4caf52e80f4ddd93d745b1b8a"
 
 
+# T64_ROWADAM_COMPACT=1 (tensor64-trainspeed 12-24; the 12-21 trainperf lane's compact RowAdam, there bit-exact vs dense
+# over 40 CPU steps and a full-shape checkpoint round trip, and -0.73 to -1.06 GB on the 3070, which let micro 8 fit):
+# m/v/t of the exact-bigram bank 0 (rows 0 .. 2**22-1, mostly never touched) live in a growing compact buffer behind an
+# int32 row map; the hashed banks stay dense. Same per-row arithmetic and order, so bit-identical. state_dict still
+# returns the dense {m, v, t} layout (built on the CPU), so checkpoints and the state digest do not change. Default 0.
+_ROWADAM_COMPACT = os.environ.get("T64_ROWADAM_COMPACT", "0")
+assert _ROWADAM_COMPACT in ("0", "1"), _ROWADAM_COMPACT
+ROWADAM_COMPACT = _ROWADAM_COMPACT == "1"
+
+
 class RowAdam:
-    def __init__(self, table):
+    def __init__(self, table, bank0=1 << 22):
         self.table = table
+        self.compact = ROWADAM_COMPACT and type(self) is RowAdam
+        if self.compact:
+            self._compact_init(int(bank0))
+            return
         self.m = torch.zeros_like(table)
         self.v = torch.zeros_like(table)
         self.t = torch.zeros(len(table), dtype=torch.int32, device=table.device)
+
+    def _compact_init(self, bank0):
+        table = self.table
+        self.bank0 = min(bank0, len(table))
+        self.m = torch.zeros_like(table[self.bank0:])
+        self.v = torch.zeros_like(self.m)
+        self.t = torch.zeros(len(table) - self.bank0, dtype=torch.int32, device=table.device)
+        self.idx0 = torch.full((self.bank0,), -1, dtype=torch.int32, device=table.device)
+        self.cap = self.used = 0
+        self.m0 = table.new_zeros((0, table.size(1)))
+        self.v0 = table.new_zeros((0, table.size(1)))
+        self.t0 = torch.zeros(0, dtype=torch.int32, device=table.device)
+
+    def _reserve(self, need):
+        if need <= self.cap:
+            return
+        cap = self.cap
+        while cap < need:
+            cap = max(need, cap + max(65536, cap // 4))
+        m0, v0 = self.table.new_zeros((cap, self.table.size(1))), self.table.new_zeros((cap, self.table.size(1)))
+        t0 = torch.zeros(cap, dtype=torch.int32, device=self.table.device)
+        if self.used:
+            m0[:self.used].copy_(self.m0[:self.used])
+            v0[:self.used].copy_(self.v0[:self.used])
+            t0[:self.used].copy_(self.t0[:self.used])
+        self.m0, self.v0, self.t0, self.cap = m0, v0, t0, cap
+
+    @staticmethod
+    def _step(m_old, v_old, t_old, g):
+        t = t_old + 1
+        m = m_old.lerp(g, .1)
+        v = v_old.mul(.95).addcmul(g, g, value=.05)
+        correction = (1 - .95 ** t.float()).sqrt()
+        delta = (m / (1 - .9 ** t.float())[:, None]) / (v.sqrt() / correction[:, None] + 1e-8)
+        return t, m, v, delta
+
+    @torch.no_grad()
+    def _compact_update(self, ids, g, lr, mult):
+        small = ids < self.bank0
+        if bool(small.any()):
+            ids0, g0 = ids[small], g[small]
+            cid = self.idx0[ids0].to(torch.int64)
+            miss = cid < 0
+            nnew = int(miss.sum().item())
+            if nnew:
+                self._reserve(self.used + nnew)
+                fresh = torch.arange(self.used, self.used + nnew, dtype=torch.int64, device=ids.device)
+                cid = cid.clone()
+                cid[miss] = fresh
+                self.idx0.index_copy_(0, ids0[miss], fresh.to(torch.int32))
+                self.used += nnew
+            t, m, v, delta = self._step(self.m0[cid], self.v0[cid], self.t0[cid], g0)
+            self.table.index_copy_(0, ids0, self.table[ids0] - lr * mult * delta)
+            self.m0.index_copy_(0, cid, m)
+            self.v0.index_copy_(0, cid, v)
+            self.t0.index_copy_(0, cid, t)
+        big = ~small
+        if bool(big.any()):
+            ids1, g1 = ids[big], g[big]
+            rows = ids1 - self.bank0
+            t, m, v, delta = self._step(self.m[rows], self.v[rows], self.t[rows], g1)
+            self.table.index_copy_(0, ids1, self.table[ids1] - lr * mult * delta)
+            self.m.index_copy_(0, rows, m)
+            self.v.index_copy_(0, rows, v)
+            self.t.index_copy_(0, rows, t)
+
+    def _compact_state_dict(self):
+        rows, width = self.table.shape
+        m = torch.zeros((rows, width), dtype=self.table.dtype)
+        v = torch.zeros((rows, width), dtype=self.table.dtype)
+        t = torch.zeros(rows, dtype=torch.int32)
+        b0 = self.bank0
+        if self.used:
+            live = torch.nonzero(self.idx0 >= 0, as_tuple=False).flatten()
+            slot = self.idx0[live].long()
+            live = live.cpu()
+            m[live], v[live], t[live] = self.m0[slot].cpu(), self.v0[slot].cpu(), self.t0[slot].cpu()
+        m[b0:], v[b0:], t[b0:] = self.m.cpu(), self.v.cpu(), self.t.cpu()
+        return {"m": m, "v": v, "t": t}
+
+    def _compact_load(self, state):
+        b0, t = self.bank0, state["t"]
+        live = torch.nonzero(t[:b0] > 0, as_tuple=False).flatten()
+        self.idx0.fill_(-1)
+        self.used = 0
+        self._reserve(int(live.numel()))
+        self.used = int(live.numel())
+        if self.used:
+            device = self.table.device
+            idx = torch.arange(self.used, dtype=torch.int32)
+            self.idx0.index_copy_(0, live.to(device), idx.to(device))
+            self.m0[:self.used].copy_(state["m"][live].to(device, self.table.dtype))
+            self.v0[:self.used].copy_(state["v"][live].to(device, self.table.dtype))
+            self.t0[:self.used].copy_(t[live].to(device, torch.int32))
+        self.m.copy_(state["m"][b0:])
+        self.v.copy_(state["v"][b0:])
+        self.t.copy_(t[b0:])
 
     @torch.no_grad()
     def update(self, grad, coefficient, lr, mult=1.0):
         ids = grad.indices()[0]
         g = grad.values() * coefficient
+        if self.compact:
+            return self._compact_update(ids, g, lr, mult)
         t = self.t[ids] + 1
         m = self.m[ids].lerp(g, .1)
         v = self.v[ids].mul(.95).addcmul(g, g, value=.05)
@@ -44,9 +157,13 @@ class RowAdam:
         self.t.index_copy_(0, ids, t)
 
     def state_dict(self):
+        if self.compact:
+            return self._compact_state_dict()
         return {"m": self.m, "v": self.v, "t": self.t}
 
     def load_state_dict(self, state):
+        if self.compact:
+            return self._compact_load(state)
         self.m.copy_(state["m"])
         self.v.copy_(state["v"])
         self.t.copy_(state["t"])
@@ -101,6 +218,21 @@ def optimizer_name():
     return choice
 
 
+# T64_MUON_FAST=1 (tensor64-trainspeed 12-24; ported from the 12-21 trainperf lane's `muon` + `mbatch` arms, which
+# measured -4.4% / -5.6% per update on the 4090): Newton-Schulz with baddbmm (scale and add fused into the matmul),
+# same-shape matrices orthogonalized as one bmm batch (each still its own iterate), and foreach momentum/update ops.
+# Close, not bit-identical (fused rounding). Default 0.
+_MUON_FAST = os.environ.get("T64_MUON_FAST", "0")
+assert _MUON_FAST in ("0", "1"), _MUON_FAST
+MUON_FAST = _MUON_FAST == "1"
+# T64_MUON_NS_BF16=1 (tensor64-trainspeed 12-24): run the Newton-Schulz iterations in bf16, as the reference Muon does
+# (KellerJordan/Muon muon.py: `X = G.bfloat16()`, "can be stably run in bfloat16 on the GPU"). Today they run in fp32
+# on CUDA cores (ampere_sgemm in the 4090 trace). A real numerics change. Default 0.
+_MUON_NS_BF16 = os.environ.get("T64_MUON_NS_BF16", "0")
+assert _MUON_NS_BF16 in ("0", "1"), _MUON_NS_BF16
+NS_DTYPE = torch.bfloat16 if _MUON_NS_BF16 == "1" else torch.float32
+
+
 def newton_schulz5(matrix, steps=5, eps=1e-7):
     """Quintic Newton-Schulz orthogonalization over the last two dims.
 
@@ -108,9 +240,11 @@ def newton_schulz5(matrix, steps=5, eps=1e-7):
     [experts, rows, cols] is orthogonalized in one batched call per iteration.
     """
     a, b, c = 3.4445, -4.7750, 2.0315
+    if MUON_FAST:
+        return _newton_schulz5_fused(matrix, steps, eps, a, b, c)
     shape = matrix.shape
     rows, cols = shape[-2], shape[-1]
-    x = matrix.reshape(-1, rows, cols).float().contiguous()
+    x = matrix.reshape(-1, rows, cols).to(NS_DTYPE).contiguous()
     transposed = rows > cols
     if transposed:
         x = x.transpose(1, 2).contiguous()
@@ -119,6 +253,23 @@ def newton_schulz5(matrix, steps=5, eps=1e-7):
         gram = torch.bmm(x, x.transpose(1, 2))
         poly = b * gram + c * torch.bmm(gram, gram)
         x = a * x + torch.bmm(poly, x)
+    if transposed:
+        x = x.transpose(1, 2)
+    return x.reshape(shape)
+
+
+def _newton_schulz5_fused(matrix, steps, eps, a, b, c):
+    shape = matrix.shape
+    rows, cols = shape[-2], shape[-1]
+    x = matrix.reshape(-1, rows, cols).to(NS_DTYPE)
+    transposed = rows > cols
+    if transposed:
+        x = x.transpose(1, 2)
+    x = x / (x.norm(dim=(1, 2), keepdim=True) + eps)
+    for _ in range(steps):
+        gram = torch.bmm(x, x.transpose(1, 2))
+        poly = torch.baddbmm(gram, gram, gram, beta=b, alpha=c)
+        x = torch.baddbmm(x, poly, x, beta=a, alpha=1.0)
     if transposed:
         x = x.transpose(1, 2)
     return x.reshape(shape)
@@ -142,6 +293,9 @@ class Muon(torch.optim.Optimizer):
             lr = group["lr"]
             momentum = group["momentum"]
             weight_decay = group["weight_decay"]
+            if MUON_FAST:
+                self._fast_group(group, lr, momentum, weight_decay)
+                continue
             for p in group["params"]:
                 grad = p.grad
                 if grad is None:
@@ -163,6 +317,33 @@ class Muon(torch.optim.Optimizer):
                     p.mul_(1 - lr * weight_decay)
                 p.add_(ortho.to(p.dtype), alpha=-lr * scale)
         return loss
+
+    def _fast_group(self, group, lr, momentum, weight_decay):
+        params = [p for p in group["params"] if p.grad is not None]
+        if not params:
+            return
+        if any(p.grad.is_sparse for p in params):
+            raise RuntimeError("Muon does not support sparse gradients")
+        grads = [p.grad for p in params]
+        bufs = []
+        for p in params:
+            state = self.state[p]
+            if "momentum_buffer" not in state:
+                state["momentum_buffer"] = torch.zeros_like(p)
+            bufs.append(state["momentum_buffer"])
+        torch._foreach_lerp_(bufs, grads, 1 - momentum)
+        updates = torch._foreach_lerp(grads, bufs, momentum) if group["nesterov"] else bufs
+        buckets = {}
+        for p, update in zip(params, updates):
+            buckets.setdefault((tuple(p.shape), p.dtype), []).append((p, update))
+        for (shape, dtype), items in buckets.items():
+            stack = items[0][1].unsqueeze(0) if len(items) == 1 else torch.stack([u for _, u in items])
+            ortho = newton_schulz5(stack, steps=group["ns_steps"]).to(dtype)
+            scale = 0.2 * math.sqrt(max(shape[-2], shape[-1]))
+            ps = [p for p, _ in items]
+            if weight_decay:
+                torch._foreach_mul_(ps, 1 - lr * weight_decay)
+            torch._foreach_add_(ps, list(ortho.unbind(0)), alpha=-lr * scale)
 
 
 class MuonAdamW:

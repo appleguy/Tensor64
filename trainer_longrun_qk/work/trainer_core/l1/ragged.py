@@ -5,9 +5,34 @@ index, so nothing is copied or padded. Expert weight gradients are reduced in fp
 (single process only). Projections back to 512 are written in routed order, so the sum over a token's
 routes is a plain reduction. Math order matches the old path: bf16 products, fp32 mix and sum.
 """
+import os
+
 import torch
 import triton
 import triton.language as tl
+
+# T64_EXPERT_BF16_CACHE=1 (tensor64-trainspeed 12-24): reuse the bf16 copy of each fp32 expert stack across calls
+# until the master changes in place (optimizer step, load); same values, so bit-identical. Default 0.
+_W_CACHE = os.environ.get("T64_EXPERT_BF16_CACHE", "0") == "1"
+_w_cache = {}
+# T64_RAGGED_TUNE=1 (tensor64-trainspeed 12-24): per-GPU launch configs, timed by tools/trainspeed/ragged_bench.py.
+# The backward hidden-gradient kernel spills ~12 KB per thread at 4 warps (ptxas); the tuned configs split it into a
+# matmul kernel (writes the fp32 accumulator) and an elementwise kernel with the same formulas.
+#   sm_86 (RTX 3070, flux f2 bench 12-24, 4096 tokens): split (4 warps, BK 16), _out BN 64: about -19% fwd+bwd.
+#     BK 16 sums the hidden-gradient dot in a different order: close (1e-7 relative), not bit-identical.
+#   sm_89 (RTX 4090): split (8 warps, BK 32), _pair at 8 warps BK 16: same accumulation order, bit-identical.
+#   Other GPUs keep the defaults.
+_TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
+assert _TUNE in ("0", "1"), _TUNE
+# (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
+#  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
+DEFAULT_CFG = ((4, 32), None, (128, 4), (64, 64, 4))
+TUNED_CFG = {
+    (8, 6): ((4, 32), (4, 16, 16, 4), (64, 4), (64, 64, 4)),
+    (8, 9): ((8, 16), (8, 32, 16, 4), (128, 4), (64, 64, 4)),
+}
+_cap = torch.cuda.get_device_capability() if _TUNE == "1" and torch.cuda.is_available() else None
+PAIR_CFG, HG_SPLIT, OUT_CFG, WG_CFG = TUNED_CFG.get(_cap, DEFAULT_CFG)
 
 D = 512
 BM = 64
@@ -113,6 +138,60 @@ def _hidden_grad(DY, DY32, WD, Gs, Us, Mix, Tok, Order, TE, TF, TL, DG, DU, HM, 
 
 
 @triton.jit
+def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.constexpr, D: tl.constexpr,
+                BM: tl.constexpr, BK: tl.constexpr):
+    """First half of _hidden_grad split in two (T64_RAGGED_HG=split): the two matmuls. Writes the fp32 accumulator
+    dy @ down[e] and the fp32 router gradient; _hidden_epi does the SiLU terms with the same formulas."""
+    t = tl.program_id(0)
+    first = tl.load(TF + t)
+    last = tl.load(TL + t)
+    if first >= last:
+        return
+    e = tl.load(TE + t)
+    m = first + tl.arange(0, BM)
+    ok = m < last
+    row = tl.load(Tok + m, mask=ok, other=0) * D
+    k = tl.arange(0, BK)
+    gp = tl.make_block_ptr(Gs, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+    up = tl.make_block_ptr(Us, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+    g = tl.load(gp, boundary_check=(0,), padding_option="zero").to(tl.float32)
+    u = tl.load(up, boundary_check=(0,), padding_option="zero").to(tl.float32)
+    hb = (((g * (1.0 / (1.0 + tl.exp(-g)))).to(tl.bfloat16).to(tl.float32)) * u).to(tl.bfloat16)
+    wp = tl.make_block_ptr(WD + e * D * H, (D, H), (H, 1), (0, 0), (BK, H), (1, 0))
+    acc = tl.full((BM, H), 0.0, tl.float32)
+    dm = tl.full((BM,), 0.0, tl.float32)
+    for start in range(0, D, BK):
+        y32 = tl.load(DY32 + row[:, None] + (start + k)[None, :], mask=ok[:, None], other=0.0)
+        y = tl.load(DY + row[:, None] + (start + k)[None, :], mask=ok[:, None], other=0.0)
+        w = tl.load(wp)
+        acc = tl.dot(y, w, acc)
+        answer = tl.dot(hb, tl.trans(w)).to(tl.bfloat16).to(tl.float32)
+        dm += tl.sum(answer * y32, axis=1)
+        wp = tl.advance(wp, (BK, 0))
+    tl.store(DMix + tl.load(Order + m, mask=ok, other=0), dm, mask=ok)
+    ap = tl.make_block_ptr(ACC, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+    tl.store(ap, acc, boundary_check=(0,))
+
+
+@triton.jit
+def _hidden_epi(ACC, Gs, Us, Mix, Order, DG, DU, HM, M, H: tl.constexpr, BR: tl.constexpr):
+    m = tl.program_id(0) * BR + tl.arange(0, BR)
+    ok = m < M
+    n = tl.arange(0, H)
+    o = m[:, None] * H + n[None, :]
+    g = tl.load(Gs + o, mask=ok[:, None], other=0.0).to(tl.float32)
+    u = tl.load(Us + o, mask=ok[:, None], other=0.0).to(tl.float32)
+    mix = tl.load(Mix + tl.load(Order + m, mask=ok, other=0), mask=ok, other=0.0)
+    sig = 1.0 / (1.0 + tl.exp(-g))
+    silu = (g * sig).to(tl.bfloat16).to(tl.float32)
+    h = (silu * u).to(tl.bfloat16).to(tl.float32)
+    dh = tl.load(ACC + o, mask=ok[:, None], other=0.0) * mix[:, None]
+    tl.store(HM + o, (h * mix[:, None]).to(tl.bfloat16), mask=ok[:, None])
+    tl.store(DU + o, (dh * silu).to(tl.bfloat16), mask=ok[:, None])
+    tl.store(DG + o, (dh * u * sig * (1.0 + g * (1.0 - sig))).to(tl.bfloat16), mask=ok[:, None])
+
+
+@triton.jit
 def _weight_grad(L, R, Tok, Off, Grad, LDL: tl.constexpr, C: tl.constexpr, TRANS: tl.constexpr, D: tl.constexpr,
                  BN: tl.constexpr, BK: tl.constexpr):
     """Grad[e] += L[rows of e]^T @ R[token of row], reduced in fp32."""
@@ -192,6 +271,18 @@ def _bf(x):
     return x.detach().to(torch.bfloat16).contiguous()
 
 
+def _bfw(p):
+    """bf16 copy of an expert weight stack (cached under T64_EXPERT_BF16_CACHE=1 while p is unchanged)."""
+    if not (_W_CACHE and isinstance(p, torch.nn.Parameter)):  # QAT views are fresh tensors: no cache
+        return _bf(p)
+    hit = _w_cache.get(id(p))
+    if hit is not None and hit[0] is p and hit[1] == p._version and hit[2] == p.data_ptr():
+        return hit[3]
+    w = _bf(p)
+    _w_cache[id(p)] = (p, p._version, p.data_ptr(), w)
+    return w
+
+
 class Ragged(torch.autograd.Function):
     @staticmethod
     def forward(ctx, u1, u2, s, mix, masters, t, views):
@@ -204,11 +295,12 @@ class Ragged(torch.autograd.Function):
         g = torch.empty((m, h_), dtype=torch.bfloat16, device=a.device)
         u = torch.empty_like(g)
         tiles = len(t["te"])
-        _pair[(tiles,)](a, b, _bf(s) if s is not None else b, _bf(gate), _bf(up), t["tok"], t["te"], t["tf"], t["tl"],
-                        g, u, h_, p_, D, BM, 32, num_warps=4)
+        _pair[(tiles,)](a, b, _bf(s) if s is not None else b, _bfw(gate), _bfw(up), t["tok"], t["te"], t["tf"], t["tl"],
+                        g, u, h_, p_, D, BM, PAIR_CFG[1], num_warps=PAIR_CFG[0])
         h = torch.nn.functional.silu(g) * u
         o = torch.empty((m, D), dtype=torch.bfloat16, device=a.device)
-        _out[(tiles * (D // 128),)](h, _bf(down), t["order"], t["te"], t["tf"], t["tl"], o, h_, h_, True, D, BM, 128, num_warps=4)
+        _out[(tiles * (D // OUT_CFG[0]),)](h, _bfw(down), t["order"], t["te"], t["tf"], t["tl"], o, h_, h_, True, D, BM, OUT_CFG[0],
+                                           num_warps=OUT_CFG[1])
         ctx.save_for_backward(a, b, g, u, mix)
         ctx.t, ctx.masters, ctx.views, ctx.shared = t, masters, views, s is not None
         return _sum_routes(o, k, mix)
@@ -225,17 +317,26 @@ class Ragged(torch.autograd.Function):
         dy32, dy = dy.detach().float().contiguous(), _bf(dy)
         dg, du, hm = torch.empty_like(g), torch.empty_like(g), torch.empty_like(g)
         dmix = torch.empty(n * k, dtype=torch.float32, device=dy.device)
-        _hidden_grad[(tiles,)](dy, dy32, _bf(down), g, u, mix, t["tok"], t["order"], t["te"], t["tf"], t["tl"], dg, du, hm, dmix,
-                               h_, D, BM, 32, num_warps=4)
-        grid = (e_ * (D // 64),)
-        _weight_grad[grid](hm, dy, t["tok"], t["off"], _master_grad(d_master), h_, h_, True, D, 64, 64, num_warps=4)
-        _weight_grad[grid](dg, a, t["tok"], t["off"], _master_grad(g_master), h_, h_, False, D, 64, 64, num_warps=4)
-        _weight_grad[grid](du, b, t["tok"], t["off"], _master_grad(u_master), h_, p_, False, D, 64, 64, num_warps=4)
+        if HG_SPLIT is None:
+            _hidden_grad[(tiles,)](dy, dy32, _bfw(down), g, u, mix, t["tok"], t["order"], t["te"], t["tf"], t["tl"], dg, du, hm,
+                                   dmix, h_, D, BM, 32, num_warps=4)
+        else:
+            dw, dbk, er, ew = HG_SPLIT
+            acc = torch.empty(g.shape, dtype=torch.float32, device=g.device)
+            _hidden_dot[(tiles,)](dy, dy32, _bfw(down), g, u, t["order"], t["tok"], t["te"], t["tf"], t["tl"], acc, dmix,
+                                  h_, D, BM, dbk, num_warps=dw)
+            _hidden_epi[(triton.cdiv(len(g), er),)](acc, g, u, mix, t["order"], dg, du, hm, len(g), h_, er, num_warps=ew)
+            del acc
+        wn, wk, ww = WG_CFG
+        grid = (e_ * (D // wn),)
+        _weight_grad[grid](hm, dy, t["tok"], t["off"], _master_grad(d_master), h_, h_, True, D, wn, wk, num_warps=ww)
+        _weight_grad[grid](dg, a, t["tok"], t["off"], _master_grad(g_master), h_, h_, False, D, wn, wk, num_warps=ww)
+        _weight_grad[grid](du, b, t["tok"], t["off"], _master_grad(u_master), h_, p_, False, D, wn, wk, num_warps=ww)
         o = torch.empty((n * k, D), dtype=torch.bfloat16, device=dy.device)
         args = t["order"], t["te"], t["tf"], t["tl"], o
-        _out[(tiles * (D // 128),)](dg, _bf(gate), *args, h_, h_, False, D, BM, 128, num_warps=4)
+        _out[(tiles * (D // OUT_CFG[0]),)](dg, _bfw(gate), *args, h_, h_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         da = _sum_routes(o, k)
-        _out[(tiles * (D // 128),)](du, _bf(up), *args, h_, p_, False, D, BM, 128, num_warps=4)
+        _out[(tiles * (D // OUT_CFG[0]),)](du, _bfw(up), *args, h_, p_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         db = _sum_routes(o, k)
         ds = None
         if ctx.shared:

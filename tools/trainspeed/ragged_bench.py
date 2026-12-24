@@ -1,0 +1,114 @@
+"""Benchmark the ragged Triton expert block (forward + backward) under launch configs, and check bit-equality.
+
+    python ragged_bench.py --l1 TRAINER_L1_DIR --out RESULT.json [--tokens 16384 --iters 20]
+
+Loads the given trainer's ragged.py and runs Ragged.apply at the long-run expert shape (128 experts x 128 hidden,
+half-shared up 64, top-16, width 512) on random routing. For each mode it sets ragged.PAIR_CFG / HG_SPLIT / OUT_CFG /
+WG_CFG (see T64_RAGGED_TUNE in ragged.py), times forward and forward + backward with CUDA events, and compares the output
+and every gradient (inputs, router mix, the three fp32 expert gradients) with the base mode, bit for bit.
+Author: tensor64-trainspeed (Claude Opus 5.5), session 4e74c277-7124-4b6e-b5cd-f45ae4217188.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+
+import torch
+
+B = ((4, 32), None, (128, 4), (64, 64, 4))  # the current launch configs
+MODES = {  # name: (PAIR_CFG (warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
+           #        OUT_CFG (BN, warps), WG_CFG (BN, BK, warps))
+    "base": B,
+    "tune": ((8, 16), (8, 32, 16, 4), B[2], B[3]),        # ragged.TUNED_CFG sm_89
+    "tune86": (B[0], (4, 16, 16, 4), (64, 4), B[3]),       # ragged.TUNED_CFG sm_86
+    "split-w4-bk32": (B[0], (4, 32, 16, 4)) + B[2:],
+    "split-w4-epi8": (B[0], (4, 16, 8, 4)) + B[2:],
+    "split-w8-bk16-epi8": (B[0], (8, 16, 8, 4)) + B[2:],
+    "pair8x32": ((8, 32),) + B[1:],
+    "split-bk16": (B[0], (8, 16, 16, 4)) + B[2:],
+    "split-epi8": (B[0], (8, 32, 8, 4)) + B[2:],
+    "split-epi32w8": (B[0], (8, 32, 32, 8)) + B[2:],
+    "split-w4": (B[0], (4, 16, 16, 4)) + B[2:],
+    "out-w8": B[:2] + ((128, 8), B[3]),
+    "out-bn64": B[:2] + ((64, 4), B[3]),
+    "wg-128x32w8": B[:3] + ((128, 32, 8),),
+    "wg-64x32w4": B[:3] + ((64, 32, 4),),
+    "wg-128x64w8": B[:3] + ((128, 64, 8),),
+    "wg-32x64w4": B[:3] + ((32, 64, 4),),
+}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--l1", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--tokens", type=int, default=16384)
+    ap.add_argument("--iters", type=int, default=20)
+    ap.add_argument("--modes", default=",".join(MODES))
+    ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
+    a = ap.parse_args()
+    spec = importlib.util.spec_from_file_location("ragged", Path(a.l1) / "ragged.py")
+    R = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(R)
+    dev = torch.device(a.device)
+    g = torch.Generator(device="cpu").manual_seed(0)
+    n, k, E, H, P, D = a.tokens, 16, 128, 128, 64, 512
+    u1 = torch.randn(n, D, generator=g).to(dev).requires_grad_()
+    u2 = torch.randn(n, D, generator=g).to(dev).requires_grad_()
+    s = torch.randn(n, P, generator=g).to(dev).requires_grad_()
+    expert = torch.rand(n, E, generator=g).argsort(dim=1)[:, :k].to(dev)
+    mix = torch.rand(n, k, generator=g).to(dev)
+    mix = (mix / mix.sum(1, keepdim=True)).requires_grad_()
+    gate = torch.nn.Parameter((torch.randn(E, H, D, generator=g) * 0.044).to(dev))
+    up = torch.nn.Parameter((torch.randn(E, P, D, generator=g) * 0.044).to(dev))
+    down = torch.nn.Parameter((torch.randn(E, D, H, generator=g) * 0.088).to(dev))
+    dy = torch.randn(n, D, generator=g).to(dev) * 1e-3
+    t, _ = R.plan(expert, E)
+
+    def run(backward=True):
+        for x in (u1, u2, s, mix, gate, up, down):
+            x.grad = None
+        y = R.Ragged.apply(u1, u2, s, mix, (gate, up, down), t, None)
+        if backward:
+            y.backward(dy)
+        return y
+
+    def timed(backward):
+        if dev.type != "cuda":
+            return 0.0
+        for _ in range(3):
+            run(backward)
+        torch.cuda.synchronize()
+        start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        start.record()
+        for _ in range(a.iters):
+            run(backward)
+        end.record()
+        torch.cuda.synchronize()
+        return start.elapsed_time(end) / a.iters
+
+    result = dict(gpu=torch.cuda.get_device_name() if dev.type == "cuda" else "cpu-interpreter", tokens=n, topk=k, experts=E, hidden=H, shared_up=P,
+                  iters=a.iters, modes={})
+    ref = None
+    for name in a.modes.split(","):
+        R.PAIR_CFG, R.HG_SPLIT, R.OUT_CFG, R.WG_CFG = MODES[name]
+        y = run()
+        got = dict(y=y.detach().clone(), **{nm: x.grad.detach().clone() for nm, x in
+                   dict(u1=u1, u2=u2, s=s, mix=mix, gate=gate, up=up, down=down).items()})
+        if ref is None:
+            ref = got
+        same = {nm: bool(torch.equal(v, ref[nm])) for nm, v in got.items()}
+        diff = {nm: float((v.float() - ref[nm].float()).abs().max() / ref[nm].float().abs().max().clamp_min(1e-30))
+                for nm, v in got.items() if not same[nm]}
+        fwd, both = timed(False), timed(True)
+        result["modes"][name] = dict(pair_cfg=R.PAIR_CFG, hg_split=R.HG_SPLIT, out_cfg=R.OUT_CFG, wg_cfg=R.WG_CFG, fwd_ms=round(fwd, 4),
+                                     bwd_ms=round(both - fwd, 4), total_ms=round(both, 4),
+                                     bit_identical=all(same.values()), rel_diff=diff)
+        print(name, result["modes"][name], flush=True)
+        Path(a.out).write_text(json.dumps(result, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -111,6 +111,26 @@ class FullN1(pl.LightningModule):
     def next_batch_digest(self, cursor):
         return hashlib.sha256(self.data[cursor:cursor + self.rows].tobytes()).hexdigest()
 
+    def _rows_at(self, cursor, step):
+        """This update's rows. T64_DATA_PREFETCH=1 (tensor64-trainspeed 12-24, default 0): read and validate the
+        next update's rows on one helper thread while the GPU runs this one. The Megatron planes() checks cost
+        ~17 ms per 64 rows on the main thread, with the GPU idle, on the 4090. Same rows in the same order; a read
+        error surfaces at the update that needs the rows, as before."""
+        ahead, self._ahead = getattr(self, "_ahead", None), None
+        if ahead is not None and ahead[0] == cursor:
+            rows = ahead[1].result()
+        else:
+            rows = np.array(self.data[cursor:cursor + self.rows])
+        if getattr(self, "_prefetch", None) is None:
+            self._prefetch = os.environ.get("T64_DATA_PREFETCH", "0") == "1"
+        if self._prefetch and step < self.stop_at:
+            if getattr(self, "_pool", None) is None:
+                from concurrent.futures import ThreadPoolExecutor
+                self._pool = ThreadPoolExecutor(1, thread_name_prefix="t64-rows")
+            nxt = cursor + self.rows
+            self._ahead = (nxt, self._pool.submit(lambda: np.array(self.data[nxt:nxt + self.rows])))
+        return rows
+
     # --- Lightning hooks --------------------------------------------------
     def configure_optimizers(self):
         return [self.dense.muon, self.dense.adamw]
@@ -135,7 +155,7 @@ class FullN1(pl.LightningModule):
         started = time.perf_counter()
         muon, adamw = self.optimizers()
         cursor = self.progress["cursor"]
-        rows = np.array(self.data[cursor:cursor + self.rows])
+        rows = self._rows_at(cursor, step)
         if len(rows) != self.rows:
             raise RuntimeError("Packed data ended before the requested update")
         digest = hashlib.sha256(rows.tobytes()).hexdigest()
