@@ -26,6 +26,10 @@ It takes the decoder's real order of work, the real card layout and real expert 
 
 **What the bound assumes:** the decoder's present order of CPU and vector-chip work, today's kernel times, 68 slots, the 21 core matrices (3.2 MB) always in memory, and the measured card rate. Change one of these and it must be solved again. It is a bound within the model, not of the hardware.
 
+## Read-ahead: `ahead.py`, `measured.py`
+
+`ahead.py` replays the decoder's slot policy (`sc64/n1/n1_rsp.h`) to price a change in what is read ahead. `measured.py` runs it on a recorded emulator run (`data/forecasts.json`): the decoder's own forecast and the experts of the text the card build writes. Its frozen predictions are `data/prediction-*.json`; do not write them again.
+
 ## Run
 
     PY=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python
@@ -33,5 +37,6 @@ It takes the decoder's real order of work, the real card layout and real expert 
     $PY -B placed.py 0 55 plans/prompt0-position55.json 15 8      # prompt, position, file, seconds, threads; use x570 through run-on
     $PY -B what_if.py plans/what-if.json
     $PY -B model.py                                     # frozen predictions against the held-out console rows
+    $PY -B measured.py                                  # AHEAD 32 and 16 on the recorded run
 
 `T64_SPEED` and `T64_MEASURE` move the two input folders. `data/predictions.json` is frozen: do not regenerate it.

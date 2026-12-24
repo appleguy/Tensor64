@@ -1,0 +1,40 @@
+{
+ "build": "sc64/n1 with AHEAD 8 instead of N1_TOPK / 2 = 16, otherwise the same build",
+ "written": "2026-12-24 04:29 PST",
+ "label": "simulated, written before any console result of this build exists",
+ "change_ms_55": 12.5,
+ "change_ms_6_63": 11.1,
+ "change_MB_6_63": 0.76,
+ "runs": {
+  "32": {
+   "ms_55": 452.99,
+   "MB_55": 20.863,
+   "ms_6_63": 448.99,
+   "MB_6_63": 20.656
+  },
+  "16": {
+   "ms_55": 449.98,
+   "MB_55": 21.276,
+   "ms_6_63": 444.75,
+   "MB_6_63": 20.849
+  },
+  "8": {
+   "ms_55": 462.47,
+   "MB_55": 21.895,
+   "ms_6_63": 455.86,
+   "MB_6_63": 21.607
+  }
+ },
+ "inputs": {
+  "replay.py": "430af02b806dc0424fe3e32d5515993935eaec0518390e4a5d30b2b9d324b374",
+  "costs.py": "c693d520d5fc51494fcfe9fd7dd2a7e50b548e5d121292b71b70f1f0cca9519b",
+  "trace.py": "8c4e4b720b1d4af51a268d2f9025be86b539131ba6a1a42d16bf46733c0ba277",
+  "emu/evt.log": "689bf4f30b72e31561701d21c2f5efa6a68e7fea8e6a4425f858de62122b37d6",
+  "console/serial.log": "71606e44560b9f0d2470a83919793f744f268353da261d7834b335482b78d66f",
+  "emu/serial.log": "9c7769aafbd8cdf67c82021b5cab8d99579e1e3cf562bb4e0a35f240d62d4052",
+  "ahead.py": "6dd1de4c8b55461a0d1d9a5494556ec59146eb24a36198bdf009192e43053f43",
+  "measured.py": "9b21f0143cbb877b7d26d457cbb29c96c2ee3af7f229c7b1a61943b62b5e7b1d",
+  "data/routes.json": "1e1936aba0a927e49d4916e58185ccbc603e2a8c84525a6bbc6c1d98702fc8b6",
+  "data/forecasts.json": "4de6905771713c3351c36eb02cf7cb3efe3a199afeee058f77230051eccbe813"
+ }
+}

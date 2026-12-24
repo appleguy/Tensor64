@@ -109,3 +109,25 @@ tensor64-engram and tensor64-speed priced this tonight and I did not redo it: ab
 Schedules for the page: `plans/prompt*-position*.json` (format in SCHEDULE.md). How it works and how to run it: README.md.
 
 Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## With the decoder's own forecast, and one blind prediction (added 4:30 AM PST 12-24 by tensor64-speed, Claude Sonnet 5.6)
+
+`measured.py` replaces the drawn forecast by the one the decoder computes, and the old routes by the experts of the text the
+card build writes (they agree for the 15 prompt positions, then write different words). Simulated; 84 slots at position 55.
+
+| AHEAD 32 to 16 | Console (tensor64-sc64) | Model now | Model, frozen before |
+|---|---|---|---:|
+| Position 55, ms | 456.3 to 450.1 (-6.1) | 453.0 to 450.0 (-3.0) | -0.5 |
+| Mean of positions 6 to 63, ms | 448.2 to 443.6 (-4.6) | 449.0 to 444.8 (-4.2) | -2.4 |
+| Read at position 55, MB | 20.78-20.82 to 20.70 | 20.86 to 21.28 | +0.32 |
+
+- The wait for the dense matrices at position 55 now falls 6.2 ms in the model (38.0 to 31.8); the console's wait for the
+  head's matrix fell 6.0 (21.5 to 15.5).
+- **Still wrong:** the model waits 3.1 ms more for experts and reads 0.4 MB more; the console read 0.1 MB less. The slot
+  policy in `ahead.py` matches `ex_plan` and `n1_prefetch` line by line. Cause not found.
+- No video cost is added: the calibration run showed a picture (see `measured.py`).
+
+**Blind prediction** (`data/prediction-ahead-8.json`, no console or emulator run of it yet): `AHEAD 8` instead of 16 costs
+**+12.5 ms at position 55 and +11.1 ms on the mean of positions 6 to 63**, and reads 0.76 MB more. The model overstated the
+cost of re-reads last time by about 3 ms, so the measured loss may be smaller. One console run of three has read 4 ms low:
+judge it on the mean.
