@@ -1,0 +1,41 @@
+"""python test_planner.py (about a minute). The checker must accept the exported schedules and refuse each broken copy."""
+import copy, glob, json, os, unittest
+import bound, check, flow, model, sdread, shape, tick, timing
+HERE = os.path.dirname(os.path.abspath(__file__)); S = shape.Shape(); R = shape.routes()
+FILES = sorted(glob.glob(HERE + "/plans/prompt*-position*.json")); tokens = lambda d: {t["pos"]: t["visits"] for t in R[d["prompt"]]}[d["position"]]
+
+class Schedule(unittest.TestCase):
+    def setUp(s): s.d = json.load(open(FILES[0])); s.tok = tokens(s.d)
+    def refuse(s, word, change): d = copy.deepcopy(s.d); change(d); bad = check.check(d, S, s.tok); s.assertTrue(any(word in b for b in bad), (word, bad[:3]))
+    def test_accepts(s):
+        for f in FILES: d = json.load(open(f)); s.assertEqual(check.check(d, S, tokens(d)), [], f); s.assertGreaterEqual(d["period_ms"], d["bound_ms"])
+    def test_lost_transfer(s): s.refuse("bytes missing", lambda d: d["transfers"].pop(100))
+    def test_wrong_card_address(s): s.refuse("wrong card address", lambda d: d["transfers"][100].update(card=d["transfers"][100]["card"] + 8))
+    def test_bus_overlap(s):
+        def f(d): x = d["transfers"][100]; w = x["end"] - x["start"]; x["start"] = d["transfers"][101]["start"]; x["end"] = x["start"] + w
+        s.refuse("bus overlap", f)
+    def test_free_speed(s): s.refuse("price", lambda d: d["transfers"][100].update(end=d["transfers"][100]["end"] - .1))
+    def test_memory_twice(s):
+        def f(d): y = next(y for y in d["stays"] if y["permanent"]); z = next(z for z in d["stays"] if not z["permanent"] and z["bytes"] == y["bytes"]); move = y["addr"] - z["addr"]; z["addr"] += move; [x.update(ram=x["ram"] + move) for x in d["transfers"] if x["stay"] == z["id"]]
+        s.refuse("memory used twice", f)
+    def test_used_too_early(s):
+        def f(d): y = next(y for y in d["stays"] if not y["permanent"]); y["uses"][0]["start"] = y["from"]
+        s.refuse("before arrival", f)
+    def test_given_up_too_early(s): s.refuse("after release", lambda d: d["stays"][5].update(to=d["stays"][5]["uses"][-1]["end"] - 1))
+    def test_wrong_expert(s):
+        def f(d): y = next(y for y in d["stays"] if y["bytes"] == 41280); y["uses"] = []
+        s.refuse("uses the wrong objects", f)
+    def test_rsp_twice(s): s.refuse("RSP overlap", lambda d: d["rsp"][10].update(end=d["rsp"][11]["end"]))
+
+class Times(unittest.TestCase):
+    def test_as_built(s): m = timing.as_built(); s.assertAlmostEqual(m.now, 455.86, delta=.05)
+    def test_bound_plan_tick(s):
+        tok = tokens(json.load(open(FILES[0]))); lb = bound.solve(S, [tok], 68)["period"]; b = bound.solve(S, [tok], 56)
+        p = flow.Flow(S, [tok] * 4, {(g[0], g[1]) for g, v in b["keep"].items() if v > .5}, 68, cyclic_len=33); a, t, n, d = tick.run(p); print("bound %.2f, replay %.2f, Tick %.2f ms" % (lb, a, t))
+        s.assertLess(lb, a); s.assertLess(abs(t / a - 1), .003)
+    def test_bound_is_monotone(s): tok = tokens(json.load(open(FILES[0]))); a, b, c = (bound.solve(S, [tok], n)["period"] for n in (60, 68, 75)); s.assertTrue(a > b > c)
+
+class Inputs(unittest.TestCase):
+    def test_sectors(s): c = sdread.commands([5, 5, 6, 9, 200], g=3); s.assertEqual(c, [(5, 5), (200, 1)]); w = set(range(0, 3000, 7)); s.assertTrue(w <= {a + i for a, n in sdread.commands(w) for i in range(n)})
+    def test_frozen(s): s.assertEqual(json.load(open(HERE + "/data/predictions.json")).keys(), model.predict().keys())
+if __name__ == "__main__": unittest.main()
