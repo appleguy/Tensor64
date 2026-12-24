@@ -20,7 +20,8 @@ _w_cache = {}
 # matmul kernel (writes the fp32 accumulator) and an elementwise kernel with the same formulas.
 #   sm_86 (RTX 3070, flux f2 bench 12-24, 4096 tokens): split (4 warps, BK 16), _out BN 64: about -19% fwd+bwd.
 #     BK 16 sums the hidden-gradient dot in a different order: close (1e-7 relative), not bit-identical.
-#   sm_89 (RTX 4090): split (8 warps, BK 32), _pair at 8 warps BK 16: same accumulation order, bit-identical.
+#   sm_89 (RTX 4090, wrx80 s4 bench 12-24, 16384 tokens): split (4 warps, BK 32), default _pair: -17% fwd+bwd,
+#     same accumulation order, bit-identical. (The earlier 8-warp split with _pair at 8 warps BK 16 was 3% slower than default.)
 #   Other GPUs keep the defaults.
 _TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
 assert _TUNE in ("0", "1"), _TUNE
@@ -29,7 +30,7 @@ assert _TUNE in ("0", "1"), _TUNE
 DEFAULT_CFG = ((4, 32), None, (128, 4), (64, 64, 4))
 TUNED_CFG = {
     (8, 6): ((4, 32), (4, 16, 16, 4), (64, 4), (64, 64, 4)),
-    (8, 9): ((8, 16), (8, 32, 16, 4), (128, 4), (64, 64, 4)),
+    (8, 9): ((4, 32), (4, 32, 16, 4), (128, 4), (64, 64, 4)),
 }
 _cap = torch.cuda.get_device_capability() if _TUNE == "1" and torch.cuda.is_available() else None
 PAIR_CFG, HG_SPLIT, OUT_CFG, WG_CFG = TUNED_CFG.get(_cap, DEFAULT_CFG)
