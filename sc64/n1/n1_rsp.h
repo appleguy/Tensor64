@@ -259,7 +259,7 @@ static uint8_t *pb;                            /* uncached: us 2048, lut 2304, s
 #define LOOK 20                                /* slots for reading ahead; the others hold experts: HOLDS, which add up to 48, and equal shares of the rest */
 #endif
 #ifndef AHEAD
-#define AHEAD N1_TOPK                              /* how many experts of the forecast to read */
+#define AHEAD (N1_TOPK / 2)                    /* how many experts of the forecast to read; held experts outside them give up their slots. Half was 3.5 ms a token faster than all (emulator, 256- and 128-wide) */
 #endif
 #ifndef GUESS
 #if N1_PASSES == 4
