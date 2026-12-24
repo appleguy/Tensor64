@@ -1,0 +1,165 @@
+{
+ "build": "e7dde3ccb (sc64/n1: AHEAD 32 -> 16 experts of the forecast read ahead), 256-wide",
+ "written": "2026-12-24 01:07 PST",
+ "label": "simulated prediction, made before any console result of this build was seen",
+ "assumes": "first card prompt (prompt 0), position 55, plain build, same options and same free memory as the build before it (68 slots + 14 in the unused key/value cache = 82)",
+ "central_ms": 455.8,
+ "range_ms": [
+  452.5,
+  459.0
+ ],
+ "before_measured_ms": 456.3,
+ "change_ms": -0.5,
+ "change_range_ms": [
+  -3.8,
+  2.7
+ ],
+ "if_a_mean_is_timed": "over positions 6 to 63 of the same prompt the model's change is -2.4 ms; compare that only with a mean of the build before it, not with 456.3",
+ "emulator_figure": {
+  "value_ms": -3.5,
+  "known_before": true,
+  "used": false,
+  "note": "Known to me from the commit message before I started. Not an input, and the central value was not moved toward it. My model with the emulator's costs and 88 slots gives its own figure (see runs): position 55 about -4.9, mean of positions 6 to 63 about -2.3."
+ },
+ "own_model": "central = 456.3 measured + the model's change at 82 slots, 29 to 30 of 32 forecast experts right, rounded to 0.5 ms",
+ "model_bias": "The model's absolute time for the build before is about 449.7 ms, 6.6 ms (1.4%) under the console's 456.3. Only its difference is used.",
+ "why": "My reading, not tested apart: 16 instead of 32: fewer wrong guesses hold slots and the bus, but about 0.3 MB more is read because held experts below rank 16 are given up. On the console the two nearly cancel at this position; in the emulator, with 6 more slots and a quicker card between transfers, the first wins.",
+ "wrong_if": [
+  "the forecast ranks experts better or worse than the drawn noise (it is not in the trace): 1 expert more or less right of 32 moves the change by about 0.7 ms",
+  "the console build has another number of free slots",
+  "another prompt, position, or a mean is timed",
+  "the new build was made with other options (live displays, queued SD reads) than the 456.3 build",
+  "the kernels or the CPU slow down or speed up with the moved card traffic (memory contention is not modelled)",
+  "a change outside -3.8 to +2.7 ms at position 55: the slot policy or the noise model here is wrong"
+ ],
+ "runs": {
+  "console position 55, 81 slots, noise 4": {
+   "right": 30.4,
+   "base": 450.61,
+   "new": 449.25,
+   "change": -1.36,
+   "low": -3.19,
+   "high": 0.43,
+   "more_MB": 0.26
+  },
+  "console position 55, 81 slots, noise 7": {
+   "right": 29.1,
+   "base": 450.47,
+   "new": 450.06,
+   "change": -0.41,
+   "low": -2.43,
+   "high": 1.14,
+   "more_MB": 0.32
+  },
+  "console position 55, 81 slots, noise 10": {
+   "right": 27.8,
+   "base": 450.56,
+   "new": 450.93,
+   "change": 0.37,
+   "low": -1.47,
+   "high": 2.15,
+   "more_MB": 0.34
+  },
+  "console position 55, 82 slots, noise 4": {
+   "right": 30.4,
+   "base": 449.77,
+   "new": 448.78,
+   "change": -0.98,
+   "low": -2.33,
+   "high": 1.29,
+   "more_MB": 0.27
+  },
+  "console position 55, 82 slots, noise 7": {
+   "right": 29.1,
+   "base": 449.67,
+   "new": 449.57,
+   "change": -0.09,
+   "low": -2.15,
+   "high": 1.29,
+   "more_MB": 0.33
+  },
+  "console position 55, 82 slots, noise 10": {
+   "right": 27.8,
+   "base": 449.76,
+   "new": 450.54,
+   "change": 0.79,
+   "low": -0.76,
+   "high": 2.58,
+   "more_MB": 0.36
+  },
+  "console position 55, 83 slots, noise 4": {
+   "right": 30.4,
+   "base": 449.39,
+   "new": 448.25,
+   "change": -1.15,
+   "low": -3.19,
+   "high": 0.43,
+   "more_MB": 0.26
+  },
+  "console position 55, 83 slots, noise 7": {
+   "right": 29.1,
+   "base": 449.45,
+   "new": 449.23,
+   "change": -0.22,
+   "low": -3.29,
+   "high": 1.29,
+   "more_MB": 0.32
+  },
+  "console position 55, 83 slots, noise 10": {
+   "right": 27.8,
+   "base": 449.6,
+   "new": 450.09,
+   "change": 0.5,
+   "low": -1.99,
+   "high": 2.76,
+   "more_MB": 0.34
+  },
+  "console positions 6-63, noise 7": {
+   "base": 447.9,
+   "new": 445.5,
+   "change": -2.4
+  },
+  "emulator position 55, 88 slots, noise 4": {
+   "right": 30.4,
+   "base": 449.54,
+   "new": 444.16,
+   "change": -5.38,
+   "low": -6.29,
+   "high": -4.09,
+   "more_MB": 0.22
+  },
+  "emulator position 55, 88 slots, noise 7": {
+   "right": 29.1,
+   "base": 449.32,
+   "new": 444.46,
+   "change": -4.87,
+   "low": -5.95,
+   "high": -3.25,
+   "more_MB": 0.28
+  },
+  "emulator position 55, 88 slots, noise 10": {
+   "right": 27.8,
+   "base": 449.17,
+   "new": 445.7,
+   "change": -3.46,
+   "low": -5.1,
+   "high": 0.0,
+   "more_MB": 0.26
+  },
+  "emulator positions 6-63, noise 7": {
+   "base": 445.89,
+   "new": 443.63,
+   "change": -2.26
+  }
+ },
+ "inputs": {
+  "replay.py": "430af02b806dc0424fe3e32d5515993935eaec0518390e4a5d30b2b9d324b374",
+  "costs.py": "c693d520d5fc51494fcfe9fd7dd2a7e50b548e5d121292b71b70f1f0cca9519b",
+  "trace.py": "8c4e4b720b1d4af51a268d2f9025be86b539131ba6a1a42d16bf46733c0ba277",
+  "emu/evt.log": "689bf4f30b72e31561701d21c2f5efa6a68e7fea8e6a4425f858de62122b37d6",
+  "console/serial.log": "71606e44560b9f0d2470a83919793f744f268353da261d7834b335482b78d66f",
+  "emu/serial.log": "9c7769aafbd8cdf67c82021b5cab8d99579e1e3cf562bb4e0a35f240d62d4052",
+  "ahead.py": "6dd1de4c8b55461a0d1d9a5494556ec59146eb24a36198bdf009192e43053f43",
+  "data/routes.json": "1e1936aba0a927e49d4916e58185ccbc603e2a8c84525a6bbc6c1d98702fc8b6"
+ }
+}
