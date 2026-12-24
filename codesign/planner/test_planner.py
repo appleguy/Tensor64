@@ -67,7 +67,11 @@ class System(unittest.TestCase):
     def test_attention_by_position(s):
         a = system.attention()["cpu"]; s.assertAlmostEqual(system.model.line([a[0], a[3]], 23), a[1][1], delta=.1); s.assertAlmostEqual(system.model.line([a[0], a[3]], 39), a[2][1], delta=.3)       # a straight line through the ends finds the middle
         for name in ("plain", "serial"): [s.assertAlmostEqual(x["attn"] - x.get("rsp", dict(sums=0))["sums"], system.model.line(a, p), delta=.25) for p, x in system.counters("console/" + name).items()]        # and the plain build shows the same
-        x = system.positions(at=(7, 55), grow=True); y = system.positions(at=(7, 55)); s.assertLess(x[7], y[7]); s.assertAlmostEqual(x[55], y[55], delta=.5)
+        x = system.positions(at=(7, 55), grow=True); y = system.positions(at=(7, 55), grow=False); s.assertLess(x[7], y[7]); s.assertAlmostEqual(x[55], y[55], delta=.5)
+    def test_positions_grow_by_default(s):
+        """Means over positions use each position's own CPU work. Console, 62 against 69 slots (sc64/sdcopy-20261224/c62 less a0): +5.1 and +4.3 ms at positions 7 and 23; with position 55's work there, +2.8 at 7."""
+        a, b = (system.positions(boot=n, at=(7, 23)) for n in (69, 62))
+        for p, console in ((7, 5.1), (23, 4.3)): s.assertAlmostEqual(b[p] - a[p], console, delta=.6)
     def test_sections(s): v = list(system.sections().values()); ops = timing.program()[0]; s.assertEqual(sum(o == ("launch", system.speed.SUMS) for i, o in enumerate(ops) if system.sections().get(i) == "attention"), 63); s.assertEqual(set(v), {"attention", "choose"})
     def test_memory_costs_slots(s):
         """The console kept 69 slots, and 62 with 307,200 bytes more of picture; a buffer that fits in what is left over costs none"""

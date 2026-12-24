@@ -11,8 +11,11 @@ end of the transfer that runs then; collecting holds CPU and card bus. A drawing
 but a constant share of memory. Memory: the RSP's time per byte grows with the RDP's traffic and with the picture, the RDP's with the RSP's and the card's
 (pairs measured by tensor64-sc64, each weighted with the traffic that is there, as in model.shares()).
 
-Three effects measured on the console on 12-24 are options, off by default, because the default is the model that reads exactly the bytes the console read:
-grow=True      attention costs the CPU more at later positions: attention(). Reads stay exact.
+Three effects measured on the console on 12-24. The first is on in positions() and mean(): without it every position has position 55's CPU work, early positions get
+card time the console does not have, and extra reads cost too little (62 against 69 slots: +4.62 ms, console +5.28; with it +5.25). token() is position 55 either way.
+grow=True      attention costs the CPU more at later positions: attention(). Reads stay exact. grow=False gives the model of data/prediction-system.json.
+               The absolute mean is about 3 ms lower with it, further from the console: a cost is missing that position 55's CPU work had partly hidden.
+The other two are options, off by default, because the default reads exactly the bytes the console read:
 card=True      the card's transfers take about 3% longer beside a large RSP launch: transfers(). Reads stay exact.
 shared=True    the CPU's loops take longer beside an RSP launch: misses(). Reads one or two experts too many; RESULT.md says where and why.
 
@@ -233,7 +236,7 @@ def text(log=None):
         return measured.recorded()
     finally: measured.DATA = old
 
-def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=False, shared=False, spread=None, card=False, memory=0, boot=None):
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=True, shared=False, spread=None, card=False, memory=0, boot=None):
     """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}, or bytes over the card bus with what="moved". One token alone jumps by up to
     1.3 ms when a foreground read just meets or misses a running transfer; the mean does not. memory: bytes the change takes from the heap, paid for in expert slots; boot: expert slots at start-up without the change (default measured.BASE)."""
     import ahead as A, measured
@@ -274,7 +277,7 @@ def freeze(path=f"{S.HERE}/data/prediction-system.json"):
     """A blind prediction that needs the new tasks: builds nobody has run. Changes against the unchanged token ROM, not absolute times."""
     import hashlib, json, os, time
     assert not os.path.exists(path), "frozen: never written twice"
-    b = mean(); f = lambda **k: round(mean(**k) - b, 2); sha = lambda n: hashlib.sha256(open(f"{S.HERE}/{n}", "rb").read()).hexdigest(); extra = 1047 / 63 * 256 / 1000
+    b = mean(grow=False); f = lambda **k: round(mean(grow=False, **k) - b, 2); sha = lambda n: hashlib.sha256(open(f"{S.HERE}/{n}", "rb").read()).hexdigest(); extra = 1047 / 63 * 256 / 1000
     sectors = {p: f(tasks=reads(256, "start", 6, 512, p, pump=WAVES)) for p in ("boot", "fast")}; lo, hi = f(display="32", cpu_mem=0), f(display="32", cpu_mem=1)
     json.dump(dict(written=time.strftime("%Y-%m-%d %H:%M %Z"), label="simulated, written before any console run of these builds", measure="sc64/n1 token ROM, first card prompt, mean of positions 6 to 63, change in ms a token against the same ROM without the change (one power cycle, plain build)",
         cases=dict(
