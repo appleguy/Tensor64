@@ -45,7 +45,10 @@ def block(src, name):
     if m:
         base = f'core.{ord(m[1])-65}.router.weight' if m[1] else 'embedding.weight'
         if base not in src.cache:
-            src.cache[base] = w8_blocks(src.z[base+'.codes'], src.z[base+'.scales'])
+            c, s = src.z[base+'.codes'], src.z[base+'.scales']
+            if m[1] and len(c) % 128:                             # 64 routed experts (256 wide): the kernel does 128 rows, the rest are
+                c, s = np.pad(c, ((0, 128-len(c) % 128), (0, 0))), np.pad(s, (0, 128-len(s) % 128))     # zero and never looked at
+            src.cache[base] = w8_blocks(c, s)
         return src.cache[base][int(m[2])]
     t = B.sel(src, name)
     if t is None:
@@ -101,8 +104,9 @@ def main():
     width = src.z['engram.filter'].shape[1] // 8                  # values per memory-table row
     wide = [f'ngram.kv.{i}' for i in range(width // 16)] if width != 32 else []
     for n in wide: cart.pop(n, None)
-    halved = src.z['core.0.router.weight.codes'].shape[0]*2 == src.z['core.0.gate.codes'].shape[0]   # 128-wide experts as 256 halves
-    if halved:
+    per, odd = divmod(src.z['core.0.gate.codes'].shape[0], src.z['core.0.router.weight.codes'].shape[0])   # 2 or 4: 128- or 256-wide
+    assert not odd and per in (1, 2, 4), 'experts per routed expert'                       # experts, stored as 256 pieces 64 wide
+    if per > 1:
         for x in 'ABCDE': cart.pop(f'{x}.route.1')
     shw = src.z['core.0.shared.gate.weight.codes'].shape[0]
     big = [f'{x}.shared' for x in 'ABCDE'] if shw != 128 else []
@@ -126,7 +130,7 @@ def main():
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     for n in second:        # the second read's matrices: one piece at the end, no planned offset moves
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
-    for n, b in residual(src.z, halved).items():     # outlier experts' second set, after everything else; none: the image is as before
+    for n, b in residual(src.z, per == 2).items():     # outlier experts' second set, after everything else; none: the image is as before
         end += -end % 8; cart[n] = end; blobs[n] = b; end += len(b)
     if end > 0x4000000:
         raise SystemExit(f'image {end} B exceeds the 64 MiB cart')
@@ -182,7 +186,7 @@ def main():
     topk = json.loads(str(npz['meta']))['config'].get('topk', 32) if 'meta' in npz.files else 32
     form = json.loads(str(npz['meta']))['config'].get('expert_form') if 'meta' in npz.files else None
     if isinstance(form, list) and round(form[1], 4) != 11.3185: man['expert_gain'] = float(form[1])   # the gain on the experts' sum, as trained
-    if halved: man['wide'], topk = 1, 2*topk
+    if per > 1: man['wide'], topk = per//2, per*topk
     if shw != 128: man['shared_ffn'] = shw
     if topk != 32: man['topk'] = topk        # experts per visit; gen_map.py hands it to the decoder
     np.savez(a.out/'embedding_w8.npz', codes=src.z['embedding.weight.codes'], scales=src.z['embedding.weight.scales'])

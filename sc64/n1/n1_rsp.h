@@ -468,7 +468,7 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
 static struct { const int16_t *mq, *ids; int L, e, run; } pj; 
 #define pout ((n1_lane *)(n1_m + 0x9800))
 
-static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2]; int16_t us_at[2], step, pad; int16_t k[16]; } pcmd A16;
+static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2]; int16_t us_at[2], step, us_len; int16_t k[16]; } pcmd A16;
 _Static_assert(sizeof pcmd == 96, "pair command");
 #ifdef N1_RESIDUAL
 /* An expert with a residual block (n1.h) runs alone, the block as the second: its gate and content tiles add into the expert's sums, from which it takes the same
@@ -512,7 +512,7 @@ static void n1_rsp_pairs_go(int L, const int16_t *ids, const uint8_t *up, const 
     data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], N1_PER, 0, 8); res_on = 1;
     data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, 2048); data_cache_hit_writeback_invalidate(pout, 2048);
     uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 32767, -32767 }; memcpy(pcmd.k, k, sizeof k);
-    pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
+    pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout); pcmd.us_len = 128 * N1_PER - 1;
     rsp_use(UC_PAIR); pj.mq = mq; pj.ids = ids; pj.L = L; pj.e = 0; pairs_next();
 }
 static const uint32_t *n1_rsp_pairs_get(void) {
@@ -650,7 +650,7 @@ static const char *n1_setup(void) {
     for (tr = 0; tr < 3; tr++) { n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 1; n1_read(n1_buf, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 0; if (!memcmp(WIDE, n1_buf, 4 * 66048)) break; }
     if (tr == 3) return "tables read differently twice";
 #endif
-    if (nkept != 16 + 5 * (N1_ROUTES / 128) + (N1_SITE2 && N1_ROW_W == 32) + N1_NRESID) return n1_err ? n1_err : "out of memory for the core";
+    if (nkept != 16 + 5 * ((N1_ROUTES + 127) / 128) + (N1_SITE2 && N1_ROW_W == 32) + N1_NRESID) return n1_err ? n1_err : "out of memory for the core";
     data_cache_hit_writeback_invalidate(area - 16, nslot * SLOT + 16);
     nbase = nslot; slots_for(N1_WIN); if (from[5] > nslot - 12) return "too few slots";
 #if defined(N1_SDF) && N1_SDF

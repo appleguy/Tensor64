@@ -99,7 +99,7 @@ class N1:
     def __init__(s, d):
         s.i = i = Image(d); s.g = {n: i.seg(n) for n in ('attention_gain', 'ffn_gain', 'reread_gain', 'final_gain', 'route_offset', 'engram.filter')}
         s.passes, s.topk = i.m.get('passes', 3), i.m.get('topk', 32)
-        s.per, s.shw = 2 if i.m.get('wide') else 1, i.m.get('shared_ffn', 128)
+        s.per, s.shw = 2*i.m.get('wide', 0) or 1, i.m.get('shared_ffn', 128)
         s.sites, s.gain = 5*s.passes, F(i.m.get('expert_gain', GAIN))
         s.qk = {k: i.seg(f'attention.{k}_norm') for k in ('q', 'k') if f'attention.{k}_norm' in i.m['resident']}
         s.gate = [i.seg(f'attention.gate_{k}') for k in ('w8', 'sc', 'bias')] if 'attention.gate_w8' in i.m['resident'] else None
@@ -165,10 +165,10 @@ class N1:
     def route(s, L, site, zr):
         c, rs = s.i.w8(rf'{L}\.route\.\d+'); v = f32(zr*F(256))          # contract 12-21 4:35 AM: fixed scale 2^8, half away from zero
         q = np.clip(np.sign(v)*np.floor(f32(np.abs(v)+F(.5))), -32767, 32767); s.t(f'route{site}.q', q, '>i2')
-        sat['router_peak'] = max(sat.get('router_peak', 0), int(np.abs(q).max())); logit = f32(f32(f32(c@q)*rs)*F(1/256))
+        sat['router_peak'] = max(sat.get('router_peak', 0), int(np.abs(q).max())); logit = f32(f32(f32(c@q)*rs)*F(1/256))[:s.g['route_offset'].shape[-1]]
         sc = sigmoid(s.t(f'route{site}.logit', logit)); ids = np.argsort(-f32(sc+s.g['route_offset'][site]), kind='stable')[:s.topk//s.per]
         tot = max(seq(sc[ids]), F(1e-9)); mix = f32(sc[ids]/tot); w = F(sc[ids].max()/tot); k = 0
-        if s.per == 2: ids = np.stack([2*ids, 2*ids+1], 1).ravel(); mix = np.repeat(mix, 2)   # halves of each pick, same weight
+        if s.per > 1: ids = (s.per*ids[:, None]+np.arange(s.per)).ravel(); mix = np.repeat(mix, s.per)   # pieces of a pick, same weight
         s.t(f'route{site}.ids', ids, '>i2'); s.routes.append(ids)               # shared headroom, as n1.h n1_choose: the largest weight still fits
         while k < 8 and F(w*F(32768 << (k+1))) <= F(32767): k += 1
         s.mixk = k

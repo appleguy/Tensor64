@@ -22,10 +22,11 @@ _Static_assert(N1_TOPK >= 12 && N1_TOPK <= 48 && !(N1_TOPK & 1), "experts per vi
 #define BE16(x) __builtin_bswap16(x)
 #define BE32(x) __builtin_bswap32(x)
 #endif
-/* N1_WIDE (n1_map.h): the model has 128 experts 128 wide. Each is two halves of the 64-wide kind, 2w and 2w + 1, half h with shared up rows 32h to 32h + 31.
- * The router picks N1_PICKS wide experts out of N1_ROUTES; everything after it works on N1_TOPK halves. */
+/* N1_WIDE (n1_map.h): the model has wide experts, each N1_PER pieces of the 64-wide kind, N1_PER w to N1_PER w + N1_PER - 1, piece h with shared up rows 32h
+ * to 32h + 31. 1: 128 experts 128 wide. 2: 64 experts 256 wide. The router picks N1_PICKS wide experts out of N1_ROUTES; everything after works on N1_TOPK pieces. */
 #ifdef N1_WIDE
-enum { N1_PER = 2, N1_ROUTES = 128, N1_PICKS = N1_TOPK / 2 };
+enum { N1_PER = 2 * N1_WIDE, N1_ROUTES = 256 / N1_PER, N1_PICKS = N1_TOPK / N1_PER };
+_Static_assert(!(N1_TOPK % N1_PER), "experts per visit: whole wide experts");
 #else
 enum { N1_PER = 1, N1_ROUTES = 256, N1_PICKS = N1_TOPK };
 #endif

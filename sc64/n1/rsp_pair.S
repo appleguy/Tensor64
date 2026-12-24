@@ -99,7 +99,7 @@ Tables:                        /* last down tile: silu table and us into the fre
     dma   zero, t1, t2, COP0_DMA_READ
     lw    t1, 0xfac(zero)
     ori   t2, zero, 512
-    ori   t3, zero, 255
+    lh    t3, 0xfde(zero)      /* shared values: 128 bytes a piece of an expert, less 1 */
     dma   t2, t1, t3, COP0_DMA_READ
     move  s0, s7
     jal   Tile
