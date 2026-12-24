@@ -166,7 +166,7 @@ static void show(void) {
 #endif
 #ifdef N1_VIZ
     if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
-    if (viz_gone) { const uint32_t t0 = TICKS_READ(); while ((*DP_STATUS & (DP_STATUS_PIPE_BUSY | DP_STATUS_DMA_BUSY)) && TICKS_READ() - t0 < TICKS_FROM_MS(5)) {} memset(was[14], 0, 6 * COLS); viz_gone = 0; }
+    if (viz_gone) { vz_wait(); memset(was[14], 0, 6 * COLS); viz_gone = 0; }
 #endif
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) n += differs(r, c);
     if (n > 2 * COLS) { display_show(d); d = display_get(); }

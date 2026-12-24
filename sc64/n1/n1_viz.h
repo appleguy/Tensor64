@@ -3,7 +3,8 @@
  *   board: every expert, 256 a layer in two lines of 128. The 32 of each visit light up by where they came from (RAM, or the cartridge: read ahead or
  *          on demand) and fade. A cell holds its class and the visit that lit it; only the palette moves, so the fade costs no cell writes.
  * The board is drawn by the RDP from a list the CPU sends itself: the decoder owns the RSP, so rspq and rdpq cannot run. Nothing here waits: with the RDP
- * still busy an update is left out, and the next one shows it. */
+ * still busy an update is left out, and the next one shows it. Busy means a list was sent and its SYNC_FULL interrupt has not come: not DP_STATUS, whose
+ * busy bits stood set on the console before anything had been sent, so every update was left out and the wait on leaving a reply never ended. */
 #ifndef N1_HIRES
 #error N1_VIZ needs N1_HIRES
 #endif
@@ -17,6 +18,9 @@ static struct {
     uint16_t *fb; int pitch, on, words; uint32_t visit, skipped, ticks; float peak, sum, p, g;
 } *vz __attribute__((unused));
 #define VU(x) ((uint64_t)(x))
+static volatile int vz_busy;
+static void vz_done(void) { vz_busy = 0; }
+static void vz_wait(void) { const uint32_t t0 = TICKS_READ(); while (vz_busy && TICKS_READ() - t0 < TICKS_FROM_MS(5)) {} }   /* for an RDP that hangs */
 static uint16_t vz_rgb(float r, float g, float b) { return (int)(r * 31 / 255 + .5f) << 11 | (int)(g * 31 / 255 + .5f) << 6 | (int)(b * 31 / 255 + .5f) << 1 | 1; }
 static void vz_init(void) {
     static const uint8_t c[3][3] = { { 90, 200, 255 }, { 190, 105, 40 }, { 255, 130, 50 } }; const float u[3] = { 20, 28, 52 };
@@ -26,11 +30,15 @@ static void vz_init(void) {
     memset(vz->cell, 0xC0, sizeof vz->cell); vz->unlit = vz_rgb(u[0], u[1], u[2]);
     for (int k = 0; k < 3; k++) { float a = 1; for (int t = 0; t < 64; t++, a *= 0.88f) { float w = t ? 0 : 0.45f, v[3]; for (int i = 0; i < 3; i++) { float x = c[k][i] + (255 - c[k][i]) * w; v[i] = u[i] + (x - u[i]) * a; } vz->ramp[k][t] = vz_rgb(v[0], v[1], v[2]); } }
     for (int i = 0; i < 64; i++) vz->tlut[192 + i] = vz->unlit;
+    *MI_MODE = MI_WMODE_CLR_DPINT; register_DP_handler(vz_done); set_DP_interrupt(1);      /* only rdpq uses it otherwise */
+#ifdef SELFTEST
+    debugf("VZDP,%03lx\n", (unsigned long)*DP_STATUS);      /* as found, before the first list */
+#endif
 }
 /* the line that the columns stand on, over the full width: a reply can grow that far */
 static void vz_line(void) { uint16_t *f = vz->fb + VZ_BASE * vz->pitch + VZ_X; for (int i = 0; i < 512; i++) f[i] = vz->unlit; }
 static void vz_draw(void) {
-    if (*DP_STATUS & (DP_STATUS_PIPE_BUSY | DP_STATUS_BUSY | DP_STATUS_TMEM_BUSY | DP_STATUS_DMA_BUSY)) { vz->skipped++; return; }
+    if (vz_busy) { vz->skipped++; return; }
     for (int k = 0; k < 3; k++) { const uint16_t *r = CachedAddr(vz->ramp[k]); uint32_t *o = (uint32_t *)(vz->tlut + 64 * k); for (int t = 0; t < 64; t += 2) *o++ = (uint32_t)r[(vz->visit - t) & 63] << 16 | r[(vz->visit - t - 1) & 63]; }
     uint64_t *q = vz->list; const uint64_t pipe = 0xE7ull << 56, load = 0xE6ull << 56, tile = 0xE8ull << 56;
     *q++ = pipe; *q++ = 0xFFull << 56 | VU(2) << 51 | VU(vz->pitch - 1) << 32 | PhysicalAddr(vz->fb);
@@ -42,7 +50,7 @@ static void vz_draw(void) {
     *q++ = 0xF5ull << 56 | VU(4) << 53 | VU(1) << 51 | VU(16) << 41 | VU(7) << 24; *q++ = 0xF4ull << 56 | VU(7) << 24 | (4 * 127) << 12 | 4 * 9;
     *q++ = 0xF5ull << 56 | VU(2) << 53 | VU(1) << 51 | VU(16) << 41; *q++ = load; *q++ = 0xF2ull << 56 | (4 * 127) << 12 | 4 * 9;
     for (int L = 0; L < 5; L++) { int y = VZ_BOARD + 6 * L; *q++ = 0xE4ull << 56 | VU(4 * (VZ_X + 512)) << 44 | VU(4 * (y + 5)) << 32 | (4 * VZ_X) << 12 | 4 * y; *q++ = VU(64 * L) << 32 | 256 << 16 | 1024 * 2 / 5; }
-    *q++ = 0xE9ull << 56; MEMORY_BARRIER();
+    *q++ = 0xE9ull << 56; MEMORY_BARRIER(); vz_busy = 1;
     *DP_STATUS = DP_WSTATUS_RESET_XBUS_DMEM_DMA | DP_WSTATUS_RESET_FREEZE | DP_WSTATUS_RESET_FLUSH; *DP_START = PhysicalAddr(vz->list); *DP_END = PhysicalAddr(q);
 }
 /* called at every N1_SITE: at site s + 1 the loader still holds what it did for visit s */
