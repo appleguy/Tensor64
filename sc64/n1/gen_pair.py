@@ -5,7 +5,8 @@ Weights are 4-bit, two rows per byte: tiles of 32 rows x 64 columns, [2 halves][
 An expert is 24 down tiles (rows 0-63 gate, 64-95 content, 8 tiles per 32 rows) and 16 up tiles. A tile adds floor((sum w x - 8 sum x) scale / 512) per row.
 Per half tile the low nibbles take vand + vmadh, then vmadn over whole bytes minus the first sum leaves the high nibbles: 3 multiplies-or-masks per 16 weights.
 Every integer sum is {lo[8], hi[8]} per 8 rows. x groups come with seeds {a >> 4, a & 15, v >> 16, v & ffff}, a = -sum x, v = 17 a.
-DMEM: tiles 000 410 | x 820 | sums c20 | seeds f20 | command fa0: x1 x2 seeds us lut out, six down stripes (address | sums address << 20), two up addresses, constants fe0."""
+DMEM: tiles 000 410 | x 820 | sums c20 | seeds f20 | command fa0: x1 x2 seeds us lut out, six down stripes (address | sums address << 20), two up addresses, two shared-value addresses, step fdc, constants fe0.
+A residual block (n1_rsp.h, N1_RESIDUAL) runs as the second expert with its down stripes added into the first's sums and step -384, so y += (up + up') silu((gate + gate') x1) * [(content + content') x2, us] * mix."""
 import json, re, sys
 from pathlib import Path
 OUT = []; P = OUT.append
@@ -243,8 +244,10 @@ P('''    addiu t9, t9, 64
     sh    t0, 6(s3)
     sra   t0, t0, 16
     sh    t0, 4(s3)
+    lh    t0, 0xfdc(zero)      /* added to the step to the next expert's sums: 0, or -384 when the second is a residual block, which reads the first's sums */
     ori   t1, zero, 0xf28
     addiu s6, s6, 128
+    addu  s6, s6, t0
     addiu a0, a0, 2
     bne   s3, t1, Act
     addiu s3, s3, 8

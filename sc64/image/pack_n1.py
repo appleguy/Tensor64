@@ -58,6 +58,35 @@ def sha(p):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def residual(z, halved):
+    """Optional export arrays core.L.residual.*: a second 4-bit matrix set for a few 128-wide experts of layer L. experts [n] (0..127);
+    gate|up|down .codes [2n, rows, cols], .scales [2n, cols/64, rows/8], .exp [2n]; entries 2i and 2i+1 are the halves of experts[i] as
+    export_n1.halves() cuts them. A part that is absent is zero. -> {cart name: 41,280-byte block in the expert layout}"""
+    out, parts = {}, (('gate', 64, 512), ('up', 32, 512), ('down', 512, 64))
+    for L in range(5):
+        pre = f'core.{L}.residual.'
+        if not any(k.startswith(pre) for k in z):
+            continue
+        ids, have = z.get(pre+'experts'), [p for p, *_ in parts if pre+p+'.codes' in z]
+        if not halved or ids is None or ids.ndim != 1 or not have:
+            raise SystemExit(pre+': needs 128-wide experts as halves, an experts list and at least one of gate, up, down')
+        ids = [int(e) for e in ids]
+        if len(set(ids)) != len(ids) or not all(0 <= e < z[f'core.{L}.gate.codes'].shape[0]//2 for e in ids):
+            raise SystemExit(f'{pre}experts: {ids} are not distinct expert numbers')
+        for p in have:
+            rows, cols = next((r, c) for q, r, c in parts if q == p)
+            c, s, x = (z[pre+p+k] for k in ('.codes', '.scales', '.exp'))
+            if (c.shape != (2*len(ids), rows, cols) or c.dtype != np.int8 or c.min() < -8 or c.max() > 7
+                    or s.shape != (2*len(ids), cols//64, rows//8) or x.shape != (2*len(ids),)):
+                raise SystemExit(f'{pre}{p}: codes {c.shape} {c.dtype}, scales {s.shape}, exp {x.shape}')
+        for i, e in enumerate(ids):
+            for h in (0, 1):
+                tiles = [B.pair_tiles(*(z[pre+p+k][2*i+h] for k in ('.codes', '.scales', '.exp'))) if p in have else
+                         B.pair_tiles(np.zeros((r, c), np.int8), np.zeros((c//64, r//8), np.uint16), 0) for p, r, c in parts]
+                out[f'{"ABCDE"[L]}.expert{2*e+h}r'] = np.concatenate(tiles).reshape(-1)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('npz'); ap.add_argument('out', type=Path)
@@ -97,6 +126,8 @@ def main():
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
     for n in second:        # the second read's matrices: one piece at the end, no planned offset moves
         end += -end % 8; cart[n] = end; blobs[n] = block(src, n); end += len(blobs[n])
+    for n, b in residual(src.z, halved).items():     # outlier experts' second set, after everything else; none: the image is as before
+        end += -end % 8; cart[n] = end; blobs[n] = b; end += len(b)
     if end > 0x4000000:
         raise SystemExit(f'image {end} B exceeds the 64 MiB cart')
     img = np.zeros(end, 'u1'); last = BASE; prev = 'program'

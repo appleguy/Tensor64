@@ -92,6 +92,7 @@ class Image:
         if r['fmt'] == 'gate-w8': return np.frombuffer(b.tobytes(), np.int8).reshape(r['shape'])
         return b if r['fmt'] == 'dense-w4' else np.frombuffer(b.tobytes(), '>f4').reshape(r['shape']).astype(F)
     def expert(s, L, e): return s.mats(f'{L}\\.expert{e}', ((64, 512), (32, 512), (512, 64)), unpack_pair)
+    def residual(s, L, e): return s.expert(L, f'{e}r') if f'{L}.expert{e}r' in s.m['cart'] else None   # a second set for this expert (pack_n1.py)
 
 
 class N1:
@@ -179,10 +180,13 @@ class N1:
         if us < 0: raise ValueError(f'content shift {us}')
         acc = np.zeros(512, 'i8')
         for e, m in zip(ids, mq):
-            g, u, d = s.i.expert(L, e); act = LUT[128+np.clip(g.gold(x1) >> gs, -128, 127)]
-            c = np.concatenate([u.gold(x2), U[32*(e % s.per):32*(e % s.per)+32]]) >> us; n = int((np.abs(c) > 32767).sum())
+            g, u, d = s.i.expert(L, e); r = s.i.residual(L, e); gate, own = g.gold(x1), u.gold(x2)
+            if r: gate, own = gate+r[0].gold(x1), own+r[1].gold(x2)
+            act = LUT[128+np.clip(gate >> gs, -128, 127)]
+            c = np.concatenate([own, U[32*(e % s.per):32*(e % s.per)+32]]) >> us; n = int((np.abs(c) > 32767).sum())
             if n: sat['content'] = sat.get('content', 0)+n
-            acc += d.gold(mf(mf(act, np.clip(c, -32767, 32767)), m))
+            h = mf(mf(act, np.clip(c, -32767, 32767)), m); acc += d.gold(h)
+            if r: acc += r[2].gold(h)
         if np.abs(acc).max() >= 2**47: raise ValueError('48-bit expert sum')
         return s.t(f'pair{site}.out', f32(f32(f32(acc)*np.ldexp(F(1), -(HX+3+s.mixk)))*s.gain))
     def core(s, L, v, x):

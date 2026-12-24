@@ -465,38 +465,55 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
         ex.guesses = g; ld_resume(); }
 }
 /* two experts per launch, see gen_pair.py. The sums are integers, 8 rows of low halves then 8 of high halves, and stay in RAM between launches */
-static struct { const int16_t *mq; int e, run; } pj; 
+static struct { const int16_t *mq, *ids; int L, e, run; } pj; 
 #define pout ((n1_lane *)(n1_m + 0x9800))
 
-static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2]; int16_t us_at[2], pad[2]; int16_t k[16]; } pcmd A16;
+static struct { uint32_t x1, x2, seeds, us, lut, out, down[6], up[2]; int16_t us_at[2], step, pad; int16_t k[16]; } pcmd A16;
 _Static_assert(sizeof pcmd == 96, "pair command");
+#ifdef N1_RESIDUAL
+/* An expert with a residual block (n1.h) runs alone, the block as the second: its gate and content tiles add into the expert's sums, from which it takes the same
+ * hidden values (step -384), and its output tiles add to the output. Pairs stay on even positions, so that the loader's order holds (an odd pair could wait for a
+ * slot that only its own end frees): if one of two has a block, both run alone, one without a block twice, the second time with mix 0 */
+static const uint8_t *resid_p[N1_RESIDUAL];
+static int pairs_resid(int e) { return n1_resid(pj.L, pj.ids[ex.rank[e]]); }
+static int pairs_other(int e) { return pairs_resid(e & ~1) >= 0 || pairs_resid(e | 1) >= 0 ? e : e + 1; }   /* the second expert of the launch at e */
+#else
+#define pairs_other(e) ((e) + 1)
+#endif
 static void pairs_next(void) {
     static const uint16_t at[6] = { 0xc20, 0xca0, 0xda0, 0xe20, 0xd20, 0xea0 }; static const uint8_t stripe[6] = { 0, 1, 0, 1, 2, 2 };
-    int e = pj.e, a = ex.item[e], b = ex.item[e + 1]; ld_wait(a > b ? a : b, &t_load); if (n1_err) return;
-    uint32_t p[2] = { PhysicalAddr(slot[ex.slot[e]].p), PhysicalAddr(slot[ex.slot[e + 1]].p) };
-    for (int i = 0; i < 6; i++) pcmd.down[i] = (p[i == 2 || i == 3 || i == 5] + 8 * N1_TILE * stripe[i]) | (uint32_t)at[i] << 20;
-    for (int i = 0; i < 2; i++) { pcmd.up[i] = p[i] + 24 * N1_TILE; pcmd.k[14 + i] = pj.mq[ex.rank[e + i]]; pcmd.us_at[i] = 0x200 + 128 * (ex.rank[e + i] % N1_PER); }   /* which shared rows: the half's */
-    data_cache_hit_writeback(&pcmd, sizeof pcmd); rsp_load_data(&pcmd, sizeof pcmd, 0xfa0); rsp_start(); pj.e = e + 2; pj.run = 1;
+    int e = pj.e, f = pairs_other(e), a = ex.item[e], b = ex.item[f]; ld_wait(a > b ? a : b, &t_load); if (n1_err) return;
+    uint32_t p[2] = { PhysicalAddr(slot[ex.slot[e]].p), PhysicalAddr(slot[ex.slot[f]].p) }; const uint16_t *to = at;
+#ifdef N1_RESIDUAL
+    static const uint16_t into[6] = { 0xc20, 0xca0, 0xc20, 0xca0, 0xd20, 0xd20 }; const int r = f == e ? pairs_resid(e) : -1;
+    if (r >= 0) { p[1] = PhysicalAddr(resid_p[r]); to = into; }
+#endif
+    for (int i = 0; i < 6; i++) pcmd.down[i] = (p[i == 2 || i == 3 || i == 5] + 8 * N1_TILE * stripe[i]) | (uint32_t)to[i] << 20;
+    for (int i = 0; i < 2; i++) { const int k = ex.rank[i ? f : e]; pcmd.up[i] = p[i] + 24 * N1_TILE; pcmd.k[14 + i] = pj.mq[k]; pcmd.us_at[i] = 0x200 + 128 * (k % N1_PER); }   /* which shared rows: the half's */
+#ifdef N1_RESIDUAL
+    pcmd.step = r >= 0 ? -384 : 0; if (f == e && r < 0) pcmd.k[15] = 0;
+#endif
+    data_cache_hit_writeback(&pcmd, sizeof pcmd); rsp_load_data(&pcmd, sizeof pcmd, 0xfa0); rsp_start(); pj.e = f == e ? e + 1 : e + 2; pj.run = 1;
 }
 /* keeps the pairs going without waiting for anything; 1 when all are done */
 static int pairs_ended(void) { if (!(*SP_STATUS & SP_STATUS_HALTED)) return 0; if (pj.run) { pj.run = 0; ld.tick = ex.t0 + pj.e / 2; ld_kick(); } return 1; }
 static int pairs_poll(void) {
     if (!pairs_ended()) return 0; if (pj.e == N1_TOPK) return 1;
-    if (ld.done >= ex.item[pj.e] && ld.done >= ex.item[pj.e + 1]) { rsp_use(UC_PAIR); pairs_next(); } return 0;
+    if (ld.done >= ex.item[pj.e] && ld.done >= ex.item[pairs_other(pj.e)]) { rsp_use(UC_PAIR); pairs_next(); } return 0;
 }
 /* inputs of the experts: x1 for the gate rows, x2 for the content rows, each with the sums of its 8 groups */
 static int16_t xseed[16][4] A16;
 static void n1_rsp_x1(const int16_t *x1, const int *sum) { for (int g = 0; g < 8; g++) w4_seed(xseed[g], sum[g]); data_cache_hit_writeback(x1, 1024); }
 static int16_t *n1_rsp_x2(void) { return opnd[2].x[0]; }
 /* the shared up projection of x2 first; then the pair kernel over the experts as they arrive */
-static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum, const int16_t *mq, int gs, int cs) {
+static void n1_rsp_pairs_go(int L, const int16_t *ids, const uint8_t *up, const int16_t *x1, const int *sum, const int16_t *mq, int gs, int cs) {
     n1_opnd *o = opnd + 2; if (cs < 2) { n1_err = "content shift"; return; }
     for (int g = 0; g < 8; g++) { w4_seed(o->seed[g], sum[g]); memcpy(xseed[8 + g], o->seed[g], 8); }
     data_cache_hit_writeback(o, sizeof *o); w4_run(o, up, res[1], N1_PER, 0, 8); res_on = 1;
     data_cache_hit_writeback(xseed, sizeof xseed); memset(pout, 0, 2048); data_cache_hit_writeback_invalidate(pout, 2048);
     uint32_t kg = gs > 32 ? 0 : 1u << (32 - gs), kc = cs > 32 ? 0 : 1u << (32 - cs); const int16_t k[14] = { 0x780, 1, -1, 4096, 0x4000, 0x400, 127, -128, kg, kg >> 16, kc, kc >> 16, 32767, -32767 }; memcpy(pcmd.k, k, sizeof k);
     pcmd.x1 = PhysicalAddr(x1); pcmd.x2 = PhysicalAddr(o->x); pcmd.seeds = PhysicalAddr(xseed); pcmd.us = PhysicalAddr(res[1]); pcmd.lut = PhysicalAddr(pb + 2304); pcmd.out = PhysicalAddr(pout);
-    rsp_use(UC_PAIR); pj.mq = mq; pj.e = 0; pairs_next();
+    rsp_use(UC_PAIR); pj.mq = mq; pj.ids = ids; pj.L = L; pj.e = 0; pairs_next();
 }
 static const uint32_t *n1_rsp_pairs_get(void) {
     uint32_t t0 = TICKS_READ(), t = t0; N1_WAITS(1); while (!n1_err && !pairs_poll()) { uint32_t u = TICKS_READ(); if (*SP_STATUS & SP_STATUS_HALTED) t_load += u - t; else t_pair += u - t; t = u; if (t - t0 > 23437500u) { n1_err = "pair timeout"; *SP_STATUS = SP_WSTATUS_SET_HALT; uc = UC_NONE; } }
@@ -580,13 +597,18 @@ static int n1_stuck(void) { return 0; }
 #endif
 
 /* Core weights are used three times a token: keep them in RAM. Each block is checked against a second read at standard timing. */
-static struct { uint32_t cart; uint8_t *p; } kept[27]; static int nkept; static uint32_t kept_bytes;
+#ifdef N1_RESIDUAL
+#define N1_NRESID N1_RESIDUAL
+#else
+#define N1_NRESID 0
+#endif
+static struct { uint32_t cart; uint8_t *p; } kept[27 + N1_NRESID]; static int nkept; static uint32_t kept_bytes;
 static const uint8_t *n1_find(uint32_t cart) { for (int i = 0; i < nkept; i++) if (kept[i].cart == cart) return kept[i].p; return 0; }
 static uint32_t hold_sum; static int hold_dry;
 static uint8_t *hold_next;   /* the kept blocks lie behind the experts, in the same allocation (n1_setup) */
 static int n1_hold(const t64_blk *b, int one) {
     uint32_t n = 0; for (const t64_blk *q = b; q->bytes; q++) { n += q->bytes; if (one) break; } uint32_t room = (n + 63) & ~15u; if (hold_dry) { hold_sum += room; return 1; }   /* 16 bytes free in front, 32 or more behind */
-    if (nkept == 27) return 0;
+    if (nkept == 27 + N1_NRESID) return 0;
     uint8_t *p = hold_next + 16; hold_next += room; uint32_t o = 0;
     for (; o < n; o += b->bytes, b++) { int t = 0; for (; t < 3; t++) { n1_read(p + o, b->cart, b->bytes); slow_read = 1; n1_read(n1_buf, b->cart, b->bytes); slow_read = 0; if (!memcmp(p + o, n1_buf, b->bytes)) break; }
         if (t == 3) { n1_err = "weights read differently twice"; return 0; } if (!o) kept[nkept].cart = b->cart; }
@@ -599,6 +621,9 @@ static void n1_hold_all(void) {
     n1_hold(N1_NGRAM2[0], 0);                  /* the second read's matrices: n1_load() finds them here */
 #endif
     for (int L = 0; L < 5 && !n1_err; L++) { n1_hold(N1_QKV[L], 0); n1_hold(N1_O[L], 0); n1_hold(N1_SHARED[L], 0); for (const t64_blk *b = N1_ROUTE[L]; b->bytes; b++) n1_hold(b, 1); }
+#ifdef N1_RESIDUAL
+    for (int i = 0; i < N1_RESIDUAL && !n1_err; i++) { const t64_blk b[2] = { { N1_RESID[i].cart, XBYTES }, { 0, 0 } }; n1_hold(b, 0); resid_p[i] = n1_find(b->cart); }   /* 41 KB each, in RAM: one expert slot fewer */
+#endif
 }
 /* boot_pi must be read before anything else changes the PI timing: call first in main */
 static void n1_boot(void) { for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i); }
@@ -625,7 +650,7 @@ static const char *n1_setup(void) {
     for (tr = 0; tr < 3; tr++) { n1_read(WIDE, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 1; n1_read(n1_buf, N1_NGRAM[0][0].cart, 4 * 66048); slow_read = 0; if (!memcmp(WIDE, n1_buf, 4 * 66048)) break; }
     if (tr == 3) return "tables read differently twice";
 #endif
-    if (nkept != 16 + 5 * (N1_ROUTES / 128) + (N1_SITE2 && N1_ROW_W == 32)) return n1_err ? n1_err : "out of memory for the core";
+    if (nkept != 16 + 5 * (N1_ROUTES / 128) + (N1_SITE2 && N1_ROW_W == 32) + N1_NRESID) return n1_err ? n1_err : "out of memory for the core";
     data_cache_hit_writeback_invalidate(area - 16, nslot * SLOT + 16);
     nbase = nslot; slots_for(N1_WIN); if (from[5] > nslot - 12) return "too few slots";
 #if defined(N1_SDF) && N1_SDF

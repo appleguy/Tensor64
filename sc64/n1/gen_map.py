@@ -36,6 +36,11 @@ k = m.get('topk', 32)                                                # experts p
 if k != 32: L.append(f"#define N1_TOPK {k}")
 if m.get('shared_ffn'): L.append(f"#define N1_SHARED_FFN {m['shared_ffn']}")
 if m.get('wide'): L.append('#define N1_WIDE 1')                    # 128-wide experts, stored as 256 halves (pack_n1.py)
+res = sorted(((ord(n[0]) - 65) << 8 | int(re.search(r'\d+', n)[0]), c[n][0], c[n][1]) for n in c if re.fullmatch(r'[A-E]\.expert\d+r', n))
+if res:                                  # residual blocks (pack_n1.py): a second 4-bit set for a few experts, kept in RAM and run in the pair's second slot
+    assert m.get('wide') and {b for *_, b in res} == {41280}
+    L.append(f'#define N1_RESIDUAL {len(res)}')
+    L.append('static const struct { uint16_t key; uint32_t cart; } N1_RESID[N1_RESIDUAL] = {' + ','.join(f'{{{k}u,{o}u}}' for k, o, _ in res) + '};')
 L.append(f"#define N1_CART_END {m['files']['cart.bin']['bytes']}u")
 # debugf() builds each USB message in cart memory at 0x03800000 and destroys the block there: the console reads a copy at N1_LOG_COPY (mkrom.py)
 hit = [(n, o) for n, (o, b, *_) in c.items() if o < 0x3802000 and o + b > 0x3800000]; assert [n for n, o in hit if '.expert' not in n] == [], hit

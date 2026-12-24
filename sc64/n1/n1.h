@@ -79,7 +79,7 @@ static void n1_prefetch(int L, const int16_t *ids, int site);  /* start loading 
 static const uint8_t *n1_streamed(const t64_blk *b);           /* dense weights read ahead, in the order n1_step uses them */
 static void n1_freed(void);                                    /* everything asked for so far has been used */
 static void n1_wake(int p); static void n1_rest(void);          /* background reads run only inside n1_step */
-static void n1_rsp_pairs_go(const uint8_t *up, const int16_t *x1, const int *sum, const int16_t *mq, int gs, int cs);
+static void n1_rsp_pairs_go(int L, const int16_t *ids, const uint8_t *up, const int16_t *x1, const int *sum, const int16_t *mq, int gs, int cs);
 static void n1_rsp_ahead(const float *x, const float *a, const float *b, float inv, int site); static void n1_rsp_x1(const int16_t *x1, const int *sum); static int16_t *n1_rsp_x2(void);
 static const uint32_t *n1_rsp_pairs_get(void);              /* 64 blocks of eight sums, see n1_lane8 */
 /* d[query head][position] = sum of c * key; c is 4 times the operand (fits 16 bits). a[query head][dim] = sum of w * value, w zero past the last position */
@@ -658,6 +658,11 @@ static int n1_mixk;       /* mixture weights carry this many extra bits (set by 
 #define N1_EXPERT_GAIN 11.3185f          /* on the experts' sum, as trained; n1_map.h gives it when the export says otherwise */
 #endif
 static int n1_k1;
+/* Residual blocks (n1_map.h, only when the export carries them): a second 4-bit matrix set, in the expert format, for a few experts of a layer. Their gate and
+ * content sums add to the expert's own before the product, their output adds to its output (with the same hidden values). Absent parts have zero scales */
+#ifdef N1_RESIDUAL
+static inline int n1_resid(int L, int id) { for (int i = 0; i < N1_RESIDUAL; i++) if (N1_RESID[i].key == (L << 8 | id)) return i; return -1; }
+#endif
 /* first the input of the gates, as soon as it is known; a1, a2: peaks */
 static void n1_experts_x1(const float *u1, float a1) {
     int sum[8]; n1_k1 = n1_pow2(n1_x1, u1, a1, sum);
@@ -676,15 +681,22 @@ static void n1_experts_go(int L, const float *u2, float a2, const int16_t *ids, 
     int k2 = n1_pow2(x2, u2, a2, sum), gs = n1_k1 + 5, cs = k2 + 3 - N1_HX;
     N1_TRACE("x1", n1_crcs(x1, 512)); N1_TRACE("x2", n1_crcs(x2, 512)); if (cs < 0) { n1_err = "content shift"; cs = 0; }
 #ifdef N1_RSP
-    n1_rsp_pairs_go(n1_res + up[L], x1, sum, mq, gs, cs);
+    n1_rsp_pairs_go(L, ids, n1_res + up[L], x1, sum, mq, gs, cs);
 #else
     static int64_t us[32 * N1_PER]; int64_t *acc = n1_ea; memset(us, 0, sizeof us); N1_GEMV(us, n1_res + up[L], 32 * N1_PER, 512, x2); memset(acc, 0, sizeof n1_ea);
     for (int e = 0; e < N1_TOPK; e++) {
         int64_t g[64] = { 0 }, c[64] = { 0 }; int16_t h[64]; n1_read(n1_buf, N1_EXPERT[L][ids[e]], 41280);
         n1_gold(g, n1_buf, 64, 512, x1, 1); n1_gold(c, n1_buf + TILES(64, 512), 32, 512, x2, 1); memcpy(c + 32, us + 32 * (ids[e] % N1_PER), 32 * sizeof *us);
+#ifdef N1_RESIDUAL
+        static uint8_t rb[41280]; const int r = n1_resid(L, ids[e]);
+        if (r >= 0) { n1_read(rb, N1_RESID[r].cart, 41280); n1_gold(g, rb, 64, 512, x1, 1); n1_gold(c, rb + TILES(64, 512), 32, 512, x2, 1); }
+#endif
         for (int i = 0; i < 64; i++) { int64_t a = g[i] >> gs, b = c[i] >> cs; a = a < -128 ? -128 : a > 127 ? 127 : a; if (b > 32767 || b < -32767) { n1_sat++; b = b > 0 ? 32767 : -32767; }
             uint16_t l; memcpy(&l, n1_res + RES_SILU_LUT + 2 * (128 + a), 2); h[i] = n1_mf(n1_mf((int16_t)BE16(l), (int32_t)b), mq[e]); }
         n1_gold(acc, n1_buf + TILES(64, 512) + TILES(32, 512), 512, 64, h, 1);
+#ifdef N1_RESIDUAL
+        if (r >= 0) n1_gold(acc, rb + TILES(64, 512) + TILES(32, 512), 512, 64, h, 1);
+#endif
     }
 #endif
 }

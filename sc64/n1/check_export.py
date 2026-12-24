@@ -50,8 +50,15 @@ line(smax <= 65535, 'W4 scale<<exp fits u16', f'max {smax} (exp max {emax})')
 
 # 3. int32 row sums: gate/up/content and every dense W4 matrix
 cls = {}
+halves = {L: [2 * int(e) + h for e in z[f'core.{L}.residual.experts'] for h in (0, 1)] for L in range(5) if f'core.{L}.residual.experts' in z.files}
+row = lambda n: ((X * A[n][0] * A[n][1]) // 512 + 1).sum(-1)                                 # [E][rows]
+for L, ix in halves.items():                                                                  # residual blocks add their tiles to the same gate and content sums
+    for p in ('gate', 'up'):
+        if f'core.{L}.residual.{p}' in A:
+            cls[f'expert {p} + residual'] = max(cls.get(f'expert {p} + residual', 0), float((row(f'core.{L}.{p}')[ix] + row(f'core.{L}.residual.{p}')).max()))
 for n, (L1, S) in A.items():
     if n.endswith('.down') and n.startswith('core.') and L1.shape[0] == 256: continue
+    if '.residual.' in n: continue
     b = float(((X * L1 * S) // 512 + 1).sum(-1).max())
     key = ('expert ' + n.split('.')[-1]) if L1.shape[0] == 256 else n.split('.')[0]
     if n.endswith('up_shared'): key = 'up_shared'
@@ -66,8 +73,11 @@ if z['core.0.router.weight.codes'].shape[0]*2 == z['core.0.gate.codes'].shape[0]
 full = 1 << ((K - 1).bit_length() - 1)
 for n, (L1, S) in A.items():
     if not (n.endswith('.down') and n.startswith('core.') and L1.shape[0] == 256): continue
-    per = np.sort((L1 * S).sum(-1) / 512.0, axis=0)                                            # [experts sorted][rows]
-    b = H * per[-full:].sum(0) + per[-K:].sum(0) + K
+    per, L, extra = (L1 * S).sum(-1) / 512.0, int(n.split('.')[1]), 0                          # [experts][rows]
+    if f'core.{L}.residual.down' in A:
+        extra = len(halves[L]); per[halves[L]] += (A[f'core.{L}.residual.down'][0] * A[f'core.{L}.residual.down'][1]).sum(-1) / 512.0
+    per = np.sort(per, axis=0)                                                                 # [experts sorted][rows]
+    b = H * per[-full:].sum(0) + per[-K:].sum(0) + K + extra
     s14 = (H + 1) * per[-1]                                                                    # s14: sum(mq) = 32768
     line(b.max() < I32, f'int32 bound {n} (mqk)', f'{b.max() / I32:.3f} of 2^31 (without mqk {s14.max() / I32:.3f})')
 
