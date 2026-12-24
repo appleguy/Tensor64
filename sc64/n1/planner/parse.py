@@ -54,8 +54,7 @@ def main(log, out):
             d = sd if r[0] == "sd" else sdq
             d.setdefault((r[1], r[2], int(r[3]), r[4]), []).extend(int(x) * TICK_US for x in r[5:])
         elif r[0] == "bus":
-            f = [int(x) for x in r[2:]]
-            vi, cpu, gap, rsp, delay, wr, rdp, pib, ticks, cb, rb, rt, db, pb, rep = f
+            vi, cpu, gap, rsp, delay, wr, rdp, pib, ticks, cb, rb, rt, db, pb, rep = [int(x) for x in r[2:17]]   # later fields: errors, video registers (hex)
             key = (r[1], vi, cpu, gap, rsp, delay, wr, rdp, pib)
             sec = ticks * TICK_US
             bus.setdefault(key, []).append((cb / sec if cpu else 0, rb / (rt * TICK_US) if rsp else 0, db / sec if rdp else 0, pb / sec if pib else 0))
@@ -102,6 +101,7 @@ def main(log, out):
 
     FULL = {0: (1, 0), 1: (2048, 0, 0), 2: (1,), 3: (65536,)}
     summary["bus"] = {}
+    held = []
     for vi in (1, 0):
         fit = {k: v for k, v in med.items() if k[0] == "fit" and k[1] == vi}
         alone = {(u, var): v[u] for k, v in fit.items() if len(users(k)) == 1 for u, var in users(k).items()}
@@ -129,10 +129,63 @@ def main(log, out):
                 preds["no_contention"].append((base, v[u]))
                 preds["added_delay"].append((base / (1 + add), v[u]))
                 preds["multiplied"].append((base / mul, v[u]))
+                held.append((*k[1:], USERS[u], f"{v[u]:.2f}", f"{base:.2f}", f"{base / (1 + add):.2f}", f"{base / mul:.2f}"))
         summary["bus"][f"vi_{'on' if vi else 'off'}"] = {
             "alone_MBps": {USERS[u]: round(alone[u, FULL[u]], 1) for u in FULL if (u, FULL[u]) in alone},
             "slowdown_factor": {f"{USERS[a]}_beside_{USERS[b]}": round(x, 3) for (a, b), x in sorted(factor.items())},
             "held_error": {m: err(p) for m, p in preds.items()},
+        }
+    write(out, "bus_held.csv", "vi cpu cpu_gap rsp_bytes rsp_delay rsp_write rdp pi_bytes user measured_MBps no_contention added_delay multiplied".split(), held)
+    # added after run-5 was seen: the fixed forms took a held setting's solo speed from the full setting, which is a gap in the
+    # solo model, not in the contention model. Here the solo speed of an unmeasured setting comes from a time per transfer fitted
+    # on fit rows: RSP a + bytes*b + loops*c, CPU line time linear in the nops, PI the line from the block-size table.
+    summary["bus_fitted_solo"] = {}
+    for vi in (1, 0):
+        fit = {k: v for k, v in med.items() if k[0] == "fit" and k[1] == vi}
+        alone = {(u, var): v[u] for k, v in fit.items() if len(users(k)) == 1 for u, var in users(k).items()}
+        a, b = line_fit([(var[0], var[0] / v) for (u, var), v in alone.items() if u == 1 and var[1:] == (0, 0)])
+        c = (2048 / alone[1, (2048, 512, 0)] - a - 2048 * b) / 512
+        g = (16 / alone[0, (1, 64)] - 16 / alone[0, (1, 0)]) / 64
+        def solo(u, var):
+            if (u, var) in alone:
+                return alone[u, var]
+            if u == 1:
+                return var[0] / (a + var[0] * b + var[1] * c)
+            if u == 0 and var[0] == 1:
+                return 16 / (16 / alone[0, (1, 0)] + var[1] * g)
+            if u == 3 and "fast" in summary["pi"]:
+                return var[0] / (summary["pi"]["fast"]["fixed_us"] + var[0] / summary["pi"]["fast"]["MB_per_s"])
+            return alone[u, FULL[u]]
+        factor = {}
+        for k, v in fit.items():
+            us = users(k)
+            if len(us) == 2 and all(us[u] == FULL[u] for u in us):
+                x, y = us
+                factor[x, y] = alone[x, FULL[x]] / v[x]
+                factor[y, x] = alone[y, FULL[y]] / v[y]
+        preds = {"solo_only": [], "added_delay": [], "multiplied": [], "multiplied_cpu_stall_only": []}
+        for k, v in med.items():
+            if k[0] != "held" or k[1] != vi:
+                continue
+            us = users(k)
+            for u, var in us.items():
+                base = solo(u, var)
+                add, mul = 0.0, 1.0
+                for o, ov in us.items():
+                    if o == u or (u, o) not in factor:
+                        continue
+                    demand = min(1.0, solo(o, ov) / alone[o, FULL[o]])
+                    add += (factor[u, o] - 1) * demand
+                    mul *= 1 + (factor[u, o] - 1) * demand
+                preds["solo_only"].append((u, base, v[u]))
+                preds["added_delay"].append((u, base / (1 + add), v[u]))
+                preds["multiplied"].append((u, base / mul, v[u]))
+                # the CPU slows only while it waits for memory, not while it computes
+                best = 16 / (16 / base + 16 / alone[0, (1, 0)] * (mul - 1)) if u == 0 and var[0] == 1 else base / mul
+                preds["multiplied_cpu_stall_only"].append((u, best, v[u]))
+        summary["bus_fitted_solo"][f"vi_{'on' if vi else 'off'}"] = {
+            "rsp_dma_fixed_us": round(a, 4), "rsp_dma_MB_per_s": round(1 / b, 1), "rsp_loop_us": round(c, 5),
+            "held_error": {m: {"all": err([(x, y) for _, x, y in p]), **{USERS[i]: err([(x, y) for u, x, y in p if u == i]) for i in range(4)}} for m, p in preds.items()},
         }
     json.dump(summary, open(os.path.join(out, "results.json"), "w"), indent=1)
     print(json.dumps(summary, indent=1))

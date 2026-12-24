@@ -83,8 +83,9 @@ static void dump(const char *tag, const char *set, const char *path, int k, cons
         say("%s", b);
     }
 }
-/* a PI stream beside the reads: 64 KiB fast DMAs, restarted whenever the engine is free */
-static void stream_poke(void) { if (!(REG(0x10) & 3)) { static uint32_t o; pi_profile(0x28, 0); pi_go(land, CART + (o = (o + 65536) & 0xFFFFF), 65536); } }
+/* a PI stream beside the reads: 4 KiB fast DMAs, restarted whenever the engine is free. Short, because the list cannot be polled while a DMA runs:
+ * with 64 KiB ones (run-5) every time read as one DMA, 1.29 ms */
+static void stream_poke(void) { if (!(REG(0x10) & 3)) { static uint32_t o; pi_profile(0x28, 0); pi_go(land, CART + (o = (o + 4096) & 0xFFFFF), 4096); } }
 static void sd_part(uint32_t lba0, uint32_t sectors) {
     static const int ks[] = {1, 4, 16, 2, 8}; static const int qs[] = {8, 63, 32};
     for (int i = 0; i < 5; i++) {                             /* firmware path: set sector, read k sectors into the cart buffer */
@@ -161,6 +162,8 @@ static void rdp_idle(void) { uint32_t t = TICKS_READ(); while (DP(0x0C) & 0x560)
 static uint32_t sink;
 static void run_mix(const mix *m, const char *set, int vi, int rep) {
     uint32_t ctrl = VI_CTRL; if (!vi) VI_CTRL = 0;
+    /* what the video unit is really doing: run-6 had ctrl set and no video traffic */
+    uint32_t vi_ctrl = VI_CTRL, vi_origin = *(volatile uint32_t *)0xA4400004u, vi_h = *(volatile uint32_t *)0xA4400024u, vi_line = *(volatile uint32_t *)0xA4400010u;
     if (m->pi) arm(14);
     uint32_t list = 0;
     if (m->rdp) { rdp_idle(); DP(0x0C) = 0x15; list = PhysicalAddr(rdl[m->rdp - 1]); DP(0x00) = list; }
@@ -189,9 +192,9 @@ static void run_mix(const mix *m, const char *set, int vi, int rep) {
     if (dpc && dpc >= list + rdl_n[m->rdp - 1]) errors++;                       /* the list must outlast the window */
     uint32_t strips = 0; if (m->rdp) { uint32_t head = (m->rdp == 1 ? 5 : 6) * 8; if (dpc > list + head) strips = (dpc - list - head) / 8; }
     /* the PI DMA in flight at the end is counted whole: under 1 part in 100 at these sizes */
-    say("PM,bus,%s,%d,%d,%d,%d,%d,%d,%d,%d,%lu,%lu,%lu,%lu,%lu,%lu,%d", set, vi, m->cpu, m->cpu_gap, m->rsp, m->rsp_delay, m->rsp_wr, m->rdp,
+    say("PM,bus,%s,%d,%d,%d,%d,%d,%d,%d,%d,%lu,%lu,%lu,%lu,%lu,%lu,%d,%lu,%lx,%lx,%lx,%lu", set, vi, m->cpu, m->cpu_gap, m->rsp, m->rsp_delay, m->rsp_wr, m->rdp,
         (int)m->pi, (unsigned long)(t1 - t0), (unsigned long)(cpu_lines * 16), (unsigned long)(rsp_n * m->rsp), (unsigned long)rsp_t,
-        (unsigned long)(strips * STRIP_BYTES), (unsigned long)(pi_n * m->pi), rep);
+        (unsigned long)(strips * STRIP_BYTES), (unsigned long)(pi_n * m->pi), rep, (unsigned long)errors, (unsigned long)vi_ctrl, (unsigned long)vi_origin, (unsigned long)vi_h, (unsigned long)vi_line);
 }
 static void bus_part(void) {
     static mix cell[96]; static const char *set[96]; int n = 0;
@@ -213,6 +216,19 @@ static void bus_part(void) {
     CELL("held", .cpu = 1, .rsp = 2048, .rsp_wr = 1, .pi = 65536);
     CELL("held", .cpu = 1, .rsp = 1024, .rdp = 2, .pi = 65536);
     CELL("held", .cpu = 1, .rsp = 4096, .pi = 4096);
+    { volatile uint32_t *r = (volatile uint32_t *)0xA4400000u;
+      say("PM,viregs,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx,%lx", (unsigned long)r[0], (unsigned long)r[1], (unsigned long)r[2], (unsigned long)r[3], (unsigned long)r[4], (unsigned long)r[5], (unsigned long)r[6],
+          (unsigned long)r[7], (unsigned long)r[8], (unsigned long)r[9], (unsigned long)r[10], (unsigned long)r[11], (unsigned long)r[12], (unsigned long)r[13]); }
+    /* video probe: does the video unit load the bus at all, and in which modes? (run-5 showed 6% on RSP DMA, runs 6 to 9 none) */
+    { static const mix r = {.rsp = 2048}; static const struct { const char *name; uint32_t ctrl; int cycle; } pr[] = {
+          {"probe_asis", 0x3202, 0}, {"probe_recycled", 0x3202, 1}, {"probe_32bpp", 0x3203, 1}, {"probe_aa_fetch", 0x3002, 1}, {"probe_aa_32bpp", 0x3003, 1}};
+      uint32_t ctrl = VI_CTRL;
+      for (unsigned i = 0; i < sizeof pr / sizeof *pr; i++) {
+          if (pr[i].cycle) { VI_CTRL = 0; wait_ms(50); }
+          VI_CTRL = pr[i].ctrl; wait_ms(100);
+          for (int rep = 0; rep < 3; rep++) run_mix(&r, pr[i].name, 1, rep);
+      }
+      VI_CTRL = ctrl; wait_ms(50); }
     for (int vi = 1; vi >= 0; vi--) for (int rep = 0; rep < 3; rep++) for (int i = 0; i < n; i++) run_mix(&cell[(i * 7 + rep * 11) % n], set[(i * 7 + rep * 11) % n], vi, rep);
 }
 
