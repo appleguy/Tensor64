@@ -1,0 +1,117 @@
+{
+ "label": "simulated with costs measured on the console",
+ "today_ms": 455.8587310191039,
+ "instant_card_ms": 392.2272396931957,
+ "bound_ms": 428.2100085938692,
+ "rows": [
+  {
+   "fix": "those three halved and the pair kernel 10% faster",
+   "today": 18.613776243450957,
+   "compute_path": 69.32113792986326,
+   "best_schedule": null
+  },
+  {
+   "fix": "CPU halved: the three largest parts together",
+   "today": 17.18092195339716,
+   "compute_path": 53.1203816673368,
+   "best_schedule": null
+  },
+  {
+   "fix": "CPU and vector chip 10% faster",
+   "today": 13.38035600186106,
+   "compute_path": 39.22272396890958,
+   "best_schedule": 23.64829442045692
+  },
+  {
+   "fix": "CPU halved: norms, gates and packing between matrix products",
+   "today": 8.659639216755181,
+   "compute_path": 25.771853181538347,
+   "best_schedule": null
+  },
+  {
+   "fix": "vector chip 10% faster, all kernels",
+   "today": 9.291886675616638,
+   "compute_path": 25.273090795859673,
+   "best_schedule": 15.691902631700202
+  },
+  {
+   "fix": "CPU halved: attention: softmax between the sums",
+   "today": 6.275707954591098,
+   "compute_path": 19.187621880959625,
+   "best_schedule": null
+  },
+  {
+   "fix": "expert pair kernel 10% faster",
+   "today": 5.3733814873361325,
+   "compute_path": 16.200756262525942,
+   "best_schedule": 10.743264301242903
+  },
+  {
+   "fix": "CPU work 10% faster",
+   "today": 3.692368318462968,
+   "compute_path": 12.261850197656486,
+   "best_schedule": 8.486564501081773
+  },
+  {
+   "fix": "CPU halved: after the experts: their sum, next route input",
+   "today": 3.323988198267557,
+   "compute_path": 8.160906604838374,
+   "best_schedule": null
+  },
+  {
+   "fix": "4-bit row kernel 10% faster",
+   "today": 1.9743743999998742,
+   "compute_path": 7.138171333333389,
+   "best_schedule": 3.8577432544115027
+  },
+  {
+   "fix": "CPU halved: beside the expert pairs (forecast, queue)",
+   "today": 0.7187687676100722,
+   "compute_path": 2.0908586926130397,
+   "best_schedule": null
+  },
+  {
+   "fix": "8-bit kernel 10% faster",
+   "today": 1.9286363882805517,
+   "compute_path": 1.8880490666666105,
+   "best_schedule": 1.0924330126904351
+  },
+  {
+   "fix": "CPU halved: route choice and queue",
+   "today": 0.09141684645680925,
+   "compute_path": 0.26073087081675794,
+   "best_schedule": null
+  },
+  {
+   "fix": "card rate 10% higher",
+   "today": 21.02812736845101,
+   "compute_path": 0.0,
+   "best_schedule": 16.06619601975575
+  },
+  {
+   "fix": "card overhead per transfer gone",
+   "today": 7.1517616760971805,
+   "compute_path": 0.0,
+   "best_schedule": 5.0915873205903495
+  },
+  {
+   "fix": "dense transfers joined, no expert across a 128 KiB page",
+   "today": null,
+   "compute_path": 0.0,
+   "best_schedule": 1.7270590593949464
+  },
+  {
+   "fix": "instant card",
+   "today": 63.6314913259082,
+   "compute_path": 0.0,
+   "best_schedule": 39.10159931582933
+  }
+ ],
+ "work": {
+  "route choice and queue": 5.031392132729162,
+  "after the experts: their sum, next route input": 16.32181320967681,
+  "norms, gates and packing between matrix products": 108.24529970057255,
+  "attention: softmax between the sums": 39.98608890366452,
+  "beside the expert pairs (forecast, queue)": 28.85759057681278
+ }
+}

@@ -1,0 +1,91 @@
+# Planner for one whole N1 token: result (Thu 12-24)
+
+**With perfect knowledge of the next experts, today's order of work could run a token in 433 ms instead of 456, and no schedule of that order can beat 428 ms.** The console cannot know the experts that far ahead, and my first plan without that knowledge does not beat the current build. So a better schedule alone has at most 5 to 6% to give. Larger gains need less CPU and vector-chip work.
+
+## Headline numbers
+
+| | ms per token | Kind of number |
+|---|---:|---|
+| Current build | 456.3 | measured on the console |
+| Same, forecast by tensor64-speed's replay | 455.9 | simulated; this token was used for calibration |
+| Planned schedule, five real tokens from five prompts | 433.2 to 434.2 | simulated, routes known in advance |
+| Lower bound for those tokens | 428.2 to 428.5 | proven inside the model, not for the hardware |
+| Gap between plan and bound | 1.1 to 1.3% | |
+| Same plan (prompt 0) scheduled by Tick | 433.7 | simulated, second scheduler, same costs |
+| Plan without knowledge of the future, 3 of 32 forecasts wrong | 483 to 484 | simulated; overcharges wrong reads |
+| Same, perfect forecast of the next visit only | 456 to 457 | simulated |
+
+The build traced here is the one before main `e7dde3ccb` (read half of the forecast experts ahead: -3.5 ms in the emulator).
+
+## Best three findings
+
+1. **CPU and vector-chip work is what to cut.** An instant card would save only 64 ms of 456. The other 392 ms is CPU work (about 200 ms) and waiting for the vector chip (about 190 ms). In the planned schedule the card sets the pace for 93 ms, only at the start and end of the token, where the big dense matrices load. CPU and vector chip set it for the other 340 ms.
+2. **Knowing which experts to keep is worth more than knowing them early.** Learning a visit's experts after 3 of the previous visit's 16 pairs, instead of far in advance, raises the bound by only 0.9 ms. Choosing what to keep without seeing the future costs the whole 23 ms gain in my policy.
+3. **The vector chip idles 93 ms a token even with an instant card,** 69 ms of it inside the 15 expert visits (4.6 ms each). Nearly all those gaps wait for a CPU result, so reordering cannot fill them.
+
+**A difference from tensor64-ml's critical path.** The totals agree. But in today's order the card chain (456 ms) is just longer than the CPU and vector-chip chain (392 ms), and the path traced through the dependencies has 329 ms of card time. So a 10% faster card would save 21 ms today, and a 10% faster CPU only 3.7. Card gains stop at 64 ms in total.
+
+## What to change, ranked by the CPU and vector-chip path
+
+All simulated. "Today" is the saving with nothing else changed; "path" is the saving once the card is no longer in the way.
+
+| Change | Today | Path |
+|---|---:|---:|
+| 1. Norms, gates and packing at half the CPU time (108 ms now) | 8.7 | 25.8 |
+| 2. Attention softmax at half the CPU time (40 ms now) | 6.3 | 19.2 |
+| 3. Work right after the experts at half the CPU time (16 ms now) | 3.3 | 8.2 |
+| **All three together** | **17.2** | **53.1** |
+| Expert pair kernel 10% faster | 5.4 | 16.2 |
+| 4-bit row kernel 10% faster | 2.0 | 7.1 |
+
+"Half" is a size for comparison, not a promise. Nobody has built these. Recipes, all in `repo/sc64/n1/n1.h`:
+
+1. **Norms and packing.** `n1_norm` writes 512 scaled floats, then `n1_w4_prep` reads them back to pack them. Where the floats are not used again (`n1_dead` marks them), scale and pack in one pass and never store them. The peak is needed before packing: have `n1_w4_add` return it with the sum of squares. Rounding of the peak may change, so compare outputs.
+2. **Softmax** (`n1_attn`, line 580). It makes four passes over the window per head: scale and maximum, exponent, total and new maximum, rounding. Try the exponent and weights on the vector chip, for two heads per launch. The sums are already launched per head pair, so order alone gains nothing here.
+3. **After the experts** (`n1_core`, line 727, then the next visit's first line). Four passes run one after another while the vector chip idles: `n1_experts_get`, `n1_rms`, its `n1_norm`, `n1_routeq`. Add up the squares inside `n1_experts_get`, in the same order, so the result should stay bit-identical. Make the 8-bit route input in the same pass as the norm. Then start `n1_w8_go`.
+
+A cheap extra on the card side: write each dense matrix so that it loads in transfers of up to one 128 KiB page. It saves 3.3 ms in today's order.
+
+## Check against console timings kept out of calibration
+
+Predictions were frozen at 12:52 AM (sha256 `1ae3d9b0…1364`) before I read any held-out row, and not adjusted since.
+
+| Held-out timing (tensor64-sc64, image C) | Cells | Median error | Worst |
+|---|---:|---:|---:|
+| Card transfer, 11 other sizes, fast timing | 11 | 0.7% | +8.5% (24 bytes) |
+| Card transfer, two slower timings | 22 | 0.1% | +4.8% |
+| SD, 2 and 8 sectors, stock firmware reads | 2 | 0.5% | -0.6% |
+| SD, queue of 32 | 1 | 0.2% | +0.2% |
+| **SD queued reads, two alone and three beside a card stream** | 5 | **42.9%** | **-72%** |
+| Memory shared by three or four users, picture off | 47 | 2.4% | +124% |
+| Same, picture on | 47 | 4.9% | +124% |
+
+- **SD beside a card stream is wrong.** I assumed no effect. The console shows 1,292 µs for every size, about the length of one 64 KiB transfer, so completion probably becomes visible only between transfers. Alone, the two sizes were within 3.5%.
+- **The graphics chip's share is wrong** by up to a factor of two when others use memory. It does no work in this decoder, so the schedule is unaffected, but do not use `shares()` to plan graphics.
+- **No whole-token time was held out.** The 455.9 against 456.3 agreement is on calibration data.
+
+## Many table reads per token from the SD card
+
+tensor64-engram and tensor64-speed priced this tonight and I did not redo it: about 500 sectors a token for +10 ms if the values are used after visit 6 and copied in long blocks, +54 ms if copied sector by sector as now (replay estimates). `sdread.py` adds the layout rule from the new console timings:
+
+- One more neighbouring sector costs 25 µs, a new command 367 µs. For card time alone, reading through gaps of up to 14 sectors pays; their figure is 7.
+- 512 random sectors need about 177 ms of card time; in records of 4 sectors, about 56 ms (estimates). So make records of 4 sectors, queue at the token's start and use the values late.
+- Keep card transfers short while SD results are due, because of the 1,292 µs effect above.
+
+## Unproven
+
+- Nothing here has run on the console as a schedule.
+- The 433 ms needs the routes in advance, and each plan repeats one token for ever. Real text changes experts every token. The bound over four consecutive real tokens is similar (428.4).
+- The bound holds for today's order of CPU and vector-chip work, kernel times and 68 expert slots.
+- Memory contention is inside the measured times, not simulated again when the overlap changes. The time card interrupts take from CPU work is assumed to be zero.
+- SD, graphics and display have constants in `model.py` but no tasks in the schedule.
+
+## Build next
+
+1. Recipe 3 first: smallest, and probably bit-identical. Then recipe 1. Measure both on the console.
+2. A better rule for which experts to keep, learned from routes and tested on other prompts. The most it can give is the 23 ms.
+3. Hold out whole-token times for a build this planner has never seen.
+
+Schedules for the page: `plans/prompt*-position*.json` (format in SCHEDULE.md). How it works and how to run it: README.md.
+
+Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
