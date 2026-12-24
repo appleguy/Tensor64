@@ -3,7 +3,8 @@
  * The includer provides pi_idle, pi_boot, io_w, io_r, sc64_unlock and REG as in n1_rsp.h. Rules:
  *  - every call: interrupts off and no PI transfer running (sl_queue/sl_poll/sl_take leave boot PI timing);
  *  - no SD command to the cart firmware (no FatFs, no 'I'/'s') while reads are outstanding: collect them or sl_close(), then wait for sl_idle();
- *  - ROM reads while reads are outstanding use clean-first-word arming (mode 6 or 14), which the caller sets. */
+ *  - ROM reads while reads are outstanding use clean-first-word arming (mode 6 or 14), which the caller sets;
+ *  - while armed with 6 or 14 the cart ignores PI writes to ROM space, the libdragon USB log included: disarm before logging. */
 #define SL_CTL 0x1FFF0050u
 #define SL_TAIL 0x1FFF0054u
 #define SL_RING 0x1FFF0800u

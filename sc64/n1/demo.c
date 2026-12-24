@@ -338,7 +338,7 @@ static void run(int q, int id, n1_samp sp) {
 #endif
     for (int i = i0; i < N1_WIN; i++) {
 #ifdef SELFTEST
-        if (!nf && i == kept) { pi_disarm(); int d = n1_state_diff(q, ids, i); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, ids, i); } }
+        if (!nf && i == kept) { pi_disarm(); int d = n1_state_diff(q, ids, i); pi_disarm(); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, ids, i); } }
 #endif
         memset(scr[ROWS - 2], ' ', COLS);
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
