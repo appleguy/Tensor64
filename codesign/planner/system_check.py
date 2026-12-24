@@ -21,11 +21,16 @@ READ = {32: (20.49, 20.28, 20.45, 20.78), 16: (20.70, 20.53, 20.70, 20.70), 8: (
 def lines(f): return [l.split() for l in open(f, errors="replace") if l.startswith("T 0 ")]
 def ahead():
     """Every position of three builds, model against console. AHEAD 8 for 16 was predicted blind on the wrong text (data/prediction-ahead-8.json); the figures here are on the right one, after the console's."""
-    con = {a: {int(l[2]): float(l[5]) for l in lines(f)} for a, f in LOGS.items()}; mod = {a: Y.positions(ahead=a) for a in LOGS}; at = range(6, 64); print("\nRead-ahead, positions 6-63 (ms): model, console")
-    for a in LOGS: e = [mod[a][p] - con[a][p] for p in at]; print(f"  AHEAD {a}: mean {st.mean(mod[a].values()):.2f}, {st.mean(con[a][p] for p in at):.2f}; position 55 {mod[a][55]:.1f}, {con[a][55]:.1f}; one position: error {min(e):+.1f} to {max(e):+.1f}, correlation over 17-63 {st.correlation([mod[a][p] for p in at[11:]], [con[a][p] for p in at[11:]]):.2f}")
-    for a, b in ((32, 16), (16, 8)): m, c = ({p: x[b][p] - x[a][p] for p in at} for x in (mod, con)); print(f"  {a} to {b}: mean {st.mean(m.values()):+.2f}, {st.mean(c.values()):+.2f}; position 55 {m[55]:+.1f}, {c[55]:+.1f}")
-    for a, got in READ.items(): print(f"  AHEAD {a}, MB read at 7, 23, 39, 55: " + " ".join(f"{v / 1e6:.2f}" for v in Y.positions(ahead=a, at=(7, 23, 39, 55), what="moved").values()) + ",  " + " ".join(f"{v:.2f}" for v in got))
+    con = {a: {int(l[2]): float(l[5]) for l in lines(f)} for a, f in LOGS.items()}; at = range(6, 64)
+    for name, k in MODELS.items(): one(name, con, {a: Y.positions(ahead=a, **k) for a in LOGS}, at)
+    for a, got in READ.items():
+        for name, k in MODELS.items(): print(f"  AHEAD {a}, MB read at 7, 23, 39, 55, {name}: " + " ".join(f"{v / 1e6:.2f}" for v in Y.positions(ahead=a, at=(7, 23, 39, 55), what="moved", **k).values()) + ",  " + " ".join(f"{v:.2f}" for v in got))
     print("  blind, AHEAD 16 to 8, as frozen: mean +11.1, position 55 +12.5")
+OLD = dict(grow=False, shared=False); MODELS = dict(old=OLD, attention_only=dict(shared=False), new={}, new_and_RSP_estimated=dict(shared="both"))
+def one(name, con, mod, at):
+    print(f"\nRead-ahead, positions 6-63 (ms), {name}: model, console")
+    for a in LOGS: e = [mod[a][p] - con[a][p] for p in at]; print(f"  AHEAD {a}: mean {st.mean(mod[a].values()):.2f}, {st.mean(con[a][p] for p in at):.2f}; position 55 {mod[a][55]:.1f}, {con[a][55]:.1f}; one position: error {min(e):+.1f} to {max(e):+.1f}, mean size {st.mean(map(abs, e)):.2f}; mean error over 6-20, 21-42, 43-63: {st.mean(e[:15]):+.1f} {st.mean(e[15:37]):+.1f} {st.mean(e[37:]):+.1f}; correlation over 17-63 {st.correlation([mod[a][p] for p in at[11:]], [con[a][p] for p in at[11:]]):.2f}")
+    for a, b in ((32, 16), (16, 8)): m, c = ({p: x[b][p] - x[a][p] for p in at} for x in (mod, con)); print(f"  {a} to {b}: mean {st.mean(m.values()):+.2f}, {st.mean(c.values()):+.2f}; position 55 {m[55]:+.1f}, {c[55]:+.1f}")
 
 def main(z):
     ahead()
@@ -36,7 +41,11 @@ def main(z):
         print(f"  {r['kind']} of {k}, load {r['load']}: {v:.0f}, {r['p50_us']}   ({100 * (v / float(r['p50_us']) - 1):+.1f}%)")
     print("  probe token, change against no records:")
     for mib, (none, rows) in PROBE.items(): print(f"    {mib:2d} MiB: " + "  ".join(f"{n}: {stream(mib, n) - stream(mib, 0):+.0f}, {v - none:+d}" for n, v in rows.items()))
-    print("\nPicture off (ms a token): model with CPU work 0% to 100% memory, console"); b = Y.mean(); f = lambda d: [Y.mean(display=d, cpu_mem=c) - b for c in (0, 1)]
-    print("  mean of positions 6-63: %.2f to %.2f," % tuple(f("off")), "-4.43    position 55: %.2f to %.2f," % tuple(Y.token(display="off", cpu_mem=c).now - z.now for c in (0, 1)), "-4.2")
+    print("\nPicture off (ms a token): model with CPU work 0% to 100% memory, console"); b = {n: Y.mean(**k) for n, k in MODELS.items()}
+    for n, k in MODELS.items():
+        z = Y.token(shared=k.get("shared", True)).now; f = lambda c: Y.token(display="off", cpu_mem=c, shared=k.get("shared", True)).now - z
+        print(f"  {n}: mean of positions 6-63: " + " to ".join(f"{Y.mean(display='off', cpu_mem=c, **k) - b[n]:.2f}" for c in (0, 1)) + f", -4.43    position 55: {f(0):.2f} to {f(1):.2f}, -4.2")
     print("\nLive drawing (ms a token, mean): model without and with the RDP blending the whole area, console. The CPU time of the drawing is the console's own")
-    for name, us, at, got in DRAWS: print(f"  {name}: {Y.mean(Y.drawing(us, at)) - b:+.2f} to {Y.mean(Y.drawing(us, at, BOARD * len(at), 'blend')) - b:+.2f}, {got:+.2f}   (drawing {us / 1000:.2f} ms of CPU)")
+    for name, us, at, got in DRAWS: print(f"  {name}: " + "; ".join(f"{n} {Y.mean(Y.drawing(us, at), **k) - b[n]:+.2f} to {Y.mean(Y.drawing(us, at, BOARD * len(at), 'blend'), **k) - b[n]:+.2f}" for n, k in MODELS.items()) + f"; console {got:+.2f}   (drawing {us / 1000:.2f} ms of CPU)")
+    print("\nCPU counters by position (ms): console plain build less serial build, less the same in the emulator"); m = Y.misses()
+    for sec, v in m["net"].items(): print(f"  {sec}: " + " ".join(f"{x:+.2f}" for x in v) + f"   part that is misses {m[sec]:.3f} (RSP slowed too: {Y.misses(None, True)[sec]:.3f}; {Y.misses(min)[sec]:.3f} to {Y.misses(max)[sec]:.3f})")

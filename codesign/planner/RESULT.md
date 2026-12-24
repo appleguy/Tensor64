@@ -225,3 +225,74 @@ The ranges are my judgement, not statistics. The file says what would prove each
 3. Run the fast-copy case first of the three predictions: it decides whether large SD tables are affordable.
 
 Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## Attention by position, and CPU and vector chip sharing memory (added 5:06 AM PST 12-24)
+
+`system.py` now has both, on by default. `positions(grow=False, shared=False)` is the model as it was. `$PY -B system.py --check` prints old and new beside the console. No console run was made.
+
+### Best three findings
+
+1. **Attention cost now follows the position, and the drift is gone.** The console counters give 11.3, 18.0, 24.4 and 31.3 ms of CPU at positions 7, 23, 39 and 55. The model's error at AHEAD 16 ran from +3.3 ms early to -2.9 ms late; with attention alone it is a steady -3.3 ms, and the correlation over positions rises from 0.88 to 0.99. So the old good mean was two errors cancelling.
+2. **The CPU does slow down beside the vector chip, and existing logs show it.** One ROM ran on the console in a normal build and in a build where the CPU waits out every vector-chip launch. The same pair in the emulator, which has no shared-memory cost, is subtracted. Choosing experts takes 2.3 to 2.6 ms longer (about 19%) at all four positions. Attention, which has little vector-chip traffic beside it, shows no slowing (-0.4 to -0.5 ms). The rest of the CPU work shows +1.5 to +6.7 ms, which is noisy.
+3. **It does not explain the picture or the board.** Those checks did not improve; most got worse.
+
+### Every check, old and new
+
+Times in ms unless marked. Model values are simulated, console values measured. "New" is the default. "Estimate" also slows the vector chip.
+
+| check | old | attention only | new | estimate | console |
+|---|---|---|---|---|---|
+| AHEAD 32, mean of positions 6-63 | 447.28 | 444.59 | 446.16 | 446.66 | 448.17 |
+| AHEAD 16, mean | 443.46 | 440.38 | 442.22 | 442.61 | 443.64 |
+| AHEAD 8, mean | 455.09 | 454.15 | 455.55 | 455.65 | 456.67 |
+| AHEAD 32 / 16 / 8, position 55 | 450.4 / 447.9 / 460.5 | 450.4 / 447.9 / 460.5 | 452.6 / 447.4 / 462.9 | 453.1 / 447.9 / 463.3 | 456.3 / 450.2 / 462.3 |
+| AHEAD 32, error at one position | -7.0 to +8.2 | -8.6 to +0.1 | -6.1 to +1.5 | -5.2 to +2.4 | |
+| AHEAD 16, error at one position | -4.4 to +8.3 | -4.3 to -1.8 | -3.1 to +0.6 | -2.7 to +1.5 | |
+| AHEAD 8, error at one position | -3.2 to +5.8 | -3.5 to -1.7 | -3.9 to +0.6 | -3.8 to +1.0 | |
+| mean size of that error, 32 / 16 / 8 | 2.96 / 2.31 / 1.78 | 3.59 / 3.25 / 2.51 | 2.19 / 1.46 / 1.15 | 1.91 / 1.12 / 1.06 | |
+| correlation over 17-63, 32 / 16 / 8 | 0.79 / 0.88 / 0.98 | 0.93 / 0.99 / 0.99 | 0.91 / 0.99 / 0.99 | 0.92 / 0.98 / 0.99 | |
+| AHEAD 32 to 16, mean | -3.82 | -4.20 | -3.93 | -4.05 | -4.53 |
+| the same, position 55 | -2.5 | -2.5 | -5.2 | -5.2 | -6.1 |
+| AHEAD 16 to 8, mean | +11.63 | +13.77 | +13.32 | +13.04 | +13.03 |
+| the same, position 55 | +12.6 | +12.6 | **+15.4** | +15.4 | +12.1 |
+| bytes read, 12 points | all equal | all equal | **11 of 12 too high** by 1 or 2 experts (0.04 to 0.08 MB) | same as new | |
+| picture off, mean | -2.10 to -3.01 | -1.51 to -2.14 | **-1.63 to -2.92** | -1.50 to -2.25 | -4.43 |
+| picture off, position 55 | -3.28 to -4.11 | -3.28 to -4.11 | -3.22 to -4.03 | -3.17 to -4.02 | -4.2 |
+| board, first build | +0.84 to +0.90 | +0.64 to +0.69 | **+0.63 to +0.69** | +0.63 to +0.69 | +1.46 |
+| board, viz3 | +1.72 to +1.79 | +1.30 to +1.36 | **+1.43 to +1.49** | +1.60 to +1.67 | +3.20 |
+| board, viz4 | +1.05 to +1.11 | +0.83 to +0.88 | **+0.80 to +0.86** | +0.91 to +0.97 | +3.16 |
+| lanes | +2.03 to +2.10 | +1.72 to +1.79 | **+1.07 to +1.14** | +1.19 to +1.26 | +1.93 |
+| discs | 0.00 | 0.00 | 0.00 | 0.00 | -1.03 |
+
+Bold: worse than the old model. The SD checks (queue, collect, one job, batch of 32, probe token) use no part of this and are unchanged from the table above, misses included.
+
+### The frozen predictions, after the fact
+
+The frozen files are untouched. `prediction-system.json` was made with the older model, and its hash is of `system.py` in commit 9f7111748. These figures are **after the fact** and do not replace it:
+
+| change | frozen | new model, after the fact |
+|---|---|---|
+| 256 SD sectors, boot timing | +27.5 | +27.7 |
+| the same, fast copy | +5.4 | +5.5 |
+| picture 640 wide | +4.4 (2.9 to 6.7) | 1.8 to 5.0 |
+| AHEAD 16 to 8, mean / position 55 (console already known) | +11.1 / +12.5 | +13.3 / +15.4 |
+
+### Wrong or unproven
+
+- **Some of the better times come for a wrong reason.** With the slower expert choice the model reads one or two experts more than the console did. Before, all 12 points were equal. The time those reads add is part of the gain in the means and of the +15.4. I did not tune it away and do not know the cause.
+- The amount for "other" CPU work includes time no counter holds, so it leans on the normal build's total time at four positions of the recorded run. It is not fully independent of token times. Its lowest and highest values move the means by up to 0.5 ms.
+- The slowdown is measured in total, not per operation. The model spreads it by vector-chip traffic, with the ratio from the bus probe's CPU and vector-chip pair.
+- **The vector chip's own slowing is not in the default.** No existing console log has its launch times in a normal build. The "estimate" column takes it from the bus probe.
+- The mean picture cost is a third to two thirds of the console's, the board's a quarter to a half. The cause is open.
+
+### The one console test that would separate the vector chip's side
+
+The token ROM in its normal build with tensor64-speed's event trace (`evt.sh`, target `con-evt`, `-DN1_EVT`), position 55, one run. It would need an end time for each launch as well as the start. Compare each launch with the same launch in the serial trace: longer times are the vector chip's share. The trace also shows when each read-ahead starts, which would settle the extra reads.
+
+### Build next
+
+1. That one trace run, when the console is free.
+2. Find why the model reads one or two experts too many: compare the emulator's event trace of the normal build with the model around the expert choice. No console needed.
+3. Only then return to the picture and the board.
+
+Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
