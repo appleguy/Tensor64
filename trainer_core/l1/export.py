@@ -300,10 +300,42 @@ def _w4_shapes():
     return shapes
 
 
+def _w4_names() -> list:
+    names = ["embedding.weight"]
+    for index in range(STEMS + 1):
+        names += [f"dense.{index}.attention.{name}.weight" for name in DENSE_NAMES]
+        names += [f"dense.{index}.ffn.{name}.weight" for name in FFN_NAMES]
+    for index in range(len(LETTERS)):
+        names += [f"core.{index}.attention.{name}.weight" for name in DENSE_NAMES]
+        names += [f"core.{index}.adapters.{a}.{b}.weight" for a in (0, 1) for b in (0, 1)]
+    names += ["wide.gate.weight", "wide.up.weight", "wide.down.weight"]
+    names += ["engram.key.weight", "engram.value.weight"]
+    return names
+
+
+def check_tensors(model: dict, *, also=()) -> None:
+    """Refuse a checkpoint holding tensors that would be silently dropped.
+
+    ``route_ema`` is the only tensor the pack leaves out on purpose: it is
+    training-time routing state, and inference reads ``route_offset``.
+    """
+    known = {*_w4_names(), *GAINS, "route_offset", "route_ema",
+             "engram.filter", "engram.rows.weight", *also}
+    for index in range(len(LETTERS)):
+        known.update(f"core.{index}.{name}" for name in (*FFN_NAMES, "router.weight"))
+    unknown = [name for name in model if name not in known]
+    if unknown:
+        raise SystemExit(f"checkpoint tensors not exported: {unknown}")
+
+
 def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
                  engram_chunk: int = 65536, progress=None, w4_method="peak"):
     """Export one trainer checkpoint (``latest.pt`` state dict) to a pack."""
     model = state["model"]
+    # QK-norm gains are not packed: export_n1.py reads them from the checkpoint.
+    check_tensors(model, also=[f"{block}.attention.{kind}" for kind in ("q_norm", "k_norm")
+                               for block in (*(f"dense.{i}" for i in range(STEMS + 1)),
+                                             *(f"core.{i}" for i in range(len(LETTERS))))])
     identity = state.get("identity", {})
     refinement = int(model["wide.gate.weight"].shape[0])
     program = R1Architecture(refinement)
@@ -333,23 +365,7 @@ def export_model(state: dict, destination: Path, *, permit_exponents=(0, 1),
         source["w4_scale_method"] = w4_method
     writer = PackWriter(config, source)
     histogram = {}
-    w4_names = ["embedding.weight"]
-    for index in range(STEMS + 1):
-        for name in DENSE_NAMES:
-            w4_names.append(f"dense.{index}.attention.{name}.weight")
-        for name in FFN_NAMES:
-            w4_names.append(f"dense.{index}.ffn.{name}.weight")
-    for index in range(len(LETTERS)):
-        for name in DENSE_NAMES:
-            w4_names.append(f"core.{index}.attention.{name}.weight")
-        w4_names.append(f"core.{index}.adapters.0.0.weight")
-        w4_names.append(f"core.{index}.adapters.0.1.weight")
-        w4_names.append(f"core.{index}.adapters.1.0.weight")
-        w4_names.append(f"core.{index}.adapters.1.1.weight")
-    for name in ("wide.gate.weight", "wide.up.weight", "wide.down.weight"):
-        w4_names.append(name)
-    for name in ("engram.key.weight", "engram.value.weight"):
-        w4_names.append(name)
+    w4_names = _w4_names()
 
     for name in w4_names:
         if name not in model:

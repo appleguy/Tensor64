@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import quant
+from .export import check_tensors
 
 from .architecture import (
     BANKS, CONTEXT, EXPERTS, HASH_SALTS, HEAD, KV_HEADS, LETTERS, ORDERS, Q_HEADS, R1Architecture,
@@ -229,6 +230,7 @@ class Weights:
     """Lazily materialize matrices from the FP32 checkpoint or the W4 pack."""
 
     def __init__(self, pack, state: dict, refinement: int):
+        check_tensors(state)    # also refuses QK-norm, which this decoder does not apply
         self.pack = pack
         self.state = state
         self.refinement = refinement
