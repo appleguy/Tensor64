@@ -2,7 +2,8 @@
 # sd_states.sh DIR   put DIR/state.bin on the SD card as t64n1/states-<image>.bin (the name in DIR/n1_map.h) and check it by reading it back.
 # A ROM that the stored prompt states do not fit reads them from this file (n1_state.h). Runs on mac.local with nothing else using the console;
 # the console is switched off first, as in sd_table.sh.
-DEP="$HOME/T64-build/scan32-v4/dist/summercart64_payload/host-tools/sc64deployer -p ftdi://s:0x0403:0x6014:SC64A9NQ69"; D=${1:?dir}; C=/tmp/t64-states-check.bin
+S="$HOME/T64-build/sd-work"; mkdir -p "$S"    # not /tmp: macOS deletes files there
+DEP="$HOME/T64-build/scan32-v4/dist/summercart64_payload/host-tools/sc64deployer -p ftdi://s:0x0403:0x6014:SC64A9NQ69"; D=${1:?dir}; C=$S/t64-states-check.bin
 I=$(sed -n 's/^#define N1_IMAGE "\(.*\)"$/\1/p' "$D/n1_map.h"); [ -n "$I" ] && [ -f "$D/state.bin" ] || { echo "no N1_IMAGE or state.bin in $D"; exit 1; }
 F="t64n1/states-$I.bin"
 ls "$D"/*.needs-states >/dev/null 2>&1 || { echo "the states are in the ROMs, nothing to upload"; exit 0; }   # mkrom.py leaves that mark

@@ -35,7 +35,7 @@ case $cmd in
 build)
     [ ! -e "$W" ] || { echo "STOP: $W exists"; exit 2; }
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
-        if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(shasum -a 256 "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
+        if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(zhash "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
     python3 -I -B "$N/check_export.py" "$export_npz" --expect "${T64_EXPECT:-6eff533406b92096}" || { echo "STOP: export check failed; the card keeps what it has"; exit 5; }
     # a next-model export (its own T64_EXPECT) is built with 8-bit rows, 34 bytes each; T64_ROWS8=0 asks for 16-bit ones on purpose

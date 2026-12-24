@@ -11,7 +11,7 @@ test ! -e "$O"; mkdir -p "$O"; O=$(cd "$O" && pwd)
 cc -O3 -o "$O/order" "$H/order.c" -lpthread -lm
 export SLACKW=${SLACKW:-8} LAUNCH=$("$N/bin/mips64-elf-nm" "$T/obj/demotest.elf" | awk '/ __rsp_run_async$/ {print substr($1, length($1) - 7)}')
 mkdir "$O/build"; for f in "$B"/*; do case ${f##*/} in run-*|*.z64) ;; *) cp -cRp "$f" "$O/build/" ;; esac; done   # APFS clones, no second copy of img/
-(cd "$O/build/obj" && shasum *.o) > "$O/objects.sha"
+(cd "$O/build/obj" && zhash *.o) > "$O/objects.sha"
 one() { local p=$1 d=$O/lay-$1; mkdir -p "$d"; "$H/map.sh" "$T" "$B" "$p" "$d/map.txt" 2> "$d/map.log"
     nice -n 10 "$O/order" i "$d/map.txt" "$d/code.o" $((SEC / 3)) 4 1 "$T/trace.bin" > "$d/i.log" & local i=$!
     nice -n 10 "$O/order" d "$d/map.txt" "$d/data.o" "$SEC" 4 1 "$T/trace.bin" > "$d/d.log"; wait $i; }
@@ -23,5 +23,5 @@ for p in "$@"; do d=$O/lay-$p; E=$("$N/bin/mips64-elf-nm" "$B/obj/$p.elf" | awk 
     python3 "$H/units.py" "$O/build/obj/$p.map" > "$d/units.txt"; echo "== $p"; awk 'NR==1' "$d/i.log" "$d/d.log"; tail -qn1 "$d/i.log" "$d/d.log"
     python3 "$H/check.py" "$d/units.txt" "$d/code.o" "$d/data.o"
     for t in "$B" "$O/build"; do echo "$t" $("$N/bin/mips64-elf-nm" "$t/obj/$p.elf" | awk '/ (__bss_end|__text_end|__bss_start)$/ {print $3, $1}'); done; done
-(cd "$O/build/obj" && shasum *.o) | cmp - "$O/objects.sha" || { echo "STOP: relinking rebuilt an object file"; exit 1; }
-echo "object files unchanged"; (cd "$O" && shasum -a 256 *-rom.z64)
+(cd "$O/build/obj" && zhash *.o) | cmp - "$O/objects.sha" || { echo "STOP: relinking rebuilt an object file"; exit 1; }
+echo "object files unchanged"; (cd "$O" && zhash *-rom.z64)
