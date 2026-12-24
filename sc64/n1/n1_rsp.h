@@ -70,6 +70,13 @@ static int sc64_cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) {
 static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x53430000u | m); armed = m; arm_t = TICKS_READ(); }
 #endif
 static void ld_pause(void);
+#if defined(N1_SDL) && !defined(N1_EMU)     /* gateware image C: the cart reads the records itself while the PI streams (sdlist.h, used in sdf.h) */
+#include "sdlist.h"
+#define SL_AT 0x03F00000u                    /* cart SDRAM: 32 KiB above the ROM (the demo ROMs end near 0x03EE9800), below the save area */
+static int sl_have;
+#else
+#define sl_have 0
+#endif
 /* also stops the background reads until the model needs them again */
 #if defined(N1_SDF) && N1_SDF
 static void sf_end(void);
@@ -80,7 +87,7 @@ static void pi_disarm(void) { ld_pause(); sf_end(); if (armed) { disable_interru
 static void pi_dma(uint32_t ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = ram; REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; pi_idle(); REG(0x10) = 2; }
 static void pi_ready(void) {                   /* PWD0 window open; PI idle, interrupts off */
     if (cfg_dirty) { uint32_t v = 1; pi_boot(); for (int k = 0; k < 3 && v; k++) { sc64_cmd('C', 1, 0, 0); if (sc64_cmd('c', 1, 0, &v)) v = 1; } if (v) n1_err = "cfg 1 stuck"; cfg_dirty = v != 0; }
-    if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(2);
+    if (!armed || TICKS_READ() - arm_t > 46875u * 300) pi_arm(sl_have ? 14 : 2);   /* 14: clean first words, which ROM reads need while the cart writes SDRAM */
 }
 /* ---- background reads, driven by the PI interrupt while the CPU and RSP compute. One queue, started in order; an item starts once its memory is free:
  * need counts dense matrices released by their readers, tick counts finished expert pairs. Same PWD0 rules as n1_read. */
@@ -495,7 +502,7 @@ static uint32_t n1_lba(uint32_t r) { uint32_t s = r / N1_ROWS_PER_SECTOR; return
 /* start of a token, before its first cart read. The stock SD driver leaves ROM writes enabled (USB logging puts back what it found), so that setting is cleared and checked here every token */
 static void n1_ask(const uint32_t *row, int n) {
     uint32_t t = TICKS_READ(); sd_tok++; int hold = ld.hold; ld_pause(); sf_drain(); disable_interrupts(); pi_boot();
-    if (n && !(sf.state == SF_HUNG && sf_r(0x1FFF0000u) >> 31)) { sf.state = SF_IDLE; cfg_dirty = 1; pi_ready(); pi_boot(); for (int j = 0; j < n; j++) { sf.row[j] = row[j]; sf.lba[j] = n1_lba(row[j]); } sf.n = n; sf.j = sf.sub = 0; sf.lists++; sf.t = sf.t0 = t; sf.state = SF_RUN; sf_step(); }
+    if (n && !(sf.state == SF_HUNG && sf_r(0x1FFF0000u) >> 31)) { sf.state = SF_IDLE; cfg_dirty = 1; pi_ready(); pi_boot(); for (int j = 0; j < n; j++) { sf.row[j] = row[j]; sf.lba[j] = n1_lba(row[j]); } sf.n = n; sf.j = sf.sub = 0; sf.lists++; sf.t = sf.t0 = t; sf.state = SF_RUN; sl_start(); sf_step(); }
     enable_interrupts(); if (!hold) ld_resume(); sf.t_ask += TICKS_READ() - t; t_sd += TICKS_READ() - t;
 }
 /* the rows, SF_ROW bytes apart in the order asked, or 0: read them with n1_row() */
@@ -564,6 +571,9 @@ static const char *n1_setup(void) {
     if (!(sf_out = malloc_uncached_aligned(16, 8 * SF_ROW))) return "out of memory for the rows";
 #ifdef N1_EMU
     if (!(sf_tmp = malloc_uncached_aligned(16, N1_ROW_LOG))) return "out of memory for the rows";
+#endif
+#if defined(N1_SDL) && !defined(N1_EMU)
+    disable_interrupts(); sl_have = sl_open(SL_AT); pi_boot(); enable_interrupts(); debugf("SDL,list=%d\n", sl_have);
 #endif
 #endif
     register_PI_handler(ld_irq); set_PI_interrupt(1); return n1_err;

@@ -38,10 +38,27 @@ static void sf_take(int j) { pi_dma(PhysicalAddr(sf_tmp), 0x10000000u + n1_cart(
 static uint32_t n1_lba(uint32_t r);
 static void sf_take(int j) { pi_dma(PhysicalAddr(sf_out + SF_ROW * j), SF_BUF + 512 * j + N1_ROW_BYTES * (sf.row[j] % N1_ROWS_PER_SECTOR), SF_ROW); }
 #endif
+#if defined(N1_SDL) && !defined(N1_EMU)
+static int32_t sl_first;                       /* sf.sub 3: the reads are on the cart's list */
+static void sl_start(void) { if (!sl_have || (!sl.on && !sl_open(SL_AT))) return; sl_first = sl_queue(sf.lba, sf.n); if (sl_first >= 0) sf.sub = 3; }
+static void sl_step(void) {
+    if (TICKS_READ() - sf.t < 46875u * 3 / 10 * sf.n) return;    /* 0.3 ms per read: too early to ask */
+    sf.steps++; int bad = sl_poll();
+    if (!bad && !sl_ready(sl_first + sf.n - 1)) { if (TICKS_READ() - sf.t <= SF_LIMIT) return; bad = 1; }
+    if (bad) { sl_close(); wait_ms(5); sf.bad++; sf.state = SF_BAD; return; }          /* the caller reads the rows the stock way */
+    for (int j = 0; j < sf.n; j++) sl_take(sl_first + j, sf_out + SF_ROW * j, N1_ROW_BYTES * (sf.row[j] % N1_ROWS_PER_SECTOR), SF_ROW);
+    uint32_t t = TICKS_READ() - sf.t0; sf.t_done += t; if (t > sf.t_max) sf.t_max = t; sf.state = SF_DONE;
+}
+#else
+#define sl_start() ((void)0)
+#endif
 static void sf_cmd(int c, uint32_t a, uint32_t b) { sf_w(0x1FFF0004u, a); sf_w(0x1FFF0008u, b); sf_w(0x1FFF0000u, c); sf.t = TICKS_READ(); }
 /* PI idle, interrupts off. Leaves boot timing when it did anything */
 static void sf_step(void) {
     if (sf.state != SF_RUN) return;
+#if defined(N1_SDL) && !defined(N1_EMU)
+    if (sf.sub == 3) { sl_step(); return; }
+#endif
     pi_boot(); uint32_t v = sf_r(0x1FFF0000u); sf.steps++;
     if (sf.sub == 0 && !(v >> 31)) { sf_cmd('I', sf.lba[sf.j], 0); sf.sub = 1; v = 1u << 31; }
     else if (sf.sub == 2 && !(v >> 30)) {      /* read j is in the buffer: take its row, start the next */
@@ -55,6 +72,9 @@ static void sf_step(void) {
 /* before other SD or USB use: let a command that is still running end, and drop the rest */
 static void sf_drain(void) {
     if (sf.state != SF_RUN) return;
+#if defined(N1_SDL) && !defined(N1_EMU)
+    if (sf.sub == 3) { disable_interrupts(); while (sf.state == SF_RUN) sl_step(); sf.state = SF_IDLE; pi_boot(); enable_interrupts(); return; }
+#endif
     disable_interrupts(); pi_boot(); while (sf_r(0x1FFF0000u) >> 31) if (TICKS_READ() - sf.t > SF_LIMIT) { sf.state = SF_HUNG; break; }
     if (sf.state == SF_RUN) sf.state = SF_IDLE; enable_interrupts();
 }

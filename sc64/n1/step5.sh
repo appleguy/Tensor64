@@ -10,7 +10,7 @@ cmd=${1:?build, test or card}
 if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/integrated-20261214/sc64/step5-${2:?name}/exact"; fi   # a new test starts unproven
 if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
 # Typed questions and hidden table reads are on. T64_ASK=0 builds without typed questions, T64_SDF=0 without hidden reads.
-ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"; [ "${T64_HIRES:-0}" != 1 ] || XF="$XF -DN1_HIRES"
+ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"; [ "${T64_HIRES:-0}" != 1 ] || XF="$XF -DN1_HIRES"; [ "${T64_SDL:-0}" != 1 ] || XF="$XF -DN1_SDL"
 [ "${T64_VIZ:-0}" != 1 ] || { [ "${T64_HIRES:-0}" = 1 ] || { echo "STOP: T64_VIZ=1 needs T64_HIRES=1"; exit 2; }; XF="$XF -DN1_VIZ"; }   # live displays under the reply
 SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
@@ -68,6 +68,7 @@ build)
     scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
     TK=""; if [ "$ASK" != 0 ]; then scp -q "$W/n1_bpe.bin" "$W/n1_wp.bin" "mac.local:$T/"; scp -qr "$W/card" "mac.local:$T/"; TK="--tok ."; fi
+    [ "${T64_CARD_STATES:-0}" != 1 ] || TK="$TK --card-states"   # prompt states stay on the card, off the cartridge (mkrom.py)
     [ "${T64_AHEAD:-0}" != 1 ] || [ "$ASK" = 0 ] || XF="$XF -DN1_AHEAD"    # T64_AHEAD=1: a typed question is read while it is typed
     mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 N64_CFLAGS_X=\"$XF\" > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin $TK >/dev/null || exit 1; done && ls -l *-rom.z64"
     echo "built: $W (references), mac.local:$T (ROMs)";;
