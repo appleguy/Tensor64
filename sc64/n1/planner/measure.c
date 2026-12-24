@@ -24,7 +24,7 @@
 #define SLOTS_AT 0x03E00000u                   /* 512 KiB of cart SDRAM for queued reads */
 #define WINDOW (46875u * 20)                   /* 20 ms in COUNT ticks */
 
-DEFINE_RSP_UCODE(bwgen);
+DEFINE_RSP_UCODE(rsp_bwgen);
 static uint32_t boot_pi[4];
 static void pi_idle(void) { while (REG(0x10) & 3) {} }
 static void pi_profile(uint32_t lat, uint32_t pwd) { pi_idle(); REG(0x14) = lat; REG(0x18) = pwd; REG(0x1C) = 15; REG(0x20) = 0; }
@@ -167,7 +167,7 @@ static void run_mix(const mix *m, const char *set, int vi, int rep) {
     if (m->rsp) {
         uint32_t p[8] __attribute__((aligned(16))) = {PhysicalAddr(rspbuf), (512 * 1024 - 1), (uint32_t)m->rsp, (uint32_t)m->rsp_delay, (uint32_t)m->rsp_wr};
         data_cache_hit_writeback(p, sizeof p);
-        rsp_load(&bwgen); rsp_load_data(p, sizeof p, 0);
+        rsp_load(&rsp_bwgen); rsp_load_data(p, sizeof p, 0);
         SPS = SP_WSTATUS_CLEAR_SIG0;
     }
     volatile uint32_t *c = (volatile uint32_t *)cpubuf; uint32_t co = 0, po = 0, cpu_lines = 0, pi_n = 0, v = 0;
@@ -216,26 +216,28 @@ static void bus_part(void) {
     for (int vi = 1; vi >= 0; vi--) for (int rep = 0; rep < 3; rep++) for (int i = 0; i < n; i++) run_mix(&cell[(i * 7 + rep * 11) % n], set[(i * 7 + rep * 11) % n], vi, rep);
 }
 
+#define STAGE(x) debugf("PM,stage," x "\n")
 int main(void) {
-    t64_crash_recovery_install();
-    debug_init_usblog(); rsp_init();
+    debug_init_isviewer(); debug_init_usblog(); STAGE("first"); t64_crash_recovery_install(); STAGE("recovery");
+    rsp_init(); STAGE("rsp");
     for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i);
     display_init(RESOLUTION_640x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     surface_t *s = display_get(); graphics_fill_screen(s, graphics_make_color(0, 0, 40, 255));
-    graphics_draw_text(s, 40, 40, "T64 planner measure: running (a few minutes)"); display_show(s);
+    graphics_draw_text(s, 40, 40, "T64 planner measure: running (a few minutes)"); display_show(s); STAGE("display");
     /* one user per 1 MiB bank, so that shared DRAM rows are not part of the result */
-    cpubuf = memalign(1 << 20, 1 << 20); rspbuf = malloc_uncached_aligned(1 << 20, 1 << 20); fb = malloc_uncached_aligned(1 << 20, 1 << 20); land = malloc_uncached_aligned(1 << 20, 1 << 20);
-    if (!cpubuf || !rspbuf || !fb || !land) { debugf("PM,fail,memory\nSAVE_DMA_COMPLETE,DONE\n"); while (1) {} }
-    memset(cpubuf, 1, 1 << 20); data_cache_writeback_invalidate_all(); memset(rspbuf, 1, 1 << 20);
-    rdp_lists();
+    cpubuf = memalign(1 << 20, 1 << 19); rspbuf = malloc_uncached_aligned(1 << 20, 1 << 19); fb = malloc_uncached_aligned(1 << 20, 1 << 18); land = malloc_uncached_aligned(1 << 20, 1 << 19);
+    if (!cpubuf || !rspbuf || !fb || !land) { debugf("PM,fail,memory,%d\nSAVE_DMA_COMPLETE,DONE\n", get_memory_size()); while (1) {} }
+    memset(cpubuf, 1, 1 << 19); data_cache_writeback_invalidate_all(); memset(rspbuf, 1, 1 << 19); STAGE("memory");
+    rdp_lists(); STAGE("lists");
     wait_ms(3000);
     uint32_t lba0 = 0; int contig = 0; bool sd = debug_init_sdfs("sd:/", -1); FIL fil; FRESULT fr = sd ? f_open(&fil, "Tensor64 N1.z64", FA_READ) : FR_NOT_READY;
+    STAGE("card");
     if (fr == FR_OK) { FATFS *fs = fil.obj.fs; lba0 = fs->database + (fil.obj.sclust - 2) * fs->csize;
         contig = 1; for (uint32_t o = fs->csize * 512u; o < 56u << 20; o += fs->csize * 512u) { uint8_t q[4]; UINT g; f_lseek(&fil, o); f_read(&fil, q, 4, &g); if (fil.clust != fil.obj.sclust + o / (fs->csize * 512u)) { contig = 0; break; } } }
     disable_interrupts(); pi_boot(); cmd('C', 1, 0, 0); uint32_t v = 0; cmd('i', 0, 2, &v);
     say("PM,boot,sd=%d,file=%d,contiguous=%d,sdstat=%lu,vi_ctrl=%lx,vi_width=%lu,pi=%lu/%lu/%lu/%lu,mem=%lu", sd, fr, contig, (unsigned long)v,
         (unsigned long)VI_CTRL, (unsigned long)VI_WIDTH, (unsigned long)boot_pi[0], (unsigned long)boot_pi[1], (unsigned long)boot_pi[2], (unsigned long)boot_pi[3], (unsigned long)get_memory_size());
-    pi_part();
+    pi_part(); say("PM,stage,pi_done");
     bus_part();
     say("PM,bus_done,errors=%lu", (unsigned long)errors);
     if (contig && (v & 4)) sd_part(lba0, 56u << 11); else say("PM,sd_skipped");

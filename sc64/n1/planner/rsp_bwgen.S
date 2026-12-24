@@ -48,3 +48,5 @@ done:
     sw    $23, 0($0)
     break
     nop
+.data
+    .word 0, 0, 0, 0
