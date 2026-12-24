@@ -29,22 +29,24 @@ F32 = ("attention_gain", "ffn_gain", "reread_gain", "final_gain",
 W8 = ("embedding.weight",) + tuple(f"core.{i}.router.weight" for i in range(5))
 
 
-# A 128-wide hybrid expert is two console experts of 32 private + 32 shared hidden units (entries 2e and 2e+1).
+# A 128- or 256-wide hybrid expert is 2 or 4 console experts of 32 private + 32 shared hidden units (entries n*e to n*e+n-1).
 # The quantizer takes the hidden units in this order before it chooses scales, so the split below only cuts.
-HIDDEN_ORDER = [*range(32), *range(64, 96), *range(32, 64), *range(96, 128)]
+def hidden_order(hidden):
+    half = hidden // 2
+    return [i for q in range(hidden // 64) for i in (*range(32 * q, 32 * q + 32), *range(half + 32 * q, half + 32 * q + 32))]
 
 
-def halves(kind, stack):
-    """A 128-wide expert stack in HIDDEN_ORDER -> codes, scales, exponents of twice as many 64-wide experts."""
+def pieces(kind, stack, n):
+    """A (64*n)-wide expert stack in hidden_order -> codes, scales, exponents of n times as many 64-wide experts."""
     c, s = stack.codes, stack.scales                # [experts, rows, cols], [experts, 64-column groups, rows // 8]
     E, rows, cols = c.shape
     if kind == "down":                              # columns are hidden units: one scale group per half
-        c = c.reshape(E, rows, 2, cols // 2).transpose(0, 2, 1, 3).reshape(2 * E, rows, cols // 2)
-        s = s.reshape(2 * E, 1, rows // 8)
+        c = c.reshape(E, rows, n, cols // n).transpose(0, 2, 1, 3).reshape(n * E, rows, cols // n)
+        s = s.reshape(n * E, 1, rows // 8)
     else:                                           # rows are hidden units
-        c = c.reshape(2 * E, rows // 2, cols)
-        s = s.reshape(E, s.shape[1], 2, rows // 16).transpose(0, 2, 1, 3).reshape(2 * E, s.shape[1], rows // 16)
-    return c, s, np.repeat(np.asarray(stack.exponents, np.uint8), 2)
+        c = c.reshape(n * E, rows // n, cols)
+        s = s.reshape(E, s.shape[1], n, rows // (8 * n)).transpose(0, 2, 1, 3).reshape(n * E, s.shape[1], rows // (8 * n))
+    return c, s, np.repeat(np.asarray(stack.exponents, np.uint8), n)
 
 
 def sha256(path):
@@ -76,9 +78,10 @@ def main():
     model = state["model"]
     arrays, manifest = {}, {}
 
-    wide = int(pack.header["config"].get("expert_hidden", 64)) == 128
-    if wide and pack.header["config"].get("hidden_order") != HIDDEN_ORDER:
-        raise SystemExit("a 128-wide pack must be quantized in the console's hidden order (config hidden_order)")
+    hidden = int(pack.header["config"].get("expert_hidden", 64))
+    wide = hidden in (128, 256)
+    if wide and pack.header["config"].get("hidden_order") != hidden_order(hidden):
+        raise SystemExit("a wide pack must be quantized in the console's hidden order (config hidden_order)")
 
     for entry in pack.header["tensors"]:
         name = entry["name"]
@@ -87,7 +90,7 @@ def main():
         m = pack.w4(name)
         stack = isinstance(m, quant.W4Stack)
         if stack and wide:
-            codes, scales, exps = halves(name.rsplit(".", 1)[1], m)
+            codes, scales, exps = pieces(name.rsplit(".", 1)[1], m, hidden // 64)
         else:
             codes, scales = m.codes, m.scales
             exps = np.asarray(m.exponents, np.uint8) if stack else np.uint8(m.exponent)
