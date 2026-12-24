@@ -331,6 +331,30 @@ static void den_stems(int c) {
     /* the first experts of the next token: after the last matrix over their slot */
     for (int i = 0; i < nslot; i++) { int o = i * SLOT; slot[i].need = o < 264208 + 132112 ? c + 15 : o + SLOT <= D_H ? c + 12 : o + SLOT <= D_H + 132112 ? c + 13 : o < D_END ? c + 18 : 0; }
 }
+#ifdef N1_QUIET
+/* A quiet piece (n1_quiet) reads neither the rest of the coda nor the head, so the area is free for the next piece's stems as soon as the last pass lets go of it.
+ * Matrix k after the last visit: 0 the coda's k and v, 1 to 5 stem 0, 6 Engram, 7 to 11 stem 1, whose gate, up and down go over what stem 0 has finished with */
+enum { T1 = 132112, T2 = T1 + 264208, T3 = T2 + 132112, T4 = T3 + D_G, T5 = T4 + D_G, T6 = T5 + D_G, T7 = T6 + 132112, T8 = T7 + 264208, T9 = T8 + 132112, TAILS = 12 };
+_Static_assert((int)T9 <= (int)D_END, "stems after a quiet piece");
+static int tail_put(int k, int lim) {          /* 0: its place is not free yet */
+    static const int at[TAILS] = { 0, T1, T2, T3, T4, T5, T6, T7, T8, 0, D_G, 2 * D_G }, end[TAILS] = { T1, T2, T3, T4, T5, T6, T7, T8, T9, D_G, 2 * D_G, 3 * D_G }; static const uint8_t over[TAILS] = { [9] = 2, [10] = 4, [11] = 5 };
+    if (end[k] > lim) return 0; const int need = over[k] ? den_x + over[k] : 0;
+    if (!k) den_load(N1_DENSE[15][0].cart, 0, 4, 33024, 0);
+    else if (k < 6) den_layer(0, k - 1, at[k], need);
+#if N1_ROW_W == 32
+    else if (k == 6) den_load(N1_NGRAM[0][0].cart, at[k], 2, 66048, need);
+#else
+    else if (k == 6) den_wide(need);
+#endif
+    else den_layer(1, k - 7, at[k], need);
+    return 1;
+}
+/* the first experts of the next token: after the last matrix over their slot */
+static void tail_slots(int c) {
+    static const struct { int end; uint8_t k; } last[] = { { D_G, 10 }, { 2 * D_G, 11 }, { 3 * D_G, 12 }, { T5, 5 }, { T6, 6 }, { T7, 7 }, { T8, 8 }, { T9, 9 } };
+    for (int i = 0; i < nslot; i++) { int o = i * SLOT, n = 0; for (int j = 0, a = 0; j < 8; a = last[j++].end) if (o < last[j].end && o + SLOT > a && last[j].k > n) n = last[j].k; slot[i].need = n ? c + n : 0; }
+}
+#endif
 /* The slots after the first nbase lie in the part of the key and value cache that position p does not need yet, from its end downwards. They go to the held experts */
 enum { KVB = N1_WIN / 16 * N1_KVN * sizeof(n1_kvb) };
 static int slots_at(int p) { int n = (KVB - 16 - (p / 16 + 1) * (KVB / (N1_WIN / 16))) / SLOT; return nbase + (n < 0 ? 0 : n > NSLOT - nbase ? NSLOT - nbase : n); }
@@ -369,7 +393,11 @@ static void ex_plan(int site, const int16_t *q, int top, int sure) {
     if (own) for (int i = a; i < b; i++) if (slot[i].tick <= now) order[no++] = i;
     for (int w = 0; w <= 16; w++) for (int i = lo; i < nslot; i++) { int t = slot[i].tick - now; if ((w ? t == w : t <= 0) && !(own && !w && i >= a && i < b)) order[no++] = i; }
     void dense(void) { static const int at[7] = { 0, 264208, 264208 + 132112, 264208 + 132112 + D_G, 264208 + 132112 + 2 * D_G, D_H, D_T };
-        if (c) return; c = 1; for (int k = den_put - den_x; k < 7; k++) { if (k < 6 && site < LAST && at[k + 1] > SLOT * from[L + 1]) break; if (k < 5) den_layer(2, k, at[k], 0); else if (k == 5) den_load(N1_HEAD[0][0].cart, D_H, 10, 66048, 0); else den_load(N1_HEAD[0][10].cart, 0, 6, 66048, den_x + 2); } }
+        if (c) return; c = 1;
+#ifdef N1_QUIET
+        if (n1_quiet) { for (int k = den_put - den_x, n = site < LAST && N1_QUIET < 2 ? 1 : TAILS; k < n && tail_put(k, site < LAST ? SLOT * from[L + 1] : 1 << 30); k++) {} return; }
+#endif
+        for (int k = den_put - den_x; k < 7; k++) { if (k < 6 && site < LAST && at[k + 1] > SLOT * from[L + 1]) break; if (k < 5) den_layer(2, k, at[k], 0); else if (k == 5) den_load(N1_HEAD[0][0].cart, D_H, 10, 66048, 0); else den_load(N1_HEAD[0][10].cart, 0, 6, 66048, den_x + 2); } }
     for (int e = 0; e < top && f < no; e++) if (!(got >> e & 1)) { int i = order[f++]; if (slot[i].tick > now + EARLY) dense();
         ex.gitem[g] = ld.put; ex.gslot[g] = i; ex.gtick[g] = slot[i].tick; ex.gid[g++] = q[e]; ld_put(N1_EXPERT[M][q[e]], slot[i].p, 1, 0, XBYTES, slot[i].need, slot[i].tick); slot[i].tick = HELD; slot[i].who = -1; }
     dense(); ex.guesses = g; ld_resume();
@@ -401,7 +429,14 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
     if (site >= 4 && site < LAST) { int i; do i = next(site < KEPT_END - 1 ? 0 : from[5]); while (i >= 0 && slot[i].tick == HELD); if (i < 0) { n1_err = "adapter slot"; return; } ad.cart = N1_AD((site + 1) / 5, (L + 1) % 5)[0].cart; ad.slot = i; ad.tick = slot[i].tick; ad_put(); slot[i].tick = HELD; ex.first = ld.put; }
     static const uint8_t most[N1_PASSES] = { GUESS }; const int top = most[site == LAST ? 0 : (site + 1) / 5];
     ex_plan(site, ex.ids[site == LAST ? 0 : site >= 4 ? site - 4 : site + 1], site == LAST || (site < 4 && ex.last != LAST) ? 0 : top, 0);
-    if (site == LAST) { const int16_t *q = ex.ids[0]; int g = 0; slots_for(n1_st->n); den_next = den_x + 7; den_stems(den_x); ex.first = ld.put;
+    if (site == LAST) { const int16_t *q = ex.ids[0]; int g = 0; slots_for(n1_st->n);
+#ifdef N1_QUIET
+        if (n1_quiet) { den_next = den_x + 1; tail_slots(den_x); ex.first = ld.put;      /* ex_plan has queued the stems; the slots that are free first */
+            for (int e = 0, k = 0; k <= TAILS; k++) for (int i = 0, v = k ? den_x + k : 0; i < nslot && e < top; i++) if (slot[i].tick != HELD && slot[i].need == v) {
+                ex.gitem[g] = ld.put; ex.gslot[g] = i; ex.gtick[g] = slot[i].tick; ex.gid[g++] = q[e]; ld_put(N1_EXPERT[0][q[e++]], slot[i].p, 1, 0, XBYTES, slot[i].need, slot[i].tick); slot[i].tick = HELD; slot[i].who = -1; }
+            ex.guesses = g; ld_resume(); return; }
+#endif
+        den_next = den_x + 7; den_stems(den_x); ex.first = ld.put;
         for (int k = 0, e = 0, w = den_x; k < 4; k++) for (int i = 0, v = w + (k < 1 ? 12 : k < 2 ? 13 : k < 3 ? 0 : 15); i < nslot && e < top; i++) if (slot[i].tick != HELD && slot[i].need == (k == 2 ? 0 : v)) {      /* the slots that are free first */
             ex.gitem[g] = ld.put; ex.gslot[g] = i; ex.gtick[g] = slot[i].tick; ex.gid[g++] = q[e]; ld_put(N1_EXPERT[0][q[e++]], slot[i].p, 1, 0, XBYTES, slot[i].need, slot[i].tick); slot[i].tick = HELD; slot[i].who = -1; }
         ex.guesses = g; ld_resume(); }

@@ -36,6 +36,10 @@ int main(void) {
             memset(k_t, 0, sizeof k_t); memset(k_n, 0, sizeof k_n); memset(k_blk, 0, sizeof k_blk); k_cart = 0;
             static int ev_done; ev_on = i == 55 && !ev_done; if (ev_on) ev_n = 0;
 #endif
+            
+#ifdef N1_QUIET
+            n1_quiet = i < n - 1;
+#endif
             uint32_t a = TICKS_READ(); t = n1_step(s, i < n ? (int)id[i] : t, y); pi_disarm(); if (n1_sd_bad) { n1_sd_bad = 0; n1_err = "SD read"; } a = TICKS_READ() - a; line_out();
             if (!g_trace) { total += a / 46875.f; steps++; }
             debugf("T %lu %d %d %08lx %.1f\n", (unsigned long)q, i, t, (unsigned long)n1_crcf(y, 2048), a / 46875.); wait_ms(15);

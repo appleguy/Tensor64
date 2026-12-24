@@ -34,6 +34,10 @@ static void n1_read(void *dst, uint32_t off, uint32_t bytes);
 static uint8_t *n1_res;                       /* resident.bin, 8-byte aligned */
 static uint8_t *n1_buf;                       /* weight staging, 304 KiB */
 static const char *n1_err;
+#ifdef N1_QUIET
+static int n1_quiet;                          /* set before n1_step for a prompt piece that is not the last: nobody reads its scores, so the last layer only
+                                               * leaves its keys and values behind. No output matrix, no feed-forward, no head; y is not written, 0 is returned */
+#endif
 static uint32_t n1_sat;                       /* expert content lanes clipped to 16 bits */
 /* one layer's cache. Keys: dims down, 8 positions across. Values: positions down, 8 dims across. The attention kernel reads both as is.
  * On the console k and v are written uncached and never read by the CPU. */
@@ -774,6 +778,25 @@ static void n1_dense(float *x, int d, int gi, n1_kv *kv, int p) {
     n1_w4_go(1, 1, n1_load(b[4]), 1152); n1_w4_go(1, 2, n1_load(b[5]), 1152); n1_glu(a, 1, 1152); k = n1_w4_mul(a, 2, 0, 1152);
     n1_w4wide(r, n1_load(b[6]), 512, 1152, a, k); n1_freed(); n1_dead(a, sizeof a); for (int i = 0; i < 512; i++) x[i] += r[i]; n1_dead(r, 2048);
 }
+#ifdef N1_QUIET
+/* the last layer of a quiet piece: its keys and values, the same bits as n1_dense leaves */
+static void n1_keep(const float *x, int d, int gi, n1_kv *kv, int p) {
+    float *const z = N1_MF(0x800), *const k = N1_MF(0x1000), *const v = k; const t64_blk (*b)[sizeof N1_DENSE[0] / sizeof(t64_blk)] = N1_DENSE + 7 * d; const int at = d < 2 ? d : 7;
+    n1_kvb *o = N1_KVW(kv->b + N1_KVN * (p >> 4)); int8_t q[64] __attribute__((aligned(4)));
+    N1_SITE(gi - 2); float pk = n1_rms(z, x, RES_ATTENTION_GAIN + 2048 * gi); n1_w4_prep(0, z, 512, pk); n1_dead(z, 2048);
+#ifdef N1_RSP
+    const uint8_t *w = n1_load(b[1]);          /* k and v together */
+#else
+    uint8_t *w = n1_buf; n1_stage(b[1]); n1_buf += TILES(256, 512); n1_stage(b[2]); n1_buf = w;
+#endif
+    n1_w4_go(0, 0, w, 512);
+    n1_w4_get(k, 0, 0, 256); N1_QK(k, 4, RES_ATTENTION_K_NORM, at); n1_rope(k, 4, p); for (int h = 0; h < 4; h++) { n1_kvq(q, &kv->ks[h][p], k + 64 * h); for (int i = 0; i < 64; i++) o->k[h][p >> 3 & 1][i][p & 7] = q[i]; }
+    n1_w4_get(v, 0, 256, 256); for (int h = 0; h < 4; h++) { n1_kvq(q, &kv->vs[h][p], v + 64 * h); for (int g = 0; g < 8; g++) memcpy(o->v[h][g][p & 15], q + 8 * g, 8); } n1_dead(v, 1024);
+#ifdef N1_RSP
+    n1_idle();
+#endif
+}
+#endif
 #ifdef N1_HIRES   /* for the screen's monitor: the newest piece's row in each bank and the first read's gate (below 0: none) */
 static struct { uint32_t row[8]; unsigned active; float gate; } n1_seen = { .gate = -1 };
 #endif
@@ -879,6 +902,9 @@ static int n1_step(n1_state *s, int tok, float *y) {
 #endif
         n1_core(x, i % 5, i / 5, &s->kv[2 + i], p);
     }
+#ifdef N1_QUIET
+    if (n1_quiet) { n1_keep(x, 2, N1_SITES + 2, &s->kv[N1_SITES + 2], p); n1_rest(); return 0; }
+#endif
     n1_dense(x, 2, N1_SITES + 2, &s->kv[N1_SITES + 2], p); N1_SITE(99); N1_TRACE("coda.out", n1_crcf(x, 512));
     float a = n1_rms(z, x, RES_FINAL_GAIN); if (a < 1e-8f) a = 1e-8f; a /= 8191.f; float inv = 1.f / a;
     for (int i = 0; i < 512; i++) q[i] = n1_ri(z[i] * inv);

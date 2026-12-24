@@ -378,7 +378,13 @@ static void run(int q, int id, n1_samp sp) {
         uint32_t s0 = t_sd, c0 = t_pi, r0 = t_idle;
 #endif
         uint32_t a = TICKS_READ();
+#ifdef N1_QUIET
+        n1_quiet = i < n - 1;                  /* only the last piece of the prompt has scores that are read */
+#endif
         t = n1_step(n1_st, fed, y);
+#ifdef N1_QUIET
+        const int quiet = n1_quiet; n1_quiet = 0;
+#endif
 #ifdef N1_HIRES
         mon = i >= n - 1;          /* from the first word of the reply; a prompt taken from stored states computes no bank rows */
 #endif
@@ -412,7 +418,11 @@ static void run(int q, int id, n1_samp sp) {
           n1_go_on(); }
 #endif
 #ifdef SELFTEST
-        pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms);
+        pi_disarm();
+#ifdef N1_QUIET
+        if (quiet) debugf("Q %d %d %.1f\n", id, i, ms); else
+#endif
+        debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms);
 #ifdef N1_VIZ
         viz_log();
 #endif
@@ -556,7 +566,13 @@ static int ahead_step(void) {
 #if defined N1_EMU && N1_SDF
     emu_guess = ahead.sure >= 0;               /* the emulator's card model, see sdf.h */
 #endif
+#ifdef N1_QUIET
+    n1_quiet = 1;                              /* run() reads the last piece itself */
+#endif
     n1_step(n1_st, ab->want[n1_st->n], y);
+#ifdef N1_QUIET
+    n1_quiet = 0;
+#endif
 #if defined N1_EMU && N1_SDF
     emu_guess = 0;
 #endif
