@@ -30,8 +30,8 @@ static void sf_w(uint32_t a, uint32_t v) {
         } }
 }
 static uint32_t n1_lba(uint32_t r) { return 5000 + r / N1_ROWS_PER_SECTOR; }
-static uint32_t emu_row;
-static void sf_take(int j) { pi_dma(PhysicalAddr(sf_tmp), 0x10000000u + n1_cart(IN_OFF + 4096 + N1_ROW_LOG * (emu_row + j)), N1_ROW_LOG); uint32_t h; memcpy(&h, sf_tmp, 4); if (h != sf.row[j] || fw.at[j] != n1_lba(h)) n1_err = "model: wrong row"; memcpy(sf_out + SF_ROW * j, sf_tmp + 8, N1_ROW_BYTES); }
+static uint32_t emu_row; static int emu_guess;     /* reading on past a guessed end: those rows are not in the replay, they read as zeros */
+static void sf_take(int j) { pi_dma(PhysicalAddr(sf_tmp), 0x10000000u + n1_cart(IN_OFF + 4096 + N1_ROW_LOG * (emu_row + j)), N1_ROW_LOG); uint32_t h; memcpy(&h, sf_tmp, 4); int bad = h != sf.row[j] || fw.at[j] != n1_lba(h); if (bad && !emu_guess) n1_err = "model: wrong row"; memcpy(sf_out + SF_ROW * j, sf_tmp + 8, N1_ROW_BYTES); if (bad) memset(sf_out + SF_ROW * j, 0, N1_ROW_BYTES); }
 #else
 #define sf_r io_r
 #define sf_w io_w

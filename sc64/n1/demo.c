@@ -530,7 +530,14 @@ static void ahead_want(const char *s, int card) {
 }
 static int ahead_step(void) {
     if (!ahead.on || n1_err || n1_st->n >= nwant) return 0;
-    n1_step(n1_st, ab->want[n1_st->n], y); if (n1_sd_bad || n1_err) { pi_disarm(); n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
+#if defined N1_EMU && N1_SDF
+    emu_guess = ahead.sure >= 0;               /* the emulator's card model, see sdf.h */
+#endif
+    n1_step(n1_st, ab->want[n1_st->n], y);
+#if defined N1_EMU && N1_SDF
+    emu_guess = 0;
+#endif
+    if (n1_sd_bad || n1_err) { pi_disarm(); n1_sd_bad = 0; n1_err = 0; ahead.on = 0; } n1_go_on(); return 1;   /* run() reads it again */
 }
 /* The typist has stopped for a second: read on as if the question ends here, with "?" and the cue, so that Enter finds it read. What was read
  * before the guess stays; ahead_unguess goes back to it if the typing goes on another way */
