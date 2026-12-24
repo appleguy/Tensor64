@@ -98,7 +98,7 @@ tensor64-engram and tensor64-speed priced this tonight and I did not redo it: ab
 - The 433 ms needs the routes in advance, and each plan repeats one token for ever. Real text changes experts every token. The bound over four consecutive real tokens is similar (428.4).
 - The bound holds for today's order of CPU and vector-chip work, kernel times and 68 expert slots.
 - Memory contention is inside the measured times, not simulated again when the overlap changes. The time card interrupts take from CPU work is assumed to be zero.
-- SD, graphics and display have constants in `model.py` but no tasks in the schedule.
+- SD, graphics and display are tasks in `system.py` since 4:50 AM (last section), but `flow.py` and `bound.py` do not plan them: no best schedule or lower bound includes them.
 
 ## Build next
 
@@ -123,11 +123,105 @@ card build writes (they agree for the 15 prompt positions, then write different 
 
 - The wait for the dense matrices at position 55 now falls 6.2 ms in the model (38.0 to 31.8); the console's wait for the
   head's matrix fell 6.0 (21.5 to 15.5).
-- **Still wrong:** the model waits 3.1 ms more for experts and reads 0.4 MB more; the console read 0.1 MB less. The slot
+- **Solved at 4:50 AM (last section): this was the wrong text, and the read volume now matches.** As first written: the model waits 3.1 ms more for experts and reads 0.4 MB more; the console read 0.1 MB less. The slot
   policy in `ahead.py` matches `ex_plan` and `n1_prefetch` line by line. Cause not found.
 - No video cost is added: the calibration run showed a picture (see `measured.py`).
 
-**Blind prediction** (`data/prediction-ahead-8.json`, no console or emulator run of it yet): `AHEAD 8` instead of 16 costs
+**Blind prediction** (`data/prediction-ahead-8.json`; the console's answer is in the last section): `AHEAD 8` instead of 16 costs
 **+12.5 ms at position 55 and +11.1 ms on the mean of positions 6 to 63**, and reads 0.76 MB more. The model overstated the
 cost of re-reads last time by about 3 ms, so the measured loss may be smaller. One console run of three has read 4 ms low:
 judge it on the mean.
+
+## SD card, graphics chip and picture, and the right text (added 4:55 AM PST 12-24)
+
+**The planner now has SD reads, live drawing and the picture as tasks in the token (`system.py`), and reads exactly as many bytes as the console.** It still puts the time of extra work too low. Everything is simulated unless marked console.
+
+### What can now be planned
+
+| Added to the token | Change, ms |
+|---|---:|
+| 8 Engram rows from the SD card (position 55) | +0.2 |
+| 256 single SD sectors queued at the start and used at visit 6, copied at boot timing (mean) | +27.5 |
+| The same, copied at the fast card timing (mean) | +5.4 |
+| The same, but used at visit 2, boot / fast copy (position 55) | +52.7 / +30.5 |
+| 640-wide picture instead of 320 (mean; from the console's cost of the first picture) | +4.4 |
+
+"Mean" is over positions 6 to 63. The SD card works through its list alone (at most 63 waiting), and the CPU sees a finished read only when the running card transfer ends. The present picture adds nothing, because the calibration run had it on; only `display="off"` or `"32"` changes the time.
+
+### Best three findings for kernel authors
+
+1. **For SD tables, speed up the copy first.** Queueing a sector costs about 4 us of CPU and the card reads it in the background. Copying it into RAM at boot timing costs about 98 us with the card bus blocked. 256 sectors cost 22 ms less with the fast copy. Nobody has tried a fast copy of a sector that has just landed.
+2. **Then use the values late.** Used at visit 2 instead of 6, the same 256 sectors cost about 25 ms more, because the CPU waits for the SD card.
+3. **For live drawing, count CPU time, not pixels.** Blending the whole display area at every visit adds only 0.06 ms in the model. The CPU work that builds the drawing is what the model sees, and the console shows 1 to 2 ms more than that.
+
+### The wrong text: why re-reads looked overstated
+
+`measured.py` took its experts and forecasts from the card build, on the belief that the console times those words. It does not. The token ROM always takes the best word, the card build draws its words, and the two texts part at position 14 (word 385 against 317). I ran the token ROM itself in the emulator with tensor64-speed's forecast log: all 64 words and checksums equal the console's (`data/forecasts-token.json`).
+
+| Model against console | Card build's text | Right text |
+|---|---:|---:|
+| MB read at position 55, AHEAD 32 / 16 / 8 (console 20.78 / 20.70 / 21.65) | 20.86 / 21.28 / 21.89 | **20.78 / 20.70 / 21.65** |
+| MB read at positions 7, 23 and 39, three builds | not compared | all 9 equal to 0.01 |
+| Time per position, correlation over 17 to 63, AHEAD 32 / 16 / 8 | 0.44 / 0.52 / 0.49 | **0.79 / 0.88 / 0.98** |
+
+So the copy of the slot policy in `ahead.py` is right. Use `system.positions()` for the console's token ROM. `measured.py` and its data stay as they are because the frozen prediction names them.
+
+### Blind prediction AHEAD 8: the console's answer
+
+Measured by tensor64-sc64 at 4:39 AM, after the prediction was committed (063f3d62e). One run of each build; 64 of 64 words and checksums the same. The frozen file is unchanged.
+
+| AHEAD 16 to 8, ms | Predicted blind | Console | Model on the right text, afterwards |
+|---|---:|---:|---:|
+| Mean of positions 6 to 63 | +11.1 | **+13.0** | +11.6 |
+| Position 55 | +12.5 | **+12.1** | +12.6 |
+
+The size and direction were right, and the mean was 1.9 ms low. The good figure at position 55 was partly luck, since it was computed on another text. AHEAD 8 is slower: keep 16.
+
+### Every check against figures I did not fit, with the misses
+
+I had read these console figures before writing `system.py`, so they are not blind. `system.py --check` prints them all.
+
+| Check | Model | Console | |
+|---|---:|---:|---|
+| Queue 16 / 32 SD records, us | 76 / 140 | 75 / 138 | good |
+| Collect 16 / 32, us | 268 / 536 | 272 / 540 | good |
+| List of 32 sectors, us | 11,740 | 11,724 | good |
+| One read of 2 / 8 neighbouring sectors, us | 387 / 537 | 414 / 562 | 4 to 7% low |
+| One read of 1 / 4 / 16 beside card traffic, us | 362 / 437 / 738 | 360 / 446 / 788 | up to 6% low |
+| 63 records in the SD test's token, us (1 / 4 / 10 MiB) | +1,319 | +2,370 / +2,592 / +2,150 | **miss**, about 17 us a record |
+| 8 records in the same test at 10 MiB, us | +178 | -294 | **miss**, wrong sign |
+| The decoder's own 8 rows, ms a token | 0.2 | 0.5 | **miss** |
+| Picture off, mean, ms | -2.1 to -3.0 | -4.4 | **miss**, explains half to two thirds |
+| Picture off, position 55, ms | -3.3 to -4.1 | -4.2 | near, partly luck |
+| AHEAD 32 to 16, mean / position 55, ms | -3.8 / -2.5 | -4.5 / -6.1 | position 55 is a **miss** |
+| Expert board, three builds, mean, ms | +0.8 / +1.7 / +1.1 | +1.5 / +3.2 / +3.2 | **miss**, 0.6 to 2.1 low |
+| Lanes, mean, ms | +2.0 | +1.9 | good |
+| Discs, mean, ms | 0.0 | -1.0 | **miss**, unexplained |
+
+For the drawings the model was given the console's CPU time, so only the effect on the rest of the token is tested.
+
+### New blind prediction: `data/prediction-system.json`
+
+Written 4:50 AM, committed as a4a68e278, no console run yet. Mean of positions 6 to 63 against the same ROM without the change:
+
+- 256 SD sectors a token, used at visit 6, copied at boot timing: **+27.5 ms** (26.0 to 33.3).
+- The same with the fast copy: **+5.4 ms** (3.9 to 11.1).
+- Picture 640 wide instead of 320: **+4.4 ms** (2.9 to 6.7).
+
+The ranges are my judgement, not statistics. The file says what would prove each one wrong.
+
+### Wrong or unproven
+
+- **The good absolute means hide two errors.** Attention on the CPU grows from 11 ms at position 7 to 31 ms at 55 (console); the model keeps the cost of position 55 everywhere. It is up to 8 ms slow at early positions and 2 to 7 ms fast at late ones.
+- CPU and vector chip slow each other down when both use memory. That is not modelled. It may explain part of the low figures for late positions, the picture and the board. Not tested.
+- The 17 us a record in the SD test may be the test's own comparison of the data. That is my reading of its code, not tested.
+- The graphics chip's real time inside the decoder has not been measured.
+- `what_if.py`, the plans and the bound use the recorded token at position 55, which is the right text. They are not affected.
+
+### Build next
+
+1. Let attention cost depend on the position. The console logs already have the figures.
+2. Model CPU and vector chip sharing memory, then repeat the picture and board checks.
+3. Run the fast-copy case first of the three predictions: it decides whether large SD tables are affordable.
+
+Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709

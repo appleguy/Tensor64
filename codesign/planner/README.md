@@ -28,15 +28,16 @@ It takes the decoder's real order of work, the real card layout and real expert 
 
 ## Read-ahead: `ahead.py`, `measured.py`
 
-`ahead.py` replays the decoder's slot policy (`sc64/n1/n1_rsp.h`) to price a change in what is read ahead. `measured.py` runs it on a recorded emulator run (`data/forecasts.json`): the decoder's own forecast and the experts of the text the card build writes. Its frozen predictions are `data/prediction-*.json`; do not write them again.
+`ahead.py` replays the decoder's slot policy (`sc64/n1/n1_rsp.h`) to price a change in what is read ahead. `measured.py` runs it on a recorded emulator run (`data/forecasts.json`): the decoder's own forecast and the experts of the text the card build writes. Its frozen predictions are `data/prediction-*.json`; do not write them again. **That text is not the one the console's token ROM writes** (they part at position 14). To compare with console token timings use `system.positions()`, which has the token ROM's text (`data/forecasts-token.json`) and can add SD reads, drawing and another picture. `system_check.py` holds the console figures it is checked against.
 
 ## Run
 
     PY=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python
-    $PY -B test_planner.py                              # 16 tests, 20 s
+    $PY -B test_planner.py                              # 23 tests, 45 s
     $PY -B placed.py 0 55 plans/prompt0-position55.json 15 8      # prompt, position, file, seconds, threads; use x570 through run-on
     $PY -B what_if.py plans/what-if.json
     $PY -B model.py                                     # frozen predictions against the held-out console rows
     $PY -B measured.py                                  # AHEAD 32 and 16 on the recorded run
+    $PY -B system.py                                    # SD reads, drawing and picture as tasks; --check compares with the console
 
 `T64_SPEED` and `T64_MEASURE` move the two input folders. `data/predictions.json` is frozen: do not regenerate it.

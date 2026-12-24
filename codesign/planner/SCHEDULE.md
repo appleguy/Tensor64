@@ -18,4 +18,4 @@
 | `cpu_waits[]` | when the CPU waits and for what (`rsp`, `spin_rsp`, `rows`, `w8` = vector chip; `load`, `spin_load` = card). The CPU works the rest of the time |
 
 `from` can be negative and `to` can exceed the period: the stay began in the token before, or ends in the next one. To animate, draw each item also at ±`period_ms`.
-Not in the file, because the model has no task for it: SD reads, RDP, display refresh, cache misses, IMEM swaps (their cost is inside the measured times).
+Not in the file, because the plan has no task for it: SD reads, RDP and display refresh (`system.py` times them in the decoder's own order, but nothing plans them yet), cache misses, IMEM swaps (their cost is inside the measured times).
