@@ -293,7 +293,9 @@ static uint8_t *pb;                            /* uncached: us 2048, lut 2304, s
 #define HELD_SUM 48
 #endif
 enum { LAST = N1_SITES - 1, KEPT_END = 5 * (N1_PASSES - 1) };      /* the last core visit; the first one of the last pass, from which experts are not held */
-enum { D_G = 297232, D_H = 264208 + 132112 + 3 * D_G, D_T = D_H + 10 * 66048, D_END = D_T + 264208 + 132112 };
+/* The loader starts a burst 8 bytes early and puts those 8 back when the burst ends, so whatever it loads keeps 16 bytes free in front. Without them a load at
+ * D_T overwrote, for the length of the burst, the scales of pieces 1278 and 1279 at the end of the head's tenth block while they could still be read */
+enum { D_G = 297232, D_H = 264208 + 132112 + 3 * D_G, D_T = D_H + 10 * 66048 + 16, D_END = D_T + 264208 + 132112 };
 static n1_state *n1_st; static uint8_t *area; static int from[6], nbase; static n1_kvb *kvm;
 static struct { uint32_t cart; uint8_t *p; int item; } den[32]; static int den_put, den_x, den_next = -1;   /* queued, asked for; number of the next token's first one when queued */
 #if N1_TOPK > 32                               /* one bit per expert of a visit */
