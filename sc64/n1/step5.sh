@@ -11,6 +11,7 @@ if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-
 if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
 # Typed questions and hidden table reads are on. T64_ASK=0 builds without typed questions, T64_SDF=0 without hidden reads.
 ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"; [ "${T64_HIRES:-0}" != 1 ] || XF="$XF -DN1_HIRES"
+[ "${T64_VIZ:-0}" != 1 ] || { [ "${T64_HIRES:-0}" = 1 ] || { echo "STOP: T64_VIZ=1 needs T64_HIRES=1"; exit 2; }; XF="$XF -DN1_VIZ"; }   # live displays under the reply
 SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi

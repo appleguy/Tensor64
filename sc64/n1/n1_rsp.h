@@ -289,6 +289,9 @@ typedef uint32_t n1_mask;
 #endif
 /* the experts of a visit in the order they are used: item is the queue number that brings each one, rank its place in the routing order. After them the queue holds guesses for the next visit, then dense matrices */
 static struct { int site, t0, first, guesses, last, item[N1_TOPK]; uint8_t slot[N1_TOPK], rank[N1_TOPK], gslot[NSLOT], gid[NSLOT]; int gitem[NSLOT], gtick[NSLOT]; int16_t ids[N1_SITES][N1_TOPK]; } ex = { .site = -1, .last = -1 };
+#ifdef N1_VIZ
+static int ex_cut;
+#endif
 static struct { uint32_t cart; int item, slot, tick; } ad = { .slot = -1 }, ad_now = { .slot = -1 };     /* the adapters of the next visit and of this one, in expert slots */
 #if N1_ROW_W != 32
 /* 64-wide rows: the table's K and V matrices are twice as wide (four blocks). They are read once and stay in RAM; the queue keeps their place
@@ -371,6 +374,9 @@ static void n1_prefetch(int L, const int16_t *ids, int site) {
     uint8_t rank[256], idle[NSLOT]; int n = 0, f = 0, nf = 0, u = 0, lo = site < KEPT_END ? 0 : from[5], a = from[L], b = from[L + 1]; memset(rank, 255, sizeof rank); for (int e = 0; e < N1_TOPK; e++) rank[ids[e]] = e;
     if (ex.site != site) { for (int i = 0; i < nslot; i++) { slot[i].tick = 0; slot[i].who = -1; } ex.guesses = 0; ex.first = ld.put; }
     ld_cut(); const int cut = ld.put;
+#ifdef N1_VIZ
+    ex_cut = cut;                              /* what the queue brings after it was not foreseen */
+#endif
     int t0 = ex.t0 = ld.tick; n1_mask got = 0;
     if (site > 4) { uint32_t w = N1_AD(site / 5, L)[0].cart; if (ad.slot < 0 || ad.cart != w) { n1_err = "adapter order"; return; } if (ad.item > ld.put) ad_put(); slot[ad.slot].tick = t0 + 1; ad_now = ad; ad.slot = -1; }      /* its products end before the first pair */
     void use(int i, int item, int r, int hold) { ex.slot[n] = i; ex.item[n] = item; ex.rank[n] = r; got |= (n1_mask)1 << r; if (hold) { slot[i].tick = HELD; slot[i].who = L << 8 | ids[r]; } else { slot[i].tick = t0 + n / 2 + 1; slot[i].who = -1; } n++; }

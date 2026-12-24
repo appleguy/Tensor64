@@ -19,18 +19,27 @@ static void keys(void) {
     pressed |= (y != sy && y > 0 ? K_UP : 0) | (y != sy && y < 0 ? K_DOWN : 0) | (x != sx && x ? K_STYLE : 0); sx = x; sy = y;
     pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
 }
+#ifdef N1_VIZ                                 /* off by default: live displays under the reply (n1_viz.h) */
+static void viz_site(int i);
+#define VIZ_SITE(i) viz_site(i)
+#else
+#define VIZ_SITE(i) ((void)0)
+#endif
 #ifdef N1_AHEAD                               /* the buttons, and the keyboard while a typed question is read ahead */
 #if !defined N1_ASK || !defined N1_FACTS || !defined N1_MATCH
 #error N1_AHEAD needs N1_ASK, N1_FACTS and N1_MATCH
 #endif
 static void ahead_site(void);
-#define N1_SITE(i) ahead_site()
+#define N1_SITE(i) (ahead_site(), VIZ_SITE(i))
 #else
-#define N1_SITE(i) keys()
+#define N1_SITE(i) (keys(), VIZ_SITE(i))
 #endif
 #include "n1_rsp.h"
 #include "sc64aux.h"
 #include "vocab.h"
+#ifdef N1_VIZ
+#include "n1_viz.h"
+#endif
 #include "n1_state.h"
 #include "sampler.h"
 #ifdef N1_ASK                                  /* off by default: a question typed on an on-screen keyboard; the console turns it into piece ids */
@@ -86,8 +95,13 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #ifndef N1_FB
 #define N1_FB (N1_PASSES == 4 ? 1 : 2)         /* display buffers. 1 frees 153,600 bytes (3.7 expert slots), which 4 passes need */
 #endif
+#ifdef N1_VIZ
+#define TOP 2
+#define LINES 11                               /* the displays are in rows 14 to 19 */
+#else
 #define TOP 3
 #define LINES (ROWS - TOP - 3)
+#endif
 #define X0 20
 #ifdef N1_HIRES
 #define SCREEN_RES RESOLUTION_640x240
@@ -109,9 +123,15 @@ static const uint8_t bank_bits[8] = N1_BANK_BITS;
 static t64_ink ink; static const uint8_t *page = t64_font; static int mon;   /* mon: this is the reply, so the monitor may be drawn */
 static const char *const FACE[3] = { "crt", "plex", "pixel" }; static int face;
 #endif
+#ifdef N1_VIZ
+static int viz_gone;                               /* the reply has left the screen: draw the rows of the displays again, which erases them */
+#endif
 static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof col);
 #ifdef N1_HIRES
     mon = 0; n1_seen.gate = -1;
+#endif
+#ifdef N1_VIZ
+    if (vz && vz->on) { vz->on = 0; viz_gone = 1; }
 #endif
 }
 static void put(int r, int c, int k, const char *s) { for (; *s && c < COLS; s++, c++) { scr[r][c] = *s; col[r][c] = k; } }
@@ -144,6 +164,10 @@ static void show(void) {
     static int metered; static int inked; if (!inked++) t64_palette(&ink, 0x0A0E1EFF, PAL);
     if (!mon && metered) { memset(was[1], 0, COLS); metered = 0; }          /* not the reply any more: draw row 1 again, which erases the monitor */
 #endif
+#ifdef N1_VIZ
+    if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
+    if (viz_gone) { while (*DP_STATUS & (DP_STATUS_PIPE_BUSY | DP_STATUS_DMA_BUSY)) {} memset(was[14], 0, 6 * COLS); viz_gone = 0; }
+#endif
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) n += differs(r, c);
     if (n > 2 * COLS) { display_show(d); d = display_get(); }
 #ifdef N1_HIRES
@@ -154,7 +178,9 @@ static void show(void) {
         const char ch = scr[r][c] > ' ' ? scr[r][c] : ' '; was[r][c] = ch; wasc[r][c] = col[r][c];
 #ifdef N1_HIRES
         t64_cell(&tc, r, c, (unsigned char)ch, col[r][c]); }
+#ifndef N1_VIZ                               /* the strip shows the gate of every piece */
     if (mon && n1_seen.gate >= 0) { t64_meter(&tc, n1_seen.row, bank_bits, n1_seen.active, n1_seen.gate); metered = 1; }
+#endif
 #else
         if (ch == ' ') { graphics_draw_box(d, X0 + 8 * c, Y0 + PITCH * r, 8, 8, bg); continue; }
         uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), bg); graphics_draw_character(d, X0 + 8 * c, Y0 + PITCH * r, ch); }
@@ -254,7 +280,11 @@ static void run(int q, int id, n1_samp sp) {
     if (!got)
 #endif
     n1_st->n = 0;
-    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied"); float gen = 0; int ng = 0, i0 = 0;
+    clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied");
+#ifdef N1_VIZ
+    vz_init(); if (vz) { vz->words = 0; vz->on = 1; put(14, 1, GREEN, "sure"); put(14, 7, GOLD, "memory"); put(14, 16, DIM, "experts: RAM"); put(14, 30, RED, "cart"); }
+#endif
+    float gen = 0; int ng = 0, i0 = 0;
 #ifdef N1_FACTS
     static uint16_t fids[N1_ST_POS + 1 + 64]; static char ftext[N1_FACT_TEXT];
 #ifdef N1_SPLIT
@@ -314,6 +344,9 @@ static void run(int q, int id, n1_samp sp) {
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
+#ifdef N1_VIZ
+        if (i == i0 && vz) vz_line();
+#endif
         int fed = i < n ? ids[i] : t, forced = 0;      /* forced: the next piece is fixed already, nothing to choose */
 #ifdef N1_THINK
         if (th.phase == N1_CUE) fed = n1_think_next(&th);
@@ -321,7 +354,8 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef N1_SPLIT
         uint32_t s0 = t_sd, c0 = t_pi, r0 = t_idle;
 #endif
-        uint32_t a = TICKS_READ(); t = n1_step(n1_st, fed, y);
+        uint32_t a = TICKS_READ();
+        t = n1_step(n1_st, fed, y);
 #ifdef N1_HIRES
         mon = i >= n - 1;          /* from the first word of the reply; a prompt taken from stored states computes no bank rows */
 #endif
@@ -340,7 +374,13 @@ static void run(int q, int id, n1_samp sp) {
 #endif
         if (nf && copy) n1_fact_bias(y, ids, nf, ids + nf, n - nf, q >= NPROMPT ? N1_FACT_BIAS : N1_FACT_BIAS_HAND);
 #endif
+#ifdef N1_VIZ
+        if (i >= n - 1 && !forced) viz_look(y, nf ? -1 : t);
+#endif
         if (i >= n - 1 && !forced) t = n1_sample(y, n1_st->ids + start, i - start + 1, &sp);
+#ifdef N1_VIZ
+        if (i >= n - 1 && !forced) viz_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1);
+#endif
         float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef N1_SPLIT
         { float w[4] = { ms, (t_sd - s0) / 46875.f, (t_pi - c0) / 46875.f, (t_idle - r0) / 46875.f }; for (int j = 0; j < 4; j++) sum[j] += w[j];
@@ -349,7 +389,11 @@ static void run(int q, int id, n1_samp sp) {
           n1_go_on(); }
 #endif
 #ifdef SELFTEST
-        pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms); wait_ms(10); n1_go_on();
+        pi_disarm(); debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms);
+#ifdef N1_VIZ
+        viz_log();
+#endif
+        wait_ms(10); n1_go_on();
 #endif
         if (n1_err) { pi_disarm(); fail(n1_err, 1); return; }
 #ifdef N1_THINK
