@@ -37,5 +37,8 @@ class Times(unittest.TestCase):
 
 class Inputs(unittest.TestCase):
     def test_sectors(s): c = sdread.commands([5, 5, 6, 9, 200], g=3); s.assertEqual(c, [(5, 5), (200, 1)]); w = set(range(0, 3000, 7)); s.assertTrue(w <= {a + i for a, n in sdread.commands(w) for i in range(n)})
+    def test_sd_beside_cart(s):
+        for k in (1, 2, 4, 8, 16): s.assertAlmostEqual(model.sd_seen_us(k, 65536)[2] / 1292, 1, delta=.02)      # console, run-5: 1,292 us for every size behind 64 KiB transfers
+        for r in model.rows("sd", lambda r: r["load"] == "pi"): t, late, _ = model.sd_seen_us(int(r["sectors_or_depth"]), 4096); s.assertTrue(.93 * t < float(r["p50_us"]) < late and late - t < 86)      # 4 KiB transfers
     def test_frozen(s): s.assertEqual(json.load(open(HERE + "/data/predictions.json")).keys(), model.predict().keys())
 if __name__ == "__main__": unittest.main()

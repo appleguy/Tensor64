@@ -25,6 +25,11 @@ def line(points, x):
 def pi_us(profile, n): return line([(int(r["bytes"]), float(r["median_us"])) for r in rows("pi", lambda r: r["set"] == "fit" and r["profile"] == profile)], n)
 def sd_us(kind, path, k): return line([(int(r["sectors_or_depth"]), float(r["p50_us"])) for r in rows("sd", lambda r: r["set"] == "fit" and r["kind"] == kind and r["path"] == path)], k)
 
+def sd_seen_us(k, chunk):
+    """When the CPU can see a queued read of k sectors beside a stream of card transfers of chunk bytes: at the end of the transfer that runs when the read completes.
+    (earliest, latest, if both start together). The rule is tensor64-sc64's (planner-measure-20261224/RESULT.md); predict() keeps the old wrong assumption, because it is frozen."""
+    t, p = sd_us("one_job", "queued", k), pi_us("fast", chunk); return t, t + p, -(-t // p) * p
+
 NAMES = ("cpu", "rsp", "rdp", "pi")
 def shares(vi, cpu=0, cpu_gap=0, rsp=0, rsp_delay=0, rsp_wr=0, rdp=0, pi=0):
     """MB/s of each memory user when they run together. Alone rates and pairs are measured; in a larger mix each user's time per byte grows by the sum
@@ -56,7 +61,7 @@ def predict():
     out = {f"pi/{p}/{n}": pi_us(p, n) for p in ("fast", "slow", "boot") for n in (24, 72, 576, 1000, 1536, 3000, 6000, 10000, 41280, 50000, 100000)}
     for path in ("firmware", "queued"):
         for k in (2, 8): out[f"sd/one_job/{path}/{k}/none"] = sd_us("one_job", path, k)
-    for k in (1, 2, 4, 8, 16): out[f"sd/one_job/queued/{k}/pi"] = sd_us("one_job", "queued", k)      # assumed: a card stream does not slow the SD job
+    for k in (1, 2, 4, 8, 16): out[f"sd/one_job/queued/{k}/pi"] = sd_us("one_job", "queued", k)      # assumed: a card stream does not slow the SD job. Wrong beside long transfers, see sd_seen_us()
     out["sd/batch/queued/32/none"] = sd_us("batch", "queued", 32)
     for vi in (0, 1):
         for h in HELD:

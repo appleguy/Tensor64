@@ -60,7 +60,9 @@ Predictions were frozen at 12:52 AM (sha256 `1ae3d9b0…1364`) before I read any
 | Memory shared by three or four users, picture off | 47 | 2.4% | +124% |
 | Same, picture on | 47 | 4.9% | +124% |
 
-- **SD beside a card stream is wrong.** I assumed no effect. The console shows 1,292 µs for every size, about the length of one 64 KiB transfer, so completion probably becomes visible only between transfers. Alone, the two sizes were within 3.5%.
+- **SD beside a card stream: my frozen prediction was wrong beside 64 KiB transfers.** I assumed no effect; the console showed 1,292 µs for every size (-72% at worst, the row above). Alone, the two sizes were within 3.5%.
+  - Correction from tensor64-sc64, 12-24: 1,292 µs is not card latency. The CPU sees a finished read only when the running card transfer ends, and that was a 64 KiB one. With 4 KiB transfers the unloaded line holds, plus up to about 85 µs. The rule is now `model.sd_seen_us()`.
+  - sc64's current table uses 4 KiB transfers, so `model.py` now prints 3.5% median, -6.3% worst for this row. The 42.9% above is the score against the first table (their run-5) and stays as the record.
 - **The graphics chip's share is wrong** by up to a factor of two when others use memory. It does no work in this decoder, so the schedule is unaffected, but do not use `shares()` to plan graphics.
 - **No whole-token time was held out.** The 455.9 against 456.3 agreement is on calibration data.
 
@@ -70,7 +72,7 @@ tensor64-engram and tensor64-speed priced this tonight and I did not redo it: ab
 
 - One more neighbouring sector costs 25 µs, a new command 367 µs. For card time alone, reading through gaps of up to 14 sectors pays; their figure is 7.
 - 512 random sectors need about 177 ms of card time; in records of 4 sectors, about 56 ms (estimates). So make records of 4 sectors, queue at the token's start and use the values late.
-- Keep card transfers short while SD results are due, because of the 1,292 µs effect above.
+- Keep card transfers short while SD results are due, because a result is seen only when the running transfer ends (up to 1.3 ms behind 64 KiB, about 85 µs behind 4 KiB).
 
 ## Unproven
 

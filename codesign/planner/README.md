@@ -29,7 +29,7 @@ It takes the decoder's real order of work, the real card layout and real expert 
 ## Run
 
     PY=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python
-    $PY -B test_planner.py                              # 15 tests, 20 s
+    $PY -B test_planner.py                              # 16 tests, 20 s
     $PY -B placed.py 0 55 plans/prompt0-position55.json 15 8      # prompt, position, file, seconds, threads; use x570 through run-on
     $PY -B what_if.py plans/what-if.json
     $PY -B model.py                                     # frozen predictions against the held-out console rows
