@@ -29,6 +29,24 @@ F32 = ("attention_gain", "ffn_gain", "reread_gain", "final_gain",
 W8 = ("embedding.weight",) + tuple(f"core.{i}.router.weight" for i in range(5))
 
 
+# A 128-wide hybrid expert is two console experts of 32 private + 32 shared hidden units (entries 2e and 2e+1).
+# The quantizer takes the hidden units in this order before it chooses scales, so the split below only cuts.
+HIDDEN_ORDER = [*range(32), *range(64, 96), *range(32, 64), *range(96, 128)]
+
+
+def halves(kind, stack):
+    """A 128-wide expert stack in HIDDEN_ORDER -> codes, scales, exponents of twice as many 64-wide experts."""
+    c, s = stack.codes, stack.scales                # [experts, rows, cols], [experts, 64-column groups, rows // 8]
+    E, rows, cols = c.shape
+    if kind == "down":                              # columns are hidden units: one scale group per half
+        c = c.reshape(E, rows, 2, cols // 2).transpose(0, 2, 1, 3).reshape(2 * E, rows, cols // 2)
+        s = s.reshape(2 * E, 1, rows // 8)
+    else:                                           # rows are hidden units
+        c = c.reshape(2 * E, rows // 2, cols)
+        s = s.reshape(E, s.shape[1], 2, rows // 16).transpose(0, 2, 1, 3).reshape(2 * E, s.shape[1], rows // 16)
+    return c, s, np.repeat(np.asarray(stack.exponents, np.uint8), 2)
+
+
 def sha256(path):
     with open(path, "rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -58,14 +76,22 @@ def main():
     model = state["model"]
     arrays, manifest = {}, {}
 
+    wide = int(pack.header["config"].get("expert_hidden", 64)) == 128
+    if wide and pack.header["config"].get("hidden_order") != HIDDEN_ORDER:
+        raise SystemExit("a 128-wide pack must be quantized in the console's hidden order (config hidden_order)")
+
     for entry in pack.header["tensors"]:
         name = entry["name"]
         if entry["kind"] != "w4" or name in W8:
             continue
         m = pack.w4(name)
         stack = isinstance(m, quant.W4Stack)
-        arrays[f"{name}.codes"], arrays[f"{name}.scales"] = m.codes, m.scales
-        arrays[f"{name}.exp"] = np.asarray(m.exponents, np.uint8) if stack else np.uint8(m.exponent)
+        if stack and wide:
+            codes, scales, exps = halves(name.rsplit(".", 1)[1], m)
+        else:
+            codes, scales = m.codes, m.scales
+            exps = np.asarray(m.exponents, np.uint8) if stack else np.uint8(m.exponent)
+        arrays[f"{name}.codes"], arrays[f"{name}.scales"], arrays[f"{name}.exp"] = codes, scales, exps
         manifest[name] = "w4_stack" if stack else "w4"
 
     for name in W8:
