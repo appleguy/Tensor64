@@ -9,7 +9,11 @@ no added RAM, the same object files (checked). A layout belongs to one build; ru
     # 2. lay out a step5 build tree and write OUT/PROGRAM-rom.z64
     ./lay.sh TRACE_DIR BUILD_TREE OUT 600 demotest samptest demo     # about 12 min
 
-`step5.sh card` writes the tree's own unlaid ROM: to card a laid one, copy `OUT/demo-rom.z64` into the tree first.
+`step5.sh build` runs step 2 itself on every tree (`T64_LAY=0` skips it): the laid ROMs take the names `test` and `card`
+use, and the ones as linked are kept as `*-rom-unlaid.z64`. It orders from one stored trace, mac.local
+`T64-build/n1-lay-trace` (`T64_LAY_TRACE`), which pairs with a newer build section by section by name. An old trace
+costs some of the gain and cannot change an output. Make it again (step 1) after a large change to the decoder.
+The emulator build of step 1 is made with mac.local `T64-build/n1-speed/site2/mac_emu_x.sh` (not in the repo).
 `compare.py BASE NEW` compares two emulator runs token by token (ids, checksums, time, cache misses).
 
 `order.c` (tensor64-fpga, after tensor64-planner's `cplace.c`) replays every traced access against both caches for each

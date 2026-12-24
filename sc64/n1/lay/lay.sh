@@ -19,7 +19,7 @@ pids=(); for p in "$@"; do one "$p" & pids+=($!); done; for x in "${pids[@]}"; d
 for p in "$@"; do d=$O/lay-$p; E=$("$N/bin/mips64-elf-nm" "$B/obj/$p.elf" | awk '/ __text_end$/ {print substr($1, length($1) - 5)}')
     python3 "$H/mkld.py" "$N/mips64-elf/lib/n64.ld" "$d/n64.ld" "t=$d/code.o:$E" "b=$d/data.o"; rm -f "$O/build/obj/$p.elf"
     (cd "$O/build" && make "$p.z64" N64_LDFLAGS="-g -L$N/mips64-elf/lib -ldragon -lm -ldragonsys -T$d/n64.ld --gc-sections --wrap __do_global_ctors" > "$d/make.log" 2>&1 \
-        && python3 mkrom.py "$p.z64" img "$O/$p-rom.z64" --state state.bin --tok . > /dev/null) || { tail -20 "$d/make.log"; exit 1; }
+        && python3 mkrom.py "$p.z64" img "$O/$p-rom.z64" ${MKROM_ARGS:---state state.bin --tok .} > /dev/null) || { tail -20 "$d/make.log"; exit 1; }
     python3 "$H/units.py" "$O/build/obj/$p.map" > "$d/units.txt"; echo "== $p"; awk 'NR==1' "$d/i.log" "$d/d.log"; tail -qn1 "$d/i.log" "$d/d.log"
     python3 "$H/check.py" "$d/units.txt" "$d/code.o" "$d/data.o"
     for t in "$B" "$O/build"; do echo "$t" $("$N/bin/mips64-elf-nm" "$t/obj/$p.elf" | awk '/ (__bss_end|__text_end|__bss_start)$/ {print $3, $1}'); done; done

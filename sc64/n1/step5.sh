@@ -1,5 +1,6 @@
 #!/bin/bash
 # step5.sh build EXPORT.npz NAME   pack the export, make the host references and the ROMs. No console use.
+#                                  demotest, samptest and demo are then laid out for the caches (lay/, about 12 min; T64_LAY=0: as linked).
 # step5.sh test NAME               both self-tests against the host, then every expert read at fast timing; needs the console free.
 # step5.sh card NAME CARDFILE      after an exact test: put the Engram table and the demo ROM on the SD card as CARDFILE (a test name).
 #                                  T64_RELEASE=1 step5.sh card NAME   releases it as "Tensor64 N1.z64"; the previous one becomes the backup.
@@ -17,6 +18,7 @@ SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/spe
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
 W=$I14/sc64/step5-$name; T=T64-build/n1-step5-$name; BASE=T64-build/n1-p14   # BASE: generated files the program needs (fatfs, options, prompts.bin)
+LAY_TRACE=${T64_LAY_TRACE:-T64-build/n1-lay-trace}   # on mac.local: the stored cache trace the layout step orders from (lay/README.md)
 TOKENIZER=/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json
 mac() { ssh -o ServerAliveInterval=30 mac.local "bash -c '$1'"; }
 run() { # ROM RUN LOG DEADLINE
@@ -39,6 +41,7 @@ build)
     # a next-model export (its own T64_EXPECT) is built with 8-bit rows, 34 bytes each; T64_ROWS8=0 asks for 16-bit ones on purpose
     next=0; [ "${T64_EXPECT:-6eff533406b92096}" = 6eff533406b92096 ] || [ "${T64_ROWS8:-}" = 0 ] || next=1
     [ "$next" = 0 ] || [ "${T64_ROWS8:-}" = 1 ] || { echo "STOP: a next-model export needs T64_ROWS8=1"; exit 7; }
+    [ "${T64_LAY:-1}" = 0 ] || mac "[ -s ~/$LAY_TRACE/trace.bin ]" || { echo "STOP: no cache trace in mac.local:$LAY_TRACE (lay/README.md makes one), or build with T64_LAY=0"; exit 8; }
     mkdir -p "$W"
     [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
     if [ "${T64_ROWS8:-}" = 1 ]; then   # 8-bit table rows: the 16-bit image stays in img16
@@ -72,6 +75,12 @@ build)
     [ "${T64_CARD_STATES:-0}" != 1 ] || TK="$TK --card-states"   # prompt states stay on the card, off the cartridge (mkrom.py)
     [ "${T64_AHEAD:-0}" != 1 ] || [ "$ASK" = 0 ] || XF="$XF -DN1_AHEAD"    # T64_AHEAD=1: a typed question is read while it is typed
     mac "cd ~/$T && export N64_INST=\$HOME/.local/share/n64-toolchain && { make demo.z64 demotest.z64 samptest.z64 expcheck.z64 soak1.z64 soak2.z64 soak3.z64 N64_CFLAGS_X=\"$XF\" > build.log 2>&1 || { tail -30 build.log; exit 1; }; } && for p in demo demotest samptest expcheck soak1 soak2 soak3; do python3 mkrom.py \$p.z64 img \$p-rom.z64 --state state.bin $TK >/dev/null || exit 1; done && ls -l *-rom.z64"
+    # Cache layout: order code and static buffers from a stored cache trace and relink. The object files are the same ones and only addresses
+    # move; the ROMs written here are the ones `test` compares with the host word for word, and `card` takes only a tested demo ROM.
+    if [ "${T64_LAY:-1}" != 0 ]; then
+        scp -qr "$N/lay" "mac.local:$T/"
+        mac "cd ~/$T && { MKROM_ARGS=\"--state state.bin $TK\" bash lay/lay.sh ~/$LAY_TRACE . ~/$T-lay ${T64_LAY_SECONDS:-600} demotest samptest demo > lay.log 2>&1 || { tail -20 lay.log; echo STOP: layout failed, the ROMs are as linked; exit 1; }; } && for p in demotest samptest demo; do mv \$p-rom.z64 \$p-rom-unlaid.z64 && cp -c ~/$T-lay/\$p-rom.z64 \$p-rom.z64 || exit 1; done && awk \"/^==|as linked|best:|not where|unchanged/\" lay.log"
+    fi
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
     scp -q "$N/run_console.sh" mac.local:T64-build/n1/
