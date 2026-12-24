@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin] [--state STATE.bin] [--tok TABLEDIR]: program (< 2 MiB) + cart image + resident + inputs + stored prompt states (host_state.c)"""
+"""mkrom.py PROGRAM.z64 IMAGEDIR OUT.z64 [INPUTS.bin] [--state STATE.bin [--card-states]] [--tok TABLEDIR]: program (< 2 MiB) + cart image + resident + inputs + stored prompt states (host_state.c)"""
 import struct, sys, re, json, hashlib, os, subprocess, tempfile
-a = sys.argv[1:]; st = a.pop(a.index('--state') + 1) if '--state' in a else None; tk = a.pop(a.index('--tok') + 1) if '--tok' in a else None; p, d, o, *i = [x for x in a if x not in ('--state', '--tok')]; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
+a = sys.argv[1:]; card = '--card-states' in a; st = a.pop(a.index('--state') + 1) if '--state' in a else None; tk = a.pop(a.index('--tok') + 1) if '--tok' in a else None; p, d, o, *i = [x for x in a if x not in ('--state', '--tok', '--card-states')]; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
 m = json.load(open(d+'/manifest.json'))['files']; hd = open(d+'/n1_map.h').read()
 for f in ('cart.bin', 'resident.bin'): assert hashlib.sha256(open(d+'/'+f, 'rb').read()).hexdigest() == m[f]['sha256'], f+' differs from the manifest'
 with tempfile.TemporaryDirectory() as t: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_map.py'), d, t+'/m'], check=True); assert open(t+'/m').read() == hd, 'n1_map.h does not fit this image: run gen_map.py'
@@ -39,7 +39,7 @@ for a, n, *_ in heads:
     rom[a:a+66048] = q + struct.pack('>128f', *struct.unpack('>128e', rom[a+65536:a+65792])); assert n == 66048
 rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + (0x100000 if b'N1EMUGAP' in elf else 0x40000)        # N1_ST_OFF in n1_state.h
 for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
-if st and (at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > 0x3FE0000:    # they do not fit: the program reads them from the card
+if st and ((at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > 0x3FE0000 or card and b'N1EMUGAP' not in elf):    # they do not fit, or their room is wanted: the program reads them from the card (the emulator has none)
     print(f'stored states left out of the ROM: copy {st} to the card as t64n1/states-{s[16:80].rstrip(bytes(1)).decode()}.bin'); st = None; open(o + '.needs-states', 'w').close()
 elif os.path.exists(o + '.needs-states'): os.remove(o + '.needs-states')
 if st: assert len(rom) <= at, 'inputs reach into the stored states'; rom += bytes(at - len(rom)) + open(st, 'rb').read()
