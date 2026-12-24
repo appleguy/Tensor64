@@ -69,6 +69,10 @@ class System(unittest.TestCase):
         for name in ("plain", "serial"): [s.assertAlmostEqual(x["attn"] - x.get("rsp", dict(sums=0))["sums"], system.model.line(a, p), delta=.25) for p, x in system.counters("console/" + name).items()]        # and the plain build shows the same
         x = system.positions(at=(7, 55), grow=True); y = system.positions(at=(7, 55)); s.assertLess(x[7], y[7]); s.assertAlmostEqual(x[55], y[55], delta=.5)
     def test_sections(s): v = list(system.sections().values()); ops = timing.program()[0]; s.assertEqual(sum(o == ("launch", system.speed.SUMS) for i, o in enumerate(ops) if system.sections().get(i) == "attention"), 63); s.assertEqual(set(v), {"attention", "choose"})
+    def test_memory_costs_slots(s):
+        """The console kept 69 slots, and 62 with 307,200 bytes more of picture; a buffer that fits in what is left over costs none"""
+        s.assertEqual([system.lost(n) for n in (0, 30000, 37680, 37681, 307200)], [0, 0, 0, 1, 7])
+        at = range(6, 64, 8); s.assertEqual(system.positions(at=at, boot=69, memory=307200), system.positions(at=at, boot=62)); s.assertGreater(system.mean(at=at, boot=62), system.mean(at=at, boot=69))
     def test_shared_memory(s):
         z, m, f = system.token(), system.token(shared=True), system.misses(); s.assertEqual(system.faults(m), []); s.assertTrue(all(0 < f[k] < 1 for k in ("choose", "other"))); s.assertLess(max(f["net"]["attention"]), 0)       # the control shows no slowing
         cpu = lambda x, k: sum(b - a for n, a, b in x.work_log if n == k)

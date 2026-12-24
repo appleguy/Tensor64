@@ -350,3 +350,26 @@ Why none is the default: all three together have the closest token times, but th
 The one console run already named (normal build, event trace, position 55) also shows the time from the card wait to the first cut. That gives the slowdown before the cut directly. Until then I stop here.
 
 Author: health's planner helper (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## Memory is now priced (added 6 AM PST 12-24, asked by tensor64-ml)
+
+The frozen "wide picture" prediction missed: +4.4 ms (2.9 to 6.7) against **+8.69** on the console. It priced the picture's traffic and left out that its 307,200 bytes come out of the expert slots. The frozen file is untouched and stays a miss.
+
+`positions()` and `mean()` now take `memory=` (bytes the change needs) and `boot=` (slots at start-up without it). `lost()` uses the decoder's own rule: `N1_RESERVE` stays free, what lies above it goes first, then whole 41,312-byte slots. The heap figure (74,544 bytes left at 69 slots) is from the console log of that run.
+
+**After the fact**, mean of positions 6 to 63, 69 slots:
+
+| change | console (one run each) | planner, CPU work 0 / 50 / 100% memory |
+|---|---|---|
+| slots lost | 7 (69 to 62) | 7 |
+| 62 slots, picture unchanged | +5.28 | +4.62 |
+| 640x240 against 62 slots | +3.41 | +2.16 / +3.40 / +4.68 |
+| 640x240 as built | +8.69 | +6.78 / +8.02 / +9.31 |
+
+- The lost slots come out 0.66 ms (12%) too cheap. Cause not established.
+- One slot is worth about 0.75 ms a token on the console and 0.66 here, between 62 and 69 slots. So 40 KB of new buffer costs about that, unless it fits in the 37,680 bytes left over.
+- `memory=` defaults to 0: a case with new buffers must state them. The other frozen cases do not change; their buffers were in the control build too.
+
+    python -c "import system; print(system.mean(boot=69, memory=307200, display='32', cpu_mem=.5) - system.mean(boot=69))"
+
+health (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709

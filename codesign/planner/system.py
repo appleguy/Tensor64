@@ -233,9 +233,9 @@ def text(log=None):
         return measured.recorded()
     finally: measured.DATA = old
 
-def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=False, shared=False, spread=None, card=False):
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=False, shared=False, spread=None, card=False, memory=0, boot=None):
     """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}, or bytes over the card bus with what="moved". One token alone jumps by up to
-    1.3 ms when a foreground read just meets or misses a running transfer; the mean does not."""
+    1.3 ms when a foreground read just meets or misses a running transfer; the mean does not. memory: bytes the change takes from the heap, paid for in expert slots; boot: expert slots at start-up without the change (default measured.BASE)."""
     import ahead as A, measured
     route, fc = text(); real = T.program(); old = (T.program, A.M, A.NS); made = []; now = []
     class Run(System, old[1]):
@@ -247,9 +247,15 @@ def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, wh
     places(); softmax(); misses(spread, shared == "both", card) if shared and not isinstance(spread, dict) else None; out = {}
     try:
         T.program, A.M = (lambda: (Lazy(), *real[1:])), Run
-        for p in at: A.NS = A.slots(p, measured.BASE); ids = range(p - 2, p + 1); now[:] = ids; out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1][what]; assert not faults(made[-1]), faults(made[-1])[:3]
+        boot = measured.BASE if boot is None else boot
+        for p in at: A.NS = A.slots(p, boot - lost(memory)); ids = range(p - 2, p + 1); now[:] = ids; out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1][what]; assert not faults(made[-1]), faults(made[-1])[:3]
     finally: T.program, A.M, A.NS = old
     return out
+RESERVE = 0x9000    # n1_rsp.h N1_RESERVE
+FREE = 74544        # heap left at start-up on the console once the slots are taken (sc64/sdcopy-20261224, 69 slots); n1_rsp.h keeps RESERVE of it back
+def lost(bytes_, free=FREE):
+    """Expert slots that a buffer of this size costs: what the heap holds above the reserve goes first, then whole slots"""
+    return max(0, -(-(bytes_ - (free - RESERVE)) // T.SLOT))
 def mean(tasks=(), **k): p = positions(tasks, **k); return sum(p.values()) / len(p)
 
 def drawing(us, at, size=0, kind="fill"): return [(p, lambda m: m.draw(us / len(at), size / len(at), kind)) for p in at]
