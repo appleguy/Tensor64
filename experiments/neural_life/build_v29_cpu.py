@@ -48,7 +48,11 @@ BOUND_FAST=os.environ.get("V31_BOUND_FAST")=="1"
 FUSE_PAINT=os.environ.get("V31_FUSE_PAINT")=="1"
 FUSE_ROW=os.environ.get("V31_FUSE_ROW")=="1"
 FUSE_CDE=os.environ.get("V31_FUSE_CDE")=="1"
+TEACHER_CDE=os.environ.get("V31_TEACHER_CDE")=="1"
+GATHER_CDE=os.environ.get("V31_GATHER_CDE")=="1"
 FUSE_BADGE=os.environ.get("V31_FUSE_BADGE")=="1"
+BADGE_BOUNDED=os.environ.get("V31_BADGE_BOUNDED")=="1"
+RSP_ODD_COPY=os.environ.get("V31_RSP_ODD_COPY")=="1"
 FUSE_64=os.environ.get("V31_FUSE_64")=="1"
 FUSE_DIRECT=os.environ.get("V31_FUSE_DIRECT")=="1"
 FUSE_UNCACHED=os.environ.get("V31_FUSE_UNCACHED")=="1"
@@ -56,6 +60,7 @@ FUSE_CACHED64=os.environ.get("V31_FUSE_CACHED64")=="1"
 FUSE_NOSTORE=os.environ.get("V31_FUSE_NOSTORE")=="1"
 PALETTE_EXT=os.environ.get("V31_PALETTE_EXT")=="1"
 LIGHT_PACKED=os.environ.get("V31_LIGHT_PACKED")=="1"
+LIGHT_SPLIT=os.environ.get("V31_LIGHT_SPLIT")=="1"
 TEXTURE_SCHED=os.environ.get("V31_TEXTURE_SCHED")=="1"
 PIPE_REORDER=os.environ.get("V31_PIPE_REORDER")=="1"
 APPLY_BLOCK=os.environ.get("V31_APPLY_BLOCK")=="1"
@@ -88,6 +93,10 @@ RSP_META=os.environ.get("V31_RSP_META")=="1"
 PACK_TIMERS=os.environ.get("V31_PACK_TIMERS")=="1"
 MOTE_SPARSE_TEX=os.environ.get("V31_MOTE_SPARSE_TEX")=="1"
 MOTE_NO_FLAG=os.environ.get("V31_MOTE_NO_FLAG")=="1"
+MOTE_PACKED=os.environ.get("V31_MOTE_PACKED")=="1"
+RSP_OUT_WB_ONCE=os.environ.get("V31_RSP_OUT_WB_ONCE")=="1"
+RSP_FAST_CACHE=os.environ.get("V31_RSP_FAST_CACHE")=="1"
+RSP_SKIP_WAIT_INVAL=os.environ.get("V31_RSP_SKIP_WAIT_INVAL")=="1"
 STATE_GAP=int(os.environ.get("V31_STATE_GAP","0") or 0)
 MOTE_ROW_COUNTS=os.environ.get("V31_MOTE_ROW_COUNTS","")
 SNAPSHOT_FUSE=os.environ.get("V31_SNAPSHOT_FUSE")=="1"
@@ -95,7 +104,7 @@ TEXTURE_SEQ=os.environ.get("V31_TEXTURE_SEQ")=="1"
 PINS=os.environ.get("V31_LAYOUT_PINS")=="1"
 PIPE_PROF=os.environ.get("V31_PIPELINE_PROFILE")=="1"
 CPU_PROF=os.environ.get("V31_CPU_PROFILE")=="1"
-fasttag=("_texfast" if TEXTURE_FAST else "")+("_paintfast" if PAINT_FAST else "")+("_packfast" if VEC2_FAST_PACK else "")+("_scfast" if VEC2_FAST_SCATTER else "")+("_macrofast" if MACRO_FAST else "")+("_teachfast" if TEACHER_FAST else "")+("_tv2" if TEACHER_V2 else "")+("_nobi" if SKIP_OUT_WBINV else "")+("_pipe2" if PIPE2 else "")+("_dscatter" if DIRECT else "")+("_rspmeta" if RSP_META else "")+("_packu4" if PACK_U4 else "")+("_packcde" if PACK_CDE else "")+("_ewb" if PACK_EAGER_WB else "")+("_pi" if INVAL_POSTFLUSH else "")+("_rspdbg" if RSP_PROBE else "")+("_packt" if PACK_TIMERS else "")+("_pcde" if PAINT_CDE else "")+("_tcde" if TEXTURE_CDE else "")+("_sp2" if APPLY_SPARSE2 else "")+("_aasm" if APPLY_ASM else "")+("_erelu" if APPLY_EARLY_RELU else "")+("_bg" if APPLY_FUSED_BLEND and GATHER_FAST else ("_fb" if APPLY_FUSED_BLEND else "")+("_gf" if GATHER_FAST else ""))+("_smtex" if MOTE_SPARSE_TEX else "")+("_snapf" if SNAPSHOT_FUSE else "")+("_tseq" if TEXTURE_SEQ else "")+("_lf" if TEXTURE_LUT_FOLD else "")+("_s64" if TEXTURE_SPLIT64 else "")+("_fuserow" if FUSE_ROW else "")+("_fusecde" if FUSE_CDE else "")+("_fbadge" if FUSE_BADGE else "")+("_f64" if FUSE_64 else "")+("_fusedir" if FUSE_DIRECT else "")+("_func" if FUSE_UNCACHED else "")+("_c64" if FUSE_CACHED64 else "")+("_nost" if FUSE_NOSTORE else "")+("_palext" if PALETTE_EXT else "")+("_mnf" if MOTE_NO_FLAG else "")+(("_gap%d"%STATE_GAP) if STATE_GAP else "")+("_lpack" if LIGHT_PACKED else "")+("_tsched" if TEXTURE_SCHED else "")+("_mulsafe" if MUL_SAFE_SCHED else "")+("_asmfix" if MUL_FIX_ASM else "")
+fasttag=("_texfast" if TEXTURE_FAST else "")+("_paintfast" if PAINT_FAST else "")+("_packfast" if VEC2_FAST_PACK else "")+("_scfast" if VEC2_FAST_SCATTER else "")+("_macrofast" if MACRO_FAST else "")+("_teachfast" if TEACHER_FAST else "")+("_tv2" if TEACHER_V2 else "")+("_nobi" if SKIP_OUT_WBINV else "")+("_pipe2" if PIPE2 else "")+("_dscatter" if DIRECT else "")+("_rspmeta" if RSP_META else "")+("_packu4" if PACK_U4 else "")+("_packcde" if PACK_CDE else "")+("_ewb" if PACK_EAGER_WB else "")+("_pi" if INVAL_POSTFLUSH else "")+("_rspdbg" if RSP_PROBE else "")+("_packt" if PACK_TIMERS else "")+("_pcde" if PAINT_CDE else "")+("_tcde" if TEXTURE_CDE else "")+("_sp2" if APPLY_SPARSE2 else "")+("_aasm" if APPLY_ASM else "")+("_erelu" if APPLY_EARLY_RELU else "")+("_bg" if APPLY_FUSED_BLEND and GATHER_FAST else ("_fb" if APPLY_FUSED_BLEND else "")+("_gf" if GATHER_FAST else ""))+("_smtex" if MOTE_SPARSE_TEX else "")+("_snapf" if SNAPSHOT_FUSE else "")+("_tseq" if TEXTURE_SEQ else "")+("_lf" if TEXTURE_LUT_FOLD else "")+("_s64" if TEXTURE_SPLIT64 else "")+("_fuserow" if FUSE_ROW else "")+("_fusecde" if FUSE_CDE else "")+("_fbadge" if FUSE_BADGE else "")+("_badgeb" if BADGE_BOUNDED else "")+("_rspcopy" if RSP_ODD_COPY else "")+("_f64" if FUSE_64 else "")+("_fusedir" if FUSE_DIRECT else "")+("_func" if FUSE_UNCACHED else "")+("_c64" if FUSE_CACHED64 else "")+("_nost" if FUSE_NOSTORE else "")+("_palext" if PALETTE_EXT else "")+("_mnf" if MOTE_NO_FLAG else "")+("_mpk" if MOTE_PACKED else "")+("_owb" if RSP_OUT_WB_ONCE else "")+("_rspfastcache" if RSP_FAST_CACHE else "")+("_rspskipwait" if RSP_SKIP_WAIT_INVAL else "")+("_teachercde" if TEACHER_CDE else "")+("_gathercde" if GATHER_CDE else "")+(("_gap%d"%STATE_GAP) if STATE_GAP else "")+("_lpack" if LIGHT_PACKED else "")+("_tsched" if TEXTURE_SCHED else "")+("_mulsafe" if MUL_SAFE_SCHED else "")+("_asmfix" if MUL_FIX_ASM else "")
 if os.environ.get("V31_COMPACT_TAGS")=="1":
  # Keep ROM names under NAME_MAX (n64.mk appends .elf.stripped) for new candidates.
  for long_tag,short_tag in (
@@ -104,7 +113,9 @@ if os.environ.get("V31_COMPACT_TAGS")=="1":
   ("_fuserow","_fr"),("_fusecde","_fc"),("_fbadge","_bd"),
   ("_fusedir","_fd"),("_func","_uc"),("_palext","_pe"),
   ("_packcde","_pcd"),("_rspmeta","_rm"),("_dscatter","_ds"),
-  ("_tv2","_t2"),("_aasm","_aa"),
+  ("_tv2","_t2"),("_aasm","_aa"),("_badgeb","_bb"),("_rspcopy","_oc"),
+  ("_mpk","_mp"),("_owb","_ow"),("_rspfastcache","_rx"),("_rspskipwait","_sw"),
+  ("_teachercde","_tcd"),("_gathercde","_gcd"),
  ):
   fasttag=fasttag.replace(long_tag,short_tag)
 opt_tag=os.environ.get("V31_TAG","")
@@ -150,7 +161,11 @@ for name,layout,oracle,extra in [
  if FUSE_PAINT: flags["LIFE_FUSE_PAINT"]=1
  if FUSE_ROW: flags["LIFE_FUSE_ROW"]=1
  if FUSE_CDE: flags["LIFE_FUSE_CDE"]=1
+ if TEACHER_CDE: flags["LIFE_TEACHER_CDE"]=1
+ if GATHER_CDE: flags["LIFE_GATHER_CDE"]=1
  if FUSE_BADGE: flags["LIFE_FUSE_BADGE"]=1
+ if BADGE_BOUNDED: flags["LIFE_BADGE_BOUNDED"]=1
+ if RSP_ODD_COPY: flags["LIFE_RSP_ODD_COPY"]=1
  if FUSE_64: flags["LIFE_FUSE_64"]=1
  if FUSE_DIRECT: flags["LIFE_FUSE_DIRECT"]=1
  if FUSE_UNCACHED: flags["LIFE_FUSE_UNCACHED"]=1
@@ -158,6 +173,7 @@ for name,layout,oracle,extra in [
  if FUSE_NOSTORE: flags["LIFE_FUSE_NOSTORE"]=1
  if PALETTE_EXT: flags["LIFE_PALETTE_EXT"]=1
  if LIGHT_PACKED: flags["LIFE_LIGHT_PACKED"]=1
+ if LIGHT_SPLIT: flags["LIFE_LIGHT_SPLIT"]=1
  if TEXTURE_SCHED: flags["LIFE_TEXTURE_SCHED"]=1
  if PIPE_REORDER: flags["LIFE_PIPE_REORDER"]=1
  if APPLY_BLOCK: flags["LIFE_APPLY_BLOCK"]=1
@@ -191,6 +207,10 @@ for name,layout,oracle,extra in [
  if PACK_TIMERS: flags["LIFE_PACK_TIMERS"]=1
  if MOTE_SPARSE_TEX: flags["LIFE_MOTE_SPARSE_TEX"]=1
  if MOTE_NO_FLAG: flags["LIFE_MOTE_NO_FLAG"]=1
+ if MOTE_PACKED: flags["LIFE_MOTE_PACKED"]=1
+ if RSP_OUT_WB_ONCE: flags["LIFE_RSP_OUT_WB_ONCE"]=1
+ if RSP_FAST_CACHE: flags["LIFE_RSP_FAST_CACHE"]=1
+ if RSP_SKIP_WAIT_INVAL: flags["LIFE_RSP_SKIP_WAIT_INVAL"]=1
  if STATE_GAP: flags["LIFE_STATE_GAP"]=STATE_GAP
  if MOTE_ROW_COUNTS: flags["LIFE_MOTE_ROW_COUNTS"]=MOTE_ROW_COUNTS
  if SNAPSHOT_FUSE: flags["LIFE_SNAPSHOT_FUSE"]=1

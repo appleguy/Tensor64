@@ -41,6 +41,9 @@
 #ifndef LIFE_VEC2_RSP_META
 #define LIFE_VEC2_RSP_META 0
 #endif
+#ifndef LIFE_VEC2_ODD_COPY
+#define LIFE_VEC2_ODD_COPY 0
+#endif
 #ifndef LIFE_PACK_TIMERS
 #define LIFE_PACK_TIMERS 0
 #endif
@@ -686,6 +689,12 @@ bool lf2_wait_slot(lf2_output_t *out,unsigned slot);
 bool lf2_submit_direct_slot(const lf2_input_t *in,uint8_t *phase,
                             uint8_t *energy,unsigned slot);
 bool lf2_wait_direct_slot(unsigned slot);
+#endif
+#if LIFE_VEC2_ODD_COPY
+bool lf2_submit_odd_copy(const void *even,unsigned row_bytes,
+                         unsigned pair_stride_bytes,unsigned rows);
+bool lf2_finish_odd_copy(void);
+bool lf2_wait_odd_copy(void);
 #endif
 #if LIFE_FINE_PREFETCH
 /* Submit a whole band to one RSPQ fence; packets remain immutable until wait. */

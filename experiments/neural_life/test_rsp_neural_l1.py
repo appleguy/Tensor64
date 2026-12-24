@@ -18,7 +18,7 @@ int main(void){
             int32_t ref=0; int64_t acc=0;
             for(int j=0;j<LN_IN;j++){ref+=(int32_t)in[j]*life_w1[j][h]; acc+=((int64_t)in[j]*life_w1[j][h])*65536;}
             int16_t hi=(int16_t)(acc>>32), md=(int16_t)(acc>>16);
-            out.hm[(h>>3)*16+(h&7)]=hi; out.hm[(h>>3)*16+8+(h&7)]=md;
+            out.hm[h]=(int32_t)(((uint32_t)(uint16_t)hi<<16)|(uint16_t)md);
             int32_t got=ln_acc(&out,0,h);
             if(got!=ref)bad++; n++;
             if(ref<0?-ref>maxabs:ref>maxabs)maxabs=ref<0?-ref:ref;

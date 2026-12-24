@@ -17,6 +17,9 @@ RSPQ_DefineCommand LifeFineVec2_Run, 12
 #else
 RSPQ_DefineCommand LifeFineVec2_Run, 8
 #endif
+#if LIFE_VEC2_ODD_COPY
+RSPQ_DefineCommand LifeFineVec2_CopyOdd, 8
+#endif
 RSPQ_EndOverlayHeader
 RSPQ_EmptySavedState
 #if LIFE_VEC2_RSP_META
@@ -762,3 +765,27 @@ LF2_Group:
 #endif
     jr s7
     nop
+#if LIFE_VEC2_ODD_COPY
+/* Copy even scanlines to matching odd scanlines with the RSP DMA engine.
+ * 480i fine geometry: 512x2 B scanlines, 2048 B even/odd pair stride, 24
+ * rows per band (8 chunks of 3 rows = 1024 B x 3 at pitch 2048). Arguments:
+ * a0 even physical address (24-bit), a1 chunk count. LF2_HALO..LF2_OUT is
+ * reused as a 3-row staging buffer (3072 B). */
+LifeFineVec2_CopyOdd:
+    move s7,ra
+    move s0,a0
+    li t1,2048          # pair stride bytes
+    li t0,0x23ff        # DMA_SIZE(1024,3): 3 rows of 1024 B
+    li s5,5120          # 3*pair_stride - 1024 (next even row after odd)
+LF2_CopyChunk:
+    jal DMAIn
+    li s4,%lo(LF2_HALO)
+    addiu s0,s0,1024    # matching odd scanline
+    jal DMAOut
+    li s4,%lo(LF2_HALO)
+    addiu a1,a1,-1
+    bnez a1,LF2_CopyChunk
+    addu s0,s0,s5       # next even row (delay slot; harmless on exit)
+    jr s7
+    nop
+#endif

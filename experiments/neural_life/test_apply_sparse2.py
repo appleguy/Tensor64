@@ -14,12 +14,11 @@ SOURCE = r"""
 #include "life_apply_sparse2.h"
 static uint32_t rng=0xa154c3e9u;
 static uint32_t next(void){rng=rng*1664525u+1013904223u;return rng;}
-static void dense(const int16_t *hb,float neural[LIFE_C]){
+static void dense(const int32_t *hb,float neural[LIFE_C]){
     float a[LIFE_C];
     for(int c=0;c<LIFE_C;c++)a[c]=life_b2[c];
     for(int h=0;h<LIFE_H;h++){
-        int hi=(h/8)*16+(h%8),md=hi+8;
-        int32_t acc=(int32_t)(((uint32_t)(uint16_t)hb[hi]<<16)|(uint16_t)hb[md]);
+        int32_t acc=hb[h];
         float v=(float)acc*(LIFE_S1/128.f)+life_b1[h];
         if(!(v>0.f))continue;
         for(int c=0;c<LIFE_C;c++)a[c]+=v*life_w2_scaled[h][c];
@@ -27,16 +26,16 @@ static void dense(const int16_t *hb,float neural[LIFE_C]){
     for(int c=0;c<LIFE_C;c++)neural[c]=a[c]*.2f;
 }
 int main(void){
-    int16_t hb[80];
+    int32_t hb[LIFE_H];
     float reference[LIFE_C],candidate[LIFE_C];
     for(int iteration=0;iteration<50000;iteration++){
-        for(int j=0;j<80;j++){
-            uint16_t value=(uint16_t)(next()>>16);
-            if(iteration==0)value=0;
-            else if(iteration==1)value=UINT16_MAX;
-            else if(iteration==2)value=0x8000u;
-            else if(iteration==3)value=(j&1)?UINT16_MAX:0x8000u;
-            hb[j]=(int16_t)value;
+        for(int j=0;j<LIFE_H;j++){
+            uint32_t hi=(uint32_t)(next()>>16),lo=(uint32_t)(next()>>16);
+            if(iteration==0){hi=0;lo=0;}
+            else if(iteration==1){hi=0xffffu;lo=0xffffu;}
+            else if(iteration==2){hi=0x8000u;lo=0x8000u;}
+            else if(iteration==3){hi=(j&1)?0xffffu:0x8000u;lo=(j&1)?0xffffu:0x8000u;}
+            hb[j]=(int32_t)((hi<<16)|lo);
         }
         dense(hb,reference);
         life_apply_sparse2(hb,candidate);
@@ -48,7 +47,7 @@ int main(void){
             return 1;
         }
     }
-    puts("PASS 50,000 HI/MD cells; dense and sparse/threshold float bits equal");
+    puts("PASS 50,000 int32 cells; dense and sparse/threshold float bits equal");
     return 0;
 }
 """
@@ -90,12 +89,11 @@ static float rnd(void){
     uint32_t r=next();
     return ((float)(r>>8)/16777216.f)*2.5f-0.25f;
 }
-static void dense(const int16_t *hb,float neural[LIFE_C]){
+static void dense(const int32_t *hb,float neural[LIFE_C]){
     float a[LIFE_C];
     for(int c=0;c<LIFE_C;c++)a[c]=life_b2[c];
     for(int h=0;h<LIFE_H;h++){
-        int hi=(h/8)*16+(h%8),md=hi+8;
-        int32_t acc=(int32_t)(((uint32_t)(uint16_t)hb[hi]<<16)|(uint16_t)hb[md]);
+        int32_t acc=hb[h];
         float v=(float)acc*(LIFE_S1/128.f)+life_b1[h];
         if(!(v>0.f))continue;
         for(int c=0;c<LIFE_C;c++)a[c]+=v*life_w2_scaled[h][c];
@@ -103,17 +101,17 @@ static void dense(const int16_t *hb,float neural[LIFE_C]){
     for(int c=0;c<LIFE_C;c++)neural[c]=a[c]*.2f;
 }
 int main(void){
-    int16_t hb[80];
+    int32_t hb[LIFE_H];
     float neural[LIFE_C];
     float s[LIFE_C],dst_ref[LIFE_C],dst_got[LIFE_C];
     for(int iteration=0;iteration<50000;iteration++){
-        for(int j=0;j<80;j++){
-            uint16_t value=(uint16_t)(next()>>16);
-            if(iteration==0)value=0;
-            else if(iteration==1)value=UINT16_MAX;
-            else if(iteration==2)value=0x8000u;
-            else if(iteration==3)value=(j&1)?UINT16_MAX:0x8000u;
-            hb[j]=(int16_t)value;
+        for(int j=0;j<LIFE_H;j++){
+            uint32_t hi=(uint32_t)(next()>>16),lo=(uint32_t)(next()>>16);
+            if(iteration==0){hi=0;lo=0;}
+            else if(iteration==1){hi=0xffffu;lo=0xffffu;}
+            else if(iteration==2){hi=0x8000u;lo=0x8000u;}
+            else if(iteration==3){hi=(j&1)?0xffffu:0x8000u;lo=(j&1)?0xffffu:0x8000u;}
+            hb[j]=(int32_t)((hi<<16)|lo);
         }
         for(int c=0;c<LIFE_C;c++){
             if(iteration<4){

@@ -2,30 +2,63 @@
 """Neural Life frame solver: measured stages -> Tick resource DAG.
 
 This is an analysis tool, not a ROM builder. It takes the latest measured
-original-N64 stage means (143-A b8: b7 + hand-scheduled MIPS batch kernel
-fusing neural second-layer apply with blend and snapshot, build-lineage tag
-V31; lowest physical STG mean) and builds a deterministic CPU/RSP/DP/VI task
-graph, plus a small design-space table.
+original-N64 stage means (197-A oc16e: oc15pad plus split light-row upper/delta
+arrays and direct detail-LUT indexing in the non-V2 texture path, build-lineage
+tag V31; lowest physical STG mean) and builds a deterministic CPU/RSP/DP/VI
+task graph, plus a small design-space table.
 
 Evidence:
-  * stage totals: MEASURED-PHYS (143-A b8 STG, 64 display iterations, ROM
-    SHA-256 3492154b...). This supersedes 141-A b7 (18.317151 ms/frame,
-    d19f49ff...), 138-A b6 (18.564461 ms/frame, 3a74fca8...), 129-A b1
-    (18.616259 ms/frame, 04899e90...), 121-A (19.190854 ms/frame, 25d8452b...),
-    119-A (19.202), 111-A (21.710), 107-A (22.048), 105-A (22.246) and 102-A
-    (22.412).
-  * macro sub-stage split: MEASURED-PHYS proportions from the 140-A
-    CPU_SPLIT + RSP_NEURAL_PIPE capture (instrumented STG twin of b6, steady
-    last 8 of 18 blocks) scaled to the 141-A b7 macro total, then the b8
-    delta assigned to apply because b8 only replaces the apply/blend kernel.
-    The 140-A capture shows fused snapshot cost folded into neural/apply
-    (snapshot counter ~0.004 ms/step) and gather down to ~2.44 ms/step. No
-    fresh instrumented profile of b8 has been captured yet.
+  * stage totals: MEASURED-PHYS (197-A oc16e STG, 64 display iterations, ROM
+    SHA-256 1cb8f316...; fresh recheck 199-A 15.560655 ms/frame). Paired 128
+    frames against oc15pad (196-A/197-A and 198-A/199-A pairs): total
+    -0.163793 ms/frame (se 0.003884, 95% CI [-0.171479, -0.156107],
+    128/128 frames); macro +0.004038 (CI crosses zero), fine -0.001732 (CI
+    crosses zero), texture -0.166087 (se 0.002509, CI [-0.171053, -0.161121],
+    128/128), paint -0.000012 ms. This supersedes 187-A oc15pad (15.723735
+    ms/frame, d8fbf6a1...), 169-A oc11 (15.844672 ms/frame, b4590f70...), and
+    earlier oc10 (16.017964), oc8 (16.601544), oc7 (16.661605), oc6
+    (16.740586), oc5 (16.801138), oc4 rejected (17.195470), oc3 (17.182672),
+    ocbb2 (17.295876), b8 (17.477954), b7 (18.317151), b6 (18.564461), b1
+    (18.616259), 121-A (19.190854), 119-A (19.202), 111-A (21.710), 107-A
+    (22.048), 105-A (22.246) and 102-A (22.412). Oc9 (V31_BOUND_FAST,
+    7e64d28f...) passed its Ares STG gate but was not physically tested, has
+    no checked twin, and was not promoted. Oc15 (int32 apply without layout
+    pad) measured 15.799028 ms/frame but was not promoted: paired total vs
+    oc11 was -0.044511 ms/frame (se 0.022790, CI [-0.090091, +0.001068],
+    22/64) with reproducible fine (+0.069580, CI [0.064764,0.074395], 0/64)
+    and texture (+0.013206) regressions; its .text was 512 B shorter, shifting
+    every post-apply helper down by 512 B. Oc15pad adds 512 B of generated
+    .text pad after life_apply_sparse2_batch, restoring oc11 post-apply helper
+    addresses (lf2_init 0x80017900, lf2_submit_direct_slot 0x80017940,
+    lf2_wait_direct_slot 0x80017a60, ln_init 0x80017d40, ln_wait 0x80017f80,
+    data_cache_hit_writeback 0x80018020) and recovering fine/texture. Oc16e
+    keeps that layout and replaces the packed light row with separate
+    uint16_t upper / int16_t delta arrays plus direct detail-LUT indexing,
+    cutting texture 5.550457 -> 5.384086 ms in the 196-A/197-A pair (-0.166371,
+    se 0.003622, CI [-0.173608, -0.159134], 64/64) while macro and fine stayed
+    flat.
+  * macro sub-stage split: MEASURED-PHYS proportions from the fresh 189-A
+    oc15pad CPU_PROFILE diagnostic (non-STG profiled twin SHA b86fce7e...,
+    45 s deadline, 58 CPU_SPLIT / 57 RSP_NEURAL_PIPE blocks of 16 steps,
+    46.875 MHz ticks): per macro step gather 90,068, teacher 314,526, fence
+    wait 360, apply 342,856, snapshot 205, clear 0, particles 116,159, trail
+    145,896, other 317 ticks; neural total = gather+teacher+wait+apply =
+    747,810 ticks/step. The profile twin's macro_ticks_per_frame mean is
+    340,340 vs the 187-A oc15pad STG physical 347,614 (~2.1% lower), so only
+    the per-step proportions are used, scaled to the 197-A physical macro
+    total (347,756 ticks/frame).
   * fine sub-stage windows: SIM-PIPE-UNVALIDATED proportions from the V27
-    same-geometry tile profile, scaled to the 143-A b8 fine total.
+    same-geometry tile profile, scaled to the 197-A oc16e fine total
+    (2.754758 ms).
+  * texture: MEASURED-PHYS stage decompositions. Oc16e's split light rows and
+    direct detail-LUT index cut texture 5.550611 -> 5.384086 ms in the
+    198-A/199-A pair (-0.165803, se 0.003503, CI [-0.172803, -0.158803],
+    64/64) with macro/fine flat; 197-A vs 196-A gives the same texture result
+    (-0.166371 ms). The remaining texture work is still CPU-serial. These are
+    MEASURED-PHYS stage decompositions and are not modelled as separate tasks.
   * task schedule: SIM-UNVALIDATED. A simulated span is not an observed
     hardware stall and says nothing about TV visibility.
-  * per-frame trace: MEASURED-PHYS-USB (143-A b8 64-frame STG rows).
+  * per-frame trace: MEASURED-PHYS-USB (197-A oc16e 64-frame STG rows).
 
 Run from the repo root or this directory:
   python3 experiments/neural_life/life_frame_solver.py --out build/life_solver.json
@@ -51,37 +84,35 @@ TICKS_PER_MS = 46_875
 BANDS = 10
 TILES_PER_BAND = 24
 
-# 143-A b8 fixed-safe physical STG stage means (ms per display iteration, 64
-# frames). Exact STG-row means from the 256 rows (256 / 64 = 4 stages per frame).
-MACRO_MS = 8.733373
-FINE_MS = 2.876312
-TEXTURE_MS = 5.868156
-PAINT_MS = 0.000112
-FRAME_MS = 17.477954
-_PREV_B7_MACRO_MS = 9.606333
+# 197-A oc16e fixed-safe physical STG stage means (ms per display iteration,
+# 64 frames). Exact STG-row means from the 256 rows (256 / 64 = 4 stages/frame).
+MACRO_MS = 7.418801
+FINE_MS = 2.754758
+TEXTURE_MS = 5.384086
+PAINT_MS = 0.000224
+FRAME_MS = 15.557869
 
-# 140-A physical diagnostic per macro step (Count ticks, steady last 8 of 18
-# blocks reported by the CPU_PROFILE STG twin of b6); used as proportions
-# scaled to the 141-A b7 macro mean, then shifted to the 143-A b8 macro mean
-# with the b8 delta assigned to apply (b8 only replaces the apply/blend kernel).
-# Fused snapshot work is folded into the neural/apply path, so the snapshot
-# counter is near zero; neural 938,320 ticks/step ~= gather+teacher+wait+apply
-# (938,318).
+# Fresh 189-A oc15pad physical CPU_PROFILE per macro step (Count ticks, mean of
+# 58 CPU_SPLIT / 57 RSP_NEURAL_PIPE blocks, steps=16, 46.875 MHz). The profiled
+# non-STG twin ran ~2.1% below the STG physical macro total (340,340 vs 347,614
+# ticks per display frame), so these raw per-step proportions are scaled to the
+# 197-A physical macro total (347,756 ticks/frame). Snapshot is inline, clear is
+# zero under packed motes, and neural = gather+teacher+wait+apply.
 _PHYS_MACRO_STEP = {
-    "gather": 114_476,
-    "teacher": 362_830,
-    "wait": 10_742,
-    "apply": 450_270,
-    "snapshot": 173,
-    "clear": 30_016,
-    "particle": 148_942,
-    "trail": 160_720,
-    "other": 313,
+    "gather": 90_068,
+    "teacher": 314_526,
+    "wait": 360,
+    "apply": 342_856,
+    "snapshot": 205,
+    "clear": 0,
+    "particle": 116_159,
+    "trail": 145_896,
+    "other": 317,
 }
 
 # V27 same-geometry per-tile pipeline windows (Count ticks). These were
 # measured on the older 512x240 pack path; they are scaled as a whole to
-# the 143-A b8 fine total, so only their relative proportions are used.
+# the 197-A oc16e fine total, so only their relative proportions are used.
 _V27_SUBMIT = 2_117
 _V27_PREPARE = 13_410
 _V27_JOIN = 893
@@ -94,12 +125,12 @@ def ms(value: float) -> int:
 
 
 def _scale_macro() -> dict[str, int]:
-    old_total = ms(_PREV_B7_MACRO_MS)
-    raw_total = sum(_PHYS_MACRO_STEP.values())
-    out = {k: round(old_total * v / raw_total) for k, v in _PHYS_MACRO_STEP.items()}
-    out["apply"] += old_total - sum(out.values())
+    """Scale fresh 189-A per-step profile proportions to the 197-A macro total."""
     total = ms(MACRO_MS)
-    out["apply"] += total - old_total
+    raw_total = sum(_PHYS_MACRO_STEP.values())
+    out = {k: round(total * v / raw_total) for k, v in _PHYS_MACRO_STEP.items()}
+    # Keep the exact total: absorb rounding residual on apply (largest part).
+    out["apply"] += total - sum(out.values())
     return out
 
 
@@ -207,7 +238,7 @@ def run(tasks: list[Task]) -> dict:
         "utilization": {k: round(v * 100, 2) for k, v in schedule.resource_utilization.items()},
         "busy_ms": {k: round(v / TICKS_HZ * 1000, 3) for k, v in schedule.resource_busy_ticks.items()},
         "spans": spans,
-        "trace": chrome_trace(schedule, TICKS_HZ, "Neural Life 143-A b8 measured-stage model"),
+        "trace": chrome_trace(schedule, TICKS_HZ, "Neural Life 197-A oc16e measured-stage model"),
     }
 
 
@@ -308,7 +339,7 @@ def build_report(stg_log: Path | None = None) -> dict:
     baseline = run(baseline_tasks)
     totals = resource_totals(baseline_tasks)
     scenarios = [
-        scenario("serial", "Measured 143-A b8 order; no overlap.", label="Serial 143-A b8 (measured)"),
+        scenario("serial", "Measured 197-A oc16e order; no overlap.", label="Serial 197-A oc16e (measured)"),
         scenario("macro-apply-20", "Macro hidden apply/blend CPU cost 20% lower.",
                  label="Apply CPU −20%", apply_factor=0.8),
         scenario("macro-teacher-20", "Macro Gray-Scott teacher CPU cost 20% lower.",
@@ -332,26 +363,34 @@ def build_report(stg_log: Path | None = None) -> dict:
     report = {
         "schema": "neural-life.frame-solver.v2",
         "best_verified": {
-            "id": "143-A",
-            "variant": "b8: b7 + hand-scheduled MIPS batch kernel fusing neural apply with blend and snapshot (lowest STG mean)",
+            "id": "197-A",
+            "variant": "oc16e: oc15pad + split light-row upper/delta arrays and direct detail-LUT indexing in the non-V2 texture path (lowest STG mean)",
             "build_tag": "V31",
-            "rom_sha256": "3492154b138bd60d4803f79b7a07a92e24e831e85453ac1e60f168f11b0be7e6",
-            "gate_sha256": "d544b9f5882912e8e082a1ca8b4cd9d1bb3919436c38662791d90c33a76c59e3",
+            "rom_sha256": "1cb8f3164ebafe907fd90248c2619ed0dbfdfaa54329c2b275ea9f07f08e2493",
+            "gate_sha256": "bcdf08b4c9ea3254152dd2b57957e6abcea752e6309ea2ab887277690cc517d8",
+            "previous_best": {
+                "id": "187-A",
+                "variant": "oc15pad: oc11 + int32 interleaved RSP accumulators/direct lw apply + 512 B post-apply .text layout pad",
+                "rom_sha256": "d8fbf6a187c8cfe3dcf062db0e5378ecda82b568f079c8394a49ea8c48ad0a3c",
+                "gate_sha256": "71f1c34e8df78b56ecba78e066b53123d917b06b3ef44856f1f6cc6f3e319698",
+                "frame_ms": 15.723735,
+            },
             "checked_reference": {
                 "id": "129-A",
                 "rom_sha256": "04899e90ed8c811c590415a5bd25fc2791181d715b656202478c3dc06b986a42",
                 "gate_sha256": "f9a0ca1c7977bc16f8ee47b5dd847ba79609aa8240560dd6922245308d9d0ef4",
                 "physical_checked_run": "131-A",
-                "note": "b1 has the long checked physical oracle run; b8's checked twin passed the Ares gate (64 generations, 65,536 snapshot cells, 2,544,284 texture oracle pixels, zero errors) and b8's checked ROM ran on rev1.0 silicon in 144-A through step 272 with zero RSP/snapshot/V20/texture-oracle errors (bitwise apply output compare via ln_float_errors).",
+                "note": "b1 has the longest checked physical oracle run; oc16e's checked twin passed the Ares gate (64 generations, 65,536 snapshot cells, 4,903,580 texture oracle pixels including 2,359,296 odd-row comparisons, zero errors, all_rsp_ok=true, v20_scatter_ok=true, bad_cache=0) and ran on rev1.0 silicon in 200-A through a deadline-180 cut: 81 TEXTURE_ORACLE lines through frame 3888 (96,945,591 pixels, errors=0), 85 RSP_NEURAL_CHECK lines through step 1295 all ok=1/errors=0/quant_errors=0/float_errors=0, 84 SNAPSHOT_CHECK lines through step 1296 (1,327,104 cells, errors=0), V20 gen0/1 tiles=240 cells=122880 errors=0, no failure lines. 200-A did not reach its terminal marker; it is not a completed run.",
             },
             "evidence": "MEASURED-PHYS-USB",
         },
         "evidence": {
-            "stage_totals": "MEASURED-PHYS (143-A b8 fixed-safe STG, 64 display iterations)",
-            "macro_split": "MEASURED-PHYS proportions from 140-A CPU_SPLIT/RSP_NEURAL_PIPE (steady last 8 of 18 blocks, instrumented b6 twin), scaled to 141-A b7 macro total then shifted to 143-A b8 macro total with the delta assigned to apply; no fresh b8 instrumented profile",
-            "fine_windows": "SIM-PIPE-UNVALIDATED (V27 same-geometry proportions scaled to 143-A b8 fine total)",
+            "stage_totals": "MEASURED-PHYS (197-A oc16e fixed-safe STG, 64 display iterations; fresh 199-A recheck 15.560655 ms/frame; paired 128 frames across 196-A/197-A and 198-A/199-A vs oc15pad: total -0.163793 ms/frame, se 0.003884, 95% CI [-0.171479,-0.156107], 128/128 frames; macro +0.004038, fine -0.001732, texture -0.166087, paint -0.000012)",
+            "macro_split": "MEASURED-PHYS fresh per-step proportions from 189-A oc15pad CPU_PROFILE/RSP_NEURAL_PIPE (non-STG profiled twin SHA b86fce7e6abbafae0a094027b6f45b729d79ac64002e7cd18a32a9dc88de64f1, 45 s deadline, 58 CPU_SPLIT / 57 RSP_NEURAL_PIPE blocks of 16 steps; mean gather 90,068, teacher 314,526, wait 360, apply 342,856, snapshot 205, clear 0, particle 116,159, trail 145,896, other 317 ticks/step), scaled to the 197-A physical macro total (347,756 ticks/frame; profile twin macro_ticks_per_frame mean 340,340 vs 187-A oc15pad STG physical 347,614, ~2.1% lower)",
+            "fine_windows": "SIM-PIPE-UNVALIDATED (V27 same-geometry proportions scaled to 197-A oc16e fine total)",
+            "texture_per_band": "MEASURED-PHYS decomposition: oc16e replaced the packed light row with separate uint16_t upper / int16_t delta arrays and direct life_texture_detail_lut[(phase<<8)|energy]-28 indexing; 196-A oc15pad vs 197-A oc16e texture 5.550457 -> 5.384086 ms (-0.166371, se 0.003622, 95% CI [-0.173608,-0.159134], 64/64), macro +0.003762 (CI crosses zero), fine -0.002786 (CI crosses zero), total 15.723289 -> 15.557869 ms/frame (-0.165420, se 0.005799, CI [-0.177008,-0.153832], 64/64). Fresh 198-A/199-A pair repeats it: texture -0.165803 (CI [-0.172803,-0.158803], 64/64), total -0.162166 (CI [-0.172572,-0.151760], 64/64). Oc15pad itself (187-A) had restored the post-apply .text layout after unpromoted oc15; oc16e keeps that layout (.text 0x273f0, helpers at oc11 addresses)",
             "schedule": "SIM-UNVALIDATED",
-            "trace": "MEASURED-PHYS-USB (143-A b8 fixed-safe 64-frame STG)",
+            "trace": "MEASURED-PHYS-USB (197-A oc16e fixed-safe 64-frame STG)",
         },
         "measured": {
             "frame_ms": FRAME_MS,

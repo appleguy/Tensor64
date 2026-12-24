@@ -6,7 +6,8 @@ SRC=r"""
 #include <stdio.h>
 #include "life_light_rows.h"
 static uint8_t light[1024];
-static uint16_t up[512],down[512];
+static uint16_t up[512],down[512],split_up[512];
+static int16_t split_dn[512];
 static uint32_t packed_up[512];
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
 static int old_light(int x,int y,int w,int h){
@@ -21,10 +22,12 @@ static int old_light(int x,int y,int w,int h){
  return (top*(256-fy)+bot*fy)>>8;
 }
 int main(void){
- uint16_t u[1],l[1];
+ uint16_t u[1],l[1],su[1];
+ int16_t sd[1];
  uint32_t packed[1];
  for(int a=0;a<256;a++)for(int b=0;b<256;b++){
   u[0]=(uint16_t)a;l[0]=(uint16_t)b;
+  su[0]=(uint16_t)a;sd[0]=(int16_t)(b-a);
   int d=b-a;
   packed[0]=(uint32_t)(uint16_t)a|((uint32_t)(uint16_t)d<<16);
   for(int fy=0;fy<256;fy++){
@@ -32,9 +35,10 @@ int main(void){
    int fast=life_light_interpolate_row_delta(u,l,0,fy);
    int pfast=life_light_interpolate_rows_packed(packed,0,fy);
    int pdelta=life_light_interpolate_rows_packed_delta(packed,0,fy);
-   if(old!=fast||old!=pfast||old!=pdelta){
-    fprintf(stderr,"light mismatch u=%d l=%d fy=%d old=%d delta=%d packed=%d pdelta=%d\n",
-        a,b,fy,old,fast,pfast,pdelta);
+   int sfast=life_light_interpolate_rows_split(su,sd,0,fy);
+   if(old!=fast||old!=sfast||old!=pfast||old!=pdelta){
+    fprintf(stderr,"light mismatch u=%d l=%d fy=%d old=%d delta=%d split=%d packed=%d pdelta=%d\n",
+        a,b,fy,old,fast,sfast,pfast,pdelta);
     return 1;
    }
   }
@@ -63,6 +67,7 @@ int main(void){
    now=now<0?0:(now>255?255:now);
    CHECK(old==now);
   }
+  if(phase<16)CHECK(life_texture_detail_fast(phase,energy)==ref);
  }
 #endif
  for(unsigned p=0;p<16;p++){
@@ -85,17 +90,19 @@ int main(void){
     int my=y*32/h,fy=((y*32)%h)*256/h;
     if(my!=last_my){
      life_light_prepare_rows(light,my,w,up,down);
+     life_light_prepare_rows_split(light,my,w,split_up,split_dn);
      life_light_prepare_rows_packed(light,my,w,packed_up);
      last_my=my;
     }
     for(int x=0;x<w;x++){
      int got=life_light_interpolate_row(up,down,x,fy);
      int want=old_light(x,y,w,h);
+     int sgot=life_light_interpolate_rows_split(split_up,split_dn,x,fy);
      int pgot=life_light_interpolate_rows_packed_delta(packed_up,x,fy);
      int pfull=life_light_interpolate_rows_packed(packed_up,x,fy);
-     if(got!=want||pgot!=want||pfull!=want){
-      fprintf(stderr,"FAIL seed=%d world=%d x=%d y=%d got=%d want=%d packed=%d pfull=%d\n",
-       seed,w,x,y,got,want,pgot,pfull);return 1;
+     if(got!=want||sgot!=want||pgot!=want||pfull!=want){
+      fprintf(stderr,"FAIL seed=%d world=%d x=%d y=%d got=%d want=%d split=%d packed=%d pfull=%d\n",
+       seed,w,x,y,got,want,sgot,pgot,pfull);return 1;
      }
     }
    }

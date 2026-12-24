@@ -89,6 +89,32 @@ static inline int life_light_interpolate_rows_packed(
     int l=u+(int)((int32_t)w>>16);
     return (u*(256-fy)+l*fy)>>8;
 }
+/* Split variant: the two halfwords live in separate 16-bit arrays so MIPS
+ * can load u with lhu and signed d with lh directly (no lw/sra/andi). */
+static inline void life_light_prepare_rows_split(
+    const uint8_t *light, int macro_y,int fine_width,
+    uint16_t *upper,int16_t *delta){
+    const int sub=fine_width/32;
+    const int y0=macro_y*32;
+    const int y1=((macro_y+1)&31)*32;
+    for(int mx=0;mx<32;mx++){
+        const int next=(mx+1)&31;
+        const int a=light[y0+mx], b=light[y0+next];
+        const int c=light[y1+mx], d=light[y1+next];
+        for(int k=0;k<sub;k++){
+            const int fx=k*256/sub;
+            const int x=mx*sub+k;
+            unsigned up=(unsigned)((a*(256-fx)+b*fx)>>8);
+            unsigned lo=(unsigned)((c*(256-fx)+d*fx)>>8);
+            upper[x]=(uint16_t)up;
+            delta[x]=(int16_t)((int)lo-(int)up);
+        }
+    }
+}
+static inline int life_light_interpolate_rows_split(
+      const uint16_t *upper,const int16_t *delta,int x,int fy){
+    return (int)upper[x]+(((int)delta[x]*fy)>>8);
+}
 /* Intrinsic afterglow emphasis. Monotone, zero at zero, bright narrow
  * excitation fronts without any discontinuous pixel-edge overlay. */
 static inline int life_energy_ridge(uint8_t energy){
@@ -169,7 +195,7 @@ static inline int life_texture_detail(unsigned phase,unsigned energy){
     return (int)life_texture_detail_lut[((phase&15u)<<8)|energy]-28;
 }
 static inline int life_texture_detail_fast(unsigned phase,unsigned energy){
-    return life_texture_detail(phase,energy);
+    return (int)life_texture_detail_lut[(phase<<8)|energy]-28;
 }
 #endif
 /* Branchless exact clamp of the same integer level to [0,255]. */

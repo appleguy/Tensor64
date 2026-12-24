@@ -237,6 +237,42 @@ bool lf2_wait_batch(lf2_output_t *out,unsigned count){
     return true;
 }
 #endif /* LIFE_FINE_PREFETCH */
+#if LIFE_VEC2_ODD_COPY
+/* Copy even scanlines to odd scanlines on the RSP after the CPU wrote only
+ * the even rows through KSEG1. The VR4300 flush buffer is an in-order FIFO
+ * and loads/stores execute in program order, so reading back the last even
+ * row word through the uncached alias drains the prior KSEG1 stores before
+ * the uncached rspq_write/rspq_flush issue the DMA. Geometry is the fixed
+ * 480i fine framebuffer: 1024 B scanline, 2048 B pair stride, rows % 3 == 0. */
+bool lf2_submit_odd_copy(const void *even,unsigned row_bytes,
+                         unsigned pair_stride_bytes,unsigned rows){
+    if(!active||!even||row_bytes!=1024u||
+       pair_stride_bytes!=2048u||!rows||rows>255u||(rows%3u)||
+       (((uintptr_t)even)&7u))return false;
+    const uint8_t *last=(const uint8_t*)even+
+        (size_t)(rows-1u)*(size_t)pair_stride_bytes+(size_t)row_bytes-4u;
+    uint32_t probe=*(const volatile uint32_t*)UncachedAddr((void*)last);
+    __asm__ volatile("" : "+r"(probe) : : "memory");
+    /* Chunks may be queued back-to-back: the newest syncpoint is waited,
+     * and RSPQ executes commands in order so earlier chunks finish first. */
+    rspq_write(overlay,1,PhysicalAddr(even)&0xffffffu,rows/3u);
+    checkpoint=rspq_syncpoint_new();
+    rspq_flush();
+    inflight|=4u;
+    return true;
+}
+bool lf2_wait_odd_copy(void){
+    extern volatile int __rspq_syncpoints_done[4];
+    if(!active||!(inflight&4u))return false;
+    rspq_syncpoint_t target=checkpoint;
+    uint32_t begin=TICKS_READ();
+    while((int)((uint32_t)target-(uint32_t)__rspq_syncpoints_done[0])>0){
+        if((uint32_t)(TICKS_READ()-begin)>TICKS_PER_SECOND/2u)return false;
+    }
+    inflight&=(uint8_t)~4u;
+    return true;
+}
+#endif
 void lf2_close(void){
     if(!active||inflight)return;
     rspq_overlay_unregister(overlay);

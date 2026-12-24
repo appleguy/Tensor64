@@ -2,9 +2,13 @@
 /* V31 neural first layer: exact int32 sum_j in[j]*w1[j][h] for 256 cells.
  * Design: V30_RSP_DUAL_ISSUE_PLAN.md "V31 neural-on-RSP DMEM overlay".
  * RDRAM in : w1 int16 18x40 (1440 B) then 256 cells x 24 int16 (j padded).
- * RDRAM out: per cell 5 blocks x [HI 8xi16][MD 8xi16] (160 B); the int32
- *            is (HI<<16)|MD. vmudh/vmadh keep the sum <<16 in the 48-bit
+ * RDRAM out: per cell 40 big-endian int32 accumulators (160 B), stored as
+ *            five blocks of 8 words [HI0,MD0]..[HI7,MD7]; the int32 value is
+ *            (HI<<16)|MD. vmudh/vmadh keep the sum <<16 in the 48-bit
  *            accumulator, max |sum| 74,905,362 < 2^31, so HI/MD are exact.
+ *            ssv stores each halfword in big-endian order directly in the
+ *            CPU apply layout (16 SU slots/block; RSP still far under the
+ *            running CPU teacher window).
  * Lane = hidden neuron; vector element broadcast of the input scalar.
  * SGI RSP Programmer's Guide rev. 1.0 pp. 39-45 (in-order issue, VU hazards).
  * DMEM: W 1440 + IN[2] 768 + OUT 1280 = 3488 B BSS + 552 B RSPQ
@@ -106,8 +110,22 @@ LN_Block:
     vmadh $v10,$v05,$v03.e1
     vsar $v10,COP2_ACC_HI
     vsar $v11,COP2_ACC_MD
-    sqv $v10,0,0,t4
-    sqv $v11,0,16,t4
+    ssv $v10,0,0,t4
+    ssv $v11,0,2,t4
+    ssv $v10,2,4,t4
+    ssv $v11,2,6,t4
+    ssv $v10,4,8,t4
+    ssv $v11,4,10,t4
+    ssv $v10,6,12,t4
+    ssv $v11,6,14,t4
+    ssv $v10,8,16,t4
+    ssv $v11,8,18,t4
+    ssv $v10,10,20,t4
+    ssv $v11,10,22,t4
+    ssv $v10,12,24,t4
+    ssv $v11,12,26,t4
+    ssv $v10,14,28,t4
+    ssv $v11,14,30,t4
     addiu t4,t4,32
     addiu t5,t5,16
     addiu s2,s2,-1

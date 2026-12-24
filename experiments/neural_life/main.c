@@ -8,8 +8,20 @@
 #ifndef LIFE_FUSE_CDE
 #define LIFE_FUSE_CDE 0
 #endif
+#ifndef LIFE_TEACHER_CDE
+#define LIFE_TEACHER_CDE 0
+#endif
+#ifndef LIFE_GATHER_CDE
+#define LIFE_GATHER_CDE 0
+#endif
 #ifndef LIFE_FUSE_BADGE
 #define LIFE_FUSE_BADGE 0
+#endif
+#ifndef LIFE_FUSE_BADGE_BOUNDED
+#define LIFE_FUSE_BADGE_BOUNDED 0
+#endif
+#ifndef LIFE_VEC2_ODD_COPY
+#define LIFE_VEC2_ODD_COPY 0
 #endif
 #ifndef LIFE_FUSE_64
 #define LIFE_FUSE_64 0
@@ -34,6 +46,9 @@
 #endif
 #ifndef LIFE_LIGHT_PACKED
 #define LIFE_LIGHT_PACKED 0
+#endif
+#ifndef LIFE_LIGHT_SPLIT
+#define LIFE_LIGHT_SPLIT 0
 #endif
 #ifndef LIFE_TEXTURE_SCHED
 #define LIFE_TEXTURE_SCHED 0
@@ -360,6 +375,14 @@ static float bound(float x);
 #if LIFE_FINE_PREFETCH && (!LIFE_RSP_VEC2 || !LIFE_FINE_WORLD || LIFE_RDP_PALETTE)
 #error "Cross-frame fine prefetch requires CPU 480i fine RSP path"
 #endif
+#if LIFE_VEC2_ODD_COPY && (!LIFE_RSP_VEC2 || !LIFE_FUSE_ROW || !LIFE_FUSE_DIRECT || \
+    !LIFE_FUSE_UNCACHED || !LIFE_TEXTURE_SPLIT64 || LIFE_FUSE_NOSTORE)
+#error "LIFE_VEC2_ODD_COPY requires direct fused uncached split64 RSP path"
+#endif
+#if LIFE_FUSE_BADGE_BOUNDED && (!LIFE_FUSE_BADGE || !LIFE_FINE_WORLD || \
+    !LIFE_VERSION_TAG || !LIFE_VERSION_CELLS)
+#error "LIFE_FUSE_BADGE_BOUNDED requires fine-world fixed-cell badge"
+#endif
 #if LIFE_INTERACTIVE && (!LIFE_FINE_WORLD || !LIFE_CPU_CACHED_FB || !LIFE_VERSION_CELLS)
 #error "Interactive fine world requires cached CPU video and fixed version cells"
 #endif
@@ -504,6 +527,18 @@ static float bound(float x);
 #ifndef LIFE_MOTE_ROW_COUNTS
 #define LIFE_MOTE_ROW_COUNTS 4096
 #endif
+#ifndef LIFE_MOTE_PACKED
+#define LIFE_MOTE_PACKED 0
+#endif
+#if LIFE_MOTE_PACKED && !(LIFE_FINE_WORLD && LIFE_TEXTURE_FAST && \
+    LIFE_MOTE_INTERLEAVED && LIFE_MOTE_ACTIVE_LIST && LIFE_MOTE_SPARSE_CLEAR && \
+    LIFE_MOTE_SPARSE_TEX && LIFE_MOTE_NO_FLAG)
+#error "Packed motes need fine world fast texture sparse-texture no-flag path"
+#endif
+#if LIFE_MOTE_PACKED && ((TEX_W) > 512 || (TEX_H) > 255 || \
+    ((TEX_W) & ((TEX_W)-1)) || ((TEX_W)*(TEX_H)) >= 131072)
+#error "Packed mote geometry must have power-of-two TEX_W <= 512, TEX_H <= 255, cells < 2^17"
+#endif
 #ifndef LIFE_TEXTURE_SEQ
 #define LIFE_TEXTURE_SEQ 0
 #endif
@@ -545,7 +580,7 @@ typedef struct { float a[8]; } Cell;
  * out of the source plane's direct-mapped D-cache sets. CELLS=1024 gives a
  * 32 KiB plane stride (multiple of the 8 KiB D-cache); LIFE_STATE_GAP is
  * measured in Cell units (32 bytes). */
-static Cell state_storage[2*CELLS + LIFE_STATE_GAP];
+static Cell state_storage[2*CELLS + LIFE_STATE_GAP] __attribute__((aligned(16)));
 #define STATE_PLANE(n) (state_storage + (size_t)(n)*(CELLS + LIFE_STATE_GAP))
 static int current;
 static int mode = 1; /* bloom first; 0=coral,1=bloom,2=aurora */
@@ -575,7 +610,31 @@ static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
 
 #if LIFE_PARTICLES
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
-#if LIFE_MOTE_INTERLEAVED
+#if LIFE_MOTE_INTERLEAVED && LIFE_MOTE_PACKED
+/* Packed motes replace the dense cell array with row-local entries in
+ * mote_active_indices plus this scratch union. The union keeps the exact
+ * old dense array footprint/layout pins while making the dense array
+ * unused on release builds. Checked builds keep a dense mirror for the
+ * existing texture/nz validation oracles. */
+typedef struct {
+    uint32_t hash[1024];
+    uint16_t pending[LIFE_PARTICLE_COUNT];
+    uint16_t row_start[TEX_H+1];
+    uint16_t row_cur[TEX_H];
+    uint32_t rowbuf[TEX_W];
+} life_mote_packed_scratch_t;
+static union {
+    uint16_t td[TEX_CELLS];
+    life_mote_packed_scratch_t packed;
+} mote_store __attribute__((aligned(32)));
+#if LIFE_RSP_VALIDATE
+static uint16_t mote_td[TEX_CELLS] __attribute__((aligned(32)));
+#else
+#define mote_td mote_store.td
+#endif
+#define MOTE_TRAIL_GET(i) ((unsigned)(mote_td[(i)]>>8))
+#define MOTE_DENS_GET(i)  ((unsigned)(mote_td[(i)]&255u))
+#elif LIFE_MOTE_INTERLEAVED
 /* Same total footprint as the two byte planes: high byte trail, low density.
  * One halfword load/cache line serves both fields in texture and decay. */
 static uint16_t mote_td[TEX_CELLS] __attribute__((aligned(32)));
@@ -719,7 +778,12 @@ static void reset_world(void) {
     }
 #endif
 #if LIFE_PARTICLES
-    #if LIFE_MOTE_INTERLEAVED
+    #if LIFE_MOTE_PACKED
+    memset(mote_store.packed.hash,0,sizeof(mote_store.packed.hash));
+    #if LIFE_RSP_VALIDATE
+    for(int k=0;k<TEX_CELLS;k++)mote_td[k]=0;
+    #endif
+    #elif LIFE_MOTE_INTERLEAVED
     for(int k=0;k<TEX_CELLS;k++)mote_td[k]=0;
 #else
     for(int k=0;k<TEX_CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
@@ -793,7 +857,10 @@ static void update_motes(void) {
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_t0=TICKS_READ();
 #endif
-#if LIFE_MOTE_SPARSE_CLEAR
+#if LIFE_MOTE_PACKED
+    /* Row buckets store old trail+display density inline; the merge pass
+     * treats the old density as cleared and folds in this step's particles. */
+#elif LIFE_MOTE_SPARSE_CLEAR
     /* Exactly the cells touched in the PREVIOUS macro step have
      * nonzero density, so erase them without scanning the whole world. */
 #if LIFE_MOTE_INTERLEAVED
@@ -815,6 +882,11 @@ static void update_motes(void) {
 #if !LIFE_MACRO_FAST
     const Cell *src=STATE_PLANE(current);
 #endif
+#if LIFE_MOTE_PACKED
+    /* Reuse the existing touched array as the hash-slot insertion list so
+     * the packed path keeps the exact pinned BSS layout. */
+    mote_touched_n=0;
+#endif
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++) {
         int x=particle_x[k]>>8, y=particle_y[k]>>8;
 #if LIFE_MACRO_FAST
@@ -835,7 +907,12 @@ static void update_motes(void) {
         if(vy< -180)vy=-180;
         particle_x[k]=(uint16_t)((particle_x[k]+vx)&8191);
         particle_y[k]=(uint16_t)((particle_y[k]+vy)&8191);
-#if LIFE_HIRES
+#if LIFE_MOTE_PACKED
+        uint32_t pidx=(uint32_t)(((particle_y[k]*TEX_H)>>13)*TEX_W+
+                ((particle_x[k]*TEX_W)>>13));
+        life_mote_packed_add(mote_store.packed.hash,1023u,
+            mote_touched,&mote_touched_n,pidx,8u);
+#elif LIFE_HIRES
         int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+
                 ((particle_x[k]*TEX_W)>>13);
 #if LIFE_MOTE_INTERLEAVED
@@ -935,7 +1012,20 @@ static void update_motes(void) {
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_t2=TICKS_READ();
 #endif
-#if LIFE_MOTE_ACTIVE_LIST
+#if LIFE_MOTE_PACKED
+    mote_active_n=life_mote_packed_merge(
+#if LIFE_RSP_VALIDATE
+        mote_td,
+#else
+        NULL,
+#endif
+        mote_row_indices,mote_row_counts,
+        mote_store.packed.hash,
+        mote_touched,mote_touched_n,
+        mote_store.packed.row_start,mote_store.packed.row_cur,
+        mote_store.packed.pending,mote_store.packed.rowbuf,
+        TEX_H,TEX_W);
+#elif LIFE_MOTE_ACTIVE_LIST
 #if LIFE_MOTE_SPARSE_TEX
 #if LIFE_MOTE_NO_FLAG
     mote_active_n=life_mote_sparse_decay_td_rows_nf(mote_td,mote_row_indices,
@@ -1025,7 +1115,7 @@ static void micro_step(void){
 #if !(LIFE_APPLY_SPARSE2 && LIFE_APPLY_FUSED_BLEND && LIFE_SNAPSHOT_FUSE && LIFE_MACRO_FAST && LIFE_FINE_WORLD)
 #error "LIFE_APPLY_ASM requires sparse2 fused blend, snapshot fuse, macro fast and fine world"
 #endif
-/* ABI of life_apply_sparse2_batch: a0=first 160-byte HI/MD block,
+/* ABI of life_apply_sparse2_batch: a0=first 160-byte int32 accumulator block,
  * a1/a2=first selected src/dst cell (128-byte stride), a3=this 20-byte
  * parameter block. Pointers are 32-bit in the N64 ABI; static asserts pin
  * the offsets the hand-written prologue loads. */
@@ -1042,7 +1132,7 @@ _Static_assert(__builtin_offsetof(life_apply_asm_params_t,driver)==8,"asm driver
 _Static_assert(__builtin_offsetof(life_apply_asm_params_t,light)==12,"asm light offset");
 _Static_assert(__builtin_offsetof(life_apply_asm_params_t,act)==16,"asm act offset");
 _Static_assert(sizeof(life_apply_asm_params_t)==20,"asm params size");
-void life_apply_sparse2_batch(const int16_t *hb,const float *s,float *dst,
+void life_apply_sparse2_batch(const int32_t *hb,const float *s,float *dst,
                               const life_apply_asm_params_t *p);
 #endif
 #if !LIFE_SKIP_DEAD_QUANT || (N*N/LIFE_NEURAL_STRIDE)!=LN_CELLS
@@ -1091,6 +1181,30 @@ static inline void life_snapshot_values(unsigned i,float v1,float v2,float v6){
 static inline void life_snapshot_cell(unsigned i,const float *cell){
     life_snapshot_values(i,cell[1],cell[2],cell[6]);
 }
+#endif
+#if (LIFE_TEACHER_CDE || LIFE_GATHER_CDE) && defined(__mips__)
+/* Dirty-allocate full 16-byte D-cache lines before stores so a direct-mapped
+ * write miss does not pay an RDRAM line fill. Callers fully overwrite every
+ * line before it is consumed; state/ln_in buffers are 16-byte aligned. */
+static inline void life_cde_lines(void *p,int lines){
+    uint8_t *q=(uint8_t*)p;
+    while(lines>=16){
+        __asm__ __volatile__(
+            "cache 0x0d,0(%0)\n\t""cache 0x0d,16(%0)\n\t"
+            "cache 0x0d,32(%0)\n\t""cache 0x0d,48(%0)\n\t"
+            "cache 0x0d,64(%0)\n\t""cache 0x0d,80(%0)\n\t"
+            "cache 0x0d,96(%0)\n\t""cache 0x0d,112(%0)\n\t"
+            "cache 0x0d,128(%0)\n\t""cache 0x0d,144(%0)\n\t"
+            "cache 0x0d,160(%0)\n\t""cache 0x0d,176(%0)\n\t"
+            "cache 0x0d,192(%0)\n\t""cache 0x0d,208(%0)\n\t"
+            "cache 0x0d,224(%0)\n\t""cache 0x0d,240(%0)\n\t"
+            :: "r"(q) : "memory");
+        q+=256; lines-=16;
+    }
+    while(lines--){__asm__ __volatile__("cache 0x0d,0(%0)" :: "r"(q) : "memory");q+=16;}
+}
+#else
+static inline void life_cde_lines(void *p,int lines){(void)p;(void)lines;}
 #endif
 static bool ln_ok,ln_ready;
 #if LIFE_RSP_VALIDATE
@@ -1141,6 +1255,11 @@ static void ln_run(const Cell *src){
         const float *left=src[row|((i-1u)&(unsigned)(N-1))].a;
         const float *right=src[row|((i+1u)&(unsigned)(N-1))].a;
         int16_t *out=&ln_in.in[k*LN_INP];
+#if LIFE_GATHER_CDE
+        /* 24 int16 slots = 48 B = three full 16 B lines; the RSP reads only
+         * j=0..17, so the trailing padding bytes are don't-care. */
+        life_cde_lines(out,3);
+#endif
 #define LN_Q_SELF(j) out[j]=(int16_t)(s[j]*life_scale[j]*128.f)
         LN_Q_SELF(0);LN_Q_SELF(1);LN_Q_SELF(2);LN_Q_SELF(3);
         LN_Q_SELF(4);LN_Q_SELF(5);LN_Q_SELF(6);LN_Q_SELF(7);
@@ -1195,7 +1314,7 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
     (void)input;
 #endif
 #if LIFE_APPLY_SPARSE2
-    life_apply_sparse2(&ln_out.hm[k*80],neural);
+    life_apply_sparse2(&ln_out.hm[k*LN_H],neural);
 #else
     float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];
     float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];
@@ -1203,9 +1322,9 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
     /* Same h=0..39 order and float operations as the APPLY_FAST loop, but
      * unroll each 8-lane HI/MD block so every load uses a constant offset
      * from one block base instead of recomputing cell/hidden indices. */
-    const int16_t *hbase=&ln_out.hm[k*80];
+    const int32_t *hbase=&ln_out.hm[k*LN_H];
     for(int blk=0;blk<5;blk++){
-        const int16_t *hb=hbase+blk*16;
+        const int32_t *hb=hbase+blk*8;
         const float *bb=life_b1+blk*8;
         const float *wb=&life_w2_scaled[blk*8][0];
 #if LIFE_APPLY_EARLY_RELU
@@ -1262,12 +1381,12 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
         } while(0)
 #endif
 #define LN_APPLY_ONE(off) do { \
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[(off)]<<16)|(uint16_t)hb[8+(off)]); \
+        int32_t acc_=hb[(off)]; \
         if(acc_>=th[(off)]){ LN_APPLY_ACTIVE(off); } \
     } while(0)
 #else
 #define LN_APPLY_ONE(off) do { \
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[(off)]<<16)|(uint16_t)hb[8+(off)]); \
+        int32_t acc_=hb[(off)]; \
         float v_=acc_*(LIFE_S1/128.f)+bb[(off)]; \
         LIFE_APPLY_STAT_COUNT(v_); \
         if(v_>0.f){ \
@@ -1396,7 +1515,14 @@ static __attribute__((noinline)) void life_teacher_image(
 static __attribute__((noinline)) void life_teacher_image_v2(
         const Cell *restrict src,Cell *restrict dst,
         int life_steps,float feed_v,float kill_v){
-    for(int y=0;y<N;y++)for(int x=0;x<N;x++){
+    for(int y=0;y<N;y++){
+#if LIFE_TEACHER_CDE
+        /* Each dst row is 32 cells x 32 B = 64 full 16 B lines rewritten by
+         * the pass below; dirty-allocate the row once instead of paying 64
+         * write-allocate refills per row. */
+        life_cde_lines(&dst[(unsigned)y*N],2*N);
+#endif
+        for(int x=0;x<N;x++){
         unsigned i=index_of(x,y);
         const float *restrict s=src[i].a;
         const float *restrict up=src[index_of(x,y-1)].a;
@@ -1452,6 +1578,7 @@ static __attribute__((noinline)) void life_teacher_image_v2(
 #if LIFE_SNAPSHOT_FUSE
         if(!neural_cell)life_snapshot_values(i,b1,b2,b6);
 #endif
+        }
     }
 }
 #endif
@@ -1483,7 +1610,11 @@ static void sim_step(void) {
     life_teacher_image(src,dst,(int)life_steps,feed[mode],kill[mode]);
 #endif
 #else
-    for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
+    for(int y=0;y<N;y++){
+#if LIFE_TEACHER_CDE
+        life_cde_lines(&dst[(unsigned)y*N],2*N);
+#endif
+    for(int x=0;x<N;x++) {
         unsigned i=index_of(x,y);
         const float *s=src[i].a;
         const float *up=src[index_of(x,y-1)].a,*down=src[index_of(x,y+1)].a;
@@ -1580,6 +1711,7 @@ static void sim_step(void) {
 #endif
 #endif /* LIFE_RSP_NEURAL */
     }
+    }
 #endif /* LIFE_RSP_NEURAL && LIFE_TEACHER_FAST */
 #if LIFE_RSP_NEURAL
     /* All 1024 scalar teacher terms were computed while the RSP was busy.
@@ -1664,7 +1796,7 @@ static void sim_step(void) {
 #endif
 #if LIFE_APPLY_FUSED_BLEND
         if(ln_ok){
-            life_apply_sparse2_blend(&ln_out.hm[k*80],s,dst[i].a,mix,ln_keep);
+            life_apply_sparse2_blend(&ln_out.hm[k*LN_H],s,dst[i].a,mix,ln_keep);
         }else{
             life_neural_group4(input,neural);
             for(int c=0;c<LIFE_C;c++){
@@ -1831,6 +1963,16 @@ static inline void life_cache_dirty_pair_lines(void *a,void *b,int lines){
         : "memory");
 }
 #endif
+#if LIFE_FUSE_BADGE_BOUNDED
+/* Known non-zero box of version_cells: same geometry as init_version_cells. */
+#define LIFE_BADGE_SCALE ((LIFE_FINE_DOUBLE || LIFE_FINE_WIDE)?2:1)
+#define LIFE_BADGE_CHARS (1 + ((LIFE_VERSION_TAG)>=1000 ? 4 : \
+    ((LIFE_VERSION_TAG)>=100 ? 3 : ((LIFE_VERSION_TAG)>=10 ? 2 : 1))))
+#define LIFE_BADGE_TOP LIFE_BADGE_SCALE
+#define LIFE_BADGE_ROWS (7*LIFE_BADGE_SCALE)
+#define LIFE_BADGE_WIDTH ((4*LIFE_BADGE_CHARS+3)*LIFE_BADGE_SCALE)
+#define LIFE_BADGE_LEFT (TEX_W-LIFE_BADGE_WIDTH)
+#endif
 #if LIFE_FUSE_PAINT || LIFE_FUSE_ROW
 static int write_fine_texture_band(const uint8_t *phase,int first,int rows,
         uint16_t *fuse_fb,size_t fuse_stride,const uint16_t *fuse_palette,
@@ -1882,7 +2024,13 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
 #endif
 #if LIFE_LIGHT_ROW_CACHE
-#if LIFE_LIGHT_PACKED
+#if LIFE_LIGHT_SPLIT
+    uint16_t upper_row[TEX_W] __attribute__((uninitialized));
+    int16_t upper_delta[TEX_W] __attribute__((uninitialized));
+#define LIFE_LIGHT_PREP(macro_y_) life_light_prepare_rows_split(light,macro_y_,TEX_W,upper_row,upper_delta)
+#define LIFE_LIGHT_DELTA(x_,fy_) life_light_interpolate_rows_split(upper_row,upper_delta,x_,fy_)
+#define LIFE_LIGHT_FULL(x_,fy_) life_light_interpolate_rows_split(upper_row,upper_delta,x_,fy_)
+#elif LIFE_LIGHT_PACKED
     uint32_t upper_row[TEX_W] __attribute__((uninitialized));
 #define LIFE_LIGHT_PREP(macro_y_) life_light_prepare_rows_packed(light,macro_y_,TEX_W,upper_row)
 #define LIFE_LIGHT_DELTA(x_,fy_) life_light_interpolate_rows_packed_delta(upper_row,x_,fy_)
@@ -2009,7 +2157,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
                         uint32_t b=((uint32_t)c2<<16)|c3;
                         uint64_t q=LIFE_CPU_U16QUAD64(a,b);
                         int qk=x>>2;
+#if LIFE_VEC2_ODD_COPY
+                        e64[qk]=q;
+#else
                         e64[qk]=q;o64[qk]=q;
+#endif
                     }
 
 #else
@@ -2081,9 +2233,15 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
                 uint32_t row_base=(uint32_t)y*TEX_W;
                 unsigned re=mote_row_counts[y];
                 for(unsigned ro=0;ro<re;ro++){
+#if LIFE_MOTE_PACKED
+                    uint32_t e=mote_row_indices[row_base+ro];
+                    int px=(int)life_mote_packed_x(e);
+                    uint16_t w=life_mote_packed_word(e);
+#else
                     uint32_t idx=mote_row_indices[row_base+ro];
                     int px=(int)(idx-row_base);
                     uint16_t w=mote_td[idx];
+#endif
                     int lv=LIFE_LIGHT_DELTA(px,fy)
                         +life_texture_detail_fast(ph[px],en[px])
                         +(int)(w>>8)*2+(int)(w&255u)/4;
@@ -2097,7 +2255,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
                     uint16_t col=fuse_palette[pv];
 #endif
 #if !LIFE_FUSE_NOSTORE
+#if LIFE_VEC2_ODD_COPY
+                    even[px]=col;
+#else
                     even[px]=col;odd[px]=col;
+#endif
 #endif
 #if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
                     int idx2=y*TEX_W+px;
@@ -2113,16 +2275,40 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
 #if LIFE_FUSE_BADGE
                 if(fuse_badge){
+#if LIFE_FUSE_BADGE_BOUNDED
+                    if(LIFE_BADGE_LEFT>=0 && y>=LIFE_BADGE_TOP &&
+                       y<LIFE_BADGE_TOP+LIFE_BADGE_ROWS){
+                    const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
+                    for(int x=LIFE_BADGE_LEFT;x<TEX_W;x++){
+#else
                     const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
                     for(int x=0;x<TEX_W;x++){
+#endif
                         unsigned c=brow[x];
                         if(c){
                             uint16_t col=(uint16_t)(c==2?0xd6ff:0x0843);
 #if !LIFE_FUSE_NOSTORE
+#if LIFE_VEC2_ODD_COPY
+                            even[x]=col;
+#else
                             even[x]=col;odd[x]=col;
+#endif
 #endif
                         }
                     }
+#if LIFE_FUSE_BADGE_BOUNDED
+                    }
+#endif
+                }
+#endif
+#if LIFE_VEC2_ODD_COPY
+                /* Overlap each 3-row odd-scanline copy with the CPU's next
+                 * texture rows; only the final chunk is waited at band end. */
+                if(fuse_uncached && (((y-first+1)%3)==0)){
+                    size_t fs=(size_t)fuse_stride;
+                    uint16_t *ce=fuse_fb+(size_t)(2*(y-2))*fs;
+                    (void)lf2_submit_odd_copy(ce,(unsigned)(fs*2u),
+                                              (unsigned)(fs*4u),3u);
                 }
 #endif
                 continue;
@@ -2228,9 +2414,15 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
             uint32_t row_base=(uint32_t)y*TEX_W;
             unsigned re=mote_row_counts[y];
             for(unsigned ro=0;ro<re;ro++){
+#if LIFE_MOTE_PACKED
+                uint32_t e=mote_row_indices[row_base+ro];
+                int px=(int)life_mote_packed_x(e);
+                uint16_t w=life_mote_packed_word(e);
+#else
                 uint32_t idx=mote_row_indices[row_base+ro];
                 int px=(int)(idx-row_base);
                 uint16_t w=mote_td[idx];
+#endif
                 int lv=LIFE_LIGHT_DELTA(px,fy)
                     +life_texture_detail_fast(ph[px],en[px])
                     +(int)(w>>8)*2+(int)(w&255u)/4;
@@ -2293,8 +2485,15 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
                 }
 #if LIFE_FUSE_BADGE
                 if(fuse_badge){
+#if LIFE_FUSE_BADGE_BOUNDED
+                    if(LIFE_BADGE_LEFT>=0 && y>=LIFE_BADGE_TOP &&
+                       y<LIFE_BADGE_TOP+LIFE_BADGE_ROWS){
+                    const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
+                    for(int x=LIFE_BADGE_LEFT;x<TEX_W;x++){
+#else
                     const uint8_t *brow=fuse_badge+(size_t)y*TEX_W;
                     for(int x=0;x<TEX_W;x++){
+#endif
                         unsigned c=brow[x];
                         if(c){
                             uint16_t col=(uint16_t)(c==2?0xd6ff:0x0843);
@@ -2303,6 +2502,9 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
                         }
                     }
+#if LIFE_FUSE_BADGE_BOUNDED
+                    }
+#endif
                 }
 #endif
                 continue;
@@ -3650,6 +3852,43 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         write_fine_texture_band(micro_phase[micro_current^1],first,rows);
 #endif
         if(band==0)update_palette();
+#if LIFE_VEC2_ODD_COPY
+        if(fused==2 && !lf2_wait_odd_copy()){
+            debugf("LIFE,V20_RSP_FAILURE,frame=%lu,band=%d,odd_copy=1\n",
+                   (unsigned long)frame,band);
+            for(;;)wait_ms(250);
+        }
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+        uint16_t *copy_even=NULL,*copy_odd=NULL;
+        if(fused==2){
+            size_t fuse_stride_e=(size_t)(visible->stride/2);
+            copy_even=(uint16_t*)CachedAddr(visible->buffer)+
+                (size_t)(2*first)*fuse_stride_e;
+            copy_odd=copy_even+fuse_stride_e;
+        }
+        if(fused==2 && copy_even){
+            const volatile uint64_t *ev=
+                (const volatile uint64_t*)UncachedAddr(copy_even);
+            const volatile uint64_t *od=
+                (const volatile uint64_t*)UncachedAddr(copy_odd);
+            size_t fs=(size_t)(visible->stride/2), ps=2u*fs;
+            unsigned mism=0;
+            for(int ry=0;ry<rows;ry++){
+                const volatile uint64_t *er=ev+(size_t)ry*(ps/4u);
+                const volatile uint64_t *orr=od+(size_t)ry*(ps/4u);
+                for(int x=0;x<TEX_W/4;x++){
+                    life_texture_oracle_checked+=4;
+                    if(er[x]!=orr[x]){
+                        life_texture_oracle_errors+=4;
+                        mism+=4;
+                    }
+                }
+            }
+            if(mism)debugf("LIFE,ODD_COPY_FAIL,frame=%lu,band=%d,mismatch=%u\n",
+                           (unsigned long)frame,band,mism);
+        }
+#endif
+#endif
         uint32_t t3=TICKS_READ();
 #if LIFE_RDP_PALETTE
         if((band+1)%LIFE_RDP_GROUP_BANDS==0){

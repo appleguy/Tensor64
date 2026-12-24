@@ -179,15 +179,15 @@ def _scheduled_row_dup(chans: list[int], row: list[int]) -> tuple[list[tuple[str
     return ops, reps, [c for w in order for c in groups[w]]
 
 
-def _emit_row_asm(lines: list[str], h: int, row: list[int], hi: int,
-                  md: int, fused: bool) -> None:
+def _emit_row_asm(lines: list[str], h: int, row: list[int],
+                  fused: bool) -> None:
     chans = [c for c, weight in enumerate(row) if weight]
     if not fused:
         temps = [f"t{i}" for i in range(len(chans))]
         lines += [
             "#ifdef __mips__",
             "    {",
-            f"        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[{hi}]<<16)|(uint16_t)hb[{md}]);",
+            f"        int32_t acc_=hb[{h}];",
             f"        if(acc_>=life_relu_threshold[{h}]){{",
             "            float v_=(float)acc_*scale_+b_all[" + str(h) + "];",
             "            float " + ",".join(f"{t}_" for t in temps) + ";",
@@ -210,7 +210,7 @@ def _emit_row_asm(lines: list[str], h: int, row: list[int], hi: int,
         lines += [
             "#ifdef __mips__",
             "    {",
-            f"        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[{hi}]<<16)|(uint16_t)hb[{md}]);",
+            f"        int32_t acc_=hb[{h}];",
             f"        if(acc_>=life_relu_threshold[{h}]){{",
             "            float v_=(float)acc_*scale_+b_all[" + str(h) + "];",
             "            float " + ",".join(f"{t}_" for t in temps) + ";",
@@ -235,7 +235,7 @@ def _emit_row_asm(lines: list[str], h: int, row: list[int], hi: int,
         "    }",
         "#else",
         "    {",
-        f"        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[{hi}]<<16)|(uint16_t)hb[{md}]);",
+        f"        int32_t acc_=hb[{h}];",
         f"        if(acc_>=life_relu_threshold[{h}]){{",
         f"            float v_=(float)acc_*scale_+b_all[{h}];",
     ]
@@ -281,7 +281,7 @@ def generate(w2: list[list[int]], thresholds: list[int]) -> str:
         "#endif",
         "#include \"life_apply_thresh.h\"",
         "#if !LIFE_APPLY_FUSED_BLEND",
-        "static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){",
+        "static inline void life_apply_sparse2(const int32_t *hb,float neural[LIFE_C]){",
         "    float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];",
         "    float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];",
         "    const float *w_all=&life_w2_scaled[0][0];",
@@ -292,9 +292,7 @@ def generate(w2: list[list[int]], thresholds: list[int]) -> str:
         "#endif",
     ]
     for h, row in enumerate(w2):
-        hi = (h // 8) * 16 + h % 8
-        md = hi + 8
-        _emit_row_asm(lines, h, row, hi, md, fused=False)
+        _emit_row_asm(lines, h, row, fused=False)
     lines += [
         "    neural[0]=a0*.2f;neural[1]=a1*.2f;neural[2]=a2*.2f;neural[3]=a3*.2f;",
         "    neural[4]=a4*.2f;neural[5]=a5*.2f;neural[6]=a6*.2f;neural[7]=a7*.2f;",
@@ -303,7 +301,7 @@ def generate(w2: list[list[int]], thresholds: list[int]) -> str:
         "/* Fused apply+bound+blend: writes final dst[0..7] directly. Exact",
         " * expression order and float bits match the separate sparse apply plus",
         " * blend loop; equal-weight products within each row are reused. */",
-        "static inline void life_apply_sparse2_blend(const int16_t *hb,",
+        "static inline void life_apply_sparse2_blend(const int32_t *hb,",
         "        const float *s,float *dst,float mix,float keep){",
         "    float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];",
         "    float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];",
@@ -315,9 +313,7 @@ def generate(w2: list[list[int]], thresholds: list[int]) -> str:
         "#endif",
     ]
     for h, row in enumerate(w2):
-        hi = (h // 8) * 16 + h % 8
-        md = hi + 8
-        _emit_row_asm(lines, h, row, hi, md, fused=True)
+        _emit_row_asm(lines, h, row, fused=True)
     for c in range(8):
         lines += [
             "    {",
@@ -458,7 +454,8 @@ def _emit_word(lines: list[str], bits: int) -> None:
     lines.append(f"    .word 0x{bits:08x}")
 
 
-def _schedule_row_asm_standalone(h: int, row: list[int], tables: dict) -> list[str]:
+def _schedule_row_asm_standalone(h: int, row: list[int], tables: dict,
+                                 acc_reg: str = "t1") -> list[str]:
     """Greedy exact-hazard scheduler for one active hidden row (standalone)."""
     woff = tables["woff"]
     hot_reg = tables["hot_reg"]
@@ -534,7 +531,7 @@ def _schedule_row_asm_standalone(h: int, row: list[int], tables: dict) -> list[s
             alloc_temp = None
             text = ""
             if kind == "mtc1":
-                text = f"    mtc1 $t1,{f(ASM_F_V)}"
+                text = f"    mtc1 ${acc_reg},{f(ASM_F_V)}"
                 writes = ASM_F_V
             elif kind == "cvt":
                 base = 5
@@ -747,6 +744,8 @@ def generate_asm_legacy(w2: list[list[int]], thresholds: list[int]) -> str:
     lines += ["Lcell_loop:"]
     # Load scale/accumulators, then preload row-0 high word.
     lines += [
+        "    lw $t1,0($s0)",
+        "    lw $t0,4($s0)",
         f"    lwc1 ${ASM_F_SCALE},{coff['scale']}($s6)",
         "    lwc1 $f0,0($s6)",
         "    lwc1 $f1,4($s6)",
@@ -756,23 +755,20 @@ def generate_asm_legacy(w2: list[list[int]], thresholds: list[int]) -> str:
         "    lwc1 $f5,20($s6)",
         "    lwc1 $f6,24($s6)",
         "    lwc1 $f7,28($s6)",
-        "    lhu $t0,0($s0)",
     ]
-    hi_offs = [2 * ((h // 8) * 16 + (h % 8)) for h in range(40)]
-    md_offs = [x + 16 for x in hi_offs]
+    acc_regs = ("t1", "t0", "t2")
     for h, row in enumerate(w2):
+        cur = acc_regs[h % 3]
+        free = acc_regs[(h + 2) % 3]
         lines += [
-            f"    lhu $t2,{md_offs[h]}($s0)",
-            "    sll $t1,$t0,16",
-            "    or $t1,$t1,$t2",
-            f"    slti $t3,$t1,{thresholds[h]}",
+            f"    slti $t3,${cur},{thresholds[h]}",
             f"    bne $t3,$zero,Lskip_{h}",
         ]
-        if h + 1 < 40:
-            lines.append(f"    lhu $t0,{hi_offs[h + 1]}($s0)")
+        if h + 2 < 40:
+            lines.append(f"    lw ${free},{4 * (h + 2)}($s0)")
         else:
             lines.append("    nop")
-        lines += _schedule_row_asm_standalone(h, row, tables)
+        lines += _schedule_row_asm_standalone(h, row, tables, cur)
         lines.append(f"Lskip_{h}:")
     # Epilogue: constants, fused blend per channel, exact clamp semantics.
     lines += [
@@ -1084,7 +1080,8 @@ def _solve_row_ops(row: list[int], hot_set: set[int], T: int = 3) -> list[tuple]
     return ops
 
 
-def _emit_row_body_v2(h: int, row: list[int], tables: dict) -> list[str]:
+def _emit_row_body_v2(h: int, row: list[int], tables: dict,
+                      acc_reg: str = "t1") -> list[str]:
     woff = tables["woff"]
     offs = tables["offsets"]
     hot_reg = tables["hot_reg"]
@@ -1106,7 +1103,7 @@ def _emit_row_body_v2(h: int, row: list[int], tables: dict) -> list[str]:
     for op in ops:
         kind = op[0]
         if kind == "mtc1":
-            lines.append(f"    mtc1 $t1,$f{ASM_V2_F_V}")
+            lines.append(f"    mtc1 ${acc_reg},$f{ASM_V2_F_V}")
         elif kind == "cvt":
             lines.append(f"    cvt.s.w $f{ASM_V2_F_V},$f{ASM_V2_F_V}")
         elif kind == "mul_scale":
@@ -1444,6 +1441,7 @@ def generate_asm_v2(w2: list[list[int]], thresholds: list[int]) -> str:
     lines: list[str] = [
         "/* Generated by gen_apply_sparse2.py; do not hand-edit.",
         " * Optimized standalone MIPS VR4300 256-cell fused apply+blend+snapshot.",
+        " * hb layout: 40 exact big-endian int32 accumulators per cell (160 B).",
         " * Exact DP row schedules, persistent constants/hot weights, no adjacent",
         " * FP multiplies. Float table bits are exact source literals. */",
         "    .module fp=64",
@@ -1512,24 +1510,23 @@ def generate_asm_v2(w2: list[list[int]], thresholds: list[int]) -> str:
         reg = tables["hot_reg"][w]
         lines.append(f"    lwc1 $f{reg},{offs['w'] + tables['woff'][w]}($s6)")
     lines.append("Lcell_loop:")
+    lines.append("    lw $t1,0($s0)")
+    lines.append("    lw $t0,4($s0)")
     for c in range(8):
         lines.append(f"    lwc1 $f{c},{offs['b2'] + 4 * c}($s6)")
-    lines.append("    lhu $t0,0($s0)")
-    hi_offs = [2 * ((h // 8) * 16 + (h % 8)) for h in range(40)]
-    md_offs = [x + 16 for x in hi_offs]
+    acc_regs = ("t1", "t0", "t2")
     for h, row in enumerate(w2):
+        cur = acc_regs[h % 3]
+        free = acc_regs[(h + 2) % 3]
         lines += [
-            f"    lhu $t2,{md_offs[h]}($s0)",
-            "    sll $t1,$t0,16",
-            "    or $t1,$t1,$t2",
-            f"    slti $t3,$t1,{thresholds[h]}",
+            f"    slti $t3,${cur},{thresholds[h]}",
             f"    bne $t3,$zero,Lskip_{h}",
         ]
-        if h + 1 < 40:
-            lines.append(f"    lhu $t0,{hi_offs[h + 1]}($s0)")
+        if h + 2 < 40:
+            lines.append(f"    lw ${free},{4 * (h + 2)}($s0)")
         else:
             lines.append("    nop")
-        lines += _emit_row_body_v2(h, row, tables)
+        lines += _emit_row_body_v2(h, row, tables, cur)
         lines.append(f"Lskip_{h}:")
     lines += _emit_epilogue_v2(tables)
     lines += _emit_snapshot_v2(tables)
@@ -1566,6 +1563,8 @@ def generate_asm_v2(w2: list[list[int]], thresholds: list[int]) -> str:
         "    jr $ra",
         "    nop",
         "    .size life_apply_sparse2_batch,.-life_apply_sparse2_batch",
+        "    /* Post-apply .text layout pad: restore pre-int32 helper addresses. */",
+        "    .space 512",
         "",
     ]
     return "\n".join(lines)

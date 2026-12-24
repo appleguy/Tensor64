@@ -1,17 +1,72 @@
-    [RSP] rsp_fine_vec2.S
-      text       data        bss      total filename
-      1216        552       3488       5256 build/v29_480i_group4_v31/rsp_fine_vec2.elf
+    [AS] life_apply_sparse2.S
+    [RSP] rsp_fine_vec2_v30.S
     [RSP] rsp_neural_l1.S
       text       data        bss      total filename
-      1000        552       3104       4656 build/v29_480i_group4_v31/rsp_neural_l1.elf
-    [DFS] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.dfs
-    [LD] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.elf
+      3008        576       3488       7072 build/v29_480i_group4_v31/rsp_fine_vec2_v30.elf
       text       data        bss      total filename
-    149080      33220    1494772    1677072 build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.elf
-    [Z64] neural_life_v29_480i_group4_v31.z64
-[01m[Kmain.c:650:32:[m[K [01;35m[Kwarning: [m[K'[01m[Kln_checked[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
-  650 | static unsigned long ln_errors,[01;35m[Kln_checked[m[K;
-      |                                [01;35m[K^~~~~~~~~~[m[K
-[01m[Kmain.c:650:22:[m[K [01;35m[Kwarning: [m[K'[01m[Kln_errors[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
-  650 | static unsigned long [01;35m[Kln_errors[m[K,ln_checked;
-      |                      [01;35m[K^~~~~~~~~[m[K
+      1112        552       3488       5152 build/v29_480i_group4_v31/rsp_neural_l1.elf
+    [DFS] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31_stg_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.dfs
+    [LD] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31_stg_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.elf
+      text       data        bss      total filename
+    161144      36180    1389868    1587192 build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31_stg_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.elf
+    [Z64] neural_life_v29_480i_group4_v31_stg_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.z64
+[01m[Kmain.c:[m[K In function '[01m[Ksim_step[m[K':
+[01m[Kmain.c:1589:42:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kexact[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 1589 |     float feat[LIFE_IN], neural[LIFE_C], [01;35m[Kexact[m[K[LIFE_C];
+      |                                          [01;35m[K^~~~~[m[K
+[01m[Kmain.c:1589:11:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kfeat[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 1589 |     float [01;35m[Kfeat[m[K[LIFE_IN], neural[LIFE_C], exact[LIFE_C];
+      |           [01;35m[K^~~~[m[K
+[01m[Kmain.c:[m[K In function '[01m[Kwrite_fine_texture_band[m[K':
+[01m[Kmain.c:2095:37:[m[K [01;35m[Kwarning: [m[Kvariable '[01m[Ko64[m[K' set but not used [[01;35m[K-Wunused-but-set-variable=[m[K]
+ 2095 |                 uint64_t *e64=NULL,*[01;35m[Ko64[m[K=NULL;
+      |                                     [01;35m[K^~~[m[K
+[01m[Kmain.c:2089:27:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Ko32[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2089 |                 uint32_t *[01;35m[Ko32[m[K=(uint32_t*)(void*)odd;
+      |                           [01;35m[K^~~[m[K
+[01m[Kmain.c:2088:27:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Ke32[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2088 |                 uint32_t *[01;35m[Ke32[m[K=(uint32_t*)(void*)even;
+      |                           [01;35m[K^~~[m[K
+[01m[Kmain.c:2342:26:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kp3[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2342 |                 uint32_t [01;35m[Kp3[m[K=packed&255u;
+      |                          [01;35m[K^~[m[K
+[01m[Kmain.c:2341:26:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kp2[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2341 |                 uint32_t [01;35m[Kp2[m[K=(packed>>8)&255u;
+      |                          [01;35m[K^~[m[K
+[01m[Kmain.c:2340:26:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kp1[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2340 |                 uint32_t [01;35m[Kp1[m[K=(packed>>16)&255u;
+      |                          [01;35m[K^~[m[K
+[01m[Kmain.c:2339:26:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kp0[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2339 |                 uint32_t [01;35m[Kp0[m[K=(packed>>24)&255u;
+      |                          [01;35m[K^~[m[K
+[01m[Kmain.c:[m[K In function '[01m[Klf2_step_band[m[K':
+[01m[Kmain.c:2717:31:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kty[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2717 |         int tx=(i%cols)*LF2_W,[01;35m[Kty[m[K=first+(i/cols)*LF2_H;
+      |                               [01;35m[K^~[m[K
+[01m[Kmain.c:2717:13:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Ktx[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2717 |         int [01;35m[Ktx[m[K=(i%cols)*LF2_W,ty=first+(i/cols)*LF2_H;
+      |             [01;35m[K^~[m[K
+[01m[Kmain.c:[m[K In function '[01m[Kcpu_art_loop[m[K':
+[01m[Kmain.c:3675:59:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprofile_paint[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3675 |     uint32_t profile_macro=0,profile_fine=0,profile_tex=0,[01;35m[Kprofile_paint[m[K=0;
+      |                                                           [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmain.c:3675:45:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprofile_tex[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3675 |     uint32_t profile_macro=0,profile_fine=0,[01;35m[Kprofile_tex[m[K=0,profile_paint=0;
+      |                                             [01;35m[K^~~~~~~~~~~[m[K
+[01m[Kmain.c:3675:30:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprofile_fine[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3675 |     uint32_t profile_macro=0,[01;35m[Kprofile_fine[m[K=0,profile_tex=0,profile_paint=0;
+      |                              [01;35m[K^~~~~~~~~~~~[m[K
+[01m[Kmain.c:3675:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprofile_macro[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3675 |     uint32_t [01;35m[Kprofile_macro[m[K=0,profile_fine=0,profile_tex=0,profile_paint=0;
+      |              [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmain.c:[m[K At top level:
+[01m[Kmain.c:3549:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klife_draw_interactive_cursor[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 3549 | static void [01;35m[Klife_draw_interactive_cursor[m[K(surface_t *visible,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kmain.c:1461:39:[m[K [01;35m[Kwarning: [m[K'[01m[Klife_teacher_image[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1461 | static __attribute__((noinline)) void [01;35m[Klife_teacher_image[m[K(
+      |                                       [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[Kmain.c:699:21:[m[K [01;35m[Kwarning: [m[K'[01m[Klf2_result[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  699 | static lf2_output_t [01;35m[Klf2_result[m[K[2] __attribute__((aligned(16)));
+      |                     [01;35m[K^~~~~~~~~~[m[K
+life_mul_fix_asm: inserted 16 nop(s)

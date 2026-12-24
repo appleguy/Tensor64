@@ -16,7 +16,7 @@
 #endif
 #include "life_apply_thresh.h"
 #if !LIFE_APPLY_FUSED_BLEND
-static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
+static inline void life_apply_sparse2(const int32_t *hb,float neural[LIFE_C]){
     float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];
     float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];
     const float *w_all=&life_w2_scaled[0][0];
@@ -27,7 +27,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[0]<<16)|(uint16_t)hb[8]);
+        int32_t acc_=hb[0];
         if(acc_>=life_relu_threshold[0]){
             float v_=(float)acc_*scale_+b_all[0];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -63,7 +63,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[0]<<16)|(uint16_t)hb[8]);
+        int32_t acc_=hb[0];
         if(acc_>=life_relu_threshold[0]){
             float v_=(float)acc_*scale_+b_all[0];
             a0 += v_ * w_all[0];
@@ -79,7 +79,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[1]<<16)|(uint16_t)hb[9]);
+        int32_t acc_=hb[1];
         if(acc_>=life_relu_threshold[1]){
             float v_=(float)acc_*scale_+b_all[1];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -112,7 +112,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[1]<<16)|(uint16_t)hb[9]);
+        int32_t acc_=hb[1];
         if(acc_>=life_relu_threshold[1]){
             float v_=(float)acc_*scale_+b_all[1];
             a0 += v_ * w_all[8];
@@ -127,7 +127,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[2]<<16)|(uint16_t)hb[10]);
+        int32_t acc_=hb[2];
         if(acc_>=life_relu_threshold[2]){
             float v_=(float)acc_*scale_+b_all[2];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -160,7 +160,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[2]<<16)|(uint16_t)hb[10]);
+        int32_t acc_=hb[2];
         if(acc_>=life_relu_threshold[2]){
             float v_=(float)acc_*scale_+b_all[2];
             a0 += v_ * w_all[16];
@@ -175,7 +175,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[3]<<16)|(uint16_t)hb[11]);
+        int32_t acc_=hb[3];
         if(acc_>=life_relu_threshold[3]){
             float v_=(float)acc_*scale_+b_all[3];
             float t0_,t1_,t2_,t3_;
@@ -199,7 +199,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[3]<<16)|(uint16_t)hb[11]);
+        int32_t acc_=hb[3];
         if(acc_>=life_relu_threshold[3]){
             float v_=(float)acc_*scale_+b_all[3];
             a0 += v_ * w_all[24];
@@ -211,7 +211,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[4]<<16)|(uint16_t)hb[12]);
+        int32_t acc_=hb[4];
         if(acc_>=life_relu_threshold[4]){
             float v_=(float)acc_*scale_+b_all[4];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -247,7 +247,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[4]<<16)|(uint16_t)hb[12]);
+        int32_t acc_=hb[4];
         if(acc_>=life_relu_threshold[4]){
             float v_=(float)acc_*scale_+b_all[4];
             a0 += v_ * w_all[32];
@@ -263,7 +263,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[5]<<16)|(uint16_t)hb[13]);
+        int32_t acc_=hb[5];
         if(acc_>=life_relu_threshold[5]){
             float v_=(float)acc_*scale_+b_all[5];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -293,7 +293,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[5]<<16)|(uint16_t)hb[13]);
+        int32_t acc_=hb[5];
         if(acc_>=life_relu_threshold[5]){
             float v_=(float)acc_*scale_+b_all[5];
             a0 += v_ * w_all[40];
@@ -307,7 +307,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[6]<<16)|(uint16_t)hb[14]);
+        int32_t acc_=hb[6];
         if(acc_>=life_relu_threshold[6]){
             float v_=(float)acc_*scale_+b_all[6];
             float t0_,t1_;
@@ -325,7 +325,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[6]<<16)|(uint16_t)hb[14]);
+        int32_t acc_=hb[6];
         if(acc_>=life_relu_threshold[6]){
             float v_=(float)acc_*scale_+b_all[6];
             a0 += v_ * w_all[48];
@@ -335,7 +335,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[7]<<16)|(uint16_t)hb[15]);
+        int32_t acc_=hb[7];
         if(acc_>=life_relu_threshold[7]){
             float v_=(float)acc_*scale_+b_all[7];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -368,7 +368,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[7]<<16)|(uint16_t)hb[15]);
+        int32_t acc_=hb[7];
         if(acc_>=life_relu_threshold[7]){
             float v_=(float)acc_*scale_+b_all[7];
             a0 += v_ * w_all[56];
@@ -383,7 +383,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[16]<<16)|(uint16_t)hb[24]);
+        int32_t acc_=hb[8];
         if(acc_>=life_relu_threshold[8]){
             float v_=(float)acc_*scale_+b_all[8];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -416,7 +416,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[16]<<16)|(uint16_t)hb[24]);
+        int32_t acc_=hb[8];
         if(acc_>=life_relu_threshold[8]){
             float v_=(float)acc_*scale_+b_all[8];
             a0 += v_ * w_all[64];
@@ -431,7 +431,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[17]<<16)|(uint16_t)hb[25]);
+        int32_t acc_=hb[9];
         if(acc_>=life_relu_threshold[9]){
             float v_=(float)acc_*scale_+b_all[9];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -467,7 +467,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[17]<<16)|(uint16_t)hb[25]);
+        int32_t acc_=hb[9];
         if(acc_>=life_relu_threshold[9]){
             float v_=(float)acc_*scale_+b_all[9];
             a0 += v_ * w_all[72];
@@ -483,7 +483,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[18]<<16)|(uint16_t)hb[26]);
+        int32_t acc_=hb[10];
         if(acc_>=life_relu_threshold[10]){
             float v_=(float)acc_*scale_+b_all[10];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -519,7 +519,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[18]<<16)|(uint16_t)hb[26]);
+        int32_t acc_=hb[10];
         if(acc_>=life_relu_threshold[10]){
             float v_=(float)acc_*scale_+b_all[10];
             a0 += v_ * w_all[80];
@@ -535,7 +535,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[19]<<16)|(uint16_t)hb[27]);
+        int32_t acc_=hb[11];
         if(acc_>=life_relu_threshold[11]){
             float v_=(float)acc_*scale_+b_all[11];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -568,7 +568,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[19]<<16)|(uint16_t)hb[27]);
+        int32_t acc_=hb[11];
         if(acc_>=life_relu_threshold[11]){
             float v_=(float)acc_*scale_+b_all[11];
             a0 += v_ * w_all[88];
@@ -583,7 +583,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[20]<<16)|(uint16_t)hb[28]);
+        int32_t acc_=hb[12];
         if(acc_>=life_relu_threshold[12]){
             float v_=(float)acc_*scale_+b_all[12];
             float t0_,t1_,t2_,t3_;
@@ -607,7 +607,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[20]<<16)|(uint16_t)hb[28]);
+        int32_t acc_=hb[12];
         if(acc_>=life_relu_threshold[12]){
             float v_=(float)acc_*scale_+b_all[12];
             a0 += v_ * w_all[96];
@@ -619,7 +619,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[21]<<16)|(uint16_t)hb[29]);
+        int32_t acc_=hb[13];
         if(acc_>=life_relu_threshold[13]){
             float v_=(float)acc_*scale_+b_all[13];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -655,7 +655,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[21]<<16)|(uint16_t)hb[29]);
+        int32_t acc_=hb[13];
         if(acc_>=life_relu_threshold[13]){
             float v_=(float)acc_*scale_+b_all[13];
             a0 += v_ * w_all[104];
@@ -671,7 +671,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[22]<<16)|(uint16_t)hb[30]);
+        int32_t acc_=hb[14];
         if(acc_>=life_relu_threshold[14]){
             float v_=(float)acc_*scale_+b_all[14];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -704,7 +704,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[22]<<16)|(uint16_t)hb[30]);
+        int32_t acc_=hb[14];
         if(acc_>=life_relu_threshold[14]){
             float v_=(float)acc_*scale_+b_all[14];
             a0 += v_ * w_all[112];
@@ -719,7 +719,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[23]<<16)|(uint16_t)hb[31]);
+        int32_t acc_=hb[15];
         if(acc_>=life_relu_threshold[15]){
             float v_=(float)acc_*scale_+b_all[15];
             float t0_;
@@ -734,7 +734,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[23]<<16)|(uint16_t)hb[31]);
+        int32_t acc_=hb[15];
         if(acc_>=life_relu_threshold[15]){
             float v_=(float)acc_*scale_+b_all[15];
             a1 += v_ * w_all[121];
@@ -743,7 +743,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[32]<<16)|(uint16_t)hb[40]);
+        int32_t acc_=hb[16];
         if(acc_>=life_relu_threshold[16]){
             float v_=(float)acc_*scale_+b_all[16];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -776,7 +776,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[32]<<16)|(uint16_t)hb[40]);
+        int32_t acc_=hb[16];
         if(acc_>=life_relu_threshold[16]){
             float v_=(float)acc_*scale_+b_all[16];
             a0 += v_ * w_all[128];
@@ -791,7 +791,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[33]<<16)|(uint16_t)hb[41]);
+        int32_t acc_=hb[17];
         if(acc_>=life_relu_threshold[17]){
             float v_=(float)acc_*scale_+b_all[17];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -827,7 +827,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[33]<<16)|(uint16_t)hb[41]);
+        int32_t acc_=hb[17];
         if(acc_>=life_relu_threshold[17]){
             float v_=(float)acc_*scale_+b_all[17];
             a0 += v_ * w_all[136];
@@ -843,7 +843,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[34]<<16)|(uint16_t)hb[42]);
+        int32_t acc_=hb[18];
         if(acc_>=life_relu_threshold[18]){
             float v_=(float)acc_*scale_+b_all[18];
             float t0_,t1_,t2_,t3_;
@@ -867,7 +867,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[34]<<16)|(uint16_t)hb[42]);
+        int32_t acc_=hb[18];
         if(acc_>=life_relu_threshold[18]){
             float v_=(float)acc_*scale_+b_all[18];
             a0 += v_ * w_all[144];
@@ -879,7 +879,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[35]<<16)|(uint16_t)hb[43]);
+        int32_t acc_=hb[19];
         if(acc_>=life_relu_threshold[19]){
             float v_=(float)acc_*scale_+b_all[19];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -912,7 +912,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[35]<<16)|(uint16_t)hb[43]);
+        int32_t acc_=hb[19];
         if(acc_>=life_relu_threshold[19]){
             float v_=(float)acc_*scale_+b_all[19];
             a0 += v_ * w_all[152];
@@ -927,7 +927,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[36]<<16)|(uint16_t)hb[44]);
+        int32_t acc_=hb[20];
         if(acc_>=life_relu_threshold[20]){
             float v_=(float)acc_*scale_+b_all[20];
             float t0_,t1_,t2_,t3_;
@@ -951,7 +951,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[36]<<16)|(uint16_t)hb[44]);
+        int32_t acc_=hb[20];
         if(acc_>=life_relu_threshold[20]){
             float v_=(float)acc_*scale_+b_all[20];
             a0 += v_ * w_all[160];
@@ -963,7 +963,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[37]<<16)|(uint16_t)hb[45]);
+        int32_t acc_=hb[21];
         if(acc_>=life_relu_threshold[21]){
             float v_=(float)acc_*scale_+b_all[21];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -999,7 +999,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[37]<<16)|(uint16_t)hb[45]);
+        int32_t acc_=hb[21];
         if(acc_>=life_relu_threshold[21]){
             float v_=(float)acc_*scale_+b_all[21];
             a0 += v_ * w_all[168];
@@ -1015,7 +1015,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[38]<<16)|(uint16_t)hb[46]);
+        int32_t acc_=hb[22];
         if(acc_>=life_relu_threshold[22]){
             float v_=(float)acc_*scale_+b_all[22];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1051,7 +1051,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[38]<<16)|(uint16_t)hb[46]);
+        int32_t acc_=hb[22];
         if(acc_>=life_relu_threshold[22]){
             float v_=(float)acc_*scale_+b_all[22];
             a0 += v_ * w_all[176];
@@ -1067,7 +1067,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[39]<<16)|(uint16_t)hb[47]);
+        int32_t acc_=hb[23];
         if(acc_>=life_relu_threshold[23]){
             float v_=(float)acc_*scale_+b_all[23];
             float t0_,t1_,t2_,t3_,t4_;
@@ -1094,7 +1094,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[39]<<16)|(uint16_t)hb[47]);
+        int32_t acc_=hb[23];
         if(acc_>=life_relu_threshold[23]){
             float v_=(float)acc_*scale_+b_all[23];
             a0 += v_ * w_all[184];
@@ -1107,7 +1107,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[48]<<16)|(uint16_t)hb[56]);
+        int32_t acc_=hb[24];
         if(acc_>=life_relu_threshold[24]){
             float v_=(float)acc_*scale_+b_all[24];
             float t0_,t1_,t2_;
@@ -1128,7 +1128,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[48]<<16)|(uint16_t)hb[56]);
+        int32_t acc_=hb[24];
         if(acc_>=life_relu_threshold[24]){
             float v_=(float)acc_*scale_+b_all[24];
             a0 += v_ * w_all[192];
@@ -1139,7 +1139,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[49]<<16)|(uint16_t)hb[57]);
+        int32_t acc_=hb[25];
         if(acc_>=life_relu_threshold[25]){
             float v_=(float)acc_*scale_+b_all[25];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -1172,7 +1172,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[49]<<16)|(uint16_t)hb[57]);
+        int32_t acc_=hb[25];
         if(acc_>=life_relu_threshold[25]){
             float v_=(float)acc_*scale_+b_all[25];
             a0 += v_ * w_all[200];
@@ -1187,7 +1187,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[50]<<16)|(uint16_t)hb[58]);
+        int32_t acc_=hb[26];
         if(acc_>=life_relu_threshold[26]){
             float v_=(float)acc_*scale_+b_all[26];
             float t0_,t1_,t2_,t3_;
@@ -1211,7 +1211,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[50]<<16)|(uint16_t)hb[58]);
+        int32_t acc_=hb[26];
         if(acc_>=life_relu_threshold[26]){
             float v_=(float)acc_*scale_+b_all[26];
             a0 += v_ * w_all[208];
@@ -1223,7 +1223,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[51]<<16)|(uint16_t)hb[59]);
+        int32_t acc_=hb[27];
         if(acc_>=life_relu_threshold[27]){
             float v_=(float)acc_*scale_+b_all[27];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1259,7 +1259,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[51]<<16)|(uint16_t)hb[59]);
+        int32_t acc_=hb[27];
         if(acc_>=life_relu_threshold[27]){
             float v_=(float)acc_*scale_+b_all[27];
             a0 += v_ * w_all[216];
@@ -1275,7 +1275,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[52]<<16)|(uint16_t)hb[60]);
+        int32_t acc_=hb[28];
         if(acc_>=life_relu_threshold[28]){
             float v_=(float)acc_*scale_+b_all[28];
             float t0_;
@@ -1290,7 +1290,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[52]<<16)|(uint16_t)hb[60]);
+        int32_t acc_=hb[28];
         if(acc_>=life_relu_threshold[28]){
             float v_=(float)acc_*scale_+b_all[28];
             a3 += v_ * w_all[227];
@@ -1299,7 +1299,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[53]<<16)|(uint16_t)hb[61]);
+        int32_t acc_=hb[29];
         if(acc_>=life_relu_threshold[29]){
             float v_=(float)acc_*scale_+b_all[29];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1335,7 +1335,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[53]<<16)|(uint16_t)hb[61]);
+        int32_t acc_=hb[29];
         if(acc_>=life_relu_threshold[29]){
             float v_=(float)acc_*scale_+b_all[29];
             a0 += v_ * w_all[232];
@@ -1351,7 +1351,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[54]<<16)|(uint16_t)hb[62]);
+        int32_t acc_=hb[30];
         if(acc_>=life_relu_threshold[30]){
             float v_=(float)acc_*scale_+b_all[30];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1387,7 +1387,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[54]<<16)|(uint16_t)hb[62]);
+        int32_t acc_=hb[30];
         if(acc_>=life_relu_threshold[30]){
             float v_=(float)acc_*scale_+b_all[30];
             a0 += v_ * w_all[240];
@@ -1403,7 +1403,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[55]<<16)|(uint16_t)hb[63]);
+        int32_t acc_=hb[31];
         if(acc_>=life_relu_threshold[31]){
             float v_=(float)acc_*scale_+b_all[31];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -1436,7 +1436,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[55]<<16)|(uint16_t)hb[63]);
+        int32_t acc_=hb[31];
         if(acc_>=life_relu_threshold[31]){
             float v_=(float)acc_*scale_+b_all[31];
             a0 += v_ * w_all[248];
@@ -1451,7 +1451,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[64]<<16)|(uint16_t)hb[72]);
+        int32_t acc_=hb[32];
         if(acc_>=life_relu_threshold[32]){
             float v_=(float)acc_*scale_+b_all[32];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1487,7 +1487,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[64]<<16)|(uint16_t)hb[72]);
+        int32_t acc_=hb[32];
         if(acc_>=life_relu_threshold[32]){
             float v_=(float)acc_*scale_+b_all[32];
             a0 += v_ * w_all[256];
@@ -1503,7 +1503,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[65]<<16)|(uint16_t)hb[73]);
+        int32_t acc_=hb[33];
         if(acc_>=life_relu_threshold[33]){
             float v_=(float)acc_*scale_+b_all[33];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1539,7 +1539,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[65]<<16)|(uint16_t)hb[73]);
+        int32_t acc_=hb[33];
         if(acc_>=life_relu_threshold[33]){
             float v_=(float)acc_*scale_+b_all[33];
             a0 += v_ * w_all[264];
@@ -1555,7 +1555,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[66]<<16)|(uint16_t)hb[74]);
+        int32_t acc_=hb[34];
         if(acc_>=life_relu_threshold[34]){
             float v_=(float)acc_*scale_+b_all[34];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1591,7 +1591,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[66]<<16)|(uint16_t)hb[74]);
+        int32_t acc_=hb[34];
         if(acc_>=life_relu_threshold[34]){
             float v_=(float)acc_*scale_+b_all[34];
             a0 += v_ * w_all[272];
@@ -1607,7 +1607,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[67]<<16)|(uint16_t)hb[75]);
+        int32_t acc_=hb[35];
         if(acc_>=life_relu_threshold[35]){
             float v_=(float)acc_*scale_+b_all[35];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -1643,7 +1643,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[67]<<16)|(uint16_t)hb[75]);
+        int32_t acc_=hb[35];
         if(acc_>=life_relu_threshold[35]){
             float v_=(float)acc_*scale_+b_all[35];
             a0 += v_ * w_all[280];
@@ -1659,7 +1659,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[68]<<16)|(uint16_t)hb[76]);
+        int32_t acc_=hb[36];
         if(acc_>=life_relu_threshold[36]){
             float v_=(float)acc_*scale_+b_all[36];
             float t0_,t1_,t2_,t3_;
@@ -1683,7 +1683,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[68]<<16)|(uint16_t)hb[76]);
+        int32_t acc_=hb[36];
         if(acc_>=life_relu_threshold[36]){
             float v_=(float)acc_*scale_+b_all[36];
             a0 += v_ * w_all[288];
@@ -1695,7 +1695,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[69]<<16)|(uint16_t)hb[77]);
+        int32_t acc_=hb[37];
         if(acc_>=life_relu_threshold[37]){
             float v_=(float)acc_*scale_+b_all[37];
             float t0_,t1_,t2_;
@@ -1716,7 +1716,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[69]<<16)|(uint16_t)hb[77]);
+        int32_t acc_=hb[37];
         if(acc_>=life_relu_threshold[37]){
             float v_=(float)acc_*scale_+b_all[37];
             a0 += v_ * w_all[296];
@@ -1727,7 +1727,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[70]<<16)|(uint16_t)hb[78]);
+        int32_t acc_=hb[38];
         if(acc_>=life_relu_threshold[38]){
             float v_=(float)acc_*scale_+b_all[38];
             float t0_;
@@ -1742,7 +1742,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[70]<<16)|(uint16_t)hb[78]);
+        int32_t acc_=hb[38];
         if(acc_>=life_relu_threshold[38]){
             float v_=(float)acc_*scale_+b_all[38];
             a0 += v_ * w_all[304];
@@ -1751,7 +1751,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[71]<<16)|(uint16_t)hb[79]);
+        int32_t acc_=hb[39];
         if(acc_>=life_relu_threshold[39]){
             float v_=(float)acc_*scale_+b_all[39];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -1784,7 +1784,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[71]<<16)|(uint16_t)hb[79]);
+        int32_t acc_=hb[39];
         if(acc_>=life_relu_threshold[39]){
             float v_=(float)acc_*scale_+b_all[39];
             a0 += v_ * w_all[312];
@@ -1804,7 +1804,7 @@ static inline void life_apply_sparse2(const int16_t *hb,float neural[LIFE_C]){
 /* Fused apply+bound+blend: writes final dst[0..7] directly. Exact
  * expression order and float bits match the separate sparse apply plus
  * blend loop; equal-weight products within each row are reused. */
-static inline void life_apply_sparse2_blend(const int16_t *hb,
+static inline void life_apply_sparse2_blend(const int32_t *hb,
         const float *s,float *dst,float mix,float keep){
     float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];
     float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];
@@ -1816,7 +1816,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[0]<<16)|(uint16_t)hb[8]);
+        int32_t acc_=hb[0];
         if(acc_>=life_relu_threshold[0]){
             float v_=(float)acc_*scale_+b_all[0];
             float t0_,t1_,t2_,t3_,t4_;
@@ -1846,7 +1846,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[0]<<16)|(uint16_t)hb[8]);
+        int32_t acc_=hb[0];
         if(acc_>=life_relu_threshold[0]){
             float v_=(float)acc_*scale_+b_all[0];
             float p0_ = v_ * w_all[0];
@@ -1867,7 +1867,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[1]<<16)|(uint16_t)hb[9]);
+        int32_t acc_=hb[1];
         if(acc_>=life_relu_threshold[1]){
             float v_=(float)acc_*scale_+b_all[1];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -1898,7 +1898,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[1]<<16)|(uint16_t)hb[9]);
+        int32_t acc_=hb[1];
         if(acc_>=life_relu_threshold[1]){
             float v_=(float)acc_*scale_+b_all[1];
             float p0_ = v_ * w_all[8];
@@ -1919,7 +1919,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[2]<<16)|(uint16_t)hb[10]);
+        int32_t acc_=hb[2];
         if(acc_>=life_relu_threshold[2]){
             float v_=(float)acc_*scale_+b_all[2];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -1950,7 +1950,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[2]<<16)|(uint16_t)hb[10]);
+        int32_t acc_=hb[2];
         if(acc_>=life_relu_threshold[2]){
             float v_=(float)acc_*scale_+b_all[2];
             float p0_ = v_ * w_all[16];
@@ -1971,7 +1971,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[3]<<16)|(uint16_t)hb[11]);
+        int32_t acc_=hb[3];
         if(acc_>=life_relu_threshold[3]){
             float v_=(float)acc_*scale_+b_all[3];
             float t0_,t1_,t2_,t3_;
@@ -1995,7 +1995,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[3]<<16)|(uint16_t)hb[11]);
+        int32_t acc_=hb[3];
         if(acc_>=life_relu_threshold[3]){
             float v_=(float)acc_*scale_+b_all[3];
             float p0_ = v_ * w_all[24];
@@ -2011,7 +2011,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[4]<<16)|(uint16_t)hb[12]);
+        int32_t acc_=hb[4];
         if(acc_>=life_relu_threshold[4]){
             float v_=(float)acc_*scale_+b_all[4];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -2043,7 +2043,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[4]<<16)|(uint16_t)hb[12]);
+        int32_t acc_=hb[4];
         if(acc_>=life_relu_threshold[4]){
             float v_=(float)acc_*scale_+b_all[4];
             float p0_ = v_ * w_all[32];
@@ -2065,7 +2065,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[5]<<16)|(uint16_t)hb[13]);
+        int32_t acc_=hb[5];
         if(acc_>=life_relu_threshold[5]){
             float v_=(float)acc_*scale_+b_all[5];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -2095,7 +2095,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[5]<<16)|(uint16_t)hb[13]);
+        int32_t acc_=hb[5];
         if(acc_>=life_relu_threshold[5]){
             float v_=(float)acc_*scale_+b_all[5];
             float p0_ = v_ * w_all[40];
@@ -2115,7 +2115,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[6]<<16)|(uint16_t)hb[14]);
+        int32_t acc_=hb[6];
         if(acc_>=life_relu_threshold[6]){
             float v_=(float)acc_*scale_+b_all[6];
             float t0_,t1_;
@@ -2133,7 +2133,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[6]<<16)|(uint16_t)hb[14]);
+        int32_t acc_=hb[6];
         if(acc_>=life_relu_threshold[6]){
             float v_=(float)acc_*scale_+b_all[6];
             float p0_ = v_ * w_all[48];
@@ -2145,7 +2145,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[7]<<16)|(uint16_t)hb[15]);
+        int32_t acc_=hb[7];
         if(acc_>=life_relu_threshold[7]){
             float v_=(float)acc_*scale_+b_all[7];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -2178,7 +2178,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[7]<<16)|(uint16_t)hb[15]);
+        int32_t acc_=hb[7];
         if(acc_>=life_relu_threshold[7]){
             float v_=(float)acc_*scale_+b_all[7];
             float p0_ = v_ * w_all[56];
@@ -2200,7 +2200,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[16]<<16)|(uint16_t)hb[24]);
+        int32_t acc_=hb[8];
         if(acc_>=life_relu_threshold[8]){
             float v_=(float)acc_*scale_+b_all[8];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -2231,7 +2231,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[16]<<16)|(uint16_t)hb[24]);
+        int32_t acc_=hb[8];
         if(acc_>=life_relu_threshold[8]){
             float v_=(float)acc_*scale_+b_all[8];
             float p0_ = v_ * w_all[64];
@@ -2252,7 +2252,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[17]<<16)|(uint16_t)hb[25]);
+        int32_t acc_=hb[9];
         if(acc_>=life_relu_threshold[9]){
             float v_=(float)acc_*scale_+b_all[9];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -2284,7 +2284,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[17]<<16)|(uint16_t)hb[25]);
+        int32_t acc_=hb[9];
         if(acc_>=life_relu_threshold[9]){
             float v_=(float)acc_*scale_+b_all[9];
             float p0_ = v_ * w_all[72];
@@ -2306,7 +2306,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[18]<<16)|(uint16_t)hb[26]);
+        int32_t acc_=hb[10];
         if(acc_>=life_relu_threshold[10]){
             float v_=(float)acc_*scale_+b_all[10];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2336,7 +2336,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[18]<<16)|(uint16_t)hb[26]);
+        int32_t acc_=hb[10];
         if(acc_>=life_relu_threshold[10]){
             float v_=(float)acc_*scale_+b_all[10];
             float p0_ = v_ * w_all[80];
@@ -2357,7 +2357,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[19]<<16)|(uint16_t)hb[27]);
+        int32_t acc_=hb[11];
         if(acc_>=life_relu_threshold[11]){
             float v_=(float)acc_*scale_+b_all[11];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2386,7 +2386,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[19]<<16)|(uint16_t)hb[27]);
+        int32_t acc_=hb[11];
         if(acc_>=life_relu_threshold[11]){
             float v_=(float)acc_*scale_+b_all[11];
             float p0_ = v_ * w_all[88];
@@ -2406,7 +2406,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[20]<<16)|(uint16_t)hb[28]);
+        int32_t acc_=hb[12];
         if(acc_>=life_relu_threshold[12]){
             float v_=(float)acc_*scale_+b_all[12];
             float t0_,t1_,t2_,t3_;
@@ -2430,7 +2430,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[20]<<16)|(uint16_t)hb[28]);
+        int32_t acc_=hb[12];
         if(acc_>=life_relu_threshold[12]){
             float v_=(float)acc_*scale_+b_all[12];
             float p0_ = v_ * w_all[96];
@@ -2446,7 +2446,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[21]<<16)|(uint16_t)hb[29]);
+        int32_t acc_=hb[13];
         if(acc_>=life_relu_threshold[13]){
             float v_=(float)acc_*scale_+b_all[13];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2476,7 +2476,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[21]<<16)|(uint16_t)hb[29]);
+        int32_t acc_=hb[13];
         if(acc_>=life_relu_threshold[13]){
             float v_=(float)acc_*scale_+b_all[13];
             float p0_ = v_ * w_all[104];
@@ -2497,7 +2497,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[22]<<16)|(uint16_t)hb[30]);
+        int32_t acc_=hb[14];
         if(acc_>=life_relu_threshold[14]){
             float v_=(float)acc_*scale_+b_all[14];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -2528,7 +2528,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[22]<<16)|(uint16_t)hb[30]);
+        int32_t acc_=hb[14];
         if(acc_>=life_relu_threshold[14]){
             float v_=(float)acc_*scale_+b_all[14];
             float p0_ = v_ * w_all[112];
@@ -2549,7 +2549,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[23]<<16)|(uint16_t)hb[31]);
+        int32_t acc_=hb[15];
         if(acc_>=life_relu_threshold[15]){
             float v_=(float)acc_*scale_+b_all[15];
             float t0_;
@@ -2564,7 +2564,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[23]<<16)|(uint16_t)hb[31]);
+        int32_t acc_=hb[15];
         if(acc_>=life_relu_threshold[15]){
             float v_=(float)acc_*scale_+b_all[15];
             float p0_ = v_ * w_all[121];
@@ -2574,7 +2574,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[32]<<16)|(uint16_t)hb[40]);
+        int32_t acc_=hb[16];
         if(acc_>=life_relu_threshold[16]){
             float v_=(float)acc_*scale_+b_all[16];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2603,7 +2603,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[32]<<16)|(uint16_t)hb[40]);
+        int32_t acc_=hb[16];
         if(acc_>=life_relu_threshold[16]){
             float v_=(float)acc_*scale_+b_all[16];
             float p0_ = v_ * w_all[128];
@@ -2623,7 +2623,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[33]<<16)|(uint16_t)hb[41]);
+        int32_t acc_=hb[17];
         if(acc_>=life_relu_threshold[17]){
             float v_=(float)acc_*scale_+b_all[17];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2653,7 +2653,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[33]<<16)|(uint16_t)hb[41]);
+        int32_t acc_=hb[17];
         if(acc_>=life_relu_threshold[17]){
             float v_=(float)acc_*scale_+b_all[17];
             float p0_ = v_ * w_all[136];
@@ -2674,7 +2674,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[34]<<16)|(uint16_t)hb[42]);
+        int32_t acc_=hb[18];
         if(acc_>=life_relu_threshold[18]){
             float v_=(float)acc_*scale_+b_all[18];
             float t0_,t1_,t2_,t3_;
@@ -2698,7 +2698,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[34]<<16)|(uint16_t)hb[42]);
+        int32_t acc_=hb[18];
         if(acc_>=life_relu_threshold[18]){
             float v_=(float)acc_*scale_+b_all[18];
             float p0_ = v_ * w_all[144];
@@ -2714,7 +2714,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[35]<<16)|(uint16_t)hb[43]);
+        int32_t acc_=hb[19];
         if(acc_>=life_relu_threshold[19]){
             float v_=(float)acc_*scale_+b_all[19];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -2747,7 +2747,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[35]<<16)|(uint16_t)hb[43]);
+        int32_t acc_=hb[19];
         if(acc_>=life_relu_threshold[19]){
             float v_=(float)acc_*scale_+b_all[19];
             float p0_ = v_ * w_all[152];
@@ -2769,7 +2769,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[36]<<16)|(uint16_t)hb[44]);
+        int32_t acc_=hb[20];
         if(acc_>=life_relu_threshold[20]){
             float v_=(float)acc_*scale_+b_all[20];
             float t0_,t1_,t2_;
@@ -2791,7 +2791,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[36]<<16)|(uint16_t)hb[44]);
+        int32_t acc_=hb[20];
         if(acc_>=life_relu_threshold[20]){
             float v_=(float)acc_*scale_+b_all[20];
             float p0_ = v_ * w_all[160];
@@ -2806,7 +2806,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[37]<<16)|(uint16_t)hb[45]);
+        int32_t acc_=hb[21];
         if(acc_>=life_relu_threshold[21]){
             float v_=(float)acc_*scale_+b_all[21];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -2840,7 +2840,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[37]<<16)|(uint16_t)hb[45]);
+        int32_t acc_=hb[21];
         if(acc_>=life_relu_threshold[21]){
             float v_=(float)acc_*scale_+b_all[21];
             float p0_ = v_ * w_all[168];
@@ -2863,7 +2863,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[38]<<16)|(uint16_t)hb[46]);
+        int32_t acc_=hb[22];
         if(acc_>=life_relu_threshold[22]){
             float v_=(float)acc_*scale_+b_all[22];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -2899,7 +2899,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[38]<<16)|(uint16_t)hb[46]);
+        int32_t acc_=hb[22];
         if(acc_>=life_relu_threshold[22]){
             float v_=(float)acc_*scale_+b_all[22];
             float p0_ = v_ * w_all[176];
@@ -2923,7 +2923,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[39]<<16)|(uint16_t)hb[47]);
+        int32_t acc_=hb[23];
         if(acc_>=life_relu_threshold[23]){
             float v_=(float)acc_*scale_+b_all[23];
             float t0_,t1_,t2_,t3_,t4_;
@@ -2950,7 +2950,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[39]<<16)|(uint16_t)hb[47]);
+        int32_t acc_=hb[23];
         if(acc_>=life_relu_threshold[23]){
             float v_=(float)acc_*scale_+b_all[23];
             float p0_ = v_ * w_all[184];
@@ -2968,7 +2968,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[48]<<16)|(uint16_t)hb[56]);
+        int32_t acc_=hb[24];
         if(acc_>=life_relu_threshold[24]){
             float v_=(float)acc_*scale_+b_all[24];
             float t0_,t1_,t2_;
@@ -2989,7 +2989,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[48]<<16)|(uint16_t)hb[56]);
+        int32_t acc_=hb[24];
         if(acc_>=life_relu_threshold[24]){
             float v_=(float)acc_*scale_+b_all[24];
             float p0_ = v_ * w_all[192];
@@ -3003,7 +3003,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[49]<<16)|(uint16_t)hb[57]);
+        int32_t acc_=hb[25];
         if(acc_>=life_relu_threshold[25]){
             float v_=(float)acc_*scale_+b_all[25];
             float t0_,t1_,t2_,t3_,t4_;
@@ -3032,7 +3032,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[49]<<16)|(uint16_t)hb[57]);
+        int32_t acc_=hb[25];
         if(acc_>=life_relu_threshold[25]){
             float v_=(float)acc_*scale_+b_all[25];
             float p0_ = v_ * w_all[200];
@@ -3052,7 +3052,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[50]<<16)|(uint16_t)hb[58]);
+        int32_t acc_=hb[26];
         if(acc_>=life_relu_threshold[26]){
             float v_=(float)acc_*scale_+b_all[26];
             float t0_,t1_,t2_,t3_;
@@ -3076,7 +3076,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[50]<<16)|(uint16_t)hb[58]);
+        int32_t acc_=hb[26];
         if(acc_>=life_relu_threshold[26]){
             float v_=(float)acc_*scale_+b_all[26];
             float p0_ = v_ * w_all[208];
@@ -3092,7 +3092,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[51]<<16)|(uint16_t)hb[59]);
+        int32_t acc_=hb[27];
         if(acc_>=life_relu_threshold[27]){
             float v_=(float)acc_*scale_+b_all[27];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -3128,7 +3128,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[51]<<16)|(uint16_t)hb[59]);
+        int32_t acc_=hb[27];
         if(acc_>=life_relu_threshold[27]){
             float v_=(float)acc_*scale_+b_all[27];
             float p0_ = v_ * w_all[216];
@@ -3152,7 +3152,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[52]<<16)|(uint16_t)hb[60]);
+        int32_t acc_=hb[28];
         if(acc_>=life_relu_threshold[28]){
             float v_=(float)acc_*scale_+b_all[28];
             float t0_;
@@ -3167,7 +3167,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[52]<<16)|(uint16_t)hb[60]);
+        int32_t acc_=hb[28];
         if(acc_>=life_relu_threshold[28]){
             float v_=(float)acc_*scale_+b_all[28];
             float p0_ = v_ * w_all[227];
@@ -3177,7 +3177,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[53]<<16)|(uint16_t)hb[61]);
+        int32_t acc_=hb[29];
         if(acc_>=life_relu_threshold[29]){
             float v_=(float)acc_*scale_+b_all[29];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -3209,7 +3209,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[53]<<16)|(uint16_t)hb[61]);
+        int32_t acc_=hb[29];
         if(acc_>=life_relu_threshold[29]){
             float v_=(float)acc_*scale_+b_all[29];
             float p0_ = v_ * w_all[232];
@@ -3231,7 +3231,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[54]<<16)|(uint16_t)hb[62]);
+        int32_t acc_=hb[30];
         if(acc_>=life_relu_threshold[30]){
             float v_=(float)acc_*scale_+b_all[30];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -3263,7 +3263,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[54]<<16)|(uint16_t)hb[62]);
+        int32_t acc_=hb[30];
         if(acc_>=life_relu_threshold[30]){
             float v_=(float)acc_*scale_+b_all[30];
             float p0_ = v_ * w_all[240];
@@ -3285,7 +3285,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[55]<<16)|(uint16_t)hb[63]);
+        int32_t acc_=hb[31];
         if(acc_>=life_relu_threshold[31]){
             float v_=(float)acc_*scale_+b_all[31];
             float t0_,t1_,t2_,t3_,t4_;
@@ -3314,7 +3314,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[55]<<16)|(uint16_t)hb[63]);
+        int32_t acc_=hb[31];
         if(acc_>=life_relu_threshold[31]){
             float v_=(float)acc_*scale_+b_all[31];
             float p0_ = v_ * w_all[248];
@@ -3334,7 +3334,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[64]<<16)|(uint16_t)hb[72]);
+        int32_t acc_=hb[32];
         if(acc_>=life_relu_threshold[32]){
             float v_=(float)acc_*scale_+b_all[32];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -3370,7 +3370,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[64]<<16)|(uint16_t)hb[72]);
+        int32_t acc_=hb[32];
         if(acc_>=life_relu_threshold[32]){
             float v_=(float)acc_*scale_+b_all[32];
             float p0_ = v_ * w_all[256];
@@ -3394,7 +3394,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[65]<<16)|(uint16_t)hb[73]);
+        int32_t acc_=hb[33];
         if(acc_>=life_relu_threshold[33]){
             float v_=(float)acc_*scale_+b_all[33];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -3430,7 +3430,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[65]<<16)|(uint16_t)hb[73]);
+        int32_t acc_=hb[33];
         if(acc_>=life_relu_threshold[33]){
             float v_=(float)acc_*scale_+b_all[33];
             float p0_ = v_ * w_all[264];
@@ -3454,7 +3454,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[66]<<16)|(uint16_t)hb[74]);
+        int32_t acc_=hb[34];
         if(acc_>=life_relu_threshold[34]){
             float v_=(float)acc_*scale_+b_all[34];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_,t7_;
@@ -3490,7 +3490,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[66]<<16)|(uint16_t)hb[74]);
+        int32_t acc_=hb[34];
         if(acc_>=life_relu_threshold[34]){
             float v_=(float)acc_*scale_+b_all[34];
             float p0_ = v_ * w_all[272];
@@ -3514,7 +3514,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[67]<<16)|(uint16_t)hb[75]);
+        int32_t acc_=hb[35];
         if(acc_>=life_relu_threshold[35]){
             float v_=(float)acc_*scale_+b_all[35];
             float t0_,t1_,t2_,t3_,t4_,t5_,t6_;
@@ -3548,7 +3548,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[67]<<16)|(uint16_t)hb[75]);
+        int32_t acc_=hb[35];
         if(acc_>=life_relu_threshold[35]){
             float v_=(float)acc_*scale_+b_all[35];
             float p0_ = v_ * w_all[280];
@@ -3571,7 +3571,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[68]<<16)|(uint16_t)hb[76]);
+        int32_t acc_=hb[36];
         if(acc_>=life_relu_threshold[36]){
             float v_=(float)acc_*scale_+b_all[36];
             float t0_,t1_,t2_,t3_;
@@ -3595,7 +3595,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[68]<<16)|(uint16_t)hb[76]);
+        int32_t acc_=hb[36];
         if(acc_>=life_relu_threshold[36]){
             float v_=(float)acc_*scale_+b_all[36];
             float p0_ = v_ * w_all[288];
@@ -3611,7 +3611,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[69]<<16)|(uint16_t)hb[77]);
+        int32_t acc_=hb[37];
         if(acc_>=life_relu_threshold[37]){
             float v_=(float)acc_*scale_+b_all[37];
             float t0_,t1_,t2_;
@@ -3632,7 +3632,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[69]<<16)|(uint16_t)hb[77]);
+        int32_t acc_=hb[37];
         if(acc_>=life_relu_threshold[37]){
             float v_=(float)acc_*scale_+b_all[37];
             float p0_ = v_ * w_all[296];
@@ -3646,7 +3646,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[70]<<16)|(uint16_t)hb[78]);
+        int32_t acc_=hb[38];
         if(acc_>=life_relu_threshold[38]){
             float v_=(float)acc_*scale_+b_all[38];
             float t0_;
@@ -3661,7 +3661,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[70]<<16)|(uint16_t)hb[78]);
+        int32_t acc_=hb[38];
         if(acc_>=life_relu_threshold[38]){
             float v_=(float)acc_*scale_+b_all[38];
             float p0_ = v_ * w_all[304];
@@ -3671,7 +3671,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
 #endif
 #ifdef __mips__
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[71]<<16)|(uint16_t)hb[79]);
+        int32_t acc_=hb[39];
         if(acc_>=life_relu_threshold[39]){
             float v_=(float)acc_*scale_+b_all[39];
             float t0_,t1_,t2_,t3_,t4_,t5_;
@@ -3702,7 +3702,7 @@ static inline void life_apply_sparse2_blend(const int16_t *hb,
     }
 #else
     {
-        int32_t acc_=(int32_t)(((uint32_t)(uint16_t)hb[71]<<16)|(uint16_t)hb[79]);
+        int32_t acc_=hb[39];
         if(acc_>=life_relu_threshold[39]){
             float v_=(float)acc_*scale_+b_all[39];
             float p0_ = v_ * w_all[312];

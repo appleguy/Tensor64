@@ -1,11 +1,36 @@
-    [RSP] rsp_fine_vec2.S
-      text       data        bss      total filename
-      1216        552       3488       5256 build/v29_480i_group4_v31_checked/rsp_fine_vec2.elf
+    [AS] life_apply_sparse2.S
+    [RSP] rsp_fine_vec2_v30.S
     [RSP] rsp_neural_l1.S
-    [DFS] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.dfs
       text       data        bss      total filename
-      1000        552       3104       4656 build/v29_480i_group4_v31_checked/rsp_neural_l1.elf
-    [LD] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.elf
+      1112        552       3488       5152 build/v29_480i_group4_v31_checked/rsp_neural_l1.elf
       text       data        bss      total filename
-    149944      33412    1495812    1679168 build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.elf
-    [Z64] neural_life_v29_480i_group4_v31_checked.z64
+      3008        576       3488       7072 build/v29_480i_group4_v31_checked/rsp_fine_vec2_v30.elf
+    [DFS] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.dfs
+    [LD] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.elf
+      text       data        bss      total filename
+    164984      36668    1643380    1845032 build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.elf
+    [Z64] neural_life_v29_480i_group4_v31_checked_texcached_texfast_pf_pkf_scfast_mf_tf_t2_nobi_ds_rm_pcd_ewb_sp2_aa_erelu_bg_smt_sf_tseq_s64_fr_fc_bd_bb_oc_f64_fd_uc_pe_mnf_mp_ow_rx_sw_tcd_gcd_gap128_lpack_mulsafe_asmfix_oc16e.z64
+[01m[Kmain.c:[m[K In function '[01m[Kwrite_fine_texture_band[m[K':
+[01m[Kmain.c:2095:37:[m[K [01;35m[Kwarning: [m[Kvariable '[01m[Ko64[m[K' set but not used [[01;35m[K-Wunused-but-set-variable=[m[K]
+ 2095 |                 uint64_t *e64=NULL,*[01;35m[Ko64[m[K=NULL;
+      |                                     [01;35m[K^~~[m[K
+[01m[Kmain.c:2089:27:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Ko32[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2089 |                 uint32_t *[01;35m[Ko32[m[K=(uint32_t*)(void*)odd;
+      |                           [01;35m[K^~~[m[K
+[01m[Kmain.c:2088:27:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Ke32[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 2088 |                 uint32_t *[01;35m[Ke32[m[K=(uint32_t*)(void*)even;
+      |                           [01;35m[K^~~[m[K
+[01m[Kmain.c:[m[K At top level:
+[01m[Kmain.c:3549:13:[m[K [01;35m[Kwarning: [m[K'[01m[Klife_draw_interactive_cursor[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 3549 | static void [01;35m[Klife_draw_interactive_cursor[m[K(surface_t *visible,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kmain.c:1515:39:[m[K [01;35m[Kwarning: [m[K'[01m[Klife_teacher_image_v2[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1515 | static __attribute__((noinline)) void [01;35m[Klife_teacher_image_v2[m[K(
+      |                                       [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kmain.c:1461:39:[m[K [01;35m[Kwarning: [m[K'[01m[Klife_teacher_image[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1461 | static __attribute__((noinline)) void [01;35m[Klife_teacher_image[m[K(
+      |                                       [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[Kmain.c:699:21:[m[K [01;35m[Kwarning: [m[K'[01m[Klf2_result[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  699 | static lf2_output_t [01;35m[Klf2_result[m[K[2] __attribute__((aligned(16)));
+      |                     [01;35m[K^~~~~~~~~~[m[K
+life_mul_fix_asm: inserted 13 nop(s)
