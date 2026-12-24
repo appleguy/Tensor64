@@ -66,6 +66,24 @@ Predictions were frozen at 12:52 AM (sha256 `1ae3d9b0…1364`) before I read any
 - **The graphics chip's share is wrong** by up to a factor of two when others use memory. It does no work in this decoder, so the schedule is unaffected, but do not use `shares()` to plan graphics.
 - **No whole-token time was held out.** The 455.9 against 456.3 agreement is on calibration data.
 
+## The `e7dde3ccb` prediction missed (added 1:15 AM by tensor64-speed)
+
+| ms | Predicted, frozen (`data/prediction-e7dde3ccb.json`) | Console (tensor64-sc64) |
+|---|---:|---:|
+| Position 55 | 455.8 (-0.5; -3.8 to +2.7) | **450.1 (-6.1), outside the range** |
+| Mean of positions 6 to 63, change | -2.4 | -4.6 |
+
+- **Neither suspected fix explains it.** The prediction already used 82 slots, and `ahead.py` takes only the compute steps
+  from speed's trace, which the fix to that trace's first pending load does not change (checked: identical).
+- **What differs:** the console's gain is one shorter wait, for the head's matrix (position 55: `w8` 21.5 to 15.5 ms and
+  `pi` 40.8 to 34.9, the same wait in two columns), and it read 0.1 MB **less** (20.70 MB against 20.78 to 20.82), where
+  the model read 0.32 MB more. So `ahead.py`'s slot policy or its drawn forecast is wrong about re-reads; which is not
+  established. The console had 70 slots at boot (84 at position 55), too near 82 to matter.
+- **Spread:** one AHEAD=32 run of three read 452.0 instead of 456.3 (mean 443.98 instead of 448.2), unexplained. Do not
+  trust a single-run difference under about 4 ms.
+- **Slots in the headline:** the figures above are at 68 slots, a full window. At position 55 (82 slots) the same code
+  gives a bound of 416.2 ms and a flow plan of 420.7, memory not placed (tensor64-speed's review).
+
 ## Many table reads per token from the SD card
 
 tensor64-engram and tensor64-speed priced this tonight and I did not redo it: about 500 sectors a token for +10 ms if the values are used after visit 6 and copied in long blocks, +54 ms if copied sector by sector as now (replay estimates). `sdread.py` adds the layout rule from the new console timings:
