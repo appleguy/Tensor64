@@ -1,6 +1,6 @@
 ---
 name: t64-ml-research
-description: Route Tensor64 machine-learning research, source checks, and memory-design comparisons to the private local T64 research library.
+description: "Use for Tensor64 machine-learning literature and source checks: low-bit, ternary and importance-matrix quantization, MoE, shared experts, recurrence and memory designs, from the private local T64 research library."
 ---
 
 # T64 ML Research Library
