@@ -9,6 +9,10 @@
  * -DN1_VIZ=3 is 2 with three lanes in place of the board: the CPU, the RSP and the cartridge, one column per millisecond of the piece, blank where that part waits.
  *   A timer looks at all three once a millisecond. The upper six lines are the piece being computed, over what is left of the one before; the lower two are the average of the last pieces.
  *   RSP: orange for the experts, gold for everything else.
+ * -DN1_VIZ=4 is 2 with "the shape of a memory" in place of the strip and the board; the reply has 7 lines. One disc for each of the last eight pieces and the newest one large: the 256
+ *   numbers that piece read from the memory table, as they came (raw, before the filter). Middle: the row found by the last 2 pieces; around it three by the last 3; outside four by
+ *   the last 4. Blue is above zero, red below, bright is large: the colour is the top byte of the number as binary16. -DN1_VIZ_MIRROR=1 (default) draws a quarter and mirrors it four
+ *   ways, 0 shows each number once. A frame: the same last 4 pieces were read before, so the same memory; dark: only the last 2 or 3 were.
  * The board is drawn by the RDP from a list the CPU sends itself: the decoder owns the RSP, so rspq and rdpq cannot run. Nothing here waits: with the RDP
  * still busy an update is left out, and the next one shows it. Busy means a list was sent and its SYNC_FULL interrupt has not come: not DP_STATUS, whose
  * busy bits stood set on the console before anything had been sent, so every update was left out and the wait on leaving a reply never ended. */
@@ -19,8 +23,13 @@
 enum { VZ_X = 64, VZ_UP = 10, VZ_DOWN = 6, VZ_BASE = 12 + 10 * 15 + VZ_UP, VZ_BOARD = VZ_BASE + VZ_DOWN + 3, VZ_EXPERTS = N1_ROUTES * N1_PER };
 _Static_assert(VZ_EXPERTS <= 256, "the board has 256 cells a layer");
 _Static_assert(VZ_BOARD + 30 <= 12 + 10 * 20, "row 20 is the status line");
+#if N1_VIZ == 4
+enum { VZ_LINES = 7, VZ_LEGEND = 9 };          /* rows of the reply, and the row that names the displays */
+#else
+enum { VZ_LINES = 11, VZ_LEGEND = 14 };
+#endif
 #if N1_VIZ > 1
-enum { VZ_TOP = 2, VZ_LINES = 11, VZ_LIST = 192, VZ_RUNS = 8, VZ_OFF = 255 };
+enum { VZ_TOP = 2, VZ_LIST = 192, VZ_RUNS = 8, VZ_OFF = 255 };
 typedef struct { int16_t at; uint8_t n, a, r, c, dr, dc; } vz_lamp;      /* text offset, characters, strength; where the layout has it and where it was drawn */
 #endif
 static struct {
@@ -60,7 +69,7 @@ static void vz_init(void) {
 #endif
 }
 /* the line that the columns stand on, over the full width: a reply can grow that far */
-static void vz_line(void) { uint16_t *f = vz->fb + VZ_BASE * vz->pitch + VZ_X; for (int i = 0; i < 512; i++) f[i] = vz->unlit; }
+__attribute__((unused)) static void vz_line(void) { uint16_t *f = vz->fb + VZ_BASE * vz->pitch + VZ_X; for (int i = 0; i < 512; i++) f[i] = vz->unlit; }
 #if N1_VIZ > 1
 #define VZ_PIPE (0xE7ull << 56)
 #define VZ_CC(c) (0xFCull << 56 | ((uint64_t)(c) & 0x00FFFFFFFFFFFFFFull))
@@ -121,15 +130,71 @@ static void vz_lanes(void) {
     vz_send(q);
 }
 #endif
+#if N1_VIZ == 4
+#ifndef N1_VIZ_MIRROR
+#define N1_VIZ_MIRROR 1
+#endif
+#if N1_ROW_W != 32
+#error the discs show eight rows of 32 numbers
+#endif
+enum { VM_N = 8, VM_ACROSS = 4, VM_W = 18, VM_PITCH = 24 };  /* discs kept; 256 cells make a disc 18 cells across, or a quarter of one with that radius */
+static struct { uint8_t tex[VM_N][VM_W * VM_PITCH]; uint16_t tlut[256], at[256]; } vm A16;      /* at: the cell of each number, from the centre outward */
+static uint8_t vm_frame[VM_N + 1]; static int vm_p, vm_first, vm_due, vm_made;      /* frames on the screen (the last one: the large disc's); the piece shown, the first one of this reply, and whether a disc still has to be drawn */
+static void vz_discs_on(void) {
+    if (!vm_made) { vm_made = 1; float d[VM_W * VM_W]; uint16_t o[VM_W * VM_W];
+        for (int i = 0; i < VM_W * VM_W; i++) { const float c = N1_VIZ_MIRROR ? 0 : VM_W / 2, x = i % VM_W + .5f - c, y = i / VM_W + .5f - c, r = x * x + y * y; int j = i;      /* of two at the same distance the upper left one first */
+            for (; j && d[j - 1] > r; j--) d[j] = d[j - 1], o[j] = o[j - 1]; d[j] = r; o[j] = i / VM_W * VM_PITCH + i % VM_W; }
+        memcpy(vm.at, o, sizeof vm.at);
+        for (int i = 0; i < 256; i++) { float m = ((i & 127) - 38) / 28.f; m = m < 0 ? 0 : m > 1 ? 1 : m; m *= m;      /* 38 to 66: about 0.002 to 3, where nearly all of the table's numbers are */
+            vm.tlut[i] = i >> 7 ? vz_rgb(34 + 221 * m, 12 + 180 * m * m, 26 + 60 * m * m * m) : vz_rgb(10 + 60 * m * m, 14 + 170 * m, 40 + 215 * m); }
+        vm.tlut[0] = t64_shade(0x0A0E1EFF, 0, 0); }
+    memset(vm.tex, 0, sizeof vm.tex); data_cache_hit_writeback(&vm, sizeof vm); memset(vm_frame, 0, sizeof vm_frame); vm_first = -1; vm_due = 0;
+}
+/* the newest piece's rows are in: into its disc. raw: exact values of the 16-bit rows, so the top byte is the table's own */
+static void vz_disc_new(void) {
+    vm_p = n1_st->n - 1; vm_due = 1; if (vm_first < 0) vm_first = vm_p; uint8_t *t = vm.tex[vm_p % VM_N]; const uint32_t *v = (const uint32_t *)n1_st->raw[vm_p & 3];
+    for (int i = 0; i < 256; i++) { const uint32_t u = v[i]; const int e = (u >> 23 & 255) - 112; t[vm.at[i]] = (u >> 24 & 128) | (e > 30 ? 124 : e > 0 ? e << 2 | (u >> 21 & 3) : e > -2 ? (4 | (u >> 21 & 3)) >> (1 - e) : 0); }
+    data_cache_hit_writeback(t, sizeof vm.tex[0]);
+}
+/* how many of the last pieces at q and at p are the same: 2, 3 or 4, else 0 */
+static int vm_same(int q, int p) { int n = 0; while (n < 4 && q - n >= 0 && n1_st->ids[q - n] == n1_st->ids[p - n]) n++; return n < 2 ? 0 : n; }
+static uint64_t *vm_box(uint64_t *q, int i, int k) {      /* a frame, 2 pixels and 1 line thick; the picture is twice as fine across as down */
+    if (vm_frame[i] == k) return q; vm_frame[i] = k; const int big = i == VM_N, x = big ? 40 : 200 + 96 * (i % VM_ACROSS), y = big ? 112 : 112 + 50 * (i / VM_ACROSS), w = big ? 152 : 80, h = big ? 78 : 40; const uint32_t c = k == 4 ? vz_rgb(255, 200, 70) : k ? vz_rgb(120, 92, 40) : t64_shade(0x0A0E1EFF, 0, 0);
+    *q++ = VZ_PIPE; *q++ = 0xF7ull << 56 | c << 16 | c; *q++ = VZ_BOX(0xF6, x, y, x + w - 1, y); *q++ = VZ_BOX(0xF6, x, y + h - 1, x + w - 1, y + h - 1); *q++ = VZ_BOX(0xF6, x, y, x + 1, y + h - 1); *q++ = VZ_BOX(0xF6, x + w - 2, y, x + w - 1, y + h - 1); return q;
+}
+static uint64_t *vm_disc(uint64_t *q, int x, int y, int h) {      /* h lines high, twice as many pixels wide */
+#if N1_VIZ_MIRROR
+    const int s = VM_W * 1024 / h, far = VM_W * 32 - 1; for (int k = 0; k < 4; k++) { const int r = k & 1, b = k >> 1; *q++ = VZ_BOX(0xE4, x + r * h, y + b * h / 2, x + (r + 1) * h, y + (b + 1) * h / 2);
+        *q++ = VU(r ? 0 : far) << 48 | VU(b ? 0 : far) << 32 | VU((r ? s : -s) & 0xFFFF) << 16 | ((b ? 2 * s : -2 * s) & 0xFFFF); }
+#else
+    *q++ = VZ_BOX(0xE4, x, y, x + 2 * h, y + h); *q++ = VU(VM_W * 512 / h) << 16 | VM_W * 1024 / h;
+#endif
+    return q;
+}
+static void vz_discs(void) {
+    if (vz_busy) { vz->skipped++; return; }      /* the next site tries again */
+    vm_due = 0; const int k = vm_p % VM_N; uint64_t *q = vz_screen(vz->list); *q++ = VZ_CLIP(40, 112, 600, 202); *q++ = VZ_SOM | SOM_TLUT_RGBA16; *q++ = VZ_CC(RDPQ_COMBINER1((0, 0, 0, TEX0), (0, 0, 0, 1)));
+    *q++ = 0xE6ull << 56; *q++ = 0xE8ull << 56; *q++ = 0xFDull << 56 | VU(2) << 51 | PhysicalAddr(vm.tlut); *q++ = 0xF5ull << 56 | VU(256) << 32 | VU(6) << 24; *q++ = 0xF0ull << 56 | VU(6) << 24 | (4 * 255) << 12;
+    *q++ = 0xE6ull << 56; *q++ = 0xE8ull << 56; *q++ = 0xFDull << 56 | VU(2) << 53 | VU(1) << 51 | VU(VM_PITCH - 1) << 32 | PhysicalAddr(vm.tex[k]);
+    *q++ = 0xF5ull << 56 | VU(2) << 53 | VU(1) << 51 | VU(VM_PITCH / 8) << 41 | VU(7) << 24; *q++ = 0xF4ull << 56 | VU(7) << 24 | (4 * (VM_PITCH - 1)) << 12 | 4 * (VM_W - 1);
+    *q++ = 0xF5ull << 56 | VU(2) << 53 | VU(1) << 51 | VU(VM_PITCH / 8) << 41; *q++ = 0xF2ull << 56 | (4 * (VM_PITCH - 1)) << 12 | 4 * (VM_W - 1);
+    q = vm_disc(q, 44, 115, 72); q = vm_disc(q, 204 + 96 * (k % VM_ACROSS), 114 + 50 * (k / VM_ACROSS), 36);
+    *q++ = VZ_PIPE; *q++ = 0xEFull << 56 | SOM_CYCLE_FILL; int top = 0;
+    for (int t = 0; t < vm_p; t++) { const int s = vm_same(t, vm_p); if (s > top) top = s; if (t > vm_p - VM_N && t >= vm_first) q = vm_box(q, t % VM_N, s); }
+    q = vm_box(q, k, 0); q = vm_box(q, VM_N, top); vz_send(q);
+}
+#endif
 /* a new reply: nothing exposed, no lamps but the one on the label */
 static void vz_start(void) {
     vz_wait();
 #if N1_VIZ == 3
     vz_lanes_on();
+#elif N1_VIZ == 4
+    vz_discs_on();
 #else
     for (int i = 0; i < 5 * 256; i++) vz->acc[i] = 0x141C34FF;
 #endif
-    memset(vz->lamp, 0, sizeof vz->lamp); vz->lamp[128] = (vz_lamp){ 0, 5, 128, 14, 12, VZ_OFF, 0 }; vz->full = 1; vz->runs = 0;
+    memset(vz->lamp, 0, sizeof vz->lamp); vz->lamp[128] = (vz_lamp){ 0, 5, 128, VZ_LEGEND, N1_VIZ == 4 ? 0 : 12, VZ_OFF, 0 }; vz->full = 1; vz->runs = 0;
 }
 #if N1_VIZ == 2
 /* the layer as exposed so far, its new picks on top, and then those into the exposure: the list never reads what it wrote itself */
@@ -164,7 +229,7 @@ static int vz_moved(void) {
 }
 /* a cell that was drawn: it covered the edge of a lamp beside it */
 static void vz_cell(int r, int c) {
-    if (!vz || !vz->on || vz->runs < 0 || r < VZ_TOP || r > 14) return;
+    if (!vz || !vz->on || vz->runs < 0 || r < VZ_TOP || r > VZ_LEGEND) return;
     int n = vz->runs; if (n && vz->run[n - 1].r == r && vz->run[n - 1].e == c) { vz->run[n - 1].e = c + 1; return; }
     if (n < VZ_RUNS) vz->run[n].r = r, vz->run[n].c = c, vz->run[n].e = c + 1, vz->runs = n + 1; else vz->full = 1;      /* next time everything */
 }
@@ -190,7 +255,7 @@ static void vz_lamps(void) {
             VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40 + 16 * c, 12 + 10 * r, 40 + 16 * e, 22 + 10 * r); clip = 1; } q = vz_glow(q, l, l->dr, l->dc); } }
     clip = 0;
     for (int i = 0; i < 129; i++) { vz_lamp *l = vz->lamp + i; if (!l->a || l->dr != VZ_OFF || l->r == VZ_OFF) continue;
-        VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40, 12 + 10 * VZ_TOP, 600, 162); clip = 1; } q = vz_glow(q, l, l->r, l->c); l->dr = l->r; l->dc = l->c; }
+        VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40, 12 + 10 * VZ_TOP, 600, 22 + 10 * VZ_LEGEND); clip = 1; } q = vz_glow(q, l, l->r, l->c); l->dr = l->r; l->dc = l->c; }
     if (q) vz_send(q); vz->ticks += TICKS_READ() - t0;
 }
 /* the written piece's lamp: at which text offset it starts, and how many characters it shows */
@@ -222,6 +287,8 @@ static void vz_draw(void) {
 static void viz_site(int i) {
 #if N1_VIZ == 3
     if (!vz || !vz->on) return; const uint32_t t0 = TICKS_READ(); if (i == -2) vz_lanes_new(); if (i < 99) vz_lanes(); vz->ticks += TICKS_READ() - t0;
+#elif N1_VIZ == 4
+    if (!vz || !vz->on) return; const uint32_t t0 = TICKS_READ(); if (i == -1) vz_disc_new(); if (vm_due) vz_discs(); vz->ticks += TICKS_READ() - t0;      /* -1: the second dense layer starts, the rows were read just before it */
 #else
     if (!vz || !vz->on || i < 1 || i > N1_SITES) return;
     const uint32_t t0 = TICKS_READ(); int s = i - 1, L = s % 5;
@@ -257,9 +324,13 @@ static void viz_word(const float *y, int t, const int16_t *hist, int n, float re
 #endif
     float v = y[t]; if (rep != 1.f) for (int i = 0; i < n; i++) if (hist[i] == t) { v = v > 0 ? v * rep : v / rep; break; }
     float p = n1_exp(v - vz->peak) / vz->sum, g = n1_seen.gate < 0 ? 0 : n1_seen.gate; if (p > 1) p = 1; vz->p = p; vz->g = g;
+#if N1_VIZ == 4
+    vz->words++;                               /* no strip */
+#else
     int up = (int)(p * VZ_UP + .5f), down = (int)(g * VZ_DOWN + .5f); if (!up) up = 1;
     const uint16_t bg = t64_shade(0x0A0E1EFF, 0, 0); uint16_t *f = vz->fb + (VZ_BASE - VZ_UP) * vz->pitch + VZ_X + 4 * vz->words++;
     for (int y = VZ_UP; y > -VZ_DOWN - 1; y--, f += vz->pitch) { uint16_t c = y > 0 ? y <= up ? vz_rgb(60 + 6 * y, 150 + 7 * y, 80 + 6 * y) : bg : !y ? vz->unlit : -y <= down ? vz_rgb(255, 215 + 6 * y, 94 + 6 * y) : bg; f[0] = f[1] = f[2] = c; f[3] = y ? bg : c; }
+#endif
     vz->ticks += TICKS_READ() - t0;
 }
 #ifdef SELFTEST   /* called with the PI free */

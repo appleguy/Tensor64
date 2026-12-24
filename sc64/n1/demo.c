@@ -97,7 +97,7 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #endif
 #ifdef N1_VIZ
 #define TOP 2
-#define LINES 11                               /* the displays are in rows 14 to 19 */
+#define LINES VZ_LINES                         /* the displays are below, down to row 19 */
 #else
 #define TOP 3
 #define LINES (ROWS - TOP - 3)
@@ -171,7 +171,7 @@ static void show(void) {
     if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
     #if N1_VIZ > 1
     if (viz_gone) { vz_wait(); memset(was[TOP], 0, (20 - TOP) * COLS); viz_gone = 0; }      /* the text had lamps on it */
-    if (vz_moved()) memset(was[TOP], 0, (15 - TOP) * COLS);
+    if (vz_moved()) memset(was[TOP], 0, (VZ_LEGEND + 1 - TOP) * COLS);
 #else
     if (viz_gone) { vz_wait(); memset(was[14], 0, 6 * COLS); viz_gone = 0; }
 #endif
@@ -232,6 +232,20 @@ static void layout(void) {
 #endif
     for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
+#if N1_VIZ == 4
+/* before the screen is drawn: the words under the discs, for the piece about to be read at place p */
+static void vz_disc_words(int p, int id) {
+    if (!vz || !vz->on) return; char w[12]; int n = 0, a = p, same = 0; const int16_t old = n1_st->ids[p];
+#define VM_ID(t) ((t) == p ? id : n1_st->ids[t])
+#define VM_AZ(c) (((c) | 32) >= 'a' && ((c) | 32) <= 'z')
+    while (a && a > p - 4) { const int i = VM_ID(a), h = VM_ID(a - 1); if (vocab_off[i + 1] == vocab_off[i] || vocab_off[h + 1] == vocab_off[h] || !VM_AZ(vocab_txt[vocab_off[i]]) || !VM_AZ(vocab_txt[vocab_off[h + 1] - 1])) break; a--; }      /* a piece that goes on with a word: the whole word so far */
+    for (; a <= p; a++) for (int i = vocab_off[VM_ID(a)], e = vocab_off[VM_ID(a) + 1]; i < e && n < 9; i++) { const uint8_t c = vocab_txt[i]; if (c > ' ' && c < 127) w[n++] = c; else if (c >= 0xC0) w[n++] = '\''; }
+    if (!n && vocab_off[id + 1] > vocab_off[id]) memcpy(w, "line", n = 4);
+    w[n] = 0; n1_st->ids[p] = id; for (int t = 0; t < p; t++) { const int s = vm_same(t, p); if (s > same) same = s; } n1_st->ids[p] = old;
+    const int k = p % VM_N, r = 14 + 5 * (k / VM_ACROSS), c = 10 + 6 * (k % VM_ACROSS); for (int i = 0; i < VM_N; i++) memset(col[14 + 5 * (i / VM_ACROSS)] + 10 + 6 * (i % VM_ACROSS), DIM, 5);
+    memset(scr[18], ' ', 9); memset(scr[19], ' ', 9); put(18, 0, WHITE, w); put(19, 0, same == 4 ? GOLD : DIM, same == 4 ? "repeat" : same ? "partly" : "1st time"); memset(scr[r] + c, ' ', 5); w[5] = 0; put(r, c, WHITE, w);
+}
+#endif
 #define MENU 5                                  /* prompts on screen; the list scrolls */
 static int menu(int sel) {
     static int top; pressed = 0;
@@ -302,8 +316,13 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef N1_VIZ
     vz_init(); if (vz) { vz->words = 0; vz->on = 1;
 #if N1_VIZ > 1
-        vz_start(); put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory"); put(14, 12, WHITE, "doubt");
-#if N1_VIZ == 3
+        vz_start();
+#if N1_VIZ != 4
+        put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory"); put(14, 12, WHITE, "doubt");
+#endif
+#if N1_VIZ == 4
+        put(9, 0, WHITE, "doubt"); put(9, 10, DIM, "memory read for each word"); }
+#elif N1_VIZ == 3
         put(14, 18, GREEN, "main"); put(14, 23, GOLD, "vector"); put(14, 30, DIM, "cart"); }
 #else
         put(14, 18, DIM, "experts: RAM"); put(14, 31, RED, "cart"); }
@@ -371,8 +390,12 @@ static void run(int q, int id, n1_samp sp) {
         memset(scr[ROWS - 2], ' ', COLS);
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
-        put(ROWS - 2, 27, DIM, "B: menu"); layout(); show();
-#ifdef N1_VIZ
+        put(ROWS - 2, 27, DIM, "B: menu");
+#if N1_VIZ == 4
+        vz_disc_words(i, i < n ? ids[i] : t);
+#endif
+        layout(); show();
+#if defined N1_VIZ && N1_VIZ != 4
         if (i == i0 && vz) vz_line();
 #endif
         int fed = i < n ? ids[i] : t, forced = 0;      /* forced: the next piece is fixed already, nothing to choose */
