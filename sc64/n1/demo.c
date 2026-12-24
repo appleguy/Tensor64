@@ -102,6 +102,9 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #define TOP 3
 #define LINES (ROWS - TOP - 3)
 #endif
+#if N1_VIZ > 1
+_Static_assert(TOP == VZ_TOP && LINES == VZ_LINES && COLS == 35, "the lamps know the text area");
+#endif
 #define X0 20
 #ifdef N1_HIRES
 #define SCREEN_RES RESOLUTION_640x240
@@ -166,7 +169,12 @@ static void show(void) {
 #endif
 #ifdef N1_VIZ
     if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
+    #if N1_VIZ > 1
+    if (viz_gone) { vz_wait(); memset(was[TOP], 0, (20 - TOP) * COLS); viz_gone = 0; }      /* the text had lamps on it */
+    if (vz_moved()) memset(was[TOP], 0, (15 - TOP) * COLS);
+#else
     if (viz_gone) { vz_wait(); memset(was[14], 0, 6 * COLS); viz_gone = 0; }
+#endif
 #endif
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) n += differs(r, c);
     if (n > 2 * COLS) { display_show(d); d = display_get(); }
@@ -177,7 +185,13 @@ static void show(void) {
         if (!differs(r, c)) continue;
         const char ch = scr[r][c] > ' ' ? scr[r][c] : ' '; was[r][c] = ch; wasc[r][c] = col[r][c];
 #ifdef N1_HIRES
+#if N1_VIZ > 1
+        vz_cell(r, c);
+#endif
         t64_cell(&tc, r, c, (unsigned char)ch, col[r][c]); }
+#if N1_VIZ > 1
+    vz_lamps();
+#endif
 #ifndef N1_VIZ                               /* the strip shows the gate of every piece */
     if (mon && n1_seen.gate >= 0) { t64_meter(&tc, n1_seen.row, bank_bits, n1_seen.active, n1_seen.gate); metered = 1; }
 #endif
@@ -212,7 +226,11 @@ static void layout(void) {
     while (i < tn && n < 200) { int e = i, sp = -1; while (e < tn && text[e] != '\n' && e - i < COLS) { if (text[e] == ' ') sp = e; e++; }
         if (e < tn && text[e] != '\n' && text[e] != ' ' && sp > i) e = sp;
         st[n] = i; en[n++] = e; i = e; if (i < tn && (text[i] == '\n' || text[i] == ' ')) i++; }
-    int first = n > LINES ? n - LINES : 0; for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
+    int first = n > LINES ? n - LINES : 0;
+#if N1_VIZ > 1
+    vz_lay(-1, 0, 0); for (int r = 0; r < LINES && first + r < n; r++) vz_lay(TOP + r, st[first + r], en[first + r]);
+#endif
+    for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
 #define MENU 5                                  /* prompts on screen; the list scrolls */
 static int menu(int sel) {
@@ -282,7 +300,12 @@ static void run(int q, int id, n1_samp sp) {
     n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied");
 #ifdef N1_VIZ
-    vz_init(); if (vz) { vz->words = 0; vz->on = 1; put(14, 1, GREEN, "sure"); put(14, 7, GOLD, "memory"); put(14, 16, DIM, "experts: RAM"); put(14, 30, RED, "cart"); }
+    vz_init(); if (vz) { vz->words = 0; vz->on = 1;
+#if N1_VIZ > 1
+        vz_start(); put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory"); put(14, 12, WHITE, "doubt"); put(14, 18, DIM, "experts: RAM"); put(14, 31, RED, "cart"); }
+#else
+        put(14, 1, GREEN, "sure"); put(14, 7, GOLD, "memory"); put(14, 16, DIM, "experts: RAM"); put(14, 30, RED, "cart"); }
+#endif
 #endif
     float gen = 0; int ng = 0, i0 = 0;
 #ifdef N1_FACTS
@@ -379,7 +402,7 @@ static void run(int q, int id, n1_samp sp) {
 #endif
         if (i >= n - 1 && !forced) t = n1_sample(y, n1_st->ids + start, i - start + 1, &sp);
 #ifdef N1_VIZ
-        if (i >= n - 1 && !forced) viz_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1);
+        if (i >= n - 1 && !forced) viz_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1, tn, (const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t]);
 #endif
         float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef N1_SPLIT
