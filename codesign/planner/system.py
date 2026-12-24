@@ -1,0 +1,192 @@
+"""The units the token replay left out: the SD card's queue, the graphics chip (RDP) and the picture, as tasks on tensor64-speed's clock beside CPU, RSP and
+card bus. A task is put before an operation of the decoder's program; everything after it moves. Simulated with costs measured on the console.
+
+    python3 -B system.py            what each new task costs in the token at position 55
+    python3 -B system.py --freeze   data/prediction-system.json, once
+    python3 -B system.py --check    against console figures that no constant here comes from, every miss shown
+
+Resources: queueing holds CPU and card bus; the SD card works through its list alone; the CPU sees a finished read only while the card bus is idle, so at the
+end of the transfer that runs then; collecting holds CPU and card bus. A drawing holds the CPU while its list is built, then the RDP. The picture is no task
+but a constant share of memory. Memory: the RSP's time per byte grows with the RDP's traffic and with the picture, the RDP's with the RSP's and the card's
+(pairs measured by tensor64-sc64, each weighted with the traffic that is there, as in model.shares()).
+
+The display is counted once: timing.calibration() was taken with the 320x240 16-bit picture on, so that picture adds nothing here. "off" takes its share away."""
+import functools, sys
+import model, shape as S, timing as T
+from timing import speed
+
+@functools.lru_cache(None)
+def memory():
+    """ms per byte. Fit rows only."""
+    b = model.rows("bus", lambda r: r["set"] == "fit"); z = dict(cpu="0", cpu_gap="0", rsp_bytes="0", rsp_delay="0", rsp_write="0", rdp="0", pi_bytes="0")
+    def c(u, vi=1, **k): w = dict(z, vi=str(vi), **{a: str(v) for a, v in k.items()}); return 1 / float(next(r for r in b if all(r[a] == v for a, v in w.items()))[u + "_MBps"]) / 1000
+    R, D, P = dict(rsp_bytes=2048), dict(rdp=1), dict(pi_bytes=65536); full = dict(rsp=c("rsp", **R, **D), rdp=c("rdp", **R, **D), pi=c("pi", **D, **P))
+    return dict(rsp_off=c("rsp", 0, **R) - c("rsp", **R), cpu_off=c("cpu", 1, cpu=1) / c("cpu", 0, cpu=1),
+                fill=c("rdp", **D), blend=c("rdp", rdp=2), rdp_by_rsp=(c("rdp", **R, **D) - c("rdp", **D), full["rsp"]), rdp_by_pi=(c("rdp", **D, **P) - c("rdp", **D), full["pi"]),
+                rsp_by_rdp=(full["rsp"] - c("rsp", **R), full["rdp"]), pi_by_rdp=(full["pi"] - c("pi", **P), c("rdp", **D, **P)))
+C32 = 1 / 320.26e3 - 1 / 337.00e3                                    # planner-measure-20261224: RSP reads with the 32-bit picture against the 16-bit one, same probe
+@functools.lru_cache(None)
+def sd():
+    """us. One list of n single sectors ends after start + n * each (fit rows 8 and 63); neighbours from the one-job fit rows. queue/take: sdmem-20261223, the probe's own counters at 8 and 63 records."""
+    one, a, b = model.sd_us("one_job", "queued", 1), model.sd_us("batch", "queued", 8), model.sd_us("batch", "queued", 63); each = (b - a) / 55; boot = model.pi_us("boot", 72)
+    q = (263 - 44) / 55; return dict(start=a - 8 * each, each=each, next=(model.sd_us("one_job", "queued", 16) - one) / 15, queue=44 - 8 * q, queue_job=q, take=(1060 - 138) / 55 - boot, limit=63)
+
+BYTES = {speed.ROWS: 8256, speed.PAIR: 41280, speed.W8: 66048}          # weights an RSP launch reads, per block; those of attention are not known and count as 0
+
+class System(T.Cart):
+    """cpu_mem: the part of the CPU's work that is memory reads (0 to 1, unknown). display: "16" as calibrated, "off" or "32"."""
+    display = "16"; cpu_mem = 0.0
+    def __init__(s, *a):
+        super().__init__(*a); s.stall.update(sd=0.0, sd_bus=0.0); s.jobs = []; s.want = []; s.sd_end = 0.0; s.seen = 0; s.draws = []; s.rdp = []; s.at = 0.0; s.cpu_log = []; s.density = 0.0
+        if s.display == "off": s.cpu *= 1 - s.cpu_mem * (1 - 1 / memory()["cpu_off"])
+        elif s.display == "32": s.cpu *= 1 + s.cpu_mem * (C32 / (1 / 337.00e3))      # no CPU row for 32 bit: the RSP's share taken for it
+    # memory
+    def rate(s, rsp, pi):                                             # ms per byte of the RDP, and its traffic, beside this RSP traffic (bytes/ms)
+        m = memory(); return lambda base: base + m["rdp_by_rsp"][0] * min(1, rsp * m["rdp_by_rsp"][1]) + (m["rdp_by_pi"][0] if pi else 0)
+    def rdp_to(s, t):
+        """Let the RDP work until t. Which RSP launch and transfer ran is known up to now."""
+        while s.rdp and s.at < t:
+            j = s.rdp[0]; s.at = max(s.at, j[0])
+            if s.at >= t: break
+            busy = s.at < s.rsp_end and s.rsp_from <= s.at; pi = s.cur is not None; per = s.rate(s.density if busy else 0, pi)(j[2]); end = s.at + j[1] * per; stop = min([t, end] + ([s.rsp_end] if busy else []))
+            j[1] -= (stop - s.at) / per; s.at = stop
+            if stop == end: s.draws.append((j[3], end)); s.rdp.pop(0)
+        if not s.rdp: s.at = max(s.at, t)
+    def slowed(s, d, at):
+        """d ms of RSP work that starts at `at`, beside what the RDP still has to do"""
+        if not s.rdp or not s.density: return d
+        m = memory(); per = s.rate(s.density, s.cur is not None)(s.rdp[0][2]); left = sum(j[1] for j in s.rdp) * per; f = 1 + s.density * m["rsp_by_rdp"][0] * min(1, m["rsp_by_rdp"][1] / per)
+        return d * f if d * f <= left else left + d - left / f
+    def launch(s, kind):
+        j = s.n[kind]; d = s.dur[kind][j]; n = BYTES.get(kind, 0) * s.blk[kind][j]; e = d + n * (memory()["rsp_off"] if s.display == "off" else C32 if s.display == "32" else 0)
+        s.until(s.rsp_end, "rsp"); s.rdp_to(s.now); s.density = n / e; s.dur[kind][j] = s.slowed(e, s.now)
+        try: super().launch(kind)
+        finally: s.dur[kind][j] = d
+    def run_to(s, t):
+        while s.cur is not None and s.cur[0] <= t: x = s.cur[0]; s.rdp_to(x); super().run_to(x)
+        s.rdp_to(t); super().run_to(t)
+    def start(s, at):
+        old = s.cur; super().start(at)
+        if s.cur is not None and old is None and s.rdp:
+            m = memory(); end, n = s.cur; x = s.bus[-1]; per = s.rate(s.density, True)(s.rdp[0][2]); left = sum(j[1] for j in s.rdp) * per; end += min(1, left / (end - x[0])) * n * m["pi_by_rdp"][0] * min(1, m["pi_by_rdp"][1] / per)
+            s.cur = (end, n); s.bus[-1] = (x[0], end, x[2], x[3])
+    # tasks. Each is called at its place in the program
+    def quiet(s, why="sd_bus"):                                       # no new transfer starts and the running one ends
+        s.run_to(s.now); h = s.hold; s.hold = True
+        if s.cur is not None: s.until(s.cur[0], why)
+        return h
+    def go(s, h): s.hold = h; s.kick()
+    def hold_bus(s, us, name): a = s.now; s.now += us / 1000; s.cpu_log.append((a, s.now, name))
+    def sd_queue(s, n, sectors=1):
+        """n more jobs of so many neighbouring sectors. What does not fit into the card's list waits here for sd_pump()."""
+        s.want += [sectors] * n; s.sd_pump()
+    def sd_pump(s):
+        if not s.want: return
+        c = sd(); h = s.quiet(); s.seen = sum(e <= s.now for _, e, _ in s.jobs); n = min(len(s.want), c["limit"] - (len(s.jobs) - s.seen))
+        if n > 0:
+            s.hold_bus(c["queue"] + c["queue_job"] * n, "queue"); s.sd_end = max(s.sd_end, s.now + c["start"] / 1000)
+            for k in s.want[:n]: a = s.sd_end; s.sd_end += (c["each"] + c["next"] * (k - 1)) / 1000; s.jobs.append((a, s.sd_end, k))
+            del s.want[:n]
+        s.go(h)
+    def sd_ready(s, upto=None):
+        """Wait until the first `upto` jobs are seen: at the end of the transfer that runs when the last one ends. Leaves the bus idle and held; returns the old hold."""
+        upto = len(s.jobs) + len(s.want) if upto is None else upto
+        while len(s.jobs) < upto: k = s.jobs[-1][1]; s.see(k); s.sd_pump()
+        return s.see(s.jobs[upto - 1][1])
+    def see(s, end):
+        s.run_to(s.now)
+        while True:
+            if s.cur is None or end <= s.cur[0]:
+                h = s.quiet(); s.until(end, "sd") if s.cur is None else None; s.hold = h; return h
+            s.until(s.cur[0], "sd")
+    def sd_collect(s, n, size, profile="boot", upto=None):
+        """Wait, then copy n pieces of size bytes from the card's memory into RAM, with the bus held."""
+        h = s.sd_ready(upto); s.hold = True; s.hold_bus(n * (model.pi_us(profile, size) + sd()["take"]), "collect"); s.go(h)
+    def draw(s, cpu_us, size=0, kind="fill"):
+        """cpu_us of list building, then size bytes for the RDP. Nothing in the decoder waits for the RDP."""
+        a = s.now; s.now += cpu_us / 1000; s.cpu_log.append((a, s.now, "draw")); s.run_to(s.now)
+        if size:
+            s.rdp_to(s.now); s.rdp.append([s.now, size, memory()[kind], s.now])
+            if s.rsp_end > s.now and len(s.rdp) == 1: s.rsp_end = s.now + s.slowed(s.rsp_end - s.now, s.now); s.rsp[-1] = (s.rsp[-1][0], s.rsp_end, s.rsp[-1][2])
+
+@functools.lru_cache(None)
+def places():
+    """Where in the program a task can be put (index of the operation it comes before): "start", "rows" (the Engram rows are used), core visits 0 to 14, "coda", and -2, -1 as in N1_SITE."""
+    ops = T.program()[0]; w = [i for i, o in enumerate(ops) if o == ("launch", speed.W8)]; first = [i for i, o in enumerate(ops) if o[0] == "pairfirst"]; needs = [i for i, o in enumerate(ops) if o[0] == "need"]
+    def back(i):                                                       # the CPU work that prepares a launch belongs to it
+        while ops[i - 1][0] == "work": i -= 1
+        return i
+    assert len(w) == 30 and all(first[v - 1] < w[2 * v] < first[v] for v in range(1, 15)); start = next(i for i, o in enumerate(ops) if o[0] == "resume")
+    return {"start": start, -2: start, "rows": back(needs[5]), -1: back(needs[6]), **{v: back(w[2 * v]) for v in range(15)}, "coda": back(needs[-7]), "end": len(ops) - 1}
+
+class Program:
+    """The decoder's operations with tasks between them: speed's replay iterates, and each task runs on the machine when its place is reached."""
+    def __init__(s, ops, m, tasks): s.ops, s.m, s.at = ops, m, {}; [s.at.setdefault(places()[p], []).append(f) for p, f in tasks]
+    def __iter__(s):
+        for i, o in enumerate(s.ops):
+            for f in s.at.get(i, ()): f(s.m)
+            yield o
+
+def token(tasks=(), display="16", cpu_mem=0.0):
+    """The recorded token (position 55) with these tasks: [(place, function of the machine)]"""
+    cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
+
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16):
+    """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}. One token alone jumps by up to
+    1.3 ms when a foreground read just meets or misses a running transfer; the mean does not."""
+    import ahead as A, measured
+    route, fc = measured.recorded(); real, old = T.program(), (T.program, A.M, A.NS); made = []
+    class Run(System, old[1]):
+        def __init__(s, *a): super().__init__(*a); made.append(s)
+    Run.display, Run.cpu_mem = display, cpu_mem
+    class Lazy(Program):
+        def __init__(s): super().__init__(real[0], None, tasks)
+        def __iter__(s): s.m = made[-1]; return super().__iter__()
+    places(); out = {}
+    try:
+        T.program, A.M = (lambda: (Lazy(), *real[1:])), Run
+        for p in at: A.NS = A.slots(p, measured.BASE); ids = range(p - 2, p + 1); out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1]["ms"]; assert not faults(made[-1]), faults(made[-1])[:3]
+    finally: T.program, A.M, A.NS = old
+    return out
+def mean(tasks=(), **k): p = positions(tasks, **k); return sum(p.values()) / len(p)
+
+def drawing(us, at, size=0, kind="fill"): return [(p, lambda m: m.draw(us / len(at), size / len(at), kind)) for p in at]
+def reads(n, at, use, take=512, profile="boot", sectors=1, pump=()):
+    return [(at, lambda m: m.sd_queue(n, sectors))] + [(p, lambda m: m.sd_pump()) for p in pump] + [(use, lambda m: m.sd_collect(n, take, profile))]
+
+def faults(m):
+    """The rules, checked on the finished run: one user of a unit at a time, the bus free while a job is queued or collected"""
+    bad = []; e = 1e-9
+    for name, xs in (("card bus", sorted([(a, b) for a, b, *_ in m.bus] + [(a, b) for a, b, n in m.cpu_log if n != "draw"])), ("RSP", m.rsp), ("SD card", m.jobs)):
+        bad += [f"{name}: {y[0]:.4f} starts before {x[1]:.4f}" for x, y in zip(xs, xs[1:]) if y[0] < x[1] - e]
+    return bad
+
+WAVES = tuple(range(6))
+def freeze(path=f"{S.HERE}/data/prediction-system.json"):
+    """A blind prediction that needs the new tasks: builds nobody has run. Changes against the unchanged token ROM, not absolute times."""
+    import hashlib, json, os, time
+    assert not os.path.exists(path), "frozen: never written twice"
+    b = mean(); f = lambda **k: round(mean(**k) - b, 2); sha = lambda n: hashlib.sha256(open(f"{S.HERE}/{n}", "rb").read()).hexdigest(); extra = 1047 / 63 * 256 / 1000
+    sectors = {p: f(tasks=reads(256, "start", 6, 512, p, pump=WAVES)) for p in ("boot", "fast")}; lo, hi = f(display="32", cpu_mem=0), f(display="32", cpu_mem=1)
+    json.dump(dict(written=time.strftime("%Y-%m-%d %H:%M %Z"), label="simulated, written before any console run of these builds", measure="sc64/n1 token ROM, first card prompt, mean of positions 6 to 63, change in ms a token against the same ROM without the change (one power cycle, plain build)",
+        cases=dict(
+            sectors_boot=dict(build="T64_SDL list reads: 256 single random sectors queued at the start of the token in lists of at most 63, refilled at the start of core visits 0 to 5; all waited for and copied whole into RAM with sl_take (boot card timing) at the start of visit 6; no checking inside the timed part", change_ms=sectors["boot"], range_ms=[round(sectors["boot"] - 1.5, 1), round(sectors["boot"] + extra + 1.5, 1)]),
+            sectors_fast=dict(build="the same with the copy at the fast card timing (0x28)", change_ms=sectors["fast"], range_ms=[round(sectors["fast"] - 1.5, 1), round(sectors["fast"] + extra + 1.5, 1)]),
+            wide_picture=dict(build="token.c with RESOLUTION_640x240 in place of 320x240, 16 bit: twice the picture bytes", change_ms=4.4, range_ms=[lo, hi],
+                              why="The probe's 32-bit picture, also twice the bytes, costs the RSP as much again as the first picture did, and that one cost 4.43 ms on the console. The range is the model's own, CPU work 0% to 100% memory reads.")),
+        wrong_if=["sectors: the range's upper end holds the 17 us a record that the probe's token shows beyond queue and copy; I read those as the probe's own compare. More than that means a cost this model lacks", "sectors_fast: a freshly landed sector read at fast timing has not been tried; if it returns wrong bytes the time does not count",
+                  "wide picture: a change outside the range means that picture bytes are not what costs"],
+        inputs=dict(T.fingerprint(), **{n: sha(n) for n in ("system.py", "ahead.py", "measured.py", "model.py", "data/routes.json", "data/forecasts.json")}, **{f"{n}.csv": hashlib.sha256(open(f"{model.SC64}/{n}.csv", "rb").read()).hexdigest() for n in ("pi", "sd", "bus")})), open(path, "w"), indent=1)
+    print(open(path).read())
+
+if __name__ == "__main__":
+    if "--freeze" in sys.argv: freeze(); sys.exit()
+    base = T.as_built().now; z = token(); print(f"token without new tasks {z.now:.2f} ms (tensor64-speed's clock {base:.2f})"); say = lambda n, m: print(f"{n:66s}{m.now - z.now:+7.2f} ms  {faults(m)[:2] or ''}")
+    if "--check" not in sys.argv:
+        for f in (0, 1): say(f"picture off, CPU work {100 * f}% memory", token(display="off", cpu_mem=f)); say(f"32-bit picture, CPU work {100 * f}% memory", token(display="32", cpu_mem=f))
+        say("8 Engram rows, queued at the start, used after stem 0", token(reads(8, "start", "rows", 72)))
+        for n in (63, 128, 256, 512):
+            for use in (2, 6, 12):
+                for prof in ("boot", "fast"): say(f"{n} sectors queued at the start, used at visit {use}, {prof} copy", token(reads(n, "start", use, 512, prof, pump=[v for v in range(use)])))
+        for n in (38400, 153600): say(f"one fill of {n} bytes a visit, 150 us of CPU each", token(drawing(2250, range(15), 15 * n)))
+    else: import system_check; system_check.main(z)

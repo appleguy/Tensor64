@@ -1,6 +1,6 @@
 """python test_planner.py (about a minute). The checker must accept the exported schedules and refuse each broken copy."""
 import copy, glob, json, os, unittest
-import bound, check, flow, model, sdread, shape, tick, timing
+import bound, check, flow, model, sdread, shape, system, tick, timing
 HERE = os.path.dirname(os.path.abspath(__file__)); S = shape.Shape(); R = shape.routes()
 FILES = sorted(glob.glob(HERE + "/plans/prompt*-position*.json")); tokens = lambda d: {t["pos"]: t["visits"] for t in R[d["prompt"]]}[d["position"]]
 
@@ -41,4 +41,18 @@ class Inputs(unittest.TestCase):
         for k in (1, 2, 4, 8, 16): s.assertAlmostEqual(model.sd_seen_us(k, 65536)[2] / 1292, 1, delta=.02)      # console, run-5: 1,292 us for every size behind 64 KiB transfers
         for r in model.rows("sd", lambda r: r["load"] == "pi"): t, late, _ = model.sd_seen_us(int(r["sectors_or_depth"]), 4096); s.assertTrue(.93 * t < float(r["p50_us"]) < late and late - t < 86)      # 4 KiB transfers
     def test_frozen(s): s.assertEqual(json.load(open(HERE + "/data/predictions.json")).keys(), model.predict().keys())
+class System(unittest.TestCase):
+    def test_nothing_added(s): m = system.token(); s.assertAlmostEqual(m.now, timing.as_built().now, places=6); s.assertEqual(system.faults(m), [])
+    def test_seen_at_end_of_transfer(s):
+        m = system.token(system.reads(63, "start", 3, 72)); s.assertEqual(system.faults(m), []); seen = next(a for a, b, n in m.cpu_log if n == "collect"); s.assertGreaterEqual(seen, m.jobs[-1][1]); s.assertEqual(len(m.jobs), 63)
+        s.assertAlmostEqual(m.jobs[-1][1] - m.jobs[0][0], 63 * .36627, delta=.01)
+        for a, b, *_ in m.bus: s.assertFalse(a < seen < b)
+    def test_early_use_waits(s): early, late = (system.token(system.reads(256, "start", v, 72, pump=range(v))) for v in (1, 8)); s.assertGreater(early.now, late.now + 20); s.assertEqual(system.faults(early) + system.faults(late), []); s.assertEqual(len(early.jobs), 256)
+    def test_never_more_than_the_list(s):
+        m = system.token(system.reads(200, "start", 6, 72, pump=range(6)))
+        for a, b, n in m.cpu_log:
+            if n == "queue": s.assertLessEqual(sum(x[1] > b for x in m.jobs if x[0] <= b + 64 * .367) , 64)
+    def test_rdp_order(s):
+        m = system.token(system.drawing(1500, range(15), 15 * 153600)); s.assertEqual(len(m.draws), 15); s.assertTrue(all(b - a > 153600 / 225e3 for a, b in m.draws)); s.assertEqual(system.faults(m), []); s.assertGreater(m.now, system.token(system.drawing(1500, range(15))).now)
+    def test_picture_once(s): z = system.token().now; s.assertLess(system.token(display="off").now, z); s.assertLess(z, system.token(display="32").now)
 if __name__ == "__main__": unittest.main()
