@@ -1,0 +1,42 @@
+{
+  "continuous_rc": 0,
+  "flags_on": {
+    "T64_DS": "0.3",
+    "T64_GAIN_INIT": "1",
+    "T64_PASS_EMBED": "1",
+    "T64_ROUTER_LR": "2",
+    "T64_ROUTER_TEMP": "2",
+    "T64_ENGRAM_LR": "5",
+    "T64_ENGRAM_CLIP": "1",
+    "T64_ENGRAM_NOWD": "1"
+  },
+  "losses_cont": [
+    12.348604202270508,
+    12.353719711303711,
+    12.356904029846191,
+    12.344403266906738
+  ],
+  "losses_split_all": [
+    12.348604202270508,
+    12.353719711303711,
+    12.356904029846191,
+    12.344403266906738
+  ],
+  "losses_3_4_identical": true,
+  "final_parameters_identical": true,
+  "sparse_state_identical": true,
+  "identity_fields": {
+    "ds": 0.3,
+    "gain_init": 0.7,
+    "pass_embed": true,
+    "router_lr": 2.0,
+    "router_temp": 2.0,
+    "engram_lr": 5.0,
+    "engram_clip": true,
+    "engram_nowd": true
+  },
+  "resume_with_flags_off_rc": 1,
+  "resume_with_flags_off_error": "RuntimeError: checkpoint identity or next batch differs",
+  "switch_blocked": true,
+  "pass": true
+}

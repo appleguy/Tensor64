@@ -1,0 +1,33 @@
+{
+  "tree": "/srv/wNVM/t64/trainer-infra-20261216/work-n1r",
+  "steps": 4,
+  "losses": [
+    7.719771862030029,
+    7.7274909019470215,
+    7.699317932128906,
+    7.733229637145996
+  ],
+  "grad_norms": [
+    9.663311958312988,
+    9.658332824707031,
+    9.5690336227417,
+    9.813361167907715
+  ],
+  "lrs": [
+    1.171875e-06,
+    2.34375e-06,
+    3.515625e-06,
+    4.6875e-06
+  ],
+  "identity_fields": {},
+  "model_hash": "4e46708caefbe95846e156861b61a764116db7306ea2c85a16bf97b0bced0c82",
+  "opt_hash": "a720058c21c67bfc3d24ac42a815d2d231c992a935494e4a19222a1b044f5205",
+  "param_step_hashes": [
+    "1a523186feefbaaf72b718433bfc6555bb8b29c28b4c7d15d3d94bb85d9fb266",
+    "d025b3d4108d9a7aa1dfe306fcf4d1d8d0c93be5984bd1df51e1310943dc81e3",
+    "5f9e7ad3afff9bf4dc8dea2fd4794d17cc8d4d16ea4d2c1717bda17d7ff8dd4f",
+    "5020842b6dacfc9102146e930b5957a2e1b8a44c7795aa3417c8c264dd9fc383",
+    "4e46708caefbe95846e156861b61a764116db7306ea2c85a16bf97b0bced0c82"
+  ],
+  "elapsed_s": 9.747645622002892
+}

@@ -1,0 +1,25 @@
+== train_dual.py qat flags / identity ==
+19:from .qat import QAT
+75:              checkpoint_every=CHECKPOINT_EVERY, qat="none", qat_start=0):
+79:    if bucket < 1 or checkpoint_every < 1 or qat_start < 0:
+81:    if qat not in ("none", "w4", "full") or (qat == "none" and qat_start):
+84:              "checkpoint_every": checkpoint_every, "qat": qat, "qat_start": qat_start}
+96:                         args.bucket, args.checkpoint_every, args.qat, args.qat_start)
+172:    quantization = QAT.mode(args.qat)
+213:            model.qat = quantization if step + 1 >= args.qat_start else None
+287:    parser.add_argument("--qat", choices=("none", "w4", "full"), default="none")
+288:    parser.add_argument("--qat-start", type=int, default=0, help="First absolute update with fake quantization")
+
+== t64_job.py qat spec keys ==
+7:SPEC keys: name, tree, data, manifest_sha256, run, steps, seed, backend, bucket, checkpoint_every, qat, qat_start, resume (bool),
+115:            "--checkpoint-every", str(s.get("checkpoint_every", 2048)), "--qat", s.get("qat", "none"), "--qat-start", str(s.get("qat_start", 0))]
+
+== argparse --help (qat lines) ==
+                     [--qat {none,w4,full}] [--qat-start QAT_START]
+                     [--ranks {1,2}] [--device {cuda}] [--schedule SCHEDULE]
+                     [--fork FORK] [--fork-sha256 FORK_SHA256]
+--
+  --qat {none,w4,full}
+  --qat-start QAT_START
+                        First absolute update with fake quantization
+  --ranks {1,2}         one independent model or the original two-rank dual

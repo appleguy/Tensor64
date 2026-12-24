@@ -1,0 +1,24 @@
+{
+  "tree": "/srv/wNVM/t64/trainer-infra-20261216/work-n1r",
+  "steps": 3,
+  "losses": [
+    7.719771862030029,
+    7.737410545349121,
+    7.7218403816223145
+  ],
+  "grad_norms": [
+    9.663311958312988,
+    8.057965278625488,
+    6.899968147277832
+  ],
+  "lrs": [
+    0.003,
+    0.003,
+    0.003
+  ],
+  "identity_fields": {},
+  "model_hash": null,
+  "opt_hash": null,
+  "param_step_hashes": null,
+  "elapsed_s": 5.333881911996286
+}

@@ -1,0 +1,282 @@
+"""MLflow tracking for every training.fit run (stock MLflow + Lightning MLFlowLogger).
+
+Default server http://wrx80:5050 (override MLFLOW_TRACKING_URI). If the server is unreachable the run refuses to start
+(exit 1) unless T64_MLFLOW_OFFLINE=1, which logs to a local MLflow file store (<output>/mlruns-offline) for `sync_offline.py`.
+Mid-run logging failures never stop training; steps.jsonl stays the source and backfill.py re-syncs the gap."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import socket
+import sys
+import types
+import urllib.request
+from pathlib import Path
+
+from .lineage import validate_lineage
+
+DEFAULT_URI = "http://wrx80:5050"
+SITE = "/srv/wNVM/t64/mlflow/site-py312"      # mlflow-skinny 3.18.2 for the sealed venv-train (appended last)
+EXPERIMENTS = {"n1-compass": "Tensor64 N1 Compass", "n1-continuation": "Tensor64 N1 continuation",
+               "n1-control": "Tensor64 N1 control"}
+EVERY = 16
+_FAILS = {"n": 0}
+MARKER = "tracking-incomplete.json"
+
+
+def _offline():
+    return os.environ.get("T64_MLFLOW_OFFLINE") == "1"
+
+
+def _import():
+    try:
+        import mlflow  # noqa: F401
+    except ImportError:
+        for d in (os.environ.get("T64_MLFLOW_SITE"), SITE, str(Path(__file__).resolve().parents[2] / "mlflow-site")):
+            if d and os.path.isdir(d) and d not in sys.path:
+                sys.path.append(d)
+        import mlflow  # noqa: F401
+    return mlflow
+
+
+def uri_for(out: Path) -> str:
+    if _offline():
+        os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")   # stock opt-out for the file store (maintenance mode) 
+        return "file:" + str((Path(out) / "mlruns-offline").resolve())
+    return os.environ.setdefault("MLFLOW_TRACKING_URI", DEFAULT_URI)
+
+
+def guard(out: Path) -> None:
+    """First thing in run(): refuse to start without a reachable tracking server."""
+    if int(os.environ.get("RANK", "0")) != 0:
+        return
+    try:
+        _import()
+    except ImportError as e:
+        raise SystemExit(f"t64 mlflow: mlflow is not importable ({e}); refusing to train untracked. T64_MLFLOW_OFFLINE=1 still needs mlflow installed.")
+    if _offline():
+        return
+    uri = uri_for(out)
+    try:
+        with urllib.request.urlopen(uri.rstrip("/") + "/health", timeout=10) as r:
+            if r.status == 200:
+                return
+            err = f"HTTP {r.status}"
+    except Exception as e:      # noqa: BLE001
+        err = repr(e)
+    raise SystemExit(f"t64 mlflow: tracking server {uri} is unreachable ({err}); refusing to train untracked. "
+                     f"Fix the server, or set T64_MLFLOW_OFFLINE=1 to log to a local store and sync later.")
+
+
+def _tree_sha() -> str:
+    h = hashlib.sha256()
+    for p in sorted(Path(__file__).parent.glob("*.py")):
+        h.update(p.name.encode()); h.update(hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int, world: int, zero: bool):
+    """Create/attach the MLflow run before step 1. Returns the Lightning MLFlowLogger (rank 0) or None."""
+    lineage = validate_lineage(resolved.get("lineage"))
+    if not zero:
+        return None
+    _import()
+    from lightning.pytorch.loggers import MLFlowLogger
+    from mlflow.tracking import MlflowClient
+    uri = uri_for(out)
+    exp = EXPERIMENTS.get(resolved.get("study"), "Tensor64 " + str(resolved.get("study", "runs")))
+    stage = f"train{stop}"
+    rid = arm["run_id"]
+    client = MlflowClient(uri)
+    e = client.get_experiment_by_name(exp)
+    if e is None and _offline():
+        client.create_experiment(exp, artifact_location="file:" + str((Path(out) / "mlruns-offline-artifacts").resolve()))
+        e = client.get_experiment_by_name(exp)
+    run_id, attempt = None, 1
+    if e is not None:
+        runs = client.search_runs([e.experiment_id], f"tags.`tensor64.run_id` = '{rid}' and tags.`tensor64.stage` = '{stage}' and tags.`tensor64.output` = '{out}'",
+                                  max_results=50)
+        for r in runs:
+            if r.info.status == "RUNNING" and run_id is None:
+                run_id = r.info.run_id; attempt = int(r.data.tags.get("tensor64.attempt", "1"))
+        if run_id is None and runs:
+            attempt = 1 + max(int(r.data.tags.get("tensor64.attempt", "1")) for r in runs)
+    tags = {"tensor64.run_id": rid, "tensor64.stage": stage, "tensor64.attempt": str(attempt), "tensor64.output": str(out),
+            "tensor64.slurm_job_id": os.environ.get("SLURM_JOB_ID", ""), "tensor64.host": socket.gethostname(),
+            "tensor64.pkg_sha256": _tree_sha(), "tensor64.logging": "trainer", "tensor64.offline": str(_offline())}
+    if lineage is not None:
+        tags.update({"parent_run_id": lineage["parent_run_id"],
+                     "lineage_parent_step": str(lineage["parent_step"]),
+                     "lineage_parent_checkpoint_sha256": lineage["parent_checkpoint_sha256"]})
+    logger = MLFlowLogger(experiment_name=exp, run_name=f"{rid[:12]}-{stage}-{attempt}", tracking_uri=uri, tags=tags,
+                          run_id=run_id, log_model=False)
+    logger.experiment                                             # create the run now, before step 1
+    logger._t64_out = Path(out)
+    _mark(Path(out), logger.run_id, "not finished")     # on disk before any receipt: a killed finish() is replayable
+    try:                # tags only: Lightning sets them at creation, so a reattached run keeps the old job id without this
+        c = logger.experiment
+        old = c.get_run(logger.run_id).data.tags
+        job, was = tags["tensor64.slurm_job_id"], old.get("tensor64.slurm_job_id", "")
+        if run_id is not None and job and job != was:
+            prior = old.get("tensor64.prior_slurm_job_ids", "").split() + ([was] if was else [])
+            c.set_tag(logger.run_id, "tensor64.prior_slurm_job_ids", " ".join(prior))
+            c.set_tag(logger.run_id, "tensor64.slurm_job_id", job)
+        c.set_tag(logger.run_id, "tensor64.tracking", "incomplete")     # finish() sets "complete"
+        if run_id is not None:      # reattached: not reusable until this invocation finishes
+            c.set_tag(logger.run_id, "tensor64.reuse", "excluded: tracking incomplete")
+    except Exception as ex:     # noqa: BLE001
+        print(f"t64 mlflow: job/tracking tags failed: {ex!r}", file=sys.stderr)
+    p = dict(arm=arm["arm"], study=resolved.get("study"), seed=resolved["seed"], updates=resolved["updates"], stop=stop,
+             world=world, variant=resolved.get("variant"), graph_id=resolved.get("graph_id"),
+             graph_sha=arm["graph_sha"], binding_sha=arm["binding_sha"], resolved_sha=arm["resolved_sha"],
+             data_digest=identity.get("data_digest"), engine=args.engine, kd=str(args.kd) if args.kd else None,
+             resume=str(args.resume) if args.resume else None, torch=identity.get("torch"),
+             **{k: v for k, v in arm["revision"].items()},
+             **{f"optimizer.{k}": v for k, v in resolved.get("optimizer", {}).items() if not isinstance(v, (dict, list))},
+             **{f"data.{k}": v for k, v in resolved.get("data", {}).items() if not isinstance(v, (dict, list))},
+             **{f"execution.{k}": v for k, v in resolved.get("execution", {}).items() if not isinstance(v, (dict, list))},
+             **{k: v for k, v in resolved.get("env", {}).items()})
+    try:
+        logger.log_hyperparams({k: ("" if v is None else v) for k, v in p.items()})
+        from mlflow.tracking import MlflowClient as C
+        c = logger.experiment
+        for f in (Path(args.arm_dir) / "resolved.json", Path(args.data) / "manifest.json", Path(out) / "identity.json"):
+            if f.exists():
+                c.log_artifact(logger.run_id, str(f), "manifest")
+        _identity(c, logger.run_id, args, arm, resolved, lineage)
+    except Exception as ex:     # noqa: BLE001
+        print(f"t64 mlflow: params/artifacts partly missing: {ex!r}", file=sys.stderr)
+    print(f"t64 mlflow: run {logger.run_id} in '{exp}' at {uri}", flush=True)
+    return logger
+
+
+def _identity(c, run_id, args, arm, resolved, lineage) -> None:
+    """Control-reuse tags and the native training dataset input. Role/comparison are set only when declared."""
+    tags = {f"tensor64.{k}": os.environ.get(f"TENSOR64_{k.upper()}") or resolved.get(k)
+            for k in ("role", "comparison", "control_run_id")}
+    if tags["tensor64.role"] not in (None, "control", "treatment", "analysis", "diagnostic"):
+        print(f"t64 mlflow: unknown role {tags['tensor64.role']!r} not recorded", file=sys.stderr); tags["tensor64.role"] = None
+    tags["tensor64.data_sha"] = arm.get("data_sha") or resolved.get("data_sha") or arm.get("revision", {}).get("data_sha")
+    if lineage is not None:
+        tags["tensor64.parent_checkpoint_sha256"] = lineage["parent_checkpoint_sha256"]
+        tags["tensor64.parent_step"] = str(lineage["parent_step"])
+    cont = resolved.get("continuation") or {}
+    if cont or "continuation" in str(resolved.get("study", "")):
+        tags["tensor64.parent_kind"] = "continuation"
+    tags["tensor64.parent_export_sha256"] = cont.get("parent_sha256")
+    manifest = Path(args.data) / "manifest.json"
+    if manifest.exists():
+        from mlflow.entities import Dataset, DatasetInput, InputTag
+        full = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        tags["tensor64.manifest_sha256"] = full
+        c.log_inputs(run_id, datasets=[DatasetInput(      # server digest column is 36 chars
+            Dataset(name=Path(args.data).name, digest=full[:32], source_type="local", source=json.dumps({"uri": str(manifest)})),
+            tags=[InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)])])
+    for k, v in tags.items():
+        if v:
+            c.set_tag(run_id, k, str(v))
+
+
+def _reuse(run) -> str:
+    """'verified' only from what the server reads back; otherwise why this run must not be reused as a control."""
+    t, p = run.data.tags, run.data.params
+    why = []
+    if t.get("tensor64.role") not in ("control", "treatment"):   # declared, never inferred from the arm name
+        why.append("role is not a declared control or treatment")
+    if not t.get("tensor64.comparison"):
+        why.append("no comparison")
+    if t.get("tensor64.parent_kind") == "continuation" and not t.get("tensor64.parent_export_sha256"):
+        why.append("no parent_export_sha256")
+    if t.get("parent_run_id"):
+        why += [f"no {k}" for k in ("parent_checkpoint_sha256", "parent_step") if not t.get(f"tensor64.{k}")]
+    if t.get("tensor64.receipt_status") not in ("complete", "partial"):
+        why.append("receipt status")
+    if not p.get("stop") or t.get("tensor64.receipt_step") != p["stop"]:
+        why.append("short of requested stop")
+    if any("smoke" in str(p.get(k, "")).lower() for k in ("arm", "study", "variant")):
+        why.append("smoke")
+    if t.get("tensor64.offline") == "True":
+        why.append("offline")
+    why += [f"no {k}" for k in ("receipt_export_sha256", "data_sha", "manifest_sha256") if not t.get(f"tensor64.{k}")]
+    full = t.get("tensor64.manifest_sha256", "")
+    if not any(d.dataset.digest == full[:32] and {x.key: x.value for x in d.tags}.get("mlflow.data.context") == "training"
+               and {x.key: x.value for x in d.tags}.get("tensor64.manifest_sha256") == full
+               for d in (run.inputs.dataset_inputs if run.inputs else [])):
+        why.append("dataset input does not match manifest")
+    why += [f"no {k}" for k in ("graph_sha", "binding_sha", "resolved_sha", "seed") if not p.get(k)]
+    return "excluded: " + ", ".join(why) if why else "verified"
+
+
+def log_step(logger, record: dict) -> None:
+    step = int(record["step"])
+    try:
+        logger.log_metrics({k: float(record[k]) for k in ("loss", "grad_norm", "lr", "seconds", "targets_per_second",
+                                                           "peak_bytes", "valid_targets", "live_inputs",
+                                                           "pkm_use1", "pkm_usek", "pkm_eff1", "pkm_read_ratio")
+                            if record.get(k) is not None}, step=step)
+    except Exception as ex:     # noqa: BLE001
+        _FAILS["n"] += 1
+        if _FAILS["n"] in (1, 10, 100):
+            print(f"t64 mlflow: metric logging failed ({_FAILS['n']}x): {ex!r}; steps.jsonl is intact, backfill.py re-syncs", file=sys.stderr, flush=True)
+
+
+def due(step: int, stop: int) -> bool:
+    return step % EVERY == 0 or step == stop
+
+
+def finish(logger, receipt: dict) -> bool:
+    try:
+        c = logger.experiment
+        for k in ("status", "step", "export_sha256", "model_state_sha256", "seconds"):
+            if k in receipt:
+                c.set_tag(logger.run_id, f"tensor64.receipt_{k}", str(receipt[k])[:200])
+        c.log_metric(logger.run_id, "final_loss", receipt["losses"][-1]["loss"], step=receipt["step"])
+        c.set_tag(logger.run_id, "tensor64.tracking", "complete")
+        c.set_tag(logger.run_id, "tensor64.reuse", _reuse(c.get_run(logger.run_id)))     # last: "verified" implies complete
+    except Exception as ex:     # noqa: BLE001
+        _incomplete(logger, ex)
+        return False
+    out = getattr(logger, "_t64_out", None)
+    if out is not None:
+        (out / MARKER).unlink(missing_ok=True)
+    return True
+
+
+def _incomplete(logger, ex) -> None:
+    """Training is done and must not be rerun: leave a local marker next to receipt.json and say so loudly."""
+    out = getattr(logger, "_t64_out", None)
+    print(f"t64 mlflow: TRACKING INCOMPLETE for run {logger.run_id}: {ex!r}. Do not retrain. Recover with: "
+          f"python -m training.mlflow_hook {out}", file=sys.stderr, flush=True)
+    if out is not None:
+        _mark(out, logger.run_id, repr(ex))
+
+
+def _mark(out: Path, run_id: str, error: str) -> None:
+    try:
+        tmp = out / (MARKER + ".tmp")
+        tmp.write_text(json.dumps(dict(run_id=run_id, tracking_uri=uri_for(out), error=error)) + "\n")
+        os.replace(tmp, out / MARKER)
+    except OSError as e:
+        print(f"t64 mlflow: could not write {out / MARKER}: {e!r}", file=sys.stderr)
+
+
+def recover(out: Path) -> bool:
+    """Replay finish() from <out>/receipt.json onto the run named in the marker."""
+    out = Path(out)
+    mark = json.loads((out / MARKER).read_text())
+    if not (out / "receipt.json").exists():
+        print(f"t64 mlflow: {out} has no receipt.json (training did not finish); nothing to replay", file=sys.stderr)
+        return False
+    _import()
+    from mlflow.tracking import MlflowClient
+    c = MlflowClient(mark["tracking_uri"])
+    logger = types.SimpleNamespace(experiment=c, run_id=mark["run_id"], _t64_out=out)
+    ok = finish(logger, json.loads((out / "receipt.json").read_text()))
+    if ok and c.get_run(mark["run_id"]).info.status == "RUNNING":
+        c.set_terminated(mark["run_id"], status="FINISHED")
+    return ok
+
+
+if __name__ == "__main__":
+    sys.exit(0 if recover(Path(sys.argv[1])) else 1)

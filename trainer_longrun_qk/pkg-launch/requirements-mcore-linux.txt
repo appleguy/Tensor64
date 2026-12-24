@@ -1,0 +1,2 @@
+# CPython 3.12, Linux x86_64. Add to a separate data layer on the training host.
+megatron-core==0.21.0 --hash=sha256:747ee100a2d29c775453b61eb872a1371c130ac5e8b95c99eb9f4ed92cd8efaf

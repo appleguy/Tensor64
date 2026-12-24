@@ -1,0 +1,1441 @@
+{
+  "arms": {
+    "ctrl": {
+      "commit": "0cfbfb2a324d199048f45b3b4d80fb2694a70e9b",
+      "data_sha": "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8",
+      "declared_trainer_commit": "326d386dd17501b9ca406ecf2d6696cf14e23873",
+      "forward": {
+        "all_live": {
+          "arm": "ctrl",
+          "backward": {
+            "gradient_sha": "ebe7dd989353b53c5816de3fd9e4611518d480f4a87863c5c050562039787182",
+            "parameters": 113,
+            "targets": 127,
+            "touched_rows": 1003
+          },
+          "case": "all_live",
+          "engines": [
+            "reference",
+            "fx",
+            "keras"
+          ],
+          "equal_hashes": {
+            "counts": "86c3e28d5ce85977acc6eddae42a350a0f3ff1017d911131a38874239f49f7db",
+            "entropy": "99dcaa130f0cfb82a9a4db9aed379078bef76f57a0c27fd04a4de1b1e56cb9e4",
+            "logits": "6d22a42efe4c57fc5563c25a199ff34916a79365baefabd51ef87d75422d546b",
+            "margin": "edc4e8045277081cd7ef7d58454c3e019f6730ab18382e31663aa55f1767cc49",
+            "ordered_experts": "2014d7672223a1eca18c6c5c3c0e5e8157fd2c67a298a865b6a5b227edeebc00",
+            "retained_mass": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+          },
+          "evidence": "CPU BF16 on seeded weights and a constructed all-live row. No optimizer step or performance claim.",
+          "graph_sha": "ef7bdbde7d75d75a63123dbd6d083518a08686eeac185c56e303a0ef45a40dcb",
+          "keras": "3.16.0",
+          "live_tokens": 128,
+          "mask": [
+            128,
+            0
+          ],
+          "parameters": 388797440,
+          "python": "3.12.16",
+          "reference": {
+            "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+            "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+            "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+          },
+          "routes": 61440,
+          "run_id": "475659ba2dec0d0c30c845d6b7e9849ea8f0090895813a2dace43e26161970ab",
+          "sites": 15,
+          "target_count": 127,
+          "tile": 16,
+          "torch": "2.16.0"
+        },
+        "arm": "ctrl",
+        "backward": {
+          "gradient_sha": "f3bc5ff2cdc4c4f2579d8b18059b6749b8fe2fa2afcecdcab1cee0394ebdc883",
+          "parameters": 113,
+          "targets": 121,
+          "touched_rows": 944
+        },
+        "engines": [
+          "reference",
+          "fx",
+          "keras"
+        ],
+        "equal_hashes": {
+          "counts": "1c8021341d79059f9c88d2493ca56ea7cc60ab4ef3e656bd167bfeb2d570ec40",
+          "entropy": "fd75f4578b90b7d2a124f4db5372c5fc846ca9896c1ffb4338fcf22f729bddf8",
+          "logits": "cef50096f9f0826ba9475216f5325583ea911945dd0d6486bc2863a4e16471b0",
+          "margin": "ddd257dfaddf21273c0939f921db0c1cce33d38638096b0fb4b05424fa353238",
+          "ordered_experts": "54a529097e2c3e1acf8ac83d2a417904972b1eab636a98c7444d2ea48f0a9c9b",
+          "retained_mass": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "evidence": "CPU BF16 on seeded weights and a constructed packed row. No optimizer step or performance claim.",
+        "graph_sha": "ef7bdbde7d75d75a63123dbd6d083518a08686eeac185c56e303a0ef45a40dcb",
+        "keras": "3.16.0",
+        "mask": [
+          55,
+          68,
+          5
+        ],
+        "parameters": 388797440,
+        "python": "3.12.16",
+        "reference": {
+          "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+          "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+          "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+        },
+        "routes": 59040,
+        "run_id": "475659ba2dec0d0c30c845d6b7e9849ea8f0090895813a2dace43e26161970ab",
+        "sites": 15,
+        "tile": 16,
+        "torch": "2.16.0"
+      },
+      "graph_sha": "ef7bdbde7d75d75a63123dbd6d083518a08686eeac185c56e303a0ef45a40dcb",
+      "planner": {
+        "arm": "ctrl",
+        "blocks": 660,
+        "graph_sha": "ef7bdbde7d75d75a63123dbd6d083518a08686eeac185c56e303a0ef45a40dcb",
+        "held_block_count": 0,
+        "operations": 606,
+        "ortools": "9.15.6755",
+        "passes": 3,
+        "planner_sources": {
+          "planner/cartpad.py": "34ad7bef3b6ccbb426e8e9d80d37e8c548d386aa6f21f54a6e2d4cbe9ea84a55",
+          "planner/check.py": "c3a53a4006b16661a514636907c307ca782661b04ade723005afa9d0b8579bba",
+          "planner/problem.py": "ffe472aa34a20d67f9cc2542c7d08db98eb4f30cd1e138333e6f253e367d02b9",
+          "solver/cosat.py": "2009f10fab38ece2d36818e2bf511aa33750e5743e3958c091ee419c8f6bbc18",
+          "solver/dma.py": "4ffc34f46c547ef864490f467b5a33e59ed07339fd2dca52b61f56c1e1534f8e",
+          "solver/hold_order.py": "d1e2cf96f82c41b069a60a6e6fb4d505009bb84500e810c6fc925d1dd3609397",
+          "solver/system11.py": "ccfe3c855e64f03edd5be742c68a10df0aa76503045a1e841c6ffa217159bd70",
+          "solver/token12.py": "84dd9d4307e4867b8f1981f929e0547de639351c6cc2397c86287b3800431d37"
+        },
+        "problem_sha": "aa350768f5185f6338de8054adc5ba5cd278ea8faebf4de40a44e10206c1af62",
+        "python": "3.12.16",
+        "remaining_unknowns": [
+          "Physical console timing for this arm."
+        ],
+        "replay": {
+          "inputs": {
+            ".addr.json": "fb895221613a3a17a91831c66985a8f3f6cbddcffc1b25fdd0d534b80cf22763",
+            ".json": "455244e882450e1d374d479e5de22aeb38cbe61fabd774b6841d1872417fb2c4"
+          },
+          "ms_per_token": 509.135
+        },
+        "run_id": "475659ba2dec0d0c30c845d6b7e9849ea8f0090895813a2dace43e26161970ab",
+        "status": "exact_m19_replay",
+        "timing_qualified": false,
+        "visit_map": [
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "A1.select",
+            "first_pair": "A1.pair0",
+            "first_pair_dependencies": [
+              "A1.setup",
+              "A1.select"
+            ],
+            "graph_activation_source": [
+              "stem",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 30,
+            "planner_predecessor": "stem1.sum",
+            "planner_site": "A1",
+            "preceding_visit": null,
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "B1.select",
+            "first_pair": "B1.pair0",
+            "first_pair_dependencies": [
+              "B1.setup",
+              "B1.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 30,
+            "planner_predecessor": "A1.final",
+            "planner_site": "B1",
+            "preceding_visit": "A1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "C1.select",
+            "first_pair": "C1.pair0",
+            "first_pair_dependencies": [
+              "C1.setup",
+              "C1.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 30,
+            "planner_predecessor": "B1.final",
+            "planner_site": "C1",
+            "preceding_visit": "B1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "D1.select",
+            "first_pair": "D1.pair0",
+            "first_pair_dependencies": [
+              "D1.setup",
+              "D1.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 30,
+            "planner_predecessor": "C1.final",
+            "planner_site": "D1",
+            "preceding_visit": "C1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "E1.select",
+            "first_pair": "E1.pair0",
+            "first_pair_dependencies": [
+              "E1.setup",
+              "E1.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              0,
+              0
+            ],
+            "last_reread": [
+              "E1.qkv1.0",
+              "E1.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 34,
+            "planner_predecessor": "D1.final",
+            "planner_site": "E1",
+            "preceding_visit": "D1",
+            "visit": 1
+          },
+          {
+            "adapter": "A2.adapter",
+            "anchor_source": null,
+            "current_select": "A2.select",
+            "first_pair": "A2.pair0",
+            "first_pair_dependencies": [
+              "A2.setup",
+              "A2.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E1.final",
+            "planner_site": "A2",
+            "preceding_visit": "E1",
+            "visit": 2
+          },
+          {
+            "adapter": "B2.adapter",
+            "anchor_source": null,
+            "current_select": "B2.select",
+            "first_pair": "B2.pair0",
+            "first_pair_dependencies": [
+              "B2.setup",
+              "B2.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A2.final",
+            "planner_site": "B2",
+            "preceding_visit": "A2",
+            "visit": 2
+          },
+          {
+            "adapter": "C2.adapter",
+            "anchor_source": null,
+            "current_select": "C2.select",
+            "first_pair": "C2.pair0",
+            "first_pair_dependencies": [
+              "C2.setup",
+              "C2.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B2.final",
+            "planner_site": "C2",
+            "preceding_visit": "B2",
+            "visit": 2
+          },
+          {
+            "adapter": "D2.adapter",
+            "anchor_source": null,
+            "current_select": "D2.select",
+            "first_pair": "D2.pair0",
+            "first_pair_dependencies": [
+              "D2.setup",
+              "D2.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C2.final",
+            "planner_site": "D2",
+            "preceding_visit": "C2",
+            "visit": 2
+          },
+          {
+            "adapter": "E2.adapter",
+            "anchor_source": null,
+            "current_select": "E2.select",
+            "first_pair": "E2.pair0",
+            "first_pair_dependencies": [
+              "E2.setup",
+              "E2.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              1,
+              0
+            ],
+            "last_reread": [
+              "E2.qkv1.0",
+              "E2.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D2.final",
+            "planner_site": "E2",
+            "preceding_visit": "D2",
+            "visit": 2
+          },
+          {
+            "adapter": "A3.adapter",
+            "anchor_source": null,
+            "current_select": "A3.select",
+            "first_pair": "A3.pair0",
+            "first_pair_dependencies": [
+              "A3.setup",
+              "A3.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E2.final",
+            "planner_site": "A3",
+            "preceding_visit": "E2",
+            "visit": 3
+          },
+          {
+            "adapter": "B3.adapter",
+            "anchor_source": null,
+            "current_select": "B3.select",
+            "first_pair": "B3.pair0",
+            "first_pair_dependencies": [
+              "B3.setup",
+              "B3.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A3.final",
+            "planner_site": "B3",
+            "preceding_visit": "A3",
+            "visit": 3
+          },
+          {
+            "adapter": "C3.adapter",
+            "anchor_source": null,
+            "current_select": "C3.select",
+            "first_pair": "C3.pair0",
+            "first_pair_dependencies": [
+              "C3.setup",
+              "C3.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B3.final",
+            "planner_site": "C3",
+            "preceding_visit": "B3",
+            "visit": 3
+          },
+          {
+            "adapter": "D3.adapter",
+            "anchor_source": null,
+            "current_select": "D3.select",
+            "first_pair": "D3.pair0",
+            "first_pair_dependencies": [
+              "D3.setup",
+              "D3.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C3.final",
+            "planner_site": "D3",
+            "preceding_visit": "C3",
+            "visit": 3
+          },
+          {
+            "adapter": "E3.adapter",
+            "anchor_source": null,
+            "current_select": "E3.select",
+            "first_pair": "E3.pair0",
+            "first_pair_dependencies": [
+              "E3.setup",
+              "E3.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              2,
+              0
+            ],
+            "last_reread": [
+              "E3.qkv1.0",
+              "E3.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D3.final",
+            "planner_site": "E3",
+            "preceding_visit": "D3",
+            "visit": 3
+          }
+        ]
+      },
+      "run_id": "475659ba2dec0d0c30c845d6b7e9849ea8f0090895813a2dace43e26161970ab"
+    },
+    "keep8": {
+      "commit": "0cfbfb2a324d199048f45b3b4d80fb2694a70e9b",
+      "data_sha": "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8",
+      "declared_trainer_commit": "d1aa1a7d65937d0b1b33576ff4823edd2b30af26",
+      "forward": {
+        "all_live": {
+          "arm": "keep8",
+          "backward": {
+            "gradient_sha": "d4970f787eb843d62010c5793abcb87c5266e2ad220fd1627a92906c13f5d266",
+            "parameters": 113,
+            "targets": 127,
+            "touched_rows": 1003
+          },
+          "case": "all_live",
+          "engines": [
+            "reference",
+            "fx",
+            "keras"
+          ],
+          "equal_hashes": {
+            "counts": "96df82a78317740c5be7bcc14a2682b3e7fb9a759d45988bd09ea24f60502268",
+            "entropy": "466edcf891625575ab9907f473b9d86bd336f3e6e5f2a44bb4ee7d83bc282ca3",
+            "logits": "2dc17e5e1c2e51b6f8c80ba28d8655016ac95e84faac018c97c34167eb58db38",
+            "margin": "f9224718df261de5bc0a0103e0736d4a6c07ace5ba457f9fbde0183b470cf5b7",
+            "ordered_experts": "9ac0e402fa8858d0f8acab44e3ee5818867b5d902b67f26d72aefda3c3abd81c",
+            "retained_mass": "b02783d7694ec0a02b815238ceb2aa32a44ff997777da9d54e721f92dd541117"
+          },
+          "evidence": "CPU BF16 on seeded weights and a constructed all-live row. No optimizer step or performance claim.",
+          "graph_sha": "515cf522cbdc927964b597366dff73b465726a5e0598baecea4db9ab8901b61a",
+          "keras": "3.16.0",
+          "live_tokens": 128,
+          "mask": [
+            128,
+            0
+          ],
+          "parameters": 388797440,
+          "python": "3.12.16",
+          "reference": {
+            "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+            "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+            "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+          },
+          "routes": 61440,
+          "run_id": "80f2835a8b6d309cd126f37e1af258800b9f28808509b416a56e1635ee32718e",
+          "sites": 15,
+          "target_count": 127,
+          "tile": 16,
+          "torch": "2.16.0"
+        },
+        "arm": "keep8",
+        "backward": {
+          "gradient_sha": "86e0bb32242d7baee956c42fc4dff5531374a0fc029199f56d2032683a2fb587",
+          "parameters": 113,
+          "targets": 121,
+          "touched_rows": 944
+        },
+        "engines": [
+          "reference",
+          "fx",
+          "keras"
+        ],
+        "equal_hashes": {
+          "counts": "8c57089fb0935e387445563691a75e9ff5b0949389ae3c8e9049e8931c98dd89",
+          "entropy": "89d9b1bf07577168ddebb794079aca1651e8ef77db3c907e064cfa43f18187e8",
+          "logits": "def347cc0b0d21a2e475b42ee4cc2aa845d98cf723f4a6fd88cfc2085d7c9d23",
+          "margin": "0ad8a9c167d6b2c986b8b70ea5869f06f67c300dedc1a944e741ee83ef9b6de5",
+          "ordered_experts": "863e04308651aede95f8667834211ec304c2518a2cf99d336afef03c14ed61fe",
+          "retained_mass": "9986a450b67488d977c7af643716a125487e066e4f002130799c5da28eb13372"
+        },
+        "evidence": "CPU BF16 on seeded weights and a constructed packed row. No optimizer step or performance claim.",
+        "graph_sha": "515cf522cbdc927964b597366dff73b465726a5e0598baecea4db9ab8901b61a",
+        "keras": "3.16.0",
+        "mask": [
+          55,
+          68,
+          5
+        ],
+        "parameters": 388797440,
+        "python": "3.12.16",
+        "reference": {
+          "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+          "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+          "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+        },
+        "routes": 59040,
+        "run_id": "80f2835a8b6d309cd126f37e1af258800b9f28808509b416a56e1635ee32718e",
+        "sites": 15,
+        "tile": 16,
+        "torch": "2.16.0"
+      },
+      "graph_sha": "515cf522cbdc927964b597366dff73b465726a5e0598baecea4db9ab8901b61a",
+      "planner": {
+        "arm": "keep8",
+        "blocks": 580,
+        "graph_sha": "515cf522cbdc927964b597366dff73b465726a5e0598baecea4db9ab8901b61a",
+        "held_block_count": 40,
+        "operations": 606,
+        "ortools": "9.15.6755",
+        "passes": 3,
+        "planner_sources": {
+          "planner/cartpad.py": "34ad7bef3b6ccbb426e8e9d80d37e8c548d386aa6f21f54a6e2d4cbe9ea84a55",
+          "planner/problem.py": "ffe472aa34a20d67f9cc2542c7d08db98eb4f30cd1e138333e6f253e367d02b9",
+          "solver/cosat.py": "2009f10fab38ece2d36818e2bf511aa33750e5743e3958c091ee419c8f6bbc18",
+          "solver/dma.py": "4ffc34f46c547ef864490f467b5a33e59ed07339fd2dca52b61f56c1e1534f8e",
+          "solver/hold_order.py": "d1e2cf96f82c41b069a60a6e6fb4d505009bb84500e810c6fc925d1dd3609397",
+          "solver/system11.py": "ccfe3c855e64f03edd5be742c68a10df0aa76503045a1e841c6ffa217159bd70",
+          "solver/token12.py": "84dd9d4307e4867b8f1981f929e0547de639351c6cc2397c86287b3800431d37"
+        },
+        "problem_sha": "7f271b500b1d967bdb35f09cd600c6f21f51ef65f99686b4115ba461362b8320",
+        "python": "3.12.16",
+        "remaining_unknowns": [
+          "Physical console timing for this arm.",
+          "Concrete anchor identities, masks, and current-pass mix weights.",
+          "Anchor memory and measured constrained selection and mixing costs.",
+          "Independent schedule and addressed placement for the KEEP candidate."
+        ],
+        "replay": null,
+        "run_id": "80f2835a8b6d309cd126f37e1af258800b9f28808509b416a56e1635ee32718e",
+        "status": "keep_candidate",
+        "timing_qualified": false,
+        "visit_map": [
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "A1.select",
+            "first_pair": "A1.pair0",
+            "first_pair_dependencies": [
+              "A1.setup",
+              "A1.select"
+            ],
+            "graph_activation_source": [
+              "stem",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 30,
+            "planner_predecessor": "stem1.sum",
+            "planner_site": "A1",
+            "preceding_visit": null,
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "B1.select",
+            "first_pair": "B1.pair0",
+            "first_pair_dependencies": [
+              "B1.setup",
+              "B1.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 30,
+            "planner_predecessor": "A1.final",
+            "planner_site": "B1",
+            "preceding_visit": "A1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "C1.select",
+            "first_pair": "C1.pair0",
+            "first_pair_dependencies": [
+              "C1.setup",
+              "C1.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 30,
+            "planner_predecessor": "B1.final",
+            "planner_site": "C1",
+            "preceding_visit": "B1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "D1.select",
+            "first_pair": "D1.pair0",
+            "first_pair_dependencies": [
+              "D1.setup",
+              "D1.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 30,
+            "planner_predecessor": "C1.final",
+            "planner_site": "D1",
+            "preceding_visit": "C1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "E1.select",
+            "first_pair": "E1.pair0",
+            "first_pair_dependencies": [
+              "E1.setup",
+              "E1.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              0,
+              0
+            ],
+            "last_reread": [
+              "E1.qkv1.0",
+              "E1.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 34,
+            "planner_predecessor": "D1.final",
+            "planner_site": "E1",
+            "preceding_visit": "D1",
+            "visit": 1
+          },
+          {
+            "adapter": "A2.adapter",
+            "anchor_source": [
+              "core_A",
+              0,
+              2
+            ],
+            "current_select": "A2.select",
+            "first_pair": "A2.pair0",
+            "first_pair_dependencies": [
+              "A2.setup",
+              "A2.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E1.final",
+            "planner_site": "A2",
+            "preceding_visit": "E1",
+            "visit": 2
+          },
+          {
+            "adapter": "B2.adapter",
+            "anchor_source": [
+              "core_B",
+              0,
+              2
+            ],
+            "current_select": "B2.select",
+            "first_pair": "B2.pair0",
+            "first_pair_dependencies": [
+              "B2.setup",
+              "B2.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A2.final",
+            "planner_site": "B2",
+            "preceding_visit": "A2",
+            "visit": 2
+          },
+          {
+            "adapter": "C2.adapter",
+            "anchor_source": [
+              "core_C",
+              0,
+              2
+            ],
+            "current_select": "C2.select",
+            "first_pair": "C2.pair0",
+            "first_pair_dependencies": [
+              "C2.setup",
+              "C2.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B2.final",
+            "planner_site": "C2",
+            "preceding_visit": "B2",
+            "visit": 2
+          },
+          {
+            "adapter": "D2.adapter",
+            "anchor_source": [
+              "core_D",
+              0,
+              2
+            ],
+            "current_select": "D2.select",
+            "first_pair": "D2.pair0",
+            "first_pair_dependencies": [
+              "D2.setup",
+              "D2.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C2.final",
+            "planner_site": "D2",
+            "preceding_visit": "C2",
+            "visit": 2
+          },
+          {
+            "adapter": "E2.adapter",
+            "anchor_source": [
+              "core_E",
+              0,
+              2
+            ],
+            "current_select": "E2.select",
+            "first_pair": "E2.pair0",
+            "first_pair_dependencies": [
+              "E2.setup",
+              "E2.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              1,
+              0
+            ],
+            "last_reread": [
+              "E2.qkv1.0",
+              "E2.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D2.final",
+            "planner_site": "E2",
+            "preceding_visit": "D2",
+            "visit": 2
+          },
+          {
+            "adapter": "A3.adapter",
+            "anchor_source": [
+              "core_A",
+              0,
+              2
+            ],
+            "current_select": "A3.select",
+            "first_pair": "A3.pair0",
+            "first_pair_dependencies": [
+              "A3.setup",
+              "A3.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E2.final",
+            "planner_site": "A3",
+            "preceding_visit": "E2",
+            "visit": 3
+          },
+          {
+            "adapter": "B3.adapter",
+            "anchor_source": [
+              "core_B",
+              0,
+              2
+            ],
+            "current_select": "B3.select",
+            "first_pair": "B3.pair0",
+            "first_pair_dependencies": [
+              "B3.setup",
+              "B3.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A3.final",
+            "planner_site": "B3",
+            "preceding_visit": "A3",
+            "visit": 3
+          },
+          {
+            "adapter": "C3.adapter",
+            "anchor_source": [
+              "core_C",
+              0,
+              2
+            ],
+            "current_select": "C3.select",
+            "first_pair": "C3.pair0",
+            "first_pair_dependencies": [
+              "C3.setup",
+              "C3.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B3.final",
+            "planner_site": "C3",
+            "preceding_visit": "B3",
+            "visit": 3
+          },
+          {
+            "adapter": "D3.adapter",
+            "anchor_source": [
+              "core_D",
+              0,
+              2
+            ],
+            "current_select": "D3.select",
+            "first_pair": "D3.pair0",
+            "first_pair_dependencies": [
+              "D3.setup",
+              "D3.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C3.final",
+            "planner_site": "D3",
+            "preceding_visit": "C3",
+            "visit": 3
+          },
+          {
+            "adapter": "E3.adapter",
+            "anchor_source": [
+              "core_E",
+              0,
+              2
+            ],
+            "current_select": "E3.select",
+            "first_pair": "E3.pair0",
+            "first_pair_dependencies": [
+              "E3.setup",
+              "E3.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              2,
+              0
+            ],
+            "last_reread": [
+              "E3.qkv1.0",
+              "E3.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D3.final",
+            "planner_site": "E3",
+            "preceding_visit": "D3",
+            "visit": 3
+          }
+        ]
+      },
+      "run_id": "80f2835a8b6d309cd126f37e1af258800b9f28808509b416a56e1635ee32718e"
+    },
+    "passbias": {
+      "commit": "0cfbfb2a324d199048f45b3b4d80fb2694a70e9b",
+      "data_sha": "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8",
+      "declared_trainer_commit": "d1aa1a7d65937d0b1b33576ff4823edd2b30af26",
+      "forward": {
+        "all_live": {
+          "arm": "passbias",
+          "backward": {
+            "gradient_sha": "5b3ed5f4e43b8e92d28a7e79ae5b48a670e1b15ea8e959f2100b965018fdd4e8",
+            "parameters": 114,
+            "targets": 127,
+            "touched_rows": 1003
+          },
+          "case": "all_live",
+          "engines": [
+            "reference",
+            "fx",
+            "keras"
+          ],
+          "equal_hashes": {
+            "counts": "49a0b33c82e4fe90159c6961e263b47268d54818ea4cebfa547f02289f1630e8",
+            "entropy": "16b995a03aacef85eb98060e922b80eeb67cff3ae0c3e6a000885791d8ac53b6",
+            "logits": "45653bba14ccf0695df2a566d16f4a6663ea8e485ed9da808e30152737a2cb55",
+            "margin": "912fb1adf4e188a08de07502feb80088e684483dc74d18fbfd6f3828bcd2d4bc",
+            "ordered_experts": "f469155368817e57ed5472239b3fad9367bc0742100645878a48d3637eec5d2f",
+            "retained_mass": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+          },
+          "evidence": "CPU BF16 on seeded weights and a constructed all-live row. No optimizer step or performance claim.",
+          "graph_sha": "93fad777c735865898480feacff465c14ac8cd9a24b925fe56654406a3be1989",
+          "keras": "3.16.0",
+          "live_tokens": 128,
+          "mask": [
+            128,
+            0
+          ],
+          "parameters": 388800000,
+          "python": "3.12.16",
+          "reference": {
+            "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+            "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+            "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+          },
+          "routes": 61440,
+          "run_id": "dc4477945a8085826c6e9cb6ef4f182ec6a590ab987b256286addefc326bdd91",
+          "sites": 15,
+          "target_count": 127,
+          "tile": 16,
+          "torch": "2.16.0"
+        },
+        "arm": "passbias",
+        "backward": {
+          "gradient_sha": "a3229e60dfee10d5bf14b6f31cb9f34c2f346a2ad7ee111ef5d6af1fc7ec8450",
+          "parameters": 114,
+          "targets": 121,
+          "touched_rows": 944
+        },
+        "engines": [
+          "reference",
+          "fx",
+          "keras"
+        ],
+        "equal_hashes": {
+          "counts": "fd3e0f7fe7b096405da6b8c5c26e95883466bea3dc1da21d5b94b7722e25c008",
+          "entropy": "1f59e407a04f6df8cbcabef98925b7e1df59cf14cc97a8e3211195390804f0a3",
+          "logits": "3c57d02e27fe74799ad20bc527efa320bc0f2731a7d2b18d3f060eea1f537137",
+          "margin": "4d63cc70f525292ee2de48f97c3b4fdd03278f57414272f3bfc2bfbf6b533e6a",
+          "ordered_experts": "9d01c48bee62d008580635a2f5db8ee9e52b5c8267a4bbf7527f3190e0d9bb19",
+          "retained_mass": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "evidence": "CPU BF16 on seeded weights and a constructed packed row. No optimizer step or performance claim.",
+        "graph_sha": "93fad777c735865898480feacff465c14ac8cd9a24b925fe56654406a3be1989",
+        "keras": "3.16.0",
+        "mask": [
+          55,
+          68,
+          5
+        ],
+        "parameters": 388800000,
+        "python": "3.12.16",
+        "reference": {
+          "model.py": "3c6c024b3b81fe8e12342c10685efac4c192f5d6b8ca8be4be8b3ee1c8d10056",
+          "recipe_flags.py": "f4dfbeb825bb127afb7b82fc64d44aaad3a55d5fdad722dc67ffd7530a73bd35",
+          "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00"
+        },
+        "routes": 59040,
+        "run_id": "dc4477945a8085826c6e9cb6ef4f182ec6a590ab987b256286addefc326bdd91",
+        "sites": 15,
+        "tile": 16,
+        "torch": "2.16.0"
+      },
+      "graph_sha": "93fad777c735865898480feacff465c14ac8cd9a24b925fe56654406a3be1989",
+      "planner": {
+        "arm": "passbias",
+        "blocks": 660,
+        "graph_sha": "93fad777c735865898480feacff465c14ac8cd9a24b925fe56654406a3be1989",
+        "held_block_count": 0,
+        "operations": 606,
+        "ortools": "9.15.6755",
+        "passes": 3,
+        "planner_sources": {
+          "planner/cartpad.py": "34ad7bef3b6ccbb426e8e9d80d37e8c548d386aa6f21f54a6e2d4cbe9ea84a55",
+          "planner/problem.py": "ffe472aa34a20d67f9cc2542c7d08db98eb4f30cd1e138333e6f253e367d02b9",
+          "solver/cosat.py": "2009f10fab38ece2d36818e2bf511aa33750e5743e3958c091ee419c8f6bbc18",
+          "solver/dma.py": "4ffc34f46c547ef864490f467b5a33e59ed07339fd2dca52b61f56c1e1534f8e",
+          "solver/hold_order.py": "d1e2cf96f82c41b069a60a6e6fb4d505009bb84500e810c6fc925d1dd3609397",
+          "solver/system11.py": "ccfe3c855e64f03edd5be742c68a10df0aa76503045a1e841c6ffa217159bd70",
+          "solver/token12.py": "84dd9d4307e4867b8f1981f929e0547de639351c6cc2397c86287b3800431d37"
+        },
+        "problem_sha": "aa350768f5185f6338de8054adc5ba5cd278ea8faebf4de40a44e10206c1af62",
+        "python": "3.12.16",
+        "remaining_unknowns": [
+          "Physical console timing for this arm.",
+          "Storage, precision, and application cost for 2,560 pre-sigmoid biases.",
+          "Effect of bias on selected experts, mix weights, and runtime scheduling."
+        ],
+        "replay": null,
+        "run_id": "dc4477945a8085826c6e9cb6ef4f182ec6a590ab987b256286addefc326bdd91",
+        "status": "pass_bias_unpriced",
+        "timing_qualified": false,
+        "visit_map": [
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "A1.select",
+            "first_pair": "A1.pair0",
+            "first_pair_dependencies": [
+              "A1.setup",
+              "A1.select"
+            ],
+            "graph_activation_source": [
+              "stem",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 30,
+            "planner_predecessor": "stem1.sum",
+            "planner_site": "A1",
+            "preceding_visit": null,
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "B1.select",
+            "first_pair": "B1.pair0",
+            "first_pair_dependencies": [
+              "B1.setup",
+              "B1.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 30,
+            "planner_predecessor": "A1.final",
+            "planner_site": "B1",
+            "preceding_visit": "A1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "C1.select",
+            "first_pair": "C1.pair0",
+            "first_pair_dependencies": [
+              "C1.setup",
+              "C1.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 30,
+            "planner_predecessor": "B1.final",
+            "planner_site": "C1",
+            "preceding_visit": "B1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "D1.select",
+            "first_pair": "D1.pair0",
+            "first_pair_dependencies": [
+              "D1.setup",
+              "D1.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 30,
+            "planner_predecessor": "C1.final",
+            "planner_site": "D1",
+            "preceding_visit": "C1",
+            "visit": 1
+          },
+          {
+            "adapter": null,
+            "anchor_source": null,
+            "current_select": "E1.select",
+            "first_pair": "E1.pair0",
+            "first_pair_dependencies": [
+              "E1.setup",
+              "E1.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              0,
+              0
+            ],
+            "last_reread": [
+              "E1.qkv1.0",
+              "E1.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 34,
+            "planner_predecessor": "D1.final",
+            "planner_site": "E1",
+            "preceding_visit": "D1",
+            "visit": 1
+          },
+          {
+            "adapter": "A2.adapter",
+            "anchor_source": null,
+            "current_select": "A2.select",
+            "first_pair": "A2.pair0",
+            "first_pair_dependencies": [
+              "A2.setup",
+              "A2.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              0,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E1.final",
+            "planner_site": "A2",
+            "preceding_visit": "E1",
+            "visit": 2
+          },
+          {
+            "adapter": "B2.adapter",
+            "anchor_source": null,
+            "current_select": "B2.select",
+            "first_pair": "B2.pair0",
+            "first_pair_dependencies": [
+              "B2.setup",
+              "B2.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A2.final",
+            "planner_site": "B2",
+            "preceding_visit": "A2",
+            "visit": 2
+          },
+          {
+            "adapter": "C2.adapter",
+            "anchor_source": null,
+            "current_select": "C2.select",
+            "first_pair": "C2.pair0",
+            "first_pair_dependencies": [
+              "C2.setup",
+              "C2.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B2.final",
+            "planner_site": "C2",
+            "preceding_visit": "B2",
+            "visit": 2
+          },
+          {
+            "adapter": "D2.adapter",
+            "anchor_source": null,
+            "current_select": "D2.select",
+            "first_pair": "D2.pair0",
+            "first_pair_dependencies": [
+              "D2.setup",
+              "D2.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C2.final",
+            "planner_site": "D2",
+            "preceding_visit": "C2",
+            "visit": 2
+          },
+          {
+            "adapter": "E2.adapter",
+            "anchor_source": null,
+            "current_select": "E2.select",
+            "first_pair": "E2.pair0",
+            "first_pair_dependencies": [
+              "E2.setup",
+              "E2.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              1,
+              0
+            ],
+            "last_reread": [
+              "E2.qkv1.0",
+              "E2.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D2.final",
+            "planner_site": "E2",
+            "preceding_visit": "D2",
+            "visit": 2
+          },
+          {
+            "adapter": "A3.adapter",
+            "anchor_source": null,
+            "current_select": "A3.select",
+            "first_pair": "A3.pair0",
+            "first_pair_dependencies": [
+              "A3.setup",
+              "A3.select"
+            ],
+            "graph_activation_source": [
+              "core_E",
+              1,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_A",
+            "operation_count": 31,
+            "planner_predecessor": "E2.final",
+            "planner_site": "A3",
+            "preceding_visit": "E2",
+            "visit": 3
+          },
+          {
+            "adapter": "B3.adapter",
+            "anchor_source": null,
+            "current_select": "B3.select",
+            "first_pair": "B3.pair0",
+            "first_pair_dependencies": [
+              "B3.setup",
+              "B3.select"
+            ],
+            "graph_activation_source": [
+              "core_A",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_B",
+            "operation_count": 31,
+            "planner_predecessor": "A3.final",
+            "planner_site": "B3",
+            "preceding_visit": "A3",
+            "visit": 3
+          },
+          {
+            "adapter": "C3.adapter",
+            "anchor_source": null,
+            "current_select": "C3.select",
+            "first_pair": "C3.pair0",
+            "first_pair_dependencies": [
+              "C3.setup",
+              "C3.select"
+            ],
+            "graph_activation_source": [
+              "core_B",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_C",
+            "operation_count": 31,
+            "planner_predecessor": "B3.final",
+            "planner_site": "C3",
+            "preceding_visit": "B3",
+            "visit": 3
+          },
+          {
+            "adapter": "D3.adapter",
+            "anchor_source": null,
+            "current_select": "D3.select",
+            "first_pair": "D3.pair0",
+            "first_pair_dependencies": [
+              "D3.setup",
+              "D3.select"
+            ],
+            "graph_activation_source": [
+              "core_C",
+              2,
+              0
+            ],
+            "last_reread": null,
+            "layer": "core_D",
+            "operation_count": 31,
+            "planner_predecessor": "C3.final",
+            "planner_site": "D3",
+            "preceding_visit": "C3",
+            "visit": 3
+          },
+          {
+            "adapter": "E3.adapter",
+            "anchor_source": null,
+            "current_select": "E3.select",
+            "first_pair": "E3.pair0",
+            "first_pair_dependencies": [
+              "E3.setup",
+              "E3.select"
+            ],
+            "graph_activation_source": [
+              "core_D",
+              2,
+              0
+            ],
+            "last_reread": [
+              "E3.qkv1.0",
+              "E3.o1.0"
+            ],
+            "layer": "core_E",
+            "operation_count": 35,
+            "planner_predecessor": "D3.final",
+            "planner_site": "E3",
+            "preceding_visit": "D3",
+            "visit": 3
+          }
+        ]
+      },
+      "run_id": "dc4477945a8085826c6e9cb6ef4f182ec6a590ab987b256286addefc326bdd91"
+    }
+  },
+  "contract": 1,
+  "scope": "Full-size CPU forward, backward and M19 planner handoff. No optimizer, score or device qualification."
+}

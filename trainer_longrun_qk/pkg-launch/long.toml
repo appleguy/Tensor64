@@ -1,0 +1,40 @@
+# Fresh, ordinary-loss N1. A configuration does not submit any job.
+name = "n1-compass"
+candidate = "n1.compass.32x3-long"
+seed = 73
+updates = 490000
+checkpoint_every = 8192
+looks = [8192, 32768, 65536, 98304, 131072, 163840, 196608, 229376, 262144, 294912, 327680, 360448, 393216, 425984, 458752, 490000]
+route_clamp = 0.5
+engram_lr = 5.0
+engram_o4_bits = 18
+data_manifest_sha256 = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
+
+[optimizer]
+name = "muon"
+schedule = "wsd"
+lr = 0.0016
+lr_final = 0.0
+warmup = 256
+start_step = 1
+
+[data]
+context = 512
+global_rows = 64
+micro_rows = 16
+packing = "megatron-core-gpt-v1"
+eos_inputs = "exclude-from-routing"
+context_policy = "packer_segments"
+carry = 0
+random_seed = 181218
+
+# Upstream GPTDatasetConfig options. Document boundaries also define Engram history.
+[data.megatron]
+mmap_bin_files = true
+mid_level_dataset_surplus = 0.0
+reset_position_ids = true
+reset_attention_mask = true
+create_attention_mask = false
+eod_mask_loss = true
+inter_document_masking = true
+add_extra_token_to_sequence = true

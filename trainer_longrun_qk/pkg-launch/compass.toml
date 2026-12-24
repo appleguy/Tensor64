@@ -1,0 +1,31 @@
+# Full-size N1 candidate. This study describes an experiment, not a submission.
+name = "n1-compass"
+candidate = "n1.compass.32x3-kd1"
+base = "ctrl"
+updates = 16384
+looks = [4096, 8192, 16384]
+seed = 73
+data_manifest_sha256 = "15aa9cac5de9c8a0ef965a3d2c93df44eac5ab02d5e95a5f47198376764fc7e7"
+route_clamp = 1.0
+engram_o4_bits = 18
+
+[data]
+context = 512
+packing = "n1data_pack_rows"
+context_policy = "packer_segments"
+carry = 0
+global_rows = 64
+micro_rows = 16
+
+[teacher]
+name = "ctxpilot-ext-c512-step34043"
+checkpoint = "/srv/wNVM/t64/l1-ctxpilot-20261215/run-ext-c512/step-34043.pt"
+sha256 = "3dae5b65afdd1ded9174ef0f1c5821751c7e97986b46254a8536d9bf04566498"
+vocab = 2048
+topk = 64
+temperature = 1.0
+renorm_topk = false
+
+[variants]
+ce = 0.0
+kd1 = 1.0

@@ -1,0 +1,89 @@
+# Job 42 settings from the N1pp manifest and historical log.
+# The trainer commits pin the tagged model sources. The launcher separately
+# supplies the full graph-project commit and verified graph and data hashes.
+graph_id = "N1_32x3"
+updates = 4096
+seed = 73
+
+[data]
+path = "/srv/wNVM/t64/l1-n1ctx-20261217/data-cut-bestfit-c512"
+order = "manifest-order"
+context = 512
+global_rows = 64
+micro_rows = 16
+historical_manifest_sha256 = "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8"
+
+[optimizer]
+name = "muon"
+schedule = "cosine"
+lr = 0.0016
+lr_final = 0.0
+warmup = 256
+start_step = 1
+
+[execution]
+backend = "torch"
+writer = "pinned"
+bucket_mb = 25
+checkpoint_every = 1024
+qat = "none"
+qat_start = 0
+world = 1
+grouped = true
+gqa = true
+
+[env]
+T64_PREGATE = "1"
+T64_SHARED_FFN = "128"
+T64_EXPERTS = "256"
+T64_EXPERT_HIDDEN = "64"
+T64_TOPK = "32"
+T64_FUSED_ATTN = "0"
+T64_EXPERT_FORM = "hybrid"
+T64_EXPERT_GAIN = "11.3185"
+T64_HYBRID_SHARED = "32"
+T64_TILE = "1"
+T64_ROUTE_CLAMP = "0.1"
+
+# Required relative to each arm's own run directory.
+[outputs]
+checkpoint = "latest.pt"
+doc128 = "doc128.npz"
+doc256 = "doc256.npz"
+doc512 = "doc512.npz"
+gate5 = "gate5.json"
+ordered_routes = "ordered-routes.npz"
+packed_image = "model.img"
+
+[arms.ctrl.model]
+job = 42
+name = "n1pp-ctrl"
+repository = "/srv/wNVM/t64/trainer-infra-20261216"
+tag = "n1pp-20261219"
+commit = "326d386dd17501b9ca406ecf2d6696cf14e23873"
+
+[arms.ctrl.env]
+T64_PASS_BIAS = "0"
+T64_KEEP = "0"
+
+[arms.passbias.model]
+job = 51
+name = "n1pp-a-passbias"
+repository = "/srv/wNVM/t64/trainer-infra-20261216"
+tag = "n1pp-20261219-r2"
+commit = "d1aa1a7d65937d0b1b33576ff4823edd2b30af26"
+
+[arms.passbias.env]
+T64_PASS_BIAS = "1"
+T64_KEEP = "0"
+
+[arms.keep8.model]
+job = 52
+name = "n1pp-b-keep8"
+repository = "/srv/wNVM/t64/trainer-infra-20261216"
+tag = "n1pp-20261219-r2"
+commit = "d1aa1a7d65937d0b1b33576ff4823edd2b30af26"
+
+[arms.keep8.env]
+T64_PASS_BIAS = "0"
+T64_KEEP = "8"

@@ -1,0 +1,1 @@
+{"kind": "wsd", "lr": 0.0016, "lr_final": 0.0, "start_step": 1, "updates": 4096, "warmup": 256}

@@ -1,0 +1,66 @@
+"""Check the packed-data pin and the N1 source bytes before importing a trainer."""
+
+import hashlib
+import re
+from pathlib import Path
+
+# Verified in the job 42 receipt and in work-n1q/trainer_core/l1 at both
+# n1pp-20261219 (326d386d) and n1pp-20261219-r2 (d1aa1a7d).
+_SOURCE_SHA256 = {
+    "model.py": "7f78627e682608c2e4cf784b1e4369376310e8d069e0a4716538c73dbd97a51e",   # 9a3bdae8 + pkgQ QK-norm (T64_QK_NORM, default off)
+    "recipe_flags.py": "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d",
+    "tiled.py": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00",
+}
+
+
+# Additional imports of the pinned control library at 326d386d. The graph
+# verifier already covers model.py, recipe_flags.py and tiled.py. No legacy
+# entry point or scheduler is needed to run this release.
+COMPASS_IMPORTS = {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "train.py": "f79cf46602ab69b0e211cd260e2a6e89d25c4c4e93f07f902c54defd071956b7",
+    "schedule.py": "8fe4e0937315dd5292ef0c092b842596c8c35eee5e462ce0f716ddd70cc518a4",
+    "distributed.py": "8b2439aaf5e65c892ea22e057a9dc322cd2c7842856f342694f6372eee4f2cee",
+    "data.py": "df239377120690add3dbb380d48d59b352f9000f841c7c18a476d9212203698f",
+    "qat.py": "9c78f349185b3e6ab1022a846c5ff5c24436dae1246506a777e2f9256d565a3c",
+}
+
+
+def _verify_sha256(path: Path, expected: str) -> str:
+    with path.open("rb") as source:
+        actual = hashlib.file_digest(source, "sha256").hexdigest()
+    if actual != expected:
+        raise ValueError(f"SHA-256 mismatch for {path}: expected {expected}, got {actual}")
+    return actual
+
+
+RATE_COMMIT = "144392b2db4fe7e51e8e910eb8f7ea93c4ff9d29"
+RATE_SOURCES = {
+    **_SOURCE_SHA256, **COMPASS_IMPORTS,
+    "model.py": "a5339ea3bc2f0d3c293b8586e7fbf64dff1b1b739763faa5d3de55b06386a217",
+    "recipe_flags.py": "1c68f7edb32562bad30ac1f7cd6c6b1d4def8a2e9e91946627d27ec1d7a94503",
+    "distributed.py": "f406a5231f8f5724cfbca145af5f635923707d6de4fcd26e48b8feae60500e33",
+    "train.py": "578beef873f6d28a318d280340be396fa3448c826eaf42431285fc6d6c948ca2",
+}
+
+
+def verify_sources(path: Path, *, trainer_commit=None) -> dict[str, str]:
+    """Check the original graph sources or the complete rate-screen library.
+
+    Call on the trainer directory from the pinned checkout. The caller must
+    separately verify the checkout's Git commit.
+    """
+    pins = _SOURCE_SHA256
+    if trainer_commit == RATE_COMMIT:
+        from n1stack.release import no_links
+        for name in RATE_SOURCES:
+            no_links(path / name)
+        pins = RATE_SOURCES
+    return {name: _verify_sha256(path / name, digest) for name, digest in pins.items()}
+
+
+def verify_manifest(path: Path, expected: str) -> str:
+    """Check the manifest file itself against a trusted SHA-256 pin."""
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError("Manifest pin must be a full lowercase SHA-256 digest")
+    return _verify_sha256(path, expected)
