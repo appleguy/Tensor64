@@ -528,7 +528,7 @@ static void find(const char *s) {
 #endif
     int r = n1_match(s, strlen(s), match_read, n1_read, N1_WP_OFF, im, area, N1_MATCH_BEST, &typed_score, 0);
     data_cache_hit_writeback_invalidate(area, N1_MATCH_BEST + 16);
-    if (r >= 0) typed_fact = r;
+    if (r >= 0 && (uint32_t)r < fact_count) typed_fact = r;   /* a fact with no stored card asks the same prompt as none, so what was read ahead stays */
 #ifdef SELFTEST
 #ifdef N1_AHEAD
     if (!quiet)
