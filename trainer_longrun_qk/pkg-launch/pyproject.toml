@@ -1,0 +1,29 @@
+[project]
+name = "tensor64-n1"
+version = "0.1.0"
+description = "Full-size N1 graph authoring, host parity, planner handoff and evidence release"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "keras==3.16.0",
+  "numpy==2.5.5",
+  "ortools==9.15.6755",
+  "pyyaml==6.0.5",
+  "snakemake==9.16.3",
+  "torch==2.16.0",
+]
+
+[dependency-groups]
+archive = ["onnx==1.24.0"]
+dev = ["sqlalchemy>=2.0,<3", "alembic>=1.14,<2"]
+training = [
+  "lightning==2.6.6",
+  "mlflow-skinny==3.18.2",
+  "snakemake-executor-plugin-slurm==2.8.0",
+]
+
+[tool.uv]
+package = false
+environments = [
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]

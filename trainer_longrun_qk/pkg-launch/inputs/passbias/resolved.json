@@ -1,0 +1,72 @@
+{
+  "arm": "passbias",
+  "commit": "0cfbfb2a324d199048f45b3b4d80fb2694a70e9b",
+  "data": {
+    "context": 512,
+    "global_rows": 64,
+    "historical_manifest_sha256": "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8",
+    "micro_rows": 16,
+    "order": "manifest-order",
+    "path": "/srv/wNVM/t64/l1-n1ctx-20261217/data-cut-bestfit-c512"
+  },
+  "data_sha": "3d83caf8e20dd644c045f8ee1669be00a40b7dc1126e8c73dbc07edace3847c8",
+  "env": {
+    "T64_CONTEXT": "512",
+    "T64_EXPERTS": "256",
+    "T64_EXPERT_FORM": "hybrid",
+    "T64_EXPERT_GAIN": "11.3185",
+    "T64_EXPERT_HIDDEN": "64",
+    "T64_FUSED_ATTN": "0",
+    "T64_GLOBAL_ROWS": "64",
+    "T64_HYBRID_SHARED": "32",
+    "T64_KEEP": "0",
+    "T64_MICRO_ROWS": "16",
+    "T64_OPT": "muon",
+    "T64_PASS_BIAS": "1",
+    "T64_PREGATE": "1",
+    "T64_ROUTE_CLAMP": "0.1",
+    "T64_SHARED_FFN": "128",
+    "T64_TILE": "1",
+    "T64_TOPK": "32"
+  },
+  "execution": {
+    "backend": "torch",
+    "bucket_mb": 25,
+    "checkpoint_every": 1024,
+    "gqa": true,
+    "grouped": true,
+    "qat": "none",
+    "qat_start": 0,
+    "world": 1,
+    "writer": "pinned"
+  },
+  "graph_id": "N1_32x3",
+  "graph_sha": "93fad777c735865898480feacff465c14ac8cd9a24b925fe56654406a3be1989",
+  "model": {
+    "commit": "d1aa1a7d65937d0b1b33576ff4823edd2b30af26",
+    "job": 51,
+    "name": "n1pp-a-passbias",
+    "repository": "/srv/wNVM/t64/trainer-infra-20261216",
+    "tag": "n1pp-20261219-r2"
+  },
+  "optimizer": {
+    "lr": 0.0016,
+    "lr_final": 0.0,
+    "name": "muon",
+    "schedule": "cosine",
+    "start_step": 1,
+    "warmup": 256
+  },
+  "outputs": {
+    "checkpoint": "latest.pt",
+    "doc128": "doc128.npz",
+    "doc256": "doc256.npz",
+    "doc512": "doc512.npz",
+    "gate5": "gate5.json",
+    "ordered_routes": "ordered-routes.npz",
+    "packed_image": "model.img"
+  },
+  "run_id": "dc4477945a8085826c6e9cb6ef4f182ec6a590ab987b256286addefc326bdd91",
+  "seed": 73,
+  "updates": 4096
+}

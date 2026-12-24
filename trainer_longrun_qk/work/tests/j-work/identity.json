@@ -1,0 +1,186 @@
+{
+  "off_identity_equals_old_except_implementation": true,
+  "off_identity_keys": [
+    "ctx",
+    "execution",
+    "global_rows",
+    "gqa",
+    "grouped",
+    "implementation",
+    "manifest",
+    "micro",
+    "moe",
+    "passes",
+    "reads",
+    "refinement",
+    "salts",
+    "schedule",
+    "seed",
+    "slots",
+    "spec",
+    "torch",
+    "world"
+  ],
+  "flags": {
+    "T64_DS": {
+      "value": "0.3",
+      "expected_added": {
+        "ds": 0.3
+      },
+      "added_fields": {
+        "ds": 0.3
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_GAIN_INIT": {
+      "value": "1",
+      "expected_added": {
+        "gain_init": 0.7
+      },
+      "added_fields": {
+        "gain_init": 0.7
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_PASS_EMBED": {
+      "value": "1",
+      "expected_added": {
+        "pass_embed": true
+      },
+      "added_fields": {
+        "pass_embed": true
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_ROUTER_LR": {
+      "value": "2",
+      "expected_added": {
+        "router_lr": 2.0
+      },
+      "added_fields": {
+        "router_lr": 2.0
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_ROUTER_TEMP": {
+      "value": "2",
+      "expected_added": {
+        "router_temp": 2.0
+      },
+      "added_fields": {
+        "router_temp": 2.0
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_ENGRAM_LR": {
+      "value": "5",
+      "expected_added": {
+        "engram_lr": 5.0
+      },
+      "added_fields": {
+        "engram_lr": 5.0
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_ENGRAM_CLIP": {
+      "value": "1",
+      "expected_added": {
+        "engram_clip": true
+      },
+      "added_fields": {
+        "engram_clip": true
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_ENGRAM_NOWD": {
+      "value": "1",
+      "expected_added": {
+        "engram_nowd": true
+      },
+      "added_fields": {
+        "engram_nowd": true
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "pass": true
+    },
+    "T64_WSD": {
+      "value": "1 + schedule.kind=wsd",
+      "expected_added": {
+        "wsd": true
+      },
+      "added_fields": {
+        "wsd": true
+      },
+      "identity_differs_from_off": true,
+      "resume_mismatch_rejected": true,
+      "schedule_kind": "wsd",
+      "pass": true
+    }
+  },
+  "problems": [],
+  "combined_all_on": {
+    "pass": true,
+    "fields": {
+      "ds": 0.3,
+      "gain_init": 0.7,
+      "pass_embed": true,
+      "router_lr": 2.0,
+      "router_temp": 2.0,
+      "engram_lr": 5.0,
+      "engram_clip": true,
+      "engram_nowd": true
+    }
+  },
+  "config_passthrough": {
+    "pass": true,
+    "digest": "3a77378e27b727b807c0bcea250a851cb25b773dd22d8f1647354cb276d1ad39",
+    "accepted": [
+      "T64_DS",
+      "T64_ENGRAM_CLIP",
+      "T64_ENGRAM_LR",
+      "T64_ENGRAM_NOWD",
+      "T64_GAIN_INIT",
+      "T64_OPT",
+      "T64_PASS_EMBED",
+      "T64_ROUTER_LR",
+      "T64_ROUTER_TEMP",
+      "T64_WSD"
+    ]
+  },
+  "qat_flags": {
+    "pass": true,
+    "execution": {
+      "backend": "torch",
+      "bucket_mb": 25,
+      "writer": "native",
+      "checkpoint_every": 32,
+      "qat": "w4",
+      "qat_start": 3072
+    },
+    "none_with_start_rejected": true,
+    "identity_execution": {
+      "backend": "torch",
+      "bucket_mb": 25,
+      "writer": "native",
+      "checkpoint_every": 32,
+      "qat": "w4",
+      "qat_start": 3072
+    }
+  },
+  "pass": true
+}

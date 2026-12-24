@@ -1,0 +1,80 @@
+{
+  "steps": 4,
+  "rows_per_step": 8,
+  "micro": 4,
+  "tree_a": "/srv/wNVM/t64/trainer-infra-20261216/work-n1m",
+  "tree_b": "/srv/wNVM/t64/trainer-infra-20261216/work-n1r",
+  "cases": {
+    "adamw_default": {
+      "opt": null,
+      "checks": {
+        "losses_equal": true,
+        "grad_norms_equal": true,
+        "lrs_equal": true,
+        "param_step_hashes_equal": true,
+        "final_model_hash_equal": true,
+        "optimizer_state_hash_equal": true,
+        "identity_fields_empty": true
+      },
+      "pass": true,
+      "losses_a": [
+        7.719771862030029,
+        7.727351188659668,
+        7.698764324188232,
+        7.7342305183410645
+      ],
+      "losses_b": [
+        7.719771862030029,
+        7.727351188659668,
+        7.698764324188232,
+        7.7342305183410645
+      ],
+      "lrs": [
+        1.171875e-06,
+        2.34375e-06,
+        3.515625e-06,
+        4.6875e-06
+      ],
+      "model_hash_a": "a8f7c3f2a589cff4c081bbc7ab1dd08833dfb8abc7186b18fcdac0932facda5e",
+      "model_hash_b": "a8f7c3f2a589cff4c081bbc7ab1dd08833dfb8abc7186b18fcdac0932facda5e",
+      "opt_hash_a": "adf6574498cc82faa01134f11db6c9335e5bcedffb98bc67919159152fd47644",
+      "opt_hash_b": "adf6574498cc82faa01134f11db6c9335e5bcedffb98bc67919159152fd47644"
+    },
+    "muon": {
+      "opt": "muon",
+      "checks": {
+        "losses_equal": true,
+        "grad_norms_equal": true,
+        "lrs_equal": true,
+        "param_step_hashes_equal": true,
+        "final_model_hash_equal": true,
+        "optimizer_state_hash_equal": true,
+        "identity_fields_empty": true
+      },
+      "pass": true,
+      "losses_a": [
+        7.719771862030029,
+        7.7274909019470215,
+        7.699317932128906,
+        7.733229637145996
+      ],
+      "losses_b": [
+        7.719771862030029,
+        7.7274909019470215,
+        7.699317932128906,
+        7.733229637145996
+      ],
+      "lrs": [
+        1.171875e-06,
+        2.34375e-06,
+        3.515625e-06,
+        4.6875e-06
+      ],
+      "model_hash_a": "4e46708caefbe95846e156861b61a764116db7306ea2c85a16bf97b0bced0c82",
+      "model_hash_b": "4e46708caefbe95846e156861b61a764116db7306ea2c85a16bf97b0bced0c82",
+      "opt_hash_a": "a720058c21c67bfc3d24ac42a815d2d231c992a935494e4a19222a1b044f5205",
+      "opt_hash_b": "a720058c21c67bfc3d24ac42a815d2d231c992a935494e4a19222a1b044f5205"
+    }
+  },
+  "pass": true
+}

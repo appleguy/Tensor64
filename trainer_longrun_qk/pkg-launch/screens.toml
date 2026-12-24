@@ -1,0 +1,33 @@
+# Optional ordinary screens share Compass data, schedule and scoring panels.
+# Each table changes one variable. The unmodified study is still the default.
+[clamp05]
+route_clamp = 0.5
+stop_after = 4096
+
+# Both rate variants run on the same source tree and use the original clamp.
+[ratefixed]
+trainer_commit = "144392b2db4fe7e51e8e910eb8f7ea93c4ff9d29"
+route_rate = 0.001
+stop_after = 4096
+
+[ratedecay]
+trainer_commit = "144392b2db4fe7e51e8e910eb8f7ea93c4ff9d29"
+route_rate = 0.001
+decay_start = 2048
+decay_end = 4096
+stop_after = 4096
+
+# New matched comparison. Old names retain their original identities for replay.
+[rate05fixed]
+trainer_commit = "144392b2db4fe7e51e8e910eb8f7ea93c4ff9d29"
+route_clamp = 0.5
+route_rate = 0.001
+stop_after = 4096
+
+[rate05decay]
+trainer_commit = "144392b2db4fe7e51e8e910eb8f7ea93c4ff9d29"
+route_clamp = 0.5
+route_rate = 0.001
+decay_start = 2048
+decay_end = 4096
+stop_after = 4096
