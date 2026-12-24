@@ -384,6 +384,9 @@ static void run(int q, int id, n1_samp sp) {
     float sum[4] = { 0 };                      /* ms: all, SD rows, cart, waiting for the RSP */
 #endif
     for (int i = i0; i < N1_WIN; i++) {
+#ifdef N1_CT
+        debugf("LDEC,E,%d\n", i ? i - 1 : 128);   /* token marks for the cache trace (lay/trace.sh) */
+#endif
 #ifdef SELFTEST
         if (!nf && i == kept) { pi_disarm(); int d = n1_state_diff(q, ids, i); pi_disarm(); debugf("STATE,%d,%d\n", id, d); if (d >= 0) { memset(UncachedAddr(kvm), 85, KVB); n1_st->n = 0; n1_state_load(q, ids, i); } }
 #endif
@@ -439,6 +442,9 @@ static void run(int q, int id, n1_samp sp) {
         if (i >= n - 1 && !forced) viz_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1, tn, (const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t]);
 #endif
         float ms = (TICKS_READ() - a) / 46875.f;
+#ifdef N1_CT
+        debugf("LDEC,T,%d\n", i);              /* closes the traced window */
+#endif
 #ifdef N1_SPLIT
         { float w[4] = { ms, (t_sd - s0) / 46875.f, (t_pi - c0) / 46875.f, (t_idle - r0) / 46875.f }; for (int j = 0; j < 4; j++) sum[j] += w[j];
           pi_disarm(); debugf("W %d %d %.1f %.1f %.1f %.1f\n", id, i, w[0], w[1], w[2], w[3]);
