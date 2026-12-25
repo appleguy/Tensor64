@@ -17,7 +17,7 @@ _GRID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _REVISION = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _ARM_ID = re.compile(r"[0-9a-f]{64}")
 _CLEARED = ("T64_ATTN_GATE", "T64_ATTN_GATE_START", "T64_RAGGED_LAYOUT",
-            "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES")
+            "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES", "T64_RAGGED_FUSED_SILU")
 # Profile records, lineage and old screen declarations are not part of a fresh screen recipe.
 _DROPPED = {"profile", "lineage", "continuation", "study", "role", "comparison",
             "control_run_id", "control_arm_id", "looks", "stop", "diagnostic", "diagnostics"}

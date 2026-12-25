@@ -234,6 +234,10 @@ def test_fused_silu_is_a_single_flag_on_compiled_wide_control(tmp_path):
     assert a['T64_RAGGED_COMPACT_TILES'] == a['T64_COMPILE_VISIT'] == '1'
     assert ctl['seed'] == candidate['seed'] == 73
     assert ctl['run_id'] != candidate['run_id']
-    for card, shapes in [('4090', ['wide']), ('3070', ['cur'])]:
-        with pytest.raises(ValueError):
-            Study(card, str(BASE), sys.executable, 'a' * 40, ['fused-silu'], shapes)
+    for card, shape in [('4090', 'wide'), ('4090', 'cur'), ('3070', 'cur')]:
+        other = Study(card, str(BASE), sys.executable, 'a' * 40, ['fused-silu'], [shape])
+        control = other.prepare(shape, 'ctl', tmp_path / (card + shape + 'ctl'))
+        trial = other.prepare(shape, 'fused-silu', tmp_path / (card + shape + 'trial'))
+        assert trial['env'] == {**control['env'], 'T64_RAGGED_FUSED_SILU': '1'}
+        assert 'T64_RAGGED_COMPACT_TILES' not in control['env']
+        assert control['env']['T64_COMPILE_VISIT'] == '1'

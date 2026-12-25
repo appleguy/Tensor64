@@ -37,11 +37,16 @@ def read_profile(root):
         raise ValueError("Requested gate or layout is absent from the running model")
     if runtime.get("fused_silu", False) != (env.get("T64_RAGGED_FUSED_SILU", "0") == "1"):
         raise ValueError("Requested fused SiLU is absent from the active compact path")
-    if runtime.get("fused_silu", False) and (not runtime.get("visit") or not runtime.get("compact")
-            or summary["capability"] != [8, 6] or runtime.get("hidden") != 256
-            or not runtime["head_gate"] or runtime["tiles"][0] != [8, 32]
-            or runtime["tiles"][2] != [128, 4]):
-        raise ValueError("Fused SiLU study did not run the adopted wide 3070 path")
+    if runtime.get("fused_silu", False):
+        cap, hidden = summary["capability"], runtime.get("hidden")
+        tiles = {((8, 6), 128): ([4, 32], [64, 4]), ((8, 6), 256): ([8, 32], [128, 4]),
+                 ((8, 9), 128): ([4, 32], [128, 4]), ((8, 9), 256): ([4, 32], [128, 4])}
+        expected = tiles.get((tuple(cap), hidden))
+        if (not runtime.get("visit") or not runtime.get("compact") or expected is None
+                or runtime["head_gate"] != (hidden == 256)
+                or (runtime["tiles"][0], runtime["tiles"][2]) != expected
+                or summary["micro_rows"] != (8 if cap == [8, 6] else 32)):
+            raise ValueError("Fused SiLU study did not run the adopted card and shape path")
     return summary, identity, steps
 
 

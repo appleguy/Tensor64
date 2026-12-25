@@ -66,8 +66,8 @@ class Study:
             raise ValueError("Choose compact, transpose, retain or muon. Control is automatic.")
         if "compact-tiles" in self.candidates and (self.card != "3070" or self.shapes != ["wide"] or self.candidates != ["compact-tiles"]):
             raise ValueError("compact-tiles uses the wide 3070 matched compact study")
-        if "fused-silu" in self.candidates and (self.card != "3070" or self.shapes != ["wide"] or self.candidates != ["fused-silu"] or self.kernels):
-            raise ValueError("fused-silu uses the wide 3070 matched update study")
+        if "fused-silu" in self.candidates and (len(self.shapes) != 1 or self.candidates != ["fused-silu"] or self.kernels):
+            raise ValueError("fused-silu uses one matched shape and no kernel sweep")
         if "retain" in self.candidates and self.shapes != ["wide"]:
             raise ValueError("Use shapes=['wide'] for the top-8 retain experiment")
         if not isinstance(self.kernels, bool):
@@ -93,7 +93,9 @@ class Study:
         if self.candidates == ["compact-tiles"] and mode == "ctl":
             env["T64_RAGGED_LAYOUT"] = "compact"
         if self.candidates == ["fused-silu"]:
-            env.update(T64_RAGGED_LAYOUT="compact", T64_RAGGED_COMPACT_TILES="1", T64_COMPILE_VISIT="1")
+            env.update(T64_RAGGED_LAYOUT="compact", T64_COMPILE_VISIT="1")
+            if self.card == "3070" and shape == "wide":
+                env["T64_RAGGED_COMPACT_TILES"] = "1"
             recipe["seed"] = 73
         env.update(MODES[mode])
         recipe["data"]["micro_rows"] = w.micro
