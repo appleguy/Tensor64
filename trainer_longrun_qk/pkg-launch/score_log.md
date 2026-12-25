@@ -35,4 +35,25 @@ through `MLFLOW_TRACKING_URI` with MLflow's `MLFLOW_ALLOW_FILE_STORE=true`.
 For a training run that will be synced to another store, replay the saved
 score against the destination after the training receipt is available there.
 
+## Publishing artifacts from another machine
+
+Use [MLflow artifact serving](https://mlflow.org/docs/latest/self-hosting/architecture/tracking-server/)
+for new experiments. Existing file-backed experiments retain their original
+artifact location. When the same absolute path points to separate disks, set
+`T64_MLFLOW_ARTIFACT_HOST` to the storage host and `T64_MLFLOW_ARTIFACT_ROOT`
+to that absolute artifact root on the client. The package needs rsync with
+`--mkpath` support and access to the storage host. The host and root belong
+in the deployment environment. Leave both unset for shared storage.
+
+Training, profiles, comparisons and score uploads use the same publisher.
+It transfers selected paths under the existing run ID, preserves newer
+destination files and leaves other artifacts alone. Set `MLFLOW_TRACKING_URI`
+to the original tracking server. To recover a missing file from the client
+store, run `python -m training.artifact_publish RUN_ID profile/paired.json`.
+Additional run-relative paths can follow. Use `python -m training.mlflow_hook OUTPUT`
+for incomplete training or profile tracking. The pair rule also recovers
+incomplete profile uploads before comparing. For incomplete scores replay
+the score command with the saved files. Keep `artifact_publish.py` beside
+`score_log.py` for direct script invocation.
+
 Author · codex-01a2ae8c-5f17-7222-aa16-1b7a8294d224 (Codex GPT-6) · thread 01a2ae8c-5f17-7222-aa16-1b7a8294d224

@@ -14,6 +14,7 @@ import types
 import urllib.request
 from pathlib import Path
 
+from .artifact_publish import publish
 from .identity import sha256_file
 from .lineage import validate_lineage
 
@@ -249,6 +250,8 @@ def finish_profile(logger, folder: Path, summary: dict):
         c.set_tag(rid, "tensor64.profile.requested_layout", summary["requested_layout"])
         c.set_tag(rid, "tensor64.profile.layout", summary["runtime"]["layout"])
         c.set_tag(rid, "tensor64.profile.syrk_loaded", str(summary["runtime"]["syrk_loaded"]))
+    publish(c, rid, ["manifest", "profile/summary.json", "profile/summary.md",
+                     "profile/trace.json.gz", "profile/smi.csv"])
     c.set_tag(rid, "tensor64.tracking", "complete")
     (logger._t64_out / MARKER).unlink(missing_ok=True)
 
@@ -262,6 +265,7 @@ def log_profile_pair(output: Path, result: dict, kernel=None):
     client.log_dict(run, result, "profile/paired.json")
     if kernel:
         client.log_artifact(run, str(kernel), "profile")
+    publish(client, run, ["profile/paired.json"] + ([f"profile/{Path(kernel).name}"] if kernel else []))
 
 
 def finish(logger, receipt: dict) -> bool:
@@ -271,6 +275,7 @@ def finish(logger, receipt: dict) -> bool:
             if k in receipt:
                 c.set_tag(logger.run_id, f"tensor64.receipt_{k}", str(receipt[k])[:200])
         c.log_metric(logger.run_id, "final_loss", receipt["losses"][-1]["loss"], step=receipt["step"])
+        publish(c, logger.run_id, ["manifest"])
         c.set_tag(logger.run_id, "tensor64.tracking", "complete")
         c.set_tag(logger.run_id, "tensor64.reuse", _reuse(c.get_run(logger.run_id)))     # last: "verified" implies complete
     except Exception as ex:     # noqa: BLE001
@@ -301,17 +306,25 @@ def _mark(out: Path, run_id: str, error: str) -> None:
 
 
 def recover(out: Path) -> bool:
-    """Replay finish() from <out>/receipt.json onto the run named in the marker."""
+    """Replay the saved receipt or profile onto the original run."""
     out = Path(out)
     mark = json.loads((out / MARKER).read_text())
-    if not (out / "receipt.json").exists():
+    summary = out.parent / "summary.json"
+    if not (out / "receipt.json").exists() and not summary.exists():
         print(f"t64 mlflow: {out} has no receipt.json (training did not finish); nothing to replay", file=sys.stderr)
         return False
     _import()
     from mlflow.tracking import MlflowClient
     c = MlflowClient(mark["tracking_uri"])
     logger = types.SimpleNamespace(experiment=c, run_id=mark["run_id"], _t64_out=out)
-    ok = finish(logger, json.loads((out / "receipt.json").read_text()))
+    if (out / "receipt.json").exists():
+        ok = finish(logger, json.loads((out / "receipt.json").read_text()))
+    else:
+        record = json.loads(summary.read_text())
+        if record.get("mlflow_run_id") != logger.run_id:
+            raise ValueError("Profile summary belongs to another run")
+        finish_profile(logger, out.parent, record)
+        ok = True
     if ok and c.get_run(mark["run_id"]).info.status == "RUNNING":
         c.set_terminated(mark["run_id"], status="FINISHED")
     return ok

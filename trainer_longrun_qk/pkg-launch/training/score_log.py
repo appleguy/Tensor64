@@ -14,6 +14,12 @@ import time
 from zipfile import BadZipFile
 
 
+if __package__:
+    from .artifact_publish import PublicationError, publish
+else:  # Keep direct script invocation for existing scoring workflows.
+    from artifact_publish import PublicationError, publish
+
+
 UNLINKED_EXPERIMENT = "Tensor64 scores (unlinked)"
 RECEIPT_EXPORT = "tensor64.receipt_export_sha256"
 LEGACY_EXPORT = "tensor64.export_sha256"
@@ -179,6 +185,7 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
                          synchronous=True)
         for artifact in artifacts:
             client.log_artifact(run_id, artifact, f"score/{score_set}")
+        publish(client, run_id, [f"score/{score_set}/{Path(a).name}" for a in artifacts])
         client.set_tag(run_id, f"tensor64.scored.{score_set}", "1")
         client.set_tag(run_id, f"{prefix}.status", "complete")
         if created:
@@ -244,6 +251,9 @@ def main(argv=None):
                 MlflowClient(tracking_uri=uri), args.score_set, export_sha, npz_sha,
                 metrics, tags, meta, artifacts,
             )
+    except PublicationError as exc:
+        print(f"score_log: {exc}. Reuse the saved score inputs.", file=sys.stderr)
+        return 3
     except MlflowException as exc:
         print(f"score_log: MLflow logging failed ({exc.error_code}); replay using the saved results",
               file=sys.stderr)

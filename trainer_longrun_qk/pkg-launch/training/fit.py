@@ -52,7 +52,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     for name in tuple(os.environ):
-        if name.startswith("T64_") and name not in ("T64_MLFLOW_OFFLINE", "T64_MLFLOW_SITE", "T64_MLFLOW_EXPERIMENT"):     # tracking option, not a trainer setting
+        if name.startswith("T64_") and not name.startswith("T64_MLFLOW_"):  # keep deployment settings
             del os.environ[name]
     os.environ.update(env)
     os.environ["KERAS_BACKEND"] = "torch"

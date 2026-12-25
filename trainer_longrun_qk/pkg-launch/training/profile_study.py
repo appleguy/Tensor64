@@ -130,6 +130,10 @@ def compare(control, candidate, output, kernel=None):
     from tools.trainspeed.compare_updates import compare as paired
     from . import mlflow_hook
 
+    for folder in (control, candidate):
+        out = folder / "run"
+        if (out / mlflow_hook.MARKER).exists() and not mlflow_hook.recover(out):
+            raise RuntimeError(f"Replay tracking from {out} before pairing")
     result = paired(control, candidate)
     mlflow_hook.log_profile_pair(candidate / "run", result, kernel)
     atomic_json(output, result)

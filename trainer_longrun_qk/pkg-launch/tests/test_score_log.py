@@ -220,3 +220,26 @@ def test_artifact_failure_never_marks_a_score_complete(store, monkeypatch):
         assert run.data.tags["tensor64.score.console.status"] == "incomplete"
         assert "tensor64.scored.console" not in run.data.tags
         assert not any(key.startswith("tensor64.score_done_export.") for key in run.data.tags)
+
+
+def test_script_and_module_publish_only_the_new_score(store, monkeypatch, tmp_path):
+    client, _ = store
+    rid = training_run(store)
+    monkeypatch.setenv("T64_MLFLOW_ARTIFACT_HOST", "destination")
+    monkeypatch.setenv("T64_MLFLOW_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    saved = tmp_path / "score.json"
+    saved.write_text("{}")
+    args = ["--set", "probe", "--artifact", str(saved), "--export-sha", EXPORT]
+    rsync = tmp_path / "rsync"
+    rsync.write_text("#!/bin/sh\nexit 1\n")
+    rsync.chmod(0o755)
+    failed = cli(*args, check=False)
+    assert failed.returncode == 3 and rid in failed.stderr
+    assert client.get_run(rid).data.tags["tensor64.score.probe.status"] == "incomplete"
+    rsync.write_text("#!/bin/sh\ncat > selected\n")
+    result = subprocess.run([sys.executable, "-B", score_log.__file__, *args],
+                            check=True, text=True, capture_output=True)
+    assert run_id(result, "probe", True) == rid
+    assert (tmp_path / "selected").read_bytes() == b"score/probe/score.json\0"
+    assert client.get_run(rid).data.tags["tensor64.score.probe.status"] == "complete"
