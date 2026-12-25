@@ -4,12 +4,12 @@ Run this workflow from the study directory with an export `model.pt`, the pinned
 
 ```sh
 snakemake --snakefile PATH_TO_PACKAGE/workflow/console_pack.smk \
-  --configfile console.yaml --cores 8 --dry-run
+  --configfile console.yaml --cores 8 --scheduler greedy --dry-run
 snakemake --snakefile PATH_TO_PACKAGE/workflow/console_pack.smk \
-  --configfile console.yaml --cores 8
+  --configfile console.yaml --cores 8 --scheduler greedy
 ```
 
-Example `console.yaml` with paths relative to the working directory:
+In this example `console.yaml`, paths are relative to the working directory.
 
 ```yaml
 checkpoint: model.pt
@@ -36,6 +36,8 @@ File digests use `zhash` on PATH. To compare two packs at different paths, compa
 ## Dependencies
 
 Use the shared Snakemake coordinator and the console CPU Python environment. The package was checked with Snakemake 9.16.3 and Python 3.13.18, NumPy 2.5.5 and PyTorch 2.14.1. The configured `python` defaults to the coordinator's interpreter. Install any additional imports required by the pinned trainer tree in that environment.
+
+The greedy scheduler runs this local DAG without an integer-programming solver. Use it on arm64 macOS if the coordinator's default solver ships an incompatible executable.
 
 The workflow follows Snakemake rule dependencies and uses PyTorch CPU checkpoint loading. The console pack retains the project's existing activation-weighted W4 layout and GPTQ rounding. [Snakemake rules](https://snakemake.readthedocs.io/en/v9.16.3/snakefiles/rules.html) · [PyTorch checkpoint loading](https://docs.pytorch.org/docs/2.14/generated/torch.load.html) · [GPTQ](https://arxiv.org/abs/2210.17323)
 
