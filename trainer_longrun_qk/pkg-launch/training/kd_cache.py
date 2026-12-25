@@ -13,20 +13,13 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .identity import sha256_file
 from .kd_loss import check_partition
 from .kd_packing import (check_packing_chunked, CONTEXT_POLICIES, CONTRACTS, CONVENTION, LEGACY, N1DATA, policies_for, MASK, POS, SEG, X, Y, check_packing, classify,  # noqa: F401
                      convention_ok, convention_probe, policy_planes, row_digests)
 
 FORMAT = "n1kd-cache-v3"     # v2 plus an explicit per-position teacher mask
 ARRAYS = ("topk_idx", "topk_prob", "tail_prob", "row_digest", "teacher_mask")
-
-
-def sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 24), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def top_partition(logits: torch.Tensor, k: int):
@@ -227,7 +220,7 @@ class TeacherCache:
                  expected_context_policy, expected_packing_contract=LEGACY, teacher_checkpoint=None, verify_files=True):
         self.dir = Path(folder)
         raw = (self.dir / "cache-manifest.json").read_bytes()
-        digest = hashlib.sha256(raw).hexdigest()
+        digest = sha256_file(self.dir / "cache-manifest.json")
         if digest != manifest_sha256:
             raise ValueError(f"cache manifest digest differs: {digest} != {manifest_sha256}")
         m = json.loads(raw)
