@@ -13,6 +13,9 @@
 #include "crash_recovery.h"
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
+#ifdef PLANNER_CPU_RI
+#include <mi.h>
+#endif
 #define REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
 #define PI32(a) (*(volatile uint32_t *)(0xA0000000u + (a)))
 #define DP(o) (*(volatile uint32_t *)(0xA4100000u + (o)))
@@ -43,7 +46,7 @@ static int cmd(char c, uint32_t a, uint32_t b, uint32_t *r1) {
 /* 14: fast reads allowed, no time limit, clean first words. While armed the cart drops PI writes to ROM space, the USB log included */
 static void arm(uint32_t m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x53430000u | m); }
 static void pi_go(const void *ram, uint32_t cart, uint32_t n) { pi_idle(); REG(0x00) = PhysicalAddr(ram); REG(0x04) = cart; MEMORY_BARRIER(); REG(0x0C) = n - 1; }
-static void say(const char *f, ...) {
+static void __attribute__((format(printf, 1, 2))) say(const char *f, ...) {
     char b[300]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a);
     pi_boot(); enable_interrupts(); debugf("%s\n", b); wait_ms(25); disable_interrupts();
 }
@@ -134,7 +137,11 @@ typedef struct {
     uint32_t pi;                          /* DMA bytes (0 off), at the fast timing */
 } mix;
 #define STRIP_BYTES 5120u                 /* 320 x 8 pixels, 16 bit */
+#ifdef PLANNER_CPU_RI
+#define NSTRIP 256                        /* one fill list outlasts a CPU burst */
+#else
 #define NSTRIP 6000
+#endif
 static void rdp_lists(void) {
     for (int m = 0; m < 2; m++) {
         uint32_t *l = rdl[m] = malloc_uncached_aligned(64, (NSTRIP + 16) * 8), n = 0;
@@ -232,20 +239,243 @@ static void bus_part(void) {
     for (int vi = 1; vi >= 0; vi--) for (int rep = 0; rep < 3; rep++) for (int i = 0; i < n; i++) run_mix(&cell[(i * 7 + rep * 11) % n], set[(i * 7 + rep * 11) % n], vi, rep);
 }
 
+#ifdef PLANNER_CPU_RI
+/* Fixed work in short windows so neither a PI restart nor a VI poll can enter
+ * the timed kernel. The phase describes VI timing, not proof of pixel fetch. */
+#define RI_PI 1u
+#define RI_SP 2u
+#define RI_DP 4u
+#define RI_PI_BYTES 65536u
+#define RI_SP_BYTES 2048u
+#define RI_GEOM_STEPS 512u
+#define RI_WORDS 192u
+#define RI_GUARD 8u                        /* VI half-lines */
+#define RI_START_LIMIT (46875u / 4)       /* device start, ~250 us */
+#define RI_PHASE_LIMIT (46875u * 50)
+#define RI_DRAIN_LIMIT (46875u * 500)
+#define RI_CURRENT (*(volatile uint32_t *)0xA4400010u)
+
+enum { RI_PHASE = 1, RI_START = 2, RI_END = 4, RI_DATA = 8, RI_DRAIN = 16 };
+typedef struct {
+    unsigned start, end, line0, line1, pi0, pi1, sp0, sp1, dp0, dp1, dmas, check, flags;
+} ri_sample;
+
+static __attribute__((noinline, noclone)) uint32_t ri_geometry(ri_sample *s) {
+    uint32_t x = 0x13579bdfu, y = 0x2468ace0u, sum = 0;
+    uint32_t start = TICKS_READ();
+    asm volatile("" : "+r"(x), "+r"(y) :: "memory");
+    for (unsigned i = 0; i < RI_GEOM_STEPS; i++) {
+        x += (y >> 3) + 17;
+        y ^= (x << 5) + 31;
+        sum += ((x >> 11) & 511) * ((y >> 9) & 255);
+    }
+    asm volatile("" :: "r"(sum) : "memory");
+    s->end = TICKS_READ();
+    s->start = start;
+    return sum;
+}
+
+static inline uint64_t ri_word(unsigned i) {
+    /* One RGBA16 fill-rectangle command word per store, never submitted. */
+    return 0x3600001c00000000ull | ((uint64_t)(i + 1) << 46);
+}
+
+static __attribute__((noinline, noclone)) void ri_stores(volatile uint64_t *out, ri_sample *s) {
+    uint32_t start = TICKS_READ();
+    MEMORY_BARRIER();
+    for (unsigned i = 0; i < RI_WORDS; i++) out[i] = ri_word(i);
+    /* Include completion of the CPU's uncached writes in the burst. */
+    asm volatile("sync" ::: "memory");
+    s->end = TICKS_READ();
+    s->start = start;
+}
+
+static uint32_t ri_line(void) { return RI_CURRENT & 0x3ff; }
+static bool ri_phase_start(uint32_t lo) {
+    uint32_t t = TICKS_READ();
+    do {
+        if (ri_line() - lo < 6) return true;
+    } while (TICKS_READ() - t < RI_PHASE_LIMIT);
+    return false;
+}
+
+/* Keep the raw start/end overlap witnesses. DP_CURRENT is command progress;
+ * the pending SYNC_FULL interrupt is the completion witness. */
+static uint32_t ri_dp_progress(uint32_t list) {
+    return (*MI_INTERRUPT & MI_INTERRUPT_DP) ? rdl_n[0] : DP(0x08) - list;
+}
+
+static bool ri_wait(volatile uint32_t *reg, uint32_t mask, uint32_t wanted, uint32_t limit) {
+    uint32_t t = TICKS_READ();
+    do {
+        if ((*reg & mask) == wanted) return true;
+    } while (TICKS_READ() - t < limit);
+    return false;
+}
+
+static ri_sample ri_run(unsigned load, bool stores, uint32_t lo, uint32_t hi) {
+    ri_sample s = {0}, warm;
+    volatile uint64_t *out = UncachedAddr(cpubuf);
+    uint32_t list = PhysicalAddr(rdl[0]);
+    if (load & RI_PI) { arm(14); pi_profile(0x28, 0); }
+    if (load & RI_SP) {
+        uint32_t p[8] __attribute__((aligned(16))) = {PhysicalAddr(rspbuf), (512 * 1024 - 1), RI_SP_BYTES};
+        data_cache_hit_writeback(p, sizeof p);
+        rsp_load(&rsp_bwgen); rsp_load_data(p, sizeof p, 0);
+        SPS = SP_WSTATUS_CLEAR_SIG0;
+        *SP_PC = 0;
+    }
+    if (load & RI_DP) {
+        *MI_MODE = MI_WMODE_CLR_DPINT;
+        DP(0x0C) = 0x15;                 /* RDRAM source, unfreeze, unflush */
+        DP(0x00) = list;
+    }
+    if (stores) {
+        for (unsigned i = 0; i < RI_WORDS; i++) out[i] = 0;
+        ri_stores(out + RI_WORDS, &warm);
+    } else {
+        sink ^= ri_geometry(&warm);
+    }
+
+    if (!ri_phase_start(lo)) s.flags |= RI_PHASE;
+    else {
+        if (load & RI_DP) DP(0x04) = list + rdl_n[0];
+        if (load & RI_SP) rsp_run_async();
+        if (load & RI_PI) pi_go(land, CART, RI_PI_BYTES);
+        if (load & RI_DP) {
+            uint32_t t = TICKS_READ();
+            do {
+                s.dp0 = ri_dp_progress(list);
+                if (s.dp0 > 5 * 8 && s.dp0 < rdl_n[0]) break;
+            } while (!(*MI_INTERRUPT & MI_INTERRUPT_DP) && TICKS_READ() - t < RI_START_LIMIT);
+            if (s.dp0 <= 5 * 8 || s.dp0 >= rdl_n[0]) s.flags |= RI_START;
+        }
+        if (load & RI_SP) {
+            if (!ri_wait(&SPS, SP_STATUS_DMA_BUSY, SP_STATUS_DMA_BUSY, RI_START_LIMIT)) s.flags |= RI_START;
+            s.sp0 = SPS;
+        }
+        if (load & RI_PI) {
+            s.pi0 = REG(0x10);
+            if ((s.pi0 & 5) != 1) s.flags |= RI_START;  /* DMA busy, no error */
+        }
+        s.line0 = ri_line();
+        if (stores) ri_stores(out, &s);
+        else s.check = ri_geometry(&s);
+        s.line1 = ri_line();
+        if (load & RI_PI) s.pi1 = REG(0x10);
+        if (load & RI_SP) s.sp1 = SPS;
+        if (load & RI_DP) s.dp1 = ri_dp_progress(list);
+
+        if (s.line0 < lo || s.line1 < s.line0 || s.line1 >= hi || s.end - s.start > 46875u)
+            s.flags |= RI_PHASE;
+        if ((load & RI_PI) && (s.pi1 & 5) != 1) s.flags |= RI_END;
+        if ((load & RI_SP) && (s.sp1 & SP_STATUS_HALTED)) s.flags |= RI_END;
+        if ((load & RI_DP) && (s.dp1 < s.dp0 || s.dp1 >= rdl_n[0])) s.flags |= RI_END;
+
+        if (load & RI_SP) {
+            SPS = SP_WSTATUS_SET_SIG0;
+            if (!ri_wait(&SPS, SP_STATUS_HALTED, SP_STATUS_HALTED, RI_DRAIN_LIMIT)) {
+                SPS = SP_WSTATUS_SET_HALT;
+                s.flags |= RI_DRAIN;
+            } else {
+                s.dmas = DMEM[0];
+                if (s.dmas < 2) s.flags |= RI_END;
+            }
+        }
+        if ((load & RI_PI) && !ri_wait(&REG(0x10), 3, 0, RI_DRAIN_LIMIT)) {
+            REG(0x10) = 3;               /* reset PI and clear its interrupt */
+            s.flags |= RI_DRAIN;
+        }
+        if (load & RI_DP) {
+            if (!ri_wait(MI_INTERRUPT, MI_INTERRUPT_DP, MI_INTERRUPT_DP, RI_DRAIN_LIMIT)) s.flags |= RI_DRAIN;
+            *MI_MODE = MI_WMODE_CLR_DPINT;
+        }
+        if (stores)
+            for (unsigned i = 0; i < RI_WORDS; i++) s.check += out[i] != ri_word(i);
+        if (s.check != (stores ? 0u : 17080908u)) s.flags |= RI_DATA;
+    }
+    if (load & RI_PI) arm(0);
+    return s;
+}
+
+static void ri_part(void) {
+    volatile uint32_t *vi = (volatile uint32_t *)0xA4400000u;
+    unsigned ctrl = vi[0], origin = vi[1], width = vi[2], sync = vi[6], hv = vi[9], vv = vi[10];
+    uint32_t top = (vv >> 16) & 0x3ff, bottom = vv & 0x3ff;
+    static const unsigned masks[] = {0, RI_PI, RI_SP, RI_DP, RI_PI | RI_SP, RI_SP | RI_DP};
+    enum { CELLS = 4 * (sizeof masks / sizeof *masks), REPS = 5 };
+    unsigned emitted = 0, fatal = 0;
+    say("PM,ri_config,1,%u,%u,%u,%u,%u,%u,%u,%u,%u",
+        ctrl, origin, width, sync, hv, vv, (unsigned)vi[12], (unsigned)vi[13], (unsigned)rdl_n[0]);
+    if ((ctrl & 0x43) != 2 || !origin || width != 320 || !hv ||
+        top <= 2 * RI_GUARD + 6 || bottom <= top + 2 * RI_GUARD + 6 || bottom >= sync)
+        fatal = RI_PHASE;
+    for (unsigned rep = 0; rep < REPS && !fatal; rep++) {
+        for (unsigned i = 0; i < CELLS && !fatal; i++) {
+            unsigned cell = (5 * i + 7 * rep) % CELLS, variant = cell / 4, load = masks[variant];
+            bool stores = cell & 1, active = cell & 2;
+            ri_sample s = ri_run(load, stores, active ? top + RI_GUARD : RI_GUARD,
+                                 (active ? bottom : top) - RI_GUARD);
+            say("PM,ri_sample,%s,%s,%s,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u",
+                variant < 4 ? "fit" : "held", stores ? "stores" : "geometry", active ? "active" : "blank",
+                load, rep, stores ? RI_WORDS : RI_GEOM_STEPS, s.start, s.end, s.line0, s.line1,
+                s.pi0, s.pi1, s.sp0, s.sp1, s.dp0, s.dp1, s.dmas, s.check, s.flags);
+            emitted++;
+            fatal = s.flags & (RI_DATA | RI_DRAIN);
+        }
+    }
+    say("PM,ri_end,%u,%u", emitted, fatal);
+}
+#endif
+
+#ifdef PLANNER_CPU_FPU
+void planner_fpu_measure(void);
+#endif
+
 #define STAGE(x) debugf("PM,stage," x "\n")
 int main(void) {
+#ifdef PLANNER_CPU_RI
+    t64_crash_recovery_install(); debug_init_isviewer(); debug_init_usblog();
+#else
     debug_init_isviewer(); debug_init_usblog(); STAGE("first"); t64_crash_recovery_install(); STAGE("recovery");
+#endif
     rsp_init(); STAGE("rsp");
     for (int i = 0; i < 4; i++) boot_pi[i] = REG(0x14 + 4 * i);
+#ifdef PLANNER_CPU_RI
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+#else
     display_init(RESOLUTION_640x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+#endif
     surface_t *s = display_get(); graphics_fill_screen(s, graphics_make_color(0, 0, 40, 255));
-    graphics_draw_text(s, 40, 40, "T64 planner measure: running (a few minutes)"); display_show(s); STAGE("display");
+#ifdef PLANNER_CPU_FPU
+    graphics_draw_text(s, 40, 40, "T64 VR4300 FPU probe");
+#elif defined(PLANNER_CPU_RI)
+    graphics_draw_text(s, 40, 40, "T64 CPU RI probe: running");
+#else
+    graphics_draw_text(s, 40, 40, "T64 planner measure: running (a few minutes)");
+#endif
+    display_show(s); STAGE("display");
+#ifdef PLANNER_CPU_FPU
+    wait_ms(500);
+    planner_fpu_measure();
+    debugf("SAVE_DMA_COMPLETE,DONE\n");
+    while (1) {}
+#endif
     /* one user per 1 MiB bank, so that shared DRAM rows are not part of the result */
     cpubuf = memalign(1 << 20, 1 << 19); rspbuf = malloc_uncached_aligned(1 << 20, 1 << 19); fb = malloc_uncached_aligned(1 << 20, 1 << 18); land = malloc_uncached_aligned(1 << 20, 1 << 19);
     if (!cpubuf || !rspbuf || !fb || !land) { debugf("PM,fail,memory,%d\nSAVE_DMA_COMPLETE,DONE\n", get_memory_size()); while (1) {} }
     memset(cpubuf, 1, 1 << 19); data_cache_writeback_invalidate_all(); memset(rspbuf, 1, 1 << 19); STAGE("memory");
     rdp_lists(); STAGE("lists");
     wait_ms(3000);
+#ifdef PLANNER_CPU_RI
+    disable_interrupts();
+    ri_part();
+    say("SAVE_DMA_COMPLETE,DONE");
+    enable_interrupts();
+    s = display_get(); graphics_fill_screen(s, graphics_make_color(0, 40, 0, 255));
+    graphics_draw_text(s, 40, 40, "T64 CPU RI probe: capture finished"); display_show(s);
+    while (1) {}
+#endif
     uint32_t lba0 = 0; int contig = 0; bool sd = debug_init_sdfs("sd:/", -1); FIL fil; FRESULT fr = sd ? f_open(&fil, "Tensor64 N1.z64", FA_READ) : FR_NOT_READY;
     STAGE("card");
     if (fr == FR_OK) { FATFS *fs = fil.obj.fs; lba0 = fs->database + (fil.obj.sclust - 2) * fs->csize;

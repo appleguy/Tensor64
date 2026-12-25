@@ -1,5 +1,7 @@
 """python test_planner.py (about a minute). The checker must accept the exported schedules and refuse each broken copy."""
 import copy, glob, json, os, unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 import bound, check, flow, model, sdread, shape, system, tick, timing
 HERE = os.path.dirname(os.path.abspath(__file__)); S = shape.Shape(); R = shape.routes()
 FILES = sorted(glob.glob(HERE + "/plans/prompt*-position*.json")); tokens = lambda d: {t["pos"]: t["visits"] for t in R[d["prompt"]]}[d["position"]]
@@ -83,4 +85,68 @@ class System(unittest.TestCase):
         for k in ("choose", "other"): s.assertAlmostEqual(cpu(m, k) - cpu(z, k), sum(f["net"][k]) / 4, delta=.05)
         busy = lambda x: sum(b - a for a, b, _ in x.rsp); both = system.token(shared="both"); s.assertAlmostEqual(cpu(m, "attention"), cpu(z, "attention"), places=6); s.assertAlmostEqual(busy(m), busy(z), places=6); s.assertGreater(busy(both), busy(z)); s.assertEqual(system.faults(both), [])
         full = system.token(shared=True, spread=dict(attention=0, choose=1, other=1)); s.assertGreater(full.now, m.now); s.assertEqual(system.faults(full), [])
+class RenderWaits(unittest.TestCase):
+    def test_vr4300_load_interlock_and_shared_unit(self):
+        op = system.Vr4300Op
+        load = op("load", writes=("t0",))
+        use = op("integer", reads=("t0",), writes=("t1",))
+        independent = op("integer", writes=("t2",))
+        self.assertEqual(system.vr4300_cycles([load, use, independent]), 4)
+        self.assertEqual(system.vr4300_cycles([load, independent, use]), 3)
+        store = op("store")
+        self.assertEqual(system.vr4300_cycles([store, load]), 4)
+        self.assertEqual(system.vr4300_cycles([store, independent, load]), 4)
+        self.assertEqual(system.vr4300_cycles([op("imul32"), independent]), 6)
+        path = [op("imul32", writes=("lo",)), op("fadd", writes=("f0",)), independent]
+        part = system.CpuSlice.from_vr4300_path("warm path", path, overhead_cycles=2, ram_bytes=16)
+        self.assertEqual((part.cycles, part.ram_bytes), (11, 16))
+
+    def test_vr4300_fp_bypass_and_single_issue(self):
+        op = system.Vr4300Op
+        integer = op("integer", writes=("t0",))
+        measured = {"fadd": 3, "fmul32": 5, "fmul64": 8,
+                    "fdiv32": 29, "fdiv64": 58}
+        for kind, occupancy in measured.items():
+            first = op(kind, reads=("f2", "f4"), writes=("f0",))
+            dependent = op(kind, reads=("f0", "f4"), writes=("f2",))
+            with self.subTest(kind=kind):
+                self.assertEqual(system.vr4300_cycles([first, first]), 2 * occupancy)
+                self.assertEqual(system.vr4300_cycles([first, dependent]), 2 * occupancy + 1)
+                self.assertEqual(system.vr4300_cycles([first, integer, dependent]), 2 * occupancy + 1)
+                self.assertEqual(system.vr4300_cycles([first, integer, first]), 2 * occupancy + 1)
+        shortcut = op("fmul_pow2", reads=("f2", "f4"), writes=("f0",))
+        self.assertEqual(system.vr4300_cycles([shortcut, shortcut]), 4)
+
+    def test_ordered_slices_avoid_shared_memory_clients(self):
+        trace = SimpleNamespace(
+            now=4, display="16", waits=[(0, 4, "load")],
+            rsp=[(0.75, 1.5, 0)], bus=[(1.5, 2, 0, 0)], rdp_spans=[(2, 2.5)],
+        )
+        parts = [system.CpuSlice("geometry", 93750), system.CpuSlice("writeback", 46875, 1000)]
+        plan = system.cpu_render_plan(trace, parts, reserve_ms=0.25)
+        self.assertEqual(plan[0], ("geometry", 0, 1, "load"))
+        self.assertEqual(plan[1][:2], ("writeback", 2.5))
+        self.assertLess(plan[1][2], 3.75)
+        self.assertEqual(system.cpu_render_plan(trace, parts, deadline_ms=3), plan[:1])
+
+    def test_rsp_issue_delta_preserves_dma_intensity(self):
+        densities = []
+        slowed = system.System.slowed
+
+        def record(machine, duration, at):
+            densities.append(machine.density)
+            return slowed(machine, duration, at)
+
+        with patch.object(system.System, "slowed", record):
+            baseline = system.token()
+            baseline_densities, densities = densities, []
+            changed = system.token(rsp_cycle_delta=lambda kind, blocks: 62500 if kind == system.speed.PAIR else 0)
+        kind = system.speed.PAIR
+        pair_time = lambda run: sum(b - a for a, b, k in run.rsp if k == kind)
+        self.assertTrue(any(baseline_densities))
+        self.assertCountEqual(densities, baseline_densities)
+        self.assertEqual(changed.n, baseline.n)
+        self.assertAlmostEqual(pair_time(changed) - pair_time(baseline), changed.n[kind])
+
+
 if __name__ == "__main__": unittest.main()

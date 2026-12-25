@@ -44,9 +44,143 @@ def pct(v, q):
     return v[min(len(v) - 1, int(q * len(v)))]
 
 
+RI_HEAD = ("set work phase mask rep units start_count end_count start_line end_line "
+           "start_pi end_pi start_sp end_sp start_dp_bytes end_dp_bytes sp_dmas check flags").split()
+RI_LOADS = {0: "solo", 1: "pi", 2: "sp", 4: "rdp", 3: "pi+sp", 6: "sp+rdp"}
+
+
+def parse_ri(log, out, raw):
+    """Validate RI v1 before fitting. Retain all attempts, including window rejects."""
+    config_head = "version ctrl origin width v_sync h_video v_video x_scale y_scale rdp_list_bytes".split()
+    config, end, samples = [], [], []
+    for tag, *r in raw:
+        if tag == "ri_sample" and len(r) == len(RI_HEAD):
+            samples.append((*r[:3], *(int(x) for x in r[3:])))
+        elif tag == "ri_config" and len(r) == len(config_head):
+            config.append(dict(zip(config_head, map(int, r))))
+        elif tag == "ri_end" and len(r) == 2:
+            end.append(tuple(map(int, r)))
+        else:
+            raise ValueError(f"invalid {tag} record")
+    write(out, "ri_samples.csv", RI_HEAD, samples)
+    if len(config) != 1 or config[0]["version"] != 1 or end != [(len(samples), 0)]:
+        raise ValueError("missing RI v1 config, incomplete sweep, or fatal ROM error")
+    vi = config[0]
+    top, bottom = (vi["v_video"] >> 16) & 1023, vi["v_video"] & 1023
+    if (vi["ctrl"] & 0x43 != 2 or not vi["origin"] or vi["width"] != 320 or not vi["h_video"]
+            or top <= 22 or bottom <= top + 22 or bottom >= vi["v_sync"] or vi["rdp_list_bytes"] <= 40):
+        raise ValueError("RI v1 requires a 320-wide progressive 16-bit VI setup with usable windows")
+    phases = {"active": (top + 8, bottom - 8), "blank": (8, top - 8)}
+    work_units = {"geometry": 512, "stores": 192}
+    valid, seen = {}, set()
+    for row in samples:
+        r = dict(zip(RI_HEAD, row))
+        work, phase, mask, rep = (r[k] for k in ("work", "phase", "mask", "rep"))
+        cell = work, phase, mask
+        key = (*cell, rep)
+        split = "held" if mask in (3, 6) else "fit"
+        if (key in seen or work not in work_units or phase not in phases or mask not in RI_LOADS
+                or not 0 <= rep < 5 or r["set"] != split or r["units"] != work_units[work]):
+            raise ValueError(f"unexpected RI sample identity {key}")
+        seen.add(key)
+        if r["flags"] & ~7:
+            raise ValueError(f"fatal RI sample {key}, flags={r['flags']}")
+        if r["flags"]:
+            continue
+        lo, hi = phases[phase]
+        ticks = (r["end_count"] - r["start_count"]) & 0xffffffff
+        if (not (0 < ticks <= 46875 and lo <= r["start_line"] <= r["end_line"] < hi)
+                or r["check"] != (17080908 if work == "geometry" else 0)):
+            raise ValueError(f"bad RI timing, phase or result witness for {key}")
+        if mask & 1 and any(r[k] & 5 != 1 for k in ("start_pi", "end_pi")):
+            raise ValueError(f"missing PI overlap for {key}")
+        if mask & 2 and ((r["start_sp"] | r["end_sp"]) & 1 or r["sp_dmas"] < 2):
+            raise ValueError(f"missing SP overlap for {key}")
+        if mask & 4 and not 40 < r["start_dp_bytes"] <= r["end_dp_bytes"] < vi["rdp_list_bytes"]:
+            raise ValueError(f"missing RDP overlap for {key}")
+        valid.setdefault(cell, []).append(ticks / r["units"])
+
+    cells, errors = [], []
+    for work in work_units:
+        for phase in phases:
+            med = {}
+            for mask in RI_LOADS:
+                values = valid.get((work, phase, mask), ())
+                if any((work, phase, mask, rep) not in seen for rep in range(5)) or len(values) < 3:
+                    raise ValueError(f"need five attempts and at least three valid samples for {(work, phase, mask)}")
+                med[mask] = statistics.median(values)
+            solo = med[0]
+            for mask, load in RI_LOADS.items():
+                held = mask in (3, 6)
+                predicted = med[mask & -mask] * med[mask & (mask - 1)] / solo if held else ""
+                if held:
+                    errors.append((predicted, med[mask]))
+                cells.append(("held" if held else "fit", work, phase, load, len(valid[work, phase, mask]),
+                              med[mask], med[mask] / solo, predicted))
+    write(out, "ri_cells.csv", ("set work phase load valid median_count_per_unit slowdown_vs_solo "
+                                "predicted_count_per_unit").split(), cells)
+    summary = {"log": log, "ri": {"vi": vi, "attempts": len(samples), "valid": sum(map(len, valid.values())),
+                                  "held_multiplied_error": err(errors)}}
+    with open(os.path.join(out, "results.json"), "w") as f:
+        json.dump(summary, f, indent=1)
+    print(json.dumps(summary, indent=1))
+
+
+def parse_fpu(log, out, raw):
+    """Pair the 32- and 64-operation warm bodies so fixed loop costs cancel."""
+    names = {"integer", "mul.s.pow2", "mul.d.pow2"}
+    names.update(f"{op}.{fmt}.{path}" for op in ("add", "mul", "div") for fmt in ("s", "d")
+                 for path in ("ind", "dep", "ind_int", "dep_int", "waw"))
+    config, end, samples = [], [], []
+    for tag, *r in raw:
+        if tag == "fpu_config" and len(r) == 7:
+            config.append((*map(int, r[:4]), *r[4:]))
+        elif tag == "fpu_end" and len(r) == 2:
+            end.append(tuple(map(int, r)))
+        elif tag == "fpu_sample" and len(r) == 8:
+            work, rep, width, start, done, result, retired, bad = r
+            samples.append((work, int(rep), int(width), int(start), int(done),
+                            result, int(retired), int(bad)))
+        else:
+            raise ValueError(f"invalid {tag} record")
+    write(out, "fpu_samples.csv", "work rep width start_count end_count result integer check_failed".split(),
+          samples)
+    if (len(config) != 1 or config[0][:4] != (1, len(names), 5, 128)
+            or end != [(len(samples), 0)]):
+        raise ValueError("incomplete FPU v1 sweep or failing guest check")
+    _, _, repeats, loops, prid, fcr0, fcsr = config[0]
+    ticks = {}
+    for name, rep, width, start, done, result, retired, bad in samples:
+        key = name, rep, width
+        count = (done - start) & 0xffffffff
+        expected = width * loops if name == "integer" or name.endswith("_int") else 0
+        if key in ticks or bad or not count or retired != expected or len(result) != 16:
+            raise ValueError(f"invalid FPU sample {key}")
+        ticks[key] = count
+    if ticks.keys() != {(name, rep, width) for name in names for rep in range(repeats)
+                        for width in (32, 64)}:
+        raise ValueError("missing or unexpected FPU samples")
+    cells = {}
+    for name in sorted(names):
+        cycles = [2 * (ticks[name, rep, 64] - ticks[name, rep, 32]) / (32 * loops)
+                  for rep in range(repeats)]
+        if min(cycles) <= 0:
+            raise ValueError(f"nonpositive FPU timing for {name}")
+        cells[name] = {"median_cycles": statistics.median(cycles), "min_cycles": min(cycles),
+                       "max_cycles": max(cycles)}
+    summary = {"log": log, "prid": prid, "fcr0": fcr0, "fcsr": fcsr, "samples": len(samples),
+               "cells": cells}
+    write(out, "fpu_cells.csv", ("work", "median_cycles", "min_cycles", "max_cycles"),
+          ((name, *cell.values()) for name, cell in cells.items()))
+    with open(os.path.join(out, "fpu_results.json"), "w") as f:
+        json.dump(summary, f, indent=2)
+    print(json.dumps(summary, indent=2))
+
+
 def main(log, out):
     os.makedirs(out, exist_ok=True)
     pi, sd, sdq, bus, meta = [], {}, {}, {}, []
+    ri, fpu = [], []
     for r in rows(log):
         if r[0] == "pi":
             pi.append((r[1], r[2], int(r[3]), *(int(x) * TICK_US for x in r[4:7])))
@@ -58,8 +192,16 @@ def main(log, out):
             key = (r[1], vi, cpu, gap, rsp, delay, wr, rdp, pib)
             sec = ticks * TICK_US
             bus.setdefault(key, []).append((cb / sec if cpu else 0, rb / (rt * TICK_US) if rsp else 0, db / sec if rdp else 0, pb / sec if pib else 0))
+        elif r[0].startswith("ri_"):
+            ri.append(r)
+        elif r[0].startswith("fpu_"):
+            fpu.append(r)
         else:
             meta.append(",".join(r))
+    if fpu:
+        return parse_fpu(log, out, fpu)
+    if ri:
+        return parse_ri(log, out, ri)
     summary = {"log": log, "meta": meta}
 
     write(out, "pi.csv", "set profile bytes min_us median_us max_us".split(), [(s, p, n, *(f"{x:.3f}" for x in t)) for s, p, n, *t in pi])

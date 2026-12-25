@@ -43,6 +43,10 @@ static struct {
     uint16_t *fb; int pitch, on, words; uint32_t visit, skipped, ticks; float peak, sum, p, g;
 } *vz __attribute__((unused));
 #define VU(x) ((uint64_t)(x))
+#if N1_VIZ == 1
+static _Alignas(16) uint64_t vz_expert_cells[5][32];
+static unsigned vz_expert_dirty;
+#endif
 static volatile int vz_busy;
 static void vz_done(void) { vz_busy = 0; }
 static void vz_wait(void) { const uint32_t t0 = TICKS_READ(); while (vz_busy && TICKS_READ() - t0 < TICKS_FROM_MS(5)) {} }   /* for an RDP that hangs */
@@ -54,12 +58,13 @@ static void vz_init(void) {
     const float u[3] = { 20, 28, 52 };
     if (vz) return;
     void *m = memalign(64, (sizeof *vz + 15) & ~15u); if (!m) return;
-    data_cache_hit_writeback_invalidate(m, (sizeof *vz + 15) & ~15u); vz = UncachedAddr(m); memset(vz, 0, sizeof *vz);      /* seen by the RDP: never cached */
+    data_cache_hit_writeback_invalidate(m, (sizeof *vz + 15) & ~15u); vz = UncachedAddr(m); memset(vz, 0, sizeof *vz);      /* clear shared storage through the uncached alias */
     vz->unlit = vz_rgb(u[0], u[1], u[2]);
 #if N1_VIZ > 1
     for (int t = 0; t < 16; t++) for (int s = 0; s < 16; s++) { float a = (s + .5f) / 16, b = ((t < 8 ? t : 15 - t) + .5f) / 6; if (b > 1) b = 1; vz->shape[16 * t + s] = (int)(255 * a * a * (3 - 2 * a) * b * b * (3 - 2 * b) + .5f); }
 #else
     memset(vz->cell, 0xC0, sizeof vz->cell);
+    memset(vz_expert_cells, 0xC0, sizeof vz_expert_cells);
     for (int k = 0; k < 3; k++) { float a = 1; for (int t = 0; t < 64; t++, a *= 0.88f) { float w = t ? 0 : 0.45f, v[3]; for (int i = 0; i < 3; i++) { float x = c[k][i] + (255 - c[k][i]) * w; v[i] = u[i] + (x - u[i]) * a; } vz->ramp[k][t] = vz_rgb(v[0], v[1], v[2]); } }
     for (int i = 0; i < 64; i++) vz->tlut[192 + i] = vz->unlit;
 #endif
@@ -224,7 +229,10 @@ static void vz_lay(int row, int st, int en) {
 static int vz_moved(void) {
     if (!vz || !vz->on) return 0;
     int full = vz->full; vz->runs = 0; for (int i = 0; i < vz->words; i++) { vz_lamp *l = vz->lamp + i; if (l->dr != VZ_OFF && l->a && (l->r != l->dr || l->c != l->dc)) full = 1; }
-    if (full) for (int i = 0; i < 129; i++) vz->lamp[i].dr = VZ_OFF;
+    if (full) {
+        for (int i = 0; i < vz->words; i++) vz->lamp[i].dr = VZ_OFF;
+        vz->lamp[128].dr = VZ_OFF;
+    }
     vz->full = 0; if (full) vz->runs = -1; return full;
 }
 /* a cell that was drawn: it covered the edge of a lamp beside it */
@@ -249,12 +257,13 @@ static uint64_t *vz_lamps_on(void) {
 static void vz_lamps(void) {
     if (!vz || !vz->on) return; const uint32_t t0 = TICKS_READ(); uint64_t *q = 0;
 #define VZ_ROOM(n) if (!q || q > vz->list + VZ_LIST - 2 - (n)) { if (q) vz_send(q); vz_wait(); if (vz_busy) { vz->skipped++; vz->full = 1; return; } q = vz_lamps_on(); clip = 0; }
+    const int words = vz->words;  /* the legend follows the active words in draw order */
     int clip = 0;
     for (int k = 0; k < vz->runs; k++) { const int r = vz->run[k].r, c = vz->run[k].c, e = vz->run[k].e; clip = 0;
-        for (int i = 0; i < 129; i++) { const vz_lamp *l = vz->lamp + i; if (!l->a || l->dr == VZ_OFF || l->dr < r - 1 || l->dr > r + 1 || l->dc > e || l->dc + l->n < c) continue;
+        for (int i = 0; i <= words; i++) { const vz_lamp *l = vz->lamp + (i == words ? 128 : i); if (!l->a || l->dr == VZ_OFF || l->dr < r - 1 || l->dr > r + 1 || l->dc > e || l->dc + l->n < c) continue;
             VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40 + 16 * c, 12 + 10 * r, 40 + 16 * e, 22 + 10 * r); clip = 1; } q = vz_glow(q, l, l->dr, l->dc); } }
     clip = 0;
-    for (int i = 0; i < 129; i++) { vz_lamp *l = vz->lamp + i; if (!l->a || l->dr != VZ_OFF || l->r == VZ_OFF) continue;
+    for (int i = 0; i <= words; i++) { vz_lamp *l = vz->lamp + (i == words ? 128 : i); if (!l->a || l->dr != VZ_OFF || l->r == VZ_OFF) continue;
         VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40, 12 + 10 * VZ_TOP, 600, 22 + 10 * VZ_LEGEND); clip = 1; } q = vz_glow(q, l, l->r, l->c); l->dr = l->r; l->dc = l->c; }
     if (q) vz_send(q); vz->ticks += TICKS_READ() - t0;
 }
@@ -268,7 +277,23 @@ static void vz_light(int at, const char *w, int len) {
 #else
 static void vz_draw(void) {
     if (vz_busy) { vz->skipped++; return; }
-    for (int k = 0; k < 3; k++) { const uint16_t *r = CachedAddr(vz->ramp[k]); uint32_t *o = (uint32_t *)(vz->tlut + 64 * k); for (int t = 0; t < 64; t += 2) *o++ = (uint32_t)r[(vz->visit - t) & 63] << 16 | r[(vz->visit - t - 1) & 63]; }
+    /* The CPU keeps a private copy until SYNC_FULL releases the texture. */
+    for (int layer = 0; layer < 5; layer++) {
+        if (!(vz_expert_dirty & (1u << layer))) continue;
+        void *texels = CachedAddr(vz->cell + 256 * layer);
+        memcpy(texels, vz_expert_cells[layer], sizeof vz_expert_cells[layer]);
+        data_cache_hit_writeback_invalidate(texels, sizeof vz_expert_cells[layer]);
+    }
+    vz_expert_dirty = 0;
+    uint16_t *palette = CachedAddr(vz->tlut);
+    const uint32_t visit = vz->visit;
+    for (int k = 0; k < 3; k++) {
+        const uint16_t *r = CachedAddr(vz->ramp[k]);
+        uint32_t *o = (uint32_t *)(palette + 64 * k);
+        for (int t = 0; t < 64; t += 2)
+            *o++ = (uint32_t)r[(visit - t) & 63] << 16 | r[(visit - t - 1) & 63];
+    }
+    data_cache_hit_writeback_invalidate(palette, 3 * sizeof vz->ramp[0]);
     uint64_t *q = vz->list; const uint64_t pipe = 0xE7ull << 56, load = 0xE6ull << 56, tile = 0xE8ull << 56;
     *q++ = pipe; *q++ = 0xFFull << 56 | VU(2) << 51 | VU(vz->pitch - 1) << 32 | PhysicalAddr(vz->fb);
     *q++ = 0xEDull << 56 | VU(4 * 640) << 12 | 4 * 240;
@@ -296,10 +321,21 @@ static void viz_site(int i) {
     uint8_t id[N1_TOPK], from[N1_TOPK]; for (int n = 0; n < N1_TOPK; n++) id[n] = ex.ids[s][ex.rank[n]], from[n] = !ex.item[n] ? 0 : ex.item[n] <= ex_cut ? 1 : 2;
     vz_board(L, s < 5, id, from);
 #else
-    uint64_t *c = (uint64_t *)(vz->cell + 256 * L); const uint32_t v = ++vz->visit;
-    for (int j = 0; j < 32; j++) { uint64_t w = c[j], n = w; if (w == 0xC0C0C0C0C0C0C0C0ull) continue;      /* lit too long ago: out, before its visit number comes round again */
-        for (int k = 0; k < 64; k += 8) { uint32_t b = w >> k & 255; if (b < 0xC0 && ((v - b) & 63) > 46) n = (n & ~(VU(255) << k)) | VU(0xC0) << k; } if (n != w) c[j] = n; }
+    uint64_t *c = vz_expert_cells[L];
+    const uint32_t v = ++vz->visit;
+    const uint64_t visit_bytes = 0x0101010101010101ull * (0x80 | (v & 63));
+    for (int j = 0; j < 32; j++) {
+        const uint64_t cells = c[j];
+        if (cells == 0xC0C0C0C0C0C0C0C0ull) continue;
+        /* A guard bit keeps the subtraction within each byte. Ages wrap at 64. */
+        const uint64_t ages = (visit_bytes - (cells & 0x3F3F3F3F3F3F3F3Full)) & 0x3F3F3F3F3F3F3F3Full;
+        const uint64_t expired = (ages + 0x5151515151515151ull) & 0x8080808080808080ull;
+        if (!expired) continue;
+        const uint64_t mask = expired | (expired - (expired >> 7));
+        c[j] = (cells & ~mask) | (mask & 0xC0C0C0C0C0C0C0C0ull);
+    }
     for (int n = 0; n < N1_TOPK; n++) { int k = !ex.item[n] ? 0 : ex.item[n] <= ex_cut ? 1 : 2; ((uint8_t *)c)[ex.ids[s][ex.rank[n]]] = k << 6 | (v & 63); }
+    vz_expert_dirty |= 1u << L;
     vz_draw();
 #endif
     vz->ticks += TICKS_READ() - t0;

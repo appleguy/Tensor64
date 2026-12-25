@@ -20,7 +20,8 @@ card=True      the card's transfers take about 3% longer beside a large RSP laun
 shared=True    the CPU's loops take longer beside an RSP launch: misses(). Reads one or two experts too many; RESULT.md says where and why.
 
 The display is counted once: timing.calibration() was taken with the 320x240 16-bit picture on, so that picture adds nothing here. "off" takes its share away."""
-import functools, sys
+import functools, math, sys
+from dataclasses import dataclass
 import model, shape as S, timing as T
 from timing import speed
 
@@ -34,6 +35,129 @@ def memory():
                 fill=c("rdp", **D), blend=c("rdp", rdp=2), rdp_by_rsp=(c("rdp", **R, **D) - c("rdp", **D), full["rsp"]), rdp_by_pi=(c("rdp", **D, **P) - c("rdp", **D), full["pi"]),
                 rsp_by_rdp=(full["rsp"] - c("rsp", **R), full["rdp"]), pi_by_rdp=(full["pi"] - c("pi", **P), c("rdp", **D, **P)))
 C32 = 1 / 320.26e3 - 1 / 337.00e3                                    # planner-measure-20261224: RSP reads with the 32-bit picture against the 16-bit one, same probe
+
+CPU_CYCLES_PER_MS = 93_750
+RSP_CYCLES_PER_MS = 62_500
+
+# Occupancy from NEC Table 7-14 and the physical FPU probe. The generic FPU
+# kinds use normal operands. Use fmul_pow2 only for a known normal fast path.
+_CPU_LATENCY = {
+    "integer": 1, "branch": 1, "store": 1, "load": 2, "cop_move": 2,
+    "imul32": 5, "imul64": 8, "idiv32": 37, "idiv64": 69,
+    "fmove": 1, "fadd": 3, "fmul32": 5, "fmul64": 8, "fmul_pow2": 2,
+    "fdiv32": 29, "fdiv64": 58,
+}
+_CPU_FP_BYPASS = {"fadd", "fmul32", "fmul64", "fmul_pow2", "fdiv32", "fdiv64"}
+_CPU_PIPELINE_STALL = {"imul32", "imul64", "idiv32", "idiv64"} | _CPU_FP_BYPASS
+_CPU_SHARED_UNIT = _CPU_PIPELINE_STALL | {"fmove"}
+
+
+@dataclass(frozen=True)
+class Vr4300Op:
+    """One issued instruction on the actual path, including branch delay slots."""
+
+    kind: str
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ()
+
+
+def vr4300_cycles(path):
+    """Estimate a warm-cache VR4300 path with single issue and data interlocks.
+
+    Name HI/LO, the FP condition bit and other implicit operands explicitly.
+    Supply the taken path, with any executed delay-slot instruction in place.
+    RDRAM misses, exceptions and interrupt costs need separate measurements.
+    """
+    issue = shared_until = dcache_until = 0
+    ready = {}
+    for op in path:
+        latency = _CPU_LATENCY[op.kind]
+        issue = max(issue, 0, *(ready.get(reg, (0, 0))[1] for reg in op.reads),
+                    *(ready.get(reg, (0, 0))[0] for reg in op.writes))
+        if op.kind in ("load", "store"):
+            issue = max(issue, dcache_until)
+        if op.kind == "store":
+            dcache_until = issue + 2
+        if op.kind in _CPU_SHARED_UNIT:
+            issue = max(issue, shared_until)
+            shared_until = issue + latency
+        for reg in op.writes:
+            completed = issue + latency
+            ready[reg] = completed, completed + (op.kind in _CPU_FP_BYPASS)
+        issue += latency if op.kind in _CPU_PIPELINE_STALL else 1
+    return max(issue, shared_until, *(completed for completed, _ in ready.values()))
+
+
+@dataclass(frozen=True)
+class CpuSlice:
+    """One indivisible, ordered render step, priced in VR4300 cycles.
+
+    cycles includes instruction hazards and the work of entering the slice
+    and checking completion again. ram_bytes counts fills and writebacks
+    outside that cost, including instruction-cache fills when applicable.
+    """
+
+    name: str
+    cycles: int
+    ram_bytes: int = 0
+
+    def __post_init__(self):
+        if self.cycles <= 0 or self.ram_bytes < 0:
+            raise ValueError("A CPU slice needs positive cycles and nonnegative RDRAM traffic")
+
+    @classmethod
+    def from_vr4300_path(cls, name, path, *, overhead_cycles=0, ram_bytes=0):
+        return cls(name, vr4300_cycles(path) + overhead_cycles, ram_bytes)
+
+
+def cpu_render_plan(machine, slices, *, ready_ms=0.0, deadline_ms=None, reserve_ms=0.0):
+    """Place an ordered CPU render job in decoder waits on the existing replay.
+
+    Earliest-fit preserves the most room for the remaining slices. The caller
+    supplies a reserve for poll/IRQ jitter. A cache-missing slice can use a
+    window free of RSP, RDP and PI work, priced at the console's CPU-only
+    probe rate with the same VI mode. Cache-resident work can share the
+    engines' windows. This is a forecast for a fixed trace and cache model.
+    """
+    bounds = (ready_ms, reserve_ms) if deadline_ms is None else (ready_ms, reserve_ms, deadline_ms)
+    if any(not math.isfinite(t) or t < 0 for t in bounds):
+        raise ValueError("CPU render times must be finite and nonnegative")
+    end = machine.now if deadline_ms is None else min(machine.now, deadline_ms)
+    async_waits = {"rsp", "rows", "w8", "load", "spin_rsp", "spin_load", "sd"}
+    waits = [(max(a, ready_ms), min(b - reserve_ms, end), label)
+             for a, b, label in machine.waits if label in async_waits]
+    devices = sorted((a, b) for intervals in (machine.rsp, machine.bus, machine.rdp_spans)
+                     for a, b, *_ in intervals if a < b)
+    placements = []
+    cursor = ready_ms
+    for part in slices:
+        duration = part.cycles / CPU_CYCLES_PER_MS
+        for a, b, label in waits:
+            start = max(a, cursor)
+            if start + duration > b:
+                continue
+            cost = duration
+            if part.ram_bytes:
+                if machine.display not in ("16", "off"):
+                    raise ValueError("CPU RDRAM cost has no measured rate for this VI mode")
+                rate = pair_cost()["alone"]
+                if machine.display == "off":
+                    rate *= memory()["cpu_off"]
+                cost += part.ram_bytes / rate
+                for busy_from, busy_to in devices:
+                    if busy_from >= start + cost:
+                        break
+                    if busy_to > start:
+                        start = busy_to
+            if start + cost <= b:
+                cursor = start + cost
+                placements.append((part.name, start, cursor, label))
+                break
+        else:
+            break
+    return placements
+
+
 @functools.lru_cache(None)
 def sd():
     """us. One list of n single sectors ends after start + n * each (fit rows 8 and 63); neighbours from the one-job fit rows. queue/take: sdmem-20261223, the probe's own counters at 8 and 63 records."""
@@ -110,8 +234,10 @@ def misses(pick=None, both=False, card=False):
 class System(T.Cart):
     """cpu_mem: the part of the CPU's work that is memory reads (0 to 1, unknown). display: "16" as calibrated, "off" or "32"."""
     display = "16"; cpu_mem = 0.0; shared = False; card = False; spread = None; grow = False; position = 55
+    rsp_cycle_delta = None
     def __init__(s, *a):
         super().__init__(*a); s.stall.update(sd=0.0, sd_bus=0.0); s.jobs = []; s.want = []; s.sd_end = 0.0; s.seen = 0; s.draws = []; s.rdp = []; s.at = 0.0; s.cpu_log = []; s.density = 0.0; s.work_log = []
+        s.rdp_spans = []
         if s.display == "off": s.cpu *= 1 - s.cpu_mem * (1 - 1 / memory()["cpu_off"])
         elif s.display == "32": s.cpu *= 1 + s.cpu_mem * (C32 / (1 / 337.00e3))      # no CPU row for 32 bit: the RSP's share taken for it
     # the card beside the RSP
@@ -128,6 +254,7 @@ class System(T.Cart):
             j = s.rdp[0]; s.at = max(s.at, j[0])
             if s.at >= t: break
             busy = s.at < s.rsp_end and s.rsp_from <= s.at; pi = s.cur is not None; per = s.rate(s.density if busy else 0, pi)(j[2]); end = s.at + j[1] * per; stop = min([t, end] + ([s.rsp_end] if busy else []))
+            s.rdp_spans.append((s.at, stop))
             j[1] -= (stop - s.at) / per; s.at = stop
             if stop == end: s.draws.append((j[3], end)); s.rdp.pop(0)
         if not s.rdp: s.at = max(s.at, t)
@@ -150,7 +277,13 @@ class System(T.Cart):
     def launch(s, kind):
         j = s.n[kind]; d = s.dur[kind][j]; n = BYTES.get(kind, 0) * s.blk[kind][j]; e = d + n * (memory()["rsp_off"] if s.display == "off" else C32 if s.display == "32" else 0)
         if s.grow and kind in (speed.DOTS, speed.SUMS): e *= grown("dots" if kind == speed.DOTS else "sums", s.position)
-        s.until(s.rsp_end, "rsp"); s.run_to(s.now); s.rdp_to(s.now); s.density = n / e; s.dur[kind][j] = s.slowed(e, s.now)
+        density = n / e  # Keep the calibrated DMA intensity for an issue-only change.
+        cycle_delta = type(s).rsp_cycle_delta
+        if cycle_delta is not None:
+            e += cycle_delta(kind, s.blk[kind][j]) / RSP_CYCLES_PER_MS
+            if not math.isfinite(e) or e <= 0:
+                raise ValueError("The RSP issue delta needs a positive finite launch duration")
+        s.until(s.rsp_end, "rsp"); s.run_to(s.now); s.rdp_to(s.now); s.density = density; s.dur[kind][j] = s.slowed(e, s.now)
         try: super().launch(kind)
         finally: s.dur[kind][j] = d
         if s.card and s.cur is not None:                              # the transfer under way when the launch starts
@@ -221,9 +354,9 @@ class Program:
             for f in s.at.get(i, ()): f(s.m)
             yield ("work", s.m.work(i, o[1] * s.m.cpu) / s.m.cpu) if o[0] == "work" else o
 
-def token(tasks=(), display="16", cpu_mem=0.0, shared=False, spread=None, card=False):
+def token(tasks=(), display="16", cpu_mem=0.0, shared=False, spread=None, card=False, rsp_cycle_delta=None):
     """The recorded token (position 55) with these tasks: [(place, function of the machine)]. As it stands: tensor64-speed's clock."""
-    cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem, shared=shared, spread=spread, card=card)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
+    cls = type("Run", (System,), dict(display=display, cpu_mem=cpu_mem, shared=shared, spread=spread, card=card, rsp_cycle_delta=rsp_cycle_delta)); ops, needs, ticks, setup = T.program(); m = T.machine(cls); return speed.replay(Program(ops, m, tasks), needs, ticks, setup, m)
 
 TEXT = f"{S.HERE}/data/forecasts-token.json"
 def text(log=None):

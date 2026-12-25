@@ -41,3 +41,55 @@ It takes the decoder's real order of work, the real card layout and real expert 
     $PY -B system.py                                    # SD reads, drawing and picture as tasks; --check compares with the console
 
 `T64_SPEED` and `T64_MEASURE` move the two input folders. `data/predictions.json` is frozen: do not regenerate it.
+
+## Rendering during decode waits
+
+`system.cpu_render_plan(run, slices, ready_ms=..., deadline_ms=..., reserve_ms=...)`
+places ordered CPU slices in the waits from `system.token()`. A slice carries
+its VR4300 cycle cost and any RDRAM bytes for cache fills or writeback. A
+slice with external traffic waits for RSP, PI and RDP service to clear.
+The CPU-only memory rate comes from the console bus probe with VI active
+at 640×240/16-bit or blanked. The decoder replay's reference trace uses
+320×240/16-bit. RSP and PI windows use their replay spans. RDP windows cover
+service of the display list. Keep cache-warming and first touch in the
+RDRAM cost. The resulting placements are forecasts for the input trace.
+
+Use measured cached-path cycles or supply a `Vr4300Op` path to
+`CpuSlice.from_vr4300_path()`. The single-issue model accounts for operand
+readiness, the data-cache interlock after a store, integer multiply/divide
+pipeline stalls and the modeled FPU reservation. Include executed branch delay slots and preserve the loop-carried
+dependencies when enumerating repeated paths. Put cache-miss costs, polling
+and interrupts in the memory traffic or overhead inputs as appropriate.
+[NEC VR4300 manual, pp. 61–62 and 76](https://github.com/n64dev/cen64/blob/e0641c8452a3ae8edcd2bf4e46794bb4eaafc076/vr4300/docs/vr43xx.pdf)
+
+For RSP kernel changes, `system.token(rsp_cycle_delta=fn)` accepts a signed
+issue-cycle delta per launch. `fn(kind, blocks)` can compare the two kernels
+with `../event_sim/rsp_pipe.py` or the RSP superoptimizer's checked listings.
+The delta changes the launch duration. The model keeps the baseline DMA
+intensity and estimates overlap over the new duration. Confirm any predicted gain on console, especially
+when the new schedule changes DMEM traffic. The 62.5 MHz RSP model tracks
+scalar/vector issue pairing and dependencies. The 93.75 MHz VR4300 uses its
+own instruction cost. Its GCC scheduler describes the load interlock and
+FPU reservations. [SGI RSP Programmer's Guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf#page=43)
+· [GCC VR4300 scheduling model](https://gnu.googlesource.com/gcc/+/trunk/gcc/config/mips/4300.md)
+
+For short render preparation bursts, build `sc64/n1/planner` with
+`CPU_RI=1` and capture `measure-ri.z64` on the console. Run that directory's
+`parse.py LOG OUT` to obtain the timing cells. The opt-in probe uses a
+320×240, 16-bit display and checks the active and blanking windows separately.
+Confirm visible scanout in the capture.
+
+The physical probe measured 4,868 Count ticks (9,736 CPU cycles) for the
+512-iteration warm integer kernel in every tested traffic combination.
+Use the measured CPU cycles in `CpuSlice` for a kernel of that shape and
+budget decoder poll and interrupt service separately. The probe masks
+interrupts during measurement and keeps the kernel and working state
+cache-resident.
+
+The uncached RDRAM stores cost 9.15 Count ticks per 64-bit word during
+active scanout when run alone. The same burst cost 10.04 alongside PI DMA,
+20.66 alongside SP DMA, and 14.30 alongside the RDP. Multiplying the
+single-device slowdowns overpredicted the held SP DMA + RDP store cost by
+up to 50.1%.
+Retain conservative scheduling for fills and writebacks until the actual
+visualizer traffic has been measured in decoder waits.

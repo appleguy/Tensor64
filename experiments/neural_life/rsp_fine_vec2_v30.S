@@ -71,7 +71,11 @@ LifeFineVec2_Run:
     mtc2 a0,$v07.e0
     li a0,-1200
     mtc2 a0,$v08.e0
+#if LIFE_TILE_DICE
+    li a0,7081        # 3481 a row
+#else
     li a0,-2032
+#endif
     mtc2 a0,$v09.e0
     li a0,-600
     mtc2 a0,$v29.e0

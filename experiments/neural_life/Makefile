@@ -6,6 +6,13 @@ N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = filesystem
 ROM_NAME ?= neural_life_v1
 BUILD_DIR ?= build
+LIFE_PLANET ?= 0
+LIFE_TILE_DICE ?= 0
+CFLAGS += -DLIFE_PLANET=$(LIFE_PLANET) -DPLANET_PIPE=$(LIFE_PLANET) -DLIFE_TILE_DICE=$(LIFE_TILE_DICE)
+ifeq ($(LIFE_PLANET)$(PLANET_ICE_BLEND),11)
+CFLAGS += -DPLANET_ICE_BLEND=1
+endif
+RSPASFLAGS += -DLIFE_TILE_DICE=$(LIFE_TILE_DICE)
 LIFE_PARTICLES ?= 1
 LIFE_HIRES ?= 0
 LIFE_INTERLACED ?= 0
@@ -181,6 +188,17 @@ ifeq ($(LIFE_LAYOUT_PINS),1)
 LDFLAGS += --section-start=.rodata=$(LIFE_RODATA_PIN) --section-start=.data=$(LIFE_DATA_PIN) --section-start=.bss=$(LIFE_BSS_PIN)
 endif
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+ifeq ($(LIFE_PLANET)$(PLANET_RSP_GEOMETRY),11)
+CFLAGS += -DPLANET_RSP_GEOMETRY=1
+ifeq ($(PLANET_PREPACK),1)
+CFLAGS += -DPLANET_PREPACK=1
+endif
+ifeq ($(PLANET_RSP_EAGER),1)
+CFLAGS += -DPLANET_RSP_EAGER=1
+endif
+OBJS += $(BUILD_DIR)/rsp_planet_geometry.o
+$(BUILD_DIR)/rsp_planet_geometry.o: rsp_planet_geometry.S
+endif
 ifeq ($(LIFE_APPLY_ASM),1)
 OBJS += $(BUILD_DIR)/life_apply_sparse2.o
 $(BUILD_DIR)/life_apply_sparse2.o: life_apply_sparse2.S
@@ -222,13 +240,13 @@ all: $(ROM_NAME).z64
 $(ROM_NAME).z64: $(BUILD_DIR)/$(ROM_NAME).elf $(BUILD_DIR)/$(ROM_NAME).dfs
 LIFE_MUL_FIX_ASM ?= 0
 ifeq ($(LIFE_MUL_FIX_ASM),1)
-$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h life_mul_fix_asm.py
+$(BUILD_DIR)/main.o: main.c $(if $(filter 1,$(LIFE_PLANET)),planet.h) weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h life_mul_fix_asm.py
 	@mkdir -p $(dir $@)
 	$(CC) -S $(CFLAGS) -o $(BUILD_DIR)/main.raw.s $<
 	python3 life_mul_fix_asm.py $(BUILD_DIR)/main.raw.s $(BUILD_DIR)/main.fixed.s
 	$(CC) -c $(ASFLAGS) -o $@ $(BUILD_DIR)/main.fixed.s
 else
-$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h
+$(BUILD_DIR)/main.o: main.c $(if $(filter 1,$(LIFE_PLANET)),planet.h) weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 endif

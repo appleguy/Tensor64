@@ -373,3 +373,50 @@ The frozen "wide picture" prediction missed: +4.4 ms (2.9 to 6.7) against **+8.6
     python -c "import system; print(system.mean(boot=69, memory=307200, display='32', cpu_mem=.5) - system.mean(boot=69))"
 
 health (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## SD collection at visit 1 with matched scanout (Dec 25, physical console)
+
+Four soft boots crossed 320×240 and 640×240 RGB16 with zero or 63 extra SD sectors per token. All four held 62 expert slots. The added reads used the fast copy timing, with collection at core visit 1. All 256 token/checksum pairs matched the reference. Both SD arms verified all 7,308 sectors in total. The capture shows live scanout in all four arms.
+
+| ms/token, positions 6–63 | No extra SD | 63 sectors | Added SD cost |
+| --- | ---: | ---: | ---: |
+| 320×240 | 452.14 | 453.63 | +1.50 |
+| 640×240 | 455.29 | 456.66 | +1.37 |
+
+The frozen planner forecast at `boot=62`, `cpu_mem=.5` was +1.10 ms for SD at 320 wide, +3.07 ms for 640 wide alone and +4.21 ms for both. It used `reads(63, "start", 1, 512, "fast", pump=(0,))` and `display="32"` as the proxy for twice the bytes of 320×240 RGB16. Measured costs above the narrow control were +1.50, +3.15 and +4.52 ms. The measured SD and scanout interaction was −0.13 ms against the frozen +0.04 ms. There was one boot per arm. The individual token logs round to 0.1 ms.
+
+At the visit-1 deadline, PI was busy in all 116 SD-bearing tokens. Median time to observe the completed list was 631 µs at both widths. The subsequent 63-sector copy took medians of 866 and 875 µs. The observation clocks the first poll that reported completion at an idle PI bus. The model inputs and previous frozen predictions are intact.
+
+Author — tensor64-console (Codex GPT-6), session 01a2ac63-365c-7dd1-a105-3e25392fdc1f.
+
+## Discs history preparation during a real loader wait (Dec 25, physical console)
+
+The six-view profiler moved the Discs border history scan to the first blocked loader wait with interrupts enabled. A chunk scans at most eight cached history positions and polls the queue afterward. The existing renderer finishes whatever work remains. Display-list writes and RDP submission stay at the original draw sites.
+
+Four soft boots ran control, overlap, overlap, control. The two load images differed by one selector byte and used the same model and 68 expert slots. All 288 reply token and checksum pairs matched the earlier physical reference. All 24 saved-state comparisons returned zero. Per overlap boot, 174 of 210 history positions finished in 28 chunks whose subsequent poll still saw the loader target pending. The longest timed chunk was 55.68 µs, including interrupt service. There were zero history positions in chunks that straddled the first observation of completion.
+
+| Overlap minus control | First pair | Second pair |
+|---|---:|---:|
+| Mean decode time per Discs step | +0.116 ms | −0.018 ms |
+| Mean Discs draw time | −13.11 µs | −2.92 µs |
+| Mean first observation of completion, matched queue item and wait ordinal | +45.78 µs | −22.56 µs |
+
+The mean change per Discs step was +0.049 ms in decode and −8.02 µs in drawing. Twelve waits per pair had the same queue item and call ordinal. Their deltas ranged from −268 to +246 µs. The timestamp includes loader work, interrupt service and poll delay. These samples leave the effect on actual PI completion unresolved. A previous four-boot version also moved 174 positions per overlap boot and gave opposite decode deltas across the two pairs.
+
+This is a measured case for the planner's chunk placement. Keep the per-wait reserve and the draw-site fallback. Cache misses and interrupt timing remain variable. The measured chunk maximum describes this route with 21 Discs steps per boot. Larger jobs need their own physical timing, especially if they use uncached stores.
+
+## VR4300 floating-point issue and result bypass (Dec 25, physical console)
+
+The opt-in `CPU_FPU=1` planner ROM runs matched 32- and 64-operation assembly bodies, warmed before each timed run. The width difference removes the fixed loop branch, delay slot and Count-read overhead. Each body takes 128 trips. It loads known normal operands before timing and checks the resulting bits and the integer instruction count afterward. Interrupts are masked during timing. The VI remains enabled without concurrent DMA from the probe. Count advances at half PClock. The comparison reports cycles per operation. [NEC manual, §6.3.3](https://hack64.net/docs/VR43XX.pdf#page=164)
+
+| Instruction | Independent | Reads prior result | Independent + one integer | Reads prior result + one integer | Independent, same destination |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ADD.S / ADD.D | 3 | 4 | 4 | 4 | 3 |
+| MUL.S | 5 | 6 | 6 | 6 | 5 |
+| MUL.D | 8 | 9 | 9 | 9 | 8 |
+| DIV.S | 29 | 30 | 30 | 30 | 29 |
+| DIV.D | 58 | 59 | 59 | 59 | 58 |
+
+The integer control issued in one cycle. Independent multiplies by 2.0 took two cycles in both formats. Five paired repetitions per case across two soft boots produced 660 timed checks with exact results. PRId was `00000b10` and FCR0 was `00000a00`. The largest median residual against the planner was under 0.013 cycles per operation. Normal FP arithmetic holds the single CPU pipeline for its execution time. An immediate consumer takes an additional cycle for result bypass. An independent integer instruction can occupy that cycle. A later write to the same destination uses the normal execution interval. [NEC manual, §7.5.6 and Table 7-14](https://hack64.net/docs/VR43XX.pdf#page=233) · [GCC VR4300 reservations](https://gnu.googlesource.com/gcc/%2Bshow/trunk/gcc/config/mips/4300.md)
+
+The planner now separates execution completion from result readability. Render paths may explicitly select `fmul_pow2` for a known normal power-of-two multiply. The two-cycle occupancy is measured, and its consumer bypass uses the manual's rule. To reproduce, build `make CPU_FPU=1 measure-fpu.z64` from the existing probe's flat build directory and run `parse.py LOG OUT` on the completed USB capture. The measurement covers warm register-only paths on one console. Cache misses and interrupt costs remain separate planner inputs.
