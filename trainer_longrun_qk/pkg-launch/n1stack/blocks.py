@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .graph import arm_of, read
+from .graph import GEOMETRY, arm_of, read
 
 
 def select(score, offset, anchor=None):
@@ -45,11 +45,14 @@ class Stage(nn.Module):
         if self.role == "stem":
             segment, pos = args
             geometry = m.histories(segment, pos)
-            live = (segment >= 0).flatten().nonzero().flatten()
+            # Chat routes every position, then removes masked positions from counts.
+            # Carry just those indices through Keras once for all fifteen visits.
+            selected = segment < 0 if self.arm in ("chat16", "chat8") else segment >= 0
+            indices = selected.flatten().nonzero().flatten()
             h = b.dense_visit(b.embedding(x), b.dense[0], 0, geometry)
             h = b.engram(h, x, pos, qat=None)
-            return b.dense_visit(h, b.dense[1], 1, geometry), live, *geometry
-        live, mask, cos, sin, *extra = args
+            return b.dense_visit(h, b.dense[1], 1, geometry), indices, *geometry
+        indices, mask, cos, sin, *extra = args
         geom = (mask, cos, sin)
         if self.role == "head":
             if len(extra) != m.SITES:
@@ -64,6 +67,22 @@ class Stage(nn.Module):
         if len(extra) != int(needs_anchor):
             raise ValueError("Unexpected carried routing tensor")
         core = b.core[index]
+        if self.arm in ("chat16", "chat8"):
+            # Same compiled kernels and padding correction as the route-all trainer.
+            x, z16, expert, mix, u1, u2 = m.visit_region(
+                core.attention, core.router, b.wide, x, geom, b.gqa, b.attention_gain[site+2],
+                b.reread_gain[visit] if index == 4 else None, b.ffn_gain[site+2], b.route_offset[site])
+            shared = F.linear(u2, core.up_shared)
+            change, counts = self.expert_op(u1, u2, shared, expert, core.gate, core.up,
+                                            core.down, mix, None)
+            dead = indices
+            keep = x.new_ones((expert.shape[0], 1), dtype=torch.float32).index_fill_(0, dead, 0)
+            result = m.tail_region(change, m.MOE_GAIN, core.shared, core.adapters[visit-1] if visit else None,
+                                   z16, x, keep)
+            if dead.numel():
+                counts = counts - torch.bincount(expert[dead].flatten(), minlength=m.EXPERTS).to(counts.dtype)
+            return result, counts
+        live = indices
         asks = getattr(m.RF, "PKM", 0) and visit == 1 and index == 0  # learned lookup, query after pass 1
         asked = x
         if asks and not m.RF.PKM_LATE:
@@ -116,8 +135,13 @@ def stages(raw, base, *, expert_op=None):
     """Refuse a training model whose geometry or active features disagree with the graph."""
     arm = arm_of(raw)
     m = import_module(type(base).__module__)
+    n, k, hidden, shared = GEOMETRY[arm]
+    if arm in ("chat16", "chat8") and (
+            not (m.COMPILE_VISIT and m.COMPILE_ROUTE and m.ROUTE_ALL and m.COMPILE_TAIL)
+            or m.FLEX_ATTN or m.TILE != 1 or m.RF.PKM or m.RF.ENGRAM_SITE2):
+        raise ValueError("Chat requires compiled single-read visits and tensor masks")
     if (m.WIDTH,m.EXPERTS,m.TOPK,m.EXPERT_HIDDEN,m.SHARED_FFN,m.HYBRID_SHARED,
-            m.SITES,m.EXPERT_FORM) != (512,256,32,64,128,32,15,"hybrid"):
+            m.SITES,m.EXPERT_FORM) != (512,n,k,hidden,shared,hidden//2,15,"hybrid"):
         raise ValueError("Unexpected trainer geometry")
     if (m.KEEP, m.RF.PASS_BIAS) != (8 if arm=="keep8" else 0, arm=="passbias"):
         raise ValueError("Trainer flags do not match the declared routing arm")

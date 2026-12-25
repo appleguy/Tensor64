@@ -4,7 +4,16 @@ import json
 import threading
 
 Call = namedtuple('Call', 'layer visit inputs outputs')
-_ARMS = ('ctrl', 'passbias', 'keep8')
+# experts, picks, expert width, always-on FFN width
+GEOMETRY = {name: (256, 32, 64, 128) for name in ('ctrl', 'passbias', 'keep8')}
+GEOMETRY.update(chat16=(128, 16, 128, 192), chat8=(64, 8, 256, 192))
+_ARMS = tuple(GEOMETRY)
+
+
+def model_name(arm):
+    return f'N1_{GEOMETRY[arm][1]}x3_{arm}'
+
+
 _BLOCK = None
 _BLOCK_LOCK = threading.RLock()
 
@@ -33,7 +42,7 @@ def _layer_type(stages=None):
             self.geometry = dict(width=width, experts=experts, top_k=top_k, keep=keep,
                                  expert_width=expert_width, shared_width=shared_width,
                                  extra_read=extra_read, pass_bias=pass_bias)
-            if role not in ('stem', *'ABCDE', 'head') or (width, experts, top_k, expert_width, shared_width) != (512, 256, 32, 64, 128) or keep not in (0, 8) or extra_read != (role == 'E') or not isinstance(pass_bias, bool):
+            if role not in ('stem', *'ABCDE', 'head') or width != 512 or (experts, top_k, expert_width, shared_width) not in GEOMETRY.values() or keep not in (0, 8) or extra_read != (role == 'E') or not isinstance(pass_bias, bool):
                 raise ValueError('unsupported N1 block geometry')
             object.__setattr__(self, '_stages', None)
 
@@ -53,8 +62,8 @@ def _layer_type(stages=None):
                 return (h, tensor((None,), dtype='int64'), tensor((b, 1, t, t), dtype='bool'),
                         tensor((b, 1, t, 32), dtype='float32'), tensor((b, 1, t, 32), dtype='float32'))
             if self.role == 'head':
-                return tensor((b, t, 2048), dtype='float32'), tensor((15, 256), dtype='int64')
-            result = (h, tensor((256,), dtype='int64'))
+                return tensor((b, t, 2048), dtype='float32'), tensor((15, self.geometry['experts']), dtype='int64')
+            result = (h, tensor((self.geometry['experts'],), dtype='int64'))
             if self.geometry['keep'] == 8 and visit == 0:
                 result += (tensor((None, 8), dtype='int64'),)
             return result
@@ -72,7 +81,10 @@ def build(arm):
     import keras
     if arm not in _ARMS:
         raise ValueError('unknown N1 arm')
-    block = layer_type()
+    n, k, hidden, shared = GEOMETRY[arm]
+    def block(*args, **kwargs):
+        return layer_type()(*args, experts=n, top_k=k, expert_width=hidden, shared_width=shared, **kwargs)
+
     xs = [keras.Input(shape=(None,), dtype='int64', name=s) for s in ('ids', 'segment', 'pos')]
     h, *side = block('stem', name='stem')(*xs)
     cores = [block(k, name='core_' + k, keep=8 if arm == 'keep8' else 0,
@@ -87,7 +99,7 @@ def build(arm):
                 retained[letter] = out[2]
             loads.append(counts)
     y = block('head', name='head')(h, *side, *loads)
-    return keras.Model(xs, y, name='N1_32x3_' + arm)
+    return keras.Model(xs, y, name=model_name(arm))
 
 
 def render(arm):
@@ -115,8 +127,9 @@ def _validated(raw):
         config = data['config']
         require(set(config) == {'name','trainable','layers','input_layers','output_layers'} and config['trainable'] is True, 'invalid model configuration')
         name = config['name']
-        arm = name.removeprefix('N1_32x3_')
-        require(arm in _ARMS and name == 'N1_32x3_' + arm and data['class_name'] == 'Functional', 'unsupported model')
+        arm = name.rsplit('_', 1)[-1]
+        require(arm in _ARMS and name == model_name(arm) and data['class_name'] == 'Functional', 'unsupported model')
+        n, k, hidden, shared = GEOMETRY[arm]
         names = ['ids', 'segment', 'pos', 'stem', *('core_' + x for x in 'ABCDE'), 'head']
         ls = config['layers']
         require([x['name'] for x in ls] == names, 'invalid layers')
@@ -128,7 +141,7 @@ def _validated(raw):
             layer = layers[name]
             role = name[5:] if name.startswith('core_') else name
             core = name.startswith('core_')
-            expected = {'name':name, 'trainable':True, 'dtype':{'module':'keras','class_name':'DTypePolicy','config':{'name':'float32'},'registered_name':None}, 'role':role, 'width':512, 'experts':256, 'top_k':32, 'keep':8 if core and arm=='keep8' else 0, 'expert_width':64, 'shared_width':128, 'extra_read':role=='E', 'pass_bias':core and arm=='passbias'}
+            expected = {'name':name, 'trainable':True, 'dtype':{'module':'keras','class_name':'DTypePolicy','config':{'name':'float32'},'registered_name':None}, 'role':role, 'width':512, 'experts':n, 'top_k':k, 'keep':8 if core and arm=='keep8' else 0, 'expert_width':hidden, 'shared_width':shared, 'extra_read':role=='E', 'pass_bias':core and arm=='passbias'}
             require(same({k:v for k,v in layer.items() if k not in ('config','inbound_nodes')}, {'module':'n1stack.graph','class_name':'N1Block','registered_name':'N1Stack>N1Block','build_config':{'input_shape':None},'name':name}) and same(layer['config'],expected), 'invalid block config')
             require(len(layer['inbound_nodes']) == (3 if core else 1), 'invalid call count')
         require(same(config['input_layers'], [[x,0,0] for x in names[:3]]) and same(config['output_layers'], [['head',0,0],['head',0,1]]), 'invalid endpoints')
@@ -165,7 +178,7 @@ def _validated(raw):
                     shape, dtype = [([None,None,512],'float32'),([None],'int64'),([None,1,None,None],'bool'),([None,1,None,32],'float32'),([None,1,None,32],'float32')][src_slot]
                 elif source in names[4:9]:
                     require(type(src_slot) is int and src_slot in (0,1,2), 'invalid core slot')
-                    shape, dtype = [([None,None,512],'float32'),([256],'int64'),([None,8],'int64')][src_slot]
+                    shape, dtype = [([None,None,512],'float32'),([n],'int64'),([None,8],'int64')][src_slot]
                 else:
                     raise ValueError('invalid tensor source')
                 require(same(arg, {'class_name':'__keras_tensor__','config':{'shape':shape,'dtype':dtype,'keras_history':history}}), 'invalid tensor metadata')

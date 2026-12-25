@@ -86,7 +86,7 @@ def learning_schedule(lib, resolved, lineage=None):
     return schedule_module.normalize(spec, schedule_tail=tail)
 
 
-def run(args) -> dict:
+def run(args, *, chat=None) -> dict:
     cpu = args.accelerator == "cpu"
     from . import mlflow_hook
     mlflow_hook.guard(args.output)   # refuse to train untracked (T64_MLFLOW_OFFLINE=1 to log locally)
@@ -98,7 +98,14 @@ def run(args) -> dict:
         raise ValueError("graph_sha differs from --expect-graph-sha")
     if args.expect_binding_sha and args.expect_binding_sha != arm["binding_sha"]:
         raise ValueError("binding_sha differs from --expect-binding-sha")
-    data_facts = check_data(args.data, resolved, full_hash=not args.skip_data_hash)
+    if resolved["arm"] in ("chat16", "chat8"):
+        if chat is None or chat.run_id != arm["run_id"] or args.engine != "keras":
+            raise ValueError("Run chat through its resolved study stage")
+        data_facts = chat.facts
+    else:
+        if chat is not None:
+            raise ValueError("Unexpected chat data for this graph")
+        data_facts = check_data(args.data, resolved, full_hash=not args.skip_data_hash)
     data_digest = data_facts.get("data_digest", data_facts["manifest_sha"])
     if args.expect_data_digest and args.expect_data_digest != data_digest:
         raise ValueError("data manifest digest differs from --expect-data-digest")
@@ -191,10 +198,14 @@ def run(args) -> dict:
     torch.manual_seed(resolved["seed"])
     base = lib.model.R1(gqa=True, grouped=True, backend="torch").to(device)
     base.qat = None
+    if chat is not None and resume is None:
+        chat.initialize(base)
     dense, sparse, params = lib.train.optimizers(base)
-    # The registered graph is 32 experts per visit and one memory read site; anything else runs the native forward.
+    # Older releases register only the single-read, 32-pick graph.
     native = [name for name, on in (("T64_ENGRAM_SITE2", lib.distributed.RF.ENGRAM_SITE2),
                                     ("T64_TOPK", lib.model.TOPK != 32)) if on]
+    if chat is not None:
+        native = []  # registered chat geometry, always execute the Keras graph
     if native and zero:
         print(json.dumps(dict(event="native_forward", because=native)), flush=True)
     net_graph = None if native else executable(arm["graph"].decode(), base, args.engine)
@@ -208,7 +219,9 @@ def run(args) -> dict:
     splice = info.get("splice")
     base_dir = Path(splice["base"]) if splice is not None else args.data
     from n1data import indexed
-    if info.get("packing") == indexed.PACKING:
+    if chat is not None:
+        data = chat.rows
+    elif info.get("packing") == indexed.PACKING:
         # One private native index per training invocation. A stale cache cannot
         # silently change the sequence after restart.
         import tempfile
@@ -280,6 +293,8 @@ def run(args) -> dict:
         **({"recovery": dict(resumed=module.restart, trace_sha256=recovery.loaded["trace_sha256"],
                               stage=recovery.stage)} if recovery and recovery.loaded else {}),
         **({"kd": kd.identity()} if kd else {}))
+    if chat is not None:
+        receipt.update(panel_sha256=resolved["data"]["panel_sha256"], mlflow_run_id=tracker.run_id)
     atomic_json(receipt_file, receipt)
     if recovery:
         recovery.retire()
