@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from .lineage import load_overlay, load_splice
+from .trace import lines as trace_lines, local_start
 
 
 def open_base(base_dir: Path, resolved: dict | None, cache_dir: str):
@@ -61,9 +62,10 @@ def expected_batch(data, rows_per_update: int, start_update: int, updates: int,
     return out
 
 
-def load_step_hashes(path: Path) -> dict[int, str]:
+def load_step_hashes(path: Path, through: int) -> dict[int, str]:
     result = {}
-    for line in Path(path).read_text().splitlines():
+    rows = trace_lines(path, through) if local_start(path) else path.read_text().splitlines()
+    for line in rows:
         if not line.strip():
             continue
         row = json.loads(line)
@@ -90,10 +92,10 @@ def main(argv=None) -> int:
         data = load_splice(base, splice)
         reports = expected_batch(data, args.rows_per_update, args.start_update,
                                  args.updates, rows, positions)
-    actual = load_step_hashes(args.steps) if args.steps else {}
+    actual = load_step_hashes(args.steps, args.start_update + args.updates - 1) if args.steps else {}
     mismatches = []
     for report in reports:
-        if actual:
+        if args.steps:
             got = actual.get(report["update"])
             report["actual_batch_sha256"] = got
             report["batch_match"] = got == report["batch_sha256"]
@@ -107,7 +109,7 @@ def main(argv=None) -> int:
         "start_update": args.start_update,
         "spliced_rows_path": "load_splice/SplicedRows",
         "reports": reports,
-        "compared_steps": bool(actual),
+        "compared_steps": args.steps is not None,
         "mismatches": sorted(set(mismatches)),
         "all_match": not mismatches,
     }
