@@ -72,3 +72,24 @@ scalar/vector issue pairing and dependencies. The 93.75 MHz VR4300 uses its
 own instruction cost. Its GCC scheduler describes the load interlock and
 FPU reservations. [SGI RSP Programmer's Guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf#page=43)
 · [GCC VR4300 scheduling model](https://gnu.googlesource.com/gcc/+/trunk/gcc/config/mips/4300.md)
+
+For short render preparation bursts, build `sc64/n1/planner` with
+`CPU_RI=1` and capture `measure-ri.z64` on the console. Run that directory's
+`parse.py LOG OUT` to obtain the timing cells. The opt-in probe uses a
+320×240, 16-bit display and checks the active and blanking windows separately.
+Confirm visible scanout in the capture.
+
+The physical probe measured 4,868 Count ticks (9,736 CPU cycles) for the
+512-iteration warm integer kernel in every tested traffic combination.
+Use the measured CPU cycles in `CpuSlice` for a kernel of that shape and
+budget decoder poll and interrupt service separately. The probe masks
+interrupts during measurement and keeps the kernel and working state
+cache-resident.
+
+The uncached RDRAM stores cost 9.15 Count ticks per 64-bit word during
+active scanout when run alone. The same burst cost 10.04 alongside PI DMA,
+20.66 alongside SP DMA, and 14.30 alongside the RDP. Multiplying the
+single-device slowdowns overpredicted the held SP DMA + RDP store cost by
+up to 50.1%.
+Retain conservative scheduling for fills and writebacks until the actual
+visualizer traffic has been measured in decoder waits.
