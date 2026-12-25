@@ -26,6 +26,36 @@ run() { # ROM RUN LOG DEADLINE
     mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=$4 bash run_console.sh ~/$T/$1-rom.z64 ~/$T/$d"
     last=$(mac "ls -dt ~/$T/$d ~/$T/$d-r? 2>/dev/null | head -1"); [ -n "$last" ] || { echo "STOP: no run folder for $2"; exit 6; }
     rm -f "$3"; scp -q "mac.local:$last/guest_usb.log" "$3"; }
+pack_image() {
+    local dir=$1
+    if [ "${T64_ROWS8:-}" = 1 ]; then
+        python3 "$N/../image/pack_n1.py" "$export_npz" "$dir/img16"
+        python3 "$N/../image/rows8.py" "$dir/img16" "$dir/img"
+    else
+        python3 "$N/../image/pack_n1.py" "$export_npz" "$dir/img"
+    fi
+}
+clear_pack_scratch() {
+    rm -rf /Volumes/Optane/scratch/tensor64-console/img16 /Volumes/Optane/scratch/tensor64-console/img
+}
+pack_build_image() {
+    local scratch=/Volumes/Optane/scratch/tensor64-console
+    if df -Pk /Volumes/Optane 2>/dev/null | awk '$6 == "/Volumes/Optane" && $4 >= 26214400 { ready = 1 } END { exit !ready }' &&
+        command -v flock >/dev/null && mkdir -p "$scratch"; then
+        (
+            flock -x 9
+            trap clear_pack_scratch EXIT
+            clear_pack_scratch
+            echo "Packing image in $scratch"
+            pack_image "$scratch"
+            # Host references and later soaks read the finished image in their own build directory.
+            mv "$scratch/img" "$W/img"
+        ) 9>"$scratch/.pack.lock"
+    else
+        echo "Optane scratch unavailable or below 25 GiB free; packing in $W" >&2
+        pack_image "$W"
+    fi
+}
 gen_expect() {   # host references; a typed-question build answers the three built-in questions with their facts
     if [ "$(cat "$1/ask" 2>/dev/null)" = 1 ]; then ASKED=1 FACTS="$1/facts3.tsv" python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"
     else python3 "$N/gen_expect.py" "$N" "$1/img" "$1/vocab.h" "$1/expect"; fi; }
@@ -44,9 +74,7 @@ build)
     [ "${T64_LAY:-1}" = 0 ] || mac "[ -s ~/$LAY_TRACE/trace.bin ]" || { echo "STOP: no cache trace in mac.local:$LAY_TRACE (lay/README.md makes one), or build with T64_LAY=0"; exit 8; }
     mkdir -p "$W"
     [ "${T64_ROWS8:-}" = 1 ] && echo "table rows: 8-bit" || echo "table rows: 16-BIT (a next-model card needs T64_ROWS8=1)"
-    if [ "${T64_ROWS8:-}" = 1 ]; then   # 8-bit table rows: the 16-bit image stays in img16
-        python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img16"; python3 "$N/../image/rows8.py" "$W/img16" "$W/img"
-    else python3 "$N/../image/pack_n1.py" "$export_npz" "$W/img"; fi
+    pack_build_image
     python3 "$N/gen_map.py" "$W/img" "$W/img/n1_map.h"
     [ "$next" = 0 ] || rg -qx "#define N1_ROW_BYTES ${T64_ROW_BYTES:-34}" "$W/img/n1_map.h" || { echo "STOP: the map does not say ${T64_ROW_BYTES:-34} bytes per table row"; exit 7; }
     python3 "$N/gen_vocab.py" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/vocab.h"
