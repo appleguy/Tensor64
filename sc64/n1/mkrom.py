@@ -4,6 +4,7 @@ import struct, sys, re, json, hashlib, os, subprocess, tempfile
 a = sys.argv[1:]; card = '--card-states' in a; st = a.pop(a.index('--state') + 1) if '--state' in a else None; tk = a.pop(a.index('--tok') + 1) if '--tok' in a else None; p, d, o, *i = [x for x in a if x not in ('--state', '--tok', '--card-states')]; prog = open(p, 'rb').read(); assert len(prog) <= 0x200000
 m = json.load(open(d+'/manifest.json'))['files']; hd = open(d+'/n1_map.h').read()
 for f in ('cart.bin', 'resident.bin'): assert hashlib.sha256(open(d+'/'+f, 'rb').read()).hexdigest() == m[f]['sha256'], f+' differs from the manifest'
+TOP = 0x3FD8000   # SL_AT in n1_rsp.h: card sectors are written from here up to the save area at 0x3FE0000, so nothing of the ROM may lie there
 with tempfile.TemporaryDirectory() as t: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_map.py'), d, t+'/m'], check=True); assert open(t+'/m').read() == hd, 'n1_map.h does not fit this image: run gen_map.py'
 e = os.path.join(os.path.dirname(os.path.abspath(p)), 'obj', os.path.basename(p)[:-4]+'.elf'); elf = open(e, 'rb').read()   # the program inside the ROM is compressed: look in the ELF it was made from
 assert os.path.getmtime(e) <= os.path.getmtime(p), 'the ROM is older than its ELF: run make'
@@ -39,9 +40,9 @@ for a, n, *_ in heads:
     rom[a:a+66048] = q + struct.pack('>128f', *struct.unpack('>128e', rom[a+65536:a+65792])); assert n == 66048
 rom += bytes(-len(rom) % 16)+res; rom += bytes(-len(rom) % 16); at = len(rom) + (0x100000 if b'N1EMUGAP' in elf else 0x40000)        # N1_ST_OFF in n1_state.h
 for f in i: rom += open(f, 'rb').read(); rom += bytes(-len(rom) % 16)
-if st and ((at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > 0x3FE0000 or card and b'N1EMUGAP' not in elf):    # they do not fit, or their room is wanted: the program reads them from the card (the emulator has none)
+if st and ((at + len(s := open(st, 'rb').read()) + 1023) // 1024 * 1024 > TOP or card and b'N1EMUGAP' not in elf):    # they do not fit, or their room is wanted: the program reads them from the card (the emulator has none)
     print(f'stored states left out of the ROM: copy {st} to the card as t64n1/states-{s[16:80].rstrip(bytes(1)).decode()}.bin'); st = None; open(o + '.needs-states', 'w').close()
 elif os.path.exists(o + '.needs-states'): os.remove(o + '.needs-states')
 if st: assert len(rom) <= at, 'inputs reach into the stored states'; rom += bytes(at - len(rom)) + open(st, 'rb').read()
 elif len(rom) <= at: rom += bytes(at + 8 - len(rom))   # no stored states: wipe the magic of any an earlier ROM left in cart memory
-rom += bytes(-len(rom) % 1024); assert len(rom) <= 0x3FE0000, 'reaches the save area'; open(o, 'wb').write(rom); print(len(rom))
+rom += bytes(-len(rom) % 1024); assert len(rom) <= TOP, 'reaches the card read slots'; open(o, 'wb').write(rom); print(len(rom))

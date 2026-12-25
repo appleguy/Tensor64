@@ -79,7 +79,7 @@ static void pi_arm(int m) { pi_boot(); sc64_unlock(); io_w(0x1FFF0040u, 0x534300
 static void ld_pause(void);
 #if defined(N1_SDL) && !defined(N1_EMU)     /* gateware image C: the cart reads the records itself while the PI streams (sdlist.h, used in sdf.h) */
 #include "sdlist.h"
-#define SL_AT 0x03F00000u                    /* cart SDRAM: 32 KiB above the ROM (the demo ROMs end near 0x03EE9800), below the save area */
+#define SL_AT 0x03FD8000u                    /* cart SDRAM: the 32 KiB the card read slots land in, just under the save area; mkrom.py keeps the ROM below this */
 static int sl_have;
 #else
 #define sl_have 0
