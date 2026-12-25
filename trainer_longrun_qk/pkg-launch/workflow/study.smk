@@ -11,7 +11,7 @@ root = "profiles/{shape}/{mode}"
 summary = root + "/summary.json"
 arm = root + "/arm/"
 kernel = "profiles/{shape}/kernels.json"
-use_kernel = study.kernels and bool(set(study.candidates) & {"compact", "transpose"})
+use_kernel = study.kernels and bool(set(study.candidates) & {"compact", "transpose", "retain"})
 
 rule all:
     input:

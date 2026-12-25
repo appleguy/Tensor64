@@ -233,6 +233,37 @@ def due(step: int, stop: int) -> bool:
     return step % EVERY == 0 or step == stop
 
 
+def finish_profile(logger, folder: Path, summary: dict):
+    """Publish a diagnostic without issuing a training receipt or a reusable control."""
+    c, rid = logger.experiment, logger.run_id
+    for name in ("summary.json", "summary.md", "trace.json.gz", "smi.csv"):
+        c.log_artifact(rid, str(folder / name), "profile")
+    c.set_tag(rid, "tensor64.profile", "profile_training.py")
+    c.set_tag(rid, "tensor64.reuse", "excluded: profiling run")
+    c.log_metric(rid, "profile_seconds_per_update", summary["seconds_per_update"]["clean"])
+    c.log_metric(rid, "profile_tokens_per_second", summary["tokens_per_second_clean"])
+    if "runtime" in summary:
+        c.log_metric(rid, "profile_clean_targets_per_s", summary["clean_targets_per_s"])
+        c.log_metric(rid, "profile_peak_allocated_bytes", summary["peak_allocated_bytes"])
+        c.set_tag(rid, "tensor64.profile.muon", summary["effective_muon"])
+        c.set_tag(rid, "tensor64.profile.requested_layout", summary["requested_layout"])
+        c.set_tag(rid, "tensor64.profile.layout", summary["runtime"]["layout"])
+        c.set_tag(rid, "tensor64.profile.syrk_loaded", str(summary["runtime"]["syrk_loaded"]))
+    c.set_tag(rid, "tensor64.tracking", "complete")
+    (logger._t64_out / MARKER).unlink(missing_ok=True)
+
+
+def log_profile_pair(output: Path, result: dict, kernel=None):
+    """Attach the pair to its candidate without a third run or a new scheduler."""
+    mlflow = _import()
+    client = mlflow.tracking.MlflowClient(tracking_uri=uri_for(output))
+    run = result["candidate"]["mlflow_run_id"]
+    client.set_tag(run, "tensor64.control_run_id", result["control"]["mlflow_run_id"])
+    client.log_dict(run, result, "profile/paired.json")
+    if kernel:
+        client.log_artifact(run, str(kernel), "profile")
+
+
 def finish(logger, receipt: dict) -> bool:
     try:
         c = logger.experiment

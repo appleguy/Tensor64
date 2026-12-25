@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -179,7 +180,7 @@ def test_cutover_apply_hardlinks_parent_and_writes_new_arm(tmp_path, monkeypatch
         calls.append(list(cmd))
         return Done()
 
-    monkeypatch.setattr(cutover.subprocess, "run", fake_run)
+    monkeypatch.setattr(cutover, "subprocess", SimpleNamespace(run=fake_run))
     out = cutover.apply_plan(plan, new_resolved, checked_parent, wait=False,
                              run_stages=False)
     assert ["scancel", "284"] in calls

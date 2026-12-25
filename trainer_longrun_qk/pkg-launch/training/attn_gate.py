@@ -44,7 +44,9 @@ def graft(checkpoint: dict, model, optimizers, start: str) -> bool:
     for optimizer, old in zip(optimizers, saved):
         live = optimizer.param_groups
         groups = old["param_groups"]
-        fresh = [all(names[id(p)].endswith(GATE) for p in g["params"]) for g in live]
+        # Empty groups (for example, no router tensors) are existing slots.
+        fresh = [bool(g["params"]) and all(names[id(p)].endswith(GATE) for p in g["params"])
+                 for g in live]
         kept = [g for g, new in zip(live, fresh) if not new]
         # old groups first, gate groups after them: positions of every saved state are unchanged
         if (fresh != sorted(fresh) or len(groups) != len(kept)

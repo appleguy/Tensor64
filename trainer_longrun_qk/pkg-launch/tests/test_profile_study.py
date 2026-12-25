@@ -19,7 +19,8 @@ def test_resolve(tmp_path, card):
     study = Study(card, str(BASE), sys.executable, "a"*40, ["compact", "transpose", "muon"], list(SHAPES))
     ids = set()
     for shape, spec in SHAPES.items():
-        for mode, delta in MODES.items():
+        for mode in ["ctl", *study.candidates]:
+            delta = MODES[mode]
             folder = tmp_path / shape / mode / "arm"
             recipe = study.prepare(shape, mode, folder)
             arm = check_arm(folder)
@@ -32,6 +33,10 @@ def test_resolve(tmp_path, card):
                 control = env
             assert env == {**control, **delta}
     assert len(ids) == 8
+    reuse = Study(card, str(BASE), sys.executable, "b"*40, ["retain"], ["wide"], kernels=True)
+    assert reuse.prepare("wide", "retain", tmp_path / "extra")["env"]["T64_RAGGED_LAYOUT"] == "retain"
+    with pytest.raises(ValueError):
+        Study(card, str(BASE), sys.executable, "b"*40, ["retain"], ["cur"])
     with patch.object(Study, "invoke") as invoke:
         study.profile("wide", "ctl", tmp_path / "wide/ctl", None)
         args = invoke.call_args.args
@@ -119,3 +124,82 @@ def test_real_lightning_resume(tmp_path, monkeypatch):
     assert snapshot(resumed) == snapshot(reference)
     assert resumed.history[-1]["loss"] == reference.history[-1]["loss"]
     assert resumed.progress == reference.progress
+
+
+def test_paired_cli_with_local_mlflow(tmp_path, monkeypatch):
+    import json
+    from mlflow.tracking import MlflowClient
+    from training import mlflow_hook
+    monkeypatch.syspath_prepend(str(PACKAGE.parents[1]))
+    from tools.trainspeed.test_compare_updates import ProfilePair
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("T64_MLFLOW_OFFLINE", raising=False)
+    uri = (tmp_path / "tracking").as_uri()
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
+    monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")
+    client = MlflowClient(tracking_uri=uri)
+    exp = client.create_experiment("paired test")
+    fixture = ProfilePair()
+    fixture.setUp()
+    try:
+        ids = []
+        for root in fixture.roots:
+            rid = client.create_run(exp).info.run_id
+            ids.append(rid)
+            record = json.loads((root / "summary.json").read_text())
+            record.update(mlflow_run_id=rid, tokens_per_second_clean=12, seconds_per_update=dict(clean=1),
+                          requested_layout=record["runtime"]["layout"], effective_muon="torch",
+                          clean_targets_per_s=10)
+            (root / "summary.json").write_text(json.dumps(record))
+            for name in ("summary.md", "trace.json.gz", "smi.csv"):
+                (root / name).touch()
+            logger = SimpleNamespace(experiment=client, run_id=rid, _t64_out=root / "run")
+            marker = logger._t64_out / mlflow_hook.MARKER
+            marker.touch()
+            mlflow_hook.finish_profile(logger, root, record)
+            assert not marker.exists()
+            client.set_terminated(rid)
+        report = tmp_path / "paired.json"
+        study = Study("3070", str(BASE), sys.executable, "a"*40, ["compact"], ["wide"])
+        study.invoke("-m", "training.profile_study", *fixture.roots, report)
+        assert json.loads(report.read_text())["candidate"]["mlflow_run_id"] == ids[1]
+        assert client.get_run(ids[1]).data.tags["tensor64.control_run_id"] == ids[0]
+        assert "profile/paired.json" in {a.path for a in client.list_artifacts(ids[1], "profile")}
+    finally:
+        fixture.doCleanups()
+
+
+def test_gate_migration_uses_real_optimizer_groups(monkeypatch):
+    """The added groups go last. A second load cannot scale the projection twice."""
+    monkeypatch.setenv("T64_OPT", "muon")
+    monkeypatch.syspath_prepend(str(PACKAGE.parent / "work/trainer_core"))
+    import torch
+    from torch import nn
+    from l1 import model, train
+    from training.attn_gate import graft
+
+    net = nn.Module()
+    net.embedding = nn.Embedding(4, 4)
+    net.engram = nn.Module()
+    net.engram.rows = nn.Embedding(4, 4, sparse=True)
+    net.block = nn.Module()
+    attn = net.block.attention = model.Attention()
+    old, _, _ = train.optimizers(net)
+    weight = attn.o.weight.detach().clone()
+    old.muon.state[attn.o.weight]["momentum_buffer"] = torch.ones_like(weight)
+    ckpt = dict(state_dict={"model."+k: v for k, v in net.state_dict().items()},
+                optimizer_states=[old.muon.state_dict(), old.adamw.state_dict()])
+    with patch.object(model, "ATTN_GATE_START", "graft"):
+        attn.add_gate()
+    fresh, _, _ = train.optimizers(net)
+    opts = [fresh.muon, fresh.adamw]
+    assert graft(ckpt, net, opts, "graft")
+    assert not graft(ckpt, net, opts, "graft")
+    net.load_state_dict({k.removeprefix("model."): v for k, v in ckpt["state_dict"].items()})
+    for opt, state in zip(opts, ckpt["optimizer_states"], strict=True):
+        opt.load_state_dict(state)
+    assert torch.equal(attn.o.weight, weight * 2)
+    assert (fresh.muon.state[attn.o.weight]["momentum_buffer"] == .5).all()
+    values = torch.ones(1, 2, model.WIDTH)
+    assert torch.equal(attn._gate(values, values), values * .5)

@@ -26,7 +26,7 @@ _w_cache = {}
 _TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
 assert _TUNE in ("0", "1"), _TUNE
 _LAYOUT = os.environ.get("T64_RAGGED_LAYOUT", "0")
-assert _LAYOUT in ("0", "compact", "transpose"), _LAYOUT
+assert _LAYOUT in ("0", "compact", "transpose", "retain"), _LAYOUT
 _wt_cache = {}
 # (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
 #  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
@@ -46,6 +46,10 @@ def _layout(cap, masters, k, shared, views):
     if _LAYOUT == "0" or cap not in TUNED_CFG or HG_SPLIT is None or views is not None or shared is None:
         return "0"
     if _LAYOUT == "transpose" and not (_W_CACHE and all(isinstance(w, torch.nn.Parameter) for w in masters)):
+        return "0"
+    # At 15 visits, retaining the wide top-8 route outputs costs 480 MiB per
+    # microbatch of 8 rows. The top-16 model would require twice that much.
+    if _LAYOUT == "retain" and k != 8:
         return "0"
     gate, up, down = masters
     e, h, d = gate.shape
@@ -178,8 +182,7 @@ def _hidden_grad(DY, DY32, WD, Gs, Us, Mix, Tok, Order, TE, TF, TL, DG, DU, HM, 
 @triton.jit
 def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.constexpr, D: tl.constexpr,
                 BM: tl.constexpr, BK: tl.constexpr, M=None):
-    """First half of _hidden_grad split in two (T64_RAGGED_HG=split): the two matmuls. Writes the fp32 accumulator
-    dy @ down[e] and the fp32 router gradient; _hidden_epi does the SiLU terms with the same formulas."""
+    """Compute dy @ down[e]. Rebuild route answers only if the forward didn't retain them."""
     t = tl.program_id(0)
     first = tl.load(TF + t)
     last = tl.load(TL + t)
@@ -191,26 +194,30 @@ def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.c
     tok = tl.load(Tok + m, mask=ok, other=0)
     row = tok * D
     k = tl.arange(0, BK)
-    gp = tl.make_block_ptr(Gs, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
-    g = tl.load(gp, boundary_check=(0,), padding_option="zero").to(tl.float32)
-    if M is None:
-        up = tl.make_block_ptr(Us, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
-        u = tl.load(up, boundary_check=(0,), padding_option="zero").to(tl.float32)
-    else:
-        u = _compact_up(Us, m, tok, M, H).to(tl.float32)
-    hb = (((g * (1.0 / (1.0 + tl.exp(-g)))).to(tl.bfloat16).to(tl.float32)) * u).to(tl.bfloat16)
+    if DMix is not None:
+        gp = tl.make_block_ptr(Gs, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+        g = tl.load(gp, boundary_check=(0,), padding_option="zero").to(tl.float32)
+        if M is None:
+            up = tl.make_block_ptr(Us, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+            u = tl.load(up, boundary_check=(0,), padding_option="zero").to(tl.float32)
+        else:
+            u = _compact_up(Us, m, tok, M, H).to(tl.float32)
+        hb = (((g * (1.0 / (1.0 + tl.exp(-g)))).to(tl.bfloat16).to(tl.float32)) * u).to(tl.bfloat16)
     wp = tl.make_block_ptr(WD + e * D * H, (D, H), (H, 1), (0, 0), (BK, H), (1, 0))
     acc = tl.full((BM, H), 0.0, tl.float32)
-    dm = tl.full((BM,), 0.0, tl.float32)
+    if DMix is not None:
+        dm = tl.full((BM,), 0.0, tl.float32)
     for start in range(0, D, BK):
-        y32 = tl.load(DY32 + row[:, None] + (start + k)[None, :], mask=ok[:, None], other=0.0)
         y = tl.load(DY + row[:, None] + (start + k)[None, :], mask=ok[:, None], other=0.0)
         w = tl.load(wp)
         acc = tl.dot(y, w, acc)
-        answer = tl.dot(hb, tl.trans(w)).to(tl.bfloat16).to(tl.float32)
-        dm += tl.sum(answer * y32, axis=1)
+        if DMix is not None:
+            y32 = tl.load(DY32 + row[:, None] + (start + k)[None, :], mask=ok[:, None], other=0.0)
+            answer = tl.dot(hb, tl.trans(w)).to(tl.bfloat16).to(tl.float32)
+            dm += tl.sum(answer * y32, axis=1)
         wp = tl.advance(wp, (BK, 0))
-    tl.store(DMix + tl.load(Order + m, mask=ok, other=0), dm, mask=ok)
+    if DMix is not None:
+        tl.store(DMix + tl.load(Order + m, mask=ok, other=0), dm, mask=ok)
     ap = tl.make_block_ptr(ACC, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
     tl.store(ap, acc, boundary_check=(0,))
 
@@ -281,6 +288,25 @@ def _reduce(V, Mix, Out, K: tl.constexpr, C: tl.constexpr, LDV: tl.constexpr, US
     if USE_MIX:
         v = v * tl.load(Mix + i * K + k, mask=km, other=0.0)[:, None]
     tl.store(Out + i * C + c, tl.sum(v, axis=0))
+
+
+def _route_vjp(routes, dy):
+    # routes are the actual BF16 down-projection values used by the forward.
+    # Keep the incoming gradient and reduction in FP32, including tiny values.
+    y = routes.view(dy.size(0), -1, D)
+    return (y.float() * dy[:, None, :]).sum(-1)
+
+
+_route_vjp_compiled = None
+
+
+def _saved_mix_grad(routes, dy):
+    global _route_vjp_compiled
+    if not routes.is_cuda:
+        return _route_vjp(routes, dy)
+    if _route_vjp_compiled is None:
+        _route_vjp_compiled = torch.compile(_route_vjp, fullgraph=True, dynamic=False)
+    return _route_vjp_compiled(routes, dy)
 
 
 def _sum_routes(v, k, mix=None):
@@ -374,6 +400,7 @@ class Ragged(torch.autograd.Function):
         layout = _layout(_cap, masters, k, s, views)
         compact = ctx.compact = layout == "compact"
         ctx.transpose_weights = layout == "transpose"
+        ctx.retain_routes = layout == "retain"
         a, b, mix = _bf(u1), _bf(u2), mix.contiguous()
         g = torch.empty((m, h_), dtype=torch.bfloat16, device=a.device)
         if compact:
@@ -395,13 +422,13 @@ class Ragged(torch.autograd.Function):
         o = torch.empty((m, D), dtype=torch.bfloat16, device=a.device)
         _out[(tiles * (D // OUT_CFG[0]),)](h, _bfw(down), t["order"], t["te"], t["tf"], t["tl"], o, h_, h_, True, D, BM, OUT_CFG[0],
                                            num_warps=OUT_CFG[1])
-        ctx.save_for_backward(a, b, g, u, mix)
+        ctx.save_for_backward(a, b, g, u, mix, o if ctx.retain_routes else None)
         ctx.t, ctx.masters, ctx.views, ctx.shared = t, masters, views, s is not None
         return _sum_routes(o, k, mix)
 
     @staticmethod
     def backward(ctx, dy):
-        a, b, g, u, mix = ctx.saved_tensors
+        a, b, g, u, mix, routes = ctx.saved_tensors
         t, (gate, up, down) = ctx.t, (ctx.masters if ctx.views is None else ctx.views)
         g_master, u_master, d_master = ctx.masters
         n, k = mix.shape
@@ -411,7 +438,7 @@ class Ragged(torch.autograd.Function):
         tiles = len(t["te"])
         dy32, dy = dy.detach().float().contiguous(), _bf(dy)
         dg, du, hm = torch.empty_like(g), torch.empty_like(g), torch.empty_like(g)
-        dmix = torch.empty(n * k, dtype=torch.float32, device=dy.device)
+        dmix = torch.empty(n * k, dtype=torch.float32, device=dy.device) if routes is None else None
         if HG_SPLIT is None:
             _hidden_grad[(tiles,)](dy, dy32, _bfw(down), g, u, mix, t["tok"], t["order"], t["te"], t["tf"], t["tl"], dg, du, hm,
                                    dmix, h_, D, BM, 32, num_warps=4)
@@ -423,6 +450,8 @@ class Ragged(torch.autograd.Function):
             _hidden_epi[(triton.cdiv(len(g), er),)](acc, g, u, mix, t["order"], dg, du, hm, len(g), h_, er,
                                                      t["tok"] if compact else None, num_warps=ew)
             del acc
+            if routes is not None:
+                dmix = _saved_mix_grad(routes, dy32)
         wn, wk, ww = WG_CFG
         grid = (e_ * (D // wn),)
         # On sm89 expose more independent output tiles for 64 wide experts.

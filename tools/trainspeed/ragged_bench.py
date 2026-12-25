@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--shared-up", type=int, default=64, help="hybrid half-shared up width (T64_HYBRID_SHARED)")
     ap.add_argument("--topk", type=int, default=16)
     ap.add_argument("--modes", help="Comma-separated launch configs. adopted uses the trainer's own device settings.")
-    ap.add_argument("--layouts", help="Compare 0,compact,transpose on adopted tiles with the live BF16 weight cache")
+    ap.add_argument("--layouts", help="Compare 0,compact,transpose or 0,retain (wide) on adopted tiles with the live BF16 weight cache")
     ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
     a = ap.parse_args()
     if a.calls_per_refresh is not None and a.calls_per_refresh <= 0:
@@ -68,8 +68,11 @@ def main():
     if a.layouts:
         if a.modes or not hasattr(R, "_LAYOUT") or cap not in R.TUNED_CFG:
             ap.error("--layouts requires the layout-capable trainer and a tuned GPU, without --modes")
-        if a.layouts not in ("0,compact", "0,transpose", "0,compact,transpose"):
-            ap.error("Start with layout 0 and specify compact, transpose or both")
+        base, *layouts = a.layouts.split(",")
+        if base != "0" or not layouts or not set(layouts) <= {"compact", "transpose", "retain"}:
+            ap.error("Start with 0 and choose compact, transpose or retain")
+        if "retain" in a.layouts and a.topk != 8:
+            ap.error("Route retention is available for the wide top-8 shape")
         if (a.experts, a.hidden, a.shared_up, a.topk) not in ((64, 256, 128, 8), (128, 128, 64, 16)):
             ap.error("Unsupported compact layout shape")
         R._cap = cap
@@ -133,6 +136,8 @@ def main():
             raise RuntimeError("Requested layout was not selected by the trainer")
         if a.layouts and bool(getattr(y.grad_fn, "transpose_weights", False)) != (layout == "transpose"):
             raise RuntimeError("Unexpected weight layout in the trainer")
+        if a.layouts and bool(getattr(y.grad_fn, "retain_routes", False)) != (layout == "retain"):
+            raise RuntimeError("Unexpected saved-route policy in the trainer")
         got = dict(y=y.detach().clone(), **{nm: x.grad.detach().clone() for nm, x in
                    dict(u1=u1, u2=u2, s=s, mix=mix, gate=gate, up=up, down=down).items()})
         if ref is None:
@@ -146,6 +151,7 @@ def main():
                                      bwd_ms=round(both - fwd, 4), total_ms=round(both, 4),
                                      extra_refresh_ms=round(refresh_ms, 4),
                                      extra_cached_bytes=(gate.numel() + up.numel()) * 2 if layout == "transpose" else 0,
+                                     route_bytes_per_visit=n * k * D * 2 if layout == "retain" else 0,
                                      bit_identical=all(same.values()), rel_diff=diff)
         if a.calls_per_refresh:
             result["modes"][name]["estimated_ms_with_refresh"] = round(both + refresh_ms / a.calls_per_refresh, 4)

@@ -48,7 +48,7 @@ class LayoutTest(unittest.TestCase):
         weights = tuple(torch.empty(*shape, device="meta") for shape in
                         ((64, 256, 512), (64, 128, 512), (64, 512, 256)))
         shared = torch.empty(1, 128)
-        for layout in ("compact", "transpose"):
+        for layout in ("retain", "compact", "transpose"):
             r._LAYOUT = layout
             masters = tuple(torch.nn.Parameter(w) for w in weights)
             self.assertEqual(r._layout((8, 9), masters, 8, shared, None), layout)
@@ -58,6 +58,19 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(r._layout((9, 0), masters, 8, shared, None), "0")
         r._W_CACHE = False
         self.assertEqual(r._layout((8, 6), masters, 8, shared, None), "0")
+
+    def test_retain_preserves_fp32_router_signal(self):
+        # A real FP32 gradient can disappear if rounded to BF16 before
+        # multiplication. The route pair nearly cancels in this example.
+        routes = torch.zeros(8, 512, dtype=torch.bfloat16)
+        routes[:, :2] = torch.tensor([1.0, -1.0])
+        dy = torch.zeros(1, 512)
+        dy[:, :2] = torch.tensor([1.0, 1.0001])
+        got = self.r._saved_mix_grad(routes, dy)
+        self.assertEqual(got.dtype, torch.float32)
+        self.assertTrue(torch.all(got != 0))
+        self.assertTrue(torch.all(self.r._route_vjp(routes, dy.bfloat16().float()) == 0))
+        torch.testing.assert_close(got, (dy[:, 0] - dy[:, 1]).expand_as(got), rtol=0, atol=0)
 
     def test_transpose_refresh(self):
         r = self.r
@@ -116,6 +129,7 @@ class LayoutTest(unittest.TestCase):
             y, counts = r.ragged_experts(*inputs[:3], expert, *params, inputs[3])
             self.assertEqual(y.grad_fn.compact, mode == "compact")
             self.assertEqual(y.grad_fn.transpose_weights, mode == "transpose")
+            self.assertEqual(y.grad_fn.retain_routes, mode == "retain")
             self.assertTrue(torch.equal(counts, torch.bincount(expert.flatten(), minlength=e)))
             y.backward(dy)
             return (y.detach(), *(v.grad for v in (*inputs, *params)))
@@ -125,14 +139,19 @@ class LayoutTest(unittest.TestCase):
         ref = step("0")
         opt.step()
         updated = tuple(w.detach().clone() for w in params)
-        for mode in ("transpose", "compact"):
+        modes = ("retain", "transpose", "compact") if k == 8 else ("transpose", "compact")
+        for mode in modes:
             with torch.no_grad():
                 for w, old in zip(params, initial):
                     w.copy_(old)
             got = step(mode)
             for name, a, b in zip(("out", "a", "b", "shared", "mix", "gate", "up", "down"), ref, got):
                 with self.subTest(layout=mode, tensor=name):
-                    torch.testing.assert_close(a, b, atol=0, rtol=0)
+                    if mode == "retain" and name == "mix":
+                        # FP32 sum order differs between PyTorch and the BK-wide loop.
+                        torch.testing.assert_close(a, b, atol=1e-7, rtol=1e-5)
+                    else:
+                        torch.testing.assert_close(a, b, atol=0, rtol=0)
             opt.step()
             for w, target in zip(params, updated):
                 torch.testing.assert_close(w, target, atol=0, rtol=0)

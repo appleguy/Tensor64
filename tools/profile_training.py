@@ -2,7 +2,7 @@
 
     python profile_training.py --out DIR [--skip N --clean N --events N --trace N] -- <training.fit args>
 
-PYTHONPATH must hold the matching revision of the `training` package, as for training.fit. Updates run in this order:
+PYTHONPATH must include the matching training package, as for training.fit. Updates run in this order:
   skip    warm-up (compiles), ignored
   clean   no instrumentation: the reference seconds per update
   events  CUDA events at phase boundaries: the time split
@@ -424,7 +424,11 @@ class Probe:
         if self.pair_state:
             calls = r["candidate_calls_per_update"]
             r["requested_layout"] = r["runtime"]["layout"]
-            r["runtime"]["layout"] = ("compact" if calls["_compact_mul"] else
+            # The compiled reduction has no stable kernel name. It is created
+            # lazily on the first CUDA backward that actually consumes routes.
+            ragged = sys.modules[module.lib.model.__package__ + ".ragged"]
+            r["runtime"]["layout"] = ("retain" if getattr(ragged, "_route_vjp_compiled", None) is not None else
+                                      "compact" if calls["_compact_mul"] else
                                       "transpose" if calls["_transpose_tiles"] else "0")
             r["runtime"]["engine"] = module.identity["engine"]
             r["requested_engine"] = module.identity["requested_engine"]
@@ -519,23 +523,11 @@ class Probe:
         if logger is None:
             return
         try:
-            c, rid = logger.experiment, logger.run_id
-            r["mlflow_run_id"] = rid
+            from training import mlflow_hook
+            r["mlflow_run_id"] = logger.run_id
             (self.out / "summary.json").write_text(json.dumps(r, indent=1) + "\n")
             (self.out / "summary.md").write_text(markdown(r))
-            for name in ("summary.json", "summary.md", "trace.json.gz", "smi.csv"):
-                c.log_artifact(rid, str(self.out / name), "profile")
-            c.set_tag(rid, "tensor64.profile", "profile_training.py")
-            c.set_tag(rid, "tensor64.reuse", "excluded: profiling run")
-            c.log_metric(rid, "profile_seconds_per_update", r["seconds_per_update"]["clean"])
-            c.log_metric(rid, "profile_tokens_per_second", r["tokens_per_second_clean"])
-            if self.pair_state:
-                c.log_metric(rid, "profile_clean_targets_per_s", r["clean_targets_per_s"])
-                c.log_metric(rid, "profile_peak_allocated_bytes", r["peak_allocated_bytes"])
-                c.set_tag(rid, "tensor64.profile.muon", r["effective_muon"])
-                c.set_tag(rid, "tensor64.profile.requested_layout", r["requested_layout"])
-                c.set_tag(rid, "tensor64.profile.layout", r["runtime"]["layout"])
-                c.set_tag(rid, "tensor64.profile.syrk_loaded", str(r["runtime"]["syrk_loaded"]))
+            mlflow_hook.finish_profile(logger, self.out, r)
         except Exception as ex:     # noqa: BLE001
             print(f"t64 profile: MLflow artifacts missing: {ex!r}", file=sys.stderr)
 
@@ -635,7 +627,7 @@ def main():
     argv = sys.argv[1:]
     if argv[:1] == ["--analyze"]:      # --analyze DIR: no run, only re-read a saved trace
         return analyze(Path(argv[1]))
-    cut = argv.index("--")
+    cut = argv.index("--") if "--" in argv else len(argv)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", required=True, type=Path, help="profile results folder")
     p.add_argument("--skip", type=int, default=32)

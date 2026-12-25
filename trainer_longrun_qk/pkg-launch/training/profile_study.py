@@ -43,7 +43,8 @@ class Shape:
 SHAPES = {"wide": Shape(64, 256, 8, "2.828", True),
           "cur": Shape(128, 128, 16, "5.657", False)}
 MODES = {"ctl": {}, "compact": {"T64_RAGGED_LAYOUT": "compact"},
-         "transpose": {"T64_RAGGED_LAYOUT": "transpose"}, "muon": {"T64_MUON_FUSED_FP32": "1"}}
+         "transpose": {"T64_RAGGED_LAYOUT": "transpose"}, "retain": {"T64_RAGGED_LAYOUT": "retain"},
+         "muon": {"T64_MUON_FUSED_FP32": "1"}}
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,9 @@ class Study:
         if self.card not in CARDS or not self.shapes or not set(self.shapes) <= SHAPES.keys():
             raise ValueError("Expected card 3070 or 4090 and shapes wide or cur")
         if not self.candidates or not set(self.candidates) <= MODES.keys() - {"ctl"}:
-            raise ValueError("Choose compact, transpose or muon. Control is automatic.")
+            raise ValueError("Choose compact, transpose, retain or muon. Control is automatic.")
+        if "retain" in self.candidates and self.shapes != ["wide"]:
+            raise ValueError("Use shapes=['wide'] for the top-8 retain experiment")
         if not isinstance(self.kernels, bool):
             raise ValueError("kernels must be a boolean")
 
@@ -115,7 +118,7 @@ class Study:
 
     def bench(self, shape, dest):
         w, s = CARDS[self.card], SHAPES[shape]
-        layouts = ["0", *(m for m in self.candidates if m in ("compact", "transpose"))]
+        layouts = ["0", *(m for m in self.candidates if "T64_RAGGED_LAYOUT" in MODES[m])]
         self.invoke(TOOLS / "trainspeed/ragged_bench.py", "--l1", L1, "--out", dest,
                     "--experts", s.experts, "--hidden", s.hidden, "--shared-up", s.hidden // 2,
                     "--topk", s.topk, "--tokens", 512 * w.micro, "--calls-per-refresh", 3 * 64 // w.micro,
@@ -128,13 +131,7 @@ def compare(control, candidate, output, kernel=None):
     from . import mlflow_hook
 
     result = paired(control, candidate)
-    mlflow = mlflow_hook._import()
-    client = mlflow.tracking.MlflowClient(tracking_uri=mlflow_hook.uri_for(candidate / "run"))
-    run = result["candidate"]["mlflow_run_id"]
-    client.set_tag(run, "tensor64.control_run_id", result["control"]["mlflow_run_id"])
-    client.log_dict(run, result, "profile/paired.json")
-    if kernel:
-        client.log_artifact(run, str(kernel), "profile")
+    mlflow_hook.log_profile_pair(candidate / "run", result, kernel)
     atomic_json(output, result)
 
 
