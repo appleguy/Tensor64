@@ -38,6 +38,6 @@ Use a separate directory per existing parent or chat save. Copy its receipt.json
 snakemake -s "$PACKAGE/workflow/chat.smk" --directory "$SAVE" --cores 1 --config stage=publish
 ```
 
-For an already packed save, supply model.npz and model.npz.json with receipt.json and use `stage=score`. Both paths run the shared scorer with NAME=held. Successful linkage to the training run is recorded in held.json. Compare the same question and partner across saves. Report the untaught set separately. The scorer's word hits and completion counts do not establish factual correctness on their own.
+For an already packed save, supply model.npz and model.npz.json with receipt.json and use `stage=score`. Both paths run the shared held scorer with `NAME=held` and the fixed everyday score through `answers.sh` with `NAME` unset. `held.json` and `everyday.json` link to the reports and training run. The everyday suite reuses matching linked console scores when available. Compare the same question and partner across saves. Report the untaught set separately. Review everyday hits, 40-piece endings and wrong bare names before deciding whether to run pass two.
 
 Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a

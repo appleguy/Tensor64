@@ -35,12 +35,15 @@ def compare(root, destination):
         folder = root / name
         receipt = finish_receipt(folder / "receipt.json")
         held = read_json(folder / "held.json")
+        everyday = read_json(folder / "everyday.json")
         if (held["export_sha256"], held["panel_sha256"]) != (receipt_id(receipt), HELD_SHA):
             raise ValueError(f"{name}: held score is from another save or panel")
+        if any(everyday[key] != held[key] for key in ("export_sha256", "mlflow_run_id")):
+            raise ValueError(f"{name}: everyday and held scores refer to different saves")
         report = Path(held["report"])
         metrics = {k: float(v) for k, v in (line.split("=", 1) for line in
                    report.with_name("metrics.txt").read_text().splitlines())}
-        result[name] = dict(held, training_run_id=receipt["run_id"],
+        result[name] = dict(held, training_run_id=receipt["run_id"], everyday=everyday,
                             metrics=metrics, net_points={
                                 key: metrics[f"{key}.own_right"] - metrics[f"{key}.other_reply_right"]
                                 for key in ("zsre", "games", "friday", "untaught")})

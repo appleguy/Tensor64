@@ -70,11 +70,17 @@ def pack(receipt, model, destination):
                        check=True)
 
 
-def score(receipt, npz, answers, out):
+def console_digests(receipt, npz):
     digest = receipt_id(receipt)
     meta = json.loads(Path(str(npz) + ".json").read_bytes())
-    if meta["checkpoint_sha256"] != digest or meta["sha256"] != file_digest(npz):
+    npz_digest = file_digest(npz)
+    if meta["checkpoint_sha256"] != digest or meta["sha256"] != npz_digest:
         raise ValueError("Console weights do not match this save")
+    return digest, npz_digest
+
+
+def score(receipt, npz, answers, out):
+    digest, _ = console_digests(receipt, npz)
     panel = answers / "held/items.json"
     if file_digest(panel) != HELD_SHA:
         raise ValueError("Wrong held items or partners")
@@ -96,6 +102,70 @@ def score(receipt, npz, answers, out):
         raise RuntimeError(f"Held score was not linked to this save. See {report.parent / 'mlflow.txt'}")
     atomic_json(out, dict(export_sha256=digest, panel_sha256=HELD_SHA, report=str(report),
                           mlflow_run_id=match[1]))
+
+
+EVERYDAY_SCORES = {"q98": "console_q98", "long": "answer_long", "reword": "reword200",
+                   "control": "answer_control"}
+
+
+def everyday_inputs(answers):
+    return [answers / "answers.sh", answers.parent / "facts-levers-20261222/everyday.tsv",
+            *[answers.parent / "wed-compare-20261223/rows" / name for name in
+              ("every.npy", "every-null.npy", "genevery.txt")],
+            answers / "long/rows/genevery.txt", answers / "long/manifest.json"]
+
+
+def linked_everyday(folder, run_id, npz_digest, prompts):
+    """Match the console bytes, fixed prompts and successful logs of an answer suite."""
+    if not (folder / "SUMMARY.md").is_file():
+        return False
+    for part, score_set in EVERYDAY_SCORES.items():
+        result = folder / part
+        try:
+            log = (result / "mlflow.txt").read_text()
+            inputs = (result / "INPUTS.txt").read_text()
+            manifest = json.loads((result / "manifest.json").read_bytes())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return False
+        if (f"score_log: {score_set} -> run {run_id} (linked)" not in log
+                or not re.search(rf"^{npz_digest}\s+.+\.npz$", inputs, re.MULTILINE)
+                or any(manifest.get(key) != value for key, value in prompts.get(part, {}).items())
+                or not all((result / name).is_file() for name in ("metrics.txt", "report.md"))):
+            return False
+    return True
+
+
+def score_everyday(held, npz, answers, out):
+    digest, npz_digest = console_digests(held, npz)
+    run_id = held["mlflow_run_id"]
+    q98 = answers.parent / "wed-compare-20261223/rows"
+    prompts = {"q98": {name: file_digest(q98 / name) for name in
+                       ("every.npy", "every-null.npy", "genevery.txt")},
+               "long": {"genevery.txt": file_digest(answers / "long/rows/genevery.txt")}}
+    long_manifest = json.loads((answers / "long/manifest.json").read_bytes())
+    if long_manifest != dict(prompts["long"], pieces=40):
+        raise ValueError("Expected the fixed 40-piece everyday prompts")
+    label = "chat-" + digest[:20]
+    folder = next((path.parent for path in sorted(answers.glob("*/SUMMARY.md"))
+                   if linked_everyday(path.parent, run_id, npz_digest, prompts)), None)
+    if folder is None:
+        env = {name: value for name, value in os.environ.items() if name not in
+               ("NAME", "VARIANT", "ROWDIR", "GENFILE", "SET", "ITEMSF", "MAN", "FACTS")}
+        subprocess.run(["bash", str(answers / "answers.sh"), str(npz.resolve()), label],
+                       env=env, check=True)
+        folder = answers / label
+        if not linked_everyday(folder, run_id, npz_digest, prompts):
+            raise RuntimeError(f"Everyday suite is incomplete or linked to another export: {folder}")
+
+    def metrics(part, prefix):
+        pairs = (line.split("=", 1) for line in (folder / part / "metrics.txt").read_text().splitlines())
+        return {key: float(value) for key, value in pairs if key.startswith(prefix)}
+
+    atomic_json(out, dict(export_sha256=digest, npz_sha256=npz_digest, mlflow_run_id=run_id,
+                          summary=str(folder / "SUMMARY.md"), q98_report=str(folder / "q98/report.md"),
+                          long_report=str(folder / "long/report.md"),
+                          long_replies=str(folder / "long/genevery"),
+                          q98_metrics=metrics("q98", "plain."), long_metrics=metrics("long", "everyday.")))
 
 
 if __name__ == "__main__":

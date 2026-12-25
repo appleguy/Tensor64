@@ -6,7 +6,7 @@ import sys
 package = Path(workflow.basedir).resolve().parent
 sys.path.insert(0, str(package))
 from training import finish_chat as finish
-from training.chat_publish import pack, score
+from training.chat_publish import everyday_inputs, pack, score, score_everyday
 
 targets = dict(compare="comparison.json", select="winner.json", known="known.json",
                pack="study.json", pass1="pass1/tracked.json")
@@ -36,8 +36,19 @@ if stage == "compare":
         run:
             score(finish.finish_receipt(input[0]), Path(input[1]), answers, Path(output[0]))
 
+    rule everyday:
+        wildcard_constraints: arm="main|facts"
+        input:
+            "{arm}/held.json", "{arm}/model.npz", "{arm}/model.npz.json",
+            list(map(str, everyday_inputs(answers)))
+        output: "{arm}/everyday.json"
+        run:
+            score_everyday(finish.read_json(input[0]), Path(input[1]), answers, Path(output[0]))
+
     rule compare:
-        input: [f"{arm}/{name}" for arm in finish.FINISHES for name in ("held.json", "receipt.json")]
+        input:
+            [f"{arm}/{name}" for arm in finish.FINISHES for name in
+             ("held.json", "everyday.json", "receipt.json")]
         output: "comparison.json"
         run:
             finish.compare(Path.cwd(), Path(output[0]))

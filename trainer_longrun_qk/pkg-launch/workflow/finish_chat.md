@@ -4,13 +4,13 @@ Use `finish_chat.smk` to compare the two finished parents, record the selected s
 
 ## Compare the finished saves
 
-On the console-score coordinator, create a study directory with `main/` and `facts/`. In each, place `receipt.json` and `export/model.pt` from its 490,000-step save. Set the existing `N1_ANSWERS` and `N1_PACK_HOME` installation variables. This compares both saves on the same panel and partner questions. `comparison.json` gives the rates and own-minus-swapped percentage points by set, with untaught answers reported separately. It links the reports for reviewing actual answers.
+On the console-score coordinator, create a study directory with `main/` and `facts/`. In each, place `receipt.json` and `export/model.pt` from its 490,000-step save. Set the existing `N1_ANSWERS` and `N1_PACK_HOME` installation variables. This compares both saves on the same held panel and partner questions and the fixed 98 everyday questions. `comparison.json` gives the rates and own-minus-swapped percentage points by held set and includes the everyday results and reply paths from `answers.sh`. Matching linked console scores are reused.
 
 ```sh
 snakemake -s "$PACKAGE/workflow/finish_chat.smk" --directory "$COMPARE" --cores 1 --config stage=compare
 ```
 
-Keep main unless review shows better free-answer transfer from facts with everyday answers intact. Review changes in written answers and consider the existing three-phrasing and ordinary-loss evidence separately from the panel's word-hit counts. Put the resulting choice in `choice.json` with `winner` (`main` or `facts`), `exports` (the `main` and `facts` export hashes from `comparison.json`) and `reason`. Run the same command with `stage=select`. Copy its `winner.json` to the training study directory.
+Keep main unless review shows better free-answer transfer from facts with everyday answers intact. Compare hits and self-ending 40-piece replies on the same everyday questions and inspect wrong bare names. Consider the three-phrasing and ordinary-loss evidence alongside the panel's word-hit counts. Put the resulting choice in `choice.json` with `winner` (`main` or `facts`), `exports` (the `main` and `facts` export hashes from `comparison.json`) and `reason`. Run the same command with `stage=select`. Copy its `winner.json` to the training study directory.
 
 ## Train the selected parent
 
@@ -32,6 +32,6 @@ Set `N1_TRAIN_PYTHON` as for the chat study. Use one 4090 allocation with `--com
 snakemake -s "$PACKAGE/workflow/finish_chat.smk" --directory "$STUDY" --cores 1 --config stage=pass1
 ```
 
-`stage=known` stops after the scoring receipt and `stage=pack` stops after the resolved `study.json`. A successful known score is linked to the selected parent's MLflow run. The first chat pass records its own linked training run and save. Publish and score that save through `chat.smk stage=publish`. If everyday answers hold up, run `chat.smk stage=pass2` in the same training study directory and publish its save the same way. Use the held panel and partners for both. Keep the original parent available for comparison.
+`stage=known` stops after the scoring receipt and `stage=pack` stops after the resolved `study.json`. A successful known score is linked to the selected parent's MLflow run. The first chat pass records its own linked training run and save. `chat.smk stage=publish` records the held score and the fixed everyday score. Compare the everyday results against the selected parent and skip pass two if replies collapse. If they hold up, run `chat.smk stage=pass2` in the same training study directory and publish its save the same way.
 
 Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a

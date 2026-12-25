@@ -10,7 +10,7 @@ if set(config) != {"stage"}:
     raise ValueError("Specify only stage=pass1, pass2, publish or score")
 stage = config["stage"]
 targets = {"pass1": "pass1/tracked.json", "pass2": "pass2/tracked.json",
-           "publish": "held.json", "score": "held.json"}
+           "publish": ["held.json", "everyday.json"], "score": ["held.json", "everyday.json"]}
 if stage not in targets:
     raise ValueError("Unknown chat stage")
 
@@ -36,7 +36,7 @@ if stage in ("pass1", "pass2"):
             "PYTHONPATH={package:q} KERAS_BACKEND=torch {python:q} -B -m training.chat study.json {wildcards.number}"
 
 else:
-    from training.chat_publish import pack, score
+    from training.chat_publish import everyday_inputs, pack, score, score_everyday
     answers = Path(os.environ["N1_ANSWERS"]).resolve()
 
     if stage == "publish":
@@ -53,3 +53,9 @@ else:
         output: "held.json"
         run:
             score(json.loads(Path(input[0]).read_bytes()), Path(input[1]), answers, Path(output[0]))
+
+    rule everyday:
+        input: "held.json", "model.npz", "model.npz.json", list(map(str, everyday_inputs(answers)))
+        output: "everyday.json"
+        run:
+            score_everyday(json.loads(Path(input[0]).read_bytes()), Path(input[1]), answers, Path(output[0]))
