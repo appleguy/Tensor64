@@ -224,7 +224,10 @@ static void vz_lay(int row, int st, int en) {
 static int vz_moved(void) {
     if (!vz || !vz->on) return 0;
     int full = vz->full; vz->runs = 0; for (int i = 0; i < vz->words; i++) { vz_lamp *l = vz->lamp + i; if (l->dr != VZ_OFF && l->a && (l->r != l->dr || l->c != l->dc)) full = 1; }
-    if (full) for (int i = 0; i < 129; i++) vz->lamp[i].dr = VZ_OFF;
+    if (full) {
+        for (int i = 0; i < vz->words; i++) vz->lamp[i].dr = VZ_OFF;
+        vz->lamp[128].dr = VZ_OFF;
+    }
     vz->full = 0; if (full) vz->runs = -1; return full;
 }
 /* a cell that was drawn: it covered the edge of a lamp beside it */
@@ -249,12 +252,13 @@ static uint64_t *vz_lamps_on(void) {
 static void vz_lamps(void) {
     if (!vz || !vz->on) return; const uint32_t t0 = TICKS_READ(); uint64_t *q = 0;
 #define VZ_ROOM(n) if (!q || q > vz->list + VZ_LIST - 2 - (n)) { if (q) vz_send(q); vz_wait(); if (vz_busy) { vz->skipped++; vz->full = 1; return; } q = vz_lamps_on(); clip = 0; }
+    const int words = vz->words;  /* the legend follows the active words in draw order */
     int clip = 0;
     for (int k = 0; k < vz->runs; k++) { const int r = vz->run[k].r, c = vz->run[k].c, e = vz->run[k].e; clip = 0;
-        for (int i = 0; i < 129; i++) { const vz_lamp *l = vz->lamp + i; if (!l->a || l->dr == VZ_OFF || l->dr < r - 1 || l->dr > r + 1 || l->dc > e || l->dc + l->n < c) continue;
+        for (int i = 0; i <= words; i++) { const vz_lamp *l = vz->lamp + (i == words ? 128 : i); if (!l->a || l->dr == VZ_OFF || l->dr < r - 1 || l->dr > r + 1 || l->dc > e || l->dc + l->n < c) continue;
             VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40 + 16 * c, 12 + 10 * r, 40 + 16 * e, 22 + 10 * r); clip = 1; } q = vz_glow(q, l, l->dr, l->dc); } }
     clip = 0;
-    for (int i = 0; i < 129; i++) { vz_lamp *l = vz->lamp + i; if (!l->a || l->dr != VZ_OFF || l->r == VZ_OFF) continue;
+    for (int i = 0; i <= words; i++) { vz_lamp *l = vz->lamp + (i == words ? 128 : i); if (!l->a || l->dr != VZ_OFF || l->r == VZ_OFF) continue;
         VZ_ROOM(8) if (!clip) { *q++ = VZ_PIPE; *q++ = VZ_CLIP(40, 12 + 10 * VZ_TOP, 600, 22 + 10 * VZ_LEGEND); clip = 1; } q = vz_glow(q, l, l->r, l->c); l->dr = l->r; l->dc = l->c; }
     if (q) vz_send(q); vz->ticks += TICKS_READ() - t0;
 }
