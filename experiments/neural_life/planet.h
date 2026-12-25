@@ -154,15 +154,42 @@ static void planet_init(void) {
             G = (113 + 35 * dry) * light;
             B = (71 - 12 * dry) * light;
         } else {
+#if PLANET_ICE_BLEND
+            if (r < 8) {
+                /* Blend shelf water or rocky coast toward ice. The RDP
+                   interpolates these colors with the adjacent texels. */
+                const float t = (r % 4 + 1) * .2f;
+                const float base_r = r < 4 ? 15.f : 78.f;
+                const float base_g = r < 4 ? 62.f : 118.f;
+                const float base_b = r < 4 ? 102.f : 67.f;
+                R = base_r + t * (213.f - base_r);
+                G = base_g + t * (228.f - base_g);
+                B = base_b + t * (243.f - base_b);
+            } else {
+                float light = 1.f + (2 * (r - 8) - 8) * .025f;
+                R = 213 * light;
+                G = 228 * light;
+                B = 243 * light;
+            }
+#else
             float light = 1.f + (r - 8) * .025f;
             R = 213 * light;
             G = 228 * light;
             B = 243 * light;
+#endif
         }
         p_dpal[m << 4 | r] = p_rgb(R, G, B);
     }
     for (int e = 0; e < 256; e++) { float l = p_cl(e / 44.f, 0, 1.25f); l = l * (.35f + .65f * p_cl(l, 0, 1)); p_npal[e] = p_rgb(p_cl(235 * l, 0, 230), p_cl(150 * l, 0, 176), p_cl(56 * l, 0, 84)); int f = (e - 14) * 15 / 46; p_foam[e] = f < 0 ? 0 : f > 15 ? 15 : f; }
-    for (int x = 0; x < 512; x++) { float a = x * (6.2831853f / 512); p_ice[x] = 10.5f + 1.7f * sinf(2 * a + 1) + 1.1f * sinf(5 * a) + .6f * sinf(11 * a + 2); }
+    for (int x = 0; x < LIFE_FINE_W; x++) {
+        const float a = x * (6.2831853f / LIFE_FINE_W);
+        const float edge = 10.5f + 1.7f * sinf(2 * a + 1) + 1.1f * sinf(5 * a) + .6f * sinf(11 * a + 2);
+#if PLANET_ICE_BLEND
+        p_ice[x] = 16.f * edge;
+#else
+        p_ice[x] = edge;
+#endif
+    }
     for (int d = 0; d < 1024; d++) { int r = 8 + ((d - 512) * 28 >> 7); p_rel[d] = r < 0 ? 0 : r > 15 ? 15 : r; }
     data_cache_hit_writeback(p_dpal, 512); data_cache_hit_writeback(p_npal, 512);
 }
@@ -193,7 +220,29 @@ static void planet_band(int band, int first, int rows, int g) {
         int v0 = A[31] + ((B[31] - A[31]) * fy >> 8);
         for (int c = 0; c < 33; c++) { int cc = c & 31, v1 = A[cc] + ((B[cc] - A[cc]) * fy >> 8), dv = v1 - v0, x = c * 16 - 8, n = 16, v = v0 * 16; if (!c) { x = 0; n = 8; v += 8 * dv; } if (c == 32) n = 8;
             const uint8_t *p = e + 4 + x, *u = up + 4 + x; uint8_t *w = o + x;
-            if (ice) for (; n; n--, x++, v += dv, p++, u++) { int h = (v >> 4) + d4[x & 3] * 16, m = h >> 8, r = m < 4 ? p_foam[p[0]] : p_rel[512 + p[1] + p[2] - p[0] - p[-1] + ((p[0] - u[0]) >> 1)]; if (pole < p_ice[x & 511]) { m = 15; r = p_rel[512 + ((p[1] - p[0]) >> 1)]; } o[x] = m << 4 | r; }
+            if (ice) for (; n; n--, x++, v += dv, p++, u++) {
+                int h = (v >> 4) + d4[x & 3] * 16;
+                int m = h >> 8;
+#if PLANET_ICE_BLEND
+                const int coverage = p_ice[x] + 32 - pole * 16;
+                if (coverage >= 64) {
+                    o[x] = 0xf8 | (p_rel[512 + ((p[1] - p[0]) >> 1)] >> 1);
+                    continue;
+                }
+                if (coverage > 0) {
+                    o[x] = 0xf0 | (m < 4 ? 0 : 4) | ((coverage - 1) >> 4);
+                    continue;
+                }
+#endif
+                int r = m < 4 ? p_foam[p[0]] : p_rel[512 + p[1] + p[2] - p[0] - p[-1] + ((p[0] - u[0]) >> 1)];
+#if !PLANET_ICE_BLEND
+                if (pole < p_ice[x]) {
+                    m = 15;
+                    r = p_rel[512 + ((p[1] - p[0]) >> 1)];
+                }
+#endif
+                o[x] = m << 4 | r;
+            }
             else {
                 /* Specialize spans that cannot cross the shoreline. Bounds
                    include the whole subpixel dither range and both ends. */
