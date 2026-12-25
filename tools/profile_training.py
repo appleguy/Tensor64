@@ -640,7 +640,9 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     probe = Probe(a)
     from training import fit
-    fit.run(fit.parser().parse_args(argv[cut + 1:]), callbacks=[profile_callback(probe)])
+    fit_args = fit.parser().parse_args(argv[cut + 1:])
+    fit.run(fit_args, callbacks=[profile_callback(probe)],
+            diagnostic_updates=probe.last if fit_args.pinned_parent else None)
     if not probe.done or not (a.out / "summary.json").exists():
         raise SystemExit("t64 profile: the run ended before the profile window did")
 

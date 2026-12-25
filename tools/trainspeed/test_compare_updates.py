@@ -55,6 +55,24 @@ class ProfilePair(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "batch_sha256"):
             compare(*self.roots)
 
+    def test_trained_parent_local_window(self):
+        for root in self.roots:
+            path = root / "summary.json"
+            summary = json.loads(path.read_text())
+            summary["start_step"] = 327680
+            summary["start_cursor"] = 327680 * 64
+            summary["updates"] = dict(skip=[1, 16], clean=[17, 48], events=[49, 56],
+                                      trace=[57, 59], memory=[60, 61])
+            path.write_text(json.dumps(summary))
+            path = root / "run/steps.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            rows = [dict(rows[index % len(rows)], step=327681 + index,
+                         batch_sha256=str(327681 + index)) for index in range(61)]
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        result = compare(*self.roots)
+        self.assertEqual(result["start_step"], 327680)
+        self.assertEqual(result["matched_batches"], 61)
+
     def test_wrong_base_or_inactive_gate(self):
         path = self.roots[1] / "summary.json"
         original = path.read_text()

@@ -64,6 +64,73 @@ def test_execution_and_old_checkpoint():
         check_lineage_identity(dict(old, seed=74), new, None)
 
 
+def test_parent_profile_preserves_recipe_and_binds_trace(tmp_path):
+    from training.identity import sha256_file
+    from training.trace import local_start
+
+    checkpoint = tmp_path / "step-00000002.ckpt"
+    checkpoint.write_bytes(b"synthetic checkpoint")
+    trace = tmp_path / "parent.jsonl"
+    trace.write_text('{"step": 1}\n{"step": 2}\n')
+    recipe = dict(seed=73, updates=100, looks=[2, 100],
+                  data=dict(global_rows=64, micro_rows=32, context=512, path="data"),
+                  env=dict(T64_COMPILE_VISIT="1", T64_ROUTE_ALL="1", T64_COMPILE_ROUTE="1",
+                           T64_EXPERTS="128", T64_EXPERT_HIDDEN="128", T64_TOPK="16",
+                           T64_HYBRID_SHARED="64", T64_RAGGED_TUNE="1", T64_EXPERT_BF16_CACHE="1"),
+                  execution=dict(checkpoint_every=10),
+                  model=dict(commit="old", tag="old"), commit="old",
+                  lineage=dict(schedule_tail=dict(kind="wsd-linear", decay_start=90, decay_updates=10)))
+    import copy
+    arm = dict(run_id="old-run", resolved_sha="a" * 64, graph=b"synthetic graph")
+    study = Study("4090", "base", sys.executable, "a" * 40, ["compact"], ["cur"],
+                  parent_checkpoint=str(checkpoint), parent_trace=str(trace), parent_step=2, l1="l1")
+    issued = []
+    for mode in ("ctl", "compact"):
+        with patch("training.profile_study.check_arm", return_value={**arm, "resolved": copy.deepcopy(recipe)}):
+            issued.append(study.prepare("cur", mode, tmp_path / mode / "arm"))
+    control, candidate = issued
+    assert control["looks"] == candidate["looks"] == [2, 100]
+    assert control["execution"] == candidate["execution"] == recipe["execution"]
+    assert candidate["env"] == {**control["env"], "T64_RAGGED_LAYOUT": "compact"}
+    assert control["lineage"]["parent_checkpoint_sha256"] == sha256_file(checkpoint)
+    assert control["lineage"]["schedule_tail"] == recipe["lineage"]["schedule_tail"]
+    with patch("training.profile_study.check_arm", return_value={"resolved": control}), patch.object(Study, "invoke") as invoke:
+        study.profile("cur", "ctl", tmp_path / "ctl", None)
+        args = invoke.call_args.args
+        assert args[args.index("--stop-after") + 1] == 100
+        assert args[args.index("--resume") + 1] == str(checkpoint)
+        assert "--pinned-parent" in args
+    assert local_start(tmp_path / "ctl" / "run" / "steps.jsonl") == 2
+    assert trace.read_text() == '{"step": 1}\n{"step": 2}\n'
+    bad = copy.deepcopy(recipe)
+    bad["env"]["T64_TOPK"] = "8"
+    with patch("training.profile_study.check_arm", return_value={**arm, "resolved": bad}):
+        with pytest.raises(ValueError, match="T64_TOPK"):
+            study.prepare("cur", "ctl", tmp_path / "bad")
+    with patch("training.profile_study.check_arm", return_value={"resolved": control}):
+        with pytest.raises(RuntimeError, match="fresh profile"):
+            study.profile("cur", "ctl", tmp_path / "ctl", None)
+
+
+def test_diagnostic_never_writes_due_milestone(tmp_path):
+    from unittest.mock import Mock
+    from training.module import FullN1
+
+    save = Mock()
+    module = SimpleNamespace(progress={"step": 8}, history=[{"step": 8}],
+                             model=SimpleNamespace(), output=tmp_path,
+                             trainer=SimpleNamespace(is_global_zero=True, logger=None, should_stop=True),
+                             checkpoint_every=4, stop_at=8, diagnostic_end=8,
+                             save_milestone=save)
+    FullN1.on_train_batch_end(module, None, None, 0)
+    save.assert_not_called()
+    assert (tmp_path / "steps.jsonl").read_text().strip() == '{"step": 8}'
+    module.trainer.should_stop = False
+    with pytest.raises(RuntimeError, match="callback did not stop"):
+        FullN1.on_train_batch_end(module, None, None, 0)
+    save.assert_not_called()
+
+
 def test_real_lightning_resume(tmp_path, monkeypatch):
     """Real FullN1, ranked_step, Muon, AdamW, sparse RowAdam. Two tiny CE updates."""
     monkeypatch.setenv("T64_OPT", "muon")
@@ -97,18 +164,26 @@ def test_real_lightning_resume(tmp_path, monkeypatch):
         def on_before_backward(self, trainer, pl_module, loss):
             self.calls += 1
 
-    def fit(name, stop, resume=None):
+        def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
+            if pl_module.diagnostic_end == pl_module.progress["step"]:
+                trainer.should_stop = True
+
+    def fit(name, stop, resume=None, diagnostic=False):
         torch.manual_seed(73)
         base = Tiny()
         folder = tmp_path / name
         folder.mkdir(exist_ok=True)
+        if diagnostic:
+            from training.trace import bind
+            bind(folder / "steps.jsonl", tmp_path / "split" / "steps.jsonl", 1)
         dense, sparse, params = train.optimizers(base)
         lib = SimpleNamespace(model=model, distributed=distributed,
                               schedule=SimpleNamespace(learning_rate=lambda *_: 0.001))
         rows = np.array([[[1, 2], [2, 3], [0, 0], [0, 1], [1, 1]]] * 4)
         m = FullN1(base=base, dense=dense, sparse=sparse, params=params, lib=lib, data=rows,
                    rows=2, micro=1, schedule={}, identity={"seed": 73}, output=folder, export_meta={},
-                   checkpoint_every=2, stop_at=stop, updates=2, resume_path=resume)
+                   checkpoint_every=2, stop_at=stop, updates=2, resume_path=resume,
+                   diagnostic_end=stop if diagnostic else None)
         probe = Probe(SimpleNamespace(out=folder, skip=1, clean=1, events=1, trace=1))
         hooks = Hooks()
         hooks.calls = 0
@@ -130,6 +205,11 @@ def test_real_lightning_resume(tmp_path, monkeypatch):
     assert snapshot(resumed) == snapshot(reference)
     assert resumed.history[-1]["loss"] == reference.history[-1]["loss"]
     assert resumed.progress == reference.progress
+    diagnostic = fit("diagnostic", 2, first.last_checkpoint, diagnostic=True)
+    assert snapshot(diagnostic) == snapshot(reference)
+    assert diagnostic.progress == reference.progress
+    assert diagnostic.last_checkpoint is None
+    assert not (tmp_path / "diagnostic" / "checkpoints").exists()
 
 
 def test_paired_cli_with_local_mlflow(tmp_path, monkeypatch):

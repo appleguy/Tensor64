@@ -53,7 +53,7 @@ class FullN1(pl.LightningModule):
 
     def __init__(self, *, base, dense, sparse, params, lib, data, rows, micro, schedule,
                  identity, output, export_meta, checkpoint_every, stop_at, updates, resume_path=None, kd=None, recovery=None,
-                 lineage=None):
+                 lineage=None, diagnostic_end=None):
         super().__init__()
         self.lineage = validate_lineage(lineage)
         self.model = base
@@ -82,6 +82,7 @@ class FullN1(pl.LightningModule):
         self.updates = updates
         self.resume_path = resume_path
         self.recovery = recovery
+        self.diagnostic_end = diagnostic_end
         self.kd = kd                        # optional KDStep (kd_adapter); None = the unmodified CE path
         self.loader_seed = int(identity.get("seed", 0))
         # Own generator: iter() draws its base seed from it, never from the global CPU RNG.
@@ -204,7 +205,9 @@ class FullN1(pl.LightningModule):
                 from . import mlflow_hook
                 if mlflow_hook.due(step, self.stop_at):
                     mlflow_hook.log_step(self.trainer.logger, record)
-        if step % self.checkpoint_every == 0 or step == self.stop_at:
+        if self.diagnostic_end is not None and step >= self.diagnostic_end and not self.trainer.should_stop:
+            raise RuntimeError("The diagnostic callback did not stop at the end of its window")
+        if self.diagnostic_end is None and (step % self.checkpoint_every == 0 or step == self.stop_at):
             self.save_milestone()
 
     # --- checkpoint and export -------------------------------------------

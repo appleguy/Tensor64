@@ -98,7 +98,7 @@ def execution_path(lib, requested, *, chat=False):
     return ("native" if reasons else requested), reasons
 
 
-def run(args, *, chat=None, callbacks=()) -> dict | None:
+def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | None:
     cpu = args.accelerator == "cpu"
     from . import mlflow_hook
     mlflow_hook.guard(args.output)   # refuse to train untracked (T64_MLFLOW_OFFLINE=1 to log locally)
@@ -155,6 +155,10 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
     pinned = getattr(args, "pinned_parent", False)
     if pinned and (not native or resume is None or lineage is None):
         raise ValueError("--pinned-parent requires native packing and declared checkpoint lineage")
+    if diagnostic_updates is not None:
+        if (not pinned or not callbacks or type(diagnostic_updates) is not int or diagnostic_updates <= 0
+                or lineage["parent_step"] + diagnostic_updates >= stop):
+            raise ValueError("A resumed diagnostic needs a pinned parent and a stopping callback before the stage end")
 
     lib = load_trainer(args.l1, resolved["env"], cpu, trainer_commit=resolved["model"]["commit"])
     if lib.distributed.RF.ENGRAM_LR != float(resolved["env"].get("T64_ENGRAM_LR", "1.0")):
@@ -271,7 +275,8 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
                                      binding_sha=arm["binding_sha"], env=dict(resolved["env"]), **arm["revision"]),
                     checkpoint_every=resolved["execution"]["checkpoint_every"], stop_at=stop,
                     updates=updates, resume_path=resume, kd=kd, recovery=recovery,
-                    lineage=lineage)
+                    lineage=lineage, diagnostic_end=(lineage["parent_step"] + diagnostic_updates
+                                                     if diagnostic_updates is not None else None))
     if resume is None and local_start(out / "steps.jsonl"):
         raise RuntimeError("A trace with a parent requires a checkpoint")
     if resume is None and zero:

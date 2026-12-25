@@ -23,7 +23,8 @@ rule prepare:
 
 rule resolve_arm:
     input:
-        str(Path(study.base) / "resolved.json"), str(Path(study.base) / "model.keras.json")
+        [str(Path(study.base) / "resolved.json"), str(Path(study.base) / "model.keras.json")]
+        + ([study.parent_checkpoint, study.parent_trace] if study.parent_checkpoint else [])
     output:
         arm + "resolved.json", arm + "model.keras.json"
     params:

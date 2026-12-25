@@ -59,6 +59,10 @@ class Study:
     shapes: list[str]
     kernels: bool = False
     fused_first: bool = False
+    parent_checkpoint: str | None = None
+    parent_trace: str | None = None
+    parent_step: int | None = None
+    l1: str | None = None
 
     def __post_init__(self):
         if self.card not in CARDS or not self.shapes or not set(self.shapes) <= SHAPES.keys():
@@ -75,11 +79,20 @@ class Study:
             raise ValueError("kernels must be a boolean")
         if not isinstance(self.fused_first, bool) or (self.fused_first and self.candidates != ["fused-silu"]):
             raise ValueError("fused_first requires the fused-silu study")
+        parent = (self.parent_checkpoint, self.parent_trace, self.parent_step, self.l1)
+        if any(value is not None for value in parent):
+            if (not all(value is not None for value in parent) or self.card != "4090"
+                    or self.shapes != ["cur"] or self.candidates != ["compact"]
+                    or self.kernels or self.fused_first
+                    or type(self.parent_step) is not int or self.parent_step <= 0):
+                raise ValueError("A parent profile needs checkpoint, trace, step and l1 for the current 4090 compact pair")
 
     def prepare(self, shape, mode, folder):
         arm = check_arm(Path(self.base))
         recipe = arm["resolved"]
         w, s = CARDS[self.card], SHAPES[shape]
+        if self.parent_checkpoint is not None:
+            return self.prepare_parent(arm, shape, mode, folder)
         env = recipe["env"]
         for key in ("T64_ATTN_GATE", "T64_ATTN_GATE_START", "T64_RAGGED_LAYOUT",
                     "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES",
@@ -122,6 +135,47 @@ class Study:
         atomic_json(folder / "resolved.json", recipe)
         return recipe
 
+    def prepare_parent(self, arm, shape, mode, folder):
+        """Issue a diagnostic child without changing the parent's training recipe."""
+        recipe = arm["resolved"]
+        info, env = recipe["data"], recipe["env"]
+        if (shape != "cur" or mode not in ("ctl", "compact") or recipe["seed"] != 73
+                or info["global_rows"] != 64 or info["micro_rows"] != 32 or info["context"] != 512
+                or env.get("T64_COMPILE_VISIT") != "1"
+                or self.parent_step not in recipe["looks"]):
+            raise ValueError("Parent recipe differs from the current 4090 profile")
+        expected = dict(T64_EXPERTS="128", T64_EXPERT_HIDDEN="128", T64_TOPK="16",
+                        T64_HYBRID_SHARED="64", T64_COMPILE_ROUTE="1",
+                        T64_ROUTE_ALL="1", T64_RAGGED_TUNE="1", T64_EXPERT_BF16_CACHE="1")
+        for name, value in expected.items():
+            if env.get(name) != value:
+                raise ValueError(f"Parent recipe {name} is {env.get(name)!r}, expected {value!r}")
+        if env.get("T64_ATTN_GATE", "0") not in ("0", "none"):
+            raise ValueError("Parent recipe has an attention gate")
+        index = recipe["looks"].index(self.parent_step)
+        if index + 1 >= len(recipe["looks"]):
+            raise ValueError("Parent has no following stage")
+        stop = recipe["looks"][index + 1]
+        w = CARDS[self.card]
+        if stop <= self.parent_step + w.skip + w.clean + w.events + w.trace + 2:
+            raise ValueError("Profile window reaches the parent stage stop")
+        old_lineage = recipe.get("lineage") or {}
+        lineage = dict(parent_run_id=arm["run_id"], parent_resolved_sha=arm["resolved_sha"],
+                       parent_step=self.parent_step, parent_checkpoint_sha256=sha256_file(Path(self.parent_checkpoint)),
+                       parent_trainer_commit=recipe["model"]["commit"])
+        if "schedule_tail" in old_lineage:
+            lineage["schedule_tail"] = old_lineage["schedule_tail"]
+        recipe["lineage"] = lineage
+        env.pop("T64_RAGGED_LAYOUT", None)
+        env.update(MODES[mode])
+        recipe["profile"] = dict(card=self.card, shape=shape, mode=mode, base_run_id=arm["run_id"],
+                                 declared_revision=self.revision,
+                                 profiler_sha256=sha256_file(TOOLS / "profile_training.py"))
+        recipe["run_id"] = run_id_of(recipe)
+        atomic_write(folder / "model.keras.json", arm["graph"])
+        atomic_json(folder / "resolved.json", recipe)
+        return recipe
+
     def invoke(self, *args, **settings):
         env = os.environ.copy()
         env.pop("TENSOR64_CONTROL_RUN_ID", None)
@@ -138,10 +192,21 @@ class Study:
         arm = folder / "arm"
         recipe = check_arm(arm)["resolved"]
         parent = json.loads(control.read_text())["mlflow_run_id"] if control else ""
+        extra = []
+        if self.parent_checkpoint is not None:
+            from .trace import bind
+            out = folder / "run"
+            if out.exists():
+                raise RuntimeError("Use a fresh profile output after an interrupted diagnostic")
+            out.mkdir(parents=True)
+            bind(out / "steps.jsonl", Path(self.parent_trace), self.parent_step)
+            extra = ["--resume", self.parent_checkpoint, "--pinned-parent"]
+        stop = (recipe["looks"][recipe["looks"].index(self.parent_step) + 1]
+                if self.parent_checkpoint is not None else recipe["looks"][0])
         self.invoke(TOOLS / "profile_training.py", "--out", folder,
                     "--skip", w.skip, "--clean", w.clean, "--events", w.events, "--trace", w.trace,
-                    "--", "--arm-dir", arm, "--output", folder / "run", "--l1", L1,
-                    "--data", recipe["data"]["path"], "--stop-after", recipe["looks"][0],
+                    "--", "--arm-dir", arm, "--output", folder / "run", "--l1", self.l1 or L1,
+                    "--data", recipe["data"]["path"], "--stop-after", stop, *extra,
                     T64S_PAIR_STATE="1", TENSOR64_ROLE="diagnostic", TENSOR64_CONTROL_RUN_ID=parent,
                     TENSOR64_COMPARISON=f"layout {self.card}/{shape}/{mode} {self.revision}",
                     RECOVERY_ROOT=str(folder / "recovery"))
