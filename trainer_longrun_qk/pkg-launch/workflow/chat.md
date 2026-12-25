@@ -4,6 +4,8 @@ Use `workflow/chat.smk` with one working directory per study. The only workflow 
 
 ## Training
 
+For Slurm sites using the Tensor64 MLflow task prolog, include `--comment=t64-mlflow:Tensor64-n1-chat` on the GPU `sbatch` submission. This declares the shared hook’s `Tensor64 n1-chat` experiment before the job starts. Run Snakemake inside that allocation.
+
 Place a `study.json` in the working directory. The seven fields are
 
 | Field | Input |
