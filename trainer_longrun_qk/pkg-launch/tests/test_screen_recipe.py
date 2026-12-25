@@ -22,8 +22,8 @@ def fixture_base(tmp_path, mutate=True):
     if mutate:
         data["env"].update(
             T64_RAGGED_TUNE="1", T64_EXPERT_BF16_CACHE="1", T64_DATA_PREFETCH="1",
-            T64_FLEX_ATTN="1", T64_COMPILE_VISIT="1", T64_MUON_FAST="1",
-            T64_RAGGED_LAYOUT="transpose", T64_MUON_FUSED_FP32="1", T64_RAGGED_COMPACT_TILES="1", T64_RAGGED_FUSED_SILU="1",
+            T64_FLEX_ATTN="1", T64_COMPILE_VISIT="0", T64_MUON_FAST="1",
+            T64_RAGGED_LAYOUT="transpose", T64_MUON_FUSED_FP32="1", T64_RAGGED_COMPACT_TILES="1", T64_RAGGED_FUSED_SILU="0",
             T64_ATTN_GATE="head", T64_ATTN_GATE_START="graft",
             T64_ROWADAM_COMPACT="0", T64S_PAIR_STATE="1",
         )
@@ -85,11 +85,12 @@ def test_prepare_matched_pair(tmp_path):
         assert env["T64_TOPK"] == str(spec.topk)
         assert env["T64_EXPERT_GAIN"] == spec.gain
         assert (env.get("T64_RAGGED_COMPACT_TILES") == "1") == spec.gate
-        assert "T64_RAGGED_FUSED_SILU" not in env
+        assert env["T64_RAGGED_FUSED_SILU"] == "1"
         assert (env.get("T64_ATTN_GATE") == "head") == spec.gate
         assert (env.get("T64_ATTN_GATE_START") == "fresh") == spec.gate
         for key in ("T64_RAGGED_TUNE", "T64_EXPERT_BF16_CACHE", "T64_DATA_PREFETCH",
-                    "T64_FLEX_ATTN", "T64_COMPILE_VISIT", "T64_MUON_FAST"):
+                    "T64_FLEX_ATTN", "T64_COMPILE_VISIT", "T64_COMPILE_ROUTE",
+                    "T64_ROUTE_ALL", "T64_MUON_FAST"):
             assert env[key] == "1"
         for key in ("T64_MUON_FUSED_FP32", "T64S_PAIR_STATE"):
             assert key not in env

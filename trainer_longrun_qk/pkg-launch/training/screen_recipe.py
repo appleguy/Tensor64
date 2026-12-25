@@ -64,6 +64,8 @@ def resolve_arm(base, shape, revision):
         T64_HYBRID_SHARED=str(s.hidden // 2), T64_TOPK=str(s.topk),
         T64_EXPERT_GAIN=s.gain, T64_MICRO_ROWS=str(w.micro),
         T64_ENGRAM_O3_BITS=str(w.o3_bits), T64_RAGGED_LAYOUT="compact",
+        T64_RAGGED_FUSED_SILU="1", T64_COMPILE_VISIT="1",
+        T64_COMPILE_ROUTE="1", T64_ROUTE_ALL="1",
     )
     if w.micro == 8:
         env["T64_ROWADAM_COMPACT"] = "1"
