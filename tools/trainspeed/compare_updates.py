@@ -50,6 +50,7 @@ def describe(summary, identity, steps):
     env = summary["env"]
     return dict(mlflow_run_id=summary["mlflow_run_id"], run_id=identity["identity"]["run_id"],
                 mode={k: env.get(k, "0") for k in MODES},
+                trace_calls_per_update=summary.get("candidate_calls_per_update", {}),
                 reported_micro=env.get("T64_MICRO_ROWS"), seconds_per_update=seconds / len(clean),
                 useful_targets_per_s=sum(s["valid_targets"] for s in clean) / seconds,
                 trainer_median_s=center, trainer_mad_s=median(abs(t - center) for t in times),
@@ -82,6 +83,10 @@ def compare(control, candidate):
     left, right = describe(a, ia, sa), describe(b, ib, sb)
     delta = [y["loss"] - x["loss"] for x, y in zip(sa, sb)]
     return dict(gpu=a["gpu"], capability=a["capability"], runtime=runtime,
+                shared_flags={k: a["env"].get(k, "0") for k in (
+                    "T64_RAGGED_TUNE", "T64_FLEX_ATTN", "T64_COMPILE_ATTN", "T64_COMPILE_VISIT",
+                    "T64_COMPILE_TAIL", "T64_COMPILE_ROUTE", "T64_EXPERT_BF16_CACHE", "T64_ROUTE_ALL",
+                    "T64_DATA_PREFETCH", "T64_MUON_FAST", "T64_MUON_NS_BF16", "T64_ROWADAM_COMPACT")},
                 micro_rows=a["micro_rows"], global_rows=a["global_rows"],
                 o3_bits=a["env"].get("T64_ENGRAM_O3_BITS"), windows=a["updates"],
                 start_step=a["start_step"], checkpoint=a["checkpoint"], seed=ia["identity"]["seed"],

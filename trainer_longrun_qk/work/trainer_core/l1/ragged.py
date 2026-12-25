@@ -25,6 +25,8 @@ _w_cache = {}
 #   Other GPUs keep the defaults.
 _TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
 assert _TUNE in ("0", "1"), _TUNE
+_LAYOUT = os.environ.get("T64_RAGGED_LAYOUT", "0")
+assert _LAYOUT in ("0", "compact"), _LAYOUT
 # (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
 #  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
 DEFAULT_CFG = ((4, 32), None, (128, 4), (64, 64, 4))
@@ -39,9 +41,19 @@ D = 512
 BM = 64
 
 
+def _compact(cap, masters, k, shared, views):
+    gate, up, down = masters
+    e, h, d = gate.shape
+    return (_LAYOUT == "compact" and cap in TUNED_CFG and HG_SPLIT is not None
+            and views is None and shared is not None and d == D
+            and (e, h, k) in ((64, 256, 8), (128, 128, 16))
+            and up.shape == (e, h // 2, d) and down.shape == (e, d, h)
+            and shared.size(1) == h // 2 and all(w.dtype == torch.float32 for w in masters))
+
+
 @triton.jit
 def _pair(A, B, S, WG, WU, Tok, TE, TF, TL, Gs, Us, H: tl.constexpr, P: tl.constexpr, D: tl.constexpr,
-          BM: tl.constexpr, BK: tl.constexpr):
+          BM: tl.constexpr, BK: tl.constexpr, COMPACT: tl.constexpr = False):
     t = tl.program_id(0)
     first = tl.load(TF + t)
     last = tl.load(TL + t)
@@ -65,11 +77,31 @@ def _pair(A, B, S, WG, WU, Tok, TE, TF, TL, Gs, Us, H: tl.constexpr, P: tl.const
         ag = tl.dot(a, wg, ag)
         au = tl.dot(b, wu, au)
     tl.store(Gs + m[:, None] * H + n[None, :], ag.to(tl.bfloat16), mask=ok[:, None])
-    tl.store(Us + m[:, None] * H + p[None, :], au.to(tl.bfloat16), mask=ok[:, None])
-    if P < H:
+    tl.store(Us + m[:, None] * (P if COMPACT else H) + p[None, :], au.to(tl.bfloat16), mask=ok[:, None])
+    if P < H and not COMPACT:
         q = tl.arange(0, P)
         s = tl.load(S + tok[:, None] * P + q[None, :], mask=ok[:, None], other=0.0)
         tl.store(Us + m[:, None] * H + P + q[None, :], s, mask=ok[:, None])
+
+
+@triton.jit
+def _compact_up(U, m, tok, M, H: tl.constexpr):
+    # Private rows are in expert order. The tail has just one shared row per token.
+    n = tl.arange(0, H)
+    row = tl.where(n[None, :] < H // 2, m[:, None], M + tok[:, None])
+    return tl.load(U + row * (H // 2) + n[None, :] % (H // 2), mask=m[:, None] < M, other=0.0)
+
+
+@triton.jit
+def _compact_mul(X, U, Tok, M, H: tl.constexpr, BR: tl.constexpr):
+    # Keep PyTorch's forward SiLU rounding. Overwrite only its temporary result.
+    m = tl.program_id(0) * BR + tl.arange(0, BR)
+    o = m[:, None] * H + tl.arange(0, H)[None, :]
+    tok = tl.load(Tok + m, mask=m < M, other=0)
+    x = tl.load(X + o, mask=m[:, None] < M, other=0.0)
+    u = _compact_up(U, m, tok, M, H)
+    prod = x.to(tl.float32) * u.to(tl.float32)
+    tl.store(X + o, prod.to(tl.bfloat16, fp_downcast_rounding="rtne"), mask=m[:, None] < M)
 
 
 @triton.jit
@@ -140,7 +172,7 @@ def _hidden_grad(DY, DY32, WD, Gs, Us, Mix, Tok, Order, TE, TF, TL, DG, DU, HM, 
 
 @triton.jit
 def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.constexpr, D: tl.constexpr,
-                BM: tl.constexpr, BK: tl.constexpr):
+                BM: tl.constexpr, BK: tl.constexpr, M=None):
     """First half of _hidden_grad split in two (T64_RAGGED_HG=split): the two matmuls. Writes the fp32 accumulator
     dy @ down[e] and the fp32 router gradient; _hidden_epi does the SiLU terms with the same formulas."""
     t = tl.program_id(0)
@@ -151,12 +183,16 @@ def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.c
     e = tl.load(TE + t)
     m = first + tl.arange(0, BM)
     ok = m < last
-    row = tl.load(Tok + m, mask=ok, other=0) * D
+    tok = tl.load(Tok + m, mask=ok, other=0)
+    row = tok * D
     k = tl.arange(0, BK)
     gp = tl.make_block_ptr(Gs, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
-    up = tl.make_block_ptr(Us, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
     g = tl.load(gp, boundary_check=(0,), padding_option="zero").to(tl.float32)
-    u = tl.load(up, boundary_check=(0,), padding_option="zero").to(tl.float32)
+    if M is None:
+        up = tl.make_block_ptr(Us, (last, H), (H, 1), (first, 0), (BM, H), (1, 0))
+        u = tl.load(up, boundary_check=(0,), padding_option="zero").to(tl.float32)
+    else:
+        u = _compact_up(Us, m, tok, M, H).to(tl.float32)
     hb = (((g * (1.0 / (1.0 + tl.exp(-g)))).to(tl.bfloat16).to(tl.float32)) * u).to(tl.bfloat16)
     wp = tl.make_block_ptr(WD + e * D * H, (D, H), (H, 1), (0, 0), (BK, H), (1, 0))
     acc = tl.full((BM, H), 0.0, tl.float32)
@@ -175,36 +211,46 @@ def _hidden_dot(DY, DY32, WD, Gs, Us, Order, Tok, TE, TF, TL, ACC, DMix, H: tl.c
 
 
 @triton.jit
-def _hidden_epi(ACC, Gs, Us, Mix, Order, DG, DU, HM, M, H: tl.constexpr, BR: tl.constexpr):
+def _hidden_epi(ACC, Gs, Us, Mix, Order, DG, DU, HM, M, H: tl.constexpr, BR: tl.constexpr, Tok=None):
     m = tl.program_id(0) * BR + tl.arange(0, BR)
     ok = m < M
     n = tl.arange(0, H)
     o = m[:, None] * H + n[None, :]
     g = tl.load(Gs + o, mask=ok[:, None], other=0.0).to(tl.float32)
-    u = tl.load(Us + o, mask=ok[:, None], other=0.0).to(tl.float32)
-    mix = tl.load(Mix + tl.load(Order + m, mask=ok, other=0), mask=ok, other=0.0)
+    r = tl.load(Order + m, mask=ok, other=0)
+    if Tok is None:
+        u = tl.load(Us + o, mask=ok[:, None], other=0.0).to(tl.float32)
+        du_off = o
+    else:
+        tok = tl.load(Tok + m, mask=ok, other=0)
+        u = _compact_up(Us, m, tok, M, H).to(tl.float32)
+        # Order is a permutation. Write the shared half directly in token/top-k
+        # order for _sum_routes; the private half stays sorted for both GEMMs.
+        row = tl.where(n[None, :] < H // 2, m[:, None], M + r[:, None])
+        du_off = row * (H // 2) + n[None, :] % (H // 2)
+    mix = tl.load(Mix + r, mask=ok, other=0.0)
     sig = 1.0 / (1.0 + tl.exp(-g))
     silu = (g * sig).to(tl.bfloat16).to(tl.float32)
     h = (silu * u).to(tl.bfloat16).to(tl.float32)
     dh = tl.load(ACC + o, mask=ok[:, None], other=0.0) * mix[:, None]
     tl.store(HM + o, (h * mix[:, None]).to(tl.bfloat16), mask=ok[:, None])
-    tl.store(DU + o, (dh * silu).to(tl.bfloat16), mask=ok[:, None])
+    tl.store(DU + du_off, (dh * silu).to(tl.bfloat16), mask=ok[:, None])
     tl.store(DG + o, (dh * u * sig * (1.0 + g * (1.0 - sig))).to(tl.bfloat16), mask=ok[:, None])
 
 
 @triton.jit
 def _weight_grad(L, R, Tok, Off, Grad, LDL: tl.constexpr, C: tl.constexpr, TRANS: tl.constexpr, D: tl.constexpr,
-                 BN: tl.constexpr, BK: tl.constexpr):
+                 BN: tl.constexpr, BK: tl.constexpr, PARTS: tl.constexpr = 1):
     """Grad[e] += L[rows of e]^T @ R[token of row], reduced in fp32."""
     pid = tl.program_id(0)
-    e = pid // (D // BN)
-    n = pid % (D // BN) * BN + tl.arange(0, BN)
-    c = tl.arange(0, C)
+    e = pid // (PARTS * (D // BN))
+    n = pid // PARTS % (D // BN) * BN + tl.arange(0, BN)
+    c = pid % PARTS * (C // PARTS) + tl.arange(0, C // PARTS)
     first = tl.load(Off + e)
     last = tl.load(Off + e + 1)
     if first >= last:
         return
-    acc = tl.full((C, BN), 0.0, tl.float32)
+    acc = tl.full((C // PARTS, BN), 0.0, tl.float32)
     for j in range(first, last, BK):
         k = j + tl.arange(0, BK)
         ok = k < last
@@ -277,10 +323,11 @@ def _bfw(p):
     if not (_W_CACHE and isinstance(p, torch.nn.Parameter)):  # QAT views are fresh tensors: no cache
         return _bf(p)
     hit = _w_cache.get(id(p))
-    if hit is not None and hit[0] is p and hit[1] == p._version and hit[2] == p.data_ptr():
+    if (hit is not None and hit[0] is p and hit[1] == p._version and hit[2] == p.data_ptr()
+            and hit[4] is p.untyped_storage()):
         return hit[3]
     w = _bf(p)
-    _w_cache[id(p)] = (p, p._version, p.data_ptr(), w)
+    _w_cache[id(p)] = (p, p._version, p.data_ptr(), w, p.untyped_storage())
     return w
 
 
@@ -292,13 +339,25 @@ class Ragged(torch.autograd.Function):
         n, k = mix.shape
         h_, p_ = gate.size(1), up.size(1)
         m = n * k
+        compact = ctx.compact = _compact(_cap, masters, k, s, views)
         a, b, mix = _bf(u1), _bf(u2), mix.contiguous()
         g = torch.empty((m, h_), dtype=torch.bfloat16, device=a.device)
-        u = torch.empty_like(g)
+        if compact:
+            u = g.new_empty((m + n, p_))
+            u[m:].copy_(s)
+            shared = b  # unused by the compact _pair
+        else:
+            u = torch.empty_like(g)
+            shared = _bf(s) if s is not None else b
         tiles = len(t["te"])
-        _pair[(tiles,)](a, b, _bf(s) if s is not None else b, _bfw(gate), _bfw(up), t["tok"], t["te"], t["tf"], t["tl"],
-                        g, u, h_, p_, D, BM, PAIR_CFG[1], num_warps=PAIR_CFG[0])
-        h = torch.nn.functional.silu(g) * u
+        _pair[(tiles,)](a, b, shared, _bfw(gate), _bfw(up), t["tok"], t["te"], t["tf"], t["tl"],
+                        g, u, h_, p_, D, BM, PAIR_CFG[1], compact, num_warps=PAIR_CFG[0])
+        h = torch.nn.functional.silu(g)
+        if compact:
+            br = 2048 // h_
+            _compact_mul[(triton.cdiv(m, br),)](h, u, t["tok"], m, h_, br, num_warps=4)
+        else:
+            h = h * u
         o = torch.empty((m, D), dtype=torch.bfloat16, device=a.device)
         _out[(tiles * (D // OUT_CFG[0]),)](h, _bfw(down), t["order"], t["te"], t["tf"], t["tl"], o, h_, h_, True, D, BM, OUT_CFG[0],
                                            num_warps=OUT_CFG[1])
@@ -314,6 +373,7 @@ class Ragged(torch.autograd.Function):
         n, k = mix.shape
         h_, p_ = gate.size(1), up.size(1)
         e_ = gate.size(0)
+        compact = ctx.compact
         tiles = len(t["te"])
         dy32, dy = dy.detach().float().contiguous(), _bf(dy)
         dg, du, hm = torch.empty_like(g), torch.empty_like(g), torch.empty_like(g)
@@ -325,22 +385,30 @@ class Ragged(torch.autograd.Function):
             dw, dbk, er, ew = HG_SPLIT
             acc = torch.empty(g.shape, dtype=torch.float32, device=g.device)
             _hidden_dot[(tiles,)](dy, dy32, _bfw(down), g, u, t["order"], t["tok"], t["te"], t["tf"], t["tl"], acc, dmix,
-                                  h_, D, BM, dbk, num_warps=dw)
-            _hidden_epi[(triton.cdiv(len(g), er),)](acc, g, u, mix, t["order"], dg, du, hm, len(g), h_, er, num_warps=ew)
+                                  h_, D, BM, dbk, len(g) if compact else None, num_warps=dw)
+            _hidden_epi[(triton.cdiv(len(g), er),)](acc, g, u, mix, t["order"], dg, du, hm, len(g), h_, er,
+                                                     t["tok"] if compact else None, num_warps=ew)
             del acc
         wn, wk, ww = WG_CFG
         grid = (e_ * (D // wn),)
-        _weight_grad[grid](hm, dy, t["tok"], t["off"], _master_grad(d_master), h_, h_, True, D, wn, wk, num_warps=ww)
-        _weight_grad[grid](dg, a, t["tok"], t["off"], _master_grad(g_master), h_, h_, False, D, wn, wk, num_warps=ww)
-        _weight_grad[grid](du, b, t["tok"], t["off"], _master_grad(u_master), h_, p_, False, D, wn, wk, num_warps=ww)
+        # On sm89 expose more independent output tiles for 64 wide experts.
+        # Adjacent CTAs reuse R. Neither the reduction nor the master layout changes.
+        parts = 2 if compact and _cap == (8, 9) and h_ == 256 else 1
+        wide = (grid[0] * parts,)
+        ldu = p_ if compact else h_
+        _weight_grad[wide](hm, dy, t["tok"], t["off"], _master_grad(d_master), h_, h_, True, D, wn, wk, parts, num_warps=ww)
+        _weight_grad[wide](dg, a, t["tok"], t["off"], _master_grad(g_master), h_, h_, False, D, wn, wk, parts, num_warps=ww)
+        _weight_grad[grid](du, b, t["tok"], t["off"], _master_grad(u_master), ldu, p_, False, D, wn, wk, num_warps=ww)
         o = torch.empty((n * k, D), dtype=torch.bfloat16, device=dy.device)
         args = t["order"], t["te"], t["tf"], t["tl"], o
         _out[(tiles * (D // OUT_CFG[0]),)](dg, _bfw(gate), *args, h_, h_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         da = _sum_routes(o, k)
-        _out[(tiles * (D // OUT_CFG[0]),)](du, _bfw(up), *args, h_, p_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
+        _out[(tiles * (D // OUT_CFG[0]),)](du, _bfw(up), *args, ldu, p_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         db = _sum_routes(o, k)
         ds = None
-        if ctx.shared:
+        if compact:
+            ds = _sum_routes(du.view(-1, p_)[n * k:], k)
+        elif ctx.shared:
             back = torch.empty((n * k, h_ - p_), dtype=torch.bfloat16, device=dy.device)
             back[t["order"]] = du[:, p_:]
             ds = _sum_routes(back, k)
