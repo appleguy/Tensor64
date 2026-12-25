@@ -364,7 +364,11 @@ static void p_geometry_corner(int16_t *out, pc corner, bool night) {
 }
 #endif
 
-static bool p_geometry_pack(pc a, pc b, pc c, bool night, uint64_t *output,
+static
+#if PLANET_TERRAIN_FAST
+inline __attribute__((always_inline))
+#endif
+bool p_geometry_pack(pc a, pc b, pc c, bool night, uint64_t *output,
                             float hy, float my, float mx, float hx, float height, int fraction) {
     /* The RSP uses 12 fractional bits for gradients. Fall back to
        the CPU when a factor would not fit in the signed input lane. */
@@ -493,6 +497,49 @@ static inline __attribute__((always_inline)) void p_tri(const int shade, const i
 }
 static void __attribute__((noinline)) p_day3(pc a, pc b, pc c) { p_tri(1, 0, 1, a, b, c); }
 static void __attribute__((noinline)) p_ngt3(pc a, pc b, pc c) { p_tri(1, 1, 1, a, b, c); }
+#if PLANET_TERRAIN_FAST
+/* Keep the usual textured RSP path out of the scalar attribute writer's
+   stack frame. Sorted vertices keep their paired texture coordinates. */
+static bool __attribute__((noinline)) p_terrain3(
+    const pv *a, const pv *b, const pv *c, const planet_uv_t *ta,
+    const planet_uv_t *tb, const planet_uv_t *tc, bool night) {
+    pc A = { a, NULL, ta }, B = { b, NULL, tb }, C = { c, NULL, tc };
+    if (A.p->f > B.p->f) SWP(A, B);
+    if (B.p->f > C.p->f) SWP(B, C);
+    if (A.p->f > B.p->f) SWP(A, B);
+    const int f1 = A.p->f, f2 = B.p->f, f3 = C.p->f;
+    if (f3 <= 0 || f1 >= 960 || f1 == f3) return true;
+
+    const float x1 = A.p->x, y1 = A.p->y, x2 = B.p->x;
+    const float hx = C.p->x - x1, hy = C.p->y - y1;
+    const float mx = x2 - x1, my = B.p->y - y1;
+    const float nz = hx * my - hy * mx;
+    if (nz < 1.5f && nz > -1.5f) return true;
+
+    const float k = -65536.f / nz;
+    uint64_t *o = pq + 4;
+    if (!p_geometry_pack(A, B, C, night, o, hy * k, my * k, mx * k, hx * k, hy, f1 & 3)) {
+        return false;
+    }
+
+    const float sh = hx / hy;
+    const float sm = f2 > f1 ? mx / my : 0;
+    const float sl = f3 > f2 ? (hx - mx) / (hy - my) : 0;
+    const float fy = -.25f * (f1 & 3);
+    o = pq;
+    P2(0x0e000000u | (nz < 0 ? 1u << 23 : 0) | (f3 & 0x3fff),
+       (uint32_t)(f2 & 0x3fff) << 16 | (f1 & 0x3fff));
+    P2(fx(x2), fx(sl));
+    P2(fx(x1 + fy * sh), fx(sh));
+    P2(fx(x1 + fy * sm), fx(sm));
+    p_tris++;
+    pq = o + 16;
+#ifdef PLANET_RSP_EAGER
+    p_geometry_flush_chunk();
+#endif
+    return true;
+}
+#endif
 static void __attribute__((noinline)) p_air3(pc a, pc b, pc c) { p_tri(1, 0, 0, a, b, c); }
 static inline void p_at(pv *v, float x, float y) { int X = (int)(x * 4 + 8192.5f) - 8192; v->f = (int)(y * 4 + 8192.5f) - 8192; v->x = X * .25f; v->y = v->f * .25f; }
 /* busy: a list was sent and its SYNC_FULL has not come. Not DP_STATUS: its busy bits can stand set on the console before anything was sent */
@@ -715,6 +762,16 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
                         float s0 = (j & 1) * (16 * 32), s1 = s0 + 16 * 32;
                         float ta[2] = { s0, t0 }, tc[2] = { s1, t0 }, td[2] = { s0, t1 }, te[2] = { s1, t1 };
                         #endif
+                        #if PLANET_TERRAIN_FAST
+                        if ((flags & FRONT0) && !p_terrain3(a, c, d, ta, tc, td, pass)) {
+                            if (pass) p_ngt3((pc){ a, 0, ta }, (pc){ c, 0, tc }, (pc){ d, 0, td });
+                            else p_day3((pc){ a, a->day, ta }, (pc){ c, c->day, tc }, (pc){ d, d->day, td });
+                        }
+                        if ((flags & FRONT1) && !p_terrain3(c, e, d, tc, te, td, pass)) {
+                            if (pass) p_ngt3((pc){ c, 0, tc }, (pc){ e, 0, te }, (pc){ d, 0, td });
+                            else p_day3((pc){ c, c->day, tc }, (pc){ e, e->day, te }, (pc){ d, d->day, td });
+                        }
+                        #else
                         if (pass) {
                             if (flags & FRONT0) p_ngt3((pc){ a, 0, ta }, (pc){ c, 0, tc }, (pc){ d, 0, td });
                             if (flags & FRONT1) p_ngt3((pc){ c, 0, tc }, (pc){ e, 0, te }, (pc){ d, 0, td });
@@ -722,6 +779,7 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
                             if (flags & FRONT0) p_day3((pc){ a, a->day, ta }, (pc){ c, c->day, tc }, (pc){ d, d->day, td });
                             if (flags & FRONT1) p_day3((pc){ c, c->day, tc }, (pc){ e, e->day, te }, (pc){ d, d->day, td });
                         }
+                        #endif
                     }
                 }
             }
