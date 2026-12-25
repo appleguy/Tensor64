@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 from typing import Literal
 
-from .identity import atomic_json, atomic_write, check_arm, run_id_of
+from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_file
 
 PACKAGE = Path(__file__).resolve().parents[1]
 L1 = PACKAGE.parent / "work/trainer_core/l1"
@@ -85,9 +85,21 @@ class Study:
             env.update(T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh")
         env.update(MODES[mode])
         recipe["data"]["micro_rows"] = w.micro
+        # Profiling starts fresh, including on a base whose first look was later.
+        stop = min(w.stop, recipe["updates"])
+        window = w.skip + w.clean + w.events + w.trace + 2  # final two memory samples
+        if stop <= window:
+            raise ValueError("Base schedule ends inside the measurement window")
+        recipe["looks"] = [stop]
+        every = recipe["execution"]["checkpoint_every"]
+        if every <= window or every > stop:
+            recipe["execution"]["checkpoint_every"] = stop
+        recipe.pop("lineage", None)
         recipe["model"].update(commit=self.revision, tag="profile")
         recipe.update(commit=self.revision, profile=dict(card=self.card, shape=shape, mode=mode,
-                                                       base_run_id=arm["run_id"]))
+                                                       base_run_id=arm["run_id"],
+                                                       declared_revision=self.revision,
+                                                       profiler_sha256=sha256_file(TOOLS / "profile_training.py")))
         recipe["run_id"] = run_id_of(recipe)
         atomic_write(folder / "model.keras.json", arm["graph"])
         atomic_json(folder / "resolved.json", recipe)
@@ -96,6 +108,7 @@ class Study:
     def invoke(self, *args, **settings):
         env = os.environ.copy()
         env.pop("TENSOR64_CONTROL_RUN_ID", None)
+        env.pop("TENSOR64_CONTROL_ARM_ID", None)
         env.update(settings)
         env.setdefault("KERAS_BACKEND", "torch")
         env.setdefault("T64_MLFLOW_EXPERIMENT", "Tensor64 N1 continuation")
@@ -111,7 +124,7 @@ class Study:
         self.invoke(TOOLS / "profile_training.py", "--out", folder,
                     "--skip", w.skip, "--clean", w.clean, "--events", w.events, "--trace", w.trace,
                     "--", "--arm-dir", arm, "--output", folder / "run", "--l1", L1,
-                    "--data", recipe["data"]["path"], "--stop-after", w.stop,
+                    "--data", recipe["data"]["path"], "--stop-after", recipe["looks"][0],
                     T64S_PAIR_STATE="1", TENSOR64_ROLE="diagnostic", TENSOR64_CONTROL_RUN_ID=parent,
                     TENSOR64_COMPARISON=f"layout {self.card}/{shape}/{mode} {self.revision}",
                     RECOVERY_ROOT=str(folder / "recovery"))

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import socket
 import sys
 import types
@@ -158,10 +159,33 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     return logger
 
 
+def _stage_control(client, experiment, arm_id, stage):
+    """A logical training arm can have a different MLflow run at each look."""
+    if not re.fullmatch(r"[0-9a-f]{64}", arm_id):
+        return None
+    runs = client.search_runs([experiment], f"tags.`tensor64.run_id` = '{arm_id}' AND "
+                              f"tags.`tensor64.stage` = '{stage}' AND attributes.status = 'FINISHED' "
+                              "AND tags.`tensor64.tracking` = 'complete'", max_results=2)
+    return runs[0].info.run_id if len(runs) == 1 else None
+
+
 def _identity(c, run_id, args, arm, resolved, lineage) -> None:
     """Control-reuse tags and the native training dataset input. Role/comparison are set only when declared."""
     tags = {f"tensor64.{k}": os.environ.get(f"TENSOR64_{k.upper()}") or resolved.get(k)
             for k in ("role", "comparison", "control_run_id")}
+    control = os.environ.get("TENSOR64_CONTROL_ARM_ID")
+    if control:
+        tags["tensor64.control_arm_id"] = control
+        this = c.get_run(run_id)
+        tags["tensor64.control_run_id"] = _stage_control(c, this.info.experiment_id, control,
+                                                         this.data.tags["tensor64.stage"])
+        if not tags["tensor64.control_run_id"]:
+            print("t64 mlflow: no unique completed control at this step, retaining logical link", file=sys.stderr)
+    if hasattr(args, "l1"):
+        for name in ("model.py", "train.py", "ragged.py", "muon_syrk.py"):
+            source = Path(args.l1) / name
+            if source.is_file():
+                tags[f"tensor64.loaded.{name}.sha256"] = sha256_file(source)
     if tags["tensor64.role"] not in (None, "control", "treatment", "analysis", "diagnostic"):
         print(f"t64 mlflow: unknown role {tags['tensor64.role']!r} not recorded", file=sys.stderr); tags["tensor64.role"] = None
     for key, value in resolved.get("profile", {}).items():

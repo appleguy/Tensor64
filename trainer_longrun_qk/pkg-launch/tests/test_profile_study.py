@@ -25,6 +25,11 @@ def test_resolve(tmp_path, card):
             recipe = study.prepare(shape, mode, folder)
             arm = check_arm(folder)
             ids.add(arm["run_id"])
+            stop = min(CARDS[card].stop, recipe["updates"])
+            assert recipe["looks"] == [stop]
+            assert 61 < recipe["execution"]["checkpoint_every"] <= stop
+            assert recipe["profile"]["declared_revision"] == study.revision
+            assert len(recipe["profile"]["profiler_sha256"]) == 64
             env = recipe["env"]
             assert int(env["T64_MICRO_ROWS"]) == recipe["data"]["micro_rows"] == CARDS[card].micro
             assert int(env["T64_TOPK"]) == spec.topk
@@ -41,6 +46,7 @@ def test_resolve(tmp_path, card):
         study.profile("wide", "ctl", tmp_path / "wide/ctl", None)
         args = invoke.call_args.args
         assert args[args.index("--skip")+1] == CARDS[card].skip
+        assert args[args.index("--stop-after")+1] == stop
         assert invoke.call_args.kwargs["T64S_PAIR_STATE"] == "1"
 
 
