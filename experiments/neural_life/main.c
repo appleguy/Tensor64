@@ -847,7 +847,7 @@ static void disturbance(int type,int cx,int cy,int radius) {
         }
     }
 }
-#if LIFE_PARTICLES
+#if LIFE_PARTICLES && !LIFE_PLANET
 #if LIFE_MACRO_FAST
 static float *life_macro_act_ptr(void);
 #endif
@@ -1884,7 +1884,9 @@ static void sim_step(void) {
 #if LIFE_MICRODOMAINS && !LIFE_SEPARATE_CADENCE
     micro_step();
 #endif
-#if LIFE_PARTICLES
+    /* Planet has no mote overlay. Reset still seeds motes to preserve
+       the random sequence used by subsequent world disturbances. */
+#if LIFE_PARTICLES && !LIFE_PLANET
     update_motes();
 #endif
     if(life_steps%109==0){
