@@ -93,6 +93,10 @@ class RenderWaits(unittest.TestCase):
         independent = op("integer", writes=("t2",))
         self.assertEqual(system.vr4300_cycles([load, use, independent]), 4)
         self.assertEqual(system.vr4300_cycles([load, independent, use]), 3)
+        store = op("store")
+        self.assertEqual(system.vr4300_cycles([store, load]), 4)
+        self.assertEqual(system.vr4300_cycles([store, independent, load]), 4)
+        self.assertEqual(system.vr4300_cycles([op("imul32"), independent]), 6)
         path = [op("imul32", writes=("lo",)), op("fadd", writes=("f0",)), independent]
         part = system.CpuSlice.from_vr4300_path("warm path", path, overhead_cycles=2, ram_bytes=16)
         self.assertEqual((part.cycles, part.ram_bytes), (10, 16))

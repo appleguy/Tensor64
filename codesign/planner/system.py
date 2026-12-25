@@ -47,8 +47,8 @@ _CPU_LATENCY = {
     "fmove": 1, "fadd": 3, "fmul32": 5, "fmul64": 8,
     "fdiv32": 29, "fdiv64": 58,
 }
-_CPU_SHARED_UNIT = {
-    "imul32", "imul64", "idiv32", "idiv64",
+_CPU_PIPELINE_STALL = {"imul32", "imul64", "idiv32", "idiv64"}
+_CPU_SHARED_UNIT = _CPU_PIPELINE_STALL | {
     "fmove", "fadd", "fmul32", "fmul64", "fdiv32", "fdiv64",
 }
 
@@ -69,17 +69,21 @@ def vr4300_cycles(path):
     Supply the taken path, with any executed delay-slot instruction in place.
     RDRAM misses, exceptions and interrupt costs need separate measurements.
     """
-    issue = shared_until = 0
+    issue = shared_until = dcache_until = 0
     ready = {}
     for op in path:
         latency = _CPU_LATENCY[op.kind]
         issue = max(issue, *(ready.get(reg, 0) for reg in op.reads + op.writes), 0)
+        if op.kind in ("load", "store"):
+            issue = max(issue, dcache_until)
+        if op.kind == "store":
+            dcache_until = issue + 2
         if op.kind in _CPU_SHARED_UNIT:
             issue = max(issue, shared_until)
             shared_until = issue + latency
         for reg in op.writes:
             ready[reg] = issue + latency
-        issue += 1
+        issue += latency if op.kind in _CPU_PIPELINE_STALL else 1
     return max(issue, shared_until, *ready.values())
 
 

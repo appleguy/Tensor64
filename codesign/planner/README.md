@@ -56,10 +56,11 @@ RDRAM cost. The resulting placements are forecasts for the input trace.
 
 Use measured cached-path cycles or supply a `Vr4300Op` path to
 `CpuSlice.from_vr4300_path()`. The single-issue model accounts for operand
-readiness, including the load interlock, and the shared multiply/divide/FPU
-reservation. Include executed branch delay slots and preserve the loop-carried
+readiness, the data-cache interlock after a store, integer multiply/divide
+pipeline stalls and the modeled FPU reservation. Include executed branch delay slots and preserve the loop-carried
 dependencies when enumerating repeated paths. Put cache-miss costs, polling
 and interrupts in the memory traffic or overhead inputs as appropriate.
+[NEC VR4300 manual, pp. 61–62 and 76](https://github.com/n64dev/cen64/blob/e0641c8452a3ae8edcd2bf4e46794bb4eaafc076/vr4300/docs/vr43xx.pdf)
 
 For RSP kernel changes, `system.token(rsp_cycle_delta=fn)` accepts a signed
 issue-cycle delta per launch. `fn(kind, blocks)` can compare the two kernels
