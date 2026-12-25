@@ -864,6 +864,7 @@ Enter:
     mtc0  s5, COP0_DMA_SPADDR
     mtc0  s2, COP0_DMA_RAMADDR
     mtc0  a1, COP0_DMA_WRITE
+    nop                        /* a COP0 write shows two cycles later: BUSY read at once could still be the old 0 */
     idle
     sw    s4, 0xf10(zero)
     break

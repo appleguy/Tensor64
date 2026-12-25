@@ -76,6 +76,15 @@ You cannot rebuild from this folder alone. You also need:
   power plug specific to our bench, which you must edit;
 - Python with `numpy` (and `tokenizers` for the text preview), and a C compiler.
 
+## Writing RSP kernels
+
+- An SP DMA takes DMEM cycles from the RSP core (measured on the console): a kernel that loads nearly every
+  cycle loses about one cycle per 16 bytes transferred, whatever the transfer size. Double-buffered transfers
+  otherwise hide under the computation, so fewer core instructions or fewer bytes make a kernel faster; longer
+  transfers do little. ares does not show this: time a kernel change on the console.
+- A COP0 write shows two cycles later (n64brew): leave an instruction between a DMA length write and the
+  next DMA_FULL or DMA_BUSY read.
+
 ## Speed (measured on the console)
 
 Latest build with a completed console test recorded here: commit `7eb13d23b`, current interim weights

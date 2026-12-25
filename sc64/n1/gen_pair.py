@@ -1,53 +1,45 @@
 #!/usr/bin/env python3
-"""gen_pair.py > rsp_pair.S (Tile: 440 cycles per call, instruction order in pair_order.json beside this file, solved by tensor64-quant's sched/solve_call.py): two routed experts at once, y += up(silu(gate x1) * [content x2, us] * mix), exact integers.
+"""gen_pair.py > rsp_pair.S (Tile: one loop of 431 cycles a tile with its pointer, DMA and wait instructions inside; instruction order in pair_order.json beside this file, solved by solve_pair_loop.py and solve_pair_act.py in specialists/opus-hw-20261224/pair/test): two routed experts at once, y += up(silu(gate x1) * [content x2, us] * mix), exact integers.
 
 Weights are 4-bit, two rows per byte: tiles of 32 rows x 64 columns, [2 halves][64 columns][8 bytes: row r low nibble, r+8 high] then 4 scales; 1032 bytes.
 An expert is 24 down tiles (rows 0-63 gate, 64-95 content, 8 tiles per 32 rows) and 16 up tiles. A tile adds floor((sum w x - 8 sum x) scale / 512) per row.
 Per half tile the low nibbles take vand + vmadh, then vmadn over whole bytes minus the first sum leaves the high nibbles: 3 multiplies-or-masks per 16 weights.
 Every integer sum is {lo[8], hi[8]} per 8 rows. x groups come with seeds {a >> 4, a & 15, v >> 16, v & ffff}, a = -sum x, v = 17 a.
-DMEM: tiles 000 410 | x 820 | sums c20 | seeds f20 | command fa0: x1 x2 seeds us lut out, six down stripes (address | sums address << 20), two up addresses, two shared-value addresses, step fdc, constants fe0.
-A residual block (n1_rsp.h, N1_RESIDUAL) runs as the second expert with its down stripes added into the first's sums and step -384, so y += (up + up') silu((gate + gate') x1) * [(content + content') x2, us] * mix."""
-import json, re, sys
+80 tiles in one loop: down A gate 2 x 8, B gate 2 x 8, A content 8, B content 8, up A 8, B 8 (first half of the output), A 8, B 8 (second half). The loop itself only fetches the next tile.
+All eight x groups, then half the output, stay in DMEM; they change between two passes (H1, H2, Act, Half, Most, Swap), queued ahead of the tile's own read. The loop reads DMA_FULL before it uses the sums and DMA_BUSY before the next tile.
+DMEM: x groups, or output blocks, 000 (in Act: silu table 000, us 200) | tiles 400 808 | sums c20, in the up part hidden values | seeds f20 | command fa0: x1 x2 seeds us lut out, six down stripes (address | sums address << 20), two up addresses, two shared-value addresses, step fdc, constants fe0.
+A residual block (n1_rsp.h, N1_RESIDUAL) runs as the second expert with its down stripes added into the first's sums and step -384, so y += (up + up') silu((gate + gate') x1) * [(content + content') x2, us] * mix.
+DMA status is read at least two instructions after a length write: mtc0 takes two cycles, a read just after it can still show the old state."""
+import json, sys
 from pathlib import Path
 OUT = []; P = OUT.append
-class Op:
-    def __init__(s, u, text, w, r, lat=4): s.u, s.text, s.w, s.r, s.lat, s.t = u, text, w, r, lat, None
-def V(op, d, a, b, e=''): return Op('V', f'{op:5s} $v{d:02d}, $v{a:02d}, $v{b:02d}{e}', {d}, {a, b})
-def SAR(d, w): return Op('V', f'vsar  $v{d:02d}, COP2_ACC_{w}', {d}, set())
-def L(op, d, e, off, b): return Op('S', f'{op:5s} $v{d:02d}, {e}, {off}, {b}', {d}, {d} if op == 'ldv' else set())
-def S(op, d, e, off, b): return Op('S', f'{op:5s} $v{d:02d}, {e}, {off}, {b}', set(), {d}, 1)
-def schedule(ops):
-    """VU ops stay in order (they share the accumulator); SU ops go wherever their registers allow. One of each per cycle, VU first."""
-    n = len(ops); pre = [[] for _ in ops]; lw = {}; lr = {}
-    for i, o in enumerate(ops):
-        for r in o.r:
-            if r in lw: pre[i].append((lw[r], ops[lw[r]].lat))
-        for r in o.w:
-            if r in lw: pre[i].append((lw[r], 1))
-            for j in lr.get(r, ()): pre[i].append((j, 0 if ops[j].u == 'V' and o.u == 'S' else 1))
-        for r in o.r: lr.setdefault(r, []).append(i)
-        for r in o.w: lw[r] = i; lr[r] = []
-    vu = [i for i in range(n) if ops[i].u == 'V']; su = [i for i in range(n) if ops[i].u == 'S']; t = 0; ld = {}
-    def ready(i): return all(ops[j].t is not None and t >= ops[j].t + k for j, k in pre[i])
-    while vu or su:
-        if vu and ready(vu[0]): ops[vu[0]].t = t; P('    ' + ops[vu.pop(0)].text)
-        for k, i in enumerate(su[:40]):
-            st = ops[i].text.startswith('s')
-            if ready(i) and not (st and ld.get(t - 2)): ops[i].t = t; ld[t] = not st; P('    ' + ops[i].text); del su[k]; break
-        t += 1
-    return t
-# v0-7 x, v8-15 weight bytes, v16-19 low nibbles, v20 constants, v21 seeds and scales, v22 = 4000, v23 = 400, v24 unused result
-K = {'mask': '.e0', 'one': '.e1', 'neg': '.e2', '4096': '.e3'}; D = 24
-def tile():
-    J = json.loads((Path(__file__).resolve().parent/'pair_order.json').read_text()); N = J['N']; vu = dict((t, x) for t, x in J['vu']); su = {t: J['text'][k] for k, t in J['time'].items()}; su[N] = 'jr    ra'
-    for t in range(N + 2):
+J = json.loads((Path(__file__).resolve().parent/'pair_order.json').read_text()); L, A = J['loop'], J['act']; T = L['T']
+SPILL = sorted((t, n) for n, t in L['time'].items() if t >= T and n[:2] == 'st'); assert not [n for n, t in L['time'].items() if t >= T and n[:2] != 'st']
+def spill(k=0):                                     # stores of the last tile that the loop leaves to the next pass
+    for _, n in SPILL[k:]: P('    ' + L['text'][n])
+def loop():
+    su = {t % T: n for n, t in L['time'].items()}; assert len(su) == len(L['time']); back = {'F2': 'FullDone', 'E2': 'BusyDone'}; lab = {}
+    for s in range(T - 1):
+        if s < len(L['vu']): P('    ' + L['vu'][s])
+        if s in lab: P(lab[s] + ':')
+        if s == T - 3: P('    bne   v0, sp, Tile')
+        elif s in su:
+            P('    ' + L['text'][su[s]])
+            if su[s] in back: assert s + 1 not in su; lab[s + 1] = back[su[s]]
+def act():
+    II = A['II']; vu = {}; su = {}
+    for n, t in A['time'].items():
+        for i, x in enumerate(A['text'][n]): d = vu if A['unit'][n] == 'V' else su; assert (t + i) % II not in d; d[(t + i) % II] = x
+    for s in range(II - 1):
         for u in (vu, su):
-            if t in u: P('    ' + u[t])
-    return N + 3
+            if s in u: P('    ' + u[s])
+        if s == II - 3: P('    bne   s6, s4, ActLoop')
+        if s == II - 2 and s not in vu and s not in su: P('    nop')
 P(f'/* generated by gen_pair.py. {__doc__.split(chr(10), 2)[2]} */')
 P('''#include <rsp.inc>
 .set noreorder
 .set noat
+.set nomacro
 .text
 .globl _start
 .macro idle
@@ -65,246 +57,206 @@ P('''#include <rsp.inc>
     mtc0  \\src, COP0_DMA_RAMADDR
     mtc0  \\len, \\dir
 .endm
+.macro at f                          /* where the loop goes at its next end */
+    addiu k1, zero, %lo(\\f)
+.endm
 _start:
     lw    t1, 0xfa8(zero)
     ori   t2, zero, 0xf20
     ori   t3, zero, 127
     dma   t2, t1, t3, COP0_DMA_READ      /* seeds */
-    lw    t1, 0xfa0(zero)
-    ori   s7, zero, 0x820
-    ori   t2, zero, 1023
-    dma   s7, t1, t2, COP0_DMA_READ      /* x1 */
+    lw    s3, 0xfa0(zero)
+    move  s0, zero
+    dma   zero, s3, t3, COP0_DMA_READ    /* x1, group 0 */
     ori   t1, zero, 0xfe0
     lqv   $v20, 0, 0, t1
-    lw    s1, 0xfb8(zero)
-    move  t4, zero             /* tile being multiplied */
-    ori   gp, zero, 1031
+    lw    a3, 0xfb8(zero)
+    ori   t2, zero, 0xc20
+    ori   t1, zero, 48
     vxor  $v24, $v24, $v24
     vor   $v22, $v24, $v20.e4
     vor   $v23, $v24, $v20.e5
     ctc2  zero, COP2_CTRL_VCO
-    ori   t2, zero, 0xc20
-    ori   t1, zero, 24
 1:  sqv   $v24, 0, 0, t2
-    sqv   $v24, 0, 16, t2
     addiu t1, t1, -1
     bnez  t1, 1b
-    addiu t2, t2, 32
+    addiu t2, t2, 16
+    ori   gp, zero, 1031
+    ori   t4, zero, 0x400
     full
-    dma   t4, s1, gp, COP0_DMA_READ
-    move  s6, zero             /* 4 * down stripe */
-    ori   s3, zero, 0xf20      /* seeds of this x */
+    dma   t4, a3, gp, COP0_DMA_READ      /* tile 0 */
+    ori   t4, zero, 0x600      /* middle of the tile being multiplied */
+    ori   t7, zero, 0x808      /* where the next one goes */
+    addiu t8, a3, 1032         /* and comes from */
+    ori   t9, zero, 0xc20      /* sums */
+    ori   v0, zero, 128        /* 128 * the next tile */
+    ori   a0, zero, 128        /* its group, 4 * stripe, 8 * group */
+    ori   a2, zero, 8
+    move  k0, zero             /* seeds f20 */
+    move  s1, zero             /* x: base, and the group bits that count; */
+    ori   s6, zero, 0x380
+    move  s2, zero             /* its seeds from f20 on */
+    move  s5, zero             /* group bits that count in the sums' address */
+    move  v1, zero
+    ori   sp, zero, 128 * 32
+    at    H1
     idle
-    move  s0, s7
-    jal   Preload
-    move  s2, s3
-Down:                          /* six stripes of eight tiles: A gate 2, B gate 2, A content, B content */
-    lw    t6, 0xfb8(s6)
-    move  s4, zero             /* 128 * group */
-    srl   t6, t6, 20
-    andi  t6, t6, 0xff0
-Dtile:
-    idle
-    xori  t7, t4, 0x410
-    ori   t1, zero, 0x380
-    addiu s1, s1, 1032
-    bne   s4, t1, 2f
-    addiu s5, s4, 128
-    move  s5, zero             /* last group: the next tile starts the next stripe */
-    ori   t1, zero, 20
-    beq   s6, t1, Tables
-    ori   t2, zero, 12
-    bne   s6, t2, 2f
-    lw    s1, 0xfbc(s6)
-    addiu s3, s3, 64           /* on to x2 */
-2:  dma   t7, s1, gp, COP0_DMA_READ
-    ori   t2, zero, 12
-    bne   s6, t2, 3f
-    addu  s0, s7, s5
-    lw    t1, 0xfa4(zero)      /* x2 takes the place of x1 group by group */
-    addu  t2, s7, s4
-    addu  t1, t1, s4
-    ori   t3, zero, 127
-    dma   t2, t1, t3, COP0_DMA_READ
-3:  srl   s2, s5, 4
-    jal   Tile
-    addu  s2, s2, s3
-    xori  t4, t4, 0x410
-    bnez  s5, Dtile
-    move  s4, s5
-    b     Down
-    addiu s6, s6, 4
-Tables:                        /* last down tile: silu table and us into the free buffer */
-    lw    t1, 0xfb0(zero)
+    ori   t1, zero, 0x80
+    addiu s3, s3, 128
+    ori   t2, zero, 895
+    dma   t1, s3, t2, COP0_DMA_READ      /* the other seven groups */
+Enter:                         /* what the loop does ahead of a tile */
+    move  t6, t7               /* its first pass ends the tile before: those stores go where the next tile is about to land */''')
+for n, t in L['time'].items():
+    if (n[0] == 'x' and n[1:].isdigit()) or n == 'seed': P('    ' + L['text'][n])
+AH = sorted((t, n) for n, t in L['time'].items() if t < 0); assert all(n[0] == 'w' for _, n in AH) and {n for _, n in AH} >= {'w0', 'w1', 'w2', 'w3'}
+for _, n in AH:
+    if int(n[1:]) < 8: P('    ' + L['text'][n])
+MASKS = [x for x in L['vu'][-40:] if x.startswith('vand')]; assert len(MASKS) == 4, MASKS
+for x in MASKS: P('    ' + x)
+for _, n in AH:                                  # second use of a register: after its mask
+    if int(n[1:]) >= 8: P('    ' + L['text'][n])
+P('.balign 8\nTile:'); n0 = len(OUT); loop(); nl = len(OUT) - n0
+P('    jr    k1'); P('    ' + L['text'][SPILL[0][1]] if SPILL else '    nop')
+P('''H1: lw    s3, 0xfa4(zero)      /* before tile 31, x1 is in the registers for the last time: x2 */
+    ori   s2, zero, 0x40
+    ori   t2, zero, 1023
+    ori   sp, zero, 128 * 47
+    b     Rd
+    at    H2
+H2: lw    s3, 0xfb0(zero)      /* before tile 47: the silu table */
     ori   t2, zero, 511
-    dma   zero, t1, t2, COP0_DMA_READ
-    lw    t1, 0xfac(zero)
-    ori   t2, zero, 512
-    lh    t3, 0xfde(zero)      /* shared values: 128 bytes a piece of an expert, less 1 */
-    dma   t2, t1, t3, COP0_DMA_READ
-    move  s0, s7
-    jal   Tile
-    move  s2, s3
-    idle
-    lw    s1, 0xfd0(zero)      /* up tiles of A and B, the sums so far */
-    lw    s4, 0xfd4(zero)
-    lw    s5, 0xfb4(zero)
-    dma   t4, s1, gp, COP0_DMA_READ
-/* hidden values: gate and content sums shifted and clamped, 64 table reads, two rounded products */
-    ori   t1, zero, 0xff0
-    lqv   $v19, 0, 0, t1
+    at    Act
+Rd: dma   zero, s3, t2, COP0_DMA_READ
+    b     Tile
+    addiu sp, sp, 128
+Half:                          /* before tiles 55 and 71: hidden values of B from the next tile on */
+    addiu sp, sp, 128 * 7
+    b     Flip
+    at    Most
+Most:                          /* before tiles 63 and 79: six output blocks are done; hidden values of A */
+    ori   t2, zero, 767
+    dma   zero, s3, t2, COP0_DMA_WRITE
+    at    Swap
+Flip:
+    xor   s1, s1, s7
+    xori  s2, s2, 0x40
+    b     Tile
+    addiu sp, sp, 128
+WaitFull:
+    bnez  t0, WaitFull
+    mfc0  t0, COP0_DMA_FULL
+    b     FullDone
+    nop
+WaitBusy:
+    bnez  t0, WaitBusy
+    mfc0  t0, COP0_DMA_BUSY
+    b     BusyDone
+    nop
+Swap:                          /* before tile 64, and at the end: the other two blocks, then the second half of the output */''')
+spill(1)
+P('''    ori   t1, zero, 0x300
+    addiu t3, s3, 768
+    ori   t2, zero, 255
+    dma   t1, t3, t2, COP0_DMA_WRITE
+    addiu s3, s3, 1024
+    ori   t0, zero, 128 * 81
+    beq   v0, t0, End
+    ori   t2, zero, 1023
+    dma   zero, s3, t2, COP0_DMA_READ
+    addiu sp, sp, 128 * 7
+    at    Half
+    full
+    b     Tile
+    move  t6, t7               /* the stores just made run once more in the next pass: away from the blocks being read */
+End:idle
+    break
+    nop
+/* hidden values: gate and content sums shifted and clamped, table reads, two rounded products. v0, v1 (0), a0-a3, t4, t5, t7-t9 hold the loop's state */
+Act:''')
+spill(1)
+P('''    lw    t0, 0xfac(zero)
+    ori   t1, zero, 0x200
+    lh    t2, 0xfde(zero)      /* shared values: 128 bytes a piece of an expert, less 1 */
+    dma   t1, t0, t2, COP0_DMA_READ
+    ori   k1, zero, 0xff0
+    lqv   $v19, 0, 0, k1
+    lh    s0, 0xfdc(zero)      /* added to the step to the next expert's sums: 0, or -384 when the second is a residual block, which reads the first's sums */
     ori   s6, zero, 0xc20      /* sums of this expert: gate 100, content 80 */
-    ori   s3, zero, 0xf20      /* its seeds */
-    ori   fp, zero, 0x820      /* its hidden values */
-    addiu a0, t1, 12           /* its mix */
-Act:
-    lh    k0, -36(a0)          /* where its shared values are */
-    lsv   $v18, 0, 0, a0
-    addiu a1, s6, 256
-    ori   a2, zero, 0x920      /* table offsets, a80: content, 9a0: table values */
-    ori   a3, zero, 2
-4:  ori   t9, zero, 4
-5:  lqv   $v00, 0, 0, s6
-    lqv   $v01, 0, 16, s6
-    lqv   $v02, 0, 0, a1
-    lqv   $v03, 0, 16, a1
-    addiu s6, s6, 32
-    vmudl $v24, $v00, $v19.e0
-    vmadm $v24, $v01, $v19.e0
-    vmadn $v24, $v00, $v19.e1
-    vmadh $v04, $v01, $v19.e1
-    vmudl $v24, $v02, $v19.e2
-    vmadm $v24, $v03, $v19.e2
-    vmadn $v24, $v02, $v19.e3
-    vmadh $v05, $v03, $v19.e3
-    vlt   $v04, $v04, $v20.e6
-    addiu a1, a1, 32
-    addiu t9, t9, -1
-    addiu a2, a2, 16
-    vlt   $v05, $v05, $v19.e4
-    vge   $v04, $v04, $v20.e7
-    vge   $v05, $v05, $v19.e5
-    vadd  $v04, $v04, $v04
-    sqv   $v05, 0, 0x150, a2
-    bnez  t9, 5b
-    sqv   $v04, 0, -16, a2
-    addiu a3, a3, -1
-    bnez  a3, 4b
-    move  a1, k0
-    ori   t9, zero, 0x920
-6:  lh    t0, 0(t9)
-    lh    t1, 2(t9)
-    lh    t2, 4(t9)
-    lh    t3, 6(t9)
-    lh    t0, 256(t0)
-    lh    t1, 256(t1)
-    lh    t2, 256(t2)
-    lh    t3, 256(t3)
-    addiu t9, t9, 8
-    sh    t0, 0x78(t9)
-    sh    t1, 0x7a(t9)
-    sh    t2, 0x7c(t9)
-    bne   t9, a2, 6b
-    sh    t3, 0x7e(t9)
-    ori   t9, zero, 0x9a0
-    ori   a3, zero, 2
+    subu  s5, s6, s0           /* hidden values, from 32 bytes on: over sums that are done, or that a residual block leaves empty */
+    addiu k1, k1, 12           /* its mix */
+    ori   k0, zero, 0x810      /* table addresses */
+    ori   s3, zero, 0xf60      /* its seeds */
+Expert:
+    lh    ra, -36(k1)          /* where its shared values are */
     vxor  $v06, $v06, $v06
+    lsv   $v18, 0, 0, k1
     vxor  $v07, $v07, $v07
-7:''')
-def hidden():
-    o = []
-    for i in range(4):
-        o += [L('lqv', i, 0, 16 * i, 't9'), L('lqv', 8 + i, 0, 16 * i + 0xe0, 't9')]
-    for i in range(4): o.append(V('vmulf', i, i, 8 + i))
-    for i in range(4): o.append(V('vmulf', i, i, 18, '.e0'))
-    for i in range(4): o += [V('vadd', 6 + i % 2, 6 + i % 2, i), S('sqv', i, 0, 16 * i, 'fp')]
-    return schedule(o)
-hid = hidden()
-P('''    addiu t9, t9, 64
-    addiu a3, a3, -1
-    bnez  a3, 7b
-    addiu fp, fp, 64
-    ori   t9, zero, 0x920
-    sqv   $v06, 0, 0, t9
-    sqv   $v07, 0, 16, t9
-    move  t0, zero
-8:  lh    t1, 0(t9)
-    lh    t2, 2(t9)
-    addiu t9, t9, 4
-    ori   t3, zero, 0x940
-    subu  t0, t0, t1
-    bne   t9, t3, 8b
-    subu  t0, t0, t2
+    addiu s7, s6, 256
+    vxor  $v08, $v08, $v08
+    addiu s4, s6, 128
+    vxor  $v12, $v12, $v12
+.balign 8
+ActLoop:''')
+act()
+P('''    beqz  ra, Sums             /* four passes on the content sums, the rest on the shared values */
+    addiu s4, s6, 192
+    idle
+    move  s7, ra
+    j     ActLoop
+    move  ra, zero
+Sums:''')
+for i in range(16): P(f"    {'vmadh' if i else 'vmudh'} $v24, $v20, ${'v07' if i > 7 else 'v06'}.e{i % 8}")          # times -1 in lane 2
+P('''    vsar  $v08, COP2_ACC_MD
+    vsar  $v09, COP2_ACC_HI
+    move  s1, t6               /* hidden values of A, then of B */
+    addiu t6, s5, -128
+    ssv   $v09, 4, 0, s3
+    ssv   $v08, 4, 2, s3
+    lw    t0, 0(s3)
+    addiu s6, s6, 64
+    addu  s6, s6, s0
+    move  s5, s6
     sra   t1, t0, 4
+    andi  t3, t0, 15
+    sll   t2, t0, 4
+    addu  t0, t0, t2
     sh    t1, 0(s3)
-    andi  t1, t0, 15
-    sh    t1, 2(s3)
-    sll   t1, t0, 4
-    addu  t0, t0, t1
+    sh    t3, 2(s3)
     sh    t0, 6(s3)
     sra   t0, t0, 16
     sh    t0, 4(s3)
-    lh    t0, 0xfdc(zero)      /* added to the step to the next expert's sums: 0, or -384 when the second is a residual block, which reads the first's sums */
-    ori   t1, zero, 0xf28
-    addiu s6, s6, 128
-    addu  s6, s6, t0
-    addiu a0, a0, 2
-    bne   s3, t1, Act
-    addiu s3, s3, 8
-/* up: 16 stripes, A then B. Three places for the sums: one read ahead, one in use, one written back */
-    ori   t6, zero, 0xc20
-    ori   t3, zero, 127
-    full
-    dma   t6, s5, t3, COP0_DMA_READ
-    ori   s3, zero, 0xf20
-    ori   s6, zero, 16
-    move  s0, s7
-    jal   Preload
-    move  s2, s3
-    move  a1, zero             /* sums to write back */
-Up: idle
-    ori   t3, zero, 127
-    xori  t7, t4, 0x410
-    dma   t7, s4, gp, COP0_DMA_READ
-    beqz  a1, 1f
-    addiu t2, s5, -128
-    dma   a1, t2, t3, COP0_DMA_WRITE
-1:  addiu s0, s7, 128
-    jal   Tile
-    addiu s2, s3, 8
-    xori  t4, t4, 0x410
-    idle
-    move  a1, t6
-    addiu s6, s6, -1
-    beqz  s6, 2f
-    addiu a2, t6, 128
-    addiu s1, s1, 1032
-    addiu s4, s4, 1032
-    xori  t7, t4, 0x410
-    dma   t7, s1, gp, COP0_DMA_READ
-    addiu s5, s5, 128
-    ori   t1, zero, 0xda0
-    bne   a2, t1, 3f
-    ori   t3, zero, 127
-    ori   a2, zero, 0xc20
-3:  dma   a2, s5, t3, COP0_DMA_READ
-2:  move  s0, s7
-    jal   Tile
-    move  s2, s3
-    xori  t4, t4, 0x410
-    bnez  s6, Up
-    move  t6, a2
-    ori   t3, zero, 127
-    dma   a1, s5, t3, COP0_DMA_WRITE
-    idle
-    break
-    nop
-Preload:''')
-for i in range(8): P(f'    lqv   $v{i:02d}, 0, {16 * i}, s0')
-P('''    jr    ra
-    ldv   $v21, 0, 0, s2
+    ldv   $v21, 0, 0, s3
+    ldv   $v21, 8, 0, s3
+    addiu k1, k1, 2
+    ori   t1, zero, 0xf20
+    sqv   $v21, 0, 0, s3       /* the same seeds for each of the eight places the loop reads */
+    sqv   $v21, 0, 16, s3
+    sqv   $v21, 0, 32, s3
+    sqv   $v21, 0, 48, s3
+    bne   s3, t1, Expert
+    addiu s3, s3, -64
+/* up: the first half of the output, the four half stripes and one address past them */
+    lw    s3, 0xfb4(zero)
+    ori   t2, zero, 1023
+    move  s0, s1
+    xor   s7, s1, t6           /* A <-> B */
+    dma   zero, s3, t2, COP0_DMA_READ
+    lw    t0, 0xfd0(zero)
+    lw    t1, 0xfd4(zero)
+    ori   k0, zero, 0x40       /* seeds f60 */
+    ori   s2, zero, 0x40
+    addiu t0, t0, 8 * 1032
+    addiu t3, t1, 8 * 1032
+    sw    t0, 0xfd8(zero)
+    sw    t3, 0xfdc(zero)
+    sw    t1, 0xfe0(zero)
+    ori   s5, zero, 0x380
+    move  s6, zero
+    ori   sp, zero, 128 * 56
+    b     Enter
+    at    Half
+.data
 .balign 8
-Tile:''')
-n0 = len(OUT); cyc = tile()
-P('.data\n.balign 8\n.word 0, 0')
-if __name__ == '__main__': print('\n'.join(OUT)); print('planned cycles per tile', cyc, 'instructions', len(OUT) - n0, 'hidden', hid, file=sys.stderr)
+.word 0, 0''')
+if __name__ == '__main__': print('\n'.join(OUT)); print('cycles per tile', T, 'loop instructions', nl, 'activation loop', A['II'], file=sys.stderr)
