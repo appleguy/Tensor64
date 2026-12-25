@@ -8,6 +8,7 @@ sys.path.insert(0, str(project))
 
 if "recipe" in config:
     import json
+    from training import progress_review
     from training.longrun import Recipe, prepare as prepare_arm, stage as train_stage
 
     recipe = Path(config["recipe"]).resolve()
@@ -15,9 +16,30 @@ if "recipe" in config:
     plan = Recipe(**json.loads(recipe.read_bytes()))
     stamp = "run/train{step}/files.sha256"
 
+    reviewed = "run/reviews/{step}.ok"
+    def dependency(step):
+        return (reviewed if plan.review is not None else stamp).format(step=step)
+
     rule production:
         input:
-            stamp.format(step=plan.looks[-1])
+            dependency(plan.looks[-1])
+
+    localrules: review_stage
+
+    rule review_stage:
+        input:
+            stamp,
+            lambda w: [str(p)] if (p := Path("run/reviews/inputs") / f"{w.step}.json").exists() else []
+        output:
+            reviewed
+        wildcard_constraints:
+            step="(?:" + "|".join(map(str, plan.looks)) + ")"
+        run:
+            step = int(wildcards.step)
+            result = progress_review.decide(Path.cwd(), step)
+            if result["decision"] == "hold":
+                raise ValueError(f"Review held at {step}: {result['reason']}")
+            Path(output[0]).write_text(result["decision"] + "\n")
 
     rule prepare:
         input:
@@ -32,7 +54,7 @@ if "recipe" in config:
     rule train:
         input:
             arm=rules.prepare.output,
-            prior=lambda w: [stamp.format(step=plan.previous(int(w.step)))] if int(w.step) != plan.looks[0] else []
+            prior=lambda w: [dependency(plan.previous(int(w.step)))] if int(w.step) != plan.looks[0] else []
         output:
             stamp
         wildcard_constraints:

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import progress_review
 from .trace import bind as bind_trace
 from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_file
 from .lineage import splice_digest, validate_splice_spec
@@ -29,6 +30,7 @@ class Recipe:
     comparison: str | None = None
     control_arm_id: str | None = None
     control_run_id: str | None = None
+    review: dict | None = None
 
     def __post_init__(self):
         if self.parent_step is not None:
@@ -36,6 +38,11 @@ class Recipe:
         if (not self.looks or any(type(n) is not int or n <= 0 for n in self.looks)
                 or self.looks != sorted(set(self.looks)) or not 0 < self.checkpoint_every <= self.looks[-1]):
             raise ValueError("Expected increasing look steps and a positive checkpoint interval within the run")
+
+        if self.review is not None or self.looks[-1] > 8192:
+            progress_review.validate_plan(self.review, self.looks)
+            if self.checkpoint_every != 2048:
+                raise ValueError("Reviewed runs require 2048-step recovery")
 
     def previous(self, step):
         index = self.looks.index(step)
@@ -121,6 +128,8 @@ def stage(root: Path, python: str, step: int, base: Path):
     out.mkdir(parents=True, exist_ok=True)
     previous = recipe.previous(step)
     if not (out / "receipt.json").exists():
+        if previous and recipe.review is not None:
+            progress_review.check(root, previous, step)
         args = [python, "-B", "-m", "training.fit", "--world", "1", "--arm-dir", str(root / "arm"),
                 "--output", str(out), "--l1", str(L1), "--data", data["path"], "--stop-after", str(step)]
         if previous:
