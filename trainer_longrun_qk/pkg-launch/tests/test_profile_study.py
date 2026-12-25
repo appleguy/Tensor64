@@ -222,3 +222,18 @@ def test_3070_combined_tile_study(tmp_path):
     for card, shapes in [('4090', ['wide']), ('3070', ['cur'])]:
         with pytest.raises(ValueError):
             Study(card, str(BASE), sys.executable, 'a' * 40, ['compact-tiles'], shapes)
+
+
+def test_fused_silu_is_a_single_flag_on_compiled_wide_control(tmp_path):
+    study = Study('3070', str(BASE), sys.executable, 'a' * 40, ['fused-silu'], ['wide'])
+    ctl = study.prepare('wide', 'ctl', tmp_path / 'ctl')
+    candidate = study.prepare('wide', 'fused-silu', tmp_path / 'candidate')
+    a, b = ctl['env'], candidate['env']
+    assert b == {**a, 'T64_RAGGED_FUSED_SILU': '1'}
+    assert a['T64_RAGGED_LAYOUT'] == 'compact'
+    assert a['T64_RAGGED_COMPACT_TILES'] == a['T64_COMPILE_VISIT'] == '1'
+    assert ctl['seed'] == candidate['seed'] == 73
+    assert ctl['run_id'] != candidate['run_id']
+    for card, shapes in [('4090', ['wide']), ('3070', ['cur'])]:
+        with pytest.raises(ValueError):
+            Study(card, str(BASE), sys.executable, 'a' * 40, ['fused-silu'], shapes)

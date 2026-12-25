@@ -184,6 +184,7 @@ def runtime_settings(module):
                 visit=model.COMPILE_VISIT, compact=module.sparse.compact, bf16_cache=ragged._W_CACHE,
                 tiles=[ragged.PAIR_CFG, ragged.HG_SPLIT, ragged.OUT_CFG, ragged.WG_CFG],
                 layout=getattr(ragged, "_LAYOUT", "0"),
+                fused_silu_requested=getattr(ragged, "_FUSED_SILU", False),
                 # The training path imports this helper only when a bucket is eligible.
                 syrk_loaded=model.__package__ + ".muon_syrk" in sys.modules,
                 sources={p.name: subprocess.check_output(["zhash", str(p)], text=True).split()[0]
@@ -430,6 +431,7 @@ class Probe:
             r["runtime"]["layout"] = ("retain" if getattr(ragged, "_route_vjp_compiled", None) is not None else
                                       "compact" if calls["_compact_mul"] else
                                       "transpose" if calls["_transpose_tiles"] else "0")
+            r["runtime"]["fused_silu"] = bool(getattr(ragged, "_FUSED_SILU", False) and calls["_compact_mul"] and r["runtime"]["layout"] == "compact")
             r["runtime"]["engine"] = module.identity["engine"]
             r["requested_engine"] = module.identity["requested_engine"]
             r["effective_muon"] = "syrk" if calls["_syrk"] else "torch"

@@ -10,6 +10,7 @@ import os
 import torch
 import triton
 import triton.language as tl
+from triton.language.extra import libdevice as _ld
 
 # T64_EXPERT_BF16_CACHE=1 (tensor64-trainspeed 12-24): reuse the bf16 copy of each fp32 expert stack across calls
 # until the master changes in place (optimizer step, load); same values, so bit-identical. Default 0.
@@ -27,6 +28,9 @@ _TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
 assert _TUNE in ("0", "1"), _TUNE
 _LAYOUT = os.environ.get("T64_RAGGED_LAYOUT", "0")
 assert _LAYOUT in ("0", "compact", "transpose", "retain"), _LAYOUT
+# T64_RAGGED_FUSED_SILU=1: fuse PyTorch SiLU into the compact multiply kernel. Same BF16 rounding
+# boundaries and backward; the ordinary F.silu plus _compact_mul path stays the default. Default 0.
+_FUSED_SILU = os.environ.get("T64_RAGGED_FUSED_SILU", "0") == "1"
 _wt_cache = {}
 # (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
 #  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
@@ -108,12 +112,18 @@ def _compact_up(U, m, tok, M, H: tl.constexpr):
 
 
 @triton.jit
-def _compact_mul(X, U, Tok, M, H: tl.constexpr, BR: tl.constexpr):
+def _compact_mul(X, U, Tok, M, H: tl.constexpr, BR: tl.constexpr, G=None):
     # Keep PyTorch's forward SiLU rounding. Overwrite only its temporary result.
+    # With G, read the saved g into a separate X and compute x / (1 + exp(-x)) in
+    # fp32 with libdevice exp and rounded division before the same bf16 multiply.
     m = tl.program_id(0) * BR + tl.arange(0, BR)
     o = m[:, None] * H + tl.arange(0, H)[None, :]
     tok = tl.load(Tok + m, mask=m < M, other=0)
-    x = tl.load(X + o, mask=m[:, None] < M, other=0.0)
+    if G is None:
+        x = tl.load(X + o, mask=m[:, None] < M, other=0.0)
+    else:
+        g = tl.load(G + o, mask=m[:, None] < M, other=0.0).to(tl.float32)
+        x = tl.div_rn(g, 1.0 + _ld.exp(-g)).to(tl.bfloat16, fp_downcast_rounding="rtne")
     u = _compact_up(U, m, tok, M, H)
     prod = x.to(tl.float32) * u.to(tl.float32)
     tl.store(X + o, prod.to(tl.bfloat16, fp_downcast_rounding="rtne"), mask=m[:, None] < M)
@@ -407,6 +417,7 @@ class Ragged(torch.autograd.Function):
         compact = ctx.compact = layout == "compact"
         ctx.transpose_weights = layout == "transpose"
         ctx.retain_routes = layout == "retain"
+        fused_silu = ctx.fused_silu = compact and _FUSED_SILU
         a, b, mix = _bf(u1), _bf(u2), mix.contiguous()
         g = torch.empty((m, h_), dtype=torch.bfloat16, device=a.device)
         if compact:
@@ -419,12 +430,17 @@ class Ragged(torch.autograd.Function):
         tiles = len(t["te"])
         _pair[(tiles,)](a, b, shared, _bfw(gate), _bfw(up), t["tok"], t["te"], t["tf"], t["tl"],
                         g, u, h_, p_, D, BM, PAIR_CFG[1], compact, num_warps=PAIR_CFG[0])
-        h = torch.nn.functional.silu(g)
-        if compact:
+        if fused_silu:
+            h = torch.empty_like(g)
             br = 2048 // h_
-            _compact_mul[(triton.cdiv(m, br),)](h, u, t["tok"], m, h_, br, num_warps=4)
+            _compact_mul[(triton.cdiv(m, br),)](h, u, t["tok"], m, h_, br, g, num_warps=4)
         else:
-            h = h * u
+            h = torch.nn.functional.silu(g)
+            if compact:
+                br = 2048 // h_
+                _compact_mul[(triton.cdiv(m, br),)](h, u, t["tok"], m, h_, br, num_warps=4)
+            else:
+                h = h * u
         o = torch.empty((m, D), dtype=torch.bfloat16, device=a.device)
         _out[(tiles * (D // OUT_CFG[0]),)](h, _bfw(down), t["order"], t["te"], t["tf"], t["tl"], o, h_, h_, True, D, BM, OUT_CFG[0],
                                            num_warps=OUT_CFG[1])

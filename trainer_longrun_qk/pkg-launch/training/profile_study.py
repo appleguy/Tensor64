@@ -45,7 +45,8 @@ SHAPES = {"wide": Shape(64, 256, 8, "2.828", True),
 MODES = {"ctl": {}, "compact": {"T64_RAGGED_LAYOUT": "compact"},
          "transpose": {"T64_RAGGED_LAYOUT": "transpose"}, "retain": {"T64_RAGGED_LAYOUT": "retain"},
          "muon": {"T64_MUON_FUSED_FP32": "1"},
-         "compact-tiles": {"T64_RAGGED_LAYOUT": "compact", "T64_RAGGED_COMPACT_TILES": "1"}}
+         "compact-tiles": {"T64_RAGGED_LAYOUT": "compact", "T64_RAGGED_COMPACT_TILES": "1"},
+         "fused-silu": {"T64_RAGGED_FUSED_SILU": "1"}}
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,8 @@ class Study:
             raise ValueError("Choose compact, transpose, retain or muon. Control is automatic.")
         if "compact-tiles" in self.candidates and (self.card != "3070" or self.shapes != ["wide"] or self.candidates != ["compact-tiles"]):
             raise ValueError("compact-tiles uses the wide 3070 matched compact study")
+        if "fused-silu" in self.candidates and (self.card != "3070" or self.shapes != ["wide"] or self.candidates != ["fused-silu"] or self.kernels):
+            raise ValueError("fused-silu uses the wide 3070 matched update study")
         if "retain" in self.candidates and self.shapes != ["wide"]:
             raise ValueError("Use shapes=['wide'] for the top-8 retain experiment")
         if not isinstance(self.kernels, bool):
@@ -76,7 +79,8 @@ class Study:
         w, s = CARDS[self.card], SHAPES[shape]
         env = recipe["env"]
         for key in ("T64_ATTN_GATE", "T64_ATTN_GATE_START", "T64_RAGGED_LAYOUT",
-                    "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES"):
+                    "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES",
+                    "T64_RAGGED_FUSED_SILU"):
             env.pop(key, None)
         env.update(T64_EXPERTS=str(s.experts), T64_EXPERT_HIDDEN=str(s.hidden),
                    T64_HYBRID_SHARED=str(s.hidden // 2), T64_TOPK=str(s.topk),
@@ -88,6 +92,9 @@ class Study:
             env.update(T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh")
         if self.candidates == ["compact-tiles"] and mode == "ctl":
             env["T64_RAGGED_LAYOUT"] = "compact"
+        if self.candidates == ["fused-silu"]:
+            env.update(T64_RAGGED_LAYOUT="compact", T64_RAGGED_COMPACT_TILES="1", T64_COMPILE_VISIT="1")
+            recipe["seed"] = 73
         env.update(MODES[mode])
         recipe["data"]["micro_rows"] = w.micro
         # Profiling starts fresh, including on a base whose first look was later.

@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, median
 
 
-MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32", "T64_RAGGED_COMPACT_TILES")
+MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32", "T64_RAGGED_COMPACT_TILES", "T64_RAGGED_FUSED_SILU")
 
 
 def read_profile(root):
@@ -35,6 +35,13 @@ def read_profile(root):
     if (runtime["head_gate"] != (env.get("T64_ATTN_GATE") == "head")
             or runtime["layout"] != env.get("T64_RAGGED_LAYOUT", "0")):
         raise ValueError("Requested gate or layout is absent from the running model")
+    if runtime.get("fused_silu", False) != (env.get("T64_RAGGED_FUSED_SILU", "0") == "1"):
+        raise ValueError("Requested fused SiLU is absent from the active compact path")
+    if runtime.get("fused_silu", False) and (not runtime.get("visit") or not runtime.get("compact")
+            or summary["capability"] != [8, 6] or runtime.get("hidden") != 256
+            or not runtime["head_gate"] or runtime["tiles"][0] != [8, 32]
+            or runtime["tiles"][2] != [128, 4]):
+        raise ValueError("Fused SiLU study did not run the adopted wide 3070 path")
     return summary, identity, steps
 
 
@@ -73,7 +80,7 @@ def compare(control, candidate):
                     "updates", "start_step", "start_cursor", "checkpoint", "initial_state"))
     matching(ia["identity"], ib["identity"], ("data_digest", "seed", "engine", "graph_sha"))
     matching(ia, ib, ("param_groups", "param_split"))
-    combined = b["env"].get("T64_RAGGED_COMPACT_TILES") == "1"
+    combined = a["env"].get("T64_RAGGED_COMPACT_TILES") != b["env"].get("T64_RAGGED_COMPACT_TILES")
     if combined:
         if (a["runtime"]["layout"] != "compact" or b["runtime"]["layout"] != "compact"
                 or a["capability"] != [8, 6] or a["runtime"].get("hidden") != 256
@@ -83,7 +90,7 @@ def compare(control, candidate):
                 or b["runtime"]["tiles"][2] != [128, 4]
                 or a["runtime"]["tiles"][1::2] != b["runtime"]["tiles"][1::2]):
             raise ValueError("Combined tile profile differs from the specified compact control")
-    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded") and not (combined and k == "tiles")}
+    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded", "fused_silu", "fused_silu_requested") and not (combined and k == "tiles")}
     matching(runtime, b["runtime"], runtime)
     if a["mlflow_run_id"] == b["mlflow_run_id"]:
         raise ValueError("Same MLflow run supplied twice")

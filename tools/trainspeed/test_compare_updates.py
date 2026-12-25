@@ -100,3 +100,23 @@ class CombinedTiles(ProfilePair):
         path.write_text(json.dumps(item))
         with self.assertRaisesRegex(ValueError, 'specified compact control'):
             compare(*self.roots)
+
+    def test_fused_silu_reports_active_path_on_adopted_tiles(self):
+        for i, root in enumerate(self.roots):
+            path = root / 'summary.json'
+            item = json.loads(path.read_text())
+            item['env'].update(T64_RAGGED_LAYOUT='compact', T64_RAGGED_COMPACT_TILES='1', T64_COMPILE_VISIT='1')
+            item['runtime'].update(layout='compact', hidden=256, compact=True, visit=True,
+                                   fused_silu=bool(i), fused_silu_requested=bool(i),
+                                   tiles=[[8, 32], [4, 16, 16, 4], [128, 4], [64, 64, 4]])
+            if i:
+                item['env']['T64_RAGGED_FUSED_SILU'] = '1'
+            path.write_text(json.dumps(item))
+        result = compare(*self.roots)
+        self.assertEqual(result['candidate']['mode']['T64_RAGGED_FUSED_SILU'], '1')
+        path = self.roots[1] / 'summary.json'
+        item = json.loads(path.read_text())
+        item['runtime']['fused_silu'] = False
+        path.write_text(json.dumps(item))
+        with self.assertRaisesRegex(ValueError, 'absent from the active compact path'):
+            compare(*self.roots)
