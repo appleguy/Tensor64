@@ -32,7 +32,11 @@ DEFINE_RSP_UCODE(rsp_planet_geometry);
 
 enum { PLANET_GEOMETRY_BATCH = 16, PLANET_GEOMETRY_LIMIT = 4 * PROW * PCOL };
 typedef struct {
+#if PLANET_PREPACK
+    uint64_t corner[3][2];
+#else
     int16_t corner[3][8];
+#endif
     int16_t factor[6];
     uint32_t output;
 } __attribute__((aligned(16))) planet_geometry_t;
@@ -240,11 +244,67 @@ static void planet_band(int band, int first, int rows, int g) {
 #define U(x) ((uint64_t)(x))
 #define Q(x) (*pq++ = (x))
 #define W2(a, b) Q(U((uint32_t)(a)) << 32 | (uint32_t)(b))
-typedef struct { float x, y, day[4], n, z; int f; } pv;      /* f: y in quarter pixels; x and y lie on quarters */
+typedef struct {
+    float x, y, day[4], n, z;
+    int f; /* y in quarter pixels */
+#if PLANET_PREPACK
+    uint16_t night_alpha;
+    uint64_t day_rgba;
+#endif
+} pv;
+#if PLANET_PREPACK
+typedef struct {
+    float s, t;
+    uint64_t lanes;
+} planet_uv_t;
+
+static uint16_t planet_q4(float value) {
+    return (uint16_t)(int16_t)(16.f * value);
+}
+
+static void planet_vertex_color(pv *v) {
+    v->day_rgba = U(planet_q4(v->day[0])) << 48 | U(planet_q4(v->day[1])) << 32 |
+                  U(planet_q4(v->day[2])) << 16 | planet_q4(v->day[3]);
+    v->night_alpha = planet_q4(v->n);
+}
+
+/* A strip reuses these coordinates in every column and both passes. */
+static planet_uv_t p_uv[PROW][2][3];
+
+static void planet_init_uv(void) {
+    for (int i = 0; i < PROW; i++) {
+        const int band = (int)((P_V[i] + .001f) * LIFE_FINE_BANDS);
+        for (int y = 0; y < 2; y++) {
+            const float t = (P_V[i + y] * LIFE_FINE_BANDS - band) * (BAND_ROWS * 32);
+            for (int x = 0; x < 3; x++) {
+                const float s = x * (16 * 32);
+                p_uv[i][y][x] = (planet_uv_t){
+                    .s = s, .t = t,
+                    .lanes = U(planet_q4(s)) << 48 | U(planet_q4(t)) << 32,
+                };
+            }
+        }
+    }
+}
+#endif
 static inline int32_t fx(float v) { return v > 32000.f ? 32000 << 16 : v < -32000.f ? -(32000 << 16) : (int32_t)(v * 65536.f); }
 /* one triangle. shade: 4 colours a corner; one: only its fourth value changes, the others are full; tex: s, t in 1/32 texels */
+#if PLANET_PREPACK
+typedef struct { const pv *p; const float *c; const planet_uv_t *t; } pc;
+#define UV_S(v) ((v).t->s)
+#define UV_T(v) ((v).t->t)
+#else
 typedef struct { const pv *p; const float *c, *t; } pc;
+#define UV_S(v) ((v).t[0])
+#define UV_T(v) ((v).t[1])
+#endif
 #if PLANET_RSP_GEOMETRY
+#if PLANET_PREPACK
+static inline void p_geometry_corner(uint64_t *out, pc corner, bool night) {
+    out[0] = night ? 0x0ff00ff00ff00000ull | corner.p->night_alpha : corner.p->day_rgba;
+    out[1] = corner.t->lanes;
+}
+#else
 static void p_geometry_corner(int16_t *out, pc corner, bool night) {
     for (unsigned i = 0; i < 4; i++) {
         out[i] = (int16_t)(16.f * (night ? (i == 3 ? corner.p->n : 255.f) : corner.c[i]));
@@ -253,6 +313,7 @@ static void p_geometry_corner(int16_t *out, pc corner, bool night) {
     out[5] = (int16_t)(16.f * corner.t[1]);
     out[6] = out[7] = 0;
 }
+#endif
 
 static bool p_geometry_pack(pc a, pc b, pc c, bool night, uint64_t *output,
                             float hy, float my, float mx, float hx, float height, int fraction) {
@@ -376,7 +437,7 @@ static inline __attribute__((always_inline)) void p_tri(const int shade, const i
     #define LO(p) P2((uint32_t)(p)[0] << 16 | ((p)[1] & 0xFFFF), (uint32_t)(p)[2] << 16 | ((p)[3] & 0xFFFF));
     #define OUT HI(v) HI(dx) LO(v) LO(dx) HI(de) HI(dy) LO(de) LO(dy)
     if (shade) { if (one) { for (int i = 0; i < 3; i++) { v[i] = 255 << 16; dx[i] = de[i] = dy[i] = 0; } } else { AT(0, A.c[0], B.c[0], C.c[0]) AT(1, A.c[1], B.c[1], C.c[1]) AT(2, A.c[2], B.c[2], C.c[2]) } if (one) { AT(3, A.p->n, B.p->n, C.p->n) } else { AT(3, A.c[3], B.c[3], C.c[3]) } OUT }
-    if (tex) { AT(0, A.t[0], B.t[0], C.t[0]) AT(1, A.t[1], B.t[1], C.t[1])
+    if (tex) { AT(0, UV_S(A), UV_S(B), UV_S(C)) AT(1, UV_T(A), UV_T(B), UV_T(C))
         P2((v[0] & 0xFFFF0000u) | (uint32_t)v[1] >> 16, 0); P2((dx[0] & 0xFFFF0000u) | (uint32_t)dx[1] >> 16, 0); P2((uint32_t)v[0] << 16 | (v[1] & 0xFFFF), 0); P2((uint32_t)dx[0] << 16 | (dx[1] & 0xFFFF), 0);
         P2((de[0] & 0xFFFF0000u) | (uint32_t)de[1] >> 16, 0); P2((dy[0] & 0xFFFF0000u) | (uint32_t)dy[1] >> 16, 0); P2((uint32_t)de[0] << 16 | (de[1] & 0xFFFF), 0); P2((uint32_t)dy[0] << 16 | (dy[1] & 0xFFFF), 0); }
     pq = o;
@@ -525,7 +586,11 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
         cs[j] = p_lon_cos[j] * cr0 + p_lon_sin[j] * sr0;
     }
     for (int i = 0; i <= PROW; i++) { float sy = P_V[i] * 2 - 1, c = p_lat_radius[i]; for (int j = 0; j <= PCOL; j++) { pv *v = &V[i][j]; float X = c * sn[j], z2 = c * cs[j], Y = sy * ct + z2 * st, Z = -sy * st + z2 * ct; v->z = Z; if (Z < -.45f) continue; float nl = X * PLX + Y * PLY + Z * PLZ, day = p_cl(nl * 1.5f + .08f, 0, 1.2f) / 1.2f, z = Z < 0 ? 0 : Z, rim = (1 - z) * (1 - z) * (1 - z), low = p_cl(day * 2.4f, 0, 1);
-        p_at(v, cx + R * X, cy + R * Y); v->day[0] = 255 * day; v->day[1] = 255 * day * (.72f + .28f * low); v->day[2] = 255 * day * (.5f + .5f * low); v->day[3] = 255 * p_cl(rim * day * 1.25f, 0, .95f); v->n = 255 * p_cl(.22f - nl * 2.6f, 0, 1); } }
+        p_at(v, cx + R * X, cy + R * Y); v->day[0] = 255 * day; v->day[1] = 255 * day * (.72f + .28f * low); v->day[2] = 255 * day * (.5f + .5f * low); v->day[3] = 255 * p_cl(rim * day * 1.25f, 0, .95f); v->n = 255 * p_cl(.22f - nl * 2.6f, 0, 1);
+#if PLANET_PREPACK
+        planet_vertex_color(v);
+#endif
+    } }
     TK(0) p_l ^= 1; pq = start = p_list[p_l]; p_tris = 0;
 #if PLANET_RSP_GEOMETRY
     p_geometry_count = 0;
@@ -581,8 +646,10 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
             for (int col = 0; col < PCOL / 2; col++) {
                 bool loaded = false;
                 for (int i = first; i < end; i++) {
+                    #if !PLANET_PREPACK
                     float t0 = (P_V[i] * LIFE_FINE_BANDS - band) * (BAND_ROWS * 32);
                     float t1 = (P_V[i + 1] * LIFE_FINE_BANDS - band) * (BAND_ROWS * 32);
+                    #endif
                     for (int j = col * 2; j < col * 2 + 2; j++) {
                         unsigned flags = visible[i][j];
                         if (!(flags & light) || !(flags & (FRONT0 | FRONT1))) continue;
@@ -591,8 +658,14 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
                             loaded = true;
                         }
                         const pv *a = &V[i][j], *c = &V[i][j + 1], *d = &V[i + 1][j], *e = &V[i + 1][j + 1];
+                        #if PLANET_PREPACK
+                        const int x = j & 1;
+                        const planet_uv_t *ta = &p_uv[i][0][x], *tc = ta + 1;
+                        const planet_uv_t *td = &p_uv[i][1][x], *te = td + 1;
+                        #else
                         float s0 = (j & 1) * (16 * 32), s1 = s0 + 16 * 32;
                         float ta[2] = { s0, t0 }, tc[2] = { s1, t0 }, td[2] = { s0, t1 }, te[2] = { s1, t1 };
+                        #endif
                         if (pass) {
                             if (flags & FRONT0) p_ngt3((pc){ a, 0, ta }, (pc){ c, 0, tc }, (pc){ d, 0, td });
                             if (flags & FRONT1) p_ngt3((pc){ c, 0, tc }, (pc){ e, 0, te }, (pc){ d, 0, td });
@@ -668,7 +741,11 @@ static void __attribute__((noreturn)) planet_main(void) {
 #if PLANET_RSP_GEOMETRY
     p_geometry_overlay = rspq_overlay_register(&rsp_planet_geometry);
 #endif
-    planet_init(); reset_world(); planet_ground(); for (int g = 0; g < 2; g++) for (int b = 0; b < LIFE_FINE_BANDS; b++) planet_band(b, b * 24, 24, g);
+    planet_init();
+#if PLANET_PREPACK
+    planet_init_uv();
+#endif
+    reset_world(); planet_ground(); for (int g = 0; g < 2; g++) for (int b = 0; b < LIFE_FINE_BANDS; b++) planet_band(b, b * 24, 24, g);
     float rot = .15f, spin = 0, tilt = .30f, R = 106; surface_t *shown = NULL; uint32_t f = 0, tk[6] = { 0 };
     uint32_t total_passes = 0, sample_queued = 0;
     uint32_t sample_rdp = 0, sample_dp_frames = 0, sample_vi = 0;
