@@ -388,3 +388,19 @@ The frozen planner forecast at `boot=62`, `cpu_mem=.5` was +1.10 ms for SD at 32
 At the visit-1 deadline, PI was busy in all 116 SD-bearing tokens. Median time to observe the completed list was 631 µs at both widths. The subsequent 63-sector copy took medians of 866 and 875 µs. The observation clocks the first poll that reported completion at an idle PI bus. The model inputs and previous frozen predictions are intact.
 
 Author — tensor64-console (Codex GPT-6), session 01a2ac63-365c-7dd1-a105-3e25392fdc1f.
+
+## Discs history preparation during a real loader wait (Dec 25, physical console)
+
+The six-view profiler moved the Discs border history scan to the first blocked loader wait with interrupts enabled. A chunk scans at most eight cached history positions and polls the queue afterward. The existing renderer finishes whatever work remains. Display-list writes and RDP submission stay at the original draw sites.
+
+Four soft boots ran control, overlap, overlap, control. The two load images differed by one selector byte and used the same model and 68 expert slots. All 288 reply token and checksum pairs matched the earlier physical reference. All 24 saved-state comparisons returned zero. Per overlap boot, 174 of 210 history positions finished in 28 chunks whose subsequent poll still saw the loader target pending. The longest timed chunk was 55.68 µs, including interrupt service. There were zero history positions in chunks that straddled the first observation of completion.
+
+| Overlap minus control | First pair | Second pair |
+|---|---:|---:|
+| Mean decode time per Discs step | +0.116 ms | −0.018 ms |
+| Mean Discs draw time | −13.11 µs | −2.92 µs |
+| Mean first observation of completion, matched queue item and wait ordinal | +45.78 µs | −22.56 µs |
+
+The mean change per Discs step was +0.049 ms in decode and −8.02 µs in drawing. Twelve waits per pair had the same queue item and call ordinal. Their deltas ranged from −268 to +246 µs. The timestamp includes loader work, interrupt service and poll delay. These samples leave the effect on actual PI completion unresolved. A previous four-boot version also moved 174 positions per overlap boot and gave opposite decode deltas across the two pairs.
+
+This is a measured case for the planner's chunk placement. Keep the per-wait reserve and the draw-site fallback. Cache misses and interrupt timing remain variable. The measured chunk maximum describes this route with 21 Discs steps per boot. Larger jobs need their own physical timing, especially if they use uncached stores.
