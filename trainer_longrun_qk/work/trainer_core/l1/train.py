@@ -399,14 +399,24 @@ def pkm_optimizer_groups(model):
                            {"params": values, "weight_decay": 0, "lr_mult": RF.PKM_VALUE_MULT}]
 
 
+def gate_optimizer_params(model):
+    """Attention-gate weights and biases, in named_parameters order. They go in their own groups, appended after all others,
+    so a save without the gate keeps its optimizer positions (training/module.py grafts the new groups on load)."""
+    named = list(model.named_parameters())
+    return ([p for n, p in named if n.endswith(".attention.gate_weight")],
+            [p for n, p in named if n.endswith(".attention.gate_bias")])
+
+
 def optimizers(model):
     choice = optimizer_name()
     sparse = model.engram.rows.weight
+    gate_w, gate_b = gate_optimizer_params(model)
+    gated = {id(p) for p in gate_w + gate_b}
     engram_nowd = {"engram.key.weight", "engram.value.weight"} if RF.ENGRAM_NOWD else set()
     if choice == "adamw":
         wd, no_decay, router = [], [], []
         for name, param in model.named_parameters():
-            if param is sparse or name.startswith("pkm."):
+            if param is sparse or name.startswith("pkm.") or id(param) in gated:
                 continue
             if name in engram_nowd:
                 no_decay.append(param)
@@ -424,13 +434,15 @@ def optimizers(model):
         groups.append({"params": no_decay, "weight_decay": 0})
         own, pkm_groups = pkm_optimizer_groups(model)
         groups += pkm_groups
+        if gate_w:  # decayed like q; bias undecayed
+            groups += [{"params": gate_w, "weight_decay": .1}, {"params": gate_b, "weight_decay": 0}]
         adam = torch.optim.AdamW(
             groups, betas=(.9, .95), eps=1e-8, fused=model.embedding.weight.is_cuda,
         )
-        return adam, row_optimizer(model), no_decay + wd + router + own
+        return adam, row_optimizer(model), no_decay + wd + router + own + gate_w + gate_b
     wd, no_decay = [], []
     for name, param in model.named_parameters():
-        if param is sparse or name.startswith("pkm."):
+        if param is sparse or name.startswith("pkm.") or id(param) in gated:
             continue
         if param.ndim >= 2 and name not in {"embedding.weight", "engram.filter",
                                            "attention_gain", "ffn_gain", "reread_gain", "pass_bias"}:
@@ -444,16 +456,19 @@ def optimizers(model):
     muon_groups = [{"params": muon_params, "weight_decay": .1}]
     if muon_nowd:
         muon_groups.append({"params": muon_nowd, "weight_decay": 0})
+    if gate_w:  # as the q matrix it extends in the authors' code: Muon, same decay
+        muon_groups.append({"params": gate_w, "weight_decay": .1})
     muon = Muon(muon_groups, lr=0.0)
     router_group = {"params": adam_wd, "weight_decay": .1}
     if RF.ROUTER_LR != 1.0:
         router_group["lr_mult"] = RF.ROUTER_LR
     own, pkm_groups = pkm_optimizer_groups(model)
+    gate_groups = [{"params": gate_b, "weight_decay": 0}] if gate_b else []
     adam = torch.optim.AdamW(
-        [router_group, {"params": [p for _, p in no_decay], "weight_decay": 0}, *pkm_groups],
+        [router_group, {"params": [p for _, p in no_decay], "weight_decay": 0}, *pkm_groups, *gate_groups],
         betas=(.9, .95), eps=1e-8, fused=model.embedding.weight.is_cuda,
     )
-    return MuonAdamW(muon, adam), row_optimizer(model), [p for _, p in no_decay] + [p for _, p in wd] + own
+    return MuonAdamW(muon, adam), row_optimizer(model), [p for _, p in no_decay] + [p for _, p in wd] + own + gate_w + gate_b
 
 
 def train_step(model, dense, sparse, params, batch, micro, step, device, lr=None):

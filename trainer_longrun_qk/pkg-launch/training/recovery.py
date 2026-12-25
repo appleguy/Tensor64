@@ -317,7 +317,7 @@ class RollingRecovery:
         save_checkpoint(tmp)
         with tmp.open("rb") as f:
             os.fsync(f.fileno())
-            record["sha256"] = hashlib.file_digest(f,"sha256").hexdigest()
+        record["sha256"] = sha256_file(tmp)
         os.replace(tmp,final)
         sync_dir(self.root)
         atomic_json(self.marker,record)

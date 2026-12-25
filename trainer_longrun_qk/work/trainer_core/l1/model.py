@@ -145,6 +145,17 @@ def flex_histories(segment, pos):
     angle = pos[:, None, :, None] * frequency
     return block, angle.cos(), angle.sin()
 
+# Head-wise gated attention (Qiu et al. 2025, arXiv 2505.06708): one sigmoid gate per query head, computed from the attention
+# block's normalised input, multiplies that head's output before the o projection. T64_ATTN_GATE=head; unset = off (today's graph).
+# T64_ATTN_GATE_START is required with it: "fresh" = the authors' init (normal std .02, as q; bias 0); "graft" = weights and bias 0
+# (every gate 0.5) for loading a save that has no gate; the load doubles the o weights once (training/module.py).
+_ATTN_GATE = os.environ.get("T64_ATTN_GATE", "")
+assert _ATTN_GATE in ("", "head"), _ATTN_GATE
+ATTN_GATE = _ATTN_GATE == "head"
+ATTN_GATE_START = os.environ.get("T64_ATTN_GATE_START", "")
+assert ATTN_GATE_START in (("fresh", "graft") if ATTN_GATE else ("",)), \
+    f"T64_ATTN_GATE_START must be fresh or graft with T64_ATTN_GATE=head, and unset without it: {ATTN_GATE_START!r}"
+
 
 def _rms(x):
     return F.rms_norm(x.float(), (x.shape[-1],), eps=1e-5)
@@ -357,6 +368,22 @@ class Attention(nn.Module):
         if QK_NORM:
             self.q_norm = nn.Parameter(torch.ones(HEAD))
             self.k_norm = nn.Parameter(torch.ones(HEAD))
+        self.register_parameter("gate_weight", None)   # filled by R1 when T64_ATTN_GATE=head
+        self.register_parameter("gate_bias", None)
+
+    def add_gate(self):
+        heads = self.q.out_features // HEAD
+        self.gate_weight = nn.Parameter(torch.zeros(heads, WIDTH))
+        self.gate_bias = nn.Parameter(torch.zeros(heads))
+        if ATTN_GATE_START == "fresh":
+            nn.init.normal_(self.gate_weight, std=.02)
+
+    def _gate(self, flat, z, qat=None):
+        # flat [B, T, heads * HEAD]; one scalar per head from z [B, T, WIDTH]; fp32 math, result in flat.dtype
+        weight = self.gate_weight if qat is None else qat.weight(self.gate_weight)
+        with torch.autocast(device_type=z.device.type, enabled=False):
+            gate = torch.sigmoid(F.linear(z.float(), weight.float(), self.gate_bias.float()))
+            return (flat.float().unflatten(-1, (-1, HEAD)) * gate.unsqueeze(-1)).flatten(-2).to(flat.dtype)
 
     def _qk_norm(self, x, gain):
         # x [B, H, T, HEAD]; fp32 statistics, result in x.dtype
@@ -405,6 +432,8 @@ class Attention(nn.Module):
                 q, k.repeat_interleave(2, dim=1), v.repeat_interleave(2, dim=1), attn_mask=mask,
             )
         flat = read.transpose(1, 2).flatten(-2)
+        if self.gate_weight is not None:
+            flat = self._gate(flat, z, qat)
         if qat is None:
             return self.o(flat).float(), kv
         return qat.linear(self.o, flat).float(), kv
@@ -421,6 +450,8 @@ class Attention(nn.Module):
         if kv is None:
             kv = project(self.k, z), project(self.v, z)
         flat = fused_attention(project(self.q, z), *kv, cos, sin, seg, qat is not None and qat.kv)
+        if self.gate_weight is not None:
+            flat = self._gate(flat, z, qat)
         if qat is None:
             return self.o(flat).float(), kv
         return qat.linear(self.o, flat).float(), kv
@@ -674,6 +705,10 @@ class R1(nn.Module):
         if RF.PKM:  # last, so the other weights are initialised as before
             from .pkm import PKM
             self.pkm = PKM(WIDTH)
+        if ATTN_GATE:  # last and on a forked RNG: every other weight and the RNG state stay as without the gate
+            with torch.random.fork_rng(devices=[]):
+                for block in (*self.dense, *self.core):
+                    block.attention.add_gate()
 
     def second_read(self, x, features, qat=None):
         if qat is None:

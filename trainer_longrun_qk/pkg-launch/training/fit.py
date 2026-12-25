@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 from .identity import atomic_json, check_arm, check_data, sha256_file, steady_summary
 from . import schedule as schedule_module
-from .lineage import validate_lineage
+from .lineage import check_lineage_identity, validate_lineage
 
 _LOADED = {}
 
@@ -52,7 +52,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     for name in tuple(os.environ):
-        if name.startswith("T64_") and name != "T64_MLFLOW_OFFLINE":     # tracking option, not a trainer setting
+        if name.startswith("T64_") and name not in ("T64_MLFLOW_OFFLINE", "T64_MLFLOW_SITE", "T64_MLFLOW_EXPERIMENT"):     # tracking option, not a trainer setting
             del os.environ[name]
     os.environ.update(env)
     os.environ["KERAS_BACKEND"] = "torch"
@@ -86,13 +86,25 @@ def learning_schedule(lib, resolved, lineage=None):
     return schedule_module.normalize(spec, schedule_tail=tail)
 
 
-def run(args, *, chat=None) -> dict:
+def execution_path(lib, requested, *, chat=False):
+    """The older graph is a binding, even when the forward is native."""
+    reasons = [] if chat else [name for name, on in (
+        ("T64_ENGRAM_SITE2", lib.distributed.RF.ENGRAM_SITE2),
+        ("T64_TOPK", lib.model.TOPK != 32),
+        ("T64_ATTN_GATE", getattr(lib.model, "ATTN_GATE", False)),
+    ) if on]
+    return ("native" if reasons else requested), reasons
+
+
+def run(args, *, chat=None, callbacks=()) -> dict | None:
     cpu = args.accelerator == "cpu"
     from . import mlflow_hook
     mlflow_hook.guard(args.output)   # refuse to train untracked (T64_MLFLOW_OFFLINE=1 to log locally)
     arm = check_arm(args.arm_dir, args.expect_run_id)
     resolved = arm["resolved"]
     lineage = validate_lineage(resolved.get("lineage"))
+    if resolved["env"].get("T64_ATTN_GATE_START") == "graft" and lineage is None:
+        raise ValueError("A gate graft needs a lineage parent")
     schedule_spec = learning_schedule(None, resolved, lineage)
     if args.expect_graph_sha and args.expect_graph_sha != arm["graph_sha"]:
         raise ValueError("graph_sha differs from --expect-graph-sha")
@@ -149,10 +161,13 @@ def run(args, *, chat=None) -> dict:
     from .module import FullN1, state_digest
     from .recipe import dense_sparse_split, group_table
 
+    engine, reasons = execution_path(lib, args.engine, chat=chat is not None)
+    if resolved["env"].get("T64_ATTN_GATE") == "head" and not getattr(lib.model, "ATTN_GATE", False):
+        raise ValueError("Requested head gate is absent from the loaded model")
     identity = dict(run_id=arm["run_id"], arm=arm["arm"], graph_sha=arm["graph_sha"],
                     binding_sha=arm["binding_sha"], resolved_sha=arm["resolved_sha"], **arm["revision"],
                     data_digest=data_digest, seed=resolved["seed"],
-                    torch=str(torch.__version__), engine=args.engine, sources=lib.pins)
+                    torch=str(torch.__version__), engine=engine, requested_engine=args.engine, sources=lib.pins)
     if lineage is not None:
         identity["lineage"] = lineage
         identity["schedule"] = schedule_spec
@@ -168,8 +183,7 @@ def run(args, *, chat=None) -> dict:
     check_resolved_distillation(resolved, kd)
     identity_file = out / "identity.json"
     if identity_file.exists():
-        if json.loads(identity_file.read_text())["identity"] != identity:
-            raise RuntimeError("Output belongs to a different run identity")
+        check_lineage_identity(json.loads(identity_file.read_text())["identity"], identity, None)
     if native:
         terminal = recover_terminal_publication(
             out, step=stop, run_id=arm["run_id"], resolved_sha=arm["resolved_sha"],
@@ -186,7 +200,7 @@ def run(args, *, chat=None) -> dict:
     receipt_file = out / "receipt.json"
     if zero:
         receipt_file.unlink(missing_ok=True)   # a receipt only describes the invocation that finished
-    if zero: atomic_json(identity_file, dict(identity=identity, data=data_facts, args=dict(
+    if zero: atomic_json(identity_file, dict(identity=identity, native_reasons=reasons, data=data_facts, args=dict(
         stop_after=stop, resume=str(args.resume) if args.resume else None, accelerator=args.accelerator),
         versions=dict(torch=str(torch.__version__), lightning=pl.__version__)))
 
@@ -201,14 +215,9 @@ def run(args, *, chat=None) -> dict:
     if chat is not None and resume is None:
         chat.initialize(base)
     dense, sparse, params = lib.train.optimizers(base)
-    # Older releases register only the single-read, 32-pick graph.
-    native = [name for name, on in (("T64_ENGRAM_SITE2", lib.distributed.RF.ENGRAM_SITE2),
-                                    ("T64_TOPK", lib.model.TOPK != 32)) if on]
-    if chat is not None:
-        native = []  # registered chat geometry, always execute the Keras graph
-    if native and zero:
-        print(json.dumps(dict(event="native_forward", because=native)), flush=True)
-    net_graph = None if native else executable(arm["graph"].decode(), base, args.engine)
+    if reasons and zero:
+        print(json.dumps(dict(event="native_forward", because=reasons)), flush=True)
+    net_graph = None if reasons else executable(arm["graph"].decode(), base, engine)
 
     groups = group_table(base, dense, sparse)
     if zero: atomic_json(identity_file, dict(json.loads(identity_file.read_text()), param_groups=groups,
@@ -264,12 +273,12 @@ def run(args, *, chat=None) -> dict:
         from .strategy import SealedReducerDDP
         strategy = SealedReducerDDP(process_group_backend=os.environ.get("T64_DDP_BACKEND", "nccl"))
     trainer = pl.Trainer(accelerator="cpu" if cpu else "gpu", devices=world, strategy=strategy, max_epochs=1,
-                         precision="32-true", logger=tracker or False, enable_checkpointing=False,
+                         precision="32-true", callbacks=list(callbacks), logger=tracker or False, enable_checkpointing=False,
                          enable_progress_bar=False, enable_model_summary=False,
                          num_sanity_val_steps=0, limit_val_batches=0, use_distributed_sampler=False)
     started = time.time()
     trainer.fit(module, ckpt_path=str(resume) if resume else None, weights_only=False)
-    if not zero:
+    if not zero or (callbacks and trainer.should_stop and module.progress["step"] < stop):
         return None
     p = module.progress
     if p["step"] != stop or module.last_checkpoint is None:
@@ -283,6 +292,7 @@ def run(args, *, chat=None) -> dict:
         status="complete" if stop == updates else "partial", step=p["step"], updates=updates,
         run_id=arm["run_id"], graph_sha=arm["graph_sha"], binding_sha=arm["binding_sha"],
         resolved_sha=arm["resolved_sha"], **arm["revision"], data_digest=data_digest, arm=arm["arm"],
+        engine=engine, requested_engine=args.engine, native_reasons=reasons,
         progress=[int(p["cursor"]), int(p["step"]), int(p["live"]), int(p["supervised"])],
         losses=losses, lightning_ckpt=str(module.last_checkpoint), export=str(module.last_export),
         export_sha256=module.last_export_sha, model_state_sha256=state_digest(base, sparse),

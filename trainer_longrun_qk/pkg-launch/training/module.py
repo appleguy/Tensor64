@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 import time
@@ -27,16 +28,11 @@ def atomic_torch_save(path: Path, payload) -> str:
             torch.save(payload, handle)
             handle.flush()
             os.fsync(handle.fileno())
-        digest = _file_sha(tmp)
+        digest = sha256_file(tmp)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
     return digest
-
-
-def _file_sha(path: Path) -> str:
-    with Path(path).open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def state_digest(base, sparse) -> str:
@@ -62,6 +58,9 @@ class FullN1(pl.LightningModule):
         self.model = base
         self.automatic_optimization = False
         self.dense = dense
+        # Older pinned reducers own backward. Newer ones delegate to Lightning
+        # so precision, strategy and profiling hooks all see the same loss.
+        self._delegate_backward = "backward" in inspect.signature(lib.distributed.ranked_step).parameters
         self.sparse = sparse
         self.params = params
         self.lib = lib                      # object with .distributed and .schedule
@@ -170,7 +169,7 @@ class FullN1(pl.LightningModule):
         if self.kd is None:
             metrics = self.lib.distributed.ranked_step(
                 self.model, dense, self.sparse, self.params, rows, self.micro, step, device, rank, world,
-                self._reducer, lr=lr)
+                self._reducer, lr=lr, **({"backward": self.manual_backward} if self._delegate_backward else {}))
         else:
             metrics = self.kd.step(self.lib, self.model, dense, self.sparse, self.params, rows, self.micro,
                                    step, device, cursor, lr)
@@ -279,6 +278,9 @@ class FullN1(pl.LightningModule):
                 raise RuntimeError("lineage parent resume requires a parent checkpoint path")
             if sha256_file(self.resume_path) != self.lineage["parent_checkpoint_sha256"]:
                 raise RuntimeError("Checkpoint sha256 differs from lineage parent checkpoint")
+        if (getattr(self, "export_meta", {}).get("env") or {}).get("T64_ATTN_GATE_START") == "graft":
+            from .attn_gate import graft
+            graft(checkpoint, self.model, [self.dense.muon, self.dense.adamw], "graft")
         # Lightning's loop counters count both optimizers and a mid-epoch save looks like a finished
         # epoch. The update counter in "n1" and a dataloader starting at that update replace them.
         checkpoint.pop("loops", None)

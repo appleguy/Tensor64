@@ -64,7 +64,7 @@ def masked_ce(logits, y, mask):
     return (F.cross_entropy(logits.float(), y, reduction="none") * mask).sum()
 
 
-def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None, lr=None):
+def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None, lr=None, *, backward=None):
     if len(batch) % (micro * world):
         raise ValueError("fixed global batch must divide evenly across ranks")
     count = int(batch[:, 4].sum())
@@ -95,7 +95,11 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
         ce = masked_ce(logits.flatten(0, 1), y.flatten(), mask.flatten())
         for logits_v in extra:
             ce = ce + RF.DS * masked_ce(logits_v.flatten(0, 1), y.flatten(), mask.flatten())
-        (ce / count).backward()
+        loss = ce / count
+        if backward is None:
+            loss.backward()
+        else:
+            backward(loss)
         ce_total.add_(ce.detach())
         loads.add_(route)
     if not fast:

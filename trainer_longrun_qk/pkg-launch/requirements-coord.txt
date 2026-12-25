@@ -1,0 +1,2 @@
+# Study coordinator only. No trainer or console dependencies.
+snakemake==9.16.3

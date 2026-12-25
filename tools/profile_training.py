@@ -1,8 +1,8 @@
-"""Profile a real `training.fit` run without editing the trainer.
+"""Profile a real training.fit run with a Lightning callback.
 
     python profile_training.py --out DIR [--skip N --clean N --events N --trace N] -- <training.fit args>
 
-PYTHONPATH must hold the run's frozen `training` package, as for training.fit. Updates run in this order:
+PYTHONPATH must hold the matching revision of the `training` package, as for training.fit. Updates run in this order:
   skip    warm-up (compiles), ignored
   clean   no instrumentation: the reference seconds per update
   events  CUDA events at phase boundaries: the time split
@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import functools
+from contextlib import ExitStack, contextmanager
 import gzip
 import json
 import os
@@ -212,6 +213,8 @@ class Probe:
         self.info = {}
         self.pair_state = os.environ.get("T64S_PAIR_STATE") == "1"
         self.offset = 0
+        self.cleanup = ExitStack()
+        self.active = {}
 
     def mode_of(self, step):
         for name, (lo, hi) in self.bounds.items():
@@ -226,33 +229,54 @@ class Probe:
         e.record()
         return e
 
-    def region(self, name, fn, *args, **kw):
+    @contextmanager
+    def phase(self, name):
         import torch
         if self.mode == "events" and self.cur is not None:
             start, c0 = self.event(), time.perf_counter()
             try:
-                return fn(*args, **kw)
+                yield
             finally:
                 self.cur["regions"].append((name, start, self.event(), time.perf_counter() - c0))
-        if self.mode == "trace":
+        elif self.mode == "trace":
             with torch.profiler.record_function("t64:" + name):
-                return fn(*args, **kw)
-        if self.mode == "memory" and name != "ranked_step":   # it holds the other phases
+                yield
+        elif self.mode == "memory" and name != "ranked_step":
             torch.cuda.reset_peak_memory_stats()
             before = torch.cuda.memory_allocated()
             try:
-                return fn(*args, **kw)
+                yield
             finally:
                 self.memory.append((self.step, name, before, torch.cuda.max_memory_allocated()))
-        return fn(*args, **kw)
+        else:
+            yield
+
+    def optimizer_hooks(self, optimizer, name):
+        def before(*_):
+            self.enter(name)
+
+        def after(*_):
+            self.leave(name)
+
+        self.cleanup.callback(optimizer.register_step_pre_hook(before).remove)
+        self.cleanup.callback(optimizer.register_step_post_hook(after).remove)
+
+    def enter(self, name):
+        phase = self.active[name] = self.phase(name)
+        phase.__enter__()
+
+    def leave(self, name):
+        self.active.pop(name).__exit__(None, None, None)
 
     def wrap(self, owner, attr, name):
         fn = getattr(owner, attr)
 
         @functools.wraps(fn)
         def wrapped(*args, **kw):
-            return self.region(name, fn, *args, **kw)
+            with self.phase(name):
+                return fn(*args, **kw)
 
+        self.cleanup.callback(setattr, owner, attr, fn)
         setattr(owner, attr, wrapped)
 
     # -- forward hooks on the one top-level model ------------------------
@@ -316,7 +340,6 @@ class Probe:
             self.done = True
             torch.cuda.synchronize()
             self.windows[self.mode][1] = time.time()
-            self.collect(module)
             module.trainer.should_stop = True
 
     # -- results ----------------------------------------------------------
@@ -398,6 +421,14 @@ class Probe:
         r["memory_by_phase_bytes"] = {k: dict(allocated_before=b, peak=p) for k, (b, p) in mem.items()}
 
         r.update(self.trace_facts())
+        if self.pair_state:
+            calls = r["candidate_calls_per_update"]
+            r["requested_layout"] = r["runtime"]["layout"]
+            r["runtime"]["layout"] = ("compact" if calls["_compact_mul"] else
+                                      "transpose" if calls["_transpose_tiles"] else "0")
+            r["runtime"]["engine"] = module.identity["engine"]
+            r["requested_engine"] = module.identity["requested_engine"]
+            r["effective_muon"] = "syrk" if calls["_syrk"] else "torch"
         self.smi_facts(r)
         (self.out / "summary.json").write_text(json.dumps(r, indent=1) + "\n")
         (self.out / "summary.md").write_text(markdown(r))
@@ -501,6 +532,8 @@ class Probe:
             if self.pair_state:
                 c.log_metric(rid, "profile_clean_targets_per_s", r["clean_targets_per_s"])
                 c.log_metric(rid, "profile_peak_allocated_bytes", r["peak_allocated_bytes"])
+                c.set_tag(rid, "tensor64.profile.muon", r["effective_muon"])
+                c.set_tag(rid, "tensor64.profile.requested_layout", r["requested_layout"])
                 c.set_tag(rid, "tensor64.profile.layout", r["runtime"]["layout"])
                 c.set_tag(rid, "tensor64.profile.syrk_loaded", str(r["runtime"]["syrk_loaded"]))
         except Exception as ex:     # noqa: BLE001
@@ -544,61 +577,58 @@ def markdown(r):
     return "\n".join(out) + "\n"
 
 
-def install(probe):
-    """Hook the trainer at import time. Only our own trainer functions are wrapped."""
+def profile_callback(probe):
     import torch
-    from training import fit, module as tm
+    from lightning.pytorch import Callback
 
-    load = fit.load_trainer
+    class UpdateProfile(Callback):
+        def on_train_start(self, trainer, module):
+            probe.offset = module.progress["step"]
+            if probe.pair_state:
+                probe.info.update(start_step=probe.offset, start_cursor=module.progress["cursor"],
+                                  initial_state=snapshot(module), capability=list(torch.cuda.get_device_capability()),
+                                  checkpoint=(module.restart or {}).get("checkpoint_sha256"))
+            probe.optimizer_hooks(module.dense.muon, "muon")
+            probe.optimizer_hooks(module.dense.adamw, "adamw")
+            probe.cleanup.callback(module.model.register_forward_pre_hook(probe.forward_pre).remove)
+            probe.cleanup.callback(module.model.register_forward_hook(probe.forward_post).remove)
+            probe.wrap(module.lib.distributed, "masked_ce", "loss")
+            probe.wrap(module.lib.distributed, "ranked_step", "ranked_step")
+            probe.wrap(module.sparse, "update", "n-gram row optimizer")
+            probe.wrap(module.model, "balance", "routing balance")
+            p = torch.cuda.get_device_properties(0)
+            probe.info.update(gpu=p.name, gpu_uuid=str(p.uuid), host=os.uname().nodename, torch=torch.__version__,
+                              affinity_cpus=len(os.sched_getaffinity(0)), argv=sys.argv[1:],
+                              env={k: v for k, v in os.environ.items() if k.startswith(("T64_", "TORCH", "PYTORCH_"))})
+            uuid = str(p.uuid) if str(p.uuid).startswith("GPU-") else "GPU-" + str(p.uuid)
+            probe.smi = subprocess.Popen(
+                ["nvidia-smi", "--id=" + uuid, "-lms", "200", "--format=csv,noheader,nounits",
+                 "--query-gpu=timestamp,utilization.gpu,utilization.memory,memory.used,power.draw,clocks.sm,temperature.gpu"],
+                stdout=(probe.out / "smi.csv").open("w"))
 
-    def load_and_hook(*args, **kw):
-        lib = load(*args, **kw)
-        probe.wrap(lib.distributed, "masked_ce", "loss")
-        probe.wrap(lib.distributed, "ranked_step", "ranked_step")
-        probe.wrap(lib.train.Muon, "step", "muon")
-        probe.wrap(lib.train.RowAdam, "update", "n-gram row optimizer")
-        probe.wrap(torch.optim.AdamW, "step", "adamw")
-        probe.wrap(torch.Tensor, "backward", "backward")
-        return lib
+        def on_before_backward(self, trainer, pl_module, loss):
+            probe.enter("backward")
 
-    fit.load_trainer = load_and_hook
-    start, step, batch_end = tm.FullN1.on_train_start, tm.FullN1.training_step, tm.FullN1.on_train_batch_end
+        def on_after_backward(self, trainer, pl_module):
+            probe.leave("backward")
 
-    @functools.wraps(start)
-    def on_train_start(self):
-        start(self)
-        probe.offset = self.progress["step"]
-        if probe.pair_state:
-            probe.info.update(start_step=probe.offset, start_cursor=self.progress["cursor"],
-                              initial_state=snapshot(self), capability=list(torch.cuda.get_device_capability()),
-                              checkpoint=(self.restart or {}).get("checkpoint_sha256"))
-        self.model.register_forward_pre_hook(probe.forward_pre)
-        self.model.register_forward_hook(probe.forward_post)
-        probe.wrap(self.model, "balance", "routing balance")
-        p = torch.cuda.get_device_properties(0)
-        probe.info.update(gpu=p.name, gpu_uuid=str(p.uuid), host=os.uname().nodename, torch=torch.__version__,
-                          affinity_cpus=len(os.sched_getaffinity(0)), argv=sys.argv[1:],
-                          env={k: v for k, v in os.environ.items() if k.startswith(("T64_", "TORCH", "PYTORCH_"))})
-        uuid = str(p.uuid) if str(p.uuid).startswith("GPU-") else "GPU-" + str(p.uuid)
-        probe.smi = subprocess.Popen(
-            ["nvidia-smi", "--id=" + uuid, "-lms", "200", "--format=csv,noheader,nounits",
-             "--query-gpu=timestamp,utilization.gpu,utilization.memory,memory.used,power.draw,clocks.sm,temperature.gpu"],
-            stdout=(probe.out / "smi.csv").open("w"))
+        def on_train_batch_start(self, trainer, pl_module, batch, batch_idx):
+            probe.begin(pl_module)
 
-    @functools.wraps(step)
-    def training_step(self, batch, batch_idx):
-        probe.begin(self)
-        return step(self, batch, batch_idx)
+        def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
+            probe.end(pl_module)
 
-    @functools.wraps(batch_end)
-    def on_train_batch_end(self, outputs, batch, batch_idx):
-        batch_end(self, outputs, batch, batch_idx)
-        probe.end(self)
+        def on_train_end(self, trainer, pl_module):
+            if probe.done:
+                probe.collect(pl_module)
 
-    tm.FullN1.on_train_start = on_train_start
-    tm.FullN1.training_step = training_step
-    tm.FullN1.on_train_batch_end = on_train_batch_end
-    return fit
+        def teardown(self, trainer, pl_module, stage):
+            probe.cleanup.close()
+            if probe.smi is not None and probe.smi.poll() is None:
+                probe.smi.terminate()
+                probe.smi.wait()
+
+    return UpdateProfile()
 
 
 def main():
@@ -615,13 +645,9 @@ def main():
     a = p.parse_args(argv[:cut])
     a.out.mkdir(parents=True, exist_ok=True)
     probe = Probe(a)
-    fit = install(probe)
-    try:
-        fit.main(argv[cut + 1:])
-    except RuntimeError as ex:
-        if not (probe.done and str(ex).startswith("Run ended at update")):
-            raise
-    if not (a.out / "summary.json").exists():
+    from training import fit
+    fit.run(fit.parser().parse_args(argv[cut + 1:]), callbacks=[profile_callback(probe)])
+    if not probe.done or not (a.out / "summary.json").exists():
         raise SystemExit("t64 profile: the run ended before the profile window did")
 
 

@@ -14,6 +14,7 @@ import types
 import urllib.request
 from pathlib import Path
 
+from .identity import sha256_file
 from .lineage import validate_lineage
 
 DEFAULT_URI = "http://wrx80:5050"
@@ -72,7 +73,7 @@ def guard(out: Path) -> None:
 def _tree_sha() -> str:
     h = hashlib.sha256()
     for p in sorted(Path(__file__).parent.glob("*.py")):
-        h.update(p.name.encode()); h.update(hashlib.sha256(p.read_bytes()).digest())
+        h.update(p.name.encode()); h.update(bytes.fromhex(sha256_file(p)))
     return h.hexdigest()
 
 
@@ -85,8 +86,8 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     from lightning.pytorch.loggers import MLFlowLogger
     from mlflow.tracking import MlflowClient
     uri = uri_for(out)
-    exp = EXPERIMENTS.get(resolved.get("study"), "Tensor64 " + str(resolved.get("study", "runs")))
-    stage = f"train{stop}"
+    exp = os.environ.get("T64_MLFLOW_EXPERIMENT") or EXPERIMENTS.get(resolved.get("study"), "Tensor64 " + str(resolved.get("study", "runs")))
+    stage = "profile" if resolved.get("profile") else f"train{stop}"
     rid = arm["run_id"]
     client = MlflowClient(uri)
     e = client.get_experiment_by_name(exp)
@@ -130,7 +131,7 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     p = dict(arm=arm["arm"], study=resolved.get("study"), seed=resolved["seed"], updates=resolved["updates"], stop=stop,
              world=world, variant=resolved.get("variant"), graph_id=resolved.get("graph_id"),
              graph_sha=arm["graph_sha"], binding_sha=arm["binding_sha"], resolved_sha=arm["resolved_sha"],
-             data_digest=identity.get("data_digest"), engine=args.engine, kd=str(args.kd) if args.kd else None,
+             data_digest=identity.get("data_digest"), engine=identity.get("engine", args.engine), requested_engine=args.engine, kd=str(args.kd) if args.kd else None,
              resume=str(args.resume) if args.resume else None, torch=identity.get("torch"),
              **{k: v for k, v in arm["revision"].items()},
              **{f"optimizer.{k}": v for k, v in resolved.get("optimizer", {}).items() if not isinstance(v, (dict, list))},
@@ -138,6 +139,11 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
              **{f"execution.{k}": v for k, v in resolved.get("execution", {}).items() if not isinstance(v, (dict, list))},
              **{k: v for k, v in resolved.get("env", {}).items()})
     try:
+        # Existing attempts have immutable params. The tag also records the
+        # effective engine when reattaching a legacy run labelled by request.
+        logger.experiment.set_tag(logger.run_id, "tensor64.engine", identity.get("engine", args.engine))
+        if run_id is not None:
+            p.pop("engine")
         logger.log_hyperparams({k: ("" if v is None else v) for k, v in p.items()})
         from mlflow.tracking import MlflowClient as C
         c = logger.experiment
@@ -157,6 +163,8 @@ def _identity(c, run_id, args, arm, resolved, lineage) -> None:
             for k in ("role", "comparison", "control_run_id")}
     if tags["tensor64.role"] not in (None, "control", "treatment", "analysis", "diagnostic"):
         print(f"t64 mlflow: unknown role {tags['tensor64.role']!r} not recorded", file=sys.stderr); tags["tensor64.role"] = None
+    for key, value in resolved.get("profile", {}).items():
+        tags[f"tensor64.profile.{key}"] = value
     tags["tensor64.data_sha"] = arm.get("data_sha") or resolved.get("data_sha") or arm.get("revision", {}).get("data_sha")
     if lineage is not None:
         tags["tensor64.parent_checkpoint_sha256"] = lineage["parent_checkpoint_sha256"]
@@ -168,7 +176,7 @@ def _identity(c, run_id, args, arm, resolved, lineage) -> None:
     manifest = Path(args.data) / "manifest.json"
     if manifest.exists():
         from mlflow.entities import Dataset, DatasetInput, InputTag
-        full = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        full = sha256_file(manifest)
         tags["tensor64.manifest_sha256"] = full
         c.log_inputs(run_id, datasets=[DatasetInput(      # server digest column is 36 chars
             Dataset(name=Path(args.data).name, digest=full[:32], source_type="local", source=json.dumps({"uri": str(manifest)})),

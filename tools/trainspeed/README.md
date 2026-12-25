@@ -1,10 +1,32 @@
 # Comparing N1 training throughput
 
-Use the shared training profile and its MLflow hook on both arms. Keep the same package, data, seed, optimizer, update schedule, card and model. Use one process per resolved arm. The trainer replaces inherited `T64_*` variables with the arm environment at import.
+Use [the study workflow](../../trainer_longrun_qk/pkg-launch/workflow/study.smk) for repeat comparisons. One pinned checkout contains the tools, the trainer and both model shapes. Use a fresh output directory per card and revision. The host wrapper owns the allocation, GPU lock, device visibility, caches, data layer and MLflow URI.
 
-1. In the diagnostic launcher environment set `T64S_PAIR_STATE=1`. Keep `zhash` on PATH. Use the standard `tools/profile_training.py --out DIR --skip W --clean C --events E --trace T -- ...` interface and the trainer output directory `DIR/run`. Allow warmup for compilation. The profile uses two additional updates for memory attribution.
-2. Keep compiled visits, tuned ragged kernels and the BF16 expert cache enabled on both sides. Change one candidate setting in the resolved arm. Use the actual gate-capable model when measuring a gated arm. Retain the canonical FP32 model and optimizer state dictionaries. Training storage is separate from console packing.
-3. Run `python tools/trainspeed/compare_updates.py CONTROL_DIR CANDIDATE_DIR`. The JSON links both MLflow runs. A positive throughput change means more useful targets per wall second. Read loss and gradient differences, final model and optimizer equality, phase times and peak memory alongside speed. A short window does not measure convergence.
+Use the coordinator in `pkg-launch/requirements-coord.txt` and point `python` to the separate Linux trainer in `pkg-launch/requirements-profile-linux.txt` with the existing Megatron-Core data layer. The graph project lock belongs to its own environment. Keep `zhash` on PATH.
+
+Example local JSON configuration, using absolute paths and the staged Git revision
+
+```json
+{
+  "base": "ADOPTED_CURRENT_ARM_DIRECTORY",
+  "python": "TRAINER_PYTHON",
+  "card": "3070",
+  "revision": "CHECKOUT_COMMIT",
+  "shapes": ["wide", "cur"],
+  "candidates": ["compact", "transpose", "muon"],
+  "kernels": false
+}
+```
+
+The base is a matching current training control with `resolved.json`, `model.keras.json`, the existing 64 × 512 data binding and adopted settings for that card. The resolver retains its schedule, data, compiled visits, tuned ragged tiles, fast Muon and BF16 cache. It selects micro 8, order-three bits 20 and compact RowAdam for `3070`, or micro 32 and 22 bits for `4090`. Wide uses a fresh attention head gate. Current is ungated. Choose only the shapes and candidate names needed. The DAG shares one control per shape and issues the run ID after all overrides.
+
+```sh
+snakemake --cores 1 -s "$PKG/workflow/study.smk" --directory "$OUT" --configfile "$STUDY" -n
+snakemake prepare --cores 1 -s "$PKG/workflow/study.smk" --directory "$OUT" --configfile "$STUDY"
+snakemake --cores 1 -s "$PKG/workflow/study.smk" --directory "$OUT" --configfile "$STUDY"
+```
+
+The second command only prepares recipes. The third runs inside the existing allocation. A fresh trainer process per arm uses the real Lightning module and diagnostic hook. Optional `kernels` adds isolated parity and timing. Read `pairs/SHAPE/MODE.json` or the candidate’s MLflow `profile/paired.json`. Both include control and candidate run IDs. The same comparison can be read locally without logging with `python tools/trainspeed/compare_updates.py CONTROL_DIR CANDIDATE_DIR`, pointing at directories containing `summary.json`. Retain the canonical FP32 model and optimizer state dictionaries. GPU layouts stay separate from console packing.
 
 The primary timer spans all clean updates and inter-step work, excluding warmup, state capture, events and tracing. The trainer median excludes inter-step work. Pairing uses the actual loader geometry, ordered batch fingerprints, rate schedule and starting tensors, including optimizer slots. A null checkpoint means a fresh start. Compare each card and shape separately. A different final fingerprint warrants inspecting numerical drift even if the printed losses agree.
 

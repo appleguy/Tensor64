@@ -1,0 +1,8 @@
+# Separate CPython 3.12 Linux trainer. Install CUDA wheels from the matching torch index.
+# Keep Snakemake in the coordinator and Megatron-Core in the existing data layer.
+torch==2.14.1+cu126
+triton==3.8.0
+numpy==1.26.4
+lightning==2.6.6
+keras==3.16.0
+mlflow-skinny==3.18.2

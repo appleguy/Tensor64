@@ -12,6 +12,8 @@ import os
 import sys
 from pathlib import Path
 
+from n1stack.manifest import file_sha256 as digest
+
 import numpy as np
 
 from . import CONTEXT
@@ -24,11 +26,6 @@ MIX = {"fineweb": 14238884, "dclm": 11851516, "cosmopedia": 3390537, "finephrase
 SHUFFLE = 181218
 # optional sources beside the four frozen domains (long run, owner 12-23); the total row count never changes
 EXTRAS = ("chat", "facts")
-
-
-def digest(file):
-    with file.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def exclusions(source, catalog, manifest, work):

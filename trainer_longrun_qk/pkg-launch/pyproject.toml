@@ -1,3 +1,5 @@
+# Graph authoring and planner environment. The Linux trainer and coordinator
+# use requirements-profile-linux.txt and requirements-coord.txt independently.
 [project]
 name = "tensor64-n1"
 version = "0.1.0"

@@ -27,6 +27,9 @@ def read_profile(root):
         raise ValueError("Missing MLflow profile link")
     runtime = summary["runtime"]
     env = summary["env"]
+    loaded = "syrk" if runtime["syrk_loaded"] else "torch"
+    if summary.get("effective_muon", loaded) != loaded:
+        raise ValueError("Loaded Muon mode differs from the observed trace")
     if runtime["syrk_loaded"] != (env.get("T64_MUON_FUSED_FP32", "0") == "1"):
         raise ValueError("Requested Muon mode differs from the loaded implementation")
     if (runtime["head_gate"] != (env.get("T64_ATTN_GATE") == "head")
@@ -49,6 +52,9 @@ def describe(summary, identity, steps):
     center = median(times)
     env = summary["env"]
     return dict(mlflow_run_id=summary["mlflow_run_id"], run_id=identity["identity"]["run_id"],
+                requested_engine=summary.get("requested_engine", identity["identity"]["engine"]),
+                engine=identity["identity"]["engine"], effective_muon=summary.get("effective_muon"),
+                layout=summary["runtime"]["layout"],
                 mode={k: env.get(k, "0") for k in MODES},
                 trace_calls_per_update=summary.get("candidate_calls_per_update", {}),
                 reported_micro=env.get("T64_MICRO_ROWS"), seconds_per_update=seconds / len(clean),

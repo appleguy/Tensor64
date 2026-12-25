@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from n1stack.graph import arm_of
+from n1stack.manifest import file_sha256 as sha256_file
 
 GRAPH_NAME = "model.keras.json"
 RESOLVED_NAME = "resolved.json"
@@ -15,11 +16,6 @@ RESOLVED_NAME = "resolved.json"
 
 def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    with Path(path).open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def run_id_of(resolved: dict) -> str:
@@ -115,19 +111,17 @@ def check_arm(arm_dir: Path, expect_run_id: str | None = None) -> dict:
     resolved_bytes = (arm_dir / RESOLVED_NAME).read_bytes()
     resolved = json.loads(resolved_bytes)
     arm = arm_of(graph.decode())
-    graph_bytes_sha = sha256_bytes(graph)
-    if sha256_bytes(graph) != resolved.get("graph_sha"):
+    graph_bytes_sha = sha256_file(arm_dir / GRAPH_NAME)
+    if graph_bytes_sha != resolved.get("graph_sha"):
         raise ValueError("graph_sha in resolved.json differs from the graph bytes")
     if resolved.get("arm") != arm:
         raise ValueError("resolved.json arm differs from the graph")
-    if resolved.get("graph_sha") != graph_bytes_sha:
-        raise ValueError("resolved.json graph_sha differs from the graph bytes")
     if resolved.get("run_id") != run_id_of(resolved):
         raise ValueError("resolved.json run_id does not match its contents")
     if expect_run_id is not None and expect_run_id != resolved["run_id"]:
         raise ValueError("run_id differs from --expect-run-id")
     return dict(arm=arm, run_id=resolved["run_id"], graph=graph, resolved=resolved,
-                graph_sha=graph_bytes_sha, resolved_sha=sha256_bytes(resolved_bytes),
+                graph_sha=graph_bytes_sha, resolved_sha=sha256_file(arm_dir / RESOLVED_NAME),
                 # Combined binding: sha256 of graph bytes then resolved.json bytes.
                 binding_sha=sha256_bytes(graph + resolved_bytes),
                 revision=revision_fields(resolved))

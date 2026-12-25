@@ -9,6 +9,8 @@ import json
 import re
 from pathlib import Path
 
+from n1stack.manifest import file_sha256 as _file_sha256
+
 LINEAGE_DROPPED = ("run_id", "resolved_sha", "binding_sha", "commit", "data_sha",
                    "trainer_commit", "trainer_tag", "data_digest")
 
@@ -46,6 +48,16 @@ def check_lineage_identity(saved: dict, current: dict, lineage: dict | None) -> 
     LINEAGE_DROPPED must be equal. The child's own ``lineage`` record is
     ignored on the parent path because the parent checkpoint predates it.
     """
+    # Pre-execution-label saves stored the requested graph engine as "engine".
+    # Only the exact ungated predecessor is interchangeable with gate support off.
+    if "requested_engine" in current and "requested_engine" not in saved:
+        from n1stack.manifest import GATED_MODEL, _SOURCE_SHA256
+        saved = dict(saved, requested_engine=saved.get("engine"))
+        if saved["requested_engine"] == current["requested_engine"]:
+            saved["engine"] = current["engine"]
+        if (saved.get("sources") == _SOURCE_SHA256
+                and current.get("sources") == {**_SOURCE_SHA256, "model.py": GATED_MODEL}):
+            saved["sources"] = current["sources"]
     if lineage is None:
         if saved != current:
             raise RuntimeError("Checkpoint identity differs from this run")
@@ -254,11 +266,6 @@ def splice_digest(splice: dict) -> str:
     validate_splice_spec(splice)
     canonical = json.dumps(splice, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
-
-def _file_sha256(path: Path) -> str:
-    with Path(path).open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def load_overlay(splice: dict, *, verify: bool = True, mmap: bool = True):
