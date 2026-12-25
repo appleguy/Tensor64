@@ -101,12 +101,12 @@ class StudyTests(unittest.TestCase):
                      panel_sha256=HELD_SHA)
         with patch.object(chat, "prepare", return_value=(Mock(run_id="id"), 1)), \
              patch.object(Path, "exists", return_value=False), \
-             patch.object(Path, "read_bytes", side_effect=[json.dumps(state).encode(), b"trace"]), \
-             patch.object(chat, "atomic_write") as write, patch.object(chat, "atomic_json"), \
+             patch.object(Path, "read_bytes", return_value=json.dumps(state).encode()), \
+             patch.object(chat, "bind_trace") as bind, patch.object(chat, "atomic_json"), \
              patch.object(chat, "file_digest", return_value="export"), \
              patch.object(chat.fit, "run", return_value=saved) as fit:
             chat.run(study(), root, 2)
-        write.assert_called_once_with(root / "pass2/steps.jsonl", b"trace")
+        bind.assert_called_once_with(root / "pass2/steps.jsonl", root / "pass1/steps.jsonl", 1)
         args = fit.call_args.args[0]
         self.assertEqual((args.stop_after, args.resume), (2, Path("first.ckpt")))
 

@@ -13,7 +13,8 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from .identity import atomic_write, sha256_file
+from .identity import sha256_file
+from .trace import trim
 from .kd_adapter import METRIC_KEYS
 from .lineage import check_lineage_identity, validate_lineage
 
@@ -295,12 +296,7 @@ class FullN1(pl.LightningModule):
             self.kd.check_resume(saved.get("kd"), cursor, self.rows, self.data)
         log = self.output / "steps.jsonl"
         if self.trainer.is_global_zero:
-            # A terminated job may have torn the uncommitted suffix. Never parse it.
-            with log.open("rb") as f:
-                kept = [f.readline().decode("utf-8").rstrip("\n") for _ in range(step)]
-            if not all(line and json.loads(line)["step"] == i for i,line in enumerate(kept, 1)):
-                raise RuntimeError("steps.jsonl does not match the checkpoint")
-            atomic_write(log, "".join(l + "\n" for l in kept).encode())
+            trim(log, step)
         self.trainer.strategy.barrier()
         self.sparse.load_state_dict(saved["sparse"])
         self.restart = dict(checkpoint_sha256=sha256_file(self.resume_path) if self.resume_path else None,

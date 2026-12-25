@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from .identity import atomic_json, check_arm, check_data, sha256_file, steady_summary
 from . import schedule as schedule_module
 from .lineage import check_lineage_identity, validate_lineage
+from .trace import lines as trace_lines, local_start
 
 _LOADED = {}
 
@@ -194,7 +195,8 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
         resume = recovery.resume
         trace = out / "steps.jsonl"
         if recovery.loaded is None and trace.is_file():
-            done = sum(1 for _ in trace.open("rb"))
+            with trace.open("rb") as stream:
+                done = local_start(trace) + sum(1 for _ in stream)
             if done > recovery.stage["start"] + recovery.every:     # trained past a save that is not there
                 raise RuntimeError(f"trace has {done} updates but no recovery point under {recovery.root}")
     receipt_file = out / "receipt.json"
@@ -266,6 +268,8 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
                     checkpoint_every=resolved["execution"]["checkpoint_every"], stop_at=stop,
                     updates=updates, resume_path=resume, kd=kd, recovery=recovery,
                     lineage=lineage)
+    if resume is None and local_start(out / "steps.jsonl"):
+        raise RuntimeError("A trace with a parent requires a checkpoint")
     if resume is None and zero:
         (out / "steps.jsonl").write_text("")
     strategy = "auto"
@@ -283,11 +287,8 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
     p = module.progress
     if p["step"] != stop or module.last_checkpoint is None:
         raise RuntimeError(f"Run ended at update {p['step']}, expected {stop}")
-    losses = [json.loads(line) for line in (out / "steps.jsonl").read_text().splitlines()]
-    losses = [dict(step=r["step"], loss=r["loss"], grad_norm=r["grad_norm"]) for r in losses]
-    if [r["step"] for r in losses] != list(range(1, stop + 1)):
-        raise RuntimeError("steps.jsonl does not cover every update exactly once")
-    rows = [json.loads(line) for line in (out / "steps.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in trace_lines(out / "steps.jsonl", stop, exact=True)]
+    losses = [dict(step=r["step"], loss=r["loss"], grad_norm=r["grad_norm"]) for r in rows]
     receipt = dict(
         status="complete" if stop == updates else "partial", step=p["step"], updates=updates,
         run_id=arm["run_id"], graph_sha=arm["graph_sha"], binding_sha=arm["binding_sha"],

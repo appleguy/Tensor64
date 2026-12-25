@@ -6,12 +6,12 @@ only after its checkpoint and trace are durable. No model export is involved.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from pathlib import Path
 
 from .identity import atomic_json, sha256_file
+from .trace import digest as trace_digest, local_start
 
 
 def check(ok, message):
@@ -25,20 +25,6 @@ def sync_dir(path):
         os.fsync(fd)
     finally:
         os.close(fd)
-
-
-def trace_digest(trace, step, *, saving=False):
-    check(trace.is_file() and not trace.is_symlink(), "missing or linked trace")
-    h = hashlib.sha256()
-    with trace.open("rb") as f:
-        for i in range(1,step+1):
-            line = f.readline()
-            check(line.endswith(b"\n") and json.loads(line)["step"] == i, "trace order")
-            h.update(line)
-        if saving:
-            check(not f.read(1), "trace beyond checkpoint")
-            os.fsync(f.fileno())
-    return h.hexdigest()
 
 
 def read_checkpoint_n1(path):
@@ -169,6 +155,7 @@ class RollingRecovery:
         self.rows = resolved["data"]["global_rows"]
         check(not self.root.is_symlink() and not self.marker.is_symlink(), "linked recovery")
         check(not self.trace.is_symlink(), "linked trace")
+        check(local_start(self.trace) in (0, start), "trace parent step differs from stage start")
         check((parent is None) == (start == 0), "invalid predecessor")
         parent_hash = None
         if parent is not None:

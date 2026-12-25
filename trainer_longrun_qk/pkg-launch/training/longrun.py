@@ -5,9 +5,9 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 
+from .trace import bind as bind_trace
 from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_file
 from .lineage import splice_digest, validate_splice_spec
 from .recovery import validate_terminal_receipt
@@ -126,8 +126,7 @@ def stage(root: Path, python: str, step: int, base: Path):
         if previous:
             parent = out.parent / f"train{previous}"
             if not (out / "steps.jsonl").exists():
-                shutil.copyfile(parent / "steps.jsonl", out / "steps.tmp")
-                os.replace(out / "steps.tmp", out / "steps.jsonl")
+                bind_trace(out / "steps.jsonl", parent / "steps.jsonl", previous)
             args.extend(["--resume", str(parent / checkpoint(previous))])
         subprocess.run(args, env=env, check=True)
     digest = splice_digest(data["splice"]) if "splice" in data else resolved["data_sha"]
@@ -136,5 +135,8 @@ def stage(root: Path, python: str, step: int, base: Path):
         raise RuntimeError(f"Invalid training receipt in {out}. Existing files preserved.")
     if (out / "tracking-incomplete.json").exists():
         subprocess.run([python, "-B", "-m", "training.mlflow_hook", str(out)], env=env, check=True)
-    hashes = "".join(f"{sha256_file(out / name)}  {name}\n" for name in (checkpoint(step), "steps.jsonl"))
+    files = [checkpoint(step), "steps.jsonl"]
+    if (out / "steps.parent.json").exists():
+        files.append("steps.parent.json")
+    hashes = "".join(f"{sha256_file(out / name)}  {name}\n" for name in files)
     atomic_write(out / "files.sha256", hashes.encode())

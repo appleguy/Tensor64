@@ -192,5 +192,7 @@ def test_cutover_apply_hardlinks_parent_and_writes_new_arm(tmp_path, monkeypatch
     assert checked["binding_sha"] == plan["new_binding_sha"]
     assert checked["resolved"]["lineage"] == plan["lineage"]
     assert checked["resolved"]["data"]["splice"] == splice
-    assert (Path(plan["stages"][0]["output"]) / "steps.jsonl").read_text() == \
-        (work / "run" / "train4" / "steps.jsonl").read_text()
+    from training.trace import lines
+    child_trace = Path(plan["stages"][0]["output"]) / "steps.jsonl"
+    assert not child_trace.exists()
+    assert b"".join(lines(child_trace, 4)) == (work / "run/train4/steps.jsonl").read_bytes()

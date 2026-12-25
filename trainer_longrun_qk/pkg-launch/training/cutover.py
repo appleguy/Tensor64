@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from . import schedule as schedule_module
+from .trace import bind as bind_trace
 from .identity import atomic_json, check_arm, run_id_of, sha256_bytes, sha256_file
 from .lineage import (DEFAULT_SCHEDULE_TAIL, load_overlay, validate_lineage,
                       validate_splice_spec)
@@ -234,7 +235,7 @@ def apply_plan(plan: dict, new_resolved: dict, parent: dict, *,
         steps_dest = first_out / "steps.jsonl"
         steps_seed = first.get("steps_seed")
         if not steps_dest.exists() and steps_seed and Path(steps_seed).is_file():
-            shutil.copyfile(steps_seed, steps_dest)
+            bind_trace(steps_dest, Path(steps_seed), plan["boundary"])
         for later in plan["stages"][1:]:
             prev_out = Path(later["resume"]).parents[1]
             later["steps_seed"] = str(prev_out / "steps.jsonl")
@@ -256,7 +257,7 @@ def apply_plan(plan: dict, new_resolved: dict, parent: dict, *,
             stage_out.mkdir(parents=True, exist_ok=True)
             steps_dest = stage_out / "steps.jsonl"
             if not steps_dest.exists() and stage.get("steps_seed") and Path(stage["steps_seed"]).is_file():
-                shutil.copyfile(stage["steps_seed"], steps_dest)
+                bind_trace(steps_dest, Path(stage["steps_seed"]), int(Path(stage["resume"]).parents[1].name.removeprefix("train")))
             env = dict(os.environ, **stage["env"])
             subprocess.run(stage["command"], env=env, check=True)
             results.append({"stop_after": stage["stop_after"], "status": "ran"})

@@ -59,10 +59,12 @@ def test_stage_trace_resume_and_preserve_failed_receipt(tmp_path):
         calls.append(stop)
         if stop == 4096:
             assert Path(args[args.index("--resume")+1]) == out.parent / "train2048" / longrun.checkpoint(2048)
-            assert (out / "steps.jsonl").read_text() == "2048"
+            assert not (out / "steps.jsonl").exists()
+            assert json.loads((out / "steps.parent.json").read_text())["step"] == 2048
         else:
             assert "--resume" not in args
-        (out / "steps.jsonl").write_text(str(stop))
+        (out / "steps.jsonl").write_text("".join(json.dumps({"step": i}) + "\n"
+                                               for i in range(max(1, stop - 2047), stop + 1)))
         ckpt = out / longrun.checkpoint(stop)
         ckpt.parent.mkdir()
         ckpt.touch()

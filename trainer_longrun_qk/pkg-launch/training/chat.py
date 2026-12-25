@@ -11,6 +11,7 @@ import re
 
 from . import fit, mlflow_hook
 from .chat_data import CONTEXT, HELD_SHA, ROWS, file_digest, read_pack
+from .trace import bind as bind_trace
 from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_bytes
 from n1stack.graph import GEOMETRY, render
 
@@ -129,7 +130,8 @@ def run(study, root, number):
             first = json.loads((previous / "receipt.json").read_bytes())
             if first["run_id"] != chat.run_id or first["step"] != steps:
                 raise ValueError("Pass one does not match the study")
-            atomic_write(out / "steps.jsonl", (previous / "steps.jsonl").read_bytes())
+            if not (out / "steps.jsonl").exists() or (out / "steps.parent.json").exists():
+                bind_trace(out / "steps.jsonl", previous / "steps.jsonl", steps)
             argv.extend(["--resume", first["lightning_ckpt"]])
         for tag in ("ROLE", "COMPARISON", "CONTROL_RUN_ID"):
             os.environ.pop("TENSOR64_" + tag, None)
