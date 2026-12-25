@@ -28,6 +28,15 @@ from pathlib import Path
 import numpy as np
 
 
+def load_rows(path, context):
+    rows = np.load(path, mmap_mode="r")
+    if rows.ndim != 3 or rows.shape[1] < 4 or rows.shape[2] != context:
+        raise ValueError(
+            f"Expected token, label, segment and position channels with context {context}"
+        )
+    return rows[:, :4, :]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--tree", required=True, type=Path)
@@ -45,11 +54,7 @@ def main(argv=None):
     qa = args.mix_side != "web"
 
     meta = json.loads(Path(args.run_meta).read_text(encoding="utf-8"))
-    rows = np.load(args.data, mmap_mode="r")
-    if rows.ndim != 3 or rows.shape[1:] != (4, meta["ctx"]):
-        raise ValueError(
-            f"Expected token, label, segment and position arrays with context {meta['ctx']}"
-        )
+    rows = load_rows(args.data, meta["ctx"])
     if (
         args.rows <= 0
         or not 0 <= args.row_start <= len(rows) - args.rows

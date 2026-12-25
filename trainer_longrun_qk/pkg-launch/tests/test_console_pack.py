@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
+from console_pack.calibrate import load_rows
 from console_pack.mix import mix_archives
 from console_pack.model_config import model_config
 
@@ -78,6 +79,22 @@ class ModelConfigTest(unittest.TestCase):
             model_config(state, {"env": {"T64_ATTN_GATE": "head"}})
         with self.assertRaisesRegex(ValueError, "T64_ENGRAM_O4_BITS"):
             model_config(state, {"env": {"T64_ENGRAM_O4_BITS": "18"}})
+
+
+class CalibrationRowsTest(unittest.TestCase):
+    def test_saved_rows_can_include_an_extra_channel(self):
+        fields = np.arange(2 * 4 * 128, dtype=np.uint16).reshape(2, 4, 128)
+        extra = np.full((2, 1, 128), 65535, dtype=np.uint16)
+        with TemporaryDirectory(dir=Path.cwd()) as tmp:
+            path = Path(tmp) / "rows.npy"
+            for rows in (fields, np.concatenate((fields, extra), axis=1)):
+                np.save(path, rows)
+                np.testing.assert_array_equal(load_rows(path, 128), fields)
+            np.save(path, fields[:, :3])
+            with self.assertRaisesRegex(
+                ValueError, "token, label, segment and position"
+            ):
+                load_rows(path, 128)
 
 
 class MixTest(unittest.TestCase):
