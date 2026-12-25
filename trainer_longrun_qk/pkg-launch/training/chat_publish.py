@@ -40,6 +40,17 @@ def console_export(root, digest):
         env[key] = saved["env"][key]
         if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", env[key]):
             raise ValueError(f"Invalid export dimension {key}")
+    # The gate is part of the model. Training layouts, caches and optimizer
+    # switches are not. Both calibration and conversion need the same geometry.
+    gate = saved["env"].get("T64_ATTN_GATE", "")
+    has_gate = any(k.endswith(".attention.gate_weight") for k in saved["model"])
+    if gate not in ("", "none", "head") or has_gate != (gate == "head"):
+        raise ValueError("Attention gate setting disagrees with checkpoint weights")
+    if has_gate:
+        start = saved["env"].get("T64_ATTN_GATE_START")
+        if start not in ("fresh", "graft"):
+            raise ValueError("Expected fresh or graft attention gate initialization")
+        env.update(T64_ATTN_GATE=gate, T64_ATTN_GATE_START=start)
     env.update(CUDA_VISIBLE_DEVICES="", KERAS_BACKEND="torch", T64_GAP_NOSCORE="1",
                T64_GAP_ROOT=str(root / "packs"), T64_TREE=str(root / "tree"))
     subprocess.run(["bash", str(Path.home() / "t64/console_gap.sh"), digest, str(model)],
