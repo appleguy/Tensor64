@@ -54,6 +54,7 @@ def console_export(root, digest, model=None, output=None, pack_root=None):
         env.update(T64_ATTN_GATE=gate, T64_ATTN_GATE_START=start)
     packs = Path(pack_root) if pack_root is not None else root / "packs"
     env.update(CUDA_VISIBLE_DEVICES="", KERAS_BACKEND="torch", T64_GAP_NOSCORE="1",
+               T64_CALIB_SELECTIVE="0",
                T64_GAP_ROOT=str(packs), T64_TREE=str(root / "tree"))
     subprocess.run(["bash", str(Path.home() / "t64/console_gap.sh"), digest, str(model)],
                    env=env, check=True)
@@ -120,7 +121,7 @@ def score(receipt, npz, answers, out):
     # long.sh also calls the shared MLflow score logger by model.pt digest.
     subprocess.run(["bash", str(answers / "long.sh"), str(npz.resolve()), label],
                    env=env, check=True)
-    report = answers / label / "held/report.md"
+    report = Path(os.environ.get("ANSWERS_OUTPUT_ROOT", answers)) / label / "held/report.md"
     log = (report.parent / "mlflow.txt").read_text()
     match = re.search(r"score_log: answer_held -> run ([0-9a-f]{32}) \(linked\)", log)
     if not match or match[1] != receipt.get("mlflow_run_id", match[1]):
@@ -171,7 +172,8 @@ def score_everyday(held, npz, answers, out):
     if long_manifest != dict(prompts["long"], pieces=40):
         raise ValueError("Expected the fixed 40-piece everyday prompts")
     label = "chat-" + digest[:20]
-    folder = next((path.parent for path in sorted(answers.glob("*/SUMMARY.md"))
+    output_root = Path(os.environ.get("ANSWERS_OUTPUT_ROOT", answers))
+    folder = next((path.parent for path in sorted(output_root.glob("*/SUMMARY.md"))
                    if linked_everyday(path.parent, run_id, npz_digest, prompts)), None)
     if folder is None:
         env = {name: value for name, value in os.environ.items() if name not in
@@ -180,7 +182,7 @@ def score_everyday(held, npz, answers, out):
         env["ANSWERS_RUN_ID"] = run_id
         subprocess.run(["bash", str(answers / "answers.sh"), str(npz.resolve()), label],
                        env=env, check=True)
-        folder = answers / label
+        folder = output_root / label
         if not linked_everyday(folder, run_id, npz_digest, prompts):
             raise RuntimeError(f"Everyday suite is incomplete or linked to another export: {folder}")
 

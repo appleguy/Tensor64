@@ -37,6 +37,7 @@ class ExportSettings(unittest.TestCase):
                 calls = [call.kwargs["env"] for call in process.run.call_args_list]
             self.assertEqual(len(calls), 2)
             self.assertEqual(calls[0], calls[1])
+            self.assertEqual(calls[0]["T64_CALIB_SELECTIVE"], "0")
             for name in ("RAGGED_LAYOUT", "RAGGED_TUNE", "MUON_FUSED_FP32", "EXPERT_BF16_CACHE"):
                 self.assertNotIn("T64_" + name, calls[0])
             return calls[0]

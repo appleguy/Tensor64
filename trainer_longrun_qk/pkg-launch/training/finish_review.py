@@ -1,5 +1,6 @@
 """Local companion to the finish comparison. Never selects a parent."""
 from collections import defaultdict
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -53,7 +54,9 @@ def score_answers(config, arm, folder):
     request = dict(**key, panel=config["panel"], answers=config["answers"],
                    npz=str(Path(arm, "model.npz").resolve()))
     # Preserve earlier panels if a local reader or an export changes.
-    cache = folder / key["panel_sha256"] / key["scorer_sha256"] / key["npz_sha256"]
+    cache_root = (Path(os.environ["ANSWERS_OUTPUT_ROOT"]) / "actual-pack" / arm
+                  if "ANSWERS_OUTPUT_ROOT" in os.environ else folder)
+    cache = cache_root / key["panel_sha256"] / key["scorer_sha256"] / key["npz_sha256"]
     score = reader(config, "score", request, cache / "score.json")
     require_match(score, key)
     atomic_json(folder / "answers.json", score)

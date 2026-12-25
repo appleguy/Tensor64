@@ -1,6 +1,7 @@
 """Tiny local fixtures. Never launch a scorer or submit a job."""
 from contextlib import chdir
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -19,6 +20,17 @@ class FinishReview(unittest.TestCase):
         temp = TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(temp.cleanup)
         self.enterContext(chdir(temp.name))
+
+    def test_actual_pack_uses_shared_score_root(self):
+        key = dict(panel_sha256="panel", scorer_sha256="scorer", npz_sha256="npz")
+        config = dict(panel="panel.json", answers="answers")
+        with patch.dict(os.environ, ANSWERS_OUTPUT_ROOT="/shared/scores"), \
+                patch.object(review, "console_parent"), \
+                patch.object(review, "answer_key", return_value=key), \
+                patch.object(review, "reader", return_value=key) as reader, \
+                patch.object(review, "atomic_json"):
+            review.score_answers(config, "main", Path("review/main"))
+        self.assertEqual(reader.call_args.args[3], Path("/shared/scores/actual-pack/main/panel/scorer/npz/score.json"))
 
     def test_reject_changed_parent_or_pack(self):
         recipe = Path("facts/resolved.json")

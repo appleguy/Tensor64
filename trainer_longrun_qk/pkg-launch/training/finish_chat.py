@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import tempfile
 
 from .chat_data import HELD_SHA, file_digest
 from .chat_publish import receipt_id
@@ -81,6 +82,13 @@ def score_known(winner, settings, destination):
         raise ValueError("The scoring host does not have the selected export")
     home = Path(settings["known_home"])
     label = "finish-" + digest
+    shared = Path(os.environ["N1_SHARED_ROOT"]).resolve(strict=True)
+    known_dir = shared / "pack-study" / label / "knows"
+    known_dir.mkdir(parents=True, exist_ok=True)
+    link = home / "out" / label
+    if link.resolve() != known_dir.resolve():
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(known_dir, target_is_directory=True)
     env = os.environ.copy()
     env.pop("KNOWS_ARGS", None)
     scored = subprocess.run(["bash", str(home / "knows.sh"), str(model), str(run), label],
@@ -90,10 +98,12 @@ def score_known(winner, settings, destination):
     if not match or match[1] != winner["mlflow_run_id"]:
         raise RuntimeError("Known-fact score did not link to the selected training run")
     folder = home / "out" / label
-    paths = [folder / "knows.jsonl", folder / "friday-knows.jsonl",
-             home / "friday/facts-262.jsonl", home / "friday/facts-new.jsonl"]
+    paths = [path.resolve() for path in (folder / "knows.jsonl", folder / "friday-knows.jsonl",
+             home / "friday/facts-262.jsonl", home / "friday/facts-new.jsonl")]
     if not all(path.is_file() for path in paths):
         raise FileNotFoundError("Both known-fact banks and their Friday statements are required")
+    if not all(path.is_relative_to(shared) for path in paths):
+        raise ValueError("Known-fact inputs must be on the shared score root")
     atomic_json(destination, dict(export_sha256=digest, mlflow_run_id=match[1],
                                  inputs=list(map(str, paths))))
 
@@ -104,21 +114,22 @@ def pack_study(winner, known, settings, destination):
         raise ValueError("Known-fact results are from a different finish")
     pack = settings["pack"]
     source, candidates = Path(pack["source"]), Path(pack["candidates"])
-    remote = Path(pack["scratch"]) / ("finish-" + winner["export_sha256"])
-    # Each run finds a fresh output directory even if a previous transfer failed.
+    shared = Path(os.environ["N1_SHARED_ROOT"]).resolve(strict=True)
+    remote = Path(pack["scratch"]).resolve() / ("finish-" + winner["export_sha256"])
+    if not remote.is_relative_to(shared):
+        raise ValueError("Pack output must be on the shared score root")
     ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "flux"]
 
     def on_flux(*argv):
         return subprocess.run([*ssh, shlex.join(map(str, argv))], check=True,
                               stdout=subprocess.PIPE, text=True).stdout
 
-    on_flux("mkdir", "-p", remote)
-    scratch = Path(on_flux("mktemp", "-d", remote / "pack.XXXXXXXX").strip())
-    if scratch.parent != remote or not re.fullmatch(r"[/a-zA-Z0-9_.-]+", str(scratch)):
-        raise ValueError("Unexpected pack staging directory")
-    inputs = [Path(p) for p in known["inputs"]]
-    subprocess.run(["scp", "-B", *map(str, inputs), f"flux:{scratch}/"], check=True)
-    knows, friday_knows, *statements = (scratch / p.name for p in inputs)
+    remote.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix="pack.", dir=remote))
+    inputs = [Path(p).resolve(strict=True) for p in known["inputs"]]
+    if len(inputs) != 4 or not all(p.is_relative_to(shared) for p in inputs):
+        raise ValueError("Known-fact inputs must be on the shared score root")
+    knows, friday_knows, *statements = inputs
     output = scratch / "out"
     print(on_flux("env", "CUDA_VISIBLE_DEVICES=", pack["python"], "-I", "-B",
                   source / "code/chat_pack.py", "--in", candidates / "in", "--cands", candidates / "out",
@@ -126,9 +137,11 @@ def pack_study(winner, known, settings, destination):
                   "--code", source / "code", source / "pylib", pack["megatron"],
                   "--rows", pack["rows"], "--identity", source / "in/ultra-rows.jsonl",
                   "--identity-showings", 50, "--general", *pack["general"], "--out", output), end="")
-    destination.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["scp", "-B", *(f"flux:{output / name}" for name in PACK_FILES),
-                    str(destination)], check=True)
+    if not all((output / name).is_file() for name in PACK_FILES):
+        raise FileNotFoundError("Chat pack is incomplete")
+    destination = Path(destination)
+    if destination.resolve() != output.resolve():
+        destination.symlink_to(output, target_is_directory=True)
 
 
 def write_study(winner, settings, pack, destination):
