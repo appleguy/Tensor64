@@ -51,6 +51,7 @@ def main():
     ap.add_argument("--shared-up", type=int, default=64, help="hybrid half-shared up width (T64_HYBRID_SHARED)")
     ap.add_argument("--topk", type=int, default=16)
     ap.add_argument("--modes", help="Comma-separated launch configs. adopted uses the trainer's own device settings.")
+    ap.add_argument("--compact-combined", action="store_true", help="Compare adopted compact and the combined wide SM86 tiles")
     ap.add_argument("--layouts", help="Compare 0,compact,transpose or 0,retain (wide) on adopted tiles with the live BF16 weight cache")
     ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
     a = ap.parse_args()
@@ -65,7 +66,14 @@ def main():
     cap = torch.cuda.get_device_capability(dev) if dev.type == "cuda" else None
     configs = dict(MODES, tune=R.TUNED_CFG[(8, 9)], tune86=R.TUNED_CFG[(8, 6)],
                    adopted=R.TUNED_CFG.get(cap, R.DEFAULT_CFG))
-    if a.layouts:
+    if a.compact_combined:
+        if a.layouts or a.modes or cap != (8, 6) or (a.experts, a.hidden, a.shared_up, a.topk) != (64, 256, 128, 8):
+            ap.error("combined tiles require wide compact SM86")
+        R._cap, R._W_CACHE = cap, True
+        pair, split, out, wg = configs["adopted"]
+        configs["combined"] = ((8, 32), split, (128, 4), wg)
+        cases = [("compact", "adopted", "compact"), ("compact-tiles", "combined", "compact")]
+    elif a.layouts:
         if a.modes or not hasattr(R, "_LAYOUT") or cap not in R.TUNED_CFG:
             ap.error("--layouts requires the layout-capable trainer and a tuned GPU, without --modes")
         base, *layouts = a.layouts.split(",")
@@ -132,7 +140,7 @@ def main():
         R._LAYOUT = layout
         R.PAIR_CFG, R.HG_SPLIT, R.OUT_CFG, R.WG_CFG = configs[config]
         y = run()
-        if a.layouts and bool(y.grad_fn.compact) != (layout == "compact"):
+        if (a.layouts or a.compact_combined) and bool(y.grad_fn.compact) != (layout == "compact"):
             raise RuntimeError("Requested layout was not selected by the trainer")
         if a.layouts and bool(getattr(y.grad_fn, "transpose_weights", False)) != (layout == "transpose"):
             raise RuntimeError("Unexpected weight layout in the trainer")

@@ -209,3 +209,16 @@ def test_gate_migration_uses_real_optimizer_groups(monkeypatch):
     assert (fresh.muon.state[attn.o.weight]["momentum_buffer"] == .5).all()
     values = torch.ones(1, 2, model.WIDTH)
     assert torch.equal(attn._gate(values, values), values * .5)
+
+
+def test_3070_combined_tile_study(tmp_path):
+    study = Study('3070', str(BASE), sys.executable, 'a' * 40, ['compact-tiles'], ['wide'], kernels=True)
+    ctl = study.prepare('wide', 'ctl', tmp_path / 'ctl')
+    candidate = study.prepare('wide', 'compact-tiles', tmp_path / 'candidate')
+    assert ctl['env']['T64_RAGGED_LAYOUT'] == candidate['env']['T64_RAGGED_LAYOUT'] == 'compact'
+    assert 'T64_RAGGED_COMPACT_TILES' not in ctl['env']
+    assert candidate['env']['T64_RAGGED_COMPACT_TILES'] == '1'
+    assert ctl['run_id'] != candidate['run_id']
+    for card, shapes in [('4090', ['wide']), ('3070', ['cur'])]:
+        with pytest.raises(ValueError):
+            Study(card, str(BASE), sys.executable, 'a' * 40, ['compact-tiles'], shapes)

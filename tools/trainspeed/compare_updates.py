@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, median
 
 
-MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32")
+MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32", "T64_RAGGED_COMPACT_TILES")
 
 
 def read_profile(root):
@@ -54,7 +54,7 @@ def describe(summary, identity, steps):
     return dict(mlflow_run_id=summary["mlflow_run_id"], run_id=identity["identity"]["run_id"],
                 requested_engine=summary.get("requested_engine", identity["identity"]["engine"]),
                 engine=identity["identity"]["engine"], effective_muon=summary.get("effective_muon"),
-                layout=summary["runtime"]["layout"],
+                layout=summary["runtime"]["layout"], tiles=summary["runtime"].get("tiles"),
                 mode={k: env.get(k, "0") for k in MODES},
                 trace_calls_per_update=summary.get("candidate_calls_per_update", {}),
                 reported_micro=env.get("T64_MICRO_ROWS"), seconds_per_update=seconds / len(clean),
@@ -73,7 +73,17 @@ def compare(control, candidate):
                     "updates", "start_step", "start_cursor", "checkpoint", "initial_state"))
     matching(ia["identity"], ib["identity"], ("data_digest", "seed", "engine", "graph_sha"))
     matching(ia, ib, ("param_groups", "param_split"))
-    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded")}
+    combined = b["env"].get("T64_RAGGED_COMPACT_TILES") == "1"
+    if combined:
+        if (a["runtime"]["layout"] != "compact" or b["runtime"]["layout"] != "compact"
+                or a["capability"] != [8, 6] or a["runtime"].get("hidden") != 256
+                or not a["runtime"]["head_gate"] or a["runtime"]["tiles"][0] != [4, 32]
+                or a["runtime"]["tiles"][2] != [64, 4]
+                or b["runtime"]["tiles"][0] != [8, 32]
+                or b["runtime"]["tiles"][2] != [128, 4]
+                or a["runtime"]["tiles"][1::2] != b["runtime"]["tiles"][1::2]):
+            raise ValueError("Combined tile profile differs from the specified compact control")
+    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded") and not (combined and k == "tiles")}
     matching(runtime, b["runtime"], runtime)
     if a["mlflow_run_id"] == b["mlflow_run_id"]:
         raise ValueError("Same MLflow run supplied twice")

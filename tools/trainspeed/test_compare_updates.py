@@ -78,3 +78,25 @@ class ProfilePair(unittest.TestCase):
         model = SimpleNamespace(__package__="missing")
         with self.assertRaisesRegex(RuntimeError, "ragged"):
             runtime_settings(SimpleNamespace(lib=SimpleNamespace(model=model)))
+
+
+class CombinedTiles(ProfilePair):
+    def test_combined_tiles_keeps_other_matching_checks(self):
+        for i, root in enumerate(self.roots):
+            path = root / 'summary.json'
+            item = json.loads(path.read_text())
+            item['env']['T64_RAGGED_LAYOUT'] = 'compact'
+            item['runtime'].update(layout='compact', hidden=256,
+                                   tiles=[[8, 32] if i else [4, 32], [4, 16, 16, 4],
+                                          [128, 4] if i else [64, 4], [64, 64, 4]])
+            if i:
+                item['env']['T64_RAGGED_COMPACT_TILES'] = '1'
+            path.write_text(json.dumps(item))
+        result = compare(*self.roots)
+        self.assertEqual(result['candidate']['tiles'][0], [8, 32])
+        path = self.roots[1] / 'summary.json'
+        item = json.loads(path.read_text())
+        item['runtime']['tiles'][1] = [4, 32, 16, 4]
+        path.write_text(json.dumps(item))
+        with self.assertRaisesRegex(ValueError, 'specified compact control'):
+            compare(*self.roots)

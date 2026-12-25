@@ -37,6 +37,12 @@ TUNED_CFG = {
 }
 _cap = torch.cuda.get_device_capability() if _TUNE == "1" and torch.cuda.is_available() else None
 PAIR_CFG, HG_SPLIT, OUT_CFG, WG_CFG = TUNED_CFG.get(_cap, DEFAULT_CFG)
+# Opt-in diagnostic for the measured wide gated compact geometry on SM86.
+if (os.environ.get("T64_RAGGED_COMPACT_TILES") == "1" and _cap == (8, 6)
+        and _LAYOUT == "compact" and os.environ.get("T64_ATTN_GATE") == "head"
+        and os.environ.get("T64_EXPERTS") == "64" and os.environ.get("T64_EXPERT_HIDDEN") == "256"
+        and os.environ.get("T64_HYBRID_SHARED") == "128" and os.environ.get("T64_TOPK") == "8"):
+    PAIR_CFG, OUT_CFG = (8, 32), (128, 4)
 
 D = 512
 BM = 64

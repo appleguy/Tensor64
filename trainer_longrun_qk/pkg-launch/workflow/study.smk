@@ -11,7 +11,7 @@ root = "profiles/{shape}/{mode}"
 summary = root + "/summary.json"
 arm = root + "/arm/"
 kernel = "profiles/{shape}/kernels.json"
-use_kernel = study.kernels and bool(set(study.candidates) & {"compact", "transpose", "retain"})
+use_kernel = study.kernels and bool(set(study.candidates) & {"compact", "transpose", "retain", "compact-tiles"})
 
 rule all:
     input:
@@ -45,7 +45,7 @@ rule update_profile:
 
 rule layout_kernel:
     input:
-        lambda w: expand(summary, shape=w.shape, mode=modes)
+        [] if study.candidates == ["compact-tiles"] else lambda w: expand(summary, shape=w.shape, mode=modes)
     output:
         kernel
     resources:
