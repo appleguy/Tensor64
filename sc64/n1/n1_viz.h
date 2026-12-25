@@ -121,9 +121,14 @@ static void vz_lanes_new(void) {
 }
 static void vz_lanes(void) {
     if (vz_busy) { vz->skipped++; return; }
-    const int n = vl_at; int x = vl_drawn ? vl_drawn - 1 : 0;       /* the last one drawn was the tip */
-    for (; x < n; x++) { const int s = vl_s[x], v = x == n - 1 ? VL_TIP : VL_FULL; vl.c[0][0][x] = s & 1 ? v : 0; vl.c[0][1][x] = s & 2 ? (s & 4 ? 128 : 64) | v : 0; vl.c[0][2][x] = s & 8 ? 192 | v : 0; }
-    vl_drawn = n; data_cache_hit_writeback(vl.c[0], sizeof vl.c[0]);
+    const int n = vl_at, first = vl_drawn ? vl_drawn - 1 : 0;       /* the last one drawn was the tip */
+    for (int x = first; x < n; x++) { const int s = vl_s[x], v = x == n - 1 ? VL_TIP : VL_FULL; vl.c[0][0][x] = s & 1 ? v : 0; vl.c[0][1][x] = s & 2 ? (s & 4 ? 128 : 64) | v : 0; vl.c[0][2][x] = s & 8 ? 192 | v : 0; }
+    vl_drawn = n;
+    /* Repaint the old tip and the new samples before the RDP reads the rows. */
+    if (first < n) {
+        for (int row = 0; row < 3; row++)
+            data_cache_hit_writeback(vl.c[0][row] + first, n - first);
+    }
     uint64_t *q = vz_screen(vz->list); *q++ = VZ_CLIP(VZ_X, VZ_BOARD, VZ_X + 512, VZ_BOARD + 30); *q++ = VZ_SOM | SOM_TLUT_RGBA16; *q++ = VZ_CC(RDPQ_COMBINER1((0, 0, 0, TEX0), (0, 0, 0, 1)));
     *q++ = 0xE6ull << 56; *q++ = 0xE8ull << 56; *q++ = 0xFDull << 56 | VU(2) << 51 | PhysicalAddr(vl.tlut); *q++ = 0xF5ull << 56 | VU(256) << 32 | VU(6) << 24; *q++ = 0xF0ull << 56 | VU(6) << 24 | (4 * 255) << 12;
     for (int k = 0; k < 2; k++) {
