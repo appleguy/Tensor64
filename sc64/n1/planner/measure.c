@@ -428,6 +428,10 @@ static void ri_part(void) {
 }
 #endif
 
+#ifdef PLANNER_CPU_FPU
+void planner_fpu_measure(void);
+#endif
+
 #define STAGE(x) debugf("PM,stage," x "\n")
 int main(void) {
 #ifdef PLANNER_CPU_RI
@@ -443,12 +447,20 @@ int main(void) {
     display_init(RESOLUTION_640x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
 #endif
     surface_t *s = display_get(); graphics_fill_screen(s, graphics_make_color(0, 0, 40, 255));
-#ifdef PLANNER_CPU_RI
+#ifdef PLANNER_CPU_FPU
+    graphics_draw_text(s, 40, 40, "T64 VR4300 FPU probe");
+#elif defined(PLANNER_CPU_RI)
     graphics_draw_text(s, 40, 40, "T64 CPU RI probe: running");
 #else
     graphics_draw_text(s, 40, 40, "T64 planner measure: running (a few minutes)");
 #endif
     display_show(s); STAGE("display");
+#ifdef PLANNER_CPU_FPU
+    wait_ms(500);
+    planner_fpu_measure();
+    debugf("SAVE_DMA_COMPLETE,DONE\n");
+    while (1) {}
+#endif
     /* one user per 1 MiB bank, so that shared DRAM rows are not part of the result */
     cpubuf = memalign(1 << 20, 1 << 19); rspbuf = malloc_uncached_aligned(1 << 20, 1 << 19); fb = malloc_uncached_aligned(1 << 20, 1 << 18); land = malloc_uncached_aligned(1 << 20, 1 << 19);
     if (!cpubuf || !rspbuf || !fb || !land) { debugf("PM,fail,memory,%d\nSAVE_DMA_COMPLETE,DONE\n", get_memory_size()); while (1) {} }

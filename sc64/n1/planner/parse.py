@@ -126,10 +126,61 @@ def parse_ri(log, out, raw):
     print(json.dumps(summary, indent=1))
 
 
+def parse_fpu(log, out, raw):
+    """Pair the 32- and 64-operation warm bodies so fixed loop costs cancel."""
+    names = {"integer", "mul.s.pow2", "mul.d.pow2"}
+    names.update(f"{op}.{fmt}.{path}" for op in ("add", "mul", "div") for fmt in ("s", "d")
+                 for path in ("ind", "dep", "ind_int", "dep_int", "waw"))
+    config, end, samples = [], [], []
+    for tag, *r in raw:
+        if tag == "fpu_config" and len(r) == 7:
+            config.append((*map(int, r[:4]), *r[4:]))
+        elif tag == "fpu_end" and len(r) == 2:
+            end.append(tuple(map(int, r)))
+        elif tag == "fpu_sample" and len(r) == 8:
+            work, rep, width, start, done, result, retired, bad = r
+            samples.append((work, int(rep), int(width), int(start), int(done),
+                            result, int(retired), int(bad)))
+        else:
+            raise ValueError(f"invalid {tag} record")
+    write(out, "fpu_samples.csv", "work rep width start_count end_count result integer check_failed".split(),
+          samples)
+    if (len(config) != 1 or config[0][:4] != (1, len(names), 5, 128)
+            or end != [(len(samples), 0)]):
+        raise ValueError("incomplete FPU v1 sweep or failing guest check")
+    _, _, repeats, loops, prid, fcr0, fcsr = config[0]
+    ticks = {}
+    for name, rep, width, start, done, result, retired, bad in samples:
+        key = name, rep, width
+        count = (done - start) & 0xffffffff
+        expected = width * loops if name == "integer" or name.endswith("_int") else 0
+        if key in ticks or bad or not count or retired != expected or len(result) != 16:
+            raise ValueError(f"invalid FPU sample {key}")
+        ticks[key] = count
+    if ticks.keys() != {(name, rep, width) for name in names for rep in range(repeats)
+                        for width in (32, 64)}:
+        raise ValueError("missing or unexpected FPU samples")
+    cells = {}
+    for name in sorted(names):
+        cycles = [2 * (ticks[name, rep, 64] - ticks[name, rep, 32]) / (32 * loops)
+                  for rep in range(repeats)]
+        if min(cycles) <= 0:
+            raise ValueError(f"nonpositive FPU timing for {name}")
+        cells[name] = {"median_cycles": statistics.median(cycles), "min_cycles": min(cycles),
+                       "max_cycles": max(cycles)}
+    summary = {"log": log, "prid": prid, "fcr0": fcr0, "fcsr": fcsr, "samples": len(samples),
+               "cells": cells}
+    write(out, "fpu_cells.csv", ("work", "median_cycles", "min_cycles", "max_cycles"),
+          ((name, *cell.values()) for name, cell in cells.items()))
+    with open(os.path.join(out, "fpu_results.json"), "w") as f:
+        json.dump(summary, f, indent=2)
+    print(json.dumps(summary, indent=2))
+
+
 def main(log, out):
     os.makedirs(out, exist_ok=True)
     pi, sd, sdq, bus, meta = [], {}, {}, {}, []
-    ri = []
+    ri, fpu = [], []
     for r in rows(log):
         if r[0] == "pi":
             pi.append((r[1], r[2], int(r[3]), *(int(x) * TICK_US for x in r[4:7])))
@@ -143,8 +194,12 @@ def main(log, out):
             bus.setdefault(key, []).append((cb / sec if cpu else 0, rb / (rt * TICK_US) if rsp else 0, db / sec if rdp else 0, pb / sec if pib else 0))
         elif r[0].startswith("ri_"):
             ri.append(r)
+        elif r[0].startswith("fpu_"):
+            fpu.append(r)
         else:
             meta.append(",".join(r))
+    if fpu:
+        return parse_fpu(log, out, fpu)
     if ri:
         return parse_ri(log, out, ri)
     summary = {"log": log, "meta": meta}

@@ -39,18 +39,17 @@ C32 = 1 / 320.26e3 - 1 / 337.00e3                                    # planner-m
 CPU_CYCLES_PER_MS = 93_750
 RSP_CYCLES_PER_MS = 62_500
 
-# GCC's 4300.md describes result latency and the occupied intervals for the
-# shared multiply/divide/FPU resource. Each instruction still takes an issue slot.
+# Occupancy from NEC Table 7-14 and the physical FPU probe. The generic FPU
+# kinds use normal operands. Use fmul_pow2 only for a known normal fast path.
 _CPU_LATENCY = {
     "integer": 1, "branch": 1, "store": 1, "load": 2, "cop_move": 2,
     "imul32": 5, "imul64": 8, "idiv32": 37, "idiv64": 69,
-    "fmove": 1, "fadd": 3, "fmul32": 5, "fmul64": 8,
+    "fmove": 1, "fadd": 3, "fmul32": 5, "fmul64": 8, "fmul_pow2": 2,
     "fdiv32": 29, "fdiv64": 58,
 }
-_CPU_PIPELINE_STALL = {"imul32", "imul64", "idiv32", "idiv64"}
-_CPU_SHARED_UNIT = _CPU_PIPELINE_STALL | {
-    "fmove", "fadd", "fmul32", "fmul64", "fdiv32", "fdiv64",
-}
+_CPU_FP_BYPASS = {"fadd", "fmul32", "fmul64", "fmul_pow2", "fdiv32", "fdiv64"}
+_CPU_PIPELINE_STALL = {"imul32", "imul64", "idiv32", "idiv64"} | _CPU_FP_BYPASS
+_CPU_SHARED_UNIT = _CPU_PIPELINE_STALL | {"fmove"}
 
 
 @dataclass(frozen=True)
@@ -73,7 +72,8 @@ def vr4300_cycles(path):
     ready = {}
     for op in path:
         latency = _CPU_LATENCY[op.kind]
-        issue = max(issue, *(ready.get(reg, 0) for reg in op.reads + op.writes), 0)
+        issue = max(issue, 0, *(ready.get(reg, (0, 0))[1] for reg in op.reads),
+                    *(ready.get(reg, (0, 0))[0] for reg in op.writes))
         if op.kind in ("load", "store"):
             issue = max(issue, dcache_until)
         if op.kind == "store":
@@ -82,9 +82,10 @@ def vr4300_cycles(path):
             issue = max(issue, shared_until)
             shared_until = issue + latency
         for reg in op.writes:
-            ready[reg] = issue + latency
+            completed = issue + latency
+            ready[reg] = completed, completed + (op.kind in _CPU_FP_BYPASS)
         issue += latency if op.kind in _CPU_PIPELINE_STALL else 1
-    return max(issue, shared_until, *ready.values())
+    return max(issue, shared_until, *(completed for completed, _ in ready.values()))
 
 
 @dataclass(frozen=True)

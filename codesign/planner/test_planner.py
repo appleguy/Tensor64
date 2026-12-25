@@ -99,7 +99,23 @@ class RenderWaits(unittest.TestCase):
         self.assertEqual(system.vr4300_cycles([op("imul32"), independent]), 6)
         path = [op("imul32", writes=("lo",)), op("fadd", writes=("f0",)), independent]
         part = system.CpuSlice.from_vr4300_path("warm path", path, overhead_cycles=2, ram_bytes=16)
-        self.assertEqual((part.cycles, part.ram_bytes), (10, 16))
+        self.assertEqual((part.cycles, part.ram_bytes), (11, 16))
+
+    def test_vr4300_fp_bypass_and_single_issue(self):
+        op = system.Vr4300Op
+        integer = op("integer", writes=("t0",))
+        measured = {"fadd": 3, "fmul32": 5, "fmul64": 8,
+                    "fdiv32": 29, "fdiv64": 58}
+        for kind, occupancy in measured.items():
+            first = op(kind, reads=("f2", "f4"), writes=("f0",))
+            dependent = op(kind, reads=("f0", "f4"), writes=("f2",))
+            with self.subTest(kind=kind):
+                self.assertEqual(system.vr4300_cycles([first, first]), 2 * occupancy)
+                self.assertEqual(system.vr4300_cycles([first, dependent]), 2 * occupancy + 1)
+                self.assertEqual(system.vr4300_cycles([first, integer, dependent]), 2 * occupancy + 1)
+                self.assertEqual(system.vr4300_cycles([first, integer, first]), 2 * occupancy + 1)
+        shortcut = op("fmul_pow2", reads=("f2", "f4"), writes=("f0",))
+        self.assertEqual(system.vr4300_cycles([shortcut, shortcut]), 4)
 
     def test_ordered_slices_avoid_shared_memory_clients(self):
         trace = SimpleNamespace(

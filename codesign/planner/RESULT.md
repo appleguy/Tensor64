@@ -404,3 +404,19 @@ Four soft boots ran control, overlap, overlap, control. The two load images diff
 The mean change per Discs step was +0.049 ms in decode and −8.02 µs in drawing. Twelve waits per pair had the same queue item and call ordinal. Their deltas ranged from −268 to +246 µs. The timestamp includes loader work, interrupt service and poll delay. These samples leave the effect on actual PI completion unresolved. A previous four-boot version also moved 174 positions per overlap boot and gave opposite decode deltas across the two pairs.
 
 This is a measured case for the planner's chunk placement. Keep the per-wait reserve and the draw-site fallback. Cache misses and interrupt timing remain variable. The measured chunk maximum describes this route with 21 Discs steps per boot. Larger jobs need their own physical timing, especially if they use uncached stores.
+
+## VR4300 floating-point issue and result bypass (Dec 25, physical console)
+
+The opt-in `CPU_FPU=1` planner ROM runs matched 32- and 64-operation assembly bodies, warmed before each timed run. The width difference removes the fixed loop branch, delay slot and Count-read overhead. Each body takes 128 trips. It loads known normal operands before timing and checks the resulting bits and the integer instruction count afterward. Interrupts are masked during timing. The VI remains enabled without concurrent DMA from the probe. Count advances at half PClock. The comparison reports cycles per operation. [NEC manual, §6.3.3](https://hack64.net/docs/VR43XX.pdf#page=164)
+
+| Instruction | Independent | Reads prior result | Independent + one integer | Reads prior result + one integer | Independent, same destination |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ADD.S / ADD.D | 3 | 4 | 4 | 4 | 3 |
+| MUL.S | 5 | 6 | 6 | 6 | 5 |
+| MUL.D | 8 | 9 | 9 | 9 | 8 |
+| DIV.S | 29 | 30 | 30 | 30 | 29 |
+| DIV.D | 58 | 59 | 59 | 59 | 58 |
+
+The integer control issued in one cycle. Independent multiplies by 2.0 took two cycles in both formats. Five paired repetitions per case across two soft boots produced 660 timed checks with exact results. PRId was `00000b10` and FCR0 was `00000a00`. The largest median residual against the planner was under 0.013 cycles per operation. Normal FP arithmetic holds the single CPU pipeline for its execution time. An immediate consumer takes an additional cycle for result bypass. An independent integer instruction can occupy that cycle. A later write to the same destination uses the normal execution interval. [NEC manual, §7.5.6 and Table 7-14](https://hack64.net/docs/VR43XX.pdf#page=233) · [GCC VR4300 reservations](https://gnu.googlesource.com/gcc/%2Bshow/trunk/gcc/config/mips/4300.md)
+
+The planner now separates execution completion from result readability. Render paths may explicitly select `fmul_pow2` for a known normal power-of-two multiply. The two-cycle occupancy is measured, and its consumer bypass uses the manual's rule. To reproduce, build `make CPU_FPU=1 measure-fpu.z64` from the existing probe's flat build directory and run `parse.py LOG OUT` on the completed USB capture. The measurement covers warm register-only paths on one console. Cache misses and interrupt costs remain separate planner inputs.
