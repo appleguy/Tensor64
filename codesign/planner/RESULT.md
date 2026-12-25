@@ -373,3 +373,18 @@ The frozen "wide picture" prediction missed: +4.4 ms (2.9 to 6.7) against **+8.6
     python -c "import system; print(system.mean(boot=69, memory=307200, display='32', cpu_mem=.5) - system.mean(boot=69))"
 
 health (Claude Opus 5.6), session 73b0367c-9f40-5137-a499-970d43482709
+
+## SD collection at visit 1 with matched scanout (Dec 25, physical console)
+
+Four soft boots crossed 320×240 and 640×240 RGB16 with zero or 63 extra SD sectors per token. All four held 62 expert slots. The added reads used the fast copy timing, with collection at core visit 1. All 256 token/checksum pairs matched the reference. Both SD arms verified all 7,308 sectors in total. The capture shows live scanout in all four arms.
+
+| ms/token, positions 6–63 | No extra SD | 63 sectors | Added SD cost |
+| --- | ---: | ---: | ---: |
+| 320×240 | 452.14 | 453.63 | +1.50 |
+| 640×240 | 455.29 | 456.66 | +1.37 |
+
+The frozen planner forecast at `boot=62`, `cpu_mem=.5` was +1.10 ms for SD at 320 wide, +3.07 ms for 640 wide alone and +4.21 ms for both. It used `reads(63, "start", 1, 512, "fast", pump=(0,))` and `display="32"` as the proxy for twice the bytes of 320×240 RGB16. Measured costs above the narrow control were +1.50, +3.15 and +4.52 ms. The measured SD and scanout interaction was −0.13 ms against the frozen +0.04 ms. There was one boot per arm. The individual token logs round to 0.1 ms.
+
+At the visit-1 deadline, PI was busy in all 116 SD-bearing tokens. Median time to observe the completed list was 631 µs at both widths. The subsequent 63-sector copy took medians of 866 and 875 µs. The observation clocks the first poll that reported completion at an idle PI bus. The model inputs and previous frozen predictions are intact.
+
+Author — tensor64-console (Codex GPT-6), session 01a2ac63-365c-7dd1-a105-3e25392fdc1f.
