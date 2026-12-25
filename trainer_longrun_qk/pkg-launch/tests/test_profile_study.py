@@ -241,3 +241,9 @@ def test_fused_silu_is_a_single_flag_on_compiled_wide_control(tmp_path):
         assert trial['env'] == {**control['env'], 'T64_RAGGED_FUSED_SILU': '1'}
         assert 'T64_RAGGED_COMPACT_TILES' not in control['env']
         assert control['env']['T64_COMPILE_VISIT'] == '1'
+
+
+def test_fused_first_is_only_for_the_fused_pair():
+    assert Study('3070', str(BASE), sys.executable, 'a' * 40, ['fused-silu'], ['wide'], fused_first=True).fused_first
+    with pytest.raises(ValueError):
+        Study('3070', str(BASE), sys.executable, 'a' * 40, ['compact'], ['wide'], fused_first=True)

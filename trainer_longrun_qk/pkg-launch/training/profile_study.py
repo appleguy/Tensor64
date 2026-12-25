@@ -58,6 +58,7 @@ class Study:
     candidates: list[str]
     shapes: list[str]
     kernels: bool = False
+    fused_first: bool = False
 
     def __post_init__(self):
         if self.card not in CARDS or not self.shapes or not set(self.shapes) <= SHAPES.keys():
@@ -72,6 +73,8 @@ class Study:
             raise ValueError("Use shapes=['wide'] for the top-8 retain experiment")
         if not isinstance(self.kernels, bool):
             raise ValueError("kernels must be a boolean")
+        if not isinstance(self.fused_first, bool) or (self.fused_first and self.candidates != ["fused-silu"]):
+            raise ValueError("fused_first requires the fused-silu study")
 
     def prepare(self, shape, mode, folder):
         arm = check_arm(Path(self.base))
