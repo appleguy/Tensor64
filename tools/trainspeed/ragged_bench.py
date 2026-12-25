@@ -45,14 +45,17 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--tokens", type=int, default=16384)
     ap.add_argument("--iters", type=int, default=20)
+    ap.add_argument("--calls-per-refresh", type=int, help="Visits per stack per update for estimating cache cost")
     ap.add_argument("--experts", type=int, default=128)
     ap.add_argument("--hidden", type=int, default=128)
     ap.add_argument("--shared-up", type=int, default=64, help="hybrid half-shared up width (T64_HYBRID_SHARED)")
     ap.add_argument("--topk", type=int, default=16)
     ap.add_argument("--modes", help="Comma-separated launch configs. adopted uses the trainer's own device settings.")
-    ap.add_argument("--layouts", help="Compare 0,compact on adopted tiles with the live BF16 weight cache")
+    ap.add_argument("--layouts", help="Compare 0,compact,transpose on adopted tiles with the live BF16 weight cache")
     ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
     a = ap.parse_args()
+    if a.calls_per_refresh is not None and a.calls_per_refresh <= 0:
+        ap.error("--calls-per-refresh must be positive")
     spec = importlib.util.spec_from_file_location("ragged", Path(a.l1) / "ragged.py")
     R = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(R)
@@ -65,8 +68,8 @@ def main():
     if a.layouts:
         if a.modes or not hasattr(R, "_LAYOUT") or cap not in R.TUNED_CFG:
             ap.error("--layouts requires the layout-capable trainer and a tuned GPU, without --modes")
-        if a.layouts != "0,compact":
-            ap.error("Use --layouts 0,compact for a paired comparison")
+        if a.layouts not in ("0,compact", "0,transpose", "0,compact,transpose"):
+            ap.error("Start with layout 0 and specify compact, transpose or both")
         if (a.experts, a.hidden, a.shared_up, a.topk) not in ((64, 256, 128, 8), (128, 128, 64, 16)):
             ap.error("Unsupported compact layout shape")
         R._cap = cap
@@ -97,23 +100,30 @@ def main():
             y.backward(dy)
         return y
 
-    def timed(backward):
+    def timed(call):
         if dev.type != "cuda":
             return 0.0
         for _ in range(3):
-            run(backward)
+            call()
         torch.cuda.synchronize()
         start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
         start.record()
         for _ in range(a.iters):
-            run(backward)
+            call()
         end.record()
         torch.cuda.synchronize()
         return start.elapsed_time(end) / a.iters
 
+    def refresh():
+        # The original BF16 copies are already warm. Charge the extra copies
+        # once per changed gate/up pair, separately from the reusable hot path.
+        R._wt_cache.clear()
+        R._bfw_transposed(gate)
+        R._bfw_transposed(up)
+
     result = dict(gpu=torch.cuda.get_device_name() if dev.type == "cuda" else "cpu-interpreter", tokens=n, topk=k, experts=E, hidden=H, shared_up=P,
                   iters=a.iters, modes={}, capability=cap, warmup=3, bf16_cache=R._W_CACHE,
-                  reference=cases[0][0])
+                  reference=cases[0][0], calls_per_refresh=a.calls_per_refresh)
     ref = None
     for name, config, layout in cases:
         R._LAYOUT = layout
@@ -121,6 +131,8 @@ def main():
         y = run()
         if a.layouts and bool(y.grad_fn.compact) != (layout == "compact"):
             raise RuntimeError("Requested layout was not selected by the trainer")
+        if a.layouts and bool(getattr(y.grad_fn, "transpose_weights", False)) != (layout == "transpose"):
+            raise RuntimeError("Unexpected weight layout in the trainer")
         got = dict(y=y.detach().clone(), **{nm: x.grad.detach().clone() for nm, x in
                    dict(u1=u1, u2=u2, s=s, mix=mix, gate=gate, up=up, down=down).items()})
         if ref is None:
@@ -128,10 +140,15 @@ def main():
         same = {nm: bool(torch.equal(v, ref[nm])) for nm, v in got.items()}
         diff = {nm: float((v.float() - ref[nm].float()).abs().max() / ref[nm].float().abs().max().clamp_min(1e-30))
                 for nm, v in got.items() if not same[nm]}
-        fwd, both = timed(False), timed(True)
+        fwd, both = timed(lambda: run(False)), timed(run)
+        refresh_ms = timed(refresh) if layout == "transpose" else 0.0
         result["modes"][name] = dict(layout=layout, pair_cfg=R.PAIR_CFG, hg_split=R.HG_SPLIT, out_cfg=R.OUT_CFG, wg_cfg=R.WG_CFG, fwd_ms=round(fwd, 4),
                                      bwd_ms=round(both - fwd, 4), total_ms=round(both, 4),
+                                     extra_refresh_ms=round(refresh_ms, 4),
+                                     extra_cached_bytes=(gate.numel() + up.numel()) * 2 if layout == "transpose" else 0,
                                      bit_identical=all(same.values()), rel_diff=diff)
+        if a.calls_per_refresh:
+            result["modes"][name]["estimated_ms_with_refresh"] = round(both + refresh_ms / a.calls_per_refresh, 4)
         print(name, result["modes"][name], flush=True)
         Path(a.out).write_text(json.dumps(result, indent=1) + "\n")
 

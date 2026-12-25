@@ -26,7 +26,8 @@ _w_cache = {}
 _TUNE = os.environ.get("T64_RAGGED_TUNE", "0")
 assert _TUNE in ("0", "1"), _TUNE
 _LAYOUT = os.environ.get("T64_RAGGED_LAYOUT", "0")
-assert _LAYOUT in ("0", "compact"), _LAYOUT
+assert _LAYOUT in ("0", "compact", "transpose"), _LAYOUT
+_wt_cache = {}
 # (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
 #  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
 DEFAULT_CFG = ((4, 32), None, (128, 4), (64, 64, 4))
@@ -41,14 +42,18 @@ D = 512
 BM = 64
 
 
-def _compact(cap, masters, k, shared, views):
+def _layout(cap, masters, k, shared, views):
+    if _LAYOUT == "0" or cap not in TUNED_CFG or HG_SPLIT is None or views is not None or shared is None:
+        return "0"
+    if _LAYOUT == "transpose" and not (_W_CACHE and all(isinstance(w, torch.nn.Parameter) for w in masters)):
+        return "0"
     gate, up, down = masters
     e, h, d = gate.shape
-    return (_LAYOUT == "compact" and cap in TUNED_CFG and HG_SPLIT is not None
-            and views is None and shared is not None and d == D
-            and (e, h, k) in ((64, 256, 8), (128, 128, 16))
+    if (d == D and (e, h, k) in ((64, 256, 8), (128, 128, 16))
             and up.shape == (e, h // 2, d) and down.shape == (e, d, h)
-            and shared.size(1) == h // 2 and all(w.dtype == torch.float32 for w in masters))
+            and shared.size(1) == h // 2 and all(w.dtype == torch.float32 for w in masters)):
+        return _LAYOUT
+    return "0"
 
 
 @triton.jit
@@ -326,9 +331,36 @@ def _bfw(p):
     if (hit is not None and hit[0] is p and hit[1] == p._version and hit[2] == p.data_ptr()
             and hit[4] is p.untyped_storage()):
         return hit[3]
+    _wt_cache.pop(id(p), None)
     w = _bf(p)
     _w_cache[id(p)] = (p, p._version, p.data_ptr(), w, p.untyped_storage())
     return w
+
+
+@triton.jit
+def _transpose_tiles(W, WT, C: tl.constexpr, D: tl.constexpr, B: tl.constexpr):
+    # The selected gate/up widths and D are exact multiples of B.
+    tile = tl.program_id(0)
+    base = tl.program_id(1) * C * D
+    c = (tile // (D // B)) * B + tl.arange(0, B)
+    d = (tile % (D // B)) * B + tl.arange(0, B)
+    x = tl.load(W + base + c[:, None] * D + d[None, :])
+    tl.store(WT + base + d[:, None] * C + c[None, :], tl.trans(x))
+
+
+def _bfw_transposed(p):
+    """Cached [expert, D, C] for the two backward input projections only."""
+    w = _bfw(p)
+    hit = _wt_cache.get(id(p))
+    # A fresh native BF16 copy after a version/storage change forces a repack.
+    if hit is not None and hit[0] is w:
+        return hit[1]
+    e, c, d = w.shape
+    wt = w.new_empty((e, d, c))
+    block = 64
+    _transpose_tiles[((c // block) * (d // block), e)](w, wt, c, d, block, num_warps=4)
+    _wt_cache[id(p)] = (w, wt)
+    return wt
 
 
 class Ragged(torch.autograd.Function):
@@ -339,7 +371,9 @@ class Ragged(torch.autograd.Function):
         n, k = mix.shape
         h_, p_ = gate.size(1), up.size(1)
         m = n * k
-        compact = ctx.compact = _compact(_cap, masters, k, s, views)
+        layout = _layout(_cap, masters, k, s, views)
+        compact = ctx.compact = layout == "compact"
+        ctx.transpose_weights = layout == "transpose"
         a, b, mix = _bf(u1), _bf(u2), mix.contiguous()
         g = torch.empty((m, h_), dtype=torch.bfloat16, device=a.device)
         if compact:
@@ -401,9 +435,11 @@ class Ragged(torch.autograd.Function):
         _weight_grad[grid](du, b, t["tok"], t["off"], _master_grad(u_master), ldu, p_, False, D, wn, wk, num_warps=ww)
         o = torch.empty((n * k, D), dtype=torch.bfloat16, device=dy.device)
         args = t["order"], t["te"], t["tf"], t["tl"], o
-        _out[(tiles * (D // OUT_CFG[0]),)](dg, _bfw(gate), *args, h_, h_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
+        trans = ctx.transpose_weights
+        weight = _bfw_transposed if trans else _bfw
+        _out[(tiles * (D // OUT_CFG[0]),)](dg, weight(gate), *args, h_, h_, trans, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         da = _sum_routes(o, k)
-        _out[(tiles * (D // OUT_CFG[0]),)](du, _bfw(up), *args, ldu, p_, False, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
+        _out[(tiles * (D // OUT_CFG[0]),)](du, weight(up), *args, ldu, p_, trans, D, BM, OUT_CFG[0], num_warps=OUT_CFG[1])
         db = _sum_routes(o, k)
         ds = None
         if compact:
