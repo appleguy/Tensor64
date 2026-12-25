@@ -140,6 +140,36 @@ static inline void lf2_writeback_input(const lf2_input_t *in){
     }
 #endif
 }
+static inline void lf2_emit_direct(const lf2_input_t *in, uint8_t *phase, uint8_t *energy) {
+    rspq_write(overlay,0,PhysicalAddr(in)&0xffffffu,
+               PhysicalAddr(phase)&0xffffffu,
+               PhysicalAddr(energy)&0xffffffu);
+}
+#if PLANET_PIPE
+#if LIFE_VEC2_INVAL_POSTFLUSH
+#error "a queued band must invalidate output before submission"
+#endif
+void lf2_queue_direct(const lf2_input_t *in, uint8_t *phase, uint8_t *energy) {
+    assert(active && !inflight);
+    assert(!(((uintptr_t)in | (uintptr_t)phase | (uintptr_t)energy) & 15u));
+#if !LIFE_VEC2_INVAL_POSTFLUSH
+    for(int y=0;y<LF2_H;y++){
+        lf2_inval_row64(phase+(size_t)y*LIFE_FINE_W);
+        lf2_inval_row64(energy+(size_t)y*LIFE_FINE_W);
+    }
+#endif
+#if !LIFE_VEC2_PACK_EAGER_WB
+    lf2_writeback_input(in);
+#endif
+    lf2_emit_direct(in, phase, energy);
+}
+void lf2_fence_direct(void) {
+    assert(active && !inflight);
+    checkpoint = rspq_syncpoint_new();
+    rspq_flush();
+    inflight = 1;
+}
+#endif
 /* RSP-side scatter: phase and energy tile rows are written directly by the
  * kernel's 2D DMAOut. Destination cache lines are invalidated before submit
  * so stale dirty lines (which the RSP wholly overwrites) are discarded and
@@ -157,9 +187,7 @@ bool lf2_submit_direct_slot(const lf2_input_t *in,uint8_t *phase,
 #if !LIFE_VEC2_PACK_EAGER_WB
     lf2_writeback_input(in);
 #endif
-    rspq_write(overlay,0,PhysicalAddr(in)&0xffffffu,
-               PhysicalAddr(phase)&0xffffffu,
-               PhysicalAddr(energy)&0xffffffu);
+    lf2_emit_direct(in, phase, energy);
     checkpoint=rspq_syncpoint_new();
     rspq_flush();
 #if LIFE_VEC2_INVAL_POSTFLUSH

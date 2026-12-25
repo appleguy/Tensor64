@@ -4176,6 +4176,10 @@ static void render_wedges(void) {
         rdpq_triangle(&TRIFMT_TEX,center,edge1,edge2);
     }
 }
+#if LIFE_PLANET
+#include "planet.h"
+#endif
+
 int main(void) {
 #if LIFE_BSS_PAD
     life_bss_pad[0]=(uint8_t)(uintptr_t)life_bss_pad;
@@ -4185,6 +4189,9 @@ int main(void) {
     debug_init(DEBUG_FEATURE_LOG_USB|DEBUG_FEATURE_LOG_EMU);
     timer_init();
     joypad_init();
+#if LIFE_PLANET
+    planet_main();
+#endif
     display_init(LIFE_RESOLUTION,DEPTH_16_BPP,LIFE_FRAMEBUFFERS,GAMMA_NONE,FILTERS_RESAMPLE);
     debugf("LIFE,VIDEO_ALLOC,framebuffers=%d,depth_bytes=0,width=%d,height=%d,bpp=16,framebuffer_bytes=%d\n",
         LIFE_FRAMEBUFFERS,LIFE_SCREEN_W,LIFE_SCREEN_H,LIFE_SCREEN_W*LIFE_SCREEN_H*2);

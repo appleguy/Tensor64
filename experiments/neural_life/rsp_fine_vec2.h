@@ -103,6 +103,22 @@ _Static_assert(sizeof(lf2_rsp_packet_t)<=sizeof(lf2_input_t),"rsp meta packet fi
 _Static_assert(offsetof(lf2_rsp_packet_t,energy)==720,"rsp meta energy offset");
 _Static_assert(offsetof(lf2_rsp_packet_t,limits)==1232,"rsp meta limits offset");
 _Static_assert(offsetof(lf2_rsp_packet_t,hash0)==1264,"rsp meta hash offset");
+/* LIFE_TILE_DICE: the dice of a cell are the low 13 bits of i*747796405+..., so
+ * they repeat every 1024 cells = two rows of 512, which combs vertical stripes
+ * into the colonies. With this flag each 64x8 tile gets its own well-mixed start
+ * and the RSP steps rows by 3481 instead of 2560: no stripes, no extra work. */
+#ifndef LIFE_TILE_DICE
+#define LIFE_TILE_DICE 0
+#endif
+static inline uint32_t lf2_dice_start(int tx,int ty,uint32_t generation){
+#if LIFE_TILE_DICE
+    uint32_t t=((uint32_t)((ty>>3)*8+(tx>>6)+1)*0x9e3779b1u)^((generation+1u)*0x85ebca6bu);
+    t=(t^(t>>15))*0x2c1b3c6du;
+    return (t^(t>>13))&0x1fffu;
+#else
+    return (((uint32_t)ty*(uint32_t)LIFE_FINE_W+(uint32_t)tx)*747796405u+generation*2891336453u)&0x1fffu;
+#endif
+}
 static inline uint64_t lf2_load_be64(const uint8_t *p){
     uint64_t v;memcpy(&v,p,8);return LIFE_CPU_BE64(v);
 }
@@ -136,9 +152,7 @@ static inline void lf2_pack(lf2_input_t *dst,
             lrow[mg]=(uint8_t)((drv>56u)?(drv>>5):0u);
         }
     }
-    uint32_t h0=((((uint32_t)(unsigned)ty*(uint32_t)LIFE_FINE_W+
-                   (uint32_t)(unsigned)tx)*747796405u)+
-                 generation*2891336453u)&0x1fffu;
+    uint32_t h0=lf2_dice_start(tx,ty,generation);
     pkt->hash0[0]=(uint8_t)(h0>>8);
     pkt->hash0[1]=(uint8_t)h0;
 #else
@@ -430,9 +444,7 @@ static inline void lf2_pack_fast(lf2_input_t *dst,
 #if LIFE_PACK_TIMERS
     _pt1=TICKS_READ(); life_pack_t[2]+=(uint32_t)(_pt1-_pt0); _pt0=_pt1;
 #endif
-    uint32_t h0=((((uint32_t)(unsigned)ty*(uint32_t)LIFE_FINE_W+
-                   (uint32_t)(unsigned)tx)*747796405u)+
-                 generation*2891336453u)&0x1fffu;
+    uint32_t h0=lf2_dice_start(tx,ty,generation);
     uint64_t hv=((uint64_t)((h0>>8)&255u)<<56)|
                 ((uint64_t)(h0&255u)<<48);
     lf2_store_be64((uint8_t*)pkt->hash0,hv);
@@ -686,6 +698,10 @@ bool lf2_submit_slot(const lf2_input_t *in,lf2_output_t *out,unsigned slot);
 bool lf2_wait_slot(lf2_output_t *out,unsigned slot);
 #endif
 #if LIFE_VEC2_DIRECT_SCATTER
+#if PLANET_PIPE
+void lf2_queue_direct(const lf2_input_t *in, uint8_t *phase, uint8_t *energy);
+void lf2_fence_direct(void);
+#endif
 bool lf2_submit_direct_slot(const lf2_input_t *in,uint8_t *phase,
                             uint8_t *energy,unsigned slot);
 bool lf2_wait_direct_slot(unsigned slot);

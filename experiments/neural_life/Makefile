@@ -6,6 +6,10 @@ N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = filesystem
 ROM_NAME ?= neural_life_v1
 BUILD_DIR ?= build
+LIFE_PLANET ?= 0
+LIFE_TILE_DICE ?= 0
+CFLAGS += -DLIFE_PLANET=$(LIFE_PLANET) -DPLANET_PIPE=$(LIFE_PLANET) -DLIFE_TILE_DICE=$(LIFE_TILE_DICE)
+RSPASFLAGS += -DLIFE_TILE_DICE=$(LIFE_TILE_DICE)
 LIFE_PARTICLES ?= 1
 LIFE_HIRES ?= 0
 LIFE_INTERLACED ?= 0
@@ -222,13 +226,13 @@ all: $(ROM_NAME).z64
 $(ROM_NAME).z64: $(BUILD_DIR)/$(ROM_NAME).elf $(BUILD_DIR)/$(ROM_NAME).dfs
 LIFE_MUL_FIX_ASM ?= 0
 ifeq ($(LIFE_MUL_FIX_ASM),1)
-$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h life_mul_fix_asm.py
+$(BUILD_DIR)/main.o: main.c $(if $(filter 1,$(LIFE_PLANET)),planet.h) weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h life_mul_fix_asm.py
 	@mkdir -p $(dir $@)
 	$(CC) -S $(CFLAGS) -o $(BUILD_DIR)/main.raw.s $<
 	python3 life_mul_fix_asm.py $(BUILD_DIR)/main.raw.s $(BUILD_DIR)/main.fixed.s
 	$(CC) -c $(ASFLAGS) -o $@ $(BUILD_DIR)/main.fixed.s
 else
-$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h
+$(BUILD_DIR)/main.o: main.c $(if $(filter 1,$(LIFE_PLANET)),planet.h) weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_apply_sparse2.h life_apply_thresh.h life_w2_scaled.h life_downsample.h life_seeding.h life_usb_capture.h rsp_neural_l1.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 endif
