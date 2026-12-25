@@ -27,6 +27,8 @@ def read_profile(root):
         raise ValueError("Missing MLflow profile link")
     runtime = summary["runtime"]
     env = summary["env"]
+    if runtime["syrk_loaded"] != (env.get("T64_MUON_FUSED_FP32", "0") == "1"):
+        raise ValueError("Requested Muon mode differs from the loaded implementation")
     if (runtime["head_gate"] != (env.get("T64_ATTN_GATE") == "head")
             or runtime["layout"] != env.get("T64_RAGGED_LAYOUT", "0")):
         raise ValueError("Requested gate or layout is absent from the running model")
@@ -64,7 +66,7 @@ def compare(control, candidate):
                     "updates", "start_step", "start_cursor", "checkpoint", "initial_state"))
     matching(ia["identity"], ib["identity"], ("data_digest", "seed", "engine", "graph_sha"))
     matching(ia, ib, ("param_groups", "param_split"))
-    runtime = {k: v for k, v in a["runtime"].items() if k != "layout"}
+    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded")}
     matching(runtime, b["runtime"], runtime)
     if a["mlflow_run_id"] == b["mlflow_run_id"]:
         raise ValueError("Same MLflow run supplied twice")

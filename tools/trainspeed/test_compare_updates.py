@@ -26,7 +26,7 @@ class ProfilePair(unittest.TestCase):
                      updates=dict(skip=[1, 1], clean=[2, 3], memory=[4, 5]),
                      initial_state=state, final_state=dict(state, dense=str(i)),
                      global_rows=64, micro_rows=8, capability=[8, 6], time_split_ms={},
-                     runtime=dict(head_gate=True, layout=layout, experts=64),
+                     runtime=dict(head_gate=True, layout=layout, experts=64, syrk_loaded=False),
                      clean_elapsed_s=4-i, peak_allocated_bytes=20, peak_reserved_bytes=24)
             identity = dict(run_id=str(i), data_digest="data", seed=42, engine="keras", graph_sha="graph")
             record = dict(identity=identity, param_groups=[], param_split={})
@@ -59,7 +59,8 @@ class ProfilePair(unittest.TestCase):
         path = self.roots[1] / "summary.json"
         original = path.read_text()
         for key, value in (("initial_state", {}), ("gpu_uuid", "other"), ("micro_rows", 32),
-                           ("runtime", dict(head_gate=False, layout="compact"))):
+                           ("runtime", dict(head_gate=False, layout="compact", syrk_loaded=False)),
+                           ("runtime", dict(head_gate=True, layout="compact", syrk_loaded=True))):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 path.write_text(json.dumps({**json.loads(original), key: value}))
                 compare(*self.roots)

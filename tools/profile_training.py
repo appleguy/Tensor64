@@ -183,6 +183,8 @@ def runtime_settings(module):
                 visit=model.COMPILE_VISIT, compact=module.sparse.compact, bf16_cache=ragged._W_CACHE,
                 tiles=[ragged.PAIR_CFG, ragged.HG_SPLIT, ragged.OUT_CFG, ragged.WG_CFG],
                 layout=getattr(ragged, "_LAYOUT", "0"),
+                # The training path imports this helper only when a bucket is eligible.
+                syrk_loaded=model.__package__ + ".muon_syrk" in sys.modules,
                 sources={p.name: subprocess.check_output(["zhash", str(p)], text=True).split()[0]
                          for p in files})
 
@@ -497,6 +499,7 @@ class Probe:
                 c.log_metric(rid, "profile_clean_targets_per_s", r["clean_targets_per_s"])
                 c.log_metric(rid, "profile_peak_allocated_bytes", r["peak_allocated_bytes"])
                 c.set_tag(rid, "tensor64.profile.layout", r["runtime"]["layout"])
+                c.set_tag(rid, "tensor64.profile.syrk_loaded", str(r["runtime"]["syrk_loaded"]))
         except Exception as ex:     # noqa: BLE001
             print(f"t64 profile: MLflow artifacts missing: {ex!r}", file=sys.stderr)
 

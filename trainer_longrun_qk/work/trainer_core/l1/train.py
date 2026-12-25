@@ -232,6 +232,11 @@ _MUON_NS_BF16 = os.environ.get("T64_MUON_NS_BF16", "0")
 assert _MUON_NS_BF16 in ("0", "1"), _MUON_NS_BF16
 NS_DTYPE = torch.bfloat16 if _MUON_NS_BF16 == "1" else torch.float32
 
+# Evaluate the two symmetric products in fast FP32 Muon with triangular tiles.
+_MUON_FUSED_FP32 = os.environ.get("T64_MUON_FUSED_FP32", "0")
+assert _MUON_FUSED_FP32 in ("0", "1"), _MUON_FUSED_FP32
+MUON_FUSED_FP32 = _MUON_FUSED_FP32 == "1"
+
 
 def newton_schulz5(matrix, steps=5, eps=1e-7):
     """Quintic Newton-Schulz orthogonalization over the last two dims.
@@ -265,10 +270,23 @@ def _newton_schulz5_fused(matrix, steps, eps, a, b, c):
     transposed = rows > cols
     if transposed:
         x = x.transpose(1, 2)
+    use_syrk = (
+        MUON_FUSED_FP32 and matrix.ndim == 4 and x.is_cuda and x.dtype == torch.float32
+        and x.shape[-2:] in ((128, 512), (256, 512))
+        and torch.get_float32_matmul_precision() == "highest" and not torch.is_autocast_enabled()
+        and torch.cuda.get_device_capability(x.device) in ((8, 6), (8, 9))
+    )
+    if use_syrk:
+        from .muon_syrk import symmetric_product
+
     x = x / (x.norm(dim=(1, 2), keepdim=True) + eps)
     for _ in range(steps):
-        gram = torch.bmm(x, x.transpose(1, 2))
-        poly = torch.baddbmm(gram, gram, gram, beta=b, alpha=c)
+        if use_syrk:
+            gram = symmetric_product(x)
+            poly = symmetric_product(gram, alpha=c, beta=b)
+        else:
+            gram = torch.bmm(x, x.transpose(1, 2))
+            poly = torch.baddbmm(gram, gram, gram, beta=b, alpha=c)
         x = torch.baddbmm(x, poly, x, beta=a, alpha=1.0)
     if transposed:
         x = x.transpose(1, 2)
