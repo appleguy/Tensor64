@@ -14,8 +14,8 @@ Formats (successor of the 12-17 role-1/export.py, same npz schema):
 <name>.exp uint8 (W4 only). `meta` is a JSON string.
 """
 import argparse
-import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -50,16 +50,18 @@ def pieces(kind, stack, n):
 
 
 def sha256(path):
-    with open(path, "rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+    return subprocess.check_output(["zhash", str(path)], text=True).split()[0]
 
 
-def bank_sizes(rows):
-    """The checkpoint's memory-table banks. Only the 3-word banks grow; their size follows from the row count."""
-    o3 = (rows - BANKS[0] - sum(BANKS[4:])) // 3
-    if o3 <= 0 or o3 & (o3 - 1) or BANKS[0] + 3 * o3 + sum(BANKS[4:]) != rows:
+def bank_sizes(rows, o4_bits=18):
+    """Infer three-word banks after accounting for four configured four-word banks."""
+    if not 10 <= o4_bits <= 24:
+        raise SystemExit(f"unexpected engram_o4_bits {o4_bits}")
+    four = (1 << o4_bits,) * 4
+    o3 = (rows - BANKS[0] - sum(four)) // 3
+    if o3 <= 0 or o3 & (o3 - 1) or BANKS[0] + 3 * o3 + sum(four) != rows:
         raise SystemExit(f"unexpected memory table size {rows}")
-    return (BANKS[0], o3, o3, o3, *BANKS[4:])
+    return (BANKS[0], o3, o3, o3, *four)
 
 
 def main():
@@ -132,7 +134,9 @@ def main():
         checkpoint_progress=state.get("progress"),
         w4_pack=a.w4_pack, w4_pack_sha256=sha256(a.w4_pack),
         trainer={k: state.get(k) for k in ("run_id", "commit", "trainer_commit", "data_sha")},
-        engram_hash=dict(banks=bank_sizes(len(arrays["engram.rows.weight"])), orders=ORDERS, salts=HASH_SALTS),
+        engram_hash=dict(banks=bank_sizes(len(arrays["engram.rows.weight"]),
+                                         int(pack.header["config"].get("engram_o4_bits", 18))),
+                         orders=ORDERS, salts=HASH_SALTS),
         config=dict(pack.header["config"], rms_eps=RMS_EPS, rope_theta=ROPE_THETA,
                     w8="embedding/head (tied) and routers; per-row binary16 scale",
                     router_input="int16 at fixed scale 2^8, round half away from zero, clamp +-32767"),
