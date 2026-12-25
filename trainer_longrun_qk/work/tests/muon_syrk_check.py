@@ -15,18 +15,24 @@ def check_orthogonalization(train, device, generator):
     shapes = [(2, 3, 256, 512), (2, 3, 512, 256), (1, 3, 128, 512), (1, 3, 512, 128), (3, 96, 512)]
     for shape in shapes:
         matrix = torch.randn(shape, device=device, generator=generator)
-        matrix[0, 0].zero_()
-        matrix[0, 1] = matrix[0, 1].mean(dim=-1, keepdim=True).expand_as(matrix[0, 1]).clone()
-        matrix[-1, -1].mul_(1e-8)
+        matrices = matrix.reshape(-1, *shape[-2:])
+        matrices[0].zero_()
+        matrices[1].copy_(matrices[1].mean(dim=-1, keepdim=True).expand_as(matrices[1]))
+        matrices[-1].mul_(1e-8)
         with patch.object(train, "MUON_FUSED_FP32", False):
-            expected = train.newton_schulz5(matrix)
+            expected = train.newton_schulz5(matrix).reshape_as(matrices)
         with patch.object(train, "MUON_FUSED_FP32", True):
-            actual = train.newton_schulz5(matrix)
-        use_syrk = device == "cuda" and len(shape) == 4
-        rtol, atol = (3e-4, 4e-6) if use_syrk else (0, 0)
-        torch.testing.assert_close(actual, expected, rtol=rtol, atol=atol)
-        assert torch.count_nonzero(actual[0, 0]) == 0
-        print(f"{shape}: NS max absolute difference {(actual - expected).abs().max().item():.3g}")
+            actual = train.newton_schulz5(matrix).reshape_as(matrices)
+        error = (actual - expected).abs()
+        print(f"{shape}: NS max absolute difference, rank-one {error[1].max().item():.3g}, "
+              f"random {error[2:].max().item():.3g}", flush=True)
+        assert torch.count_nonzero(actual[0]) == 0
+        if device == "cuda" and len(shape) == 4:
+            # The quintic amplifies rounding near zero singular values in the rank-one case.
+            torch.testing.assert_close(actual[1], expected[1], rtol=3e-4, atol=2e-5)
+            torch.testing.assert_close(actual[2:], expected[2:], rtol=3e-4, atol=4e-6)
+        else:
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
 def check_optimizer_resume(train, device, generator):
