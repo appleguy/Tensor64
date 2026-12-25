@@ -7,7 +7,9 @@
 #ifndef PLANET_MEASURE_SECONDS
 #define PLANET_MEASURE_SECONDS 45
 #endif
+#ifndef PLANET_VARIANT
 #define PLANET_VARIANT "planet"
+#endif
 enum {
     PS = 520, BAND_ROWS = 24, BAND_STRIDE = 26 * PS,
     PR = LIFE_FINE_BANDS * BAND_STRIDE / PS, MAP_SLOTS = 3,
@@ -24,6 +26,25 @@ static int16_t p_q[32][33];
 static float p_lon_sin[PCOL + 1], p_lon_cos[PCOL + 1], p_lat_radius[PROW + 1];
 static uint8_t p_rel[1024], p_foam[256], p_ice[512];      /* p_ice: rows of ice at the poles, a ragged coast */
 static uint64_t *p_list[2]; static uint64_t *pq; static int p_l; static uint32_t p_tris, p_tk[6];
+
+#if PLANET_RSP_GEOMETRY
+DEFINE_RSP_UCODE(rsp_planet_geometry);
+
+enum { PLANET_GEOMETRY_BATCH = 16, PLANET_GEOMETRY_LIMIT = 4 * PROW * PCOL };
+typedef struct {
+    int16_t corner[3][8];
+    int16_t factor[6];
+    uint32_t output;
+} __attribute__((aligned(16))) planet_geometry_t;
+
+_Static_assert(sizeof(planet_geometry_t) == 64, "RSP geometry packet");
+_Static_assert(offsetof(planet_geometry_t, output) == 60, "RSP output address");
+
+static planet_geometry_t p_geometry[PLANET_GEOMETRY_LIMIT];
+static unsigned p_geometry_count;
+static uint32_t p_geometry_overlay, p_geometry_ticks, p_geometry_triangles;
+#endif
+
 static const float P_V[PROW + 1] = { 0.f, .02f, .05f, .1f, .15f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, .85f, .9f, .95f, .98f, 1.f };
 static const float PLX = -.85f, PLY = -.28f, PLZ = .42f;
 static inline float p_cl(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -33,6 +54,56 @@ static uint16_t p_rgb(float r, float g, float b) { int R = p_cl(r, 0, 255), G = 
 static volatile const uint32_t *const p_vi_origin = (volatile const uint32_t *)0xA4400004u;
 static uint32_t p_vi_previous;
 static volatile uint32_t p_vi_frames;
+#ifdef PLANET_TRACE
+enum {
+    TRACE_BEGIN, TRACE_CHEM_BEGIN, TRACE_CHEM_END, TRACE_DRAW_BEGIN,
+    TRACE_DRAW_END, TRACE_LIST_READY, TRACE_TISSUE_FIRST_FLUSH, TRACE_TISSUE_FLUSH_END,
+    TRACE_TISSUE_JOIN, TRACE_TISSUE_READY, TRACE_GROUND_END, TRACE_GEOMETRY_FIRST_FLUSH,
+    TRACE_GEOMETRY_JOIN, TRACE_GEOMETRY_READY, TRACE_DP_SUBMIT, TRACE_DP_DONE,
+    TRACE_FIELDS
+};
+typedef struct {
+    uint32_t pass, at[TRACE_FIELDS], list_bytes, sp_geometry;
+} planet_trace_t;
+
+static planet_trace_t p_trace_rows[24], *p_trace;
+static planet_trace_t *volatile p_trace_dp;
+static uint32_t p_trace_count;
+
+static void p_trace_begin(uint32_t f) {
+    p_trace = NULL;
+    if ((f >= 318 && f < 324) || (f >= 798 && f < 804) ||
+        (f >= 1158 && f < 1164) || (f >= 1314 && f < 1320)) {
+        p_trace = &p_trace_rows[p_trace_count++];
+        p_trace->pass = f + 1;
+        p_trace->at[TRACE_BEGIN] = TICKS_READ();
+    }
+}
+
+static void p_trace_dump(void) {
+    for (uint32_t row = 0; row < p_trace_count; row++) {
+        const planet_trace_t *t = &p_trace_rows[row];
+        #define OFFSET(event) (t->at[TRACE_##event] ? t->at[TRACE_##event] - t->at[TRACE_BEGIN] : 0)
+        debugf("LIFE,PLANET_TRACE,pass=%lu,begin_count=%lu,list_bytes=%lu,geometry_triangles=%lu,"
+               "chem_start=%lu,chem_end=%lu,draw_start=%lu,draw_end=%lu,list_ready=%lu,"
+               "tissue_flush=%lu,tissue_queued=%lu,tissue_join=%lu,tissue_ready=%lu,"
+               "ground_end=%lu,geometry_flush=%lu,geometry_join=%lu,geometry_ready=%lu,"
+               "dp_submit=%lu,dp_done=%lu\n",
+               t->pass, t->at[TRACE_BEGIN], t->list_bytes, t->sp_geometry,
+               OFFSET(CHEM_BEGIN), OFFSET(CHEM_END), OFFSET(DRAW_BEGIN), OFFSET(DRAW_END), OFFSET(LIST_READY),
+               OFFSET(TISSUE_FIRST_FLUSH), OFFSET(TISSUE_FLUSH_END), OFFSET(TISSUE_JOIN),
+               OFFSET(TISSUE_READY), OFFSET(GROUND_END), OFFSET(GEOMETRY_FIRST_FLUSH),
+               OFFSET(GEOMETRY_JOIN), OFFSET(GEOMETRY_READY), OFFSET(DP_SUBMIT), OFFSET(DP_DONE));
+        #undef OFFSET
+    }
+}
+#define PLANET_TRACE_SET(event, value) do { if (p_trace) p_trace->at[TRACE_##event] = (value); } while (0)
+#define PLANET_TRACE_MARK(event) PLANET_TRACE_SET(event, TICKS_READ())
+#else
+#define PLANET_TRACE_SET(event, value) ((void)0)
+#define PLANET_TRACE_MARK(event) ((void)0)
+#endif
+
 static void planet_vi(void) {
     uint32_t origin = *p_vi_origin;
     if (origin != p_vi_previous) {
@@ -173,6 +244,110 @@ typedef struct { float x, y, day[4], n, z; int f; } pv;      /* f: y in quarter 
 static inline int32_t fx(float v) { return v > 32000.f ? 32000 << 16 : v < -32000.f ? -(32000 << 16) : (int32_t)(v * 65536.f); }
 /* one triangle. shade: 4 colours a corner; one: only its fourth value changes, the others are full; tex: s, t in 1/32 texels */
 typedef struct { const pv *p; const float *c, *t; } pc;
+#if PLANET_RSP_GEOMETRY
+static void p_geometry_corner(int16_t *out, pc corner, bool night) {
+    for (unsigned i = 0; i < 4; i++) {
+        out[i] = (int16_t)(16.f * (night ? (i == 3 ? corner.p->n : 255.f) : corner.c[i]));
+    }
+    out[4] = (int16_t)(16.f * corner.t[0]);
+    out[5] = (int16_t)(16.f * corner.t[1]);
+    out[6] = out[7] = 0;
+}
+
+static bool p_geometry_pack(pc a, pc b, pc c, bool night, uint64_t *output,
+                            float hy, float my, float mx, float hx, float height, int fraction) {
+    /* The RSP uses 12 fractional bits for gradients. Fall back to
+       the CPU when a factor would not fit in the signed input lane. */
+    const float limit = 524288.f;
+    if (fabsf(hy) >= limit || fabsf(my) >= limit ||
+        fabsf(mx) >= limit || fabsf(hx) >= limit) return false;
+
+    assert(p_geometry_count < PLANET_GEOMETRY_LIMIT);
+    planet_geometry_t *packet = &p_geometry[p_geometry_count++];
+    p_geometry_corner(packet->corner[0], a, night);
+    p_geometry_corner(packet->corner[1], b, night);
+    p_geometry_corner(packet->corner[2], c, night);
+    packet->factor[0] = (int16_t)(hy * .0625f);
+    packet->factor[1] = (int16_t)(-my * .0625f);
+    packet->factor[2] = (int16_t)(mx * .0625f);
+    packet->factor[3] = (int16_t)(-hx * .0625f);
+    /* The rate along the major edge depends only on the first and
+       last corners. This is dy + dx * slope in the CPU setup. */
+    packet->factor[4] = (int16_t)(4096.f / height);
+    packet->factor[5] = (uint16_t)fraction << 14;
+    packet->output = PhysicalAddr(output);
+    return true;
+}
+
+
+#ifdef PLANET_RSP_EAGER
+static uint64_t *p_geometry_list_start;
+static unsigned p_geometry_issued;
+static uint32_t p_geometry_first_flush;
+#endif
+
+static void p_geometry_enqueue(unsigned first, unsigned end) {
+    data_cache_hit_writeback(&p_geometry[first], (end - first) * sizeof(*p_geometry));
+    while (first < end) {
+        unsigned left = end - first;
+        unsigned batch = left < PLANET_GEOMETRY_BATCH ? left : PLANET_GEOMETRY_BATCH;
+        rspq_write(p_geometry_overlay, 0, PhysicalAddr(&p_geometry[first]), batch);
+        first += batch;
+    }
+}
+
+#ifdef PLANET_RSP_EAGER
+static void p_geometry_flush_chunk(void) {
+    enum { CHUNK_TRIANGLES = 48 };
+    if (p_geometry_count - p_geometry_issued < CHUNK_TRIANGLES) return;
+    /* A zero RDP command pads the last CPU line before SP takes ownership.
+       Future CPU commands start at the next cache line. */
+    if ((uintptr_t)pq & 15) Q(0);
+    data_cache_hit_writeback_invalidate(p_geometry_list_start,
+                                      (pq - p_geometry_list_start) * sizeof(*pq));
+    p_geometry_enqueue(p_geometry_issued, p_geometry_count);
+    if (!p_geometry_issued) {
+        p_geometry_first_flush = TICKS_READ();
+        PLANET_TRACE_SET(GEOMETRY_FIRST_FLUSH, p_geometry_first_flush);
+    }
+    rspq_flush();
+    p_geometry_issued = p_geometry_count;
+    p_geometry_list_start = pq;
+}
+#endif
+
+static void p_geometry_finish(uint64_t *start) {
+    if (!p_geometry_count) {
+        data_cache_hit_writeback(start, (pq - start) * sizeof(*start));
+        return;
+    }
+
+    /* CPU owns each list slice until its edge writes reach RDRAM. Invalidate
+       even clean lines so later address patches see the SP-written words. */
+    unsigned first = 0;
+#ifdef PLANET_RSP_EAGER
+    start = p_geometry_list_start;
+    first = p_geometry_issued;
+#endif
+    if (start != pq) {
+        data_cache_hit_writeback_invalidate(start, (pq - start) * sizeof(*start));
+    }
+    uint32_t begin = TICKS_READ();
+    if (!first) PLANET_TRACE_SET(GEOMETRY_FIRST_FLUSH, begin);
+    if (first != p_geometry_count) p_geometry_enqueue(first, p_geometry_count);
+    rspq_syncpoint_t ready = rspq_syncpoint_new();
+    rspq_flush();
+    PLANET_TRACE_MARK(GEOMETRY_JOIN);
+    rspq_syncpoint_wait(ready);
+    PLANET_TRACE_MARK(GEOMETRY_READY);
+    p_geometry_ticks += TICKS_READ() - begin;
+    p_geometry_triangles += p_geometry_count;
+#ifdef PLANET_TRACE
+    if (p_trace) p_trace->sp_geometry = p_geometry_count;
+#endif
+}
+#endif
+
 static inline __attribute__((always_inline)) void p_tri(const int shade, const int one, const int tex, pc A, pc B, pc C) {
     #define SWP(p, q) do { pc _t = p; p = q; q = _t; } while (0)
     if (A.p->f > B.p->f) SWP(A, B);
@@ -185,6 +360,16 @@ static inline __attribute__((always_inline)) void p_tri(const int shade, const i
     #define P2(a, b) *o++ = U((uint32_t)(a)) << 32 | (uint32_t)(b)
     P2((uint32_t)(8 | shade << 2 | tex << 1) << 24 | (nz < 0 ? 1u << 23 : 0) | (f3 & 0x3FFF), (uint32_t)(f2 & 0x3FFF) << 16 | (f1 & 0x3FFF));
     P2(fx(x2), fx(sl)); P2(fx(x1 + fy * sh), fx(sh)); P2(fx(x1 + fy * sm), fx(sm));
+
+#if PLANET_RSP_GEOMETRY
+    if (shade && tex && p_geometry_pack(A, B, C, one, o, HY, MY, MX, HX, hy, f1 & 3)) {
+        pq = o + 16;
+#ifdef PLANET_RSP_EAGER
+        p_geometry_flush_chunk();
+#endif
+        return;
+    }
+#endif
     int32_t v[4], dx[4], de[4], dy[4];
     #define AT(i, a, b, c) { const float a0 = a, m = b - a0, h = c - a0, X = m * HY - h * MY, Y = h * MX - m * HX, E = Y + X * sh; v[i] = (int32_t)(a0 * 65536.f + fy * E); dx[i] = (int32_t)X; de[i] = (int32_t)E; dy[i] = (int32_t)Y; }
     #define HI(p) P2(((p)[0] & 0xFFFF0000u) | (uint32_t)(p)[1] >> 16, ((p)[2] & 0xFFFF0000u) | (uint32_t)(p)[3] >> 16);
@@ -207,7 +392,11 @@ static volatile uint32_t p_queued_frames;
 
 static void p_done(void) {
     if (!p_busy) return;
-    p_rdp += TICKS_READ() - p_sent;
+    uint32_t done = TICKS_READ();
+    p_rdp += done - p_sent;
+#ifdef PLANET_TRACE
+    if (p_trace_dp) p_trace_dp->at[TRACE_DP_DONE] = done;
+#endif
     p_rdp_frames++;
     /* Match libdragon's rdpq_detach_show: queue the surface only after the
        full sync signals, then let VI pick it up on the next retrace. */
@@ -289,6 +478,10 @@ static void planet_submit(uint64_t *start, surface_t *target) {
     MEMORY_BARRIER();
     p_busy = 1;
     p_sent = TICKS_READ();
+#ifdef PLANET_TRACE
+    p_trace_dp = p_trace;
+    PLANET_TRACE_SET(DP_SUBMIT, p_sent);
+#endif
     *DP_STATUS = DP_WSTATUS_RESET_XBUS_DMEM_DMA | DP_WSTATUS_RESET_FREEZE | DP_WSTATUS_RESET_FLUSH;
     *DP_START = PhysicalAddr(start);
     *DP_END = PhysicalAddr(pq);
@@ -316,6 +509,7 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
         pq = p_cached_end;
         p_reused++;
         TK(5)
+        PLANET_TRACE_MARK(LIST_READY);
         planet_submit(p_list[p_l], target);
         return;
     }
@@ -333,6 +527,13 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
     for (int i = 0; i <= PROW; i++) { float sy = P_V[i] * 2 - 1, c = p_lat_radius[i]; for (int j = 0; j <= PCOL; j++) { pv *v = &V[i][j]; float X = c * sn[j], z2 = c * cs[j], Y = sy * ct + z2 * st, Z = -sy * st + z2 * ct; v->z = Z; if (Z < -.45f) continue; float nl = X * PLX + Y * PLY + Z * PLZ, day = p_cl(nl * 1.5f + .08f, 0, 1.2f) / 1.2f, z = Z < 0 ? 0 : Z, rim = (1 - z) * (1 - z) * (1 - z), low = p_cl(day * 2.4f, 0, 1);
         p_at(v, cx + R * X, cy + R * Y); v->day[0] = 255 * day; v->day[1] = 255 * day * (.72f + .28f * low); v->day[2] = 255 * day * (.5f + .5f * low); v->day[3] = 255 * p_cl(rim * day * 1.25f, 0, .95f); v->n = 255 * p_cl(.22f - nl * 2.6f, 0, 1); } }
     TK(0) p_l ^= 1; pq = start = p_list[p_l]; p_tris = 0;
+#if PLANET_RSP_GEOMETRY
+    p_geometry_count = 0;
+#ifdef PLANET_RSP_EAGER
+    p_geometry_list_start = start;
+    p_geometry_issued = 0;
+#endif
+#endif
     PIPE(); planet_bind_word((planet_patch_t){.kind=PATCH_FRAME}, fb); Q(0xEDull << 56 | U(4 * 320) << 12 | 4 * 240);
     /* space */
     Q(0xEFull << 56 | SOM_CYCLE_FILL); Q(0xF7ull << 56 | 0x00010001u); Q(0xF6ull << 56 | U(4 * 319) << 44 | U(4 * 239) << 32);
@@ -408,8 +609,16 @@ static void planet_draw(surface_t *target, float rot, float tilt, float R) {
     TK(3) Q(0xE9ull << 56);
     assert(pq - start <= PLW);
     p_cached_end = pq;
+#ifdef PLANET_TRACE
+    if (p_trace) p_trace->list_bytes = (pq - start) * sizeof(*start);
+#endif
+#if PLANET_RSP_GEOMETRY
+    p_geometry_finish(start);
+#else
     data_cache_hit_writeback(start, (pq - start) * sizeof(*start));
+#endif
     TK(5)
+    PLANET_TRACE_MARK(LIST_READY);
     p_wait();
     TK(4)
     planet_submit(start, target);
@@ -430,9 +639,13 @@ static void planet_begin_band(int first) {
         lf2_pack_fast(&planet_inputs[i], old_phase, fine_energy,
                       fine_driver_snapshot, fine_generation, x, y);
         lf2_queue_direct(&planet_inputs[i], next_phase + offset, fine_energy + offset);
-        if (i % 4 == 3) rspq_flush();
+        if (i % 4 == 3) {
+            if (i == 3) PLANET_TRACE_MARK(TISSUE_FIRST_FLUSH);
+            rspq_flush();
+        }
     }
     lf2_fence_direct();
+    PLANET_TRACE_MARK(TISSUE_FLUSH_END);
 }
 
 #ifdef PLANET_VERIFY_STATE
@@ -451,7 +664,11 @@ static void __attribute__((noreturn)) planet_main(void) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE);
     p_vi_previous = *p_vi_origin;
     register_VI_handler(planet_vi);
-    lf2_init(); planet_init(); reset_world(); planet_ground(); for (int g = 0; g < 2; g++) for (int b = 0; b < LIFE_FINE_BANDS; b++) planet_band(b, b * 24, 24, g);
+    lf2_init();
+#if PLANET_RSP_GEOMETRY
+    p_geometry_overlay = rspq_overlay_register(&rsp_planet_geometry);
+#endif
+    planet_init(); reset_world(); planet_ground(); for (int g = 0; g < 2; g++) for (int b = 0; b < LIFE_FINE_BANDS; b++) planet_band(b, b * 24, 24, g);
     float rot = .15f, spin = 0, tilt = .30f, R = 106; surface_t *shown = NULL; uint32_t f = 0, tk[6] = { 0 };
     uint32_t total_passes = 0, sample_queued = 0;
     uint32_t sample_rdp = 0, sample_dp_frames = 0, sample_vi = 0;
@@ -459,10 +676,17 @@ static void __attribute__((noreturn)) planet_main(void) {
     debugf("LIFE,PLANET_READY,variant=%s,counter_hz=%lu\n", PLANET_VARIANT, (unsigned long)TICKS_PER_SECOND);
     uint32_t started = TICKS_READ(), last = started;
     for (;; f++) {
+#ifdef PLANET_TRACE
+        p_trace_begin(total_passes);
+#endif
         joypad_poll(); joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1), h = joypad_get_buttons_held(JOYPAD_PORT_1);
         float sx = abs(in.stick_x) > 8 ? in.stick_x / 80.f : (h.d_right - h.d_left), sy = abs(in.stick_y) > 8 ? in.stick_y / 80.f : (h.d_up - h.d_down);
 #ifdef PLANET_AUTO                              /* a scripted player for the film and for testing the controls */
         sx = f > 700 && f < 1100 ? .5f : 0; sy = f > 1000 && f < 1030 ? 1 : f > 1760 && f < 1800 ? -1 : 0; h.b = f >= 1240 && f < 1300; h.a = f >= 1500 && f < 1560; p.z = f == 1420; h.c_up = f > 1700 && f < 1732; h.c_down = f > 2150 && f < 2182;
+#endif
+#ifdef PLANET_AUTO_ZOOM
+        h.c_up = f >= 1140 && f < 1172;
+        h.c_down = f >= 1380 && f < 1412;
 #endif
         spin += (sx * .006f + .0002f - spin) * .15f; rot += spin; rot -= floorf(rot); tilt = p_cl(tilt + sy * .02f, -.9f, .9f); if (h.c_up) R = p_cl(R * 1.02f, 60, 230); if (h.c_down) R = p_cl(R / 1.02f, 60, 230);
         /* what lies under the middle of the picture: x = 0, y = 0, z = 1 */
@@ -478,31 +702,42 @@ static void __attribute__((noreturn)) planet_main(void) {
         uint32_t draw_ticks = 0;
         if (show && macro) {
             uint32_t begin = TICKS_READ();
+            PLANET_TRACE_SET(DRAW_BEGIN, begin);
             shown = display_get();
             planet_draw(shown, rot, tilt, R);
+            PLANET_TRACE_MARK(DRAW_END);
             draw_ticks += TICKS_READ() - begin;
         }
         uint32_t chem_start = TICKS_READ();
+        PLANET_TRACE_SET(CHEM_BEGIN, chem_start);
         if (macro) sim_step();
-        uint32_t chem_ticks = TICKS_READ() - chem_start;
+        uint32_t chem_end = TICKS_READ();
+        PLANET_TRACE_SET(CHEM_END, chem_end);
+        uint32_t chem_ticks = chem_end - chem_start;
         uint32_t tissue_start = TICKS_READ();
         if (!band) { memcpy(fine_driver_snapshot, macro_driver, sizeof macro_driver); planet_ground(); }
         planet_begin_band(first);
         uint32_t tissue_ticks = TICKS_READ() - tissue_start;
         if (show && !macro) {
             uint32_t begin = TICKS_READ();
+            PLANET_TRACE_SET(DRAW_BEGIN, begin);
             shown = display_get();
             planet_draw(shown, rot, tilt, R);
+            PLANET_TRACE_MARK(DRAW_END);
             draw_ticks += TICKS_READ() - begin;
         }
         tissue_start = TICKS_READ();
+        PLANET_TRACE_SET(TISSUE_JOIN, tissue_start);
         if (!lf2_wait_direct_slot(0)) abort();
         uint32_t ground_start = TICKS_READ();
+        PLANET_TRACE_SET(TISSUE_READY, ground_start);
         tissue_ticks += ground_start - tissue_start;
         for (int b = 0; b < LIFE_FINE_BANDS; b++) p_age[b]++;
         planet_band(band, first, BAND_ROWS, planet_texture_slot(band));
         if (band == LIFE_FINE_BANDS - 1) { micro_current ^= 1; fine_generation++; }
-        uint32_t ground_ticks = TICKS_READ() - ground_start;
+        uint32_t ground_end = TICKS_READ();
+        PLANET_TRACE_SET(GROUND_END, ground_end);
+        uint32_t ground_ticks = ground_end - ground_start;
         total_passes++;
 #ifdef PLANET_VERIFY_STATE
         if (total_passes == 60 || total_passes == 120) {
@@ -525,6 +760,11 @@ static void __attribute__((noreturn)) planet_main(void) {
                 queued - sample_queued, end - last, tk[0], tk[1], tk[2], tk[3],
                 p_tk[0], p_tk[1], p_tk[2], p_tk[3], p_tk[4],
                 dp_ticks - sample_rdp, dp_frames - sample_dp_frames, vi_frames - sample_vi, p_late, p_reused, p_tk[5]);
+#if PLANET_RSP_GEOMETRY
+            debugf("LIFE,PLANET_GEOMETRY,passes=%lu,triangles=%lu,queue_ticks=%lu\n",
+                total_passes, p_geometry_triangles, p_geometry_ticks);
+            p_geometry_ticks = p_geometry_triangles = 0;
+#endif
             p_reused = 0;
             sample_rdp = dp_ticks;
             sample_dp_frames = dp_frames;
@@ -535,6 +775,9 @@ static void __attribute__((noreturn)) planet_main(void) {
             last = end;
             if (!measured && end - started >= PLANET_MEASURE_SECONDS * (uint32_t)TICKS_PER_SECOND) {
                 measured = true;
+#ifdef PLANET_TRACE
+                p_trace_dump();
+#endif
                 debugf("LIFE,PLANET_DONE,passes=%lu,shown=%lu,vi=%lu,ticks=%lu,late=%lu\n",
                     total_passes, queued, vi_frames, end - started, p_late);
             }

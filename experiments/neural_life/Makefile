@@ -185,6 +185,14 @@ ifeq ($(LIFE_LAYOUT_PINS),1)
 LDFLAGS += --section-start=.rodata=$(LIFE_RODATA_PIN) --section-start=.data=$(LIFE_DATA_PIN) --section-start=.bss=$(LIFE_BSS_PIN)
 endif
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+ifeq ($(LIFE_PLANET)$(PLANET_RSP_GEOMETRY),11)
+CFLAGS += -DPLANET_RSP_GEOMETRY=1
+ifeq ($(PLANET_RSP_EAGER),1)
+CFLAGS += -DPLANET_RSP_EAGER=1
+endif
+OBJS += $(BUILD_DIR)/rsp_planet_geometry.o
+$(BUILD_DIR)/rsp_planet_geometry.o: rsp_planet_geometry.S
+endif
 ifeq ($(LIFE_APPLY_ASM),1)
 OBJS += $(BUILD_DIR)/life_apply_sparse2.o
 $(BUILD_DIR)/life_apply_sparse2.o: life_apply_sparse2.S
