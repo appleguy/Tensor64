@@ -23,13 +23,14 @@ def receipt_id(receipt):
     return digest
 
 
-def console_export(root, digest):
+def console_export(root, digest, model=None, output=None, pack_root=None):
     """CPU export on the pack host. Reuse its installed calibration workflow."""
     import torch
     folder = root / "exports" / digest
-    model = folder / "model.pt"
+    model = Path(model) if model is not None else folder / "model.pt"
+    output = Path(output) if output is not None else folder / "model.npz"
     if file_digest(model) != digest:
-        raise ValueError("Transferred model differs from the receipt")
+        raise ValueError("Model differs from the receipt")
     saved = torch.load(model, map_location="cpu", weights_only=True, mmap=True)
     # Only shape parameters belong in the exporter. Never inherit a trainer's commands.
     shape = ("EXPERTS", "EXPERT_HIDDEN", "HYBRID_SHARED", "TOPK", "EXPERT_GAIN",
@@ -51,13 +52,14 @@ def console_export(root, digest):
         if start not in ("fresh", "graft"):
             raise ValueError("Expected fresh or graft attention gate initialization")
         env.update(T64_ATTN_GATE=gate, T64_ATTN_GATE_START=start)
+    packs = Path(pack_root) if pack_root is not None else root / "packs"
     env.update(CUDA_VISIBLE_DEVICES="", KERAS_BACKEND="torch", T64_GAP_NOSCORE="1",
-               T64_GAP_ROOT=str(root / "packs"), T64_TREE=str(root / "tree"))
+               T64_GAP_ROOT=str(packs), T64_TREE=str(root / "tree"))
     subprocess.run(["bash", str(Path.home() / "t64/console_gap.sh"), digest, str(model)],
                    env=env, check=True)
-    pack = root / "packs" / digest / "gptq_act.t64pack"
+    pack = packs / digest / "gptq_act.t64pack"
     subprocess.run([sys.executable, "-B", "-m", "trainer_core.l1.export_n1", str(model),
-                    str(pack), str(folder / "model.npz"), "--commit",
+                    str(pack), str(output), "--commit",
                     (root / "export-revision").read_text().strip()],
                    cwd=root / "head", env=env, check=True)
 
@@ -67,18 +69,30 @@ def pack(receipt, model, destination):
     root = Path(os.environ["N1_PACK_HOME"])
     if not root.is_absolute() or not re.fullmatch(r"[/a-zA-Z0-9_.-]+", str(root)):
         raise ValueError("Use the absolute installation directory on the pack host")
-    remote = root / "exports" / digest
+    shared = Path(os.environ["N1_SHARED_ROOT"]).resolve(strict=True)
+    model = Path(model).resolve(strict=True)
+    if not model.is_relative_to(shared):
+        raise ValueError("Model must be on the shared score root")
+    if file_digest(model) != digest:
+        raise ValueError("Model differs from the receipt")
+    output = model.parent.parent / "model.npz"
+    if not output.is_relative_to(shared):
+        raise ValueError("Export directory must be inside the shared score root")
 
     def remote_call(*args):
         subprocess.run(["fleet-ssh", "flux", shlex.join(map(str, args))], check=True)
 
-    remote_call("mkdir", "-p", remote)
-    subprocess.run(["scp", str(model), f"flux:{remote}/model.pt"], check=True)
     remote_call("env", "CUDA_VISIBLE_DEVICES=", f"PYTHONPATH={root}/pkg-launch",
-                root / "venv/bin/python", "-B", "-m", "training.chat_publish", root, digest)
+                root / "venv/bin/python", "-B", "-m", "training.chat_publish", root, digest,
+                "--model", model, "--output", output, "--pack-root", shared / "pack-home/packs")
     for suffix in ("", ".json"):
-        subprocess.run(["scp", f"flux:{remote}/model.npz{suffix}", str(destination) + suffix],
-                       check=True)
+        source = Path(str(output) + suffix)
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        link = Path(str(destination) + suffix)
+        if link.resolve() == source.resolve():
+            continue
+        link.symlink_to(source)
 
 
 def console_digests(receipt, npz):
@@ -185,5 +199,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("digest")
+    p.add_argument("--model", type=Path)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--pack-root", type=Path)
     args = p.parse_args()
-    console_export(args.root, receipt_id(dict(export_sha256=args.digest)))
+    console_export(args.root, receipt_id(dict(export_sha256=args.digest)), args.model, args.output,
+                   args.pack_root)
