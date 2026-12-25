@@ -64,8 +64,8 @@ and interrupts in the memory traffic or overhead inputs as appropriate.
 For RSP kernel changes, `system.token(rsp_cycle_delta=fn)` accepts a signed
 issue-cycle delta per launch. `fn(kind, blocks)` can compare the two kernels
 with `../event_sim/rsp_pipe.py` or the RSP superoptimizer's checked listings.
-The delta changes the measured launch cost. SP DMA remains in the original
-cost and contention model. Confirm any predicted gain on console, especially
+The delta changes the launch duration. The model keeps the baseline DMA
+intensity and estimates overlap over the new duration. Confirm any predicted gain on console, especially
 when the new schedule changes DMEM traffic. The 62.5 MHz RSP model tracks
 scalar/vector issue pairing and dependencies. The 93.75 MHz VR4300 uses its
 own instruction cost. Its GCC scheduler describes the load interlock and

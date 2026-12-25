@@ -271,13 +271,14 @@ class System(T.Cart):
         s.work_log.append((sec, s.now, s.now + ms)); return ms
     def launch(s, kind):
         j = s.n[kind]; d = s.dur[kind][j]; n = BYTES.get(kind, 0) * s.blk[kind][j]; e = d + n * (memory()["rsp_off"] if s.display == "off" else C32 if s.display == "32" else 0)
+        if s.grow and kind in (speed.DOTS, speed.SUMS): e *= grown("dots" if kind == speed.DOTS else "sums", s.position)
+        density = n / e  # Keep the calibrated DMA intensity for an issue-only change.
         cycle_delta = type(s).rsp_cycle_delta
         if cycle_delta is not None:
             e += cycle_delta(kind, s.blk[kind][j]) / RSP_CYCLES_PER_MS
             if not math.isfinite(e) or e <= 0:
                 raise ValueError("The RSP issue delta needs a positive finite launch duration")
-        if s.grow and kind in (speed.DOTS, speed.SUMS): e *= grown("dots" if kind == speed.DOTS else "sums", s.position)
-        s.until(s.rsp_end, "rsp"); s.run_to(s.now); s.rdp_to(s.now); s.density = n / e; s.dur[kind][j] = s.slowed(e, s.now)
+        s.until(s.rsp_end, "rsp"); s.run_to(s.now); s.rdp_to(s.now); s.density = density; s.dur[kind][j] = s.slowed(e, s.now)
         try: super().launch(kind)
         finally: s.dur[kind][j] = d
         if s.card and s.cur is not None:                              # the transfer under way when the launch starts

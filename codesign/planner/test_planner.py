@@ -1,6 +1,7 @@
 """python test_planner.py (about a minute). The checker must accept the exported schedules and refuse each broken copy."""
 import copy, glob, json, os, unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 import bound, check, flow, model, sdread, shape, system, tick, timing
 HERE = os.path.dirname(os.path.abspath(__file__)); S = shape.Shape(); R = shape.routes()
 FILES = sorted(glob.glob(HERE + "/plans/prompt*-position*.json")); tokens = lambda d: {t["pos"]: t["visits"] for t in R[d["prompt"]]}[d["position"]]
@@ -108,11 +109,22 @@ class RenderWaits(unittest.TestCase):
         self.assertLess(plan[1][2], 3.75)
         self.assertEqual(system.cpu_render_plan(trace, parts, deadline_ms=3), plan[:1])
 
-    def test_rsp_issue_delta_changes_duration_not_launch_count(self):
-        baseline = system.token()
-        changed = system.token(rsp_cycle_delta=lambda kind, blocks: 62500 if kind == system.speed.PAIR else 0)
+    def test_rsp_issue_delta_preserves_dma_intensity(self):
+        densities = []
+        slowed = system.System.slowed
+
+        def record(machine, duration, at):
+            densities.append(machine.density)
+            return slowed(machine, duration, at)
+
+        with patch.object(system.System, "slowed", record):
+            baseline = system.token()
+            baseline_densities, densities = densities, []
+            changed = system.token(rsp_cycle_delta=lambda kind, blocks: 62500 if kind == system.speed.PAIR else 0)
         kind = system.speed.PAIR
         pair_time = lambda run: sum(b - a for a, b, k in run.rsp if k == kind)
+        self.assertTrue(any(baseline_densities))
+        self.assertCountEqual(densities, baseline_densities)
         self.assertEqual(changed.n, baseline.n)
         self.assertAlmostEqual(pair_time(changed) - pair_time(baseline), changed.n[kind])
 
