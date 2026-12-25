@@ -186,3 +186,22 @@ class GraphTests(unittest.TestCase):
             self.assertEqual(calls, list(range(-1, 16)))
             self.assertTrue(torch.all(output == 15))
             self.assertEqual(tuple(counts.shape), (15, n))
+
+
+def test_partial_everyday_reuses_only_this_run(tmp_path, monkeypatch):
+    answers = tmp_path / "answers"
+    folder = answers / "long"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(json.dumps({"genevery.txt": "hash", "pieces": 40}))
+    monkeypatch.setenv("FIXED_HELD", "1")
+    monkeypatch.setenv("ANSWERS_RUN_ID", "wrong")
+    monkeypatch.setenv("NAME", "held")
+    with patch.object(chat_publish, "console_digests", return_value=("abc", "def")), \
+            patch.object(chat_publish, "file_digest", return_value="hash"), \
+            patch.object(chat_publish.subprocess, "run", side_effect=InterruptedError) as run:
+        with unittest.TestCase().assertRaises(InterruptedError):
+            chat_publish.score_everyday({"mlflow_run_id": "correct"}, tmp_path / "model.npz",
+                                        answers, tmp_path / "out")
+        env = run.call_args.kwargs["env"]
+        assert env["ANSWERS_RUN_ID"] == "correct"
+        assert "NAME" not in env and "FIXED_HELD" not in env

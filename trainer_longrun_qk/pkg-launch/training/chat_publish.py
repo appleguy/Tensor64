@@ -162,6 +162,8 @@ def score_everyday(held, npz, answers, out):
     if folder is None:
         env = {name: value for name, value in os.environ.items() if name not in
                ("NAME", "VARIANT", "ROWDIR", "GENFILE", "SET", "ITEMSF", "MAN", "FACTS")}
+        env.pop("FIXED_HELD", None)
+        env["ANSWERS_RUN_ID"] = run_id
         subprocess.run(["bash", str(answers / "answers.sh"), str(npz.resolve()), label],
                        env=env, check=True)
         folder = answers / label
