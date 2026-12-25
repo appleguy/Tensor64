@@ -78,7 +78,9 @@ def check_lineage_identity(saved: dict, current: dict, lineage: dict | None) -> 
     right = current
     if isinstance(current, dict) and current.get("lineage") == lineage:
         right = {k: v for k, v in current.items() if k != "lineage"}
-    left_rest = {k: v for k, v in saved.items() if k not in LINEAGE_DROPPED}
+    # The parent may itself be a continuation. Its run and resolved identity
+    # above bind that history; the child carries its own parent declaration.
+    left_rest = {k: v for k, v in saved.items() if k not in LINEAGE_DROPPED and k != "lineage"}
     right_rest = {k: v for k, v in right.items() if k not in LINEAGE_DROPPED}
     # A parent checkpoint produced before schedule recording has no schedule
     # block; accept the added block on the child while still requiring it to

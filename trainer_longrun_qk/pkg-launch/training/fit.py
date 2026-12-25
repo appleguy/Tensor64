@@ -29,6 +29,7 @@ def parser():
     p.add_argument("--data", required=True, type=Path, help="Packed data folder with manifest.json and train.npy")
     p.add_argument("--stop-after", type=int, help="Stop after this absolute update number (default: all updates)")
     p.add_argument("--resume", type=Path, help="Lightning checkpoint to continue from")
+    p.add_argument("--pinned-parent", action="store_true", help="Use the declared lineage checkpoint at its actual path")
     p.add_argument("--engine", choices=("keras", "fx"), default="keras")
     p.add_argument("--accelerator", choices=("gpu", "cpu"), default="gpu")
     p.add_argument("--expect-run-id")
@@ -151,6 +152,9 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
 
     recovery = None
     resume = args.resume
+    pinned = getattr(args, "pinned_parent", False)
+    if pinned and (not native or resume is None or lineage is None):
+        raise ValueError("--pinned-parent requires native packing and declared checkpoint lineage")
 
     lib = load_trainer(args.l1, resolved["env"], cpu, trainer_commit=resolved["model"]["commit"])
     if lib.distributed.RF.ENGRAM_LR != float(resolved["env"].get("T64_ENGRAM_LR", "1.0")):
@@ -191,7 +195,7 @@ def run(args, *, chat=None, callbacks=()) -> dict | None:
             data_digest=data_digest)
         if terminal["status"] == "published":
             return terminal["receipt"]
-        recovery = RollingRecovery(out, resolved, stop, args.resume)
+        recovery = RollingRecovery(out, resolved, stop, args.resume, pinned=pinned)
         resume = recovery.resume
         trace = out / "steps.jsonl"
         if recovery.loaded is None and trace.is_file():

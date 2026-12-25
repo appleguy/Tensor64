@@ -141,8 +141,20 @@ def recover_terminal_publication(out, *, step, run_id=None, resolved_sha=None,
     return {"status": "clean", "receipt": None, "removed": removed}
 
 
+def declared_parent(path, lineage, step):
+    """Resolve an explicitly declared, immutable checkpoint before Lightning loads it."""
+    check(lineage is not None and lineage["parent_step"] == step, "undeclared pinned parent")
+    check(path is not None, "missing pinned parent")
+    path = Path(path).absolute()
+    check(path == path.resolve() and path.is_file()
+          and path.name == f"step-{step:08d}.ckpt", "invalid pinned parent path")
+    digest = sha256_file(path)
+    check(digest == lineage["parent_checkpoint_sha256"], "pinned parent checkpoint changed")
+    return path, digest
+
+
 class RollingRecovery:
-    def __init__(self, output, resolved, stop, parent):
+    def __init__(self, output, resolved, stop, parent, *, pinned=False):
         looks = resolved["looks"]
         check(stop in looks, "unknown stop")
         start = ([0] + looks)[looks.index(stop)]
@@ -158,7 +170,10 @@ class RollingRecovery:
         check(local_start(self.trace) in (0, start), "trace parent step differs from stage start")
         check((parent is None) == (start == 0), "invalid predecessor")
         parent_hash = None
-        if parent is not None:
+        self.pinned = resolved.get("lineage") if pinned else None
+        if pinned:
+            parent, parent_hash = declared_parent(parent, self.pinned, start)
+        elif parent is not None:
             parent = Path(parent)
             expected = Path(output).parent/f"train{start}"/"checkpoints"/f"step-{start:08d}.ckpt"
             check(parent.absolute() == expected.absolute() == parent.resolve()
@@ -270,6 +285,19 @@ class RollingRecovery:
             check(saved.get("recovery_stage") == self.stage and
                   saved["progress"] == self.loaded["progress"] and
                   saved.get("recovery_parent") == self.loaded["restart"], "checkpoint contents")
+        elif self.pinned:
+            identity = saved["identity"]
+            check(identity["run_id"] == self.pinned["parent_run_id"]
+                  and identity["resolved_sha"] == self.pinned["parent_resolved_sha"]
+                  and identity["trainer_commit"] == self.pinned["parent_trainer_commit"]
+                  and saved["progress"][1] == self.stage["start"]
+                  and saved["progress"][0] == self.stage["start"] * self.rows,
+                  "wrong pinned milestone")
+            parent_stage = saved.get("recovery_stage")
+            if parent_stage is not None:
+                check(parent_stage["run"] == identity["run_id"]
+                      and parent_stage["start"] < self.stage["start"] < parent_stage["stop"],
+                      "wrong pinned rolling checkpoint")
         else:
             check("recovery_stage" not in saved and saved["progress"][1] == self.stage["start"],
                   "wrong milestone")

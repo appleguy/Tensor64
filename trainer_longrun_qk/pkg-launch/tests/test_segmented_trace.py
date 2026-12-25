@@ -47,3 +47,28 @@ def test_legacy_and_pre_first_update_restart(tmp_path):
     assert parent.read_bytes() == row(1)
     assert not child.exists()
     assert list(lines(child, 1)) == [row(1)]
+
+
+def test_declared_rolling_parent_is_explicit(tmp_path):
+    from training.recovery import RollingRecovery
+    from training.identity import sha256_file
+
+    parent = tmp_path / "step-00000002.ckpt"
+    parent.write_bytes(b"pinned")
+    out = tmp_path / "child/run/train4"
+    lineage = dict(parent_step=2, parent_checkpoint_sha256=sha256_file(parent),
+                   parent_run_id="old", parent_resolved_sha="recipe", parent_trainer_commit="old-code")
+    resolved = dict(looks=[2, 4], run_id="child", lineage=lineage,
+                    execution={"checkpoint_every": 2}, data={"global_rows": 2})
+    with pytest.raises(RuntimeError, match="invalid parent path"):
+        RollingRecovery(out, resolved, 4, parent)
+    recovery = RollingRecovery(out, resolved, 4, parent, pinned=True)
+    saved = dict(identity=dict(run_id="old", resolved_sha="recipe", trainer_commit="old-code"),
+                 progress=[4, 2, 1, 1], recovery_stage=dict(run="old", start=0, stop=4))
+    recovery.verify_loaded(saved)
+    saved["recovery_stage"]["run"] = "other"
+    with pytest.raises(RuntimeError, match="wrong pinned rolling checkpoint"):
+        recovery.verify_loaded(saved)
+    parent.write_bytes(b"changed")
+    with pytest.raises(RuntimeError, match="checkpoint changed"):
+        RollingRecovery(out, resolved, 4, parent, pinned=True)
