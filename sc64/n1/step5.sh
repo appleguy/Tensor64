@@ -17,10 +17,30 @@ ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS
 SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl
 if [ "$cmd" = build ]; then export_npz=${2:?export}; name=${3:?name}; else name=${2:?name}; fi
+case $name in *[!A-Za-z0-9._-]*) echo "STOP: build name may contain letters, digits, dots, underscores and hyphens" >&2; exit 2;; esac
 W=$I14/sc64/step5-$name; T=T64-build/n1-step5-$name; BASE=T64-build/n1-p14   # BASE: generated files the program needs (fatfs, options, prompts.bin)
+MAC_POOL=/Volumes/NVM/T64-build
+MAC_BUILD=/Volumes/NVM/$T
 LAY_TRACE=${T64_LAY_TRACE:-T64-build/n1-lay-trace}   # on mac.local: the stored cache trace the layout step orders from (lay/README.md)
 TOKENIZER=/Volumes/sNVM/workspaces/Tensor64/research/custom-model-from-scratch-20261209/pebble-2k-tokenizer.json
 mac() { ssh -o ServerAliveInterval=30 mac.local "bash -c '$1'"; }
+mac_pool_ready() { mac "df -P /Volumes/NVM | tail -1 | rg -q \" /Volumes/NVM\$\""; }
+share_engram_table() {
+    local source=$W/img/engram_rows.bin cache=$MAC_POOL/engram-tables digest table staged
+    digest=$(zhash "$source" | awk '{print $1}')
+    [[ $digest =~ ^[0-9a-f]{64}$ ]] || return 1
+    table=$cache/$digest.bin
+    staged=$cache/$digest.$name.upload
+    (
+        flock -x 9
+        mac "mkdir -p $cache"
+        if ! mac "[ -s $table ]"; then
+            scp -q "$source" "mac.local:$staged"
+            mac "actual=\$(zhash $staged) && [ \"\${actual%% *}\" = $digest ] && chmod a-w $staged && mv -n $staged $table"
+        fi
+        mac "ln -s $table $MAC_BUILD/img/engram_rows.bin"
+    ) 9>"$I14/sc64/.step5-engram.lock"
+}
 run() { # ROM RUN LOG DEADLINE
     local d=run-$2-$(date +%m%d-%H%M%S) last
     mac "cd ~/T64-build/n1 && T64_GUEST_DEADLINE=$4 bash run_console.sh ~/$T/$1-rom.z64 ~/$T/$d"
@@ -64,6 +84,7 @@ card_files() {   # the console must be free: sd_ask.sh switches it off to write
 case $cmd in
 build)
     [ ! -e "$W" ] || { echo "STOP: $W exists"; exit 2; }
+    mac_pool_ready || { echo "STOP: /Volumes/NVM is not mounted on mac.local" >&2; exit 2; }
     for s in "$export_npz.sha256" "${export_npz%.npz}.sha256"; do
         if [ -f "$s" ]; then [ "$(awk '{print $1; exit}' "$s")" = "$(zhash "$export_npz" | awk '{print $1}')" ] || { echo "STOP: $s does not match the export"; exit 3; }; echo "sidecar matches"; fi
     done
@@ -93,11 +114,12 @@ build)
     cc -O3 -std=gnu11 -ffp-contract=off -I "$N" -I "$W/img" -I "$W" "$N/host_state.c" -lm -o "$W/host_state"
     "$W/host_state" "$W/img" "$W/state.bin"
     [ -n "${T64_NOPREVIEW:-}" ] || python3 "$N/preview.py" "$N" "$W/img" "$TOKENIZER" "$N/demo-prompts.jsonl" "$W/preview.md"   # every Varied text the demo can show: read it
-    mac "[ ! -e ~/$T ] && mkdir -p ~/$T/obj ~/$T/img && cd ~/$BASE && cp -R inc prompts.bin ~/$T/ && cp obj/{options,exact,fast}.inc ~/$T/obj/"
+    mac_pool_ready && mac "[ ! -e ~/$T ] && [ ! -L ~/$T ] && mkdir -p $MAC_POOL && mkdir $MAC_BUILD && mkdir $MAC_BUILD/obj $MAC_BUILD/img && ln -s $MAC_BUILD ~/$T && cd ~/$BASE && cp -R inc prompts.bin $MAC_BUILD/ && cp obj/{options,exact,fast}.inc $MAC_BUILD/obj/"
     scp -q "$N"/{Makefile,*.c,*.h,*.S,*.py,*.sh} "mac.local:$T/"
     R="$N/../../Markdown-Renderer/console"; xxd -i < "$R/terminal.i4" > "$W/t64_font.inc"; scp -q "$R/t64_cells.h" "$W/t64_font.inc" "mac.local:$T/"   # for T64_HIRES=1
     [ "${T64_HIRES:-0}" != 1 ] || [ ! -d "$W/card" ] || cp "$R/body.i4" "$R/pixel.i4" "$W/card/"   # the faces the menu can change to
-    scp -q "$W/img"/{cart.bin,resident.bin,engram_rows.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
+    scp -q "$W/img"/{cart.bin,resident.bin,manifest.json,n1_map.h} "mac.local:$T/img/"
+    share_engram_table
     scp -q "$W/img/n1_map.h" "$W/vocab.h" "$W/state.bin" "mac.local:$T/"
     TK=""; if [ "$ASK" != 0 ]; then scp -q "$W/n1_bpe.bin" "$W/n1_wp.bin" "mac.local:$T/"; scp -qr "$W/card" "mac.local:$T/"; TK="--tok ."; fi
     [ "${T64_CARD_STATES:-0}" != 1 ] || TK="$TK --card-states"   # prompt states stay on the card, off the cartridge (mkrom.py)
@@ -107,7 +129,7 @@ build)
     # move; the ROMs written here are the ones `test` compares with the host word for word, and `card` takes only a tested demo ROM.
     if [ "${T64_LAY:-1}" != 0 ]; then
         scp -qr "$N/lay" "mac.local:$T/"
-        mac "cd ~/$T && { MKROM_ARGS=\"--state state.bin $TK\" bash lay/lay.sh ~/$LAY_TRACE . ~/$T-lay ${T64_LAY_SECONDS:-600} demotest samptest demo > lay.log 2>&1 || { tail -20 lay.log; echo STOP: layout failed, the ROMs are as linked; exit 1; }; } && for p in demotest samptest demo; do mv \$p-rom.z64 \$p-rom-unlaid.z64 && cp -c ~/$T-lay/\$p-rom.z64 \$p-rom.z64 || exit 1; done && awk \"/^==|as linked|best:|not where|unchanged/\" lay.log"
+        mac "cd ~/$T && { MKROM_ARGS=\"--state state.bin $TK\" bash lay/lay.sh ~/$LAY_TRACE . $MAC_BUILD-lay ${T64_LAY_SECONDS:-600} demotest samptest demo > lay.log 2>&1 || { tail -20 lay.log; echo STOP: layout failed, the ROMs are as linked; exit 1; }; } && ln -s $MAC_BUILD-lay ~/$T-lay && for p in demotest samptest demo; do mv \$p-rom.z64 \$p-rom-unlaid.z64 && cp -c $MAC_BUILD-lay/\$p-rom.z64 \$p-rom.z64 || exit 1; done && awk \"/^==|as linked|best:|not where|unchanged/\" lay.log"
     fi
     echo "built: $W (references), mac.local:$T (ROMs)";;
 test)
