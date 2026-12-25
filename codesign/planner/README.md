@@ -41,3 +41,33 @@ It takes the decoder's real order of work, the real card layout and real expert 
     $PY -B system.py                                    # SD reads, drawing and picture as tasks; --check compares with the console
 
 `T64_SPEED` and `T64_MEASURE` move the two input folders. `data/predictions.json` is frozen: do not regenerate it.
+
+## Rendering during decode waits
+
+`system.cpu_render_plan(run, slices, ready_ms=..., deadline_ms=..., reserve_ms=...)`
+places ordered CPU slices in the waits from `system.token()`. A slice carries
+its VR4300 cycle cost and any RDRAM bytes for cache fills or writeback. A
+slice with external traffic waits for RSP, PI and RDP service to clear.
+The CPU-only memory rate comes from the console bus probe with VI active
+at 640×240/16-bit or blanked. The decoder replay's reference trace uses
+320×240/16-bit. RSP and PI windows use their replay spans. RDP windows cover
+service of the display list. Keep cache-warming and first touch in the
+RDRAM cost. The resulting placements are forecasts for the input trace.
+
+Use measured cached-path cycles or supply a `Vr4300Op` path to
+`CpuSlice.from_vr4300_path()`. The single-issue model accounts for operand
+readiness, including the load interlock, and the shared multiply/divide/FPU
+reservation. Include executed branch delay slots and preserve the loop-carried
+dependencies when enumerating repeated paths. Put cache-miss costs, polling
+and interrupts in the memory traffic or overhead inputs as appropriate.
+
+For RSP kernel changes, `system.token(rsp_cycle_delta=fn)` accepts a signed
+issue-cycle delta per launch. `fn(kind, blocks)` can compare the two kernels
+with `../event_sim/rsp_pipe.py` or the RSP superoptimizer's checked listings.
+The delta changes the measured launch cost. SP DMA remains in the original
+cost and contention model. Confirm any predicted gain on console, especially
+when the new schedule changes DMEM traffic. The 62.5 MHz RSP model tracks
+scalar/vector issue pairing and dependencies. The 93.75 MHz VR4300 uses its
+own instruction cost. Its GCC scheduler describes the load interlock and
+FPU reservations. [SGI RSP Programmer's Guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf#page=43)
+· [GCC VR4300 scheduling model](https://gnu.googlesource.com/gcc/+/trunk/gcc/config/mips/4300.md)
