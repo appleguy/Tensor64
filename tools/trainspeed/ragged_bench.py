@@ -21,8 +21,7 @@ B = ((4, 32), None, (128, 4), (64, 64, 4))  # the current launch configs
 MODES = {  # name: (PAIR_CFG (warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
            #        OUT_CFG (BN, warps), WG_CFG (BN, BK, warps))
     "base": B,
-    "tune": ((8, 16), (8, 32, 16, 4), B[2], B[3]),        # ragged.TUNED_CFG sm_89
-    "tune86": (B[0], (4, 16, 16, 4), (64, 4), B[3]),       # ragged.TUNED_CFG sm_86
+    "legacy-8w": ((8, 16), (8, 32, 16, 4), B[2], B[3]),   # historical "tune", superseded
     "split-w4-bk32": (B[0], (4, 32, 16, 4)) + B[2:],
     "split-w4-epi8": (B[0], (4, 16, 8, 4)) + B[2:],
     "split-w8-bk16-epi8": (B[0], (8, 16, 8, 4)) + B[2:],
@@ -50,13 +49,32 @@ def main():
     ap.add_argument("--hidden", type=int, default=128)
     ap.add_argument("--shared-up", type=int, default=64, help="hybrid half-shared up width (T64_HYBRID_SHARED)")
     ap.add_argument("--topk", type=int, default=16)
-    ap.add_argument("--modes", default=",".join(MODES))
+    ap.add_argument("--modes", help="Comma-separated launch configs. adopted uses the trainer's own device settings.")
+    ap.add_argument("--layouts", help="Compare 0,compact on adopted tiles with the live BF16 weight cache")
     ap.add_argument("--device", default="cuda", help="cpu only with TRITON_INTERPRET=1 (logic check, no timing)")
     a = ap.parse_args()
     spec = importlib.util.spec_from_file_location("ragged", Path(a.l1) / "ragged.py")
     R = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(R)
     dev = torch.device(a.device)
+    if dev.type == "cuda" and dev.index is not None:
+        torch.cuda.set_device(dev)
+    cap = torch.cuda.get_device_capability(dev) if dev.type == "cuda" else None
+    configs = dict(MODES, tune=R.TUNED_CFG[(8, 9)], tune86=R.TUNED_CFG[(8, 6)],
+                   adopted=R.TUNED_CFG.get(cap, R.DEFAULT_CFG))
+    if a.layouts:
+        if a.modes or not hasattr(R, "_LAYOUT") or cap not in R.TUNED_CFG:
+            ap.error("--layouts requires the layout-capable trainer and a tuned GPU, without --modes")
+        if a.layouts != "0,compact":
+            ap.error("Use --layouts 0,compact for a paired comparison")
+        if (a.experts, a.hidden, a.shared_up, a.topk) not in ((64, 256, 128, 8), (128, 128, 64, 16)):
+            ap.error("Unsupported compact layout shape")
+        R._cap = cap
+        R._W_CACHE = True
+        cases = [("adopted-" + layout, "adopted", layout) for layout in a.layouts.split(",")]
+    else:
+        names = a.modes.split(",") if a.modes else list(MODES) + ["tune", "tune86"]
+        cases = [(name, name, getattr(R, "_LAYOUT", "0")) for name in names]
     g = torch.Generator(device="cpu").manual_seed(0)
     n, k, E, H, P, D = a.tokens, a.topk, a.experts, a.hidden, a.shared_up, 512
     u1 = torch.randn(n, D, generator=g).to(dev).requires_grad_()
@@ -94,11 +112,15 @@ def main():
         return start.elapsed_time(end) / a.iters
 
     result = dict(gpu=torch.cuda.get_device_name() if dev.type == "cuda" else "cpu-interpreter", tokens=n, topk=k, experts=E, hidden=H, shared_up=P,
-                  iters=a.iters, modes={})
+                  iters=a.iters, modes={}, capability=cap, warmup=3, bf16_cache=R._W_CACHE,
+                  reference=cases[0][0])
     ref = None
-    for name in a.modes.split(","):
-        R.PAIR_CFG, R.HG_SPLIT, R.OUT_CFG, R.WG_CFG = MODES[name]
+    for name, config, layout in cases:
+        R._LAYOUT = layout
+        R.PAIR_CFG, R.HG_SPLIT, R.OUT_CFG, R.WG_CFG = configs[config]
         y = run()
+        if a.layouts and bool(y.grad_fn.compact) != (layout == "compact"):
+            raise RuntimeError("Requested layout was not selected by the trainer")
         got = dict(y=y.detach().clone(), **{nm: x.grad.detach().clone() for nm, x in
                    dict(u1=u1, u2=u2, s=s, mix=mix, gate=gate, up=up, down=down).items()})
         if ref is None:
@@ -107,7 +129,7 @@ def main():
         diff = {nm: float((v.float() - ref[nm].float()).abs().max() / ref[nm].float().abs().max().clamp_min(1e-30))
                 for nm, v in got.items() if not same[nm]}
         fwd, both = timed(False), timed(True)
-        result["modes"][name] = dict(pair_cfg=R.PAIR_CFG, hg_split=R.HG_SPLIT, out_cfg=R.OUT_CFG, wg_cfg=R.WG_CFG, fwd_ms=round(fwd, 4),
+        result["modes"][name] = dict(layout=layout, pair_cfg=R.PAIR_CFG, hg_split=R.HG_SPLIT, out_cfg=R.OUT_CFG, wg_cfg=R.WG_CFG, fwd_ms=round(fwd, 4),
                                      bwd_ms=round(both - fwd, 4), total_ms=round(both, 4),
                                      bit_identical=all(same.values()), rel_diff=diff)
         print(name, result["modes"][name], flush=True)

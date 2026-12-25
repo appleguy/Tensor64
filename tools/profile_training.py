@@ -13,6 +13,9 @@ DIR/trace.json.gz, DIR/smi.csv.
 
     python profile_training.py --analyze DIR    # DIR/ops.md: GPU time by op and shape, host syncs, idle gaps
 
+Set T64S_PAIR_STATE=1 on both diagnostic launches to compare canonical model
+and optimizer states outside the timed windows with trainspeed/compare_updates.py.
+
 Author: tensor64-profiler (Claude Sonnet 5.6).
 """
 from __future__ import annotations
@@ -120,6 +123,70 @@ def analyze(out, updates=None, rows=30):
     print("\n".join(md))
 
 
+def state_fingerprint(state):
+    """Stream named tensors and optimizer metadata without writing a checkpoint."""
+    import torch
+
+    def emit(value):
+        if isinstance(value, dict):
+            write(["mapping", len(value)])
+            for key in sorted(value, key=str):
+                write(key)
+                emit(value[key])
+        elif isinstance(value, (list, tuple)):
+            write([type(value).__name__, len(value)])
+            for child in value:
+                emit(child)
+        elif torch.is_tensor(value):
+            write(["tensor", str(value.dtype), list(value.shape)])
+            # Bound the host transfer even for the dense embedding table.
+            tensor = value.detach()
+            if not tensor.is_contiguous():
+                tensor = tensor.cpu().contiguous()
+            for part in tensor.reshape(-1).split(4 << 20):
+                if part.numel():
+                    stream.write(memoryview(part.cpu().contiguous().view(torch.uint8).numpy()))
+        else:
+            write(value)
+
+    def write(item):
+        stream.write(json.dumps(item, sort_keys=True).encode() + b"\n")
+
+    with subprocess.Popen(["zhash", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        with proc.stdin as stream:
+            emit(state)
+        result = proc.stdout.read()
+        if proc.wait():
+            raise RuntimeError("zhash failed on the diagnostic state stream")
+        return result.decode().split()[0]
+
+
+def snapshot(module):
+    # RowAdam exposes the canonical dense tensors even in compact training.
+    return dict(model=state_fingerprint(module.model.state_dict()),
+                dense=state_fingerprint(module.dense.state_dict()),
+                sparse=state_fingerprint(module.sparse.state_dict()))
+
+
+def runtime_settings(module):
+    model = module.lib.model
+    ragged = sys.modules.get(model.__package__ + ".ragged")
+    if ragged is None:
+        raise RuntimeError("The paired MoE profile did not load the ragged trainer")
+    files = [Path(model.__file__), Path(module.lib.train.__file__), Path(ragged.__file__), Path(__file__)]
+    helper = files[0].with_name("muon_syrk.py")
+    if helper.is_file():
+        files.append(helper)
+    return dict(experts=model.EXPERTS, hidden=model.EXPERT_HIDDEN, shared=model.HYBRID_SHARED,
+                topk=model.TOPK, context=model.CONTEXT, passes=model.PASSES,
+                head_gate=any(n.endswith(".attention.gate_weight") for n, _ in module.model.named_parameters()),
+                visit=model.COMPILE_VISIT, compact=module.sparse.compact, bf16_cache=ragged._W_CACHE,
+                tiles=[ragged.PAIR_CFG, ragged.HG_SPLIT, ragged.OUT_CFG, ragged.WG_CFG],
+                layout=getattr(ragged, "_LAYOUT", "0"),
+                sources={p.name: subprocess.check_output(["zhash", str(p)], text=True).split()[0]
+                         for p in files})
+
+
 class Probe:
     def __init__(self, a):
         self.out = a.out
@@ -141,6 +208,8 @@ class Probe:
         self.windows = {}         # mode -> [unix start, unix end]
         self.done = False
         self.info = {}
+        self.pair_state = os.environ.get("T64S_PAIR_STATE") == "1"
+        self.offset = 0
 
     def mode_of(self, step):
         for name, (lo, hi) in self.bounds.items():
@@ -209,10 +278,12 @@ class Probe:
     # -- update boundaries -----------------------------------------------
     def begin(self, module):
         import torch
-        self.step = module.progress["step"] + 1
+        self.step = module.progress["step"] + 1 - self.offset
         mode = self.mode_of(self.step)
         if mode != self.mode:
             torch.cuda.synchronize()
+            if self.mode == "clean":
+                self.clean_elapsed = time.perf_counter() - self.walls[self.bounds["clean"][0]]
             now = time.time()
             if self.mode in self.windows:
                 self.windows[self.mode][1] = now
@@ -280,6 +351,12 @@ class Probe:
         r["peak_allocated_bytes"] = max(h["peak_bytes"] for h in module.history[: self.bounds["trace"][1]])
         r["peak_reserved_bytes"] = torch.cuda.max_memory_reserved()
         r["state_bytes"] = self.state_bytes(module)
+        if self.pair_state:
+            r["runtime"] = runtime_settings(module)
+            r["final_state"] = snapshot(module)
+            # End before starting event instrumentation, including inter-step work.
+            r["clean_elapsed_s"] = self.clean_elapsed
+            r["clean_targets_per_s"] = sum(self.tokens["clean"]) / self.clean_elapsed
 
         # time split from the event updates, medians over updates, ms
         split, cpu, counts = defaultdict(list), defaultdict(list), {}
@@ -416,6 +493,10 @@ class Probe:
             c.set_tag(rid, "tensor64.reuse", "excluded: profiling run")
             c.log_metric(rid, "profile_seconds_per_update", r["seconds_per_update"]["clean"])
             c.log_metric(rid, "profile_tokens_per_second", r["tokens_per_second_clean"])
+            if self.pair_state:
+                c.log_metric(rid, "profile_clean_targets_per_s", r["clean_targets_per_s"])
+                c.log_metric(rid, "profile_peak_allocated_bytes", r["peak_allocated_bytes"])
+                c.set_tag(rid, "tensor64.profile.layout", r["runtime"]["layout"])
         except Exception as ex:     # noqa: BLE001
             print(f"t64 profile: MLflow artifacts missing: {ex!r}", file=sys.stderr)
 
@@ -480,6 +561,11 @@ def install(probe):
     @functools.wraps(start)
     def on_train_start(self):
         start(self)
+        probe.offset = self.progress["step"]
+        if probe.pair_state:
+            probe.info.update(start_step=probe.offset, start_cursor=self.progress["cursor"],
+                              initial_state=snapshot(self), capability=list(torch.cuda.get_device_capability()),
+                              checkpoint=(self.restart or {}).get("checkpoint_sha256"))
         self.model.register_forward_pre_hook(probe.forward_pre)
         self.model.register_forward_hook(probe.forward_post)
         probe.wrap(self.model, "balance", "routing balance")

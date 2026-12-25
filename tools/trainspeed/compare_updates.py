@@ -1,0 +1,101 @@
+"""Compare two T64S_PAIR_STATE=1 profile_training runs on the same GPU and shape.
+
+Usage: python compare_updates.py CONTROL_DIR CANDIDATE_DIR
+No training or tracking calls. Read the existing profile summaries and fit records.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+from statistics import mean, median
+
+
+MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32")
+
+
+def read_profile(root):
+    summary = json.loads((root / "summary.json").read_bytes())
+    run = root / "run"
+    identity = json.loads((run / "identity.json").read_bytes())
+    offset = summary["start_step"]
+    n = summary["updates"]["memory"][1]
+    with (run / "steps.jsonl").open() as stream:
+        steps = [row for row in map(json.loads, stream) if row["step"] > offset]
+    if [s["step"] for s in steps] != list(range(offset + 1, offset + n + 1)):
+        raise ValueError("Expected one complete profile window")
+    if not summary.get("mlflow_run_id"):
+        raise ValueError("Missing MLflow profile link")
+    runtime = summary["runtime"]
+    env = summary["env"]
+    if (runtime["head_gate"] != (env.get("T64_ATTN_GATE") == "head")
+            or runtime["layout"] != env.get("T64_RAGGED_LAYOUT", "0")):
+        raise ValueError("Requested gate or layout is absent from the running model")
+    return summary, identity, steps
+
+
+def matching(left, right, keys):
+    for key in keys:
+        if left[key] != right[key]:
+            raise ValueError(f"Unpaired profiles: different {key}")
+
+
+def describe(summary, identity, steps):
+    lo, hi = summary["updates"]["clean"]
+    clean = steps[lo - 1:hi]
+    seconds = summary["clean_elapsed_s"]
+    times = [s["seconds"] for s in clean]
+    center = median(times)
+    env = summary["env"]
+    return dict(mlflow_run_id=summary["mlflow_run_id"], run_id=identity["identity"]["run_id"],
+                mode={k: env.get(k, "0") for k in MODES},
+                reported_micro=env.get("T64_MICRO_ROWS"), seconds_per_update=seconds / len(clean),
+                useful_targets_per_s=sum(s["valid_targets"] for s in clean) / seconds,
+                trainer_median_s=center, trainer_mad_s=median(abs(t - center) for t in times),
+                peak_allocated_bytes=summary["peak_allocated_bytes"],
+                peak_reserved_bytes=summary["peak_reserved_bytes"],
+                clean_peak_bytes=max(s["peak_bytes"] for s in clean),
+                phase_ms=summary["time_split_ms"], telemetry=summary.get("nvidia_smi_clean"))
+
+
+def compare(control, candidate):
+    a, ia, sa = read_profile(control)
+    b, ib, sb = read_profile(candidate)
+    matching(a, b, ("gpu", "gpu_uuid", "capability", "global_rows", "micro_rows", "torch",
+                    "updates", "start_step", "start_cursor", "checkpoint", "initial_state"))
+    matching(ia["identity"], ib["identity"], ("data_digest", "seed", "engine", "graph_sha"))
+    matching(ia, ib, ("param_groups", "param_split"))
+    runtime = {k: v for k, v in a["runtime"].items() if k != "layout"}
+    matching(runtime, b["runtime"], runtime)
+    if a["mlflow_run_id"] == b["mlflow_run_id"]:
+        raise ValueError("Same MLflow run supplied twice")
+    for k in a["env"].keys() | b["env"].keys():
+        # The loader uses the resolved data geometry, even on old screen recipes.
+        if k.startswith("T64_") and k not in (*MODES, "T64_MICRO_ROWS", "T64_MLFLOW_OFFLINE"):
+            if a["env"].get(k) != b["env"].get(k):
+                raise ValueError(f"Unpaired profiles: different {k}")
+    for x, y in zip(sa, sb, strict=True):
+        matching(x, y, ("step", "batch_sha256", "live_inputs", "valid_targets", "lr", "engram_lr"))
+        if not all(math.isfinite(row[k]) for row in (x, y) for k in ("loss", "grad_norm", "seconds")):
+            raise ValueError(f"Nonfinite measurement on update {x['step']}")
+    left, right = describe(a, ia, sa), describe(b, ib, sb)
+    delta = [y["loss"] - x["loss"] for x, y in zip(sa, sb)]
+    return dict(gpu=a["gpu"], capability=a["capability"], runtime=runtime,
+                micro_rows=a["micro_rows"], global_rows=a["global_rows"],
+                o3_bits=a["env"].get("T64_ENGRAM_O3_BITS"), windows=a["updates"],
+                start_step=a["start_step"], checkpoint=a["checkpoint"], seed=ia["identity"]["seed"],
+                data_digest=ia["identity"]["data_digest"], matched_batches=len(sa),
+                final_state_equal={k: a["final_state"][k] == b["final_state"][k]
+                                   for k in ("model", "dense", "sparse")},
+                loss_max_abs=max(map(abs, delta)), loss_mean_delta=mean(delta),
+                grad_norm_max_abs=max(abs(x["grad_norm"] - y["grad_norm"]) for x, y in zip(sa, sb)),
+                throughput_gain_pct=100 * (right["useful_targets_per_s"] / left["useful_targets_per_s"] - 1),
+                time_change_pct=100 * (right["seconds_per_update"] / left["seconds_per_update"] - 1),
+                control=left, candidate=right)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("control", type=Path)
+    parser.add_argument("candidate", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(compare(args.control, args.candidate), indent=2, allow_nan=False))

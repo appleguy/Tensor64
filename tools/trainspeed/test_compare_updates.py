@@ -1,0 +1,79 @@
+"""Small CPU fixtures. No trainer, data stream or tracker is started."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+from tools.profile_training import state_fingerprint, runtime_settings
+from tools.trainspeed.compare_updates import compare
+
+
+class ProfilePair(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(dir=Path.cwd())
+        self.addCleanup(temp.cleanup)
+        self.roots = [Path(temp.name) / arm for arm in ("base", "candidate")]
+        self.steps = []
+        for i, root in enumerate(self.roots):
+            (root / "run").mkdir(parents=True)
+            layout = ("0", "compact")[i]
+            env = dict(T64_MICRO_ROWS="32", T64_RAGGED_LAYOUT=layout, T64_ATTN_GATE="head",
+                       T64_ENGRAM_O3_BITS="20")
+            state = dict(model="model", dense="dense", sparse="sparse")
+            s = dict(start_step=20, start_cursor=1280, checkpoint="same", env=env,
+                     mlflow_run_id=str(i), gpu="screen", gpu_uuid="device", torch="test",
+                     updates=dict(skip=[1, 1], clean=[2, 3], memory=[4, 5]),
+                     initial_state=state, final_state=dict(state, dense=str(i)),
+                     global_rows=64, micro_rows=8, capability=[8, 6], time_split_ms={},
+                     runtime=dict(head_gate=True, layout=layout, experts=64),
+                     clean_elapsed_s=4-i, peak_allocated_bytes=20, peak_reserved_bytes=24)
+            identity = dict(run_id=str(i), data_digest="data", seed=42, engine="keras", graph_sha="graph")
+            record = dict(identity=identity, param_groups=[], param_split={})
+            (root / "summary.json").write_text(json.dumps(s))
+            (root / "run/identity.json").write_text(json.dumps(record))
+            self.steps = [dict(step=j, batch_sha256=str(j), live_inputs=7, valid_targets=6, lr=1.,
+                               engram_lr=2., loss=1.+i/8, grad_norm=2., seconds=1.,
+                               peak_bytes=10 if j in (22, 23) else 20) for j in range(21, 26)]
+            self.write_steps(root)
+
+    def write_steps(self, root):
+        (root / "run/steps.jsonl").write_text("".join(json.dumps(x) + "\n" for x in self.steps))
+
+    def test_wall_throughput_and_drift(self):
+        result = compare(*self.roots)
+        self.assertEqual(result["micro_rows"], 8)
+        self.assertEqual(result["candidate"]["useful_targets_per_s"], 4)
+        self.assertEqual(result["time_change_pct"], -25)
+        self.assertEqual(result["control"]["clean_peak_bytes"], 10)
+        self.assertEqual(result["loss_max_abs"], .125)
+        self.assertFalse(result["final_state_equal"]["dense"])
+
+    def test_different_warmup_batch(self):
+        self.steps[0]["batch_sha256"] = "different"
+        self.write_steps(self.roots[1])
+        with self.assertRaisesRegex(ValueError, "batch_sha256"):
+            compare(*self.roots)
+
+    def test_wrong_base_or_inactive_gate(self):
+        path = self.roots[1] / "summary.json"
+        original = path.read_text()
+        for key, value in (("initial_state", {}), ("gpu_uuid", "other"), ("micro_rows", 32),
+                           ("runtime", dict(head_gate=False, layout="compact"))):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                path.write_text(json.dumps({**json.loads(original), key: value}))
+                compare(*self.roots)
+
+    def test_state_stream(self):
+        import torch
+        a = torch.arange(6).view(2, 3)
+        opt = {0: {"momentum": a, "step": torch.tensor(1.)}}
+        first = state_fingerprint(opt)
+        self.assertEqual(first, state_fingerprint({0: dict(reversed(list(opt[0].items())))}))
+        opt[0]["momentum"][0, 0] = 42
+        self.assertNotEqual(first, state_fingerprint(opt))
+
+    def test_absent_backend(self):
+        model = SimpleNamespace(__package__="missing")
+        with self.assertRaisesRegex(RuntimeError, "ragged"):
+            runtime_settings(SimpleNamespace(lib=SimpleNamespace(model=model)))
