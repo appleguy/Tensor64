@@ -1226,6 +1226,16 @@ Lepi_lower_7:
     swc1 $f5,20($s2)
     swc1 $f6,24($s2)
     swc1 $f7,28($s2)
+#if LIFE_PLANET
+    mul.s $f7,$f1,$f15
+    c.le.s $f7,$f15
+    bc1fl Lsnap_drv_hi
+    mov.s $f7,$f15
+Lsnap_drv_hi:
+    trunc.w.s $f7,$f7
+    mfc1 $t0,$f7
+    sb $t0,0($s3)
+#else
     mul.s $f7,$f1,$f15
     mtc1 $t4,$f0
     c.le.s $f7,$f15
@@ -1252,6 +1262,7 @@ Lsnap_light_hi:
     swc1 $f1,0($s5)
     mfc1 $t1,$f8
     sb $t1,0($s4)
+#endif
     addiu $s0,$s0,160
     addiu $s1,$s1,128
     addiu $s2,$s2,128
