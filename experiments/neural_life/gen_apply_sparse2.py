@@ -1308,7 +1308,7 @@ def _emit_epilogue_v2(tables: dict) -> list[str]:
     return lines
 
 
-def _emit_snapshot_v2(tables: dict) -> list[str]:
+def _emit_snapshot_v2(tables: dict, *, driver_only: bool = False) -> list[str]:
     consts = tables["persist_const_reg"]
     c255_reg = consts["c255"]
     # Scratch mapping after epilogue stores: f1=v1, f2=v2, f6=v6 are live.
@@ -1373,6 +1373,11 @@ def _emit_snapshot_v2(tables: dict) -> list[str]:
         {"id": "act_store", "deps": [], "reads": {1}, "kind": "store",
          "emit": ["    swc1 $f1,0($s5)"], "priority": 12},
     ]
+    if driver_only:
+        # Planet consumes only the driver. Its dependent instructions
+        # use the VR4300 interlocks once the other snapshot work is gone.
+        return [line for t in tasks if t["id"].startswith("d_") for line in t["emit"]]
+
     ids = {t["id"]: i for i, t in enumerate(tasks)}
     full = (1 << len(tasks)) - 1
     dep_masks = []
@@ -1529,7 +1534,11 @@ def generate_asm_v2(w2: list[list[int]], thresholds: list[int]) -> str:
         lines += _emit_row_body_v2(h, row, tables, cur)
         lines.append(f"Lskip_{h}:")
     lines += _emit_epilogue_v2(tables)
+    lines += ["#if LIFE_PLANET"]
+    lines += _emit_snapshot_v2(tables, driver_only=True)
+    lines += ["#else"]
     lines += _emit_snapshot_v2(tables)
+    lines += ["#endif"]
     lines += [
         "    addiu $s0,$s0,160",
         "    addiu $s1,$s1,128",

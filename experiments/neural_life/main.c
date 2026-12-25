@@ -1165,7 +1165,7 @@ static ln_output_t ln_out __attribute__((aligned(16)));
 #endif
 #if LIFE_SNAPSHOT_FUSE && LIFE_FINE_WORLD && LIFE_RSP_NEURAL
 static inline void life_snapshot_values(unsigned i,float v1,float v2,float v6){
-#if LIFE_MACRO_FAST
+#if LIFE_MACRO_FAST && !LIFE_PLANET
     life_macro_act_ptr()[i]=v1;
 #endif
     /* State channels are bound()ed to [0,1.25], so activator >= 0 and q >= 28. */
@@ -1173,10 +1173,15 @@ static inline void life_snapshot_values(unsigned i,float v1,float v2,float v6){
     int drv=(int)activator;
     if(activator>255.f)drv=255;
     macro_driver[i]=(uint8_t)drv;
+#if LIFE_PLANET
+    (void)v2;
+    (void)v6;
+#else
     float q=28.f+168.f*v1+60.f*v2+32.f*v6;
     int lgt=(int)q;
     if(q>255.f)lgt=255;
     macro_light[i]=(uint8_t)lgt;
+#endif
 }
 static inline void life_snapshot_cell(unsigned i,const float *cell){
     life_snapshot_values(i,cell[1],cell[2],cell[6]);
@@ -1865,11 +1870,14 @@ static void sim_step(void) {
         const float *cell=STATE_PLANE(current)[i].a;
         float activator=cell[1]*255.f;
         uint8_t drv=(uint8_t)(activator<0?0:(activator>255?255:activator));
+        int bad=(macro_driver[i]!=drv);
+#if !LIFE_PLANET
         float q=28.f+168.f*cell[1]+60.f*cell[2]+32.f*cell[6];
         uint8_t lgt=(uint8_t)(q<0?0:(q>255?255:q));
-        int bad=(macro_driver[i]!=drv)||(macro_light[i]!=lgt);
+        bad=bad||(macro_light[i]!=lgt);
 #if LIFE_MACRO_FAST
         bad=bad||memcmp(&life_macro_act_ptr()[i],&cell[1],sizeof(float));
+#endif
 #endif
         snapshot_checked++;
         if(bad)snapshot_errors++;

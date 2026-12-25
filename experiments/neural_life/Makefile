@@ -205,6 +205,7 @@ endif
 ifeq ($(LIFE_APPLY_ASM),1)
 OBJS += $(BUILD_DIR)/life_apply_sparse2.o
 $(BUILD_DIR)/life_apply_sparse2.o: life_apply_sparse2.S
+$(BUILD_DIR)/life_apply_sparse2.o: ASFLAGS += -DLIFE_PLANET=$(LIFE_PLANET)
 endif
 ifeq ($(LIFE_RSP_VEC2),1)
 ifeq ($(LIFE_RSP_V30),1)
