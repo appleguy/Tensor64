@@ -73,20 +73,38 @@ def check(tokenizer, rows_dir, reword_rows, items, facts):
         print(f'{suite}: {len(rows)} choice rows, {len(null)} no-question rows, {len(gen)} free prompts match')
 
 
+def _per_pass(weights):
+    """Replacement forward for a LoRALinear: pass index ai=None is the first pass."""
+    from torch.nn import functional as F
+    return lambda x, ai: F.linear(x, weights[0 if ai is None or ai + 1 >= len(weights) else ai + 1])
+
+
 def w4_weights(model, tied):
     """Weight-only proxy, in memory: N1's W4 grid on the large matrices, W8 or W4 on the tied table,
-    activations and small matrices (gates, norms, filters) left in FP32."""
+    activations and small matrices (gates, norms, filters) left in FP32. Recursive LoRA layers (cRia)
+    get each pass's matrix folded (base + B A) and quantized separately; a factorized table is A at the
+    tied width and its projection B at W4."""
     import sys
     import torch
     sys.path.append(str(Path(__file__).resolve().parents[2] / 'trainer_core' / 'l1'))
     import qat
-    table = model.get_output_embeddings().weight
-    assert model.get_input_embeddings().weight is table, 'the proxy expects a tied table'
+    embed, out = model.get_input_embeddings(), model.get_output_embeddings()
+    factor = out is None and hasattr(embed, 'A') and hasattr(embed, 'B')
+    table = embed.A.weight if factor else out.weight
+    assert factor or embed.weight is table, 'the proxy expects a tied table'
     done, kept = {}, []
     exponent = lambda w: qat.choose_exponent(qat.tile_scales(w), None)
     with torch.no_grad():
+        folded = []
         for name, module in model.named_modules():
-            if not isinstance(module, torch.nn.Linear) or module.weight is table:
+            if hasattr(module, 'lora_delta'):
+                base = module.base.weight
+                passes = [base.clone()] + [base + module.B[i] @ module.A[i] * module.scale for i in range(module.n)]
+                exps = [exponent(w) for w in passes]
+                done[name + '.base'] = max(exps)
+                module.forward = _per_pass([qat.fake_w4(w, allowed=None) for w in passes])
+                folded.append(name)
+            if not isinstance(module, torch.nn.Linear) or module.weight is table or name.removesuffix('.base') in folded:
                 continue
             w = module.weight
             if w.shape[0] < 32 or w.shape[1] < 64:
@@ -96,6 +114,15 @@ def w4_weights(model, tied):
             w.copy_(qat.fake_w4(w, allowed=None))
         info = dict(tied=tied, w4_matrices=len(done), w4_parameters=sum(model.get_submodule(n).weight.numel() for n in done),
                     fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
+        if factor:
+            b = embed.B
+            padded = torch.nn.functional.pad(b, (0, 0, 0, -b.shape[0] % 8))
+            done['factor_B'] = exponent(padded)
+            b.copy_(qat.fake_w4(padded, allowed=None)[:b.shape[0]])
+            info.update(factorized_table=list(table.shape), factor_B='w4', max_exponent=max(done.values()),
+                        over_exponent_1=[n for n, e in done.items() if e > 1])
+        if folded:
+            info['folded_lora_layers'] = len(folded)
         if tied == 'w4':
             info['tied_exponent'] = exponent(table)
         table.copy_(qat.fake_w8(table) if tied == 'w8' else qat.fake_w4(table, allowed=None))
