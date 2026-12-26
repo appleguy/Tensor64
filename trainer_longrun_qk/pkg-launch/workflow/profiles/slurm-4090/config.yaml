@@ -1,6 +1,8 @@
 # Use this profile with the fresh-recipe production.smk workflow.
 executor: slurm
 jobs: 2
+# The coordinator can budget 16 CPUs for each of two training allocations.
+cores: 32
 envvars:
   - T64_MLFLOW_EXPERIMENT
 set-threads:
