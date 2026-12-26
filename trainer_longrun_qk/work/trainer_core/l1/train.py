@@ -414,7 +414,8 @@ def optimizers(model):
     gated = {id(p) for p in gate_w + gate_b}
     engram_nowd = {"engram.key.weight", "engram.value.weight"} if RF.ENGRAM_NOWD else set()
     no_matrix_decay = {"embedding.weight", "engram.filter", "attention_gain", "ffn_gain",
-                       "reread_gain", "pass_bias", "m1_pass_embed", "m1_update_gain"}
+                       "reread_gain", "pass_bias", "m1_pass_embed", "m1_update_gain",
+                       "k1_pass_embed", "k1_pass_gate"}
     if choice == "adamw":
         wd, no_decay, router = [], [], []
         for name, param in model.named_parameters():

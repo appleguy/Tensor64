@@ -1,0 +1,111 @@
+"""Shared loader, segmented forward, optimizer and checkpoint smoke for H1/K1."""
+import os
+import subprocess
+import sys
+
+import pytest
+
+from training.longrun import L1, PACKAGE
+
+
+@pytest.mark.parametrize("arch", ["h1", "k1"])
+def test_dense_arch(arch):
+    subprocess.run([sys.executable, "-B", __file__, arch, str(L1), "cpu"],
+                   cwd=PACKAGE, check=True, env=dict(os.environ, PYTHONPATH=str(PACKAGE)))
+
+
+if __name__ == "__main__":
+    import contextlib
+    import math
+    from pathlib import Path
+    from types import ModuleType
+    from unittest.mock import patch
+
+    import numpy as np
+    import torch
+    from training.fit import execution_path, load_trainer
+
+    arch, l1, device_name = sys.argv[1:]
+    device = torch.device(device_name)
+    torch.set_num_threads(1)
+    torch.manual_seed(73)
+    env = dict(T64_DENSE_ARCH=arch, T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh",
+               T64_QK_NORM="1", T64_FUSED_ATTN="0", T64_ENGRAM_WIDTH="32",
+               T64_ENGRAM_O3_BITS="16", T64_ENGRAM_O4_BITS="15", T64_OPT="muon")
+
+    class PrefixFixture(torch.nn.Module):
+        # Only tests how the trainer passes segments to the mixer and reassembles the output.
+        def __init__(self, hidden_size, **kwargs):
+            super().__init__()
+            self.projection = torch.nn.Linear(hidden_size, hidden_size, bias=False)
+
+        def forward(self, x, *, cu_seqlens, use_cache):
+            assert x.shape[0] == 1 and not use_cache
+            offsets = cu_seqlens.tolist()
+            assert offsets[0] == 0 and offsets[-1] == x.size(1)
+            spans = [x[:, start:end].cumsum(1) for start, end in zip(offsets, offsets[1:])]
+            return self.projection(torch.cat(spans, dim=1)) * .01, None, None
+
+    lib = load_trainer(Path(l1), env, cpu=device.type == "cpu")
+    assert execution_path(lib, "keras")[0] == "native" and "train.py" in lib.pins
+    fixture = ModuleType("fla.layers.gdn2")
+    fixture.GatedDeltaNet2 = PrefixFixture
+    override = (patch.dict(sys.modules, {"fla.layers.gdn2": fixture})
+                if arch == "h1" and device.type == "cpu" else contextlib.nullcontext())
+    with override:
+        net = lib.model.R1(gqa=True, grouped=True).to(device)
+    assert not hasattr(net, "core") and "route_ema" not in net.state_dict()
+    assert net.engram.rows.weight.shape == (458752, 32)
+    if arch == "h1":
+        assert [i for i, block in enumerate(net.dense)
+                if isinstance(block, lib.model.Dense)] == [3, 7, 11]
+    else:
+        assert len(net.dense) == 6
+        assert net.k1_pass_gate.shape == net.k1_pass_embed.shape == (3, 512)
+
+    tensor = lambda values: torch.tensor(values, device=device)
+    ids = tensor([[1, 2, 3, 4, 5, 0], [6, 7, 8, 9, 0, 10]])
+    seg = tensor([[0, 0, 0, 1, 1, -1], [1, 1, 1, 1, -1, 1]])
+    pos = tensor([[0, 1, 2, 0, 1, 0], [0, 1, 2, 3, 0, 0]])
+    indexes, offsets = lib.model.packed_segments(seg)
+    assert indexes.tolist() == [0, 1, 2, 3, 4, 6, 7, 8, 9, 11]
+    assert offsets.tolist() == [0, 3, 5, 9, 10]
+    pair, valid = lib.model.ngram_keys(ids, pos)
+    assert pair.min() >= 0 and pair.max() < 458752 and not valid[0, 3].any()
+
+    def forward(tokens, segments=seg, positions=pos):
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            return net(tokens, segments, positions)
+
+    separate = ids[0:1, 3:5]
+    with torch.no_grad():
+        logits, loads = forward(ids)
+        independently, _ = forward(separate, torch.zeros_like(separate), pos[0:1, 3:5])
+        changed = ids.clone()
+        changed[0, :3] = 12
+        changed[1, 3] = 12
+        alternate, _ = forward(changed)
+    tol = .035 if device.type == "cuda" else 1e-4
+    assert loads.shape == (0, 0)
+    torch.testing.assert_close(logits[0, 3:5], independently[0], rtol=tol, atol=tol)
+    torch.testing.assert_close(logits[0, 3:5], alternate[0, 3:5], rtol=tol, atol=tol)
+    torch.testing.assert_close(logits[1, :3], alternate[1, :3], rtol=tol, atol=tol)
+
+    dense, sparse, params = lib.train.optimizers(net)
+    assert len(params) == len({id(p) for p in params}) == len(list(net.parameters())) - 1
+    if arch == "k1":
+        for p in (net.k1_pass_gate, net.k1_pass_embed):
+            assert any(any(q is p for q in g["params"]) and not g["weight_decay"]
+                       for g in dense.adamw.param_groups)
+    rows = np.stack([a.cpu().numpy() for a in (ids, ids.roll(-1, 1), seg, pos, seg.ge(0))], axis=1)
+    stats = lib.distributed.ranked_step(net, dense, sparse, params, rows, 1, 1, device, 0, 1, lr=.0001)
+    assert math.isfinite(stats["loss"]) and stats["routed_slots_by_site"] == []
+    assert net.engram.rows.weight.grad.is_sparse
+    gate = net.k1_pass_gate if arch == "k1" else net.dense[3].attention.gate_weight
+    assert gate.grad.isfinite().all() and gate.grad.abs().sum() > 0
+    with override:
+        restored = lib.model.R1(gqa=True, grouped=True).to(device)
+    restored.load_state_dict(net.state_dict(), strict=True)
+    restored_dense, restored_sparse, _ = lib.train.optimizers(restored)
+    restored_dense.load_state_dict(dense.state_dict())
+    restored_sparse.load_state_dict(sparse.state_dict())

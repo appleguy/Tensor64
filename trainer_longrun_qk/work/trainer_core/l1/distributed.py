@@ -112,7 +112,8 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     grad = model.engram.rows.weight.grad
     if world > 1:
         grad = sum_sparse(grad, model.engram.rows.weight)
-        dist.all_reduce(loads)
+        if loads.numel():
+            dist.all_reduce(loads)
         dist.all_reduce(ce_total)
     elif grad is not None:
         grad = grad.coalesce()

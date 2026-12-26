@@ -38,6 +38,9 @@ if EXPERT_FORM != "std":
 # (letter A-E + pass 1..; '*' = default; 0/absent = full row); needs T64_CONTEXT >= the largest window; stems and coda use DENSE_WINDOW.
 M1 = os.environ.get("T64_M1", "0") == "1"
 P1 = os.environ.get("T64_P1", "0") == "1"
+DENSE_ARCH = os.environ.get("T64_DENSE_ARCH", "")
+if DENSE_ARCH not in ("", "h1", "k1"):
+    raise ValueError("T64_DENSE_ARCH must be h1 or k1")
 P1_READ_SITES = (3, 7)
 PASSES = int(os.environ.get("T64_PASSES", "3"))
 assert PASSES in ((2, 3) if M1 else (3, 4)), PASSES
@@ -57,7 +60,7 @@ def _parse_hist(spec):
             w[5 * (int(k[1:]) - 1) + "abcde".index(k[0])] = int(v)
     return tuple(w.get(s, default) for s in range(SITES))
 HIST = _parse_hist(HIST_SPEC)
-BANKS = (1 << 22,) + (1 << RF.ENGRAM_O3_BITS,) * 3 + (1 << RF.ENGRAM_O4_BITS,) * 4
+BANKS = (1 << (17 if DENSE_ARCH else 22),) + (1 << RF.ENGRAM_O3_BITS,) * 3 + (1 << RF.ENGRAM_O4_BITS,) * 4
 HASH_SALTS = (0x47B55D71, 0xAE613E3B, 0x735A2D39, 0xE214C617, 0x236A71CD, 0xBBEF930D, 0x3107FAB9)
 U32 = 0xFFFFFFFF
 # N1: route from the layer input (pre-attention norm) so expert fetches can start before attention ends.
@@ -255,9 +258,14 @@ def histories(segment, pos):
 
 
 def ngram_keys(ids, pos):
-    """Unsigned 32-bit ordered FNV-style hashing. Exact first bank."""
+    """Ordered lexical keys. The original recipes use an exact first bank."""
     previous = [F.pad(ids, (step, 0))[:, :ids.size(1)] for step in (1, 2, 3)]
-    keys = [previous[0] * 2048 + ids]
+    pair = previous[0] * 2048 + ids
+    if DENSE_ARCH:
+        # Fibonacci hashing of the joint pair index. Take high bits so both
+        # 11-bit token IDs influence the smaller address.
+        pair = ((pair * 2654435769) & U32) >> 15
+    keys = [pair]
     offset = BANKS[0]
     for index, (salt, size) in enumerate(zip(HASH_SALTS, BANKS[1:])):
         order = 3 if index < 3 else 4
@@ -671,6 +679,36 @@ class Dense(nn.Module):
         self.ffn = SwiGLU(1152)
 
 
+def packed_segments(segment):
+    """Return live token indexes and FLA offsets, resetting across rows and padding."""
+    live = segment.ge(0)
+    starts = live & F.pad(segment[:, 1:].ne(segment[:, :-1]), (1, 0), value=True)
+    indexes = live.flatten().nonzero().flatten()
+    offsets = torch.arange(indexes.numel(), device=segment.device, dtype=torch.long)
+    return indexes, F.pad(offsets[starts.flatten()[indexes]], (0, 1), value=indexes.numel())
+
+
+class DeltaDense(nn.Module):
+    def __init__(self, layer_idx):
+        super().__init__()
+        try:
+            from fla.layers.gdn2 import GatedDeltaNet2
+        except ImportError as exc:
+            raise RuntimeError("H1 requires Flash Linear Attention with fla.layers.gdn2") from exc
+        self.mixer = GatedDeltaNet2(
+            hidden_size=WIDTH, head_dim=HEAD, num_heads=WIDTH // HEAD,
+            expand_v=1.0, mode="chunk", conv_size=4, layer_idx=layer_idx,
+        )
+        self.ffn = SwiGLU(1152)
+
+    def read(self, z, indexes, offsets):
+        flat = z.flatten(0, 1)
+        if not indexes.numel():  # all padding; Lightning already skips unsupervised chunks
+            return torch.zeros_like(z)
+        read, _, _ = self.mixer(flat[indexes][None], cu_seqlens=offsets, use_cache=False)
+        return torch.zeros_like(flat).index_copy(0, indexes, read[0].to(flat.dtype)).view_as(z)
+
+
 class R1(nn.Module):
     def __init__(self, refinement=128, *, gqa=False, grouped=False, qat=None, backend="torch"):
         super().__init__()
@@ -682,6 +720,9 @@ class R1(nn.Module):
             raise ValueError("Ada kernels are specialized for 29 x 512 top-2 experts; use backend torch")
         self.embedding = nn.Embedding(2048, WIDTH)
         nn.init.normal_(self.embedding.weight, std=.02)
+        if DENSE_ARCH:
+            self._init_dense()
+            return
         self.dense = nn.ModuleList([Dense() for _ in range(3)])
         self.core = nn.ModuleList([Core() for _ in range(SITES if P1 else 5)])
         self.wide = SwiGLU(refinement, .003)
@@ -726,6 +767,58 @@ class R1(nn.Module):
             self.m1_anchor_mix = nn.Parameter(torch.zeros(SITES))
             self.m1_update_gain = nn.Parameter(torch.zeros(SITES - 5, WIDTH))
 
+    def _init_dense(self):
+        if (self.backend != "torch" or self.qat is not None or M1 or P1 or HOLD or KEEP or HIST
+                or RF.DS or RF.PKM or RF.ENGRAM_HOST or RF.ENGRAM_SITE2
+                or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != (32, 16, 15)
+                or RF.PASS_EMBED or RF.PASS_BIAS or not QK_NORM or not ATTN_GATE or ATTN_GATE_START != "fresh"):
+            raise ValueError("H1/K1 require native dense training, width-32 lexical memory, QK norm and fresh head gates")
+        self.engram = Engram()
+        if DENSE_ARCH == "h1":
+            self.dense = nn.ModuleList(
+                Dense() if (site + 1) % 4 == 0 else DeltaDense(site) for site in range(12)
+            )
+            visits = 12
+        else:
+            self.dense = nn.ModuleList(Dense() for _ in range(6))
+            self.k1_pass_embed = nn.Parameter(torch.zeros(3, WIDTH))
+            self.k1_pass_gate = nn.Parameter(torch.zeros(3, WIDTH))
+            visits = 14
+        for block in self.dense:
+            if isinstance(block, Dense):
+                block.attention.add_gate()
+        self.attention_gain = nn.Parameter(torch.ones(visits, WIDTH))
+        self.ffn_gain = nn.Parameter(torch.ones(visits, WIDTH))
+        self.final_gain = nn.Parameter(torch.ones(WIDTH))
+        # Shared update protocol: there are no routed sites or checkpointed offsets.
+        self.register_buffer("route_ema", torch.empty(0, 0), persistent=False)
+
+    def _forward_dense(self, ids, segment, pos):
+        geometry = (flex_histories(segment, pos) if FLEX_ATTN and segment.is_cuda
+                    else histories(segment, pos))
+        x = self.engram(self.embedding(ids), ids, pos)
+        if DENSE_ARCH == "h1":
+            indexes, offsets = packed_segments(segment)
+            for site, block in enumerate(self.dense):
+                if isinstance(block, DeltaDense):
+                    read = block.read(norm_in(x, self.attention_gain[site]), indexes, offsets)
+                    x, h = add_norm(x, read.float(), self.ffn_gain[site])
+                    x = x + block.ffn(h)
+                else:
+                    x = self.dense_visit(x, block, site, geometry)
+        else:
+            x = self.dense_visit(x, self.dense[0], 0, geometry)
+            for visit in range(3):
+                base = x
+                x = x + self.k1_pass_embed[visit]
+                for index in range(4):
+                    x = self.dense_visit(x, self.dense[index + 1], 1 + visit * 4 + index, geometry)
+                # Bounded residual gain, initialized at one to preserve the pass at init.
+                x = base + 2 * self.k1_pass_gate[visit].sigmoid() * (x - base)
+            x = self.dense_visit(x, self.dense[-1], 13, geometry)
+        logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
+        return logits, self.route_ema.to(dtype=torch.int64)
+
     def second_read(self, x, features, qat=None):
         if qat is None:
             key, value = self.site2_key(features), self.site2_value(features)
@@ -741,6 +834,10 @@ class R1(nn.Module):
         return x + dense.ffn(h, qat=qat)
 
     def forward(self, ids, segment, pos):
+        if DENSE_ARCH:
+            if self.qat is not None:
+                raise ValueError("H1/K1 require native unquantized execution")
+            return self._forward_dense(ids, segment, pos)
         if FLEX_ATTN and segment.is_cuda and HIST is None and not (self.backend != "torch" and FUSED_ATTN):
             geometry = flex_histories(segment, pos)
         else:
@@ -987,6 +1084,8 @@ class R1(nn.Module):
 
     @torch.no_grad()
     def balance(self, loads):
+        if DENSE_ARCH:
+            return
         if HOLD:  # statistics come from each layer's first visit only (sites 0..4)
             ema, off, ld = self.route_ema[:5], self.route_offset[:5], loads[:5]
             ema.lerp_(ld / ld.sum(-1, keepdim=True).clamp_min(1), .1)
