@@ -14,7 +14,45 @@ class PublicationError(RuntimeError):
     pass
 
 
-def publish(client, run_id, paths, *, replay=False):
+def verify(client, run_id, paths, *, sizes=None):
+    """Check the tracking service's artifact view, independently of the writer disk."""
+    from mlflow.utils.credentials import get_default_host_creds
+    from mlflow.utils.rest_utils import http_request_safe
+
+    uri = client.tracking_uri
+    if urlsplit(uri).scheme not in {"http", "https"}:
+        return
+    parents = {}
+    for name in paths:
+        parent = Path(name).parent.as_posix()
+        parents.setdefault("" if parent == "." else parent, set()).add(str(name))
+    for parent, expected in parents.items():
+        params = {"run_id": run_id, "path": parent}
+        while expected:
+            response = http_request_safe(get_default_host_creds(uri),
+                                         "/api/2.0/mlflow/artifacts/list", "GET",
+                                         params=params, timeout=15, max_retries=1).json()
+            for item in response.get("files", []):
+                name = item["path"]
+                size = (sizes or {}).get(name)
+                if size is None or (not item["is_dir"] and item.get("file_size") == size):
+                    expected.discard(name)
+            token = response.get("next_page_token")
+            if not token:
+                break
+            params["page_token"] = token
+        if expected:
+            raise PublicationError(f"Tracking service is missing expected artifacts or sizes for {run_id}: "
+                                   + ", ".join(sorted(expected)))
+
+
+def publish(client, run_id, paths, *, replay=False, sizes=None):
+    _transfer(client, run_id, paths, replay=replay)
+    if paths:
+        verify(client, run_id, paths, sizes=sizes)
+
+
+def _transfer(client, run_id, paths, *, replay=False):
     """Native MLflow handles shared/proxied stores. Only configured clients need rsync."""
     host = os.environ.get("T64_MLFLOW_ARTIFACT_HOST")
     root = os.environ.get("T64_MLFLOW_ARTIFACT_ROOT")
@@ -60,10 +98,16 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run_id")
     cli.add_argument("paths", nargs="+", help="Run-relative files or directories")
+    cli.add_argument("--verify-only", action="store_true", help="Check visibility without transferring files")
     args = cli.parse_args()
-    from .mlflow_hook import _import
-    client = _import().tracking.MlflowClient(tracking_uri=os.environ["MLFLOW_TRACKING_URI"])
-    publish(client, args.run_id, args.paths, replay=True)
+    from mlflow.tracking import MlflowClient
+    client = MlflowClient(tracking_uri=os.environ["MLFLOW_TRACKING_URI"])
+    if args.verify_only:
+        if urlsplit(client.tracking_uri).scheme not in {"http", "https"}:
+            cli.error("--verify-only requires an HTTP(S) tracking service")
+        verify(client, args.run_id, args.paths)
+    else:
+        publish(client, args.run_id, args.paths, replay=True)
 
 
 if __name__ == "__main__":

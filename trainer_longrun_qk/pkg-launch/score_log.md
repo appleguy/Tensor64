@@ -57,3 +57,37 @@ the score command with the saved files. Keep `artifact_publish.py` beside
 `score_log.py` for direct script invocation.
 
 Author · codex-01a2ae8c-5f17-7222-aa16-1b7a8294d224 (Codex GPT-6) · thread 01a2ae8c-5f17-7222-aa16-1b7a8294d224
+
+## Standalone evaluations with more than one model
+
+Give each planned model and protocol a stable work ID. Use the same score set,
+work ID, model tag and export digest in all three calls. The digest identifies
+the actual scored weights. This interface creates standalone evaluation runs.
+Checkpoint-linked scoring keeps the existing export lookup.
+
+1. Before evaluation starts, call `python -m training.score_log --begin` with
+   the common arguments and one `--expect NAME` for each artifact basename.
+   Reserve each planned model before starting a multi-model job. Use one writer
+   per work ID. A repeated reservation checks the original identity and list.
+2. As each model finishes, call the scorer with the common arguments and saved
+   `--artifact FILE` and `--metric KEY=VALUE` arguments. Use the declared basenames.
+   Run completion follows tracking-service readback of every artifact and its
+   byte size. Preserve the product files so a retry can use the same run ID
+   and metric timestamp, including after a failed publication.
+3. On the terminal job record, call `python -m training.score_log --check` with
+   the same common arguments. Wire its nonzero exit into the existing operator
+   notification path. Check all planned models even after cancellation. Inspect
+   the saved outputs and replay only completed models. This also detects a job
+   that was canceled before its launch script could reserve a run.
+
+On HTTP(S) tracking, the shared scorer reads the server's standard artifact
+listing even when logging used a local file URI. Use
+`python -m training.artifact_publish --verify-only RUN_ID ARTIFACT_PATH ...`
+for read-only inspection of historical runs. For configured server-local
+artifact roots, the existing selective replay takes the same paths without
+`--verify-only`. A writer's local file is insufficient to mark a score complete.
+
+Training reserves the stage before its first update. The stage marker preserves
+its manifest paths for retry. A publication error keeps the training receipt
+and leaves the tracking marker actionable. Recover with
+`python -m training.mlflow_hook STAGE_OUTPUT` from the matching package.

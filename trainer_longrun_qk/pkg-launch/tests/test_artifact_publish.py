@@ -48,11 +48,27 @@ def test_selective_replay(run, monkeypatch):
 def test_native_store_and_server(run, monkeypatch):
     client, rid, send = run
     proxy = Mock()
+    proxy.tracking_uri = client.tracking_uri
     proxy.get_run.return_value.info.artifact_uri = "mlflow-artifacts:/1/fixture/artifacts"
     artifacts.publish(proxy, rid, ["manifest"])
     monkeypatch.setenv("T64_MLFLOW_ARTIFACT_HOST", artifacts.socket.gethostname())
     artifacts.publish(client, rid, ["manifest"])
     send.assert_not_called()
+
+
+def test_readback_rejects_writer_only_artifacts(monkeypatch):
+    from mlflow.utils import rest_utils
+
+    client = SimpleNamespace(tracking_uri="https://tracking.example")
+    api = Mock()
+    api.return_value.json.return_value = {"files": [{"path": "score/output.json", "file_size": 5,
+                                                   "is_dir": False}]}
+    monkeypatch.setattr(rest_utils, "http_request_safe", api)
+    with pytest.raises(artifacts.PublicationError, match="score/output.json"):
+        artifacts.publish(client, "existing-run", ["score/output.json"], sizes={"score/output.json": 10})
+    artifacts.verify(client, "existing-run", ["score/output.json"], sizes={"score/output.json": 5})
+    assert api.call_args.args[1:] == ("/api/2.0/mlflow/artifacts/list", "GET")
+    assert api.call_args.kwargs["params"] == {"run_id": "existing-run", "path": "score"}
 
 
 def test_profile_retry_uses_existing_run(run, tmp_path):

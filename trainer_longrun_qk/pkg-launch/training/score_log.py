@@ -15,9 +15,9 @@ from zipfile import BadZipFile
 
 
 if __package__:
-    from .artifact_publish import PublicationError, publish
+    from .artifact_publish import PublicationError, publish, verify
 else:  # Keep direct script invocation for existing scoring workflows.
-    from artifact_publish import PublicationError, publish
+    from artifact_publish import PublicationError, publish, verify
 
 
 UNLINKED_EXPERIMENT = "Tensor64 scores (unlinked)"
@@ -99,7 +99,8 @@ def select_run(client, experiments, export_sha):
     return None, [run.info.run_id for run in eligible], rejected
 
 
-def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision, *, model=None):
+def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision, *, model=None,
+                 binding=None):
     from mlflow.exceptions import MlflowException
 
     if npz_sha and experiments:
@@ -139,16 +140,54 @@ def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
         experiment_id,
         run_name=name,
         tags={"tensor64.unlinked": "1", "tensor64.ckpt_sha256": export_sha or "",
-              "tensor64.role": "analysis"},
+              "tensor64.role": "analysis", **(binding or {})},
     )
     return run.info.run_id, True
 
 
-def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artifacts):
+def bound_score(client, args, export_sha, tags, artifacts):
+    """Reserve one standalone evaluation run for a stable, operator-chosen work ID."""
+    prefix = f"tensor64.score.{args.score_set}"
+    work_tag = f"{prefix}.work_id"
+    expected_tag = f"{prefix}.expected_artifacts"
+    exp = client.get_experiment_by_name(UNLINKED_EXPERIMENT)
+    runs = client.search_runs([exp.experiment_id], f"tags.`{work_tag}` = '{args.work_id}'",
+                              max_results=2) if exp else []
+    if len(runs) > 1:
+        raise ValueError(f"Multiple runs for {args.work_id}. Resolve the binding before replay.")
+    if not runs:
+        if not args.begin:
+            raise ValueError(f"No reserved run for {args.work_id}. Use --begin before evaluation.")
+        expected = sorted(set(args.expect))
+        binding = {work_tag: args.work_id, expected_tag: json.dumps(expected),
+                   f"{prefix}.status": "pending", f"{prefix}.model": tags["model"],
+                   f"{prefix}.slurm_job_id": os.environ.get("SLURM_JOB_ID") or "none"}
+        rid, _ = unlinked_run(client, [], args.score_set, export_sha, None, None,
+                              model=tags["model"], binding=binding)
+        return client.get_run(rid)
+    run = runs[0]
+    held = run.data.tags
+    if held.get("tensor64.ckpt_sha256") != export_sha or held.get(f"{prefix}.model") != tags["model"]:
+        raise ValueError(f"Model or export digest differs for {args.work_id}")
+    expected = json.loads(held[expected_tag])
+    if args.begin and expected != sorted(set(args.expect)):
+        raise ValueError(f"Expected artifacts differ for {args.work_id}")
+    if args.check:
+        if run.info.status != "FINISHED" or held.get(f"{prefix}.status") != "complete":
+            raise PublicationError(f"Work {args.work_id} / {run.info.run_id} is incomplete. "
+                                   "Replay completed model outputs, or inspect the canceled/failed job.")
+        paths = [f"score/{args.score_set}/{name}" for name in expected]
+        verify(client, run.info.run_id, paths, sizes=json.loads(held[f"{prefix}.artifact_sizes"]))
+    elif not args.begin and expected != sorted(Path(path).name for path in artifacts):
+        raise ValueError(f"Expected score artifacts for {args.work_id}: {', '.join(expected)}")
+    return run
+
+
+def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artifacts, *, bound=None):
     from mlflow.entities import Metric, RunTag
 
     prefix = f"tensor64.score.{score_set}"
-    experiments = [experiment.experiment_id for experiment in search_pages(client.search_experiments)]
+    experiments = [] if bound else [experiment.experiment_id for experiment in search_pages(client.search_experiments)]
     run, ambiguous, rejected = select_run(client, experiments, export_sha)
     collision = None
     if run and npz_sha:
@@ -157,7 +196,9 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
         if held and held != npz_sha:
             collision, run = run.info.run_id, None
 
-    if run:
+    if bound:
+        run_id, created = bound.info.run_id, True
+    elif run:
         run_id, created = run.info.run_id, False
     else:
         run_id, created = unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
@@ -182,10 +223,11 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
             if meta.get(key):
                 score_tags[f"{prefix}.{tag}"] = meta[key]
         score_tags.update(tags)
-        score_tags.pop(f"{prefix}.status", None)
+        for field in ("status", "work_id", "expected_artifacts", "artifact_sizes", "model"):
+            score_tags.pop(f"{prefix}.{field}", None)
         score_tags[f"{prefix}.slurm_job_id"] = os.environ.get("SLURM_JOB_ID") or "none"
         step = int(run.data.tags.get("tensor64.receipt_step", 0)) if run else 0
-        timestamp = time.time_ns() // 1_000_000
+        timestamp = bound.info.start_time if bound else time.time_ns() // 1_000_000
         points = [Metric(f"score.{score_set}.{key}", value, timestamp, step)
                   for key, value in metrics.items()]
         client.log_batch(run_id, metrics=points,
@@ -193,7 +235,10 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
                          synchronous=True)
         for artifact in artifacts:
             client.log_artifact(run_id, artifact, f"score/{score_set}")
-        publish(client, run_id, [f"score/{score_set}/{Path(a).name}" for a in artifacts])
+        sizes = {f"score/{score_set}/{Path(a).name}": Path(a).stat().st_size for a in artifacts}
+        publish(client, run_id, list(sizes), sizes=sizes)
+        if bound:
+            client.set_tag(run_id, f"{prefix}.artifact_sizes", json.dumps(sizes, sort_keys=True))
         client.set_tag(run_id, f"tensor64.scored.{score_set}", "1")
         client.set_tag(run_id, f"{prefix}.status", "complete")
         if created:
@@ -218,6 +263,11 @@ def main(argv=None):
     parser.add_argument("--metric", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--tag", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--artifact", action="append", default=[], metavar="FILE")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--begin", action="store_true", help="Reserve the model's run before scoring")
+    mode.add_argument("--check", action="store_true", help="Check reserved work after job exit")
+    parser.add_argument("--work-id", help="Stable ID for one standalone model/protocol evaluation")
+    parser.add_argument("--expect", action="append", default=[], metavar="BASENAME")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.score_set) or args.score_set in {".", ".."}:
         parser.error("--set must be a score name using letters, digits, dots, underscores or hyphens")
@@ -231,6 +281,15 @@ def main(argv=None):
             export_sha = file_digest(args.ckpt)
         metrics = assignments(args.metric, float)
         tags = assignments(args.tag, str)
+        if args.work_id:
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", args.work_id) or not export_sha or not tags.get("model"):
+                raise ValueError("--work-id requires a stable ID, model tag and checkpoint digest")
+        if (args.begin or args.check) and not args.work_id:
+            raise ValueError("--begin and --check require --work-id")
+        if args.begin and (not args.expect or any(not re.fullmatch(r"[\w][\w.-]*", p) for p in args.expect)):
+            raise ValueError("--begin requires --expect for every run artifact basename")
+        if args.expect and not args.begin:
+            raise ValueError("--expect is only used with --begin")
         meta = {}
         artifacts = args.artifact
         if args.npz:
@@ -255,16 +314,22 @@ def main(argv=None):
         # Serialize lookup and writes on this host, as in the original scorer.
         with (Path(tempfile.gettempdir()) / "score_log.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            run_id, linked = log_score(
-                MlflowClient(tracking_uri=uri), args.score_set, export_sha, npz_sha,
-                metrics, tags, meta, artifacts,
-            )
+            client = MlflowClient(tracking_uri=uri)
+            bound = bound_score(client, args, export_sha, tags, artifacts) if args.work_id else None
+            if args.begin or args.check:
+                print(bound.info.run_id)
+                return 0
+            run_id, linked = log_score(client, args.score_set, export_sha, npz_sha, metrics, tags, meta,
+                                       artifacts, bound=bound)
     except PublicationError as exc:
         print(f"score_log: {exc}. Reuse the saved score inputs.", file=sys.stderr)
         return 3
     except MlflowException as exc:
         print(f"score_log: MLflow logging failed ({exc.error_code}); replay using the saved results",
               file=sys.stderr)
+        return 3
+    except (ValueError, OSError) as exc:
+        print(f"score_log: {exc}", file=sys.stderr)
         return 3
     print(f"score_log: {args.score_set} -> run {run_id} ({'linked' if linked else 'UNLINKED'}) {metrics}")
     return 0

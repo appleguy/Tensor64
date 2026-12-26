@@ -134,7 +134,10 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
                           run_id=run_id, log_model=False)
     logger.experiment                                             # create the run now, before step 1
     logger._t64_out = Path(out)
-    _mark(Path(out), logger.run_id, "not finished")     # on disk before any receipt: a killed finish() is replayable
+    logger._t64_manifests = [str(f.resolve()) for f in (
+        Path(args.arm_dir) / "resolved.json", Path(args.data) / "manifest.json", Path(out) / "identity.json"
+    ) if f.is_file()]
+    _mark(Path(out), logger.run_id, "not finished", manifests=logger._t64_manifests)
     try:                # tags only: Lightning sets them at creation, so a reattached run keeps the old job id without this
         c = logger.experiment
         old = c.get_run(logger.run_id).data.tags
@@ -165,12 +168,9 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
         if run_id is not None:
             p.pop("engine")
         logger.log_hyperparams({k: ("" if v is None else v) for k, v in p.items()})
-        from mlflow.tracking import MlflowClient as C
         c = logger.experiment
-        for f in (Path(args.arm_dir) / "resolved.json", Path(args.data) / "manifest.json", Path(out) / "identity.json"):
-            if f.exists():
-                c.log_artifact(logger.run_id, str(f), "manifest")
         _identity(c, logger.run_id, args, arm, resolved, lineage, reattached=run_id is not None)
+        _publish_manifests(logger)
     except Exception as ex:     # noqa: BLE001
         print(f"t64 mlflow: params/artifacts partly missing: {ex!r}", file=sys.stderr)
     print(f"t64 mlflow: run {logger.run_id} in '{exp}' at {uri}", flush=True)
@@ -315,10 +315,25 @@ def due(step: int, stop: int) -> bool:
     return step % EVERY == 0 or step == stop
 
 
+def _publish_manifests(logger):
+    sources = getattr(logger, "_t64_manifests", None)
+    if sources is None:  # Existing recovery markers carry only the run ID.
+        publish(logger.experiment, logger.run_id, ["manifest"])
+        return
+    sizes = {}
+    for source in sources:
+        f = Path(source)
+        sizes[f"manifest/{f.name}"] = f.stat().st_size
+        logger.experiment.log_artifact(logger.run_id, source, "manifest")
+    publish(logger.experiment, logger.run_id, list(sizes), sizes=sizes)
+
+
 def finish_profile(logger, folder: Path, summary: dict):
     """Publish a diagnostic without issuing a training receipt or a reusable control."""
     c, rid = logger.experiment, logger.run_id
+    sizes = {}
     for name in ("summary.json", "summary.md", "trace.json.gz", "smi.csv"):
+        sizes[f"profile/{name}"] = (folder / name).stat().st_size
         c.log_artifact(rid, str(folder / name), "profile")
     c.set_tag(rid, "tensor64.profile", "profile_training.py")
     c.set_tag(rid, "tensor64.reuse", "excluded: profiling run")
@@ -331,8 +346,8 @@ def finish_profile(logger, folder: Path, summary: dict):
         c.set_tag(rid, "tensor64.profile.requested_layout", summary["requested_layout"])
         c.set_tag(rid, "tensor64.profile.layout", summary["runtime"]["layout"])
         c.set_tag(rid, "tensor64.profile.syrk_loaded", str(summary["runtime"]["syrk_loaded"]))
-    publish(c, rid, ["manifest", "profile/summary.json", "profile/summary.md",
-                     "profile/trace.json.gz", "profile/smi.csv"])
+    _publish_manifests(logger)
+    publish(c, rid, list(sizes), sizes=sizes)
     c.set_tag(rid, "tensor64.tracking", "complete")
     (logger._t64_out / MARKER).unlink(missing_ok=True)
 
@@ -356,7 +371,7 @@ def finish(logger, receipt: dict) -> bool:
             if k in receipt:
                 c.set_tag(logger.run_id, f"tensor64.receipt_{k}", str(receipt[k])[:200])
         c.log_metric(logger.run_id, "final_loss", receipt["losses"][-1]["loss"], step=receipt["step"])
-        publish(c, logger.run_id, ["manifest"])
+        _publish_manifests(logger)
         c.set_tag(logger.run_id, "tensor64.tracking", "complete")
         c.set_tag(logger.run_id, "tensor64.reuse", _reuse(c.get_run(logger.run_id)))     # last: "verified" implies complete
     except Exception as ex:     # noqa: BLE001
@@ -374,13 +389,14 @@ def _incomplete(logger, ex) -> None:
     print(f"t64 mlflow: TRACKING INCOMPLETE for run {logger.run_id}: {ex!r}. Do not retrain. Recover with: "
           f"python -m training.mlflow_hook {out}", file=sys.stderr, flush=True)
     if out is not None:
-        _mark(out, logger.run_id, repr(ex))
+        _mark(out, logger.run_id, repr(ex), manifests=getattr(logger, "_t64_manifests", None))
 
 
-def _mark(out: Path, run_id: str, error: str) -> None:
+def _mark(out: Path, run_id: str, error: str, *, manifests=None) -> None:
     try:
         tmp = out / (MARKER + ".tmp")
-        tmp.write_text(json.dumps(dict(run_id=run_id, tracking_uri=uri_for(out), error=error)) + "\n")
+        tmp.write_text(json.dumps(dict(run_id=run_id, tracking_uri=uri_for(out), error=error,
+                                       manifests=manifests)) + "\n")
         os.replace(tmp, out / MARKER)
     except OSError as e:
         print(f"t64 mlflow: could not write {out / MARKER}: {e!r}", file=sys.stderr)
@@ -397,7 +413,8 @@ def recover(out: Path) -> bool:
     _import()
     from mlflow.tracking import MlflowClient
     c = MlflowClient(mark["tracking_uri"])
-    logger = types.SimpleNamespace(experiment=c, run_id=mark["run_id"], _t64_out=out)
+    logger = types.SimpleNamespace(experiment=c, run_id=mark["run_id"], _t64_out=out,
+                                   _t64_manifests=mark.get("manifests"))
     if (out / "receipt.json").exists():
         ok = finish(logger, json.loads((out / "receipt.json").read_text()))
     else:

@@ -247,3 +247,31 @@ def test_script_and_module_publish_only_the_new_score(store, monkeypatch, tmp_pa
     assert run_id(result, "probe", True) == rid
     assert (tmp_path / "selected").read_bytes() == b"score/probe/score.json\0"
     assert client.get_run(rid).data.tags["tensor64.score.probe.status"] == "complete"
+
+
+def test_expected_work_survives_partial_exit_and_replay(store, tmp_path, monkeypatch):
+    client, _ = store
+    common = ["--set", "answers", "--work-id", "pair.model", "--export-sha", EXPORT, "--tag", "model=repo@rev"]
+    assert score_log.main([*common, "--check"]) == 3
+    begin = [*common, "--begin", "--expect", "result.json", "--expect", "info.json"]
+    assert score_log.main(begin) == score_log.main(begin) == 0
+    exp = client.get_experiment_by_name(score_log.UNLINKED_EXPERIMENT)
+    rid = client.search_runs([exp.experiment_id])[0].info.run_id
+    assert score_log.main([*common, "--check"]) == 3
+    result, info = tmp_path / "result.json", tmp_path / "info.json"
+    result.write_text("{}")
+    assert score_log.main([*common, "--artifact", str(result)]) == 3
+    info.write_text("{}")
+    complete = [*common, "--artifact", str(result), "--artifact", str(info), "--metric", "hit=0.5"]
+    with monkeypatch.context() as patch:
+        def fail(*_args, **_kwargs):
+            raise score_log.PublicationError("server did not see artifact")
+
+        patch.setattr(score_log, "publish", fail)
+        assert score_log.main(complete) == 3
+    assert client.get_run(rid).info.status == "FAILED"
+    assert score_log.main(complete) == score_log.main(complete) == 0
+    assert score_log.main([*common, "--check"]) == 0
+    assert score_log.main([arg if arg != EXPORT else OTHER_EXPORT for arg in complete]) == 3
+    assert [run.info.run_id for run in client.search_runs([exp.experiment_id])] == [rid]
+    assert len(client.get_metric_history(rid, "score.answers.hit")) == 1
