@@ -37,9 +37,17 @@ The schedule uses two PI staging buffers and tracks their last readers.
 
 The result separates bytes read per call from bytes stored per shared weight.
 Every unsupported call appears in `operator_cuts` and preserves dependencies
-as a fence of unknown cost. The reported schedule assumes immediate completion
-at those cuts. It prices cart-sourced projections and cannot predict full
-decode latency, SD placement or memory fit by itself.
+as a fence of unknown cost. Shape adapters can supply per-call service estimates
+for specific cuts to schedule them on the same resources. The generic CLI prices
+cart-sourced projections and cannot predict full decode latency, SD placement or
+memory fit by itself.
+
+`python -m codesign.event_sim.h1_k1_tick --context 128 384` builds weight-free
+H1 and K1 topology descriptors from trainer revision `07e7958ee`. It reports
+K1's tied projection traffic and separate KV histories, plus H1's per-visit
+recurrent and convolution states. Its second schedule assigns the GQA proxy
+to the RSP at the actual attention calls. GDN2 compute, recurrent state
+traffic contention and end-to-end timings still need calibration.
 
 `python -m codesign.event_sim.haidass_tick --context 128 384` authors the
 Haidass 146M Instruct shape graph from its pinned source architecture and

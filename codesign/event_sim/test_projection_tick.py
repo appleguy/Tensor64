@@ -41,6 +41,11 @@ class ProjectionTickTest(unittest.TestCase):
         self.assertEqual(result["unique_projection_bytes"], 512 * 516)
         self.assertEqual(result["traffic"]["w8_bytes"], 2 * 512 * 516)
         self.assertGreaterEqual(result["projection_schedule_ms"], result["resource_service_ms"]["pi"])
+        priced = evaluate(g, w8_weights=["weight"], operator_prices={"onnx:Relu": ("rsp", 500)})
+        self.assertAlmostEqual(priced["resource_service_ms"]["rsp"] - result["resource_service_ms"]["rsp"],
+                               0.5, places=4)
+        with self.assertRaisesRegex(ValueError, "unknown cut prices"):
+            evaluate(g, operator_prices={"onnx:Missing": ("rsp", 500)})
         with self.assertRaisesRegex(ValueError, "unlowered W8 weights"):
             evaluate(g, w8_weights=["missing"])
 
