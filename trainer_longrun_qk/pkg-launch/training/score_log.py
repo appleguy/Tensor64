@@ -178,6 +178,8 @@ def bound_score(client, args, export_sha, tags, artifacts):
                                    "Replay completed model outputs, or inspect the canceled/failed job.")
         paths = [f"score/{args.score_set}/{name}" for name in expected]
         verify(client, run.info.run_id, paths, sizes=json.loads(held[f"{prefix}.artifact_sizes"]))
+        if f"{prefix}.check_by_unix" in held:
+            client.set_tag(run.info.run_id, f"{prefix}.checked_unix", str(int(time.time())))
     elif not args.begin and expected != sorted(Path(path).name for path in artifacts):
         raise ValueError(f"Expected score artifacts for {args.work_id}: {', '.join(expected)}")
     return run

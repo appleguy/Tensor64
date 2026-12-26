@@ -91,3 +91,42 @@ Training reserves the stage before its first update. The stage marker preserves
 its manifest paths for retry. A publication error keeps the training receipt
 and leaves the tracking marker actionable. Recover with
 `python -m training.mlflow_hook STAGE_OUTPUT` from the matching package.
+
+## Shared submission for reserved scores
+
+Use the coordinator from `pkg-launch`. A JSON plan is an array of objects
+with `set`, `work_id`, `export_sha`, `model` and `artifacts` (a list of
+basenames). Use the same identifiers when publishing completed model outputs.
+Choose a publication deadline that includes expected queue and evaluation time.
+
+```sh
+python -m training.score_submit --plan scores.json --check-by "$DEADLINE_EPOCH" \
+  --check-partition "$CPU_PARTITION" --checker /path/to/score_check.sh \
+  -- --partition="$GPU_PARTITION" --gres="gpu:$GPU_TYPE:1" eval.sh
+```
+
+The coordinator reserves every model, submits the parent held and uses one
+native Slurm afterany check per reservation. Only after every checker job ID
+is recorded does it release the evaluation. If setup fails, inspect the held
+job and already-bound checks before retrying. Use one submitter per work ID.
+Run the coordinator on the submit host with the same visible Python, package
+and checker paths as the checker allocation.
+
+For existing off-Slurm runners, use the same entry point with
+`--reserve-only` and no Slurm arguments. It writes the expected-publication
+deadline before the operator starts the existing runner. It does not start or
+schedule a job.
+
+The independent operator detector must check any passed
+`tensor64.score.<set>.check_by_unix` without a
+`tensor64.score.<set>.checked_unix` at or after the terminal check. The latter
+tag is emitted only after a successful independent server check. Where
+`eval_job_id` and `check_job_id` exist, use Slurm accounting to identify a
+failed, canceled or absent checker and alert without waiting for its own
+notification. For off-Slurm work, the detector can run the same readback over
+the reserved run at the deadline and alert for missing evidence. Coordinator
+deployment does not enable the detector. Keep that coverage explicit.
+
+This shared entry covers standalone evaluations that publish per reserved
+work ID. Legacy wrappers, checkpoint-linked scoring, and native production
+review retain their current paths until migrated.
