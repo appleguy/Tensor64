@@ -49,6 +49,11 @@ def job_id(command, env=None):
 
 
 def dispatch(client, reservations, check_by, *, command=(), checker=None, partition=None):
+    for name, run_id, _ in reservations:
+        run = client.get_run(run_id)
+        prefix = f"tensor64.score.{name}"
+        if run.info.status == "FINISHED" or f"{prefix}.check_by_unix" in run.data.tags:
+            raise ValueError(f"Run {run_id} is already bound. Inspect its existing dispatch before retrying.")
     # An independent observer can flag overdue work even if its checker never starts.
     for name, run_id, _ in reservations:
         client.set_tag(run_id, f"tensor64.score.{name}.check_by_unix", str(check_by))

@@ -9,8 +9,14 @@ from training.score_submit import dispatch, reserve
 ROW = ("show", "1" * 32, ["--set", "show"])
 
 
-def test_release_only_after_checker_and_tags():
+def tracking_client():
     client = Mock()
+    client.get_run.return_value.data.tags = {}
+    return client
+
+
+def test_release_only_after_checker_and_tags():
+    client = tracking_client()
     with (patch("training.score_submit.job_id", side_effect=["200", "201"]) as submit,
           patch("training.score_submit.subprocess.run") as control):
         result = dispatch(client, [ROW], 1800000000, command=["eval.sh"], checker="check.sh",
@@ -27,17 +33,26 @@ def test_failed_checker_submission_retains_hold():
                 side_effect=["200", subprocess.CalledProcessError(1, "sbatch")]),
           patch("training.score_submit.subprocess.run") as control,
           pytest.raises(subprocess.CalledProcessError)):
-        dispatch(Mock(), [ROW], 1800000000, command=["eval.sh"],
+        dispatch(tracking_client(), [ROW], 1800000000, command=["eval.sh"],
                  checker="check.sh", partition="score")
     control.assert_not_called()
 
 
 def test_off_slurm_deadline_and_no_scheduler():
-    client = Mock()
+    client = tracking_client()
     with patch("training.score_submit.job_id") as submit:
         assert dispatch(client, [ROW], 1800000000) == {"runs": [ROW[1]]}
     submit.assert_not_called()
     client.set_tag.assert_any_call(ROW[1], "tensor64.score.show.check_by_unix", "1800000000")
+
+
+def test_bound_work_cannot_be_submitted_twice():
+    client = tracking_client()
+    client.get_run.return_value.data.tags = {"tensor64.score.show.check_by_unix": "1800000000"}
+    with (patch("training.score_submit.job_id") as submit,
+          pytest.raises(ValueError, match="already bound")):
+        dispatch(client, [ROW], 1800000000)
+    submit.assert_not_called()
 
 
 def test_plan_validated_before_begin():
