@@ -82,8 +82,8 @@ def _per_pass(weights):
 def w4_weights(model, tied):
     """Weight-only proxy, in memory: N1's W4 grid on the large matrices, W8 or W4 on the tied table,
     activations and small matrices (gates, norms, filters) left in FP32. Recursive LoRA layers (cRia)
-    get each pass's matrix folded (base + B A) and quantized separately; a factorized table is A at the
-    tied width and its projection B at W4."""
+    get each pass's matrix folded (base + B A) and quantized separately; both factors of a factorized
+    table take the tied width."""
     import sys
     import torch
     sys.path.append(str(Path(__file__).resolve().parents[2] / 'trainer_core' / 'l1'))
@@ -116,11 +116,13 @@ def w4_weights(model, tied):
                     fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
         if factor:
             b = embed.B
-            padded = torch.nn.functional.pad(b, (0, 0, 0, -b.shape[0] % 8))
-            done['factor_B'] = exponent(padded)
-            b.copy_(qat.fake_w4(padded, allowed=None)[:b.shape[0]])
-            info.update(factorized_table=list(table.shape), factor_B='w4', max_exponent=max(done.values()),
-                        over_exponent_1=[n for n, e in done.items() if e > 1])
+            if tied == 'w8':
+                b.copy_(qat.fake_w8(b))
+            else:
+                padded = torch.nn.functional.pad(b, (0, 0, 0, -b.shape[0] % 8))
+                info['factor_B_exponent'] = exponent(padded)
+                b.copy_(qat.fake_w4(padded, allowed=None)[:b.shape[0]])
+            info.update(factorized_table=list(table.shape), factor_B=tied)
         if folded:
             info['folded_lora_layers'] = len(folded)
         if tied == 'w4':
