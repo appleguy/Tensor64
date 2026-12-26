@@ -79,7 +79,63 @@ def _per_pass(weights):
     return lambda x, ai: F.linear(x, weights[0 if ai is None or ai + 1 >= len(weights) else ai + 1])
 
 
-def w4_weights(model, tied):
+def calibration_ids(path, tk, bos, docs, tokens, chars=1200):
+    """The first `docs` documents of a {id, text} JSONL with at least `chars` characters, each cut to
+    `tokens` ids (BOS included), so every position is real. The same documents for every model."""
+    ids, names = [], []
+    with open(path) as f:
+        for line in f:
+            d = json.loads(line)
+            if len(d['text']) < chars:
+                continue
+            row = (bos + tk(d['text'], add_special_tokens=False).input_ids)[:tokens]
+            assert len(row) == tokens, ('calibration document too short', d['id'], len(row))
+            ids.append(row)
+            names.append(d['id'])
+            if len(ids) == docs:
+                return ids, names
+    raise ValueError(f'only {len(ids)} calibration documents in {path}')
+
+
+def second_moments(model, linears, ids, batch=16):
+    """E[x x^T] of each linear's input over the calibration tokens, and the row count behind it."""
+    import torch
+    H, rows, hooks = {}, {}, []
+
+    def hook(name):
+        def f(module, args):
+            x = args[0].detach().reshape(-1, args[0].shape[-1]).double()
+            H[name] = H.get(name, 0) + x.T @ x
+            rows[name] = rows.get(name, 0) + len(x)
+        return f
+    for name, module in linears.items():
+        hooks.append(module.register_forward_pre_hook(hook(name)))
+    device = next(model.parameters()).device
+    with torch.inference_mode():
+        for a in range(0, len(ids), batch):
+            model(input_ids=torch.tensor(ids[a:a + batch], device=device), use_cache=False)
+    for h in hooks:
+        h.remove()
+    assert set(H) == set(linears), ('calibration never reached', sorted(set(linears) - set(H)))
+    return {n: (H[n] / rows[n]).cpu().numpy() for n in H}, rows
+
+
+def gptq(w, H):
+    """The console's own tile-respecting GPTQ (pkg-launch/console_pack/w4.py), dequantized."""
+    import sys
+    import numpy as np
+    import torch
+    for path in (Path(__file__).resolve().parents[2], Path(__file__).resolve().parents[2] / 'trainer_longrun_qk/pkg-launch/console_pack'):
+        sys.path.append(str(path))
+    import w4
+    a = w.detach().cpu().numpy().astype(np.float32)
+    padded = np.zeros(((len(a) + 7) // 8 * 8, a.shape[1]), np.float32)
+    padded[:len(a)] = a
+    q = w4.quantize_w4_gptq(padded, H, h=np.diag(H).copy(), scale_policy='act', damp=.01, blend=1)
+    return torch.from_numpy(q.dequant()[:len(a)].copy()).to(w.device), q.exponent
+
+
+def w4_weights(model, tied, calib=None):
     """Weight-only proxy, in memory: N1's W4 grid on the large matrices, W8 or W4 on the tied table,
     activations and small matrices (gates, norms, filters) left in FP32. Recursive LoRA layers (cRia)
     get each pass's matrix folded (base + B A) and quantized separately; both factors of a factorized
@@ -96,6 +152,15 @@ def w4_weights(model, tied):
     same = lambda w: w                                  # 'fp32' is the control: folding and hooks, no rounding
     w4 = same if tied == 'fp32' else (lambda w: qat.fake_w4(w, allowed=None))
     w8 = same if tied == 'fp32' else qat.fake_w8
+    all8 = tied == 'all-w8'                             # higher-precision reference: body and table in 8 bits
+    if all8:
+        w4, tied = w8, 'w8'
+    H = None
+    if calib:
+        assert tied != 'fp32' and not all8 and not any(hasattr(m, 'lora_delta') for m in model.modules())
+        linears = {n: m for n, m in model.named_modules() if isinstance(m, torch.nn.Linear) and m.weight is not table
+                   and m.weight.shape[0] >= 32 and m.weight.shape[1] >= 64}
+        H, rows = second_moments(model, linears, calib)
     exponent = lambda w: qat.choose_exponent(qat.tile_scales(w), None)
     with torch.no_grad():
         folded = []
@@ -113,10 +178,18 @@ def w4_weights(model, tied):
             if w.shape[0] < 32 or w.shape[1] < 64:
                 kept.append(name)
                 continue
-            done[name] = exponent(w)
-            w.copy_(w4(w))
+            if H is None:
+                done[name] = exponent(w)
+                w.copy_(w4(w))
+            else:
+                value, done[name] = gptq(w, H[name])     # raises outside the console's exponents (0, 1)
+                w.copy_(value)
         info = dict(tied=tied, w4_matrices=len(done), w4_parameters=sum(model.get_submodule(n).weight.numel() for n in done),
                     fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
+        if all8:
+            info['body_bits'] = 8
+        if H is not None:
+            info.update(rounding='gptq act damp 0.01 blend 1', calibration_rows=[min(rows.values()), max(rows.values())])
         if factor:
             b = embed.B
             if tied != 'w4':
@@ -184,11 +257,13 @@ def score(args):
     print('load', args.model, 'problems', bad, 'embeddings tied', tied, flush=True)
     assert not bad.get('mismatched_keys') and not bad.get('missing_keys'), bad      # nothing left at random values
     model.to(args.device).eval()
-    quant = w4_weights(model, args.w4_body) if args.w4_body else None
-
     # Keep a leading BOS where the tokenizer adds one; never a trailing EOS or separator.
     with_special, bare = tk('x').input_ids, tk('x', add_special_tokens=False).input_ids
     bos = with_special[:with_special.index(bare[0])]
+    calib, names = calibration_ids(args.w4_calib, tk, bos, 128, 128) if args.w4_calib else (None, None)
+    quant = w4_weights(model, args.w4_body, calib) if args.w4_body else None
+    if calib:
+        quant['calibration'] = dict(file=args.w4_calib.name, docs=len(names), tokens_per_doc=128, doc_ids=names)
 
     def encode(prompt, tail=''):
         if not args.chat:
@@ -282,7 +357,8 @@ def main():
     p.add_argument('--chat', action='store_true')
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
-    p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control)')
+    p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
+    p.add_argument('--w4-calib', type=Path, help='{id, text} JSONL: round the W4 matrices with GPTQ on its first 128 long documents x 128 tokens')
     p.add_argument('--device', default='cuda')
     p.add_argument('--batch', type=int, default=32)
     args = p.parse_args()
