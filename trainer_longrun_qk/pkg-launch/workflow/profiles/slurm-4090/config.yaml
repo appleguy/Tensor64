@@ -1,0 +1,14 @@
+# Use this profile with the fresh-recipe production.smk workflow.
+executor: slurm
+jobs: 2
+envvars:
+  - T64_MLFLOW_EXPERIMENT
+set-threads:
+  train: 16
+set-resources:
+  train:
+    slurm_partition: train
+    mem_mb: 98304
+    # The plugin handles gpu and gres separately. Request the typed GRES once.
+    gpu: 0
+    gres: "gpu:4090:1"

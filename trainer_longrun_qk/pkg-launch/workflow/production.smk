@@ -24,7 +24,7 @@ if "recipe" in config:
         input:
             dependency(plan.looks[-1])
 
-    localrules: review_stage
+    localrules: prepare, review_stage
 
     rule review_stage:
         input:

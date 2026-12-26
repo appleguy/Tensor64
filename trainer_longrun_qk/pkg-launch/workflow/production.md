@@ -12,10 +12,57 @@ snakemake -n -s "$PKG/workflow/production.smk" --cores 1 --directory "$OUT" \
     --config recipe="$NEXT" base="$BASE_ARM" python="$TRAIN_PYTHON"
 ```
 
-The operator removes `-n` only inside a single allocation. The wrapper still owns
-device selection, locking, cache and recovery roots, trainer dependencies, tracking
-environment, space, keep-step copies, retry policy and scheduling. No child job
-is submitted. Use the same command and directory to resume the same recipe.
+For a fresh run from the Slurm coordinator, use the native
+[Snakemake Slurm executor](https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html)
+and the shared 4090 profile. The trainer entry point remains `production.smk`.
+Preparation and review run on the coordinator. Only training consumes a GPU.
+Use the experiment name that the trainer will log to. The site's task prolog
+accepts that name through the exported environment.
+
+```sh
+export T64_MLFLOW_EXPERIMENT="Tensor64 N1 continuation"
+snakemake -n -s "$PKG/workflow/production.smk" --directory "$OUT" \
+    --profile "$PKG/workflow/profiles/slurm-4090" \
+    --default-resources "runtime=${LOOK_MINUTES}m" \
+    --config recipe="$NEXT" base="$BASE_ARM" python="$TRAIN_PYTHON"
+```
+
+`LOOK_MINUTES` is the wall time for the slowest training interval in this
+run, including startup and checkpoint publication. Each workflow keeps its
+own run directory. Use a coordinator environment with Snakemake 9.16.3,
+`snakemake-executor-plugin-slurm==2.8.0` and
+`snakemake-executor-plugin-slurm-jobstep==0.6.2`, the versions used for the
+offline profile check. Use separate approved
+workflow invocations for independent runs. Do not start a coordinator inside
+a GPU allocation with this profile.
+
+For jobs that already use a batch entry, the operator runs the workflow
+inside one Slurm allocation per run directory.
+Submit compatible independent allocations directly to Slurm. Request the actual
+GPU type, without a device index, and give backfill an estimate of the time the
+job needs. The existing batch entry that runs Snakemake in the allocation owns
+the frozen trainer, recovery roots and host setup. It honors the GPU assignment
+from Slurm.
+
+```sh
+sbatch --test-only --partition="$PARTITION" --gres="gpu:$GPU_TYPE:1" \
+    --cpus-per-task="$TRAIN_CPUS" --mem="$REQUESTED_MEM" --time="$WALLTIME" \
+    --comment="t64-mlflow:$MLFLOW_EXPERIMENT" "$BATCH_ENTRY" "$OUT"
+```
+
+Use the experiment name that the trainer will log to. The command above is
+Slurm's submission estimate. For authorized execution the operator removes
+`--test-only`. A dependent job that consumes another job's output can use
+`--dependency=afterok:<job-id>`. An explicit hold uses `--hold` and its
+normal release decision. Unrelated work needs neither a predecessor nor a
+waiter for a particular card. Keep the per-run duplicate-writer lock. The
+production DAG still waits on checkpoint receipts and any required reviews.
+Use the same command and directory to resume the same recipe.
+
+The direct batch route also applies to installations that require the
+MLflow declaration in the Slurm comment. See
+[Slurm GPU resources](https://slurm.schedmd.com/gres.html) and
+[Slurm backfill settings](https://slurm.schedmd.com/sched_config.html).
 
 `base` names an arm directory containing the graph and resolved config. The
 recipe JSON uses `parent_step: null`, `env` overrides (null removes a switch)
