@@ -4,6 +4,7 @@
 All-form answer match from a scored directory's q98.json and reword.json: each of the 98 Q98 items averages its five
 forms (fill-in included), each of the 219 reworded facts its three, and the 317 items weigh equally. Percent. The hit
 rule is the reporters' (q98_report.py, reword report.py): the gold answer as whole words in the reply's first line.
+answer_match_stop.* additionally requires a recorded EOS or LF within ten model-native tokens (same weighting).
 With --log, writes the values to RUN_ID, only after the run's per-form free_right metrics equal the directory's.
 Author: tensor64-training-infra (Claude Sonnet 5.6)."""
 import json, re, sys, time, urllib.request
@@ -28,6 +29,15 @@ def hits(folder, name, answers, forms):
     return [[norm(a) in norm(text[i * forms + v].split('\n')[0]) for v in range(forms)] for i, a in enumerate(answers)]
 
 
+def stops(folder, name, rows):
+    """rows of gold hits, kept only where the reply also ended by EOS or LF within ten tokens."""
+    j = json.loads((folder / f'{name}.json').read_text())
+    n = len(rows[0])
+    ok = [end in ('eos', 'lf') and len(t) <= 10 for end, t in zip(j['ended'], j['tokens'])]
+    assert len(ok) == len(rows) * n, (folder, name, len(ok))
+    return [[h and ok[i * n + v] for v, h in enumerate(row)] for i, row in enumerate(rows)]
+
+
 def api(path, body=None):
     req = urllib.request.Request(MLFLOW + path, json.dumps(body).encode() if body else None,
                                  {'Content-Type': 'application/json'})
@@ -47,7 +57,14 @@ def main(argv):
         pct = lambda xs: 100 * sum(xs) / len(xs)
         values = {'answer_match.all_forms.q98': pct(item(q)), 'answer_match.all_forms.reword': pct(item(r)),
                   'answer_match.all_forms.items317': pct(item(q) + item(r))}
-        print(folder.name, ' '.join(f'{k.rsplit(".", 1)[1]}={v:.2f}' for k, v in values.items()), run, end='')
+        qs, rs = stops(folder, 'q98', q), stops(folder, 'reword', r)
+        values.update({'answer_match_stop.all_forms.q98': pct(item(qs)),
+                       'answer_match_stop.all_forms.reword': pct(item(rs)),
+                       'answer_match_stop.all_forms.items317': pct(item(qs) + item(rs)),
+                       'answer_match_stop.reword.held': pct([x[2] for x in rs])})
+        held = sum(x[2] for x in rs)
+        print(folder.name, ' '.join(f'{k.rsplit(".", 1)[1]}={v:.2f}' for k, v in values.items() if k.startswith('answer_match.')),
+              f"stop317={values['answer_match_stop.all_forms.items317']:.3f} held={held}", run, end='')
         if log and run:
             have = {m['key']: m['value'] for m in api('runs/get?run_id=' + run)['run']['data']['metrics']}
             forms = [(f'q98.{f}', q, v) for v, f in enumerate(('plain', 'one_example_first', 'two_examples_first', 'old_two_examples'))]
