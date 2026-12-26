@@ -251,7 +251,7 @@ def long_replies(args, model, tk, bos, stops, info):
                                                                      no_repeat_ngram_size=0)
             if args.sample:
                 torch.manual_seed(args.seed)
-            if mode == 'plain':       # the publisher's call: PyraLM's own generate() rejects beam and penalty arguments
+            if 'generate' in type(model).__dict__:   # a publisher's own generate(), e.g. PyraLM: it rejects beam and penalty arguments
                 decoding = dict(do_sample=args.sample, use_cache=True, **(sampling if args.sample else {}))
             else:
                 decoding['num_beams'] = 1

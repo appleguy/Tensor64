@@ -1,0 +1,2 @@
+show47/PyraLM-100M-fp32 EmotionMachine/PyraLM-100M 3e718b7d2d6ea32dbd0d7d8abbca540c0864ecf7 --long show-prompts.tsv --long-modes raw --max-new 512 --trust-code
+show47/PyraLM-50M-fp32 EmotionMachine/PyraLM-50M c782811db316b94366e667b39425e92dcd7fbc5c --long show-prompts.tsv --long-modes raw --max-new 512 --trust-code
