@@ -169,6 +169,35 @@ def _stage_control(client, experiment, arm_id, stage):
     return runs[0].info.run_id if len(runs) == 1 else None
 
 
+def _source_receipt_metadata(manifest):
+    """Project receipt identities only, leaving paths and payloads in the manifest."""
+    sources = json.loads(manifest.read_bytes()).get("source_receipts")
+    if not isinstance(sources, dict):
+        return {}
+    result = {}
+    for label, entry in sources.items():
+        if not re.fullmatch(r"[A-Za-z0-9_. -]{1,100}", label) or not isinstance(entry, dict):
+            continue
+        refs = []
+        if entry.get("status") == "verified" and isinstance(entry.get("refs"), list):
+            for ref in entry["refs"]:
+                if not isinstance(ref, dict):
+                    continue
+                kind, digest = ref.get("kind"), ref.get("sha256")
+                if not isinstance(kind, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", kind):
+                    continue
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    continue
+                binding = "input_path_list" if kind == "known_fact_score" else "input_content_digest"
+                safe = dict(kind=kind, sha256=digest, binding=binding)
+                identity = ref.get("id")
+                if isinstance(identity, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", identity):
+                    safe["id"] = identity
+                refs.append(safe)
+        result[label] = dict(status="verified", refs=refs) if refs else dict(status="unresolved")
+    return result
+
+
 def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> None:
     """Control-reuse tags and the native training dataset input. Role/comparison are set only when declared."""
     tags = {f"tensor64.{k}": os.environ.get(f"TENSOR64_{k.upper()}") or resolved.get(k)
@@ -208,9 +237,13 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
         if not (existing and any(item.dataset.digest == full[:32] for item in existing.dataset_inputs)):
             from mlflow.entities import Dataset, DatasetInput, InputTag
             name = "Tensor64 N1 chat pack" if chat else Path(args.data).name
+            input_tags = [InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)]
+            receipts = _source_receipt_metadata(manifest) if chat else {}
+            if receipts:
+                input_tags.append(InputTag("tensor64.source_receipts", json.dumps(receipts, separators=(",", ":"))))
             c.log_inputs(run_id, datasets=[DatasetInput(      # server digest column is 36 chars
                 Dataset(name=name, digest=full[:32], source_type="local", source=json.dumps({"uri": str(manifest)})),
-                tags=[InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)])])
+                tags=input_tags)])
     for k, v in tags.items():
         if v:
             c.set_tag(run_id, k, str(v))

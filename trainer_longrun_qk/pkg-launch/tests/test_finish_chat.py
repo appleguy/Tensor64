@@ -64,15 +64,25 @@ def test_compare_select_study(tmp_path, steps, winner):
         finish.compare(tmp_path, comparison, settings)
 
 
-def test_pack_replaces_the_folder_snakemake_made(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_receipts", [False, True])
+def test_pack_replaces_the_folder_snakemake_made(tmp_path, monkeypatch, with_receipts):
     inputs = [write(tmp_path / name, {}) for name in ("a", "b", "c", "d")]
     winner = dict(export_sha256="a" * 64, mlflow_run_id="b" * 32)
     settings = dict(pack=dict(source=str(tmp_path), candidates=str(tmp_path), python="python",
                               megatron=str(tmp_path), rows=64, general=["g.jsonl"],
                               scratch=str(tmp_path / "scratch")))
+    known = write(tmp_path / "known.json", dict(winner, inputs=list(map(str, inputs))))
+    if with_receipts:
+        settings["pack"]["source_receipts"] = [
+            dict(label="human chat", kind="producer_manifest", path="/example/receipt.json")]
     monkeypatch.setenv("N1_SHARED_ROOT", str(tmp_path))
 
     def fake_flux(argv, **_):
+        if with_receipts:
+            assert f"--known-receipt {known}" in argv[-1]
+            assert "--receipt 'human chat' producer_manifest /example/receipt.json" in argv[-1]
+        else:
+            assert "--known-receipt" not in argv[-1] and "--receipt" not in argv[-1]
         out = next((tmp_path / "scratch").glob("*/pack.*")) / "out"
         for name in finish.PACK_FILES:
             write(out / name, {})
@@ -81,5 +91,5 @@ def test_pack_replaces_the_folder_snakemake_made(tmp_path, monkeypatch):
     monkeypatch.setattr(finish.subprocess, "run", fake_flux)
     pack = tmp_path / "study/pack"
     pack.mkdir(parents=True)
-    finish.pack_study(winner, dict(winner, inputs=list(map(str, inputs))), settings, pack)
+    finish.pack_study(winner, known, settings, pack)
     assert pack.is_symlink() and (pack / "manifest.json").is_file()

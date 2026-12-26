@@ -87,7 +87,7 @@ else:
         params: options=settings["pack"]
         output: pack_files
         run:
-            finish.pack_study(winner, finish.read_json(input[1]), settings, Path("pack"))
+            finish.pack_study(winner, input[1], settings, Path("pack"))
 
     rule study:
         input: "finish.json", "winner.json", pack_files, panel,

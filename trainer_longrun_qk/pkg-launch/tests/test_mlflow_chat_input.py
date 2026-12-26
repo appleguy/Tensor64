@@ -9,17 +9,25 @@ import pytest
 from training import mlflow_hook
 
 
-@pytest.mark.parametrize(("study", "reattached", "existing_name", "name"), [
-    ("n1-chat", False, None, "Tensor64 N1 chat pack"),
-    ("n1-chat", True, "out", None),
-    ("n1-chat", True, "Tensor64 N1 chat pack", None),
-    ("n1-chat", True, None, "Tensor64 N1 chat pack"),
-    ("n1-compass", False, None, "out"),
+@pytest.mark.parametrize(("study", "reattached", "existing_name", "name", "with_receipts"), [
+    ("n1-chat", False, None, "Tensor64 N1 chat pack", False),
+    ("n1-chat", False, None, "Tensor64 N1 chat pack", True),
+    ("n1-chat", True, "out", None, True),
+    ("n1-chat", True, "Tensor64 N1 chat pack", None, True),
+    ("n1-chat", True, None, "Tensor64 N1 chat pack", False),
+    ("n1-compass", False, None, "out", True),
 ])
-def test_training_dataset_entry(monkeypatch, study, reattached, existing_name, name):
+def test_training_dataset_entry(monkeypatch, study, reattached, existing_name, name, with_receipts):
     digest = "0123456789abcdef" * 4
     manifest = Path("synthetic/pack/out/manifest.json")
     monkeypatch.setattr(Path, "exists", lambda path: path == manifest)
+    receipts = {"human chat": {"status": "verified", "refs": [
+        {"kind": "producer_manifest", "sha256": digest, "id": "/local/path", "path": "/local/path"}]},
+        "identity": {"status": "unresolved"},
+        "facts_selection": {"status": "verified", "refs": [
+            {"kind": "known_fact_score", "sha256": digest, "id": "a" * 32}]}}
+    monkeypatch.setattr(Path, "read_bytes", lambda _: json.dumps(
+        {"source_receipts": receipts} if with_receipts else {}).encode())
 
     file_digest = Mock(return_value=digest)
     monkeypatch.setattr(mlflow_hook, "sha256_file", file_digest)
@@ -46,4 +54,13 @@ def test_training_dataset_entry(monkeypatch, study, reattached, existing_name, n
         assert item.dataset.name == name
         assert item.dataset.digest == digest[:32]
         assert json.loads(item.dataset.source) == {"uri": str(manifest)}
-        assert dict(item.tags) == {"mlflow.data.context": "training", "tensor64.manifest_sha256": digest}
+        tags = dict(item.tags)
+        if study == "n1-chat" and with_receipts:
+            assert json.loads(tags.pop("tensor64.source_receipts")) == {
+                "human chat": {"status": "verified", "refs": [
+                    {"kind": "producer_manifest", "sha256": digest, "binding": "input_content_digest"}]},
+                "identity": {"status": "unresolved"},
+                "facts_selection": {"status": "verified", "refs": [
+                    {"kind": "known_fact_score", "sha256": digest, "id": "a" * 32,
+                     "binding": "input_path_list"}]}}
+        assert tags == {"mlflow.data.context": "training", "tensor64.manifest_sha256": digest}

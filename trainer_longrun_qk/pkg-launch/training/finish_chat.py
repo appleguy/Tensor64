@@ -131,7 +131,9 @@ def score_known(winner, settings, destination):
                                  inputs=list(map(str, paths))))
 
 
-def pack_study(winner, known, settings, destination):
+def pack_study(winner, known_receipt, settings, destination):
+    known_receipt = Path(known_receipt).resolve()
+    known = read_json(known_receipt)
     if (known["export_sha256"], known["mlflow_run_id"]) != (
             winner["export_sha256"], winner["mlflow_run_id"]):
         raise ValueError("Known-fact results are from a different finish")
@@ -154,12 +156,18 @@ def pack_study(winner, known, settings, destination):
         raise ValueError("Known-fact inputs must be on the shared score root")
     knows, friday_knows, *statements = inputs
     output = scratch / "out"
+    receipt_args = []
+    if "source_receipts" in pack:
+        if known_receipt.is_relative_to(shared):
+            receipt_args.extend(("--known-receipt", known_receipt))
+        for receipt in pack["source_receipts"]:
+            receipt_args.extend(("--receipt", receipt["label"], receipt["kind"], receipt["path"]))
     print(on_flux("env", "CUDA_VISIBLE_DEVICES=", pack["python"], "-I", "-B",
                   source / "code/chat_pack.py", "--in", candidates / "in", "--cands", candidates / "out",
                   "--knows", knows, "--friday-knows", friday_knows, "--friday-facts", *statements,
                   "--code", source / "code", source / "pylib", pack["megatron"],
                   "--rows", pack["rows"], "--identity", source / "in/ultra-rows.jsonl",
-                  "--identity-showings", 50, "--general", *pack["general"], "--out", output), end="")
+                  "--identity-showings", 50, "--general", *pack["general"], *receipt_args, "--out", output), end="")
     if not all((output / name).is_file() for name in PACK_FILES):
         raise FileNotFoundError("Chat pack is incomplete")
     destination = Path(destination)
