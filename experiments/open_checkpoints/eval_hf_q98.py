@@ -73,6 +73,36 @@ def check(tokenizer, rows_dir, reword_rows, items, facts):
         print(f'{suite}: {len(rows)} choice rows, {len(null)} no-question rows, {len(gen)} free prompts match')
 
 
+def w4_weights(model, tied):
+    """Weight-only proxy, in memory: N1's W4 grid on the large matrices, W8 or W4 on the tied table,
+    activations and small matrices (gates, norms, filters) left in FP32."""
+    import sys
+    import torch
+    sys.path.append(str(Path(__file__).resolve().parents[2] / 'trainer_core' / 'l1'))
+    import qat
+    table = model.get_output_embeddings().weight
+    assert model.get_input_embeddings().weight is table, 'the proxy expects a tied table'
+    done, kept = {}, []
+    exponent = lambda w: qat.choose_exponent(qat.tile_scales(w), None)
+    with torch.no_grad():
+        for name, module in model.named_modules():
+            if not isinstance(module, torch.nn.Linear) or module.weight is table:
+                continue
+            w = module.weight
+            if w.shape[0] < 32 or w.shape[1] < 64:
+                kept.append(name)
+                continue
+            done[name] = exponent(w)
+            w.copy_(qat.fake_w4(w, allowed=None))
+        info = dict(tied=tied, w4_matrices=len(done), w4_parameters=sum(model.get_submodule(n).weight.numel() for n in done),
+                    fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
+        if tied == 'w4':
+            info['tied_exponent'] = exponent(table)
+        table.copy_(qat.fake_w8(table) if tied == 'w8' else qat.fake_w4(table, allowed=None))
+    print('weight proxy', info, flush=True)
+    return info
+
+
 def score(args):
     import torch
     from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
@@ -117,11 +147,12 @@ def score(args):
     bad = {k: sorted(loading[k]) for k in ('missing_keys', 'unexpected_keys', 'mismatched_keys') if loading.get(k)}
     try:
         tied = model.get_input_embeddings().weight is model.get_output_embeddings().weight
-    except (AttributeError, NotImplementedError):      # Pebble defines neither accessor
-        tied = model.wte.weight is model.lm_head.weight
+    except (AttributeError, NotImplementedError):      # Pebble and cRia define neither accessor
+        tied = model.wte.weight is model.lm_head.weight if hasattr(model, 'wte') else None
     print('load', args.model, 'problems', bad, 'embeddings tied', tied, flush=True)
     assert not bad.get('mismatched_keys') and not bad.get('missing_keys'), bad      # nothing left at random values
     model.to(args.device).eval()
+    quant = w4_weights(model, args.w4_body) if args.w4_body else None
 
     # Keep a leading BOS where the tokenizer adds one; never a trailing EOS or separator.
     with_special, bare = tk('x').input_ids, tk('x', add_special_tokens=False).input_ids
@@ -191,7 +222,7 @@ def score(args):
     args.out.mkdir(parents=True, exist_ok=True)
     info = dict(model=args.model, revision=getattr(model.config, '_commit_hash', None), chat=args.chat,
                 parameters=sum(p.numel() for p in model.parameters()), gen_tokens=GEN_TOKENS, bos=bos, trust_code=args.trust_code,
-                config_overrides=args.set, stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
+                config_overrides=args.set, weight_quant=quant, stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
     for suite, source in (('q98', args.items), ('reword', args.facts)):
         rows, null, gen = SUITES[suite](source)
         for name, pairs, prompts in ((suite, rows, gen), (f'{suite}-null', null, [])):
@@ -219,6 +250,7 @@ def main():
     p.add_argument('--chat', action='store_true')
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
+    p.add_argument('--w4-body', choices=('w8', 'w4'), help='weight-only proxy: W4 matrices, tied table at this width')
     p.add_argument('--device', default='cuda')
     p.add_argument('--batch', type=int, default=32)
     args = p.parse_args()
