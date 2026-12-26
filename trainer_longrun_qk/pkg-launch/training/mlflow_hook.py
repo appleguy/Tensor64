@@ -79,6 +79,23 @@ def _tree_sha() -> str:
     return h.hexdigest()
 
 
+def _run_name(arm, resolved, stage, attempt):
+    env = resolved.get("env", {})
+    label = os.environ.get("T64_MLFLOW_RUN_LABEL", "").strip()
+    if not label:
+        if env.get("T64_P1") == "1":
+            label = "P1"
+        elif env.get("T64_M1") == "1" and env.get("T64_PASSES"):
+            label = f"M1-{env['T64_PASSES']}P"
+        else:
+            label = str(resolved.get("study") or "Tensor64")
+        comparison = os.environ.get("TENSOR64_COMPARISON")
+        if comparison:
+            label += f" {comparison}"
+        label += f" {arm['arm']}"
+    return f"{label[:120]} · {stage} · attempt {attempt} · {arm['run_id'][:12]}"
+
+
 def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int, world: int, zero: bool):
     """Create/attach the MLflow run before step 1. Returns the Lightning MLFlowLogger (rank 0) or None."""
     lineage = validate_lineage(resolved.get("lineage"))
@@ -112,7 +129,8 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
         tags.update({"parent_run_id": lineage["parent_run_id"],
                      "lineage_parent_step": str(lineage["parent_step"]),
                      "lineage_parent_checkpoint_sha256": lineage["parent_checkpoint_sha256"]})
-    logger = MLFlowLogger(experiment_name=exp, run_name=f"{rid[:12]}-{stage}-{attempt}", tracking_uri=uri, tags=tags,
+    logger = MLFlowLogger(experiment_name=exp, run_name=_run_name(arm, resolved, stage, attempt) if run_id is None else None,
+                          tracking_uri=uri, tags=tags,
                           run_id=run_id, log_model=False)
     logger.experiment                                             # create the run now, before step 1
     logger._t64_out = Path(out)

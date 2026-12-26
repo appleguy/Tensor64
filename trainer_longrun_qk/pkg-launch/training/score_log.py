@@ -99,7 +99,7 @@ def select_run(client, experiments, export_sha):
     return None, [run.info.run_id for run in eligible], rejected
 
 
-def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision):
+def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision, *, model=None):
     from mlflow.exceptions import MlflowException
 
     if npz_sha and experiments:
@@ -128,9 +128,16 @@ def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision)
             experiment_id = experiment.experiment_id
     else:
         experiment_id = experiment.experiment_id
+    digest = (export_sha or "nosha")[:12]
+    name = f"{score_set}-{digest}"
+    if model:
+        repo, _, rev = model.strip().partition("@")
+        label = repo.rsplit("/", 1)[-1][:120]
+        if label:
+            name = f"{label} · {score_set} · {rev[:12] or digest}"
     run = client.create_run(
         experiment_id,
-        run_name=f"{score_set}-{(export_sha or 'nosha')[:12]}",
+        run_name=name,
         tags={"tensor64.unlinked": "1", "tensor64.ckpt_sha256": export_sha or "",
               "tensor64.role": "analysis"},
     )
@@ -153,7 +160,8 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
     if run:
         run_id, created = run.info.run_id, False
     else:
-        run_id, created = unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision)
+        run_id, created = unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
+                                       model=tags.get("model"))
 
     try:
         client.set_tag(run_id, f"{prefix}.status", "incomplete")

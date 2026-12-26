@@ -468,7 +468,7 @@ def test_mlflow_lineage_tags_mocked(monkeypatch, tmp_path):
             return SimpleNamespace(experiment_id="exp-1", name=name)
 
         def search_runs(self, *args, **kwargs):
-            return []
+            return recorded.get("runs", [])
 
         def create_experiment(self, *args, **kwargs):
             pass
@@ -514,11 +514,19 @@ def test_mlflow_lineage_tags_mocked(monkeypatch, tmp_path):
     assert tags["lineage_parent_checkpoint_sha256"] == lineage["parent_checkpoint_sha256"]
 
     recorded.clear()
+    monkeypatch.setenv("T64_MLFLOW_RUN_LABEL", "M1 anchored")
     mlflow_hook.start(args, arm, base_resolved, identity, out, 10, 1, True)
     plain_tags = recorded["logger_kwargs"]["tags"]
+    assert recorded["logger_kwargs"]["run_name"] == "M1 anchored · train10 · attempt 1 · " + "1" * 12
     assert "parent_run_id" not in plain_tags
     assert "lineage_parent_step" not in plain_tags
     assert "lineage_parent_checkpoint_sha256" not in plain_tags
+
+    recorded["runs"] = [SimpleNamespace(info=SimpleNamespace(status="RUNNING", run_id="existing"),
+                                        data=SimpleNamespace(tags={"tensor64.attempt": "2"}))]
+    mlflow_hook.start(args, arm, base_resolved, identity, out, 10, 1, True)
+    assert recorded["logger_kwargs"]["run_id"] == "existing"
+    assert recorded["logger_kwargs"]["run_name"] is None
 
 
 def test_on_load_checkpoint_path_on_cpu_toy(monkeypatch, tmp_path):

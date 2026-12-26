@@ -131,15 +131,19 @@ def test_prefers_receipt_and_does_not_link_ambiguous_or_failed_runs(store):
 def test_collision_replays_reuse_their_unlinked_run(store):
     client, _ = store
     original = training_run(store)
+    original_name = client.get_run(original).info.run_name
     args = ("--set", "packcalib", "--export-sha", EXPORT)
-    first = cli(*args, "--tag", f"tensor64.packcalib.npz_sha256={EXPORT}", "--metric", "loss=1")
+    first = cli(*args, "--tag", f"tensor64.packcalib.npz_sha256={EXPORT}", "--metric", "loss=1",
+                "--tag", "model=example/Control@12345678")
     assert run_id(first, "packcalib", linked=True) == original
     other = (*args, "--tag", f"tensor64.packcalib.npz_sha256={OTHER_EXPORT}", "--metric", "loss=2",
-             "--tag", f"tensor64.variant_of_ckpt={EXPORT}")
+             "--tag", f"tensor64.variant_of_ckpt={EXPORT}", "--tag", "model=example/Candidate@abcdef12")
     collision = run_id(cli(*other), "packcalib", linked=False)
     assert run_id(cli(*other), "packcalib", linked=False) == collision
+    assert client.get_run(original).info.run_name == original_name
     assert client.get_run(original).data.metrics["score.packcalib.loss"] == 1
     run = client.get_run(collision)
+    assert run.info.run_name == "Candidate · packcalib · abcdef12"
     assert run.data.tags["tensor64.score_collision_with"] == original
     assert run.data.tags["tensor64.variant_of_ckpt"] == EXPORT
     assert run.data.metrics["score.packcalib.loss"] == 2
