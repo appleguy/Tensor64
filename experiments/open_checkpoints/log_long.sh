@@ -2,6 +2,8 @@
 # Log eval_hf_q98 --long arms (unscored replies) with the packaged training.score_log.
 # Args: set-name slurm-job arms-file (the file show.sh ran; lines: outdir model revision args...). Run from the arms' directory.
 # Needs LOGPKG (directory holding training/score_log.py) and PY (python with mlflow).
+# Off wrx80 the files stay on local disk unless published (no-op on wrx80).
+export T64_MLFLOW_ARTIFACT_HOST=wrx80 T64_MLFLOW_ARTIFACT_ROOT=/srv/wNVM/t64/mlflow/artifacts
 set -uo pipefail
 set_name=$1 job=$2 arms=$3
 export MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://wrx80:5050}

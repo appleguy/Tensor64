@@ -1,5 +1,7 @@
 # Log lm-eval ARC arms with the packaged training.score_log. Args: job arm model revision batch [arm model revision batch ...]
 # An arm holding w4.json (lmeval_w4.py) is logged to the separate set slm_lmeval_arc_w4proxy, never with FP32 runs.
+# Off wrx80 the files stay on local disk unless published (no-op on wrx80).
+export T64_MLFLOW_ARTIFACT_HOST=wrx80 T64_MLFLOW_ARTIFACT_ROOT=/srv/wNVM/t64/mlflow/artifacts
 cd /mnt/d/t64/lmeval-20261226
 job=$1; shift
 export MLFLOW_TRACKING_URI=http://wrx80:5050
