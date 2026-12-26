@@ -93,6 +93,9 @@ def w4_weights(model, tied):
     table = embed.A.weight if factor else out.weight
     assert factor or embed.weight is table, 'the proxy expects a tied table'
     done, kept = {}, []
+    same = lambda w: w                                  # 'fp32' is the control: folding and hooks, no rounding
+    w4 = same if tied == 'fp32' else (lambda w: qat.fake_w4(w, allowed=None))
+    w8 = same if tied == 'fp32' else qat.fake_w8
     exponent = lambda w: qat.choose_exponent(qat.tile_scales(w), None)
     with torch.no_grad():
         folded = []
@@ -102,7 +105,7 @@ def w4_weights(model, tied):
                 passes = [base.clone()] + [base + module.B[i] @ module.A[i] * module.scale for i in range(module.n)]
                 exps = [exponent(w) for w in passes]
                 done[name + '.base'] = max(exps)
-                module.forward = _per_pass([qat.fake_w4(w, allowed=None) for w in passes])
+                module.forward = _per_pass([w4(w) for w in passes])
                 folded.append(name)
             if not isinstance(module, torch.nn.Linear) or module.weight is table or name.removesuffix('.base') in folded:
                 continue
@@ -111,23 +114,23 @@ def w4_weights(model, tied):
                 kept.append(name)
                 continue
             done[name] = exponent(w)
-            w.copy_(qat.fake_w4(w, allowed=None))
+            w.copy_(w4(w))
         info = dict(tied=tied, w4_matrices=len(done), w4_parameters=sum(model.get_submodule(n).weight.numel() for n in done),
                     fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
         if factor:
             b = embed.B
-            if tied == 'w8':
-                b.copy_(qat.fake_w8(b))
+            if tied != 'w4':
+                b.copy_(w8(b))
             else:
                 padded = torch.nn.functional.pad(b, (0, 0, 0, -b.shape[0] % 8))
                 info['factor_B_exponent'] = exponent(padded)
-                b.copy_(qat.fake_w4(padded, allowed=None)[:b.shape[0]])
+                b.copy_(w4(padded)[:b.shape[0]])
             info.update(factorized_table=list(table.shape), factor_B=tied)
         if folded:
             info['folded_lora_layers'] = len(folded)
         if tied == 'w4':
             info['tied_exponent'] = exponent(table)
-        table.copy_(qat.fake_w8(table) if tied == 'w8' else qat.fake_w4(table, allowed=None))
+        table.copy_(w4(table) if tied == 'w4' else w8(table))
     print('weight proxy', info, flush=True)
     return info
 
@@ -279,7 +282,7 @@ def main():
     p.add_argument('--chat', action='store_true')
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
-    p.add_argument('--w4-body', choices=('w8', 'w4'), help='weight-only proxy: W4 matrices, tied table at this width')
+    p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control)')
     p.add_argument('--device', default='cuda')
     p.add_argument('--batch', type=int, default=32)
     args = p.parse_args()
