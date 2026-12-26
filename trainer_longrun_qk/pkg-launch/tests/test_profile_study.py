@@ -64,7 +64,8 @@ def test_execution_and_old_checkpoint():
         check_lineage_identity(dict(old, seed=74), new, None)
 
 
-def test_parent_profile_preserves_recipe_and_binds_trace(tmp_path):
+@pytest.mark.parametrize("precreated", [False, True])
+def test_parent_profile_preserves_recipe_and_binds_trace(tmp_path, precreated):
     from training.identity import sha256_file
     from training.trace import local_start
 
@@ -94,6 +95,8 @@ def test_parent_profile_preserves_recipe_and_binds_trace(tmp_path):
     assert candidate["env"] == {**control["env"], "T64_RAGGED_LAYOUT": "compact"}
     assert control["lineage"]["parent_checkpoint_sha256"] == sha256_file(checkpoint)
     assert control["lineage"]["schedule_tail"] == recipe["lineage"]["schedule_tail"]
+    if precreated:
+        (tmp_path / "ctl/run").mkdir()  # The update_profile rule declares nested outputs.
     with patch("training.profile_study.check_arm", return_value={"resolved": control}), patch.object(Study, "invoke") as invoke:
         study.profile("cur", "ctl", tmp_path / "ctl", None)
         args = invoke.call_args.args

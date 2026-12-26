@@ -42,7 +42,8 @@ def read_profile(root):
         tiles = {((8, 6), 128): ([4, 32], [64, 4]), ((8, 6), 256): ([8, 32], [128, 4]),
                  ((8, 9), 128): ([4, 32], [128, 4]), ((8, 9), 256): ([4, 32], [128, 4])}
         expected = tiles.get((tuple(cap), hidden))
-        if (not runtime.get("visit") or not runtime.get("compact") or expected is None
+        # "compact" records sparse optimizer storage, independent of the ragged layout.
+        if (not runtime.get("visit") or runtime["layout"] != "compact" or expected is None
                 or runtime["head_gate"] != (hidden == 256)
                 or (runtime["tiles"][0], runtime["tiles"][2]) != expected
                 or summary["micro_rows"] != (8 if cap == [8, 6] else 32)):

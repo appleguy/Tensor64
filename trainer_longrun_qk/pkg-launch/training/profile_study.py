@@ -196,9 +196,11 @@ class Study:
         if self.parent_checkpoint is not None:
             from .trace import bind
             out = folder / "run"
-            if out.exists():
+            # Snakemake creates the directory for steps.jsonl and identity.json
+            # before entering the rule. Only an empty, local directory is fresh.
+            if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
                 raise RuntimeError("Use a fresh profile output after an interrupted diagnostic")
-            out.mkdir(parents=True)
+            out.mkdir(parents=True, exist_ok=True)
             bind(out / "steps.jsonl", Path(self.parent_trace), self.parent_step)
             extra = ["--resume", self.parent_checkpoint, "--pinned-parent"]
         stop = (recipe["looks"][recipe["looks"].index(self.parent_step) + 1]

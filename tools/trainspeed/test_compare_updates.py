@@ -148,7 +148,7 @@ class CombinedTiles(ProfilePair):
                 item['env'].update(T64_RAGGED_LAYOUT='compact', T64_COMPILE_VISIT='1')
                 item['env'].pop('T64_RAGGED_COMPACT_TILES', None)
                 item['runtime'].update(layout='compact', hidden=hidden, head_gate=hidden == 256,
-                                       compact=True, visit=True, fused_silu=bool(i),
+                                       compact=cap == [8, 6], visit=True, fused_silu=bool(i),
                                        fused_silu_requested=bool(i),
                                        tiles=[[4, 32], [4, 16, 16, 4], out, [64, 64, 4]])
                 item['env']['T64_ATTN_GATE'] = 'head' if hidden == 256 else 'none'
@@ -156,3 +156,8 @@ class CombinedTiles(ProfilePair):
                     item['env']['T64_RAGGED_FUSED_SILU'] = '1'
                 path.write_text(json.dumps(item))
             self.assertEqual(compare(*self.roots)['candidate']['mode']['T64_RAGGED_FUSED_SILU'], '1')
+            item['env']['T64_RAGGED_LAYOUT'] = 'transpose'
+            item['runtime'].update(layout='transpose', compact=True)
+            path.write_text(json.dumps(item))
+            with self.assertRaisesRegex(ValueError, 'adopted card and shape path'):
+                compare(*self.roots)
