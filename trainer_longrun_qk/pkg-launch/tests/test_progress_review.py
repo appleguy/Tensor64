@@ -10,10 +10,17 @@ import pytest
 from training import progress_review as pr
 from training.longrun import Recipe
 
+VERIFY = pr.verify_scores
+
 
 def put(path, data):
     path.parent.mkdir(exist_ok=True, parents=True)
     path.write_text(json.dumps(data))
+
+
+@pytest.fixture(autouse=True)
+def linked_scores(monkeypatch):
+    monkeypatch.setattr(pr, "verify_scores", lambda path, evidence: None)
 
 
 def arm(root):
@@ -27,16 +34,18 @@ def arm(root):
         data=dict(path=str(root), global_rows=64)))
     previous = plan["control_export_sha256"]
     for idx, step in enumerate(steps):
-        export = str(idx)*64
+        model = root/f"model{idx}"
+        model.write_text(str(idx))
+        export = pr.file_digest(model)
         put(root/f"run/train{step}/receipt.json",
             dict(status="partial", run_id="a"*64, step=step, seconds=step*0.1,
                  progress=[step*64,step], losses=[dict(step=step, loss=2.1, grad_norm=0.1)],
-                 export_sha256=export))
+                 export=str(model), export_sha256=export))
         if idx:
             put(root/f"run/reviews/inputs/{step}.json",
                 dict(run_id="a"*64, step=step, panel_id="fixed", scorer_id="s1",
                      primary="free_answers", export_sha256=export, baseline_export_sha256=previous,
-                     effect=[0.1,1,2], everyday=[-1,0,1], evidence="mlflow://example"))
+                     effect=[0.1,1,2], everyday=[0,0,1], evidence="mlflow://example"))
             previous = export
     return plan
 
@@ -140,3 +149,70 @@ def test_snakemake_boundary(tmp_path):
     result = run("run/reviews/32768.ok","--allowed-rules","review_stage")
     assert result.returncode and not (tmp_path/"run/reviews/32768.ok").exists()
     assert pr.read(pr.report_path(tmp_path, 32768))["decision"] == "hold"
+
+def test_no_automatic_go_if_everyday_uncertain(tmp_path):
+    arm(tmp_path)
+    pr.decide(tmp_path, 8192)
+    change(tmp_path/"run/reviews/inputs/32768.json", everyday=[-1,0,1])
+    assert pr.decide(tmp_path, 32768)["decision"] == "investigate"
+
+
+def test_budget_and_real_export(tmp_path):
+    plan = arm(tmp_path)
+    change(tmp_path/"next.json", review={**plan, "max_gpu_hours": 0.25})
+    assert "budget" in pr.decide(tmp_path, 8192)["reason"]
+    change(tmp_path/"next.json", review=plan)
+    (tmp_path/"model0").write_text("modified")
+    assert "bytes changed" in pr.decide(tmp_path, 8192)["reason"]
+
+
+def test_score_binding(tmp_path, monkeypatch):
+    import io
+    arm(tmp_path)
+    path = tmp_path/"run/reviews/inputs/32768.json"
+    rid = "0"*32
+    change(path, evidence=f"https://example.test/#/experiments/1/runs/{rid}")
+    evidence = pr.read(path)
+    tags = {"tensor64.run_id": evidence["run_id"], "tensor64.stage": "train32768",
+            "tensor64.receipt_export_sha256": evidence["export_sha256"],
+            "tensor64.score.progress.status": "complete",
+            "tensor64.score.progress.evidence_sha256": pr.file_digest(path)}
+    payload = dict(run=dict(info=dict(run_id=rid,status="FINISHED"),
+                           data=dict(tags=[dict(key=k, value=v) for k,v in tags.items()])))
+    monkeypatch.setattr(pr, "urlopen", lambda *a, **kw: io.StringIO(json.dumps(payload)))
+    VERIFY(path, evidence)
+    change(path, effect=[1,2,3])
+    with pytest.raises(ValueError):
+        VERIFY(path, pr.read(path))
+
+
+def test_pinned_decay_parent(tmp_path, monkeypatch):
+    from training import longrun
+    plan = arm(tmp_path)
+    parent = tmp_path/"run/train32768"
+    ckpt = parent/longrun.checkpoint(32768)
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"synthetic")
+    receipt = parent/"receipt.json"
+    change(receipt, resolved_sha="b"*64, lightning_ckpt=str(ckpt))
+    plan["control_export_sha256"] = pr.read(receipt)["export_sha256"]
+    recipe = Recipe(env={}, parent_step=32768, looks=[32768,40960], stop=40960,
+                    decay_updates=8192, parent_stage=str(parent), review=plan)
+    base = pr.read(tmp_path/"arm/resolved.json")
+    base.update(execution=dict(checkpoint_every=2048), model=dict(commit="f"*40),
+                optimizer=dict(schedule="wsd"), seed=73)
+    monkeypatch.setattr(longrun, "check_arm", lambda _: dict(
+        resolved=base, graph=b"{}", run_id="a"*64, resolved_sha="b"*64))
+    resolved, _ = recipe.resolve(tmp_path)
+    assert resolved["updates"] == 490000 and resolved["seed"] == 73
+    assert resolved["lineage"]["schedule_tail"] == dict(kind="wsd-linear", decay_start=32768,
+                                                        decay_updates=8192)
+    child = tmp_path/"child"
+    put(child/"next.json", vars(recipe))
+    put(child/"arm/resolved.json", resolved)
+    assert pr.decide(child, 32768)["decision"] == "continue"
+    pr.check(child, 32768, 40960)
+    assert not (child/"run/train32768").exists()
+    change(receipt, export_sha256="d"*64)
+    with pytest.raises(ValueError):
+        pr.check(child, 32768, 40960)

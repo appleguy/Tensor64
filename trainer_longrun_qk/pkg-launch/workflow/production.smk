@@ -28,7 +28,8 @@ if "recipe" in config:
 
     rule review_stage:
         input:
-            stamp,
+            lambda w: [*rules.prepare.output, str(Path(plan.parent_stage) / "receipt.json")]
+                      if int(w.step) == plan.parent_step else [stamp.format(step=w.step)],
             lambda w: [str(p)] if (p := Path("run/reviews/inputs") / f"{w.step}.json").exists() else []
         output:
             reviewed

@@ -31,16 +31,25 @@ class Recipe:
     control_arm_id: str | None = None
     control_run_id: str | None = None
     review: dict | None = None
+    parent_stage: str | None = None
+    decay_updates: int | None = None
 
     def __post_init__(self):
         if self.parent_step is not None:
-            raise ValueError("Fresh runs require parent_step=null. Keep branch conversions on their existing path.")
+            if (not self.parent_stage or not Path(self.parent_stage).is_absolute()
+                    or type(self.parent_step) is not int or self.parent_step <= 0
+                    or type(self.decay_updates) is not int or self.decay_updates <= 0
+                    or self.looks != [self.parent_step, self.parent_step + self.decay_updates]
+                    or self.stop != self.looks[-1] or self.env or self.finish or self.updates is not None):
+                raise ValueError("parent_step requires an isolated decay stage on the unchanged parent")
+        elif self.parent_stage is not None or self.decay_updates is not None:
+            raise ValueError("A decay stage needs a declared parent_step")
         if (not self.looks or any(type(n) is not int or n <= 0 for n in self.looks)
                 or self.looks != sorted(set(self.looks)) or not 0 < self.checkpoint_every <= self.looks[-1]):
             raise ValueError("Expected increasing look steps and a positive checkpoint interval within the run")
 
-        if self.review is not None or self.looks[-1] > 8192:
-            progress_review.validate_plan(self.review, self.looks)
+        if self.review is not None or self.parent_step or self.looks[-1] > 8192:
+            progress_review.validate_plan(self.review, self.looks, self.parent_step or 0)
             if self.checkpoint_every != 2048:
                 raise ValueError("Reviewed runs require 2048-step recovery")
 
@@ -51,6 +60,28 @@ class Recipe:
     def resolve(self, base):
         arm = check_arm(base)
         result = arm["resolved"]
+        if self.parent_step:
+            stage = Path(self.parent_stage)
+            receipt = validate_terminal_receipt(stage, step=self.parent_step,
+                run_id=arm["run_id"], resolved_sha=arm["resolved_sha"])
+            if (not receipt or receipt["export_sha256"] != self.review["control_export_sha256"]
+                    or self.parent_step not in result["looks"] or self.stop > result["updates"]
+                    or result["execution"]["checkpoint_every"] != self.checkpoint_every
+                    or result["optimizer"]["schedule"] != "wsd"
+                    or Path(receipt["lightning_ckpt"]) != stage / checkpoint(self.parent_step)):
+                raise ValueError("Expected a matching WSD parent stage and control export")
+            data = result["data"]
+            splice = data.get("splice")
+            if splice and self.parent_step < splice["start_row"]/data["global_rows"] < self.stop:
+                raise ValueError("A decay probe cannot cross a data change")
+            result["looks"] = self.looks
+            result["lineage"] = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
+                parent_resolved_sha=arm["resolved_sha"], parent_trainer_commit=result["model"]["commit"],
+                parent_checkpoint_sha256=sha256_file(stage / checkpoint(self.parent_step)),
+                schedule_tail=dict(kind="wsd-linear", decay_start=self.parent_step,
+                                   decay_updates=self.decay_updates))
+            result["run_id"] = run_id_of(result)
+            return result, arm["graph"]
         result.pop("lineage", None)
         updates = result["updates"] if self.updates is None else self.updates
         if self.looks[-1] != (updates if self.stop is None else self.stop) or self.looks[-1] > updates:
@@ -126,6 +157,8 @@ def stage(root: Path, python: str, step: int, base: Path):
     env = recipe.environment()
     out = root / "run" / f"train{step}"
     out.mkdir(parents=True, exist_ok=True)
+    if step == recipe.parent_step:
+        raise ValueError("A pinned parent is read only")
     previous = recipe.previous(step)
     if not (out / "receipt.json").exists():
         if previous and recipe.review is not None:
@@ -133,7 +166,9 @@ def stage(root: Path, python: str, step: int, base: Path):
         args = [python, "-B", "-m", "training.fit", "--world", "1", "--arm-dir", str(root / "arm"),
                 "--output", str(out), "--l1", str(L1), "--data", data["path"], "--stop-after", str(step)]
         if previous:
-            parent = out.parent / f"train{previous}"
+            parent = progress_review.stage_path(root, previous, recipe.parent_step)
+            if previous == recipe.parent_step:
+                args.append("--pinned-parent")
             if not (out / "steps.jsonl").exists():
                 bind_trace(out / "steps.jsonl", parent / "steps.jsonl", previous)
             args.extend(["--resume", str(parent / checkpoint(previous))])

@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 import sys
+import subprocess
+from urllib.request import urlopen
 import tempfile
 
 
@@ -76,14 +78,47 @@ def interval(values):
 def policy(plan, evidence, previous):
     """Positive paired effects favor the candidate. Never spend two ambiguous intervals."""
     lo, _, hi = interval(evidence["effect"])
-    _, _, everyday_hi = interval(evidence["everyday"])
+    everyday_lo, _, everyday_hi = interval(evidence["everyday"])
     if evidence.get("regression") or hi < 0 or everyday_hi < 0:
         return "hold", "Regression in the primary measure or everyday replies"
-    if lo > 0:
+    if lo > 0 and everyday_lo >= 0:
         return "continue", "Paired improvement with no measured regression"
     if previous == "investigate":
         return "hold", "Two inconclusive intervals"
     return "investigate", plan["question"]
+
+
+def verify_scores(path, evidence):
+    """Read only the configured tracking store. Never follow a URL from an input file."""
+    match = re.search(r"/runs/([a-f0-9]{32})$", evidence["evidence"])
+    if match is None:
+        raise ValueError("Missing MLflow run link")
+    rid = match[1]
+    uri = os.environ.get("MLFLOW_TRACKING_URI", "http://wrx80:5050").rstrip("/")
+    if not uri.startswith(("http://", "https://")):
+        raise ValueError("Expected an MLflow tracking server")
+    with urlopen(f"{uri}/api/2.0/mlflow/runs/get?run_id={rid}", timeout=10) as reply:
+        record = json.load(reply)["run"]
+    tags = {item["key"]: item["value"] for item in record["data"]["tags"]}
+    identity = {"tensor64.run_id": evidence["run_id"],
+                "tensor64.stage": f"train{evidence['step']}",
+                "tensor64.receipt_export_sha256": evidence["export_sha256"],
+                "tensor64.score.progress.status": "complete",
+                "tensor64.score.progress.evidence_sha256": file_digest(path)}
+    if (record["info"]["status"] != "FINISHED" or record["info"]["run_id"] != rid
+            or any(tags.get(k) != v for k, v in identity.items()) or read(path) != evidence):
+        raise ValueError("Matched score record missing or changed")
+
+
+def file_digest(path):
+    out = subprocess.check_output(["zhash", str(path)], text=True, timeout=180)
+    return digest(out.split()[0])
+
+
+def stage_path(root, step, parent):
+    if step == parent:
+        return Path(read(root / "next.json")["parent_stage"])
+    return root / "run" / f"train{step}"
 
 
 def report_path(root, step):
@@ -101,18 +136,19 @@ def review(root, step):
         next_step = looks[i+1] if i+1 < len(looks) else None
         prev = looks[i-1] if i else None
         result.update(run_id=run, next_step=next_step, plan=plan, predecessor=prev)
-        stage = root / "run" / f"train{step}"
+        stage = stage_path(root, step, parent)
         receipt = read(stage / "receipt.json")
         # A branch starts from the parent's actual receipt, bound to the child's declared lineage.
         inherited = step == parent
-        expected = plan["parent_run_id"] if inherited else run
+        expected = arm["lineage"]["parent_run_id"] if inherited else run
         if (receipt["run_id"] != digest(expected) or receipt["step"] != step
                 or receipt["status"] not in ("partial", "complete")
                 or (stage / "tracking-incomplete.json").exists()):
             raise ValueError("Unfinished or unrelated stage")
         export = digest(receipt["export_sha256"])
         result["export_sha256"] = export
-        if inherited and export != plan["control_export_sha256"]:
+        if inherited and (export != plan["control_export_sha256"]
+                          or digest(receipt["resolved_sha"]) != arm["lineage"]["parent_resolved_sha"]):
             raise ValueError("Wrong branch parent")
         data = arm["data"]
         cursor = step * data["global_rows"]
@@ -131,7 +167,7 @@ def review(root, step):
             if (prior.get("decision") not in ("continue", "investigate") or prior["run_id"] != run
                     or prior["next_step"] != step or prior["step"] != prev or prior["plan"] != plan):
                 raise ValueError("Missing or stale predecessor decision")
-            if prior["export_sha256"] != read(root / "run" / f"train{prev}/receipt.json")["export_sha256"]:
+            if prior["export_sha256"] != read(stage_path(root, prev, parent) / "receipt.json")["export_sha256"]:
                 raise ValueError("Predecessor export changed")
             previous = prior["decision"]
             spent = number(prior["gpu_hours"])
@@ -158,13 +194,15 @@ def review(root, step):
             decision, reason = "continue", "Verified parent" if inherited else "Healthy initial stage"
             result["overlay_rows"] = 0 if cursor <= splice.get("start_row", rows) else None
         else:
-            evidence = read(root / "run/reviews/inputs" / f"{step}.json")
+            evidence_file = root / "run/reviews/inputs" / f"{step}.json"
+            evidence = read(evidence_file)
             keys = dict(run_id=run, step=step, export_sha256=export, baseline_export_sha256=control,
                         primary=plan["primary"], panel_id=plan["panel_id"], scorer_id=plan["scorer_id"])
             if any(evidence.get(k) != v for k, v in keys.items()):
                 raise ValueError("Score identity, panel, scorer or control mismatch")
             if not isinstance(evidence.get("evidence"), str) or not evidence["evidence"].strip():
                 raise ValueError("Missing linked score evidence")
+            verify_scores(evidence_file, evidence)
             start = splice.get("start_row", rows)
             overlay = evidence["overlay_rows"] if cursor > start else 0
             if type(overlay) is not int or not 0 <= overlay <= max(0, cursor-start):
@@ -173,10 +211,12 @@ def review(root, step):
                 raise ValueError("Unexpected repeat or majority overlay")
             result.update(overlay_rows=overlay, evidence=evidence)
             decision, reason = policy(plan, evidence, previous)
+        if decision != "hold" and file_digest(Path(receipt["export"])) != export:
+            raise ValueError("Checkpoint export bytes changed")
         if next_step is None and decision != "hold":
             decision, reason = "complete", "Last scheduled look. " + reason
         result.update(decision=decision, reason=reason)
-    except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError, subprocess.SubprocessError) as exc:
         result.update(decision="hold", reason=str(exc))
     return result
 
