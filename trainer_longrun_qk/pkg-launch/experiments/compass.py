@@ -17,6 +17,7 @@ from n1data import corpus as data, indexed
 from n1stack.manifest import RATE_COMMIT
 from n1stack.release import no_links, read_file, strict_object, reject_constant
 from training.identity import atomic_write, check_arm, run_id_of, sha256_file
+from training.kd_identity import CLAMPS
 
 ARMS = ("ce", "kd1")
 LOOKS = [4096, 8192, 16384]
@@ -59,7 +60,7 @@ def recipe(root):
                           "data_manifest_sha256","route_clamp","engram_o4_bits","data","teacher"},
             "unknown study fields")
     require(_pin(plan["data_manifest_sha256"]), "unsealed data manifest")
-    require(type(plan["route_clamp"]) is float and plan["route_clamp"] in (0.1,1.0)
+    require(type(plan["route_clamp"]) is float and plan["route_clamp"] in CLAMPS
             and type(plan["engram_o4_bits"]) is int and plan["engram_o4_bits"] in (18,20),
             "unsupported routing or bank geometry")
     _matches(plan, {"data":dict(context=512, packing=data.PACKING, context_policy=data.POLICY,

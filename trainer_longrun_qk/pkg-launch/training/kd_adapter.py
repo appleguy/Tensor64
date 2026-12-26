@@ -52,7 +52,7 @@ class KDConfig:
     teacher_checkpoint: str | None = None
     vocab: int | None = None            # checked against the model embedding at start
     carry: int = 0                      # packer carry the data was built with (0 = matched non-overlap, 32 = carried); identity only
-    clamp: float = 0.1                  # the recipe T64_ROUTE_CLAMP (0.1 or 1.0), checked against resolved env; identity
+    clamp: float = 0.1                  # recipe T64_ROUTE_CLAMP, checked against resolved env and included in identity
     packing: str = N1DATA               # row contract of the data: n1data_pack_rows (default) or legacy_rows_of
 
     def __post_init__(self):

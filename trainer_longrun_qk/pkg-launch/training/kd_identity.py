@@ -17,7 +17,7 @@ def END_SENTINEL(length: int) -> str:
     return hashlib.sha256(b"END" + int(length).to_bytes(8, "big")).hexdigest()
 
 
-CLAMPS = (0.1, 1.0)     # T64_ROUTE_CLAMP values of the Compass arms; a recipe value, not a KD intervention
+CLAMPS = (0.1, 0.7, 1.0)  # Supported Compass KD recipe values for T64_ROUTE_CLAMP.
 
 
 def check_resolved_switches(resolved: dict, *, packing: str, carry: int, clamp: float) -> None:
@@ -34,8 +34,8 @@ def check_resolved_switches(resolved: dict, *, packing: str, carry: int, clamp: 
 def canonical_config_sha256(**fields) -> str:
     """sha256 of the canonical KD configuration: exactly CANONICAL_FIELDS, JSON with sorted keys, compact
     separators, ASCII escapes and no NaN, UTF-8 bytes. weight and temperature are floats, topk, carry and
-    overlap_prefix ints, renorm_topk a bool, clamp 0.1 or 1.0 (the recipe T64_ROUTE_CLAMP); the cache manifest and teacher checkpoint are
-    pinned by sha256."""
+    overlap_prefix ints, renorm_topk a bool, and clamp the float recipe T64_ROUTE_CLAMP.
+    The cache manifest and teacher checkpoint are pinned by sha256."""
     if set(fields) != set(CANONICAL_FIELDS):
         raise ValueError(f"canonical KD config needs exactly {CANONICAL_FIELDS}")
     clamp = fields["clamp"]
