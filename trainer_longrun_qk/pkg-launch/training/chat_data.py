@@ -40,6 +40,8 @@ def mask_row(row, statement):
         if tokens[start:start + len(QUESTION)] != QUESTION:
             raise ValueError("Expected Question: at the start of every exchange")
         inside = False
+        # Inside a reply, only LF + Question: starts a new turn.
+        # Other newlines and quoted Answer: markers are reply content.
         for i in range(start, end):
             if tokens[i] != LF:
                 continue
@@ -52,8 +54,6 @@ def mask_row(row, statement):
                 weight[first-1:i] = 1  # includes the LF before the next question
                 turns += 1
                 inside = False
-            elif inside:
-                raise ValueError("Unexpected newline in a reply")
         if not inside or first >= end:
             raise ValueError("Missing Answer: or empty final reply")
         weight[first-1:end] = 1  # includes EOS
@@ -81,8 +81,20 @@ def read_pack(folder: Path, mode: str):
             turns += mask_row(row, kind[i])
         except ValueError as e:
             raise ValueError(f"Chat row {i}: {e}") from e
-    if turns != manifest["answer_weight"]["turns"]:
-        raise ValueError("Reply count differs from the packed turns")
+    packed_turns = manifest["answer_weight"]["turns"]
+    marker_facts = {}
+    if turns != packed_turns:
+        # The packer counts every Answer: marker, even one quoted in a reply.
+        # Verify that count independently; only structural replies drive masks.
+        tokens = rows[:, 0]
+        width = CONTEXT - len(ANSWER) + 1
+        markers = tokens[:, :width] == LF
+        for offset, piece in enumerate(ANSWER[1:], start=1):
+            markers &= tokens[:, offset:offset + width] == piece
+        markers &= kind[:, None] == 0
+        if int(markers.sum()) != packed_turns:
+            raise ValueError("Answer marker count differs from the packed turns")
+        marker_facts["packed_answer_markers"] = packed_turns
     # Keep all examples, including a partial final batch, with no duplicated targets.
     pad = -n % ROWS
     if pad:
@@ -97,5 +109,5 @@ def read_pack(folder: Path, mode: str):
                  statement_targets=int(rows[:n, 4].sum(axis=1)[kind == 1].sum()),
                  manifest_sha=file_digest(folder / "manifest.json"),
                  train_sha=file_digest(folder / "planes.npy"),
-                 kind_sha=file_digest(folder / "kind.npy"))
+                 kind_sha=file_digest(folder / "kind.npy"), **marker_facts)
     return rows, facts

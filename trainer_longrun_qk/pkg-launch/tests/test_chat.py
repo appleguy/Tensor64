@@ -38,6 +38,37 @@ class MaskTests(unittest.TestCase):
         self.assertEqual(row[1, row[4] > 0].tolist(), [11, 12, LF, 11, 12, 0, 11, 12, 0])
         self.assertEqual(row[4].sum(), 9)
 
+    def test_multiline_reply_preserves_turn_masks(self):
+        question = QUESTION + [10, LF, 12] + ANSWER
+        reply = [11, LF, 12] + ANSWER + [14]
+        row = planes(question + reply + [LF] + question + [15])
+        self.assertEqual(mask_row(row, False), 2)
+        self.assertEqual(row[1, row[4] > 0].tolist(), reply + [LF, 15, 0])
+
+    def test_multiline_reply_still_rejects_unanswered_turn(self):
+        row = planes(QUESTION + [10] + ANSWER + [11, LF, 12, LF] + QUESTION + [15])
+        with self.assertRaisesRegex(ValueError, "Missing Answer"):
+            mask_row(row, False)
+
+    def test_pack_counts_quoted_markers_separately(self):
+        row = planes(QUESTION + [10] + ANSWER + [11] + ANSWER + [12])
+        manifest = dict(rows=65, identity=dict(rows=42, showings=50),
+                        answer_weight=dict(turns=130))
+
+        def read():
+            with patch.object(Path, "read_bytes", return_value=json.dumps(manifest).encode()), \
+                 patch.object(chat_data, "file_digest", return_value="digest"), \
+                 patch.object(np, "load", side_effect=[np.stack([row]*65), np.zeros(65, dtype=int)]):
+                return chat_data.read_pack(Path("."), "full")
+
+        _, facts = read()
+        self.assertEqual(facts["turns"], 65)
+        self.assertEqual(facts["packed_answer_markers"], 130)
+        self.assertEqual(facts["stream_stops"], 65)
+        manifest["answer_weight"]["turns"] += 1
+        with self.assertRaisesRegex(ValueError, "Answer marker count"):
+            read()
+
     def test_statements_and_old_style(self):
         row = planes([1, 2, 0, 3, 4])
         mask_row(row, True)
