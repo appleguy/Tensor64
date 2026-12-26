@@ -157,6 +157,33 @@ def test_no_automatic_go_if_everyday_uncertain(tmp_path):
     assert pr.decide(tmp_path, 32768)["decision"] == "investigate"
 
 
+@pytest.mark.parametrize("panel", ["facts", "everyday"])
+@pytest.mark.parametrize("metric", ["clean", "joint"])
+def test_linked_secondary_regression_holds(tmp_path, panel, metric):
+    arm(tmp_path)
+    pr.decide(tmp_path, 8192)
+    path = tmp_path / "run/reviews/inputs/32768.json"
+    # The upper bound touching zero does not veto a primary gain.
+    change(path, secondary={panel: {metric: [-4, -2, 0]}})
+    assert pr.decide(tmp_path, 32768)["decision"] == "continue"
+    pr.check(tmp_path, 32768, 65536)
+
+    change(path, secondary={panel: {metric: [-4, -2, -0.1]}})
+    with pytest.raises(ValueError):
+        pr.check(tmp_path, 32768, 65536)
+    result = pr.decide(tmp_path, 32768)
+    assert result["decision"] == "hold"
+    assert result["reason"] == f"Regression in {panel} {metric}"
+
+
+def test_malformed_secondary_interval_holds(tmp_path):
+    arm(tmp_path)
+    pr.decide(tmp_path, 8192)
+    path = tmp_path / "run/reviews/inputs/32768.json"
+    change(path, secondary={"facts": {"clean": [-4, -2]}})
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"
+
+
 def test_budget_and_real_export(tmp_path):
     plan = arm(tmp_path)
     change(tmp_path/"next.json", review={**plan, "max_gpu_hours": 0.25})

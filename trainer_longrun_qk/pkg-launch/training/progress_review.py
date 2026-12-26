@@ -81,6 +81,16 @@ def policy(plan, evidence, previous):
     everyday_lo, _, everyday_hi = interval(evidence["everyday"])
     if evidence.get("regression") or hi < 0 or everyday_hi < 0:
         return "hold", "Regression in the primary measure or everyday replies"
+    secondary = evidence.get("secondary", {})
+    if not isinstance(secondary, dict):
+        raise ValueError("Expected paired secondary metrics")
+    for panel in ("facts", "everyday"):
+        metrics = secondary.get(panel, {})
+        if not isinstance(metrics, dict):
+            raise ValueError(f"Expected paired secondary metrics for {panel}")
+        for metric in ("clean", "joint"):
+            if metric in metrics and interval(metrics[metric])[2] < 0:
+                return "hold", f"Regression in {panel} {metric}"
     if lo > 0 and everyday_lo >= 0:
         return "continue", "Paired improvement with no measured regression"
     if previous == "investigate":
