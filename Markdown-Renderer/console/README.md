@@ -34,6 +34,8 @@ Allocate the display and font storage before sizing the expert arena. Initialize
 
 Read an entire page at a menu change, with the cartridge read queue stopped. A missing or short page should leave the built-in face usable. The 15 sectors cover all printable ASCII and one extra slot. Each byte holds the high nibble first. The file has no pointers or headers. The display code never calls SD, DMA, the RSP or a font parser. The controller, cartridge schedule and build switch belong in the console driver.
 
+The `sc64/n1` build enables this renderer with `T64_HIRES=1`. On its prompt menu, Z or R cycles the built-in CRT face and the available `t64n1/body.i4` and `t64n1/pixel.i4` faces on the SD card. The driver uses one reusable 7,680-byte SD page buffer. All faces fit the same 16 × 10 cells. Changing face leaves the layout size fixed.
+
 ## Rebuild the pages
 
 Only the offline baker uses FreeType. It calls FT_LOAD_TARGET_LIGHT with grayscale coverage, aligns each face on its baseline and rejects clipped or indistinguishable glyphs. The project’s [font study](../experiments/font_pareto_v1/RESULTS.md) supplied the two pixel faces. All three are SIL Open Font License 1.1. Keep their notices with copies of the assets.
@@ -41,7 +43,7 @@ Only the offline baker uses FreeType. It calls FT_LOAD_TARGET_LIGHT with graysca
 | Page | Original face and terms | Horizontal × vertical ppem | Baseline |
 |---|---|---:|---:|
 | body | [IBM Plex Mono Regular](../fonts/IBM_PLEX_MONO_OFL.txt) | 23 × 10 | 8 |
-| terminal | [VT323](../experiments/font_pareto_v1/fonts/vt323-OFL.txt) | 32 × 12 | 8 |
+| terminal | [VT323](../experiments/font_pareto_v1/fonts/vt323-OFL.txt) | 40 × 12 | 8 |
 | pixel | [Press Start 2P](../experiments/font_pareto_v1/fonts/pressstart-OFL.txt) | 16 × 8 | 8 |
 
 Run these commands from `Markdown-Renderer/`. Generated pages go into the build directory for comparison. The first path matches the pinned Google Fonts revision used by the existing offline font recipe.
