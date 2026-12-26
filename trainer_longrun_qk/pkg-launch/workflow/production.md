@@ -103,4 +103,19 @@ pass embeddings. The inherited graph remains the recipe binding, and Lightning
 records the native M1 forward and the actual model and optimizer source digests.
 M1 stage resumes use checkpoints from the same arm and trained depth.
 
+For graph ingestion, export the 128-expert, top-16, half-shared M1 topology
+from the package directory with the trainer environment.
+
+```sh
+KERAS_BACKEND=torch python -B -m n1stack.m1_graph --passes 2 "$OUT/m1-2p.keras.json"
+KERAS_BACKEND=torch python -B -m n1stack.m1_graph --passes 3 "$OUT/m1-3p.keras.json"
+```
+
+These are weight-free Keras Functional graphs with native block call
+boundaries. The five core layers have separate calls for each visit. The
+post-lookup dense output feeds every anchor mix, and the gather and readout
+share a layer. Native parameter references and visit indices are in the
+layer configs and call arguments. Use these exports for topology inspection.
+The training recipe uses its own graph binding.
+
 Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a
