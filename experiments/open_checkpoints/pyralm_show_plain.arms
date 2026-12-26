@@ -1,0 +1,4 @@
+show46/PyraLM-100M-fp32 EmotionMachine/PyraLM-100M 3e718b7d2d6ea32dbd0d7d8abbca540c0864ecf7 --long show-prompts.tsv --long-modes plain --max-new 512 --trust-code
+show46/PyraLM-100M-w4w8gptq EmotionMachine/PyraLM-100M 3e718b7d2d6ea32dbd0d7d8abbca540c0864ecf7 --long show-prompts.tsv --long-modes plain --max-new 512 --trust-code --w4-body w8 --w4-calib /srv/wNVM/t64/raw-fresh2-20261214/fineweb_edu_dedup_train-00004-of-00234.jsonl
+show46/PyraLM-50M-fp32 EmotionMachine/PyraLM-50M c782811db316b94366e667b39425e92dcd7fbc5c --long show-prompts.tsv --long-modes plain --max-new 512 --trust-code
+show46/PyraLM-50M-w4w8gptq EmotionMachine/PyraLM-50M c782811db316b94366e667b39425e92dcd7fbc5c --long show-prompts.tsv --long-modes plain --max-new 512 --trust-code --w4-body w8 --w4-calib /srv/wNVM/t64/raw-fresh2-20261214/fineweb_edu_dedup_train-00004-of-00234.jsonl

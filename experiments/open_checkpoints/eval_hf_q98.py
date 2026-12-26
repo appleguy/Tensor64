@@ -14,7 +14,7 @@ divide by characters); free answers are 10 greedy tokens.
 one conversation, greedy through generate(), no newline cut, stopped by the model's own stop ids or a budget of
 min(--max-new, context - prompt). --long-modes: think and nothink are the native chat template with
 enable_thinking True and False, raw is the 'Question: ...\nAnswer:' wrapper, chatml is a plain ChatML turn for
-cards that document one and ship no template. Writes long.json with the rendered
+cards that document one and ship no template; plain is the prompt text alone, without BOS. Writes long.json with the rendered
 prefix, whether it left a think block open, every raw id and whether the reply stopped or was truncated. It
 scores nothing.
 """
@@ -228,10 +228,13 @@ def long_replies(args, model, tk, bos, stops, info):
     records = []
     sampling = {k: v for k, v in (('temperature', args.temperature), ('top_p', args.top_p)) if v is not None}
     for mode in args.long_modes.split(','):
-        assert mode in ('think', 'nothink', 'raw', 'chatml'), mode
+        assert mode in ('think', 'nothink', 'raw', 'chatml', 'plain'), mode
         for row in prompts:
-            kwargs = {} if mode in ('raw', 'chatml') else dict(enable_thinking=mode == 'think')
-            if mode == 'raw':
+            kwargs = {} if mode in ('raw', 'chatml', 'plain') else dict(enable_thinking=mode == 'think')
+            if mode == 'plain':       # the prompt alone: no template, no BOS
+                prefix = row['prompt']
+                ids = tk(prefix, add_special_tokens=False).input_ids
+            elif mode == 'raw':
                 prefix = f"Question: {row['prompt']}\nAnswer:"
                 ids = bos + tk(prefix, add_special_tokens=False).input_ids
             elif mode == 'chatml':
@@ -391,7 +394,7 @@ def score(args):
     args.out.mkdir(parents=True, exist_ok=True)
     if args.long:
         return long_replies(args, model, tk, bos, stops, dict(model=args.model, revision=args.revision,
-                                                         stop_tokens=sorted(stops), loading=bad))
+                                                         stop_tokens=sorted(stops), loading=bad, bos=bos, weight_quant=quant))
     info = dict(model=args.model, revision=getattr(model.config, '_commit_hash', None), chat=args.chat,
                 parameters=sum(p.numel() for p in model.parameters()), gen_tokens=GEN_TOKENS, bos=bos, trust_code=args.trust_code,
                 config_overrides=args.set, weight_quant=quant, stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
