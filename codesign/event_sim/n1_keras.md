@@ -8,6 +8,7 @@ schedule default. Both commands accept the same policies.
 | --- | --- | --- |
 | Keras 3 Functional JSON or flat ONNX | topology | NetworkX node-link JSON, no cost |
 | Tied dense Keras projection graph | dense-screen | Existing ArmSpec cost screen only |
+| Static single-position Keras or ONNX graph | projection-tick | Packed projection traffic, resource schedule, explicit operator cuts |
 | N1 ctrl, KEEP8, passbias | structure | Validated N1 workload |
 | N1 ctrl, KEEP8 | cold | Single-token schedule and memory placement |
 | N1 ctrl | m19 | Replay of the archived resident schedule |
@@ -23,6 +24,27 @@ history and visit a layer uses. Nested Keras layers remain opaque. ONNX reads
 the outer graph without loading external weights. Embedded initializers are
 parsed in memory. Nested control flow and sparse initializers are unsupported.
 Keep the original model for operator attributes and arithmetic.
+
+### Lower supported projections
+
+`python -m codesign.event_sim.model_graph GRAPH --policy projection-tick`
+lowers bias-free linear Keras Dense, ONNX MatMul with a rank-two initializer,
+and one-row ONNX Gemm with an optional transposed weight. Activation leading
+dimensions must be statically one. W4 uses 32-output × 64-input tiles with
+eight bytes of scales per tile. Add `--w8-weight NAME` for a 512-input weight
+with full 128-output bands. NAME is the ONNX initializer or Keras layer name.
+The schedule uses two PI staging buffers and tracks their last readers.
+
+The result separates bytes read per call from bytes stored per shared weight.
+Every unsupported call appears in `operator_cuts` and preserves dependencies
+as a fence of unknown cost. The reported schedule assumes immediate completion
+at those cuts. It prices cart-sourced projections and cannot predict full
+decode latency, SD placement or memory fit by itself.
+
+`python -m codesign.event_sim.haidass_tick --context 128 384` authors the
+Haidass 146M Instruct shape graph from its pinned source architecture and
+uses the same projection path. Its stateful cuts have cache bounds and a
+separate attention service estimate. It requires no checkpoint weights.
 
 Use the [M1 export](../../trainer_longrun_qk/pkg-launch/workflow/production.md)
 for M1. Its two depths have 38 calls and 87 edges or 54 calls and 128 edges,

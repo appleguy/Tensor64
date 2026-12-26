@@ -73,7 +73,7 @@ def _tensor_metadata(info):
 
 def onnx_graph(model):
     import networkx as nx
-    from onnx import AttributeProto, shape_inference
+    from onnx import AttributeProto, helper, shape_inference
 
     # Native inference fills value_info when definitions are available. Opaque
     # custom ops may leave ranks or dimensions unknown. Never substitute 1.
@@ -97,7 +97,9 @@ def onnx_graph(model):
         if any(a.type in (AttributeProto.GRAPH, AttributeProto.GRAPHS) for a in call.attribute):
             raise ValueError("nested ONNX graphs require explicit control-flow lowering")
         node = f"op:{i}"
-        g.add_node(node, op=call.op_type, domain=call.domain, name=call.name)
+        attrs = {a.name: helper.get_attribute_value(a) for a in call.attribute
+                 if a.type in (AttributeProto.INT, AttributeProto.FLOAT)}
+        g.add_node(node, op=call.op_type, domain=call.domain, name=call.name, attrs=attrs)
         for slot, tensor in enumerate(call.input):
             if tensor:
                 if tensor not in sources:
@@ -115,7 +117,7 @@ def onnx_graph(model):
     return g
 
 
-def topology(path):
+def load_graph(path):
     import networkx as nx
 
     if path.suffix.lower() == ".onnx":
@@ -125,6 +127,13 @@ def topology(path):
         g = keras_graph(json.loads(path.read_text()))
     require(all("op" in data for _, data in g.nodes(data=True)), "missing producer in graph")
     require(nx.is_directed_acyclic_graph(g), "cyclic graph, expected explicit unrolled calls")
+    return g
+
+
+def topology(path):
+    import networkx as nx
+
+    g = load_graph(path)
     g.graph["scope"] = "topology only"
     return nx.node_link_data(g, edges="edges")
 
@@ -138,10 +147,11 @@ def main(argv=None, *, default_policy="topology"):
     from .resource_dag import chrome_trace
 
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("graph", type=Path, help="Keras Functional JSON or topology-only ONNX")
+    cli.add_argument("graph", type=Path, help="Keras Functional JSON or ONNX")
     cli.add_argument("--stack", type=Path, default=DEFAULT_STACK)
     cli.add_argument("--planner", type=Path, default=DEFAULT_PLANNER)
-    cli.add_argument("--policy", choices=("cold", "m19", "structure", "dense-screen", "topology"), default=default_policy)
+    cli.add_argument("--policy", choices=("cold", "m19", "structure", "dense-screen", "projection-tick", "topology"), default=default_policy)
+    cli.add_argument("--w8-weight", action="append", default=[], help="projection-tick weight identity to price at W8")
     cli.add_argument("--context", type=int, help="dense-screen KV history length (default 128)")
     cli.add_argument("--lookahead", type=int, default=4, help="earliest PI prefetch, in operations")
     cli.add_argument("--out", type=Path)
@@ -151,10 +161,12 @@ def main(argv=None, *, default_policy="topology"):
     dest = [p.resolve() for p in (args.out, args.plan_out, args.trace) if p]
     if len(set(dest)) != len(dest) or args.graph.resolve() in dest:
         cli.error("choose separate paths for graph and outputs")
-    if args.policy in ("structure", "dense-screen", "topology") and (args.plan_out or args.trace):
-        cli.error(f"{args.policy} has no schedule or plan")
+    if args.policy in ("structure", "dense-screen", "projection-tick", "topology") and (args.plan_out or args.trace):
+        cli.error(f"{args.policy} does not export a trace or plan")
     if args.context is not None and args.policy != "dense-screen":
         cli.error("--context applies only to dense-screen")
+    if args.w8_weight and args.policy != "projection-tick":
+        cli.error("--w8-weight applies only to projection-tick")
     protected = (args.stack.resolve(), args.planner.resolve())
     for path in dest:
         if path.exists() or path.is_symlink() or not path.parent.is_dir() or not os.access(path.parent, os.W_OK | os.X_OK) or any(path.is_relative_to(root) for root in protected):
@@ -164,6 +176,9 @@ def main(argv=None, *, default_policy="topology"):
     elif args.policy == "dense-screen":
         from .dense_keras import screen
         evidence = screen(args.graph, 128 if args.context is None else args.context)
+    elif args.policy == "projection-tick":
+        from .projection_tick import evaluate
+        evidence = evaluate(load_graph(args.graph), w8_weights=args.w8_weight)
     else:
         evidence, plan, schedule = simulate_keras(args.graph, planner=args.planner,
                                                 stack=args.stack, lookahead=args.lookahead, policy=args.policy)

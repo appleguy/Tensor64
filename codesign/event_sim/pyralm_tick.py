@@ -13,14 +13,13 @@ import json
 from math import ceil, isfinite
 from pathlib import Path
 
+from .gemv_layout import Matrix, TILE_BYTES
 from .resource_dag import Task, chrome_trace, schedule_tasks
 
 KV_HEADS, HEAD_DIM = 2, 64
 WINDOW, VOCAB, HEAD_ROWS = 16, 16384, 128
-TILE_BYTES = 1032
 TICK_HZ = 46_875_000
 MIB = 1 << 20
-DMA_LIMIT = 64 << 10
 SD_BUFFER = 128 << 10
 SCENARIOS = ("cart", "pinned", "sd-serial", "sd-overlap")
 RDRAM_BYTES = 8 * MIB
@@ -58,25 +57,6 @@ MODELS = {
 }
 DEFAULT_SHAPE = MODELS["50m"]
 W8_BLOCK = DEFAULT_SHAPE.w8_block
-
-
-@dataclass(frozen=True)
-class Matrix:
-    name: str
-    rows: int
-    columns: int
-
-    @property
-    def tiles(self) -> tuple[int, int]:
-        return ceil(self.rows / 32), ceil(self.columns / 64)
-
-    def slabs(self):
-        row_tiles, col_tiles = self.tiles
-        row_bytes = col_tiles * TILE_BYTES
-        batch = DMA_LIMIT // row_bytes
-        for first in range(0, row_tiles, batch):
-            tiles = min(batch, row_tiles - first) * col_tiles
-            yield tiles * TILE_BYTES, tiles * 32 * 64
 
 
 def matrices(layer: int, shape: PyraShape = DEFAULT_SHAPE) -> tuple[Matrix, ...]:
