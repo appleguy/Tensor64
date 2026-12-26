@@ -241,15 +241,17 @@ def long_replies(args, model, tk, bos, stops, info):
             with torch.inference_mode():
                 out = model.generate(x, attention_mask=torch.ones_like(x), max_new_tokens=budget, do_sample=False,
                                      num_beams=1, repetition_penalty=1.0, no_repeat_ngram_size=0,
-                                     eos_token_id=stop_ids, pad_token_id=pad)
+                                     eos_token_id=stop_ids, pad_token_id=pad,
+                                     **(dict(stop_strings=args.stop_string, tokenizer=tk) if args.stop_string else {}))
             new = out[0, len(ids):].tolist()
-            stopped = bool(new) and new[-1] in stops
+            stopped, text = bool(new) and new[-1] in stops, tk.decode(new, skip_special_tokens=False)
+            string = next((t for t in args.stop_string if t in text), None)     # a turn end spelled in several tokens
             records.append(dict(row, mode=mode, template_kwargs=kwargs, prefix=prefix, prompt_ids=ids,
                                 think_open=prefix.rfind('<think>') > prefix.rfind('</think>'), budget=budget, ids=new,
-                                text=tk.decode(new, skip_special_tokens=False),
-                                end='stop' if stopped else 'truncated', terminal_id=new[-1] if stopped else None))
+                                text=text, stop_string=string, end='stop' if stopped or string else 'truncated',
+                                terminal_id=new[-1] if stopped else None))
         print(mode, len(prompts), 'replies', flush=True)
-    info.update(mode='long', modes=args.long_modes, max_new=args.max_new, context=context, prompts=len(prompts),
+    info.update(mode='long', modes=args.long_modes, stop_strings=args.stop_string, max_new=args.max_new, context=context, prompts=len(prompts),
                 replies=len(records), truncated=sum(r['end'] == 'truncated' for r in records),
                 new_tokens_max=max(len(r['ids']) for r in records),
                 new_tokens_mean=sum(len(r['ids']) for r in records) / len(records),
@@ -412,6 +414,7 @@ def main():
     p.add_argument('--long', type=Path, metavar='PROMPTS_TSV', help='separate long generation on these prompts')
     p.add_argument('--long-modes', default='think,nothink')
     p.add_argument('--max-new', type=int, default=1024)
+    p.add_argument('--stop-string', action='append', default=[], help='--long: also stop at this text')
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
