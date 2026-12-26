@@ -64,6 +64,29 @@ def test_execution_and_old_checkpoint():
         check_lineage_identity(dict(old, seed=74), new, None)
 
 
+def test_wg_split_preserves_m1_control(tmp_path):
+    from copy import deepcopy
+
+    env = dict(T64_M1="1", T64_PASSES="3", T64_EXPERTS="128", T64_EXPERT_HIDDEN="128",
+               T64_HYBRID_SHARED="64", T64_TOPK="16", T64_TILE="1", T64_RAGGED_LAYOUT="compact",
+               T64_RAGGED_TUNE="1", T64_EXPERT_BF16_CACHE="1", T64_COMPILE_VISIT="1", T64_EXPERT_GAIN="5.657")
+    recipe = dict(seed=73, updates=490000, optimizer={"lr": 0.0016}, env=env,
+                  data=dict(global_rows=64, micro_rows=32, context=512, path="data"),
+                  execution=dict(checkpoint_every=2048), model=dict(commit="old"))
+    study = Study("4090", "base", sys.executable, "a" * 40, ["wg-split"], ["cur"])
+    with patch("training.profile_study.check_arm",
+               side_effect=lambda _: dict(run_id="m1", graph=b"graph", resolved=deepcopy(recipe))):
+        ctl, split = [study.prepare("cur", mode, tmp_path / mode) for mode in ("ctl", "wg-split")]
+        assert ctl["env"] == env
+        assert split["env"] == {**env, "T64_RAGGED_WG_SPLIT": "1"}
+        assert ctl["run_id"] != split["run_id"]
+        for key in ("seed", "updates", "optimizer", "data"):
+            assert ctl[key] == split[key] == recipe[key]
+        env["T64_PASSES"] = "2"
+        with pytest.raises(ValueError, match="M1-3P"):
+            study.prepare("cur", "ctl", tmp_path / "wrong")
+
+
 @pytest.mark.parametrize("precreated", [False, True])
 def test_parent_profile_preserves_recipe_and_binds_trace(tmp_path, precreated):
     from training.identity import sha256_file

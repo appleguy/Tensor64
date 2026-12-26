@@ -39,6 +39,9 @@ The primary timer spans all clean updates and inter-step work, excluding warmup,
 | `T64_RAGGED_LAYOUT=transpose` | Cache transposed BF16 gate and private up weights for backward | Time including refresh, extra cache bytes and gradient parity |
 | `T64_RAGGED_LAYOUT=retain` | Wide only. Reuse BF16 forward route values in the compiled FP32 mix gradient | Extra retained bytes, gradient drift and whole-update rate |
 | `T64_MUON_FUSED_FP32=1` | Triangular FP32 products in eligible fast Muon expert buckets | Optimizer time and state, loss and gradient drift |
+| `T64_RAGGED_WG_SPLIT=1` | On tuned SM89 compact 128×128 top-16, give two CTAs disjoint output-channel stripes for each gate/down weight gradient | Compare the same M1-3P arm with `"card": "4090", "shapes": ["cur"], "candidates": ["wg-split"]` |
+
+For `wg-split`, point `base` at the existing fresh M1-3P compact arm. The resolver preserves its architecture, seed, data geometry and learning-rate horizon. Use `"kernels": false` for the paired whole-update run. The report requires a traced weight-gradient launch and reports the effective stripe count for both arms. Check model and optimizer fingerprints and loss and gradient-norm equality before evaluating throughput.
 
 For an isolated layout diagnostic, `ragged_bench.py --layouts 0,compact,transpose` uses the trainer's device settings and cached weights. Select the actual `--tokens` (micro rows × 512) and `--experts 64 --hidden 256 --shared-up 128 --topk 8` or `--experts 128 --hidden 128 --shared-up 64 --topk 16`. The benchmark checks forward and all gradients against the first layout. Hot kernel times exclude routing, optimizer work and weight changes. Extra transpose refresh time and cache bytes are per expert stack. Whole-update time includes all stacks and cache misses. For tile-only runs, `--modes adopted` reads the loaded device entry. The historical eight-warp `tune` is now `legacy-8w`.
 

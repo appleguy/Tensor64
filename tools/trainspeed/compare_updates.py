@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, median
 
 
-MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32", "T64_RAGGED_COMPACT_TILES", "T64_RAGGED_FUSED_SILU")
+MODES = ("T64_RAGGED_LAYOUT", "T64_MUON_FUSED_FP32", "T64_RAGGED_COMPACT_TILES", "T64_RAGGED_FUSED_SILU", "T64_RAGGED_WG_SPLIT")
 
 
 def read_profile(root):
@@ -48,6 +48,9 @@ def read_profile(root):
                 or (runtime["tiles"][0], runtime["tiles"][2]) != expected
                 or summary["micro_rows"] != (8 if cap == [8, 6] else 32)):
             raise ValueError("Fused SiLU study did not run the adopted card and shape path")
+    if env.get("T64_RAGGED_WG_SPLIT") == "1":
+        if runtime.get("weight_grad_parts") != 2 or not summary.get("candidate_calls_per_update", {}).get("_weight_grad"):
+            raise ValueError("Requested split weight gradient was not observed on the active path")
     return summary, identity, steps
 
 
@@ -68,6 +71,7 @@ def describe(summary, identity, steps):
                 requested_engine=summary.get("requested_engine", identity["identity"]["engine"]),
                 engine=identity["identity"]["engine"], effective_muon=summary.get("effective_muon"),
                 layout=summary["runtime"]["layout"], tiles=summary["runtime"].get("tiles"),
+                weight_grad_parts=summary["runtime"].get("weight_grad_parts"),
                 mode={k: env.get(k, "0") for k in MODES},
                 trace_calls_per_update=summary.get("candidate_calls_per_update", {}),
                 reported_micro=env.get("T64_MICRO_ROWS"), seconds_per_update=seconds / len(clean),
@@ -96,8 +100,14 @@ def compare(control, candidate):
                 or b["runtime"]["tiles"][2] != [128, 4]
                 or a["runtime"]["tiles"][1::2] != b["runtime"]["tiles"][1::2]):
             raise ValueError("Combined tile profile differs from the specified compact control")
-    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded", "fused_silu", "fused_silu_requested") and not (combined and k == "tiles")}
+    runtime = {k: v for k, v in a["runtime"].items() if k not in ("layout", "syrk_loaded", "fused_silu", "fused_silu_requested", "weight_grad_parts") and not (combined and k == "tiles")}
     matching(runtime, b["runtime"], runtime)
+    if b["env"].get("T64_RAGGED_WG_SPLIT") == "1":
+        if (a["runtime"].get("weight_grad_parts") != 1 or a["runtime"]["layout"] != "compact"
+                or a["capability"] != [8, 9] or a["micro_rows"] != 32
+                or a["env"].get("T64_M1") != "1" or a["runtime"]["passes"] != 3
+                or any(a["env"].get(k, "0") != b["env"].get(k, "0") for k in MODES[:-1])):
+            raise ValueError("Split weight-gradient study requires the matching M1-3P compact control")
     if a["mlflow_run_id"] == b["mlflow_run_id"]:
         raise ValueError("Same MLflow run supplied twice")
     for k in a["env"].keys() | b["env"].keys():

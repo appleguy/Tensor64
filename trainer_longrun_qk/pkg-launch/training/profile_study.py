@@ -46,7 +46,8 @@ MODES = {"ctl": {}, "compact": {"T64_RAGGED_LAYOUT": "compact"},
          "transpose": {"T64_RAGGED_LAYOUT": "transpose"}, "retain": {"T64_RAGGED_LAYOUT": "retain"},
          "muon": {"T64_MUON_FUSED_FP32": "1"},
          "compact-tiles": {"T64_RAGGED_LAYOUT": "compact", "T64_RAGGED_COMPACT_TILES": "1"},
-         "fused-silu": {"T64_RAGGED_FUSED_SILU": "1"}}
+         "fused-silu": {"T64_RAGGED_FUSED_SILU": "1"},
+         "wg-split": {"T64_RAGGED_WG_SPLIT": "1"}}
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,9 @@ class Study:
             raise ValueError("fused-silu uses one matched shape and no kernel sweep")
         if "retain" in self.candidates and self.shapes != ["wide"]:
             raise ValueError("Use shapes=['wide'] for the top-8 retain experiment")
+        if "wg-split" in self.candidates and (self.candidates != ["wg-split"] or self.shapes != ["cur"]
+                                             or self.card != "4090" or self.kernels):
+            raise ValueError("wg-split uses one current compact M1-3P pair on 4090")
         if not isinstance(self.kernels, bool):
             raise ValueError("kernels must be a boolean")
         if not isinstance(self.fused_first, bool) or (self.fused_first and self.candidates != ["fused-silu"]):
@@ -90,11 +94,27 @@ class Study:
     def prepare(self, shape, mode, folder):
         arm = check_arm(Path(self.base))
         recipe = arm["resolved"]
-        w, s = CARDS[self.card], SHAPES[shape]
+        w = CARDS[self.card]
         if self.parent_checkpoint is not None:
             return self.prepare_parent(arm, shape, mode, folder)
         env = recipe["env"]
-        for key in ("T64_ATTN_GATE", "T64_ATTN_GATE_START", "T64_RAGGED_LAYOUT",
+        if self.candidates == ["wg-split"]:
+            expected = dict(T64_M1="1", T64_PASSES="3", T64_EXPERTS="128", T64_EXPERT_HIDDEN="128",
+                            T64_HYBRID_SHARED="64", T64_TOPK="16", T64_TILE="1", T64_RAGGED_LAYOUT="compact",
+                            T64_RAGGED_TUNE="1", T64_EXPERT_BF16_CACHE="1", T64_COMPILE_VISIT="1")
+            if (any(env.get(key) != value for key, value in expected.items())
+                    or [recipe["data"][key] for key in ("global_rows", "context", "micro_rows")] != [64, 512, 32]
+                    or recipe.get("lineage") or env.get("T64_RAGGED_WG_SPLIT", "0") != "0"):
+                raise ValueError("wg-split requires the unmodified fresh M1-3P compact control")
+        else:
+            self.set_shape(recipe, w, shape, mode)
+        env.update(MODES[mode])
+        return self.write_fresh(arm, shape, mode, folder, w)
+
+    def set_shape(self, recipe, w, shape, mode):
+        s = SHAPES[shape]
+        env = recipe["env"]
+        for key in ("T64_ATTN_GATE", "T64_ATTN_GATE_START", "T64_RAGGED_LAYOUT", "T64_RAGGED_WG_SPLIT",
                     "T64_MUON_FUSED_FP32", "T64_ROWADAM_COMPACT", "T64_RAGGED_COMPACT_TILES",
                     "T64_RAGGED_FUSED_SILU"):
             env.pop(key, None)
@@ -113,8 +133,10 @@ class Study:
             if self.card == "3070" and shape == "wide":
                 env["T64_RAGGED_COMPACT_TILES"] = "1"
             recipe["seed"] = 73
-        env.update(MODES[mode])
         recipe["data"]["micro_rows"] = w.micro
+
+    def write_fresh(self, arm, shape, mode, folder, w):
+        recipe = arm["resolved"]
         # Profiling starts fresh, including on a base whose first look was later.
         stop = min(w.stop, recipe["updates"])
         window = w.skip + w.clean + w.events + w.trace + 2  # final two memory samples

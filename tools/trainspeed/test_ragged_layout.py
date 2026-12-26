@@ -122,8 +122,9 @@ class LayoutTest(unittest.TestCase):
         inputs = tuple(torch.randn(n, w, generator=gen, requires_grad=True) for w in (512, 512, p, k))
         dy = torch.randn(n, 512, generator=gen) * 0.001
 
-        def step(mode):
+        def step(mode, split=False):
             r._LAYOUT = mode
+            r._WG_SPLIT = split
             for v in (*inputs, *params):
                 v.grad = None
             y, counts = r.ragged_experts(*inputs[:3], expert, *params, inputs[3])
@@ -140,11 +141,14 @@ class LayoutTest(unittest.TestCase):
         opt.step()
         updated = tuple(w.detach().clone() for w in params)
         modes = ("retain", "transpose", "compact") if k == 8 else ("transpose", "compact")
-        for mode in modes:
+        variants = [(mode, False) for mode in modes]
+        if cap == (8, 9) and k == 16:
+            variants.append(("compact", True))
+        for mode, split in variants:
             with torch.no_grad():
                 for w, old in zip(params, initial):
                     w.copy_(old)
-            got = step(mode)
+            got = step(mode, split)
             for name, a, b in zip(("out", "a", "b", "shared", "mix", "gate", "up", "down"), ref, got):
                 with self.subTest(layout=mode, tensor=name):
                     if mode == "retain" and name == "mix":
@@ -162,6 +166,9 @@ class LayoutTest(unittest.TestCase):
 
     def test_current_balanced(self):
         self._compare((8, 6), 128, 128, 16, False)
+
+    def test_current_sm89_weight_grad_split(self):
+        self._compare((8, 9), 128, 128, 16, True)
 
 
 if __name__ == "__main__":

@@ -432,6 +432,10 @@ class Probe:
                                       "compact" if calls["_compact_mul"] else
                                       "transpose" if calls["_transpose_tiles"] else "0")
             r["runtime"]["fused_silu"] = bool(getattr(ragged, "_FUSED_SILU", False) and calls["_compact_mul"] and r["runtime"]["layout"] == "compact")
+            if calls["_weight_grad"] and hasattr(ragged, "weight_grad_parts"):
+                rt = r["runtime"]
+                rt["weight_grad_parts"] = ragged.weight_grad_parts(rt["layout"] == "compact", rt["experts"],
+                                                                    rt["hidden"], rt["topk"])
             r["runtime"]["engine"] = module.identity["engine"]
             r["requested_engine"] = module.identity["requested_engine"]
             r["effective_muon"] = "syrk" if calls["_syrk"] else "torch"
@@ -493,7 +497,7 @@ class Probe:
                 "kernels_per_update": len(dev) / n,
                 "candidate_calls_per_update": {
                     key: sum(count for name, count in kcount.items() if key in name) / n
-                    for key in ("_compact_mul", "_transpose_tiles", "_syrk")},
+                    for key in ("_compact_mul", "_transpose_tiles", "_syrk", "_weight_grad")},
                 "top_kernels_ms_per_update": [[a, b, kcount[next(k for k in kern if k[:140] == a)] / n] for a, b in top(kern, 30)],
                 "kernels_by_phase_ms_per_update": {p: top(d, 6) for p, d in phase_kern.items()},
                 "phase_kernel_total_ms_per_update": {p: sum(d.values()) / 1000 / n for p, d in phase_kern.items()},

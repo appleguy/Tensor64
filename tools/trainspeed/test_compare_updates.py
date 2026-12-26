@@ -99,6 +99,22 @@ class ProfilePair(unittest.TestCase):
 
 
 class CombinedTiles(ProfilePair):
+    def test_wg_split_requires_observed_parts(self):
+        for i, root in enumerate(self.roots):
+            path = root / "summary.json"
+            item = json.loads(path.read_text())
+            item.update(capability=[8, 9], micro_rows=32, candidate_calls_per_update={"_weight_grad": 90})
+            item["env"].update(T64_RAGGED_LAYOUT="compact", T64_M1="1")
+            item["runtime"].update(layout="compact", passes=3, weight_grad_parts=1 + i)
+            if i:
+                item["env"]["T64_RAGGED_WG_SPLIT"] = "1"
+            path.write_text(json.dumps(item))
+        self.assertEqual(compare(*self.roots)["candidate"]["weight_grad_parts"], 2)
+        item["runtime"]["weight_grad_parts"] = 1
+        path.write_text(json.dumps(item))
+        with self.assertRaisesRegex(ValueError, "not observed"):
+            compare(*self.roots)
+
     def test_combined_tiles_keeps_other_matching_checks(self):
         for i, root in enumerate(self.roots):
             path = root / 'summary.json'

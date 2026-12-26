@@ -31,6 +31,7 @@ assert _LAYOUT in ("0", "compact", "transpose", "retain"), _LAYOUT
 # T64_RAGGED_FUSED_SILU=1: fuse PyTorch SiLU into the compact multiply kernel. Same BF16 rounding
 # boundaries and backward; the ordinary F.silu plus _compact_mul path stays the default. Default 0.
 _FUSED_SILU = os.environ.get("T64_RAGGED_FUSED_SILU", "0") == "1"
+_WG_SPLIT = os.environ.get("T64_RAGGED_WG_SPLIT", "0") == "1"
 _wt_cache = {}
 # (PAIR_CFG (num_warps, BK), HG_SPLIT (dot warps, dot BK, epilogue rows, epilogue warps) or None,
 #  OUT_CFG _out (BN, num_warps), WG_CFG _weight_grad (BN, BK, num_warps))
@@ -50,6 +51,13 @@ if (os.environ.get("T64_RAGGED_COMPACT_TILES") == "1" and _cap == (8, 6)
 
 D = 512
 BM = 64
+
+
+def weight_grad_parts(compact, experts, hidden, topk):
+    """Stripe the output channels only. Each stripe still reduces every routed row in order."""
+    if not compact or _cap != (8, 9):
+        return 1
+    return 2 if hidden == 256 or (_WG_SPLIT and (experts, hidden, topk) == (128, 128, 16)) else 1
 
 
 def _layout(cap, masters, k, shared, views):
@@ -478,7 +486,7 @@ class Ragged(torch.autograd.Function):
         grid = (e_ * (D // wn),)
         # On sm89 expose more independent output tiles for 64 wide experts.
         # Adjacent CTAs reuse R. Neither the reduction nor the master layout changes.
-        parts = 2 if compact and _cap == (8, 9) and h_ == 256 else 1
+        parts = weight_grad_parts(compact, e_, h_, k)
         wide = (grid[0] * parts,)
         ldu = p_ if compact else h_
         _weight_grad[wide](hm, dy, t["tok"], t["off"], _master_grad(d_master), h_, h_, True, D, wn, wk, parts, num_warps=ww)
