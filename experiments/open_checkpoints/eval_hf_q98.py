@@ -106,6 +106,8 @@ def score(args):
     config = AutoConfig.from_pretrained(args.model, **code)
     if isinstance(getattr(config, 'mamba2', None), dict):
         config.mamba2['use_mem_eff_path'] = False      # Pebble: as in the earlier doc128 scoring on flux
+    if getattr(config, 'use_fla', False):
+        config.use_fla = False      # GPT-X3: plain PyTorch path, so padded and unpadded rows use one backend
     model, loading = AutoModelForCausalLM.from_pretrained(args.model, config=config, dtype=torch.float32,
                                                           output_loading_info=True, **code)
     bad = {k: sorted(loading[k]) for k in ('missing_keys', 'unexpected_keys', 'mismatched_keys') if loading.get(k)}
@@ -128,6 +130,8 @@ def score(args):
                                       enable_thinking=False)          # Qwen3: non-thinking; others ignore it
         return tk(text + tail.lstrip(' '), add_special_tokens=False).input_ids
 
+    pad_check = []
+
     @torch.inference_mode()
     def losses(pairs):
         made, merged = [], []
@@ -140,6 +144,7 @@ def score(args):
             assert 0 < start < len(full), (p, c)
             made.append((full, start))
         out = []
+        alone = []
         for a in range(0, len(made), args.batch):
             part = made[a:a + args.batch]
             width = max(len(f) for f, _ in part)
@@ -150,6 +155,11 @@ def score(args):
             logits = model(input_ids=x.to(args.device), attention_mask=mask.to(args.device), use_cache=False).logits
             logp = logits.float().log_softmax(-1).cpu()
             out += [-sum(logp[i, j - 1, f[j]].item() for j in range(start, len(f))) for i, (f, start) in enumerate(part)]
+            if a == 0:      # first batch: the same rows one at a time, unpadded
+                for f, start in part[:8]:
+                    one = model(input_ids=torch.tensor([f], device=args.device), use_cache=False).logits.float().log_softmax(-1).cpu()
+                    alone.append(-sum(one[0, j - 1, f[j]].item() for j in range(start, len(f))))
+        pad_check.append(max(abs(x - y) for x, y in zip(alone, out)))
         return out, merged
 
     # Plain greedy, the same loop for every model (some custom classes have no generate()); no penalties.
@@ -188,6 +198,9 @@ def score(args):
                 info['reply_ends'][name] = {k: ended.count(k) for k in ('eos', 'lf', 'cap')}
             (args.out / f'{name}.json').write_text(json.dumps(dict(ckpt=args.model, nll=nll, text=text, ended=ended, tokens=tokens)))
             print(name, len(nll), 'rows', len(prompts), 'replies', flush=True)
+    info.update(dtype=str(next(model.parameters()).dtype), attention=model.config._attn_implementation,
+                use_fla=getattr(model.config, 'use_fla', None), batch=args.batch, padded_vs_single_max_nll_diff=max(pad_check))
+    print('padded vs single max nll diff', max(pad_check), flush=True)
     (args.out / 'info.json').write_text(json.dumps(info, indent=1) + '\n')
 
 
