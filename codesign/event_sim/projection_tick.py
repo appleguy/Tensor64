@@ -59,11 +59,16 @@ def projection(graph, node):
     return name, Matrix(name, rows, columns), bool(transpose)
 
 
-def evaluate(graph, *, w8_weights=()):
-    """Schedule the priceable subgraph. Cuts have unknown cost and zero duration here."""
+def evaluate(graph, *, w8_weights=(), operator_prices=None):
+    """Schedule the priceable subgraph; unpriced cuts keep dependencies at zero cost.
+
+    A shape adapter can supply per-call (resource, microseconds) estimates for
+    explicit cut keys such as ``custom.domain:Attention``.
+    """
     import networkx as nx
 
     requested = set(w8_weights)
+    prices = operator_prices or {}
     selected = set()
     tasks, pi_readers = [], []
     cuts, traffic, unique = Counter(), Counter(), {}
@@ -83,8 +88,10 @@ def evaluate(graph, *, w8_weights=()):
             continue
         match = projection(graph, node)
         if match is None:
-            cuts[f'{data.get("domain") or graph.graph["format"]}:{data["op"]}'] += 1
-            done[node] = add(f"{node}.cut", 0, None, depends)
+            key = f'{data.get("domain") or graph.graph["format"]}:{data["op"]}'
+            cuts[key] += 1
+            resource, microseconds = prices.get(key, (None, 0))
+            done[node] = add(f"{node}.cut", microseconds, resource, depends)
             continue
         weight, matrix, transpose = match
         w8 = weight in requested
@@ -116,12 +123,15 @@ def evaluate(graph, *, w8_weights=()):
 
     if requested != selected:
         raise ValueError(f"unlowered W8 weights: {sorted(requested - selected)}")
+    if prices.keys() - cuts.keys():
+        raise ValueError(f"unknown cut prices: {sorted(prices.keys() - cuts.keys())}")
     schedule = schedule_tasks(tasks, {"pi": 1, "rsp": 1, "cpu": 1})
     return {
         "evidence": schedule.evidence,
         "scope": "One warm cart-sourced projection schedule with unknown-cost operator cuts. "
                  "Excludes state, storage placement, SD and shared-RDRAM contention.",
         "operator_cuts": dict(cuts),
+        **({"priced_operator_cuts": dict(prices)} if prices else {}),
         "traffic": dict(traffic),
         "unique_projection_bytes": sum(layout[0] for layout in unique.values()),
         "resource_service_ms": {k: v / TICK_HZ * 1000
