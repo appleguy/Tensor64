@@ -251,8 +251,12 @@ def long_replies(args, model, tk, bos, stops, info):
                                                                      no_repeat_ngram_size=0)
             if args.sample:
                 torch.manual_seed(args.seed)
+            if mode == 'plain':       # the publisher's call: PyraLM's own generate() rejects beam and penalty arguments
+                decoding = dict(do_sample=args.sample, use_cache=True, **(sampling if args.sample else {}))
+            else:
+                decoding['num_beams'] = 1
             with torch.inference_mode():
-                out = model.generate(x, attention_mask=torch.ones_like(x), max_new_tokens=budget, num_beams=1, **decoding,
+                out = model.generate(x, attention_mask=torch.ones_like(x), max_new_tokens=budget, **decoding,
                                      eos_token_id=stop_ids, pad_token_id=pad,
                                      **(dict(stop_strings=args.stop_string, tokenizer=tk) if args.stop_string else {}))
             new = out[0, len(ids):].tolist()
