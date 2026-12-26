@@ -60,11 +60,26 @@ def keras_graph(model):
     return g
 
 
+def _tensor_metadata(info):
+    if not info.type.HasField("tensor_type"):
+        return {}
+    tensor = info.type.tensor_type
+    shape = None
+    if tensor.HasField("shape"):
+        shape = [d.dim_value if d.HasField("dim_value") else d.dim_param or None
+                 for d in tensor.shape.dim]
+    return {"shape": shape, "dtype": tensor.elem_type}
+
+
 def onnx_graph(model):
     import networkx as nx
-    from onnx import AttributeProto
+    from onnx import AttributeProto, shape_inference
 
-    graph = model.graph
+    # Native inference fills value_info when definitions are available. Opaque
+    # custom ops may leave ranks or dimensions unknown. Never substitute 1.
+    graph = shape_inference.infer_shapes(model).graph
+    metadata = {t.name: _tensor_metadata(t)
+                for t in (*graph.input, *graph.value_info, *graph.output)}
     g = nx.MultiDiGraph(format="onnx", name=graph.name,
                         opsets={o.domain: o.version for o in model.opset_import})
     sources = {}
@@ -75,7 +90,8 @@ def onnx_graph(model):
         is_weight = hasattr(tensor, "dims")
         g.add_node(node, op="Initializer" if is_weight else "Input", tensor=tensor.name)
         if is_weight:
-            g.nodes[node].update(shape=list(tensor.dims), dtype=tensor.data_type)
+            metadata[tensor.name] = dict(shape=list(tensor.dims), dtype=tensor.data_type)
+        g.nodes[node].update(metadata[tensor.name])
         sources[tensor.name] = node, 0
     for i, call in enumerate(graph.node):
         if any(a.type in (AttributeProto.GRAPH, AttributeProto.GRAPHS) for a in call.attribute):
@@ -87,13 +103,15 @@ def onnx_graph(model):
                 if tensor not in sources:
                     raise ValueError(f"missing producer for {tensor}")
                 source, port = sources[tensor]
-                g.add_edge(source, node, port=port, slot=slot, tensor=tensor)
+                g.add_edge(source, node, port=port, slot=slot, tensor=tensor,
+                           **metadata.get(tensor, {}))
         for port, tensor in enumerate(call.output):
             if tensor:
                 if tensor in sources:
                     raise ValueError(f"duplicate producer for {tensor}")
                 sources[tensor] = node, port
     g.graph["outputs"] = {o.name: list(sources[o.name]) for o in graph.output}
+    g.graph["output_metadata"] = {o.name: metadata[o.name] for o in graph.output}
     return g
 
 

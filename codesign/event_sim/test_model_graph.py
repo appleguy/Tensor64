@@ -49,7 +49,7 @@ class GraphTest(unittest.TestCase):
     def test_onnx_fanout(self):
         import onnx
         from onnx import helper as h, TensorProto
-        x, y = (h.make_tensor_value_info(k, TensorProto.FLOAT, [1, 2]) for k in ("x", "y"))
+        x, y = (h.make_tensor_value_info(k, TensorProto.FLOAT, ["batch", 2]) for k in ("x", "y"))
         w = h.make_tensor("w", TensorProto.FLOAT, [2, 2], [1, 0, 0, 1])
         calls = [h.make_node("MatMul", ["x", "w"], ["z"]),
                  h.make_node("Add", ["z", "z"], ["y"])]
@@ -61,4 +61,6 @@ class GraphTest(unittest.TestCase):
             data = topology(source)
         self.assertEqual(data["graph"]["outputs"]["y"], ["op:1", 0])
         self.assertEqual([e["slot"] for e in data["edges"] if e["tensor"] == "z"], [0, 1])
+        self.assertEqual([e["shape"] for e in data["edges"] if e["tensor"] == "z"],
+                         [["batch", 2], ["batch", 2]])
         self.assertEqual(len(data["nodes"]), 4)
