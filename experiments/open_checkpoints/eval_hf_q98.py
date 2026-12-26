@@ -13,7 +13,8 @@ divide by characters); free answers are 10 greedy tokens.
 --long PROMPTS_TSV is a separate mode that leaves the panel above untouched: each row (suite, id, form, prompt) is
 one conversation, greedy through generate(), no newline cut, stopped by the model's own stop ids or a budget of
 min(--max-new, context - prompt). --long-modes: think and nothink are the native chat template with
-enable_thinking True and False, raw is the 'Question: ...\nAnswer:' wrapper. Writes long.json with the rendered
+enable_thinking True and False, raw is the 'Question: ...\nAnswer:' wrapper, chatml is a plain ChatML turn for
+cards that document one and ship no template. Writes long.json with the rendered
 prefix, whether it left a think block open, every raw id and whether the reply stopped or was truncated. It
 scores nothing.
 """
@@ -226,12 +227,15 @@ def long_replies(args, model, tk, bos, stops, info):
     prompts = [dict(zip(head, line.split('\t'))) for line in lines[1:]]
     records = []
     for mode in args.long_modes.split(','):
-        assert mode in ('think', 'nothink', 'raw'), mode
+        assert mode in ('think', 'nothink', 'raw', 'chatml'), mode
         for row in prompts:
-            kwargs = {} if mode == 'raw' else dict(enable_thinking=mode == 'think')
+            kwargs = {} if mode in ('raw', 'chatml') else dict(enable_thinking=mode == 'think')
             if mode == 'raw':
                 prefix = f"Question: {row['prompt']}\nAnswer:"
                 ids = bos + tk(prefix, add_special_tokens=False).input_ids
+            elif mode == 'chatml':
+                prefix = f"<|im_start|>user\n{row['prompt']}<|im_end|>\n<|im_start|>assistant\n"
+                ids = tk(prefix, add_special_tokens=False).input_ids
             else:
                 prefix = tk.apply_chat_template([{'role': 'user', 'content': row['prompt']}], tokenize=False,
                                                 add_generation_prompt=True, **kwargs)
