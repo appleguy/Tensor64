@@ -8,6 +8,7 @@
 #include <string.h>
 
 enum { T64_CELL_BYTES = 80, T64_PAGE_BYTES = 96 * T64_CELL_BYTES };
+enum { T64_LARGE_COLS = 17, T64_LARGE_ROWS = 9 };
 typedef struct { uint32_t pair[5][256]; } t64_ink;
 typedef struct {
     uint32_t *fb;              /* 4-byte aligned framebuffer */
@@ -53,6 +54,27 @@ static inline void t64_cell(const t64_cells *d, unsigned row, unsigned col, unsi
         for (int x = 0; x < 8; ++x) out[x] = lut[src[x]];
         src += 8;
         out += d->pitch;
+    }
+}
+
+/* The reply reader doubles the selected face in both axes. Its first content
+ * row is at y=32, below the two standard-size header rows. */
+static inline void t64_cell_large(const t64_cells *d, unsigned row, unsigned col, unsigned ch, unsigned color)
+{
+    if (row >= T64_LARGE_ROWS || col >= T64_LARGE_COLS) return;
+    if (ch < 32 || ch > 126) ch = '?';
+    const uint8_t *src = d->page + (ch - 32) * T64_CELL_BYTES;
+    const uint32_t *lut = d->ink->pair[color < 5 ? color : 0];
+    uint32_t *out = d->fb + (32 + 20 * row) * d->pitch + 20 + 16 * col;
+    for (int y = 0; y < 10; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            uint16_t pixels[2];
+            memcpy(pixels, &lut[src[x]], sizeof pixels);
+            out[2 * x] = out[d->pitch + 2 * x] = pixels[0] * 0x00010001u;
+            out[2 * x + 1] = out[d->pitch + 2 * x + 1] = pixels[1] * 0x00010001u;
+        }
+        src += 8;
+        out += 2 * d->pitch;
     }
 }
 

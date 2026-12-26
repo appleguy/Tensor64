@@ -36,6 +36,10 @@ Read an entire page at a menu change, with the cartridge read queue stopped. A m
 
 The `sc64/n1` build enables this renderer with `T64_HIRES=1`. On its prompt menu, Z or R cycles the built-in CRT face and the available `t64n1/body.i4` and `t64n1/pixel.i4` faces on the SD card. The driver uses one reusable 7,680-byte SD page buffer. All faces fit the same 16 × 10 cells. Changing face leaves the layout size fixed.
 
+Once a reply finishes, Up opens the reader. Up and Down turn pages. Left and Right toggle between Standard (35 columns × 18 rows) and Large (17 columns × 9 rows). Changing size keeps the current page's start visible. Z and R cycle the same faces, and A, B, or Start returns to the menu. Reply text scrolls as usual while the model writes.
+
+The reader wraps the reply retained in the driver's existing 1,400-byte transcript. It styles headings, bullets, block quotes, fenced and inline code, and asterisk emphasis. Large text doubles the current face's pixels. Pages are laid out in RAM from the transcript, using the same framebuffer and font storage. The SD reads supply font pixels.
+
 ## Rebuild the pages
 
 Only the offline baker uses FreeType. It calls FT_LOAD_TARGET_LIGHT with grayscale coverage, aligns each face on its baseline and rejects clipped or indistinguishable glyphs. The project’s [font study](../experiments/font_pareto_v1/RESULTS.md) supplied the two pixel faces. All three are SIL Open Font License 1.1. Keep their notices with copies of the assets.

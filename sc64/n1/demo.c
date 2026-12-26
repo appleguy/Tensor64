@@ -417,6 +417,100 @@ static void layout(void) {
 #endif
     for (int r = 0; r < lines; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
+#if defined N1_HIRES && !defined SELFTEST
+#include "n1_reader.h"
+typedef struct {
+    char *text;
+    uint8_t *colors;
+    unsigned count;
+    n1_read_page page;
+} reply_reader;
+static int reader_large;
+
+static void reader_find(reply_reader *r, int index) {
+    r->page = n1_read_find(r->text, r->count, reader_large ? T64_LARGE_COLS : COLS,
+                          reader_large ? T64_LARGE_ROWS : 18, index, r->page.start);
+}
+
+static int reader_open(reply_reader *r, unsigned start) {
+#ifdef N1_VIEWS
+    if (!view_stop()) return 0;
+#else
+    clear();   /* stop standalone animations before taking the surface */
+#ifdef N1_VIZ
+    vz_wait();
+    if (vz_busy) return 0;
+#endif
+#ifdef N1_LIGHTS
+    vn_wait();
+    if (vn_stage >= 0 || vn_ready) return 0;
+#endif
+#endif
+    *r = (reply_reader){ .text = text + start, .colors = tcol + start };
+    r->count = n1_read_markdown(r->text, r->colors, tn - start, GOLD, WHITE, DIM);
+    reader_find(r, 0);
+    return 1;
+}
+
+static void reader_label(const t64_cells *d, unsigned row, unsigned col, unsigned color, const char *s) {
+    for (; *s; ++s) t64_cell(d, row, col++, (unsigned char)*s, color);
+}
+
+static void reader_show(const reply_reader *r) {
+    surface_t *d = display_get();
+    const t64_cells tc = { (uint32_t *)d->buffer, d->stride / 4, page, &ink };
+    char label[36];
+    graphics_fill_screen(d, graphics_make_color(10, 14, 30, 255));
+    reader_label(&tc, 0, 0, GOLD, "REPLY");
+    snprintf(label, sizeof label, "%u/%u", r->page.index + 1, r->page.total);
+    reader_label(&tc, 0, 29 - strlen(label), WHITE, label);
+    reader_label(&tc, 0, 30, DIM, FACE[face]);
+    reader_label(&tc, 1, 0, DIM, reader_large ? "Large" : "Standard");
+    const unsigned width = reader_large ? T64_LARGE_COLS : COLS;
+    const unsigned height = reader_large ? T64_LARGE_ROWS : 18;
+    unsigned at = r->page.start;
+    for (unsigned row = 0; row < height && at < r->count; ++row) {
+        unsigned end;
+        const unsigned next = n1_read_row(r->text, r->count, at, width, &end);
+        for (unsigned start = at; at < end; ++at) {
+            if (r->text[at] == ' ') continue;
+            if (reader_large) t64_cell_large(&tc, row, at - start, r->text[at], r->colors[at]);
+            else t64_cell(&tc, 2 + row, at - start, r->text[at], r->colors[at]);
+        }
+        at = next;
+    }
+    reader_label(&tc, 20, 0, DIM, "Up/Down: page  Left/Right: size");
+    reader_label(&tc, 21, 0, DIM, "A/B: menu      Z/R: font");
+    display_show(d);
+}
+
+enum { READER_STILL, READER_REDRAW, READER_EXIT };
+static int reader_input(reply_reader *r, uint32_t buttons) {
+    if (buttons & (K_GO | K_BACK)) return READER_EXIT;
+    const unsigned before = r->page.index;
+    const int step = !!(buttons & K_DOWN) - !!(buttons & K_UP);
+    if (step && !(step < 0 && !before)) reader_find(r, (int)before + step);
+    if (buttons & K_STYLE) {
+        reader_large = !reader_large;
+        reader_find(r, -1);
+    }
+    if (buttons & K_SHIFT) next_face();
+    return before != r->page.index || buttons & (K_STYLE | K_SHIFT) ? READER_REDRAW : READER_STILL;
+}
+
+static void read_reply(reply_reader *r) {
+    reader_show(r);
+    for (;;) {
+        pressed = 0;
+        keys();
+        const int update = reader_input(r, pressed);
+        if (update == READER_EXIT) break;
+        if (update == READER_REDRAW) reader_show(r);
+        wait_ms(10);
+    }
+    memset(was, 0, ROWS * COLS);   /* repaint the menu after the reader's direct writes */
+}
+#endif
 #ifdef N1_VIEWS
 static void vz_disc_words(int p, int id);
 /* Leave the input latched and stop submitting old pictures until SYNC_FULL
@@ -589,6 +683,9 @@ static void run(int q, int id, n1_samp sp) {
     if (th.phase == N1_THOUGHT) { add(PQ(q, text), strlen(PQ(q, text)) - 8, DIM); add("\nThink:", 7, DIM); } else     /* what is read: "\nThink:" in place of "\nAnswer:" */
 #endif
     add(PQ(q, text), strlen(PQ(q, text)), DIM);
+#if defined N1_HIRES && !defined SELFTEST
+    const unsigned reply_start = tn;
+#endif
     int kept = q < NPROMPT ? n - 1 : N1_ST_ASK;    /* the pieces a stored state covers: all but the last of a built-in prompt, "Question:" of a typed one */
 #ifdef N1_AHEAD
     if (!nf && got) { ahead_unguess(ids, n - 1); got = n1_st->n; }
@@ -746,7 +843,14 @@ static void run(int q, int id, n1_samp sp) {
         if (pressed & K_BACK) { pi_disarm(); return; }
     }
     pi_disarm();
-    memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b);
+    memset(scr[ROWS - 2], ' ', COLS);
+#if defined N1_HIRES && !defined SELFTEST
+    snprintf(b, sizeof b, "Done: %d tokens, %.2fs ea", ng, ng ? gen / ng / 1000 : 0);
+    if (tn > (int)reply_start) put(ROWS - 2, 27, DIM, "Up: read");
+#else
+    snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000);
+#endif
+    put(ROWS - 2, 0, GOLD, b);
 #ifdef N1_VIEWS
     view_label(ROWS - 1); put(ROWS - 1, 26, DIM, "A/B: menu");
 #else
@@ -757,19 +861,30 @@ static void run(int q, int id, n1_samp sp) {
 #ifndef SOAKPART
     extern int dump; dump = 1; debugf("SCREEN run%d\n", id);
 #endif
-    show(); return;
-#endif
-#ifdef N1_VIEWS
+    show();
+#else
     show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) {
         keys();
+#ifdef N1_HIRES
+        if (pressed & (K_GO | K_BACK)) break;
+        if ((pressed & K_UP) && tn > (int)reply_start) {
+            reply_reader reader;
+            if (reader_open(&reader, reply_start)) {
+                read_reply(&reader);
+                return;
+            }
+            wait_ms(10);
+            continue;
+        }
+#endif
+#ifdef N1_VIEWS
         if (pressed & K_VIEW) { pressed &= ~K_VIEW; if (view_cycle()) { view_begin(); view_label(ROWS - 1); put(ROWS - 1, 26, DIM, "A/B: menu"); layout(); show(); } }
+#endif
+#ifdef N1_LIGHTS
         if (VIEW_LIGHTS_ON) vn_idle();
+#endif
         wait_ms(10);
     }
-#elif defined N1_LIGHTS
-    show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); vn_idle(); wait_ms(10); }
-#else
-    show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); }
 #endif
 }
 #ifdef SELFTEST
