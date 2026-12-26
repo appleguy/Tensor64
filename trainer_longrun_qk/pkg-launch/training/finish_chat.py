@@ -164,6 +164,9 @@ def pack_study(winner, known, settings, destination):
         raise FileNotFoundError("Chat pack is incomplete")
     destination = Path(destination)
     if destination.resolve() != output.resolve():
+        # Snakemake creates this folder for the declared outputs; rmdir refuses one with content.
+        if destination.is_dir() and not destination.is_symlink():
+            destination.rmdir()
         destination.symlink_to(output, target_is_directory=True)
 
 
