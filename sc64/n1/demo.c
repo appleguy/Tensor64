@@ -11,8 +11,8 @@ enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16, K_LEFT = 32, K_
 #endif
 enum { VIEW_PLAIN, VIEW_EXPERTS, VIEW_EXPOSURE, VIEW_LANES, VIEW_DISCS, VIEW_LIGHTS, VIEW_COUNT };
 static int view = VIEW_PLAIN, view_dirty, view_drawing;
-static int view_decoding;
-static int view_service(void);
+static int view_decoding, view_last_complete;
+static int view_service(int site);
 static uint8_t *view_mem;                      /* one arena for whichever visualizer is active */
 static size_t view_bytes;
 #if defined SELFTEST && defined N1_EMU
@@ -91,7 +91,7 @@ static void views_open(void) {
     vn_open();
 }
 static void demo_site(int i, const float *x) {
-    if (view_decoding && (pressed & K_VIEW) && !view_service()) return;
+    if (view_decoding && (pressed & K_VIEW) && !view_service(i)) return;
     if (VIEW_VIZ_ON) viz_site(i);
     else if (VIEW_LIGHTS_ON) vn_site(i, x);
 }
@@ -418,15 +418,28 @@ static void layout(void) {
     for (int r = 0; r < lines; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
 #ifdef N1_VIEWS
+static void vz_disc_words(int p, int id);
 /* Leave the input latched and stop submitting old pictures until SYNC_FULL
  * releases the arena. Do not call display or mutate the arena in an interrupt. */
-static int view_service(void) {
+static int view_service(int site) {
     if (!view_mem) { pressed &= ~K_VIEW; return 1; }
     if (!view_rdp_idle()) return 0;
     pressed &= ~K_VIEW;
     if (!view_cycle()) return 0;
     view_begin();
     view_label(ROWS - 1);
+    if (view_decoding && view == VIEW_DISCS) {
+        const int p = n1_st->n - 1;
+        if (site == -1) {
+            /* The normal Discs hook is about to draw this input's row. */
+            vz_disc_words(p, n1_st->ids[p]);
+        } else if (view_last_complete >= 0 && view_last_complete < p &&
+                   p - view_last_complete < 4) {
+            /* The decoder has not overwritten this row in its four-row ring. */
+            vz_disc_new(view_last_complete);
+            vz_disc_words(view_last_complete, n1_st->ids[view_last_complete]);
+        }
+    }
     layout();
     show();
     return 1;
@@ -519,6 +532,9 @@ static void run(int q, int id, n1_samp sp) {
     if (!got)
 #endif
     n1_st->n = 0;
+#ifdef N1_VIEWS
+    view_last_complete = -1;
+#endif
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied");
 #ifdef N1_VIEWS
     view_begin();
@@ -606,7 +622,7 @@ static void run(int q, int id, n1_samp sp) {
         const int view_piece = i - (n - 1);
         if (view_piece > 0 && view_piece % VIEW_TEST_SPAN == 0) pressed |= K_VIEW;
 #endif
-        if (pressed & K_VIEW) view_service();
+        if (pressed & K_VIEW) view_service(0);
         view_label(ROWS - 1);
 #endif
 #ifdef N1_CT
@@ -659,6 +675,7 @@ static void run(int q, int id, n1_samp sp) {
         t = n1_step(n1_st, fed, y);
 #ifdef N1_VIEWS
         view_decoding = 0;
+        if (!n1_err) view_last_complete = n1_st->n - 1;
 #endif
 #ifdef N1_QUIET
         const int quiet = n1_quiet; n1_quiet = 0;

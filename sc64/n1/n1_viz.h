@@ -220,8 +220,8 @@ static void vz_discs_on(void) {
     memset(vm.tex, 0, sizeof vm.tex); data_cache_hit_writeback(&vm, sizeof vm); memset(vm_frame, 0, sizeof vm_frame); vm_first = -1; vm_due = 0;
 }
 /* the newest piece's rows are in: into its disc. raw: exact values of the 16-bit rows, so the top byte is the table's own */
-static void vz_disc_new(void) {
-    vm_p = n1_st->n - 1; vm_due = 1; if (vm_first < 0) vm_first = vm_p; uint8_t *t = vm.tex[vm_p % VM_N]; const uint32_t *v = (const uint32_t *)n1_st->raw[vm_p & 3];
+static void vz_disc_new(int pos) {
+    vm_p = pos; vm_due = 1; if (vm_first < 0) vm_first = vm_p; uint8_t *t = vm.tex[vm_p % VM_N]; const uint32_t *v = (const uint32_t *)n1_st->raw[vm_p & 3];
     for (int i = 0; i < 256; i++) { const uint32_t u = v[i]; const int e = (u >> 23 & 255) - 112; t[vm.at[i]] = (u >> 24 & 128) | (e > 30 ? 124 : e > 0 ? e << 2 | (u >> 21 & 3) : e > -2 ? (4 | (u >> 21 & 3)) >> (1 - e) : 0); }
     data_cache_hit_writeback(t, sizeof vm.tex[0]);
 }
@@ -389,7 +389,7 @@ static void viz_site(int i) {
 #endif
 #if N1_VIZ == 4 || defined N1_VIEWS
     if (vz_mode == 4) {
-        if (i == -1) vz_disc_new();              /* the second dense layer starts after reading the rows */
+        if (i == -1) vz_disc_new(n1_st->n - 1);              /* the second dense layer starts after reading the rows */
         if (vm_due) vz_discs();
         vz->ticks += TICKS_READ() - t0;
         return;
