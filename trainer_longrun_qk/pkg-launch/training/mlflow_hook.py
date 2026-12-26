@@ -152,7 +152,7 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
         for f in (Path(args.arm_dir) / "resolved.json", Path(args.data) / "manifest.json", Path(out) / "identity.json"):
             if f.exists():
                 c.log_artifact(logger.run_id, str(f), "manifest")
-        _identity(c, logger.run_id, args, arm, resolved, lineage)
+        _identity(c, logger.run_id, args, arm, resolved, lineage, reattached=run_id is not None)
     except Exception as ex:     # noqa: BLE001
         print(f"t64 mlflow: params/artifacts partly missing: {ex!r}", file=sys.stderr)
     print(f"t64 mlflow: run {logger.run_id} in '{exp}' at {uri}", flush=True)
@@ -169,7 +169,7 @@ def _stage_control(client, experiment, arm_id, stage):
     return runs[0].info.run_id if len(runs) == 1 else None
 
 
-def _identity(c, run_id, args, arm, resolved, lineage) -> None:
+def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> None:
     """Control-reuse tags and the native training dataset input. Role/comparison are set only when declared."""
     tags = {f"tensor64.{k}": os.environ.get(f"TENSOR64_{k.upper()}") or resolved.get(k)
             for k in ("role", "comparison", "control_run_id")}
@@ -200,12 +200,17 @@ def _identity(c, run_id, args, arm, resolved, lineage) -> None:
     tags["tensor64.parent_export_sha256"] = cont.get("parent_sha256")
     manifest = Path(args.data) / "manifest.json"
     if manifest.exists():
-        from mlflow.entities import Dataset, DatasetInput, InputTag
         full = sha256_file(manifest)
         tags["tensor64.manifest_sha256"] = full
-        c.log_inputs(run_id, datasets=[DatasetInput(      # server digest column is 36 chars
-            Dataset(name=Path(args.data).name, digest=full[:32], source_type="local", source=json.dumps({"uri": str(manifest)})),
-            tags=[InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)])])
+        chat = resolved.get("study") == "n1-chat"
+        existing = c.get_run(run_id).inputs if chat and reattached else None
+        # Keep the dataset entry already attached to a resumed chat run, including the legacy name.
+        if not (existing and any(item.dataset.digest == full[:32] for item in existing.dataset_inputs)):
+            from mlflow.entities import Dataset, DatasetInput, InputTag
+            name = "Tensor64 N1 chat pack" if chat else Path(args.data).name
+            c.log_inputs(run_id, datasets=[DatasetInput(      # server digest column is 36 chars
+                Dataset(name=name, digest=full[:32], source_type="local", source=json.dumps({"uri": str(manifest)})),
+                tags=[InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)])])
     for k, v in tags.items():
         if v:
             c.set_tag(run_id, k, str(v))
