@@ -216,3 +216,70 @@ def test_pinned_decay_parent(tmp_path, monkeypatch):
     change(receipt, export_sha256="d"*64)
     with pytest.raises(ValueError):
         pr.check(child, 32768, 40960)
+
+
+def test_decay_workflow_prepares_only_child(tmp_path):
+    """Exercise the real coordinator up to the GPU boundary with a toy checkpoint."""
+    if not os.getenv("SM"):
+        pytest.skip("Set SM to the coordinator snakemake")
+    from training import longrun
+    from training.identity import check_arm, run_id_of
+
+    plan = arm(tmp_path)
+    package = longrun.PACKAGE
+    base = tmp_path / "arm"
+    fixture = package / "inputs/ctrl"
+    original = check_arm(fixture)["resolved"]
+    original.update(pr.read(base / "resolved.json"))
+    original["optimizer"]["schedule"] = "wsd"
+    original["execution"]["checkpoint_every"] = 2048
+    original["run_id"] = run_id_of(original)
+    put(base / "resolved.json", original)
+    (base / "model.keras.json").symlink_to(fixture / "model.keras.json")
+    parent = tmp_path / "run/train32768"
+    ckpt = parent / longrun.checkpoint(32768)
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"synthetic parent")
+    receipt = parent / "receipt.json"
+    change(receipt, run_id=original["run_id"], resolved_sha=check_arm(base)["resolved_sha"],
+           lightning_ckpt=str(ckpt))
+    plan["control_export_sha256"] = pr.read(receipt)["export_sha256"]
+    child = tmp_path / "child"
+    put(child / "next.json", dict(env={}, parent_step=32768, looks=[32768,40960], stop=40960,
+                                  decay_updates=8192, parent_stage=str(parent), review=plan))
+    def run(*args):
+        command = [os.environ["SM"], *args, "-s", str(package / "workflow/production.smk"),
+                   "--cores", "1", "--config", "recipe=next.json", f"base={base}", "python=no-gpu"]
+        result = subprocess.run(command, cwd=child, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        assert result.returncode == 0, result.stdout
+        return result.stdout
+
+    assert "train40960" in run("-n", "production")
+    run("run/reviews/32768.ok")
+    pr.check(child, 32768, 40960)
+    assert check_arm(child / "arm")["resolved"]["lineage"]["parent_run_id"] == original["run_id"]
+    assert not (child / "run/train32768").exists()
+    assert not (child / "run/train40960").exists()
+
+
+def test_mixture_from_receipt_and_legacy_evidence(tmp_path):
+    arm(tmp_path)
+    resolved = tmp_path / "arm/resolved.json"
+    data = pr.read(resolved)["data"]
+    data["splice"] = dict(start_row=8192*64, overlay_sha256="b"*64)
+    change(resolved, data=data)
+    evidence = tmp_path / "run/reviews/inputs/8192.json"
+    score = pr.read(tmp_path / "run/reviews/inputs/32768.json")
+    export = pr.read(tmp_path / "run/train8192/receipt.json")["export_sha256"]
+    put(evidence, dict(score, step=8192, export_sha256=export))
+    assert pr.decide(tmp_path, 8192)["overlay_rows"] == 0
+    evidence = tmp_path / "run/reviews/inputs/32768.json"
+    change(evidence, baseline_export_sha256=export)
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"
+    change(tmp_path / "run/train32768/receipt.json", overlay_rows=123)
+    result = pr.decide(tmp_path, 32768)
+    assert result["decision"] == "continue"
+    assert result["base_rows"] == 32768*64 - 123 and result["overlay_rows"] == 123
+    change(evidence, overlay_rows=124)
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"

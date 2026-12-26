@@ -313,6 +313,9 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
         **({"recovery": dict(resumed=module.restart, trace_sha256=recovery.loaded["trace_sha256"],
                               stage=recovery.stage)} if recovery and recovery.loaded else {}),
         **({"kd": kd.identity()} if kd else {}))
+    if splice is not None:
+        # The committed cursor is exclusive, including any inherited prefix.
+        receipt["overlay_rows"] = int(data.overlay_positions.searchsorted(p["cursor"], side="left"))
     if chat is not None:
         receipt.update(panel_sha256=resolved["data"]["panel_sha256"], mlflow_run_id=tracker.run_id)
     atomic_json(receipt_file, receipt)

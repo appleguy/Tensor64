@@ -158,7 +158,18 @@ def review(root, step):
         if cursor > rows or (next_step and next_step * data["global_rows"] > rows):
             raise ValueError("Base stream exhausted before planned stop")
         splice = data.get("splice") or {}
-        result.update(rows=cursor, base_capacity=rows, overlay_start=splice.get("start_row"))
+        start = splice.get("start_row", rows)
+        result.update(rows=cursor, base_capacity=rows, overlay_start=splice.get("start_row"),
+                      data_sha=arm.get("data_sha"), overlay_sha256=splice.get("overlay_sha256"))
+        if next_step and cursor < start < next_step * data["global_rows"]:
+            raise ValueError("Missing review at the data change")
+        overlay = receipt.get("overlay_rows", 0 if cursor <= start else None)
+        if overlay is not None:
+            if type(overlay) is not int or not 0 <= overlay <= max(0, cursor-start):
+                raise ValueError("Invalid receipt overlay count")
+            result.update(base_rows=cursor-overlay, overlay_rows=overlay)
+            if overlay * 2 >= cursor:
+                raise ValueError("Majority overlay")
         previous = None
         control = plan["control_export_sha256"]
         spent = 0
@@ -171,7 +182,7 @@ def review(root, step):
                 raise ValueError("Predecessor export changed")
             previous = prior["decision"]
             spent = number(prior["gpu_hours"])
-            if prev != 8192 or prev == parent:
+            if prev != 8192 or prev == parent or "evidence" in prior:
                 control = prior["export_sha256"]
         seconds = 0 if inherited else number(receipt["seconds"])
         if seconds < 0 or (not inherited and seconds == 0):
@@ -192,7 +203,8 @@ def review(root, step):
             raise ValueError("Compute budget exhausted")
         if inherited or (step == 8192 and next_step and not splice.get("start_row") == cursor):
             decision, reason = "continue", "Verified parent" if inherited else "Healthy initial stage"
-            result["overlay_rows"] = 0 if cursor <= splice.get("start_row", rows) else None
+            if overlay is None:
+                raise ValueError("Missing receipt for consumed overlay rows")
         else:
             evidence_file = root / "run/reviews/inputs" / f"{step}.json"
             evidence = read(evidence_file)
@@ -203,13 +215,16 @@ def review(root, step):
             if not isinstance(evidence.get("evidence"), str) or not evidence["evidence"].strip():
                 raise ValueError("Missing linked score evidence")
             verify_scores(evidence_file, evidence)
-            start = splice.get("start_row", rows)
-            overlay = evidence["overlay_rows"] if cursor > start else 0
+            # Older, frozen trainers may only have this count in linked evidence.
+            if overlay is None:
+                overlay = evidence["overlay_rows"]
+            elif evidence.get("overlay_rows", overlay) != overlay:
+                raise ValueError("Overlay count disagrees with trainer")
             if type(overlay) is not int or not 0 <= overlay <= max(0, cursor-start):
                 raise ValueError("Invalid overlay count")
             if evidence.get("unexpected_replay") or overlay * 2 >= cursor:
                 raise ValueError("Unexpected repeat or majority overlay")
-            result.update(overlay_rows=overlay, evidence=evidence)
+            result.update(base_rows=cursor-overlay, overlay_rows=overlay, evidence=evidence)
             decision, reason = policy(plan, evidence, previous)
         if decision != "hold" and file_digest(Path(receipt["export"])) != export:
             raise ValueError("Checkpoint export bytes changed")
