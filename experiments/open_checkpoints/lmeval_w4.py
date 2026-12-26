@@ -32,7 +32,7 @@ class W4HFLM(HFLM):
         with torch.inference_mode():
             before = model(input_ids=probe, use_cache=False).logits
         original = {n: p.detach().cpu().clone() for n, p in model.named_parameters()}
-        info = w4_weights(model, w4_body, (ids, names))
+        info = w4_weights(model, w4_body, ids)
         with torch.inference_mode():
             after = model(input_ids=probe, use_cache=False).logits
         rounded = {n: p.detach().cpu().clone() for n, p in model.named_parameters()}
