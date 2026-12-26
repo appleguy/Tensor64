@@ -226,6 +226,7 @@ def long_replies(args, model, tk, bos, stops, info):
     head = lines[0].split('\t')
     prompts = [dict(zip(head, line.split('\t'))) for line in lines[1:]]
     records = []
+    sampling = {k: v for k, v in (('temperature', args.temperature), ('top_p', args.top_p)) if v is not None}
     for mode in args.long_modes.split(','):
         assert mode in ('think', 'nothink', 'raw', 'chatml'), mode
         for row in prompts:
@@ -243,7 +244,7 @@ def long_replies(args, model, tk, bos, stops, info):
             budget = min(args.max_new, context - len(ids))
             x = torch.tensor([ids], device=args.device)
             # greedy without penalties, or the publisher's generation_config sampling with one seed per prompt and mode
-            decoding = dict(do_sample=True) if args.sample else dict(do_sample=False, repetition_penalty=1.0,
+            decoding = dict(do_sample=True, **sampling) if args.sample else dict(do_sample=False, repetition_penalty=1.0,
                                                                      no_repeat_ngram_size=0)
             if args.sample:
                 torch.manual_seed(args.seed)
@@ -259,7 +260,7 @@ def long_replies(args, model, tk, bos, stops, info):
                                 text=text, stop_string=string, end='stop' if stopped or string else 'truncated',
                                 terminal_id=new[-1] if stopped else None))
         print(mode, len(prompts), 'replies', flush=True)
-    info.update(mode='long', modes=args.long_modes, decoding=f'publisher sampling, seed {args.seed}' if args.sample else 'greedy, no penalties', stop_strings=args.stop_string, max_new=args.max_new, context=context, prompts=len(prompts),
+    info.update(mode='long', modes=args.long_modes, decoding=f'publisher sampling {sampling or "(generation_config)"}, seed {args.seed}' if args.sample else 'greedy, no penalties', stop_strings=args.stop_string, max_new=args.max_new, context=context, prompts=len(prompts),
                 replies=len(records), truncated=sum(r['end'] == 'truncated' for r in records),
                 new_tokens_max=max(len(r['ids']) for r in records),
                 new_tokens_mean=sum(len(r['ids']) for r in records) / len(records),
@@ -425,6 +426,8 @@ def main():
     p.add_argument('--stop-string', action='append', default=[], help='--long: also stop at this text')
     p.add_argument('--sample', action='store_true', help="--long: the model's generation_config sampling instead of greedy")
     p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--temperature', type=float, help="--sample: the card's value where generation_config has none")
+    p.add_argument('--top-p', type=float)
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
