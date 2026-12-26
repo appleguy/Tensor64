@@ -4,7 +4,22 @@
 #include <stdio.h>
 #define N1_TRACE(n, c) ((void)0)
 static uint32_t pressed;                       /* latched during a token, handled between tokens */
-enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16, K_LEFT = 32, K_RIGHT = 64, K_START = 128, K_SHIFT = 256 };
+enum { K_UP = 1, K_DOWN = 2, K_GO = 4, K_BACK = 8, K_STYLE = 16, K_LEFT = 32, K_RIGHT = 64, K_START = 128, K_SHIFT = 256, K_VIEW = 512 };
+#ifdef N1_VIEWS
+#if !defined N1_VIZ || N1_LIGHTS != 1
+#error N1_VIEWS needs N1_VIZ and N1_LIGHTS=1
+#endif
+enum { VIEW_PLAIN, VIEW_EXPERTS, VIEW_EXPOSURE, VIEW_LANES, VIEW_DISCS, VIEW_LIGHTS, VIEW_COUNT };
+static int view = VIEW_PLAIN, view_dirty, view_drawing;
+static int view_decoding;
+static int view_service(void);
+static uint8_t *view_mem;                      /* one arena for whichever visualizer is active */
+static size_t view_bytes;
+#if defined SELFTEST && defined N1_EMU
+enum { VIEW_TEST_SPAN = 6 };
+static int view_test_shot[VIEW_COUNT];
+#endif
+#endif
 static void keys(void) {
     joypad_poll(); joypad_buttons_t b = joypad_get_buttons_pressed(JOYPAD_PORT_1);
     static int sx, sy; joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);   /* the stick counts once per push */
@@ -18,10 +33,19 @@ static void keys(void) {
 #endif
     pressed |= (y != sy && y > 0 ? K_UP : 0) | (y != sy && y < 0 ? K_DOWN : 0) | (x != sx && x ? K_STYLE : 0); sx = x; sy = y;
     pressed |= (b.d_up || b.c_up ? K_UP : 0) | (b.d_down || b.c_down ? K_DOWN : 0) | (b.a || b.start ? K_GO : 0) | (b.b ? K_BACK : 0) | (b.d_left || b.d_right || b.c_left || b.c_right ? K_STYLE : 0);
+#ifdef N1_VIEWS
+    if (b.l) pressed |= K_VIEW;
+#endif
 }
-#ifdef N1_VIZ                                 /* off by default: live displays under the reply (n1_viz.h) */
+#ifdef N1_VIEWS                               /* one ROM: the active view is selected with L */
+static void demo_site(int i, const float *x);
+#define VIZ_SITE(i) demo_site(i, x)             /* x: the running state, by this name wherever a site is */
+#elif defined N1_VIZ                          /* off by default: live displays under the reply (n1_viz.h) */
 static void viz_site(int i);
 #define VIZ_SITE(i) viz_site(i)
+#elif defined N1_LIGHTS                       /* off by default: northern lights under the reply (n1_lights.h) */
+static void vn_site(int i, const float *x);
+#define VIZ_SITE(i) vn_site(i, x)              /* x: the running state, by this name wherever a site is */
 #else
 #define VIZ_SITE(i) ((void)0)
 #endif
@@ -39,6 +63,77 @@ static void ahead_site(void);
 #include "vocab.h"
 #ifdef N1_VIZ
 #include "n1_viz.h"
+#endif
+#ifdef N1_LIGHTS
+#include "n1_lights.h"
+#include "n1_lights_demo.h"
+#endif
+#ifdef N1_VIEWS
+/* An RDP list has one owner. A switch drains that owner's work before reusing the arena. */
+#define VIEW_VIZ_ON (view_drawing && view >= VIEW_EXPERTS && view <= VIEW_DISCS)
+#define VIEW_LIGHTS_ON (view_drawing && view == VIEW_LIGHTS)
+static void views_dp(void) {
+    if (vn_stage >= 0) vn_done(); else vz_done();
+}
+static void views_open(void) {
+    const size_t vn_off = ((sizeof vn + 15) & ~15u) + ((sizeof vn_sin + 15) & ~15u);
+    const size_t vn_bytes = ((vn_off + 63) & ~63u) + sizeof(vn_dma);
+    const size_t vz_extra = sizeof(vl_state) > sizeof(vm_state) ? sizeof(vl_state) : sizeof(vm_state);
+    const size_t vz_bytes = VZ_EXTRA_OFF + vz_extra;
+    view_bytes = ((vn_bytes > vz_bytes ? vn_bytes : vz_bytes) + 63) & ~63u;
+    view_mem = memalign(64, view_bytes);
+    if (!view_mem) return;
+    timer_init();
+    *MI_MODE = MI_WMODE_CLR_DPINT;
+    register_DP_handler(views_dp);
+    set_DP_interrupt(1);
+    register_VI_handler(vn_blank);
+    vn_open();
+}
+static void demo_site(int i, const float *x) {
+    if (view_decoding && (pressed & K_VIEW) && !view_service()) return;
+    if (VIEW_VIZ_ON) viz_site(i);
+    else if (VIEW_LIGHTS_ON) vn_site(i, x);
+}
+#endif
+/* The demo calls one interface; the compile-time standalone builds keep their original signatures. */
+static void demo_look(const float *y, int best) {
+#ifdef N1_VIEWS
+    if (VIEW_VIZ_ON) viz_look(y, best); else if (VIEW_LIGHTS_ON) vn_look(y, best);
+#elif defined N1_VIZ
+    viz_look(y, best);
+#elif defined N1_LIGHTS
+    vn_look(y, best);
+#else
+    (void)y; (void)best;
+#endif
+}
+static void demo_word(const float *y, int t, const int16_t *hist, int n, float rep, int at, const char *w, int len) {
+#ifdef N1_VIEWS
+    if (VIEW_VIZ_ON) viz_word(y, t, hist, n, rep, at, w, len);
+    else if (VIEW_LIGHTS_ON) vn_word(y, t, hist, n, rep);
+#elif defined N1_VIZ
+    viz_word(y, t, hist, n, rep, at, w, len);
+#elif defined N1_LIGHTS
+    vn_word(y, t, hist, n, rep);
+#else
+    (void)y; (void)t; (void)hist; (void)n; (void)rep; (void)at; (void)w; (void)len;
+#endif
+}
+static void demo_log(void) {
+#ifdef SELFTEST
+#ifdef N1_VIEWS
+    if (VIEW_VIZ_ON) viz_log(); else if (VIEW_LIGHTS_ON) vn_log();
+#elif defined N1_VIZ
+    viz_log();
+#elif defined N1_LIGHTS
+    vn_log();
+#endif
+#endif
+}
+#ifndef N1_VIEWS
+#define VIEW_VIZ_ON 1
+#define VIEW_LIGHTS_ON 1
 #endif
 #include "n1_state.h"
 #include "sampler.h"
@@ -95,14 +190,20 @@ static n1_samp pick(int q, int st, uint32_t sd) {
 #ifndef N1_FB
 #define N1_FB (N1_PASSES == 4 ? 1 : 2)         /* display buffers. 1 frees 153,600 bytes (3.7 expert slots), which 4 passes need */
 #endif
-#ifdef N1_VIZ
+#ifdef N1_VIEWS
+#define TOP 2
+#define LINES (VIEW_VIZ_ON ? VZ_LINES : VIEW_LIGHTS_ON ? VN_ROW - TOP : ROWS - TOP - 2)
+#elif defined N1_VIZ
 #define TOP 2
 #define LINES VZ_LINES                         /* the displays are below, down to row 19 */
+#elif defined N1_LIGHTS
+#define TOP 2
+#define LINES (VN_ROW - TOP)
 #else
 #define TOP 3
 #define LINES (ROWS - TOP - 3)
 #endif
-#if N1_VIZ > 1
+#if N1_VIZ > 1 && !defined N1_VIEWS
 _Static_assert(TOP == VZ_TOP && LINES == VZ_LINES && COLS == 35, "the lamps know the text area");
 #endif
 #define X0 20
@@ -127,17 +228,79 @@ static t64_ink ink; static const uint8_t *page = t64_font; static int mon;   /* 
 static const char *const FACE[3] = { "crt", "plex", "pixel" }; static int face;
 #endif
 #ifdef N1_VIZ
-static int viz_gone;                               /* the reply has left the screen: draw the rows of the displays again, which erases them */
+static int viz_gone;                               /* erase the display rows on leaving a standalone visualization */
+#endif
+#ifdef N1_VIEWS
+static int view_rdp_idle(void) { return !vz_busy && vn_stage < 0 && !vn_ready; }
+static int view_stop(void) {
+    if (VIEW_VIZ_ON) {
+        if (vz_mode == 3) stop_timer(&vl_timer);
+        vz->on = 0;
+    }
+    if (VIEW_LIGHTS_ON) vd.on = 0;
+    view_drawing = 0;
+    view_dirty = 1;
+    if (vz_busy) vz_wait();
+    if (vn_stage >= 0 || vn_ready) vn_wait();
+    return view_rdp_idle();
+}
 #endif
 static void clear(void) { memset(scr, ' ', sizeof scr); memset(col, 0, sizeof col);
 #ifdef N1_HIRES
     mon = 0; n1_seen.gate = -1;
 #endif
+#ifdef N1_VIEWS
+    view_stop();
+#else
 #ifdef N1_VIZ
     if (vz && vz->on) { vz->on = 0; viz_gone = 1; }
 #endif
+#ifdef N1_LIGHTS
+    vn_end();
+#endif
+#endif
 }
 static void put(int r, int c, int k, const char *s) { for (; *s && c < COLS; s++, c++) { scr[r][c] = *s; col[r][c] = k; } }
+#ifdef N1_VIEWS
+static const char *view_name(void) {
+    static const char *const names[VIEW_COUNT] = { "Plain", "Experts", "Exposure", "Lanes", "Discs", "Northern-Lights" };
+    return names[view];
+}
+static void view_label(int r) {
+    memset(scr[r], ' ', COLS);
+    if (!view_mem) { put(r, 0, DIM, "Views unavailable"); return; }
+    put(r, 0, DIM, "L: view");
+    put(r, 8, GOLD, view == VIEW_LIGHTS ? "Northern Lights" : view_name());
+}
+static void view_begin(void) {
+    if (!view_mem || !view_rdp_idle()) return;
+    view_dirty = view_drawing = 1;
+    memset(scr[TOP], ' ', (ROWS - TOP - 2) * sizeof scr[0]);
+    if (view != VIEW_PLAIN) data_cache_hit_writeback_invalidate(view_mem, view_bytes);
+    if (VIEW_VIZ_ON) {
+        vz_mode = view;
+        vz_init();
+        vz->on = 1;
+        if (vz_mode > 1) vz_start();
+        if (view == VIEW_DISCS) {
+            put(9, 0, WHITE, "doubt"); put(9, 10, DIM, "memory read for each word");
+        } else {
+            put(14, 0, GREEN, "sure"); put(14, 5, GOLD, "memory");
+            if (vz_mode > 1) put(14, 12, WHITE, "doubt");
+            if (view == VIEW_LANES) {
+                put(14, 18, GREEN, "main"); put(14, 23, GOLD, "vector"); put(14, 30, DIM, "cart");
+            } else {
+                put(14, 18, DIM, "experts: RAM"); put(14, 31, RED, "cart");
+            }
+        }
+    } else if (VIEW_LIGHTS_ON) vn_begin(0);
+}
+static int view_cycle(void) {
+    if (!view_mem || !view_stop()) return 0;
+    view = (view + 1) % VIEW_COUNT;
+    return 1;
+}
+#endif
 #if N1_FB == 1
 /* One buffer: it is the one on screen, so nothing is cleared. Only the changed cells are drawn, each in one pass, without waiting for the screen; a cell
  * caught half written shows for one frame at most. A scroll or a new screen changes many cells: then draw from just after the vertical blank, top down,
@@ -163,18 +326,32 @@ static void show(void) {
 #if N1_FB == 1
     const uint32_t bg = graphics_make_color(10, 14, 30, 255); int n = 0;
     if (!was) { was = malloc(2 * ROWS * COLS); wasc = (void *)(was + ROWS); graphics_fill_screen(d, bg); memset(was, ' ', ROWS * COLS); }
+#ifdef N1_VIEWS
+    const int redraw_view = view_dirty;
+    if (redraw_view) {
+        if (!view_rdp_idle()) { display_show(d); return; }
+        graphics_fill_screen(d, bg);
+        memset(was, ' ', ROWS * COLS);
+        view_dirty = 0;
+    }
+#endif
 #ifdef N1_HIRES
     static int metered; static int inked; if (!inked++) t64_palette(&ink, 0x0A0E1EFF, PAL);
     if (!mon && metered) { memset(was[1], 0, COLS); metered = 0; }          /* not the reply any more: draw row 1 again, which erases the monitor */
 #endif
 #ifdef N1_VIZ
-    if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
-    #if N1_VIZ > 1
-    if (viz_gone) { vz_wait(); memset(was[TOP], 0, (20 - TOP) * COLS); viz_gone = 0; }      /* the text had lamps on it */
-    if (vz_moved()) memset(was[TOP], 0, (VZ_LEGEND + 1 - TOP) * COLS);
-#else
-    if (viz_gone) { vz_wait(); memset(was[14], 0, 6 * COLS); viz_gone = 0; }
+    if (VIEW_VIZ_ON) {
+        if (vz) vz->fb = UncachedAddr(d->buffer), vz->pitch = d->stride / 2;
+        #if N1_VIZ > 1 || defined N1_VIEWS
+        if (viz_gone) { vz_wait(); memset(was[TOP], 0, (20 - TOP) * COLS); viz_gone = 0; }      /* the text had lamps on it */
+        if (vz_mode > 1 && vz_moved()) memset(was[TOP], 0, (VZ_LEGEND + 1 - TOP) * COLS);
+        #else
+        if (viz_gone) { vz_wait(); memset(was[14], 0, 6 * COLS); viz_gone = 0; }
+        #endif
+    }
 #endif
+#ifdef N1_LIGHTS
+    if (VIEW_LIGHTS_ON && vn_screen(d, was, ROWS * COLS, bg)) { display_show(d); return; }
 #endif
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) n += differs(r, c);
     if (n > 2 * COLS) { display_show(d); d = display_get(); }
@@ -185,14 +362,17 @@ static void show(void) {
         if (!differs(r, c)) continue;
         const char ch = scr[r][c] > ' ' ? scr[r][c] : ' '; was[r][c] = ch; wasc[r][c] = col[r][c];
 #ifdef N1_HIRES
-#if N1_VIZ > 1
-        vz_cell(r, c);
+#if N1_VIZ > 1 || defined N1_VIEWS
+        if (VIEW_VIZ_ON && vz_mode > 1) vz_cell(r, c);
 #endif
         t64_cell(&tc, r, c, (unsigned char)ch, col[r][c]); }
-#if N1_VIZ > 1
-    vz_lamps();
+#ifdef N1_VIEWS
+    if (redraw_view && VIEW_VIZ_ON && vz_mode != 4) vz_line();
 #endif
-#ifndef N1_VIZ                               /* the strip shows the gate of every piece */
+#if N1_VIZ > 1 || defined N1_VIEWS
+    if (VIEW_VIZ_ON && vz_mode > 1) vz_lamps();
+#endif
+#if !defined N1_VIZ && !defined N1_LIGHTS      /* the strip shows the gate of every piece */
     if (mon && n1_seen.gate >= 0) { t64_meter(&tc, n1_seen.row, bank_bits, n1_seen.active, n1_seen.gate); metered = 1; }
 #endif
 #else
@@ -204,7 +384,12 @@ static void show(void) {
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (scr[r][c] > ' ') { uint32_t p = PAL[col[r][c]]; graphics_set_color(graphics_make_color(p >> 24, p >> 16 & 255, p >> 8 & 255, 255), 0); graphics_draw_character(d, X0 + 8 * c, Y0 + PITCH * r, scr[r][c]); }
 #endif
 #ifdef SELFTEST
-    extern int dump; if (dump) { dump = 0; const uint16_t *f = UncachedAddr(d->buffer); static char l[SCW * 4 + 120]; for (int r = 0; r < 240; r++) { int n = sprintf(l, "F %d ", r); for (int c = 0; c < SCW; c++) n += sprintf(l + n, "%04x", f[r * (d->stride / 2) + c]); debugf("%s\n", l); wait_ms(4); } }
+    extern int dump; if (dump) {
+#if defined N1_VIEWS && defined N1_EMU
+        if (VIEW_VIZ_ON) vz_wait();
+        if (VIEW_LIGHTS_ON) vn_wait();
+#endif
+        dump = 0; const uint16_t *f = UncachedAddr(d->buffer); static char l[SCW * 4 + 120]; for (int r = 0; r < 240; r++) { int n = sprintf(l, "F %d ", r); for (int c = 0; c < SCW; c++) n += sprintf(l + n, "%04x", f[r * (d->stride / 2) + c]); debugf("%s\n", l); wait_ms(4); } }
 #endif
     display_show(d);
 }
@@ -226,22 +411,37 @@ static void layout(void) {
     while (i < tn && n < 200) { int e = i, sp = -1; while (e < tn && text[e] != '\n' && e - i < COLS) { if (text[e] == ' ') sp = e; e++; }
         if (e < tn && text[e] != '\n' && text[e] != ' ' && sp > i) e = sp;
         st[n] = i; en[n++] = e; i = e; if (i < tn && (text[i] == '\n' || text[i] == ' ')) i++; }
-    int first = n > LINES ? n - LINES : 0;
-#if N1_VIZ > 1
-    vz_lay(-1, 0, 0); for (int r = 0; r < LINES && first + r < n; r++) vz_lay(TOP + r, st[first + r], en[first + r]);
+    const int lines = LINES, first = n > lines ? n - lines : 0;
+#if N1_VIZ > 1 || defined N1_VIEWS
+    if (VIEW_VIZ_ON && vz_mode > 1) { vz_lay(-1, 0, 0); for (int r = 0; r < lines && first + r < n; r++) vz_lay(TOP + r, st[first + r], en[first + r]); }
 #endif
-    for (int r = 0; r < LINES; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
+    for (int r = 0; r < lines; r++) { memset(scr[TOP + r], ' ', COLS); if (first + r < n) for (int c = 0, a = st[first + r]; a < en[first + r]; a++, c++) { scr[TOP + r][c] = text[a]; col[TOP + r][c] = tcol[a]; } }
 }
-#if N1_VIZ == 4
+#ifdef N1_VIEWS
+/* Leave the input latched and stop submitting old pictures until SYNC_FULL
+ * releases the arena. Do not call display or mutate the arena in an interrupt. */
+static int view_service(void) {
+    if (!view_mem) { pressed &= ~K_VIEW; return 1; }
+    if (!view_rdp_idle()) return 0;
+    pressed &= ~K_VIEW;
+    if (!view_cycle()) return 0;
+    view_begin();
+    view_label(ROWS - 1);
+    layout();
+    show();
+    return 1;
+}
+#endif
+#if N1_VIZ == 4 || defined N1_VIEWS
 /* before the screen is drawn: the words under the discs, for the piece about to be read at place p */
 static void vz_disc_words(int p, int id) {
-    if (!vz || !vz->on) return; char w[12]; int n = 0, a = p, same = 0; const int16_t old = n1_st->ids[p];
+    if (!vz || !vz->on) return; char w[12]; int n = 0, a = p, same = 0;
 #define VM_ID(t) ((t) == p ? id : n1_st->ids[t])
 #define VM_AZ(c) (((c) | 32) >= 'a' && ((c) | 32) <= 'z')
     while (a && a > p - 4) { const int i = VM_ID(a), h = VM_ID(a - 1); if (vocab_off[i + 1] == vocab_off[i] || vocab_off[h + 1] == vocab_off[h] || !VM_AZ(vocab_txt[vocab_off[i]]) || !VM_AZ(vocab_txt[vocab_off[h + 1] - 1])) break; a--; }      /* a piece that goes on with a word: the whole word so far */
     for (; a <= p; a++) for (int i = vocab_off[VM_ID(a)], e = vocab_off[VM_ID(a) + 1]; i < e && n < 9; i++) { const uint8_t c = vocab_txt[i]; if (c > ' ' && c < 127) w[n++] = c; else if (c >= 0xC0) w[n++] = '\''; }
     if (!n && vocab_off[id + 1] > vocab_off[id]) memcpy(w, "line", n = 4);
-    w[n] = 0; n1_st->ids[p] = id; for (int t = 0; t < p; t++) { const int s = vm_same(t, p); if (s > same) same = s; } n1_st->ids[p] = old;
+    w[n] = 0; for (int t = 0; t < p; t++) { const int s = vm_same(t, p, id); if (s > same) same = s; }
     const int k = p % VM_N, r = 14 + 5 * (k / VM_ACROSS), c = 10 + 6 * (k % VM_ACROSS); for (int i = 0; i < VM_N; i++) memset(col[14 + 5 * (i / VM_ACROSS)] + 10 + 6 * (i % VM_ACROSS), DIM, 5);
     memset(scr[18], ' ', 9); memset(scr[19], ' ', 9); put(18, 0, WHITE, w); put(19, 0, same == 4 ? GOLD : DIM, same == 4 ? "repeat" : same ? "partly" : "1st time"); memset(scr[r] + c, ' ', 5); w[5] = 0; put(r, c, WHITE, w);
 }
@@ -249,7 +449,11 @@ static void vz_disc_words(int p, int id) {
 #define MENU 5                                  /* prompts on screen; the list scrolls */
 static int menu(int sel) {
     static int top; pressed = 0;
-    for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64"); put(3, 0, WHITE, "Pick a prompt:");
+    for (;;) { clear(); put(0, 0, GOLD, "TENSOR64"); put(0, 10, DIM, "language model on N64");
+#ifdef N1_VIEWS
+        view_label(1);
+#endif
+        put(3, 0, WHITE, "Pick a prompt:");
         if (sel < top) top = sel;
         if (sel >= top + MENU) top = sel - MENU + 1;
         if (top) put(5, 0, DIM, "^");
@@ -277,6 +481,9 @@ static int menu(int sel) {
         if (pressed & K_UP) sel = (sel + NITEM - 1) % NITEM;
         if (pressed & K_DOWN) sel = (sel + 1) % NITEM;
         if (pressed & K_STYLE) style = !style;
+#ifdef N1_VIEWS
+        if (pressed & K_VIEW) { pressed &= ~K_VIEW; view_cycle(); }
+#endif
 #ifdef N1_HIRES
         if (pressed & K_SHIFT) next_face();
 #endif
@@ -313,6 +520,12 @@ static void run(int q, int id, n1_samp sp) {
 #endif
     n1_st->n = 0;
     clear(); put(0, 0, GOLD, "TENSOR64"); if (sp.temp > 0) put(0, 27, DIM, "Varied");
+#ifdef N1_VIEWS
+    view_begin();
+#else
+#ifdef N1_LIGHTS
+    vn_begin(N1_LIGHTS > 1);
+#endif
 #ifdef N1_VIZ
     vz_init(); if (vz) { vz->words = 0; vz->on = 1;
 #if N1_VIZ > 1
@@ -329,6 +542,7 @@ static void run(int q, int id, n1_samp sp) {
 #endif
 #else
         put(14, 1, GREEN, "sure"); put(14, 7, GOLD, "memory"); put(14, 16, DIM, "experts: RAM"); put(14, 30, RED, "cart"); }
+#endif
 #endif
 #endif
     float gen = 0; int ng = 0, i0 = 0;
@@ -384,6 +598,17 @@ static void run(int q, int id, n1_samp sp) {
     float sum[4] = { 0 };                      /* ms: all, SD rows, cart, waiting for the RSP */
 #endif
     for (int i = i0; i < N1_WIN; i++) {
+#ifdef N1_VIEWS
+#ifdef SELFTEST
+        const uint32_t view_ui_start = TICKS_READ();
+#endif
+#if defined SELFTEST && defined N1_EMU
+        const int view_piece = i - (n - 1);
+        if (view_piece > 0 && view_piece % VIEW_TEST_SPAN == 0) pressed |= K_VIEW;
+#endif
+        if (pressed & K_VIEW) view_service();
+        view_label(ROWS - 1);
+#endif
 #ifdef N1_CT
         debugf("LDEC,E,%d\n", i ? i - 1 : 128);   /* token marks for the cache trace (lay/trace.sh) */
 #endif
@@ -394,11 +619,27 @@ static void run(int q, int id, n1_samp sp) {
         if (i < n - 1) { snprintf(b, sizeof b, "Reading prompt %d/%d", i + 1, n); put(ROWS - 2, 0, DIM, b); }
         else { if (ng) snprintf(b, sizeof b, "%d tokens  %.2f s each", ng, gen / ng / 1000); else snprintf(b, sizeof b, "Thinking"); put(ROWS - 2, 0, DIM, b); }
         put(ROWS - 2, 27, DIM, "B: menu");
-#if N1_VIZ == 4
-        vz_disc_words(i, i < n ? ids[i] : t);
+#if N1_VIZ == 4 || defined N1_VIEWS
+        if (VIEW_VIZ_ON && vz_mode == 4) vz_disc_words(i, i < n ? ids[i] : t);
+#endif
+#ifdef N1_LIGHTS
+        if (VIEW_LIGHTS_ON && i >= n - 1) vn_shrink();           /* the question is read: the text again */
 #endif
         layout(); show();
-#if defined N1_VIZ && N1_VIZ != 4
+#if defined N1_VIEWS && defined SELFTEST
+        const float view_ui_ms = (TICKS_READ() - view_ui_start) / 46875.f;
+#endif
+#if defined N1_VIEWS && defined SELFTEST && defined N1_EMU
+        if (!view_test_shot[view] && view_piece >= VIEW_TEST_SPAN - 1 && view_piece % VIEW_TEST_SPAN == VIEW_TEST_SPAN - 1) {
+            view_test_shot[view] = 1;
+            debugf("VIEW_MEM,%d,%d,%d,%d,%u\n", view, nbase, nslot, heap_free(), (unsigned)view_bytes);
+            extern int dump;
+            dump = 1;
+            debugf("SCREEN view-%s\n", view_name());
+            show();
+        }
+#endif
+#if defined N1_VIZ && N1_VIZ != 4 && !defined N1_VIEWS
         if (i == i0 && vz) vz_line();
 #endif
         int fed = i < n ? ids[i] : t, forced = 0;      /* forced: the next piece is fixed already, nothing to choose */
@@ -412,7 +653,13 @@ static void run(int q, int id, n1_samp sp) {
 #ifdef N1_QUIET
         n1_quiet = i < n - 1;                  /* only the last piece of the prompt has scores that are read */
 #endif
+#ifdef N1_VIEWS
+        view_decoding = 1;
+#endif
         t = n1_step(n1_st, fed, y);
+#ifdef N1_VIEWS
+        view_decoding = 0;
+#endif
 #ifdef N1_QUIET
         const int quiet = n1_quiet; n1_quiet = 0;
 #endif
@@ -434,12 +681,12 @@ static void run(int q, int id, n1_samp sp) {
 #endif
         if (nf && copy) n1_fact_bias(y, ids, nf, ids + nf, n - nf, q >= NPROMPT ? N1_FACT_BIAS : N1_FACT_BIAS_HAND);
 #endif
-#ifdef N1_VIZ
-        if (i >= n - 1 && !forced) viz_look(y, nf ? -1 : t);
+#if defined N1_VIZ || defined N1_LIGHTS
+        if (i >= n - 1 && !forced) demo_look(y, nf ? -1 : t);
 #endif
         if (i >= n - 1 && !forced) t = n1_sample(y, n1_st->ids + start, i - start + 1, &sp);
-#ifdef N1_VIZ
-        if (i >= n - 1 && !forced) viz_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1, tn, (const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t]);
+#if defined N1_VIZ || defined N1_LIGHTS
+        if (i >= n - 1 && !forced) demo_word(y, t, n1_st->ids + start, i - start + 1, sp.temp > 0 ? sp.rep : 1, tn, (const char *)vocab_txt + vocab_off[t], vocab_off[t + 1] - vocab_off[t]);
 #endif
         float ms = (TICKS_READ() - a) / 46875.f;
 #ifdef N1_CT
@@ -457,8 +704,11 @@ static void run(int q, int id, n1_samp sp) {
         if (quiet) debugf("Q %d %d %.1f\n", id, i, ms); else
 #endif
         debugf("T %d %d %d %08lx %.1f\n", id, i, t, (unsigned long)crc, ms);
-#ifdef N1_VIZ
-        viz_log();
+#ifdef N1_VIEWS
+        debugf("VIEW,%d,%d,%d,%d,%.1f\n", id, i, view, i >= n - 1 && !forced, view_ui_ms);
+#endif
+#if defined N1_VIZ || defined N1_LIGHTS
+        demo_log();
 #endif
         wait_ms(10); n1_go_on();
 #endif
@@ -479,14 +729,31 @@ static void run(int q, int id, n1_samp sp) {
         if (pressed & K_BACK) { pi_disarm(); return; }
     }
     pi_disarm();
-    memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b); put(ROWS - 1, 0, DIM, "A or B: menu"); layout();
+    memset(scr[ROWS - 2], ' ', COLS); snprintf(b, sizeof b, "Done: %d tokens, %.2f s each", ng, gen / ng / 1000); put(ROWS - 2, 0, GOLD, b);
+#ifdef N1_VIEWS
+    view_label(ROWS - 1); put(ROWS - 1, 26, DIM, "A/B: menu");
+#else
+    put(ROWS - 1, 0, DIM, "A or B: menu");
+#endif
+    layout();
 #ifdef SELFTEST
 #ifndef SOAKPART
     extern int dump; dump = 1; debugf("SCREEN run%d\n", id);
 #endif
     show(); return;
 #endif
+#ifdef N1_VIEWS
+    show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) {
+        keys();
+        if (pressed & K_VIEW) { pressed &= ~K_VIEW; if (view_cycle()) { view_begin(); view_label(ROWS - 1); put(ROWS - 1, 26, DIM, "A/B: menu"); layout(); show(); } }
+        if (VIEW_LIGHTS_ON) vn_idle();
+        wait_ms(10);
+    }
+#elif defined N1_LIGHTS
+    show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); vn_idle(); wait_ms(10); }
+#else
     show(); pressed = 0; while (!(pressed & (K_GO | K_BACK))) { keys(); wait_ms(10); }
+#endif
 }
 #ifdef SELFTEST
 int dump;
@@ -709,6 +976,11 @@ int main(void) {
     debug_init_isviewer();
 #endif
     debug_init_usblog(); wait_ms(1500); for (int z = 0; z < 8; z++) { debugf("PAD,%d\n", z); wait_ms(150); }
+#endif
+#ifdef N1_VIEWS
+    views_open();
+#elif defined N1_LIGHTS
+    vn_open();
 #endif
     const char *e = n1_setup(); pi_disarm();
 #ifdef N1_FACTS

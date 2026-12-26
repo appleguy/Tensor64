@@ -23,7 +23,7 @@ static int heap_free(void) { heap_stats_t s; sys_get_heap_stats(&s); return s.to
 #define A16 __attribute__((aligned(16)))
 static uint32_t t_pi, t_sd, t_gemv, t_pair, t_w8;
 /* what the CPU waits for, for the lanes of n1_viz.h: 1 the RSP, 2 the cartridge or the SD card */
-#if defined N1_VIZ && N1_VIZ == 3
+#if N1_VIZ == 3 || defined N1_VIEWS
 static volatile int n1_waits;
 #define N1_WAITS(k) (n1_waits = (k))
 #else
