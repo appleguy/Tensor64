@@ -106,6 +106,10 @@ def score(args):
     config = AutoConfig.from_pretrained(args.model, **code)
     if isinstance(getattr(config, 'mamba2', None), dict):
         config.mamba2['use_mem_eff_path'] = False      # Pebble: as in the earlier doc128 scoring on flux
+    for kv in args.set:      # architecture settings a model exposes in its config, e.g. loop depth
+        key, value = kv.split('=', 1)
+        assert hasattr(config, key), key
+        setattr(config, key, json.loads(value))
     if getattr(config, 'use_fla', False):
         config.use_fla = False      # GPT-X3: plain PyTorch path, so padded and unpadded rows use one backend
     model, loading = AutoModelForCausalLM.from_pretrained(args.model, config=config, dtype=torch.float32,
@@ -187,7 +191,7 @@ def score(args):
     args.out.mkdir(parents=True, exist_ok=True)
     info = dict(model=args.model, revision=getattr(model.config, '_commit_hash', None), chat=args.chat,
                 parameters=sum(p.numel() for p in model.parameters()), gen_tokens=GEN_TOKENS, bos=bos, trust_code=args.trust_code,
-                stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
+                config_overrides=args.set, stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
     for suite, source in (('q98', args.items), ('reword', args.facts)):
         rows, null, gen = SUITES[suite](source)
         for name, pairs, prompts in ((suite, rows, gen), (f'{suite}-null', null, [])):
@@ -214,6 +218,7 @@ def main():
     p.add_argument('--out', type=Path)
     p.add_argument('--chat', action='store_true')
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
+    p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--device', default='cuda')
     p.add_argument('--batch', type=int, default=32)
     args = p.parse_args()
