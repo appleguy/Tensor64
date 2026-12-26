@@ -7,7 +7,6 @@ number of operations of PI lookahead. There are no cross-token resident weights.
 """
 from __future__ import annotations
 
-import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from hashlib import sha256
@@ -18,8 +17,9 @@ from pathlib import Path
 import sys
 import tempfile
 
-from .resource_dag import Task, chrome_trace
+from .resource_dag import Task
 from .resource_frontier import schedule_frontier
+from .model_graph import require
 
 WORKSPACE = Path(__file__).resolve().parents[3]
 L1 = WORKSPACE / "codesign/l1-20261211"
@@ -27,11 +27,6 @@ DEFAULT_STACK = L1 / "lead/stack-20261219"
 DEFAULT_PLANNER = L1 / "cycle-12b-20261212/integrated-20261214/unified-planner-20261217"
 CAPACITY = {"CPU": 1, "PI": 1, "RSP": 1}
 TICKS_PER_SECOND = 1_000_000   # M19's service costs are integer microseconds.
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 @contextmanager
@@ -395,34 +390,9 @@ def write(path, data):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("graph", type=Path, help="N1 Functional *.keras.json")
-    cli.add_argument("--stack", type=Path, default=DEFAULT_STACK)
-    cli.add_argument("--planner", type=Path, default=DEFAULT_PLANNER)
-    cli.add_argument("--policy", choices=("cold", "m19", "structure"), default="cold")
-    cli.add_argument("--lookahead", type=int, default=4, help="earliest PI prefetch, in operations")
-    cli.add_argument("--out", type=Path)
-    cli.add_argument("--plan-out", type=Path)
-    cli.add_argument("--trace", type=Path)
-    args = cli.parse_args(argv)
-    dest = [p.resolve() for p in (args.out, args.plan_out, args.trace) if p]
-    if len(set(dest)) != len(dest) or args.graph.resolve() in dest:
-        cli.error("choose separate paths for graph and outputs")
-    if args.policy == "structure" and (args.plan_out or args.trace):
-        cli.error("structure has no schedule or plan")
-    protected = (args.stack.resolve(), args.planner.resolve())
-    for path in dest:
-        if path.exists() or path.is_symlink() or not path.parent.is_dir() or not os.access(path.parent, os.W_OK | os.X_OK) or any(path.is_relative_to(root) for root in protected):
-            cli.error("outputs must be new files in existing directories outside stack and planner")
-    evidence, plan, schedule = simulate_keras(args.graph, planner=args.planner,
-                                            stack=args.stack, lookahead=args.lookahead, policy=args.policy)
-    if args.plan_out:
-        write(args.plan_out, plan)
-    if args.trace:
-        write(args.trace, chrome_trace(schedule, TICKS_PER_SECOND, title="N1 Keras Tick"))
-    if args.out:
-        write(args.out, evidence)
-    print(json.dumps(evidence, sort_keys=True, indent=2))
+    """Keep the original N1 command and default cold scheduling policy."""
+    from .model_graph import main as run
+    return run(argv, default_policy="cold")
 
 
 if __name__ == "__main__":
