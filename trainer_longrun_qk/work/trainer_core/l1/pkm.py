@@ -106,7 +106,7 @@ class PKM(nn.Module):
         best, where = (top[:, :, 0, :, None] + top[:, :, 1, None, :]).flatten(2).topk(k, dim=-1)
         return at[:, :, 0].gather(2, where // m) * self.n + at[:, :, 1].gather(2, where % m), best
 
-    def forward(self, x, live, onto=None):
+    def forward(self, x, live, onto=None, *, gate=None):
         """x (B, T, width) makes the query; the values are added to onto (x itself unless it is a later state).
         live: flat indices of the real tokens. Padding is neither read nor counted."""
         flat = x.flatten(0, 1)
@@ -116,7 +116,8 @@ class PKM(nn.Module):
             raise RuntimeError("T64_PKM_READ is for scoring only")
         with torch.autocast(x.device.type, enabled=False):
             h = flat[live].float()
-            q = F.linear(F.rms_norm(h, (self.width,), eps=1e-5), self.matrix(), self.query.bias)
+            normalized = F.rms_norm(h, (self.width,), eps=1e-5)
+            q = F.linear(normalized, self.matrix(), self.query.bias)
             if RF.PKM_BN:
                 q = self.normalise(q)
             index, score = self.pick(q, k)  # (tokens, heads, k), best first
@@ -126,6 +127,8 @@ class PKM(nn.Module):
             if RF.PKM_INT8:
                 rows = int8_rows(rows)
             read = WeightedRows.apply(rows, row.flatten(1), weight.flatten(1))
+            if gate is not None:
+                read = read * (2 * F.linear(normalized, gate[None]).sigmoid())
             if learning:
                 with torch.no_grad():
                     size = self.n * self.n

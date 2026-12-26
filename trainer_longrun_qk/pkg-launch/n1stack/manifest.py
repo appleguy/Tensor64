@@ -29,6 +29,9 @@ COMPASS_IMPORTS = {
 GATED_MODEL = "8a4b954e59fd76e86adb128b32074f1f55cef7d604a548b8bec657426f83a4d6"
 M1_MODEL = "1179c3e0076e01a75c9d52c260a69222a3a2540037b5db52e40a63577d3847dd"
 M1_TRAIN = "fde5262cc8e70a7a65ec33fdb7b3fb0f770d3c1b0ab144d8dca03554e76f2ca2"
+P1_MODEL = "db9b256f811a782f1c9de6ab1530ef69df015ef10f6473a231042146a5b157ff"
+P1_TRAIN = "b55c08e013e215fb8bcad000ad011744c15c5925c234b76840b726a509ce0b00"
+P1_PKM = "a49a9393c81292f0ddd32f1a3e307a92bd7fbf559d6e69d9209476ce53e7e5bc"
 
 
 def file_sha256(path: Path) -> str:
@@ -38,7 +41,7 @@ def file_sha256(path: Path) -> str:
 def _verify_sha256(path: Path, expected: str) -> str:
     actual = file_sha256(path)
     # Keep earlier source pins readable. Always report the bytes actually loaded.
-    if path.name == "model.py" and expected == _SOURCE_SHA256["model.py"] and actual in (GATED_MODEL, M1_MODEL):
+    if path.name == "model.py" and expected == _SOURCE_SHA256["model.py"] and actual in (GATED_MODEL, M1_MODEL, P1_MODEL):
         return actual
     if actual != expected:
         raise ValueError(f"SHA-256 mismatch for {path}: expected {expected}, got {actual}")

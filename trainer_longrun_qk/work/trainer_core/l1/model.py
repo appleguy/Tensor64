@@ -37,9 +37,11 @@ if EXPERT_FORM != "std":
 # later passes (scores recomputed, remaining k-m chosen fresh; excludes HOLD). HIST: window per core visit, e.g. "b1=512,d2=512,e3=128,*=64"
 # (letter A-E + pass 1..; '*' = default; 0/absent = full row); needs T64_CONTEXT >= the largest window; stems and coda use DENSE_WINDOW.
 M1 = os.environ.get("T64_M1", "0") == "1"
+P1 = os.environ.get("T64_P1", "0") == "1"
+P1_READ_SITES = (3, 7)
 PASSES = int(os.environ.get("T64_PASSES", "3"))
 assert PASSES in ((2, 3) if M1 else (3, 4)), PASSES
-SITES = 5 * PASSES
+SITES = 10 if P1 else 5 * PASSES
 KEEP = int(os.environ.get("T64_KEEP", "0"))
 HIST_SPEC = os.environ.get("T64_HIST", "")
 DENSE_WINDOW = int(os.environ.get("T64_DENSE_WINDOW", "128"))
@@ -67,6 +69,9 @@ _IN16 = os.environ.get("T64_ROUTER_IN16", "0")
 assert _IN16 in ("0", "1"), _IN16
 ROUTER_IN16 = _IN16 == "1"
 HOLD = os.environ.get("T64_HOLD", "0") == "1"
+if P1 and (M1 or HOLD or KEEP or HIST or RF.PASS_EMBED or RF.PASS_BIAS
+           or RF.ENGRAM_SITE2 or RF.DS or not RF.PKM or RF.PKM_BN):
+    raise ValueError("P1 needs untied full-history depth and causal product-key memory")
 if M1 and (HOLD or RF.PASS_EMBED or RF.ENGRAM_SITE2 or RF.PKM):
     raise ValueError("M1 requires pass-major order, its own pass embeddings and one lookup")
 ROUTER_QBITS = int(os.environ.get("T64_ROUTER_QBITS", "0"))  # scoring only: 8 or 4 fake-quantised router weights
@@ -654,7 +659,7 @@ class Core(nn.Module):
             if p is not None:
                 nn.init.normal_(p, std=std)
         self.adapters = nn.ModuleList([
-            nn.Sequential(linear(64), linear(WIDTH, 64, std=.001)) for _ in range(PASSES - 1)
+            nn.Sequential(linear(64), linear(WIDTH, 64, std=.001)) for _ in range(0 if P1 else PASSES - 1)
         ])
         self.shared = SwiGLU(SHARED_FFN) if SHARED_FFN else None
 
@@ -678,7 +683,7 @@ class R1(nn.Module):
         self.embedding = nn.Embedding(2048, WIDTH)
         nn.init.normal_(self.embedding.weight, std=.02)
         self.dense = nn.ModuleList([Dense() for _ in range(3)])
-        self.core = nn.ModuleList([Core() for _ in range(5)])
+        self.core = nn.ModuleList([Core() for _ in range(SITES if P1 else 5)])
         self.wide = SwiGLU(refinement, .003)
         self.engram = Engram()
         self.attention_gain = nn.Parameter(torch.ones(SITES + 3, WIDTH))
@@ -689,7 +694,8 @@ class R1(nn.Module):
                 gains = RF.GAIN_FACTOR ** visits.float()
                 self.attention_gain[2:2 + SITES] = gains[:, None]
                 self.ffn_gain[2:2 + SITES] = gains[:, None]
-        self.reread_gain = nn.Parameter(torch.ones(PASSES, WIDTH))
+        if not P1:
+            self.reread_gain = nn.Parameter(torch.ones(PASSES, WIDTH))
         self.final_gain = nn.Parameter(torch.ones(WIDTH))
         if RF.PASS_EMBED:
             self.pass_embed = nn.Parameter(torch.zeros(PASSES, WIDTH))
@@ -708,6 +714,8 @@ class R1(nn.Module):
         if RF.PKM:  # last, so the other weights are initialised as before
             from .pkm import PKM
             self.pkm = PKM(WIDTH)
+        if P1:
+            self.p1_memory_gate = nn.Parameter(torch.zeros(len(P1_READ_SITES), WIDTH))
         if ATTN_GATE:  # last and on a forked RNG: every other weight and the RNG state stay as without the gate
             with torch.random.fork_rng(devices=[]):
                 for block in (*self.dense, *self.core):
@@ -795,11 +803,14 @@ class R1(nn.Module):
         assert not (KEEP and (HOLD or fast)), "T64_KEEP excludes HOLD and the fast path"
         assert not (RF.DS > 0 and HOLD), "T64_DS excludes HOLD"
         assert 0 <= KEEP < TOPK, KEEP
-        for _outer in range(5 if HOLD else PASSES):
-            for _inner in range(PASSES if HOLD else 5):
+        for _outer in range(1 if P1 else 5 if HOLD else PASSES):
+            for _inner in range(SITES if P1 else PASSES if HOLD else 5):
                 visit, letter = (_inner, _outer) if HOLD else (_outer, _inner)
                 core = self.core[letter]
                 site = 5 * visit + letter
+                reread = not P1 and letter == 4
+                if P1 and site in P1_READ_SITES:
+                    x = self.pkm(x, live, gate=self.p1_memory_gate[P1_READ_SITES.index(site)])
                 if RF.ENGRAM_SITE2 and visit == 1 and letter == 0:  # before the second pass
                     x = self.second_read(x, far, qat)
                 asks = RF.PKM and visit == 1 and letter == 0  # learned lookup: the query is the state after pass 1
@@ -816,13 +827,13 @@ class R1(nn.Module):
                 if visit_fused:
                     x, z16, expert, mix, u1, u2 = visit_region(
                         core.attention, core.router, self.wide, x, geometry, self.gqa, self.attention_gain[site + 2],
-                        self.reread_gain[visit] if letter == 4 else None, self.ffn_gain[site + 2],
+                        self.reread_gain[visit] if reread else None, self.ffn_gain[site + 2],
                         self.route_offset[site])
                     routed = True
                 else:
                     read, kv = core.attention(norm_in(x, self.attention_gain[site + 2]), geometry,
                                               gqa=self.gqa, qat=qat, rotation=rotation)
-                    if letter == 4:
+                    if reread:
                         x, h = add_norm(x, read, self.reread_gain[visit])
                         read, _ = core.attention(h, geometry,
                                                  kv=kv, gqa=self.gqa, qat=qat, rotation=rotation)
