@@ -413,6 +413,8 @@ def optimizers(model):
     gate_w, gate_b = gate_optimizer_params(model)
     gated = {id(p) for p in gate_w + gate_b}
     engram_nowd = {"engram.key.weight", "engram.value.weight"} if RF.ENGRAM_NOWD else set()
+    no_matrix_decay = {"embedding.weight", "engram.filter", "attention_gain", "ffn_gain",
+                       "reread_gain", "pass_bias", "m1_pass_embed", "m1_update_gain"}
     if choice == "adamw":
         wd, no_decay, router = [], [], []
         for name, param in model.named_parameters():
@@ -420,8 +422,7 @@ def optimizers(model):
                 continue
             if name in engram_nowd:
                 no_decay.append(param)
-            elif param.ndim >= 2 and name not in {"embedding.weight", "engram.filter",
-                                                  "attention_gain", "ffn_gain", "reread_gain", "pass_bias"}:
+            elif param.ndim >= 2 and name not in no_matrix_decay:
                 if RF.ROUTER_LR != 1.0 and name.endswith(".router.weight"):
                     router.append(param)
                 else:
@@ -444,8 +445,7 @@ def optimizers(model):
     for name, param in model.named_parameters():
         if param is sparse or name.startswith("pkm.") or id(param) in gated:
             continue
-        if param.ndim >= 2 and name not in {"embedding.weight", "engram.filter",
-                                           "attention_gain", "ffn_gain", "reread_gain", "pass_bias"}:
+        if param.ndim >= 2 and name not in no_matrix_decay:
             wd.append((name, param))
         else:
             no_decay.append((name, param))

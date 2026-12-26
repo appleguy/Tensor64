@@ -44,7 +44,7 @@ def parser():
 
 def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     """Pin T64_* before the trainer imports. One configuration per process."""
-    from n1stack.manifest import RATE_COMMIT, verify_sources
+    from n1stack.manifest import M1_MODEL, M1_TRAIN, RATE_COMMIT, verify_manifest, verify_sources
 
     l1 = Path(l1).resolve()
     key = (str(l1), tuple(sorted(env.items())), cpu, trainer_commit == RATE_COMMIT)
@@ -53,6 +53,10 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     if _LOADED or l1.name + ".model" in sys.modules:
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
+    if env.get("T64_M1") == "1":
+        if pins["model.py"] != M1_MODEL:
+            raise ValueError("T64_M1 needs an M1-capable trainer source")
+        pins["train.py"] = verify_manifest(l1 / "train.py", M1_TRAIN)
     for name in tuple(os.environ):
         if name.startswith("T64_") and not name.startswith("T64_MLFLOW_"):  # keep deployment settings
             del os.environ[name]
@@ -94,6 +98,7 @@ def execution_path(lib, requested, *, chat=False):
         ("T64_ENGRAM_SITE2", lib.distributed.RF.ENGRAM_SITE2),
         ("T64_TOPK", lib.model.TOPK != 32),
         ("T64_ATTN_GATE", getattr(lib.model, "ATTN_GATE", False)),
+        ("T64_M1", getattr(lib.model, "M1", False)),
     ) if on]
     return ("native" if reasons else requested), reasons
 

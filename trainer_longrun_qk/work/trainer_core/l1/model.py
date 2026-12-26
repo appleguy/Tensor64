@@ -36,8 +36,9 @@ if EXPERT_FORM != "std":
 # PASSES: recurrent core passes (each with its own adapters, gains, offsets, histories). KEEP=m: the top m experts of pass 1 stay selected in
 # later passes (scores recomputed, remaining k-m chosen fresh; excludes HOLD). HIST: window per core visit, e.g. "b1=512,d2=512,e3=128,*=64"
 # (letter A-E + pass 1..; '*' = default; 0/absent = full row); needs T64_CONTEXT >= the largest window; stems and coda use DENSE_WINDOW.
+M1 = os.environ.get("T64_M1", "0") == "1"
 PASSES = int(os.environ.get("T64_PASSES", "3"))
-assert PASSES in (3, 4), PASSES
+assert PASSES in ((2, 3) if M1 else (3, 4)), PASSES
 SITES = 5 * PASSES
 KEEP = int(os.environ.get("T64_KEEP", "0"))
 HIST_SPEC = os.environ.get("T64_HIST", "")
@@ -66,6 +67,8 @@ _IN16 = os.environ.get("T64_ROUTER_IN16", "0")
 assert _IN16 in ("0", "1"), _IN16
 ROUTER_IN16 = _IN16 == "1"
 HOLD = os.environ.get("T64_HOLD", "0") == "1"
+if M1 and (HOLD or RF.PASS_EMBED or RF.ENGRAM_SITE2 or RF.PKM):
+    raise ValueError("M1 requires pass-major order, its own pass embeddings and one lookup")
 ROUTER_QBITS = int(os.environ.get("T64_ROUTER_QBITS", "0"))  # scoring only: 8 or 4 fake-quantised router weights
 # QAT on the fast expert kernel (opus-peer 12-18), default off. T64_QAT_TILE=1 lets --qat run with T64_TILE=1 (ragged) and the
 # hybrid/hybridpass/sharedup forms: the expert stacks gate/up/down and the Us matrix are W4 fake-quantised per matrix (qat.py grid);
@@ -709,6 +712,11 @@ class R1(nn.Module):
             with torch.random.fork_rng(devices=[]):
                 for block in (*self.dense, *self.core):
                     block.attention.add_gate()
+        if M1:
+            self.m1_pass_embed = nn.Parameter(torch.zeros(PASSES, WIDTH))
+            self.m1_state_mix = nn.Parameter(torch.ones(SITES))
+            self.m1_anchor_mix = nn.Parameter(torch.zeros(SITES))
+            self.m1_update_gain = nn.Parameter(torch.zeros(SITES - 5, WIDTH))
 
     def second_read(self, x, features, qat=None):
         if qat is None:
@@ -777,6 +785,8 @@ class R1(nn.Module):
         else:
             x = self.engram(x, ids, pos, qat=qat)
         x = self.dense_visit(x, self.dense[1], 1, dense_geometry, qat, rotation)
+        if M1:
+            anchor = x
         loads = [None] * SITES
         held = {}
         pass_logits = []
@@ -797,6 +807,10 @@ class R1(nn.Module):
                     asked = x
                     if not RF.PKM_LATE:
                         x = self.pkm(x, live)
+                if M1:
+                    if letter == 0:
+                        x = x + self.m1_pass_embed[visit]
+                    x = self.m1_state_mix[site] * x + self.m1_anchor_mix[site] * anchor
                 layer_in = x
                 geometry = site_geometry[site] if site_geometry is not None else geometry
                 if visit_fused:
@@ -929,6 +943,9 @@ class R1(nn.Module):
                         x = x + (change * keep).to(x.dtype).reshape_as(x)
                     else:
                         x = x.flatten(0, 1).index_add(0, live, change.to(x.dtype)).reshape_as(x)
+                if M1 and visit:
+                    # Center at the native block output so zero gain logits preserve N1 exactly.
+                    x = x + (0.1 * self.m1_update_gain[site - 5].tanh()) * (x - layer_in)
                 if route_all and dead.numel():
                     counts = counts - torch.bincount(expert[dead].flatten(), minlength=EXPERTS).to(counts.dtype)
                 loads[site] = counts

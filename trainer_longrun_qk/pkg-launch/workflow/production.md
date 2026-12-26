@@ -85,4 +85,22 @@ receipt with incomplete tracking replays publication before the node finishes.
 This path resumes within a fresh series. Converting an existing parent, changing
 data sources and branching mid-series remain separate operations.
 
+## M1 from scratch
+
+Use the same base arm, seed, data, optimizer, update horizon and look steps for
+the N1 control and M1-3P. Keep the chosen early-routing and expert-sharing
+settings. Use a fresh output directory per arm with `parent_step: null`.
+Set these overrides in the existing recipe's `env` object.
+
+| Arm | `T64_M1` | `T64_PASSES` |
+| --- | --- | --- |
+| N1 control | `null` | `"3"` |
+| M1-3P | `"1"` | `"3"` |
+| M1-2P | `"1"` | `"2"` |
+
+Use pass-major order and one Engram lookup. The M1 variants have their own
+pass embeddings. The inherited graph remains the recipe binding, and Lightning
+records the native M1 forward and the actual model and optimizer source digests.
+M1 stage resumes use checkpoints from the same arm and trained depth.
+
 Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a
