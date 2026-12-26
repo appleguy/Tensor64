@@ -9,6 +9,13 @@ divide by characters); free answers are 10 greedy tokens.
 
 --check TOKENIZER_JSON ROWS_DIR REWORD_ROWS_DIR verifies the prompts against our N1 token rows.
 --chat sends each prompt as the user turn of the model's chat template (instruct models), thinking off.
+
+--long PROMPTS_TSV is a separate mode that leaves the panel above untouched: each row (suite, id, form, prompt) is
+one conversation, greedy through generate(), no newline cut, stopped by the model's own stop ids or a budget of
+min(--max-new, context - prompt). --long-modes: think and nothink are the native chat template with
+enable_thinking True and False, raw is the 'Question: ...\nAnswer:' wrapper. Writes long.json with the rendered
+prefix, whether it left a think block open, every raw id and whether the reply stopped or was truncated. It
+scores nothing.
 """
 import argparse
 import json
@@ -208,6 +215,50 @@ def w4_weights(model, tied, calib=None):
     return info
 
 
+def long_replies(args, model, tk, bos, stops, info):
+    """One conversation per prompt and mode, no newline cut, ids kept exactly as generated."""
+    import torch
+    context = model.config.max_position_embeddings
+    stop_ids = sorted(stops)
+    pad = tk.pad_token_id if tk.pad_token_id is not None else stop_ids[0]
+    lines = args.long.read_text().splitlines()
+    head = lines[0].split('\t')
+    prompts = [dict(zip(head, line.split('\t'))) for line in lines[1:]]
+    records = []
+    for mode in args.long_modes.split(','):
+        assert mode in ('think', 'nothink', 'raw'), mode
+        for row in prompts:
+            kwargs = {} if mode == 'raw' else dict(enable_thinking=mode == 'think')
+            if mode == 'raw':
+                prefix = f"Question: {row['prompt']}\nAnswer:"
+                ids = bos + tk(prefix, add_special_tokens=False).input_ids
+            else:
+                prefix = tk.apply_chat_template([{'role': 'user', 'content': row['prompt']}], tokenize=False,
+                                                add_generation_prompt=True, **kwargs)
+                ids = tk(prefix, add_special_tokens=False).input_ids
+            budget = min(args.max_new, context - len(ids))
+            x = torch.tensor([ids], device=args.device)
+            with torch.inference_mode():
+                out = model.generate(x, attention_mask=torch.ones_like(x), max_new_tokens=budget, do_sample=False,
+                                     num_beams=1, repetition_penalty=1.0, no_repeat_ngram_size=0,
+                                     eos_token_id=stop_ids, pad_token_id=pad)
+            new = out[0, len(ids):].tolist()
+            stopped = bool(new) and new[-1] in stops
+            records.append(dict(row, mode=mode, template_kwargs=kwargs, prefix=prefix, prompt_ids=ids,
+                                think_open=prefix.rfind('<think>') > prefix.rfind('</think>'), budget=budget, ids=new,
+                                text=tk.decode(new, skip_special_tokens=False),
+                                end='stop' if stopped else 'truncated', terminal_id=new[-1] if stopped else None))
+        print(mode, len(prompts), 'replies', flush=True)
+    info.update(mode='long', modes=args.long_modes, max_new=args.max_new, context=context, prompts=len(prompts),
+                replies=len(records), truncated=sum(r['end'] == 'truncated' for r in records),
+                new_tokens_max=max(len(r['ids']) for r in records),
+                new_tokens_mean=sum(len(r['ids']) for r in records) / len(records),
+                generation_config=model.generation_config.to_dict(), dtype=str(next(model.parameters()).dtype))
+    (args.out / 'long.json').write_text(json.dumps(records) + '\n')
+    (args.out / 'info.json').write_text(json.dumps(info, indent=1, default=str) + '\n')
+    print('long', {k: info[k] for k in ('replies', 'truncated', 'new_tokens_mean', 'new_tokens_max')}, flush=True)
+
+
 def score(args):
     import torch
     from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
@@ -327,6 +378,9 @@ def score(args):
         return out, ended, tokens
 
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.long:
+        return long_replies(args, model, tk, bos, stops, dict(model=args.model, revision=args.revision,
+                                                         stop_tokens=sorted(stops), loading=bad))
     info = dict(model=args.model, revision=getattr(model.config, '_commit_hash', None), chat=args.chat,
                 parameters=sum(p.numel() for p in model.parameters()), gen_tokens=GEN_TOKENS, bos=bos, trust_code=args.trust_code,
                 config_overrides=args.set, weight_quant=quant, stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
@@ -348,13 +402,16 @@ def score(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--items', type=Path, required=True, help='facts-levers-20261222/everyday.tsv')
-    p.add_argument('--facts', type=Path, required=True, help='reword-20261222/facts.tsv')
+    p.add_argument('--items', type=Path, help='facts-levers-20261222/everyday.tsv')
+    p.add_argument('--facts', type=Path, help='reword-20261222/facts.tsv')
     p.add_argument('--check', type=Path, nargs=3, metavar=('TOKENIZER_JSON', 'ROWS_DIR', 'REWORD_ROWS_DIR'))
     p.add_argument('--model')
     p.add_argument('--revision')
     p.add_argument('--out', type=Path)
     p.add_argument('--chat', action='store_true')
+    p.add_argument('--long', type=Path, metavar='PROMPTS_TSV', help='separate long generation on these prompts')
+    p.add_argument('--long-modes', default='think,nothink')
+    p.add_argument('--max-new', type=int, default=1024)
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
@@ -362,6 +419,7 @@ def main():
     p.add_argument('--device', default='cuda')
     p.add_argument('--batch', type=int, default=32)
     args = p.parse_args()
+    assert args.long or (args.items and args.facts), '--items and --facts'
     if args.check:
         check(*args.check, args.items, args.facts)
     else:
