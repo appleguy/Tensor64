@@ -131,3 +131,37 @@ using the same fixed prompts, decoding policy and held exclusions as the
 comparison reference.
 
 Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a
+
+## Distillation for causal students
+
+For a causal model with n-gram memory, keep the native Lightning student and its
+next-token objective. Use upstream [DistillKit and vLLM prompt scoring](https://github.com/arcee-ai/DistillKit/tree/59573b8bfe3e3800bf7f92ae803fbf7971cd07ec)
+for offline teacher capture. Archive predictions on original document prefixes
+in teacher token coordinates. Pin the capture implementation and tokenizer and
+record omitted probability mass. Match a prediction to the next token after
+the prefix, respecting document and padding masks. Read the archive back before
+treating it as a training input.
+
+For a teacher and student with identical token IDs, `python -m training.fit --kd`
+accepts a `compass-kd1` teacher cache through the existing adapter. It binds the
+cache to the resolved arm and adds PyTorch KL on the top-k plus tail partition
+at temperature one. Direct fit supports this config. The production stage
+launcher currently supplies no `--kd` argument.
+
+For different tokenizers, align by exact causal byte prefix, including positions
+inside a teacher piece. [ByteSampler](https://github.com/SewoongLab/byte-sampler)
+is a reference for the conditioning step. Sparse archives can lack compatible
+continuations for some student prefixes. Measure usable coverage and retain hard
+labels at unsupported sites. Use PyTorch soft-target cross-entropy for a shared
+event objective with explicit masks and normalization, and preserve the
+unsupported teacher mass without redistributing it. PyTorch accepts the supplied
+targets without validating their normalization, so use this behavior deliberately
+for the supported-event sum. [PyTorch CrossEntropyLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html)
+
+The cross-tokenizer research adapter and its event cache require an explicit
+production binding. The existing Compass adapter expects student token IDs.
+DistillKit's sparse training loss uses different tail and normalization semantics
+from the shared event objective. The first cross-tokenizer N1 treatment regressed
+against matched hard-label training. Any successor needs a distinct objective and
+a matched hard-label arm, with held-out bits per byte, factual transfer and clean
+endings used to judge the result.
