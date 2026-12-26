@@ -1,7 +1,7 @@
 """Protect the measured tile ABI, tied head and bounded buffer reuse."""
 import unittest
 
-from .pyralm_tick import Decode, TILE_BYTES, W8_BLOCK, evaluate, matrices
+from .pyralm_tick import Decode, MODELS, TILE_BYTES, W8_BLOCK, evaluate, matrices
 
 
 class PyraTickTests(unittest.TestCase):
@@ -46,6 +46,19 @@ class PyraTickTests(unittest.TestCase):
         after, _ = evaluate(context=128, position=16)
         self.assertEqual(after["traffic"]["attention_qk_macs"] -
                          before["traffic"]["attention_qk_macs"], 19 * 8 * 64)
+
+    def test_100m_padded_down_projection_tied_head_and_context(self):
+        shape = MODELS["100m"]
+        self.assertEqual(matrices(0, shape)[-1].tiles, (20, 33))
+        self.assertEqual(matrices(5, shape)[-1].tiles, (20, 32))
+        short, _ = evaluate(context=128, model="100m")
+        long, _ = evaluate("pinned", context=384, model="100m")
+        self.assertEqual(short["traffic"]["w4_tiles"], 43_400)
+        self.assertEqual(short["traffic"]["w8_unique_table_bytes"], 10_551_296)
+        self.assertEqual(short["traffic"]["pi_bytes"], 55_345_224)
+        self.assertEqual(short["memory"]["rdram_bytes"]["kv_codes_and_scales"], 578_688)
+        self.assertEqual(long["memory"]["rdram_bytes"]["kv_codes_and_scales"], 1_727_616)
+        self.assertGreaterEqual(long["memory"]["rdram_headroom_bytes"], 256 * 1024)
 
 
 if __name__ == "__main__":
