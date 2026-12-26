@@ -28,6 +28,8 @@ class Study:
     panel: str
     lr: float
     mode: str
+    parent_step: int | None = None
+    parent_export_sha256: str | None = None
 
     def __post_init__(self):
         if self.mode not in ("rehearsal", "full") or type(self.lr) not in (int, float) or not (
@@ -35,6 +37,11 @@ class Study:
             raise ValueError("Specify rehearsal or full and a positive learning rate")
         if not re.fullmatch("[0-9a-f]{32}", self.control_run_id):
             raise ValueError("Use the unchanged parent's MLflow run ID")
+        if (self.parent_step is not None or self.parent_export_sha256 is not None) and (
+                type(self.parent_step) is not int or self.parent_step <= 0
+                or not isinstance(self.parent_export_sha256, str)
+                or not re.fullmatch("[0-9a-f]{64}", self.parent_export_sha256)):
+            raise ValueError("Pin both the selected parent step and export digest")
 
     @property
     def export(self):
@@ -62,6 +69,9 @@ def recipe(study, parent, receipt, facts, steps, panel_sha):
     cfg = parent["resolved"]
     if (receipt["run_id"], receipt["binding_sha"]) != (parent["run_id"], parent["binding_sha"]):
         raise ValueError("Selected save does not belong to this parent arm")
+    if study.parent_step is not None and (receipt["step"], receipt["export_sha256"]) != (
+            study.parent_step, study.parent_export_sha256):
+        raise ValueError("Selected parent save changed")
     # BlockMask is not a Keras tensor. Keep compiled visits, ragged experts and
     # compiled tails, and use R1's ordinary tensor attention mask for chat.
     env = dict(cfg["env"], T64_FLEX_ATTN="0", T64_ROUTE_ALL="1", T64_COMPILE_ROUTE="1",

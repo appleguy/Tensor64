@@ -18,11 +18,13 @@ Place one `finish.json` alongside `winner.json` in the training study directory.
 
 | Field | Value |
 |---|---|
-| `parents` | `main` and `facts` mappings with absolute `run` (holds `arm/` and `code/`) and `save` (holds `receipt.json` and `export/model.pt`) paths on the training site |
+| `parents` | `main` and `facts` mappings with absolute `run` (holds `arm/` and `code/`) and `save` (holds `receipt.json` and `export/model.pt`) paths on the training site, plus optional integer `expected_step` (defaults to 490000) |
 | `known_home` | Installed scorer directory with `knows.sh` and the two Friday fact files under `friday/` |
 | `panel` | Fixed `held/items.json` on the training site |
 | `lr` | Positive chat rate |
 | `pack` | Settings listed below |
+
+For earlier checkpoints, use a separate comparison and study from the scheduled finish. In the comparison directory put the same `parents.<label>.expected_step` values in `finish.json`; only the training site needs the `run` and `save` paths. Reference the existing exports and receipts in place. Run the same compare and select commands. Here `main` and `facts` are labels for the two parent slots. Review their linked fixed held and everyday evidence before recording the choice. The selected step, training run ID, export hash and linked MLflow ID carry into the handoff. Pass one starts from the selected weights with a fresh optimizer and chat cursor zero. The positive rate in `finish.json` is constant across both chat passes; pass two resumes the first chat save.
 
 The `pack` fields are absolute paths on the Flux pack host for `python`, `source` (holds the installed `code`, `pylib` and `in/ultra-rows.jsonl`), `candidates` (holds `in` and `out`), `megatron` (installed pylib) and `scratch` (study staging root), plus `rows` (the requested pack budget in 512-token rows) and `general` (a list of approved `general-*.jsonl` basenames). The training node needs batch-mode SSH and SCP to Flux. The rule copies the two score files and the two Friday statement files to a fresh staging directory there, runs the existing CPU packer, then copies the manifest and both training arrays back. The pack manifest records `facts_by_join`, actual token shares and identity exposures. Game labels and answer lists are normalized by the packer. Friday keys join by ID.
 

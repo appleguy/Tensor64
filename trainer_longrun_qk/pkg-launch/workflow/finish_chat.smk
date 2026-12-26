@@ -18,6 +18,7 @@ rule all:
     input: targets[stage]
 
 if stage == "compare":
+    settings = finish.read_json("finish.json") if Path("finish.json").is_file() else {}
     answers = Path(os.environ["N1_ANSWERS"]).resolve()
     panel_inputs = [str(answers / "held" / name) for name in
                     ("items.json", "manifest.json", "rows/genevery.txt")]
@@ -26,15 +27,17 @@ if stage == "compare":
         wildcard_constraints: arm="main|facts"
         input: "{arm}/receipt.json", "{arm}/export/model.pt"
         output: "{arm}/model.npz", "{arm}/model.npz.json"
+        params: step=lambda w: finish.expected_step(settings, w.arm)
         run:
-            pack(finish.finish_receipt(input[0]), Path(input[1]), Path(output[0]))
+            pack(finish.finish_receipt(input[0], params.step), Path(input[1]), Path(output[0]))
 
     rule held:
         wildcard_constraints: arm="main|facts"
         input: "{arm}/receipt.json", "{arm}/model.npz", "{arm}/model.npz.json", panel_inputs
         output: "{arm}/held.json"
+        params: step=lambda w: finish.expected_step(settings, w.arm)
         run:
-            score(finish.finish_receipt(input[0]), Path(input[1]), answers, Path(output[0]))
+            score(finish.finish_receipt(input[0], params.step), Path(input[1]), answers, Path(output[0]))
 
     rule everyday:
         wildcard_constraints: arm="main|facts"
@@ -50,8 +53,9 @@ if stage == "compare":
             [f"{arm}/{name}" for arm in finish.FINISHES for name in
              ("held.json", "everyday.json", "receipt.json")]
         output: "comparison.json"
+        params: steps=[finish.expected_step(settings, arm) for arm in finish.FINISHES]
         run:
-            finish.compare(Path.cwd(), Path(output[0]))
+            finish.compare(Path.cwd(), Path(output[0]), settings)
 
 elif stage == "select":
     rule select:
@@ -71,7 +75,7 @@ else:
 
     rule known:
         input:
-            "winner.json", str(save / "receipt.json"), str(model),
+            "finish.json", "winner.json", str(save / "receipt.json"), str(model),
             str(run_root / "arm/resolved.json"), str(known_home / "knows.sh"),
             str(known_home / "friday/facts-262.jsonl"), str(known_home / "friday/facts-new.jsonl")
         output: "known.json"
@@ -86,7 +90,8 @@ else:
             finish.pack_study(winner, finish.read_json(input[1]), settings, Path("pack"))
 
     rule study:
-        input: "finish.json", "winner.json", pack_files, panel
+        input: "finish.json", "winner.json", pack_files, panel,
+            str(save / "receipt.json"), str(run_root / "arm/resolved.json")
         output: "study.json"
         run:
             finish.write_study(winner, settings, Path("pack"), Path(output[0]))

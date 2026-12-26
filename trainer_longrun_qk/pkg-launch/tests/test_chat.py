@@ -91,6 +91,16 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(chat.fit.learning_schedule(None, r)["lr_decay_style"], "constant")
         self.assertEqual(r["role"], "diagnostic")
         self.assertEqual(r["continuation"]["parent_step"], 490000)
+        for step in (229376, 335872):
+            pinned = study(parent_step=step, parent_export_sha256="b"*64)
+            _, resolved = chat.recipe(pinned, parent, dict(receipt, step=step),
+                                      dict(manifest_sha="m"), 1, HELD_SHA)
+            self.assertEqual(resolved["seed"], 73)
+            self.assertEqual(resolved["optimizer"]["lr"], 0.00016)
+            self.assertEqual(resolved["continuation"]["parent_step"], step)
+            with self.assertRaisesRegex(ValueError, "Selected parent save changed"):
+                chat.recipe(pinned, parent, dict(receipt, step=step, export_sha256="c"*64),
+                            dict(manifest_sha="m"), 1, HELD_SHA)
         self.assertNotEqual(r["run_id"], chat.recipe(
             study(mode="full"), parent, receipt, dict(manifest_sha="m"), 1, HELD_SHA)[1]["run_id"])
 

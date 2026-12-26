@@ -22,29 +22,39 @@ def read_json(path):
     return json.loads(Path(path).read_bytes())
 
 
-def finish_receipt(path):
+def expected_step(settings, arm):
+    step = settings.get("parents", {}).get(arm, {}).get("expected_step", FINISH_STEP)
+    if type(step) is not int or step <= 0:
+        raise ValueError(f"{arm}: expected_step must be a positive integer")
+    return step
+
+
+def finish_receipt(path, step=FINISH_STEP):
     receipt = read_json(path)
-    if receipt["step"] != FINISH_STEP:
-        raise ValueError(f"{path} is not a {FINISH_STEP:,}-step finish")
+    if receipt["step"] != step:
+        raise ValueError(f"{path} is not a {step:,}-step finish")
     receipt_id(receipt)
     return receipt
 
 
-def compare(root, destination):
+def compare(root, destination, settings=None):
     result = {}
     for name in FINISHES:
         folder = root / name
-        receipt = finish_receipt(folder / "receipt.json")
+        receipt = finish_receipt(folder / "receipt.json", expected_step(settings or {}, name))
         held = read_json(folder / "held.json")
         everyday = read_json(folder / "everyday.json")
         if (held["export_sha256"], held["panel_sha256"]) != (receipt_id(receipt), HELD_SHA):
             raise ValueError(f"{name}: held score is from another save or panel")
         if any(everyday[key] != held[key] for key in ("export_sha256", "mlflow_run_id")):
             raise ValueError(f"{name}: everyday and held scores refer to different saves")
+        if (not re.fullmatch(r"[a-f0-9]{32}", held["mlflow_run_id"])
+                or receipt.get("mlflow_run_id", held["mlflow_run_id"]) != held["mlflow_run_id"]):
+            raise ValueError(f"{name}: score is linked to a different MLflow run")
         report = Path(held["report"])
         metrics = {k: float(v) for k, v in (line.split("=", 1) for line in
                    report.with_name("metrics.txt").read_text().splitlines())}
-        result[name] = dict(held, training_run_id=receipt["run_id"], everyday=everyday,
+        result[name] = dict(held, step=receipt["step"], training_run_id=receipt["run_id"], everyday=everyday,
                             metrics=metrics, net_points={
                                 key: metrics[f"{key}.own_right"] - metrics[f"{key}.other_reply_right"]
                                 for key in ("zsre", "games", "friday", "untaught")})
@@ -61,6 +71,7 @@ def select(comparison, choice, destination):
         raise ValueError("Record the choice and reason for these two compared exports")
     winner = evidence[parent]
     atomic_json(destination, dict(winner=parent, reason=decision["reason"], exports=exports,
+                                 step=winner.get("step", FINISH_STEP),
                                  export_sha256=winner["export_sha256"],
                                  training_run_id=winner["training_run_id"],
                                  mlflow_run_id=winner["mlflow_run_id"]))
@@ -73,12 +84,24 @@ def parent_paths(winner, settings):
     return run, stage, stage / "export/model.pt"
 
 
-def score_known(winner, settings, destination):
+def selected_parent(winner, settings):
     run, stage, model = parent_paths(winner, settings)
-    receipt = finish_receipt(stage / "receipt.json")
+    step = expected_step(settings, winner["winner"])
+    receipt = finish_receipt(stage / "receipt.json", step)
+    if (winner.get("step", FINISH_STEP) != step
+            or receipt_id(receipt) != winner["export_sha256"]
+            or receipt["run_id"] != winner["training_run_id"]
+            or receipt.get("mlflow_run_id", winner["mlflow_run_id"]) != winner["mlflow_run_id"]
+            or not re.fullmatch(r"[a-f0-9]{32}", winner["mlflow_run_id"])
+            or file_digest(run / "arm/resolved.json") != receipt["resolved_sha"]):
+        raise ValueError("Selected parent step, receipt, recipe or MLflow identity changed")
+    return run, stage, model
+
+
+def score_known(winner, settings, destination):
+    run, _, model = selected_parent(winner, settings)
     digest = winner["export_sha256"]
-    if (receipt_id(receipt) != digest or receipt["run_id"] != winner["training_run_id"]
-            or file_digest(model) != digest):
+    if file_digest(model) != digest:
         raise ValueError("The scoring host does not have the selected export")
     home = Path(settings["known_home"])
     label = "finish-" + digest
@@ -145,8 +168,10 @@ def pack_study(winner, known, settings, destination):
 
 
 def write_study(winner, settings, pack, destination):
-    run, stage, _ = parent_paths(winner, settings)
+    run, stage, _ = selected_parent(winner, settings)
     atomic_json(destination, dict(parent_arm=str(run / "arm"), parent_stage=str(stage),
                                  control_run_id=winner["mlflow_run_id"], pack=str(pack.resolve()),
+                                 parent_step=expected_step(settings, winner["winner"]),
+                                 parent_export_sha256=winner["export_sha256"],
                                  panel=str(Path(settings["panel"]).resolve()),
                                  lr=settings["lr"], mode="full"))
