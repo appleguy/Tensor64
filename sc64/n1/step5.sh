@@ -12,7 +12,17 @@ if [ "$cmd" = test ]; then rm -f "/Volumes/sNVM/workspaces/Tensor64/codesign/l1-
 if [ "$cmd" = soak ]; then scp -q "$N/run_console.sh" mac.local:T64-build/n1/; fi
 # Typed questions and hidden table reads are on. T64_ASK=0 builds without typed questions, T64_SDF=0 without hidden reads.
 ASK=${T64_ASK:-1}; XF="-DN1_SDF=${T64_SDF:-1}"; [ "$ASK" = 0 ] || XF="-DN1_FACTS -DN1_ASK -DN1_MATCH $XF"; [ "${T64_HIRES:-0}" != 1 ] || XF="$XF -DN1_HIRES"; [ "${T64_SDL:-0}" != 1 ] || XF="$XF -DN1_SDL"
+if [ "${T64_VIEWS:-0}" = 1 ]; then
+    [ "${T64_HIRES:-0}" = 1 ] && [ "${T64_VIZ:-2}" = 2 ] && [ "${T64_LIGHTS:-1}" = 1 ] || {
+        echo "STOP: T64_VIEWS=1 needs T64_HIRES=1; leave T64_VIZ and T64_LIGHTS unset or set them to 2 and 1"
+        exit 2
+    }
+    T64_VIZ=2
+    T64_LIGHTS=1
+    XF="$XF -DN1_VIEWS"                         # L cycles plain, all four raw-memory modes and Northern Lights
+fi
 [ "${T64_VIZ:-0}" = 0 ] || { [ "${T64_HIRES:-0}" = 1 ] || { echo "STOP: T64_VIZ needs T64_HIRES=1"; exit 2; }; XF="$XF -DN1_VIZ=$T64_VIZ -DN1_VIZ_MIRROR=${T64_VIZ_MIRROR:-1}"; }   # live displays under the reply; 2: long exposure and lamps; 3: lanes of the CPU, the RSP and the cartridge; 4: the memory rows as discs, T64_VIZ_MIRROR=0 without the mirroring
+[ "${T64_LIGHTS:-0}" = 0 ] || { [ "${T64_HIRES:-0}" = 1 ] && { [ "${T64_VIZ:-0}" = 0 ] || [ "${T64_VIEWS:-0}" = 1 ]; } || { echo "STOP: T64_LIGHTS needs T64_HIRES=1 and no T64_VIZ unless T64_VIEWS=1"; exit 2; }; XF="$XF -DN1_LIGHTS=$T64_LIGHTS"; }   # northern lights under the reply; 2: also full screen while the question is read
 [ "${T64_TAIL:-0}" = 0 ] || XF="$XF -DN1_QUIET=2"   # T64_TAIL=1: prompt pieces before the last skip the scores nobody reads
 SP=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/cycle-12b-20261212/specialists/speed/match-20261222   # search model and its Python
 ASKIN=$I14/sc64/ask-inputs   # lines.txt (searched lines; the first 49 get a stored card, the first 3 are the built-in questions' facts), wordings.jsonl

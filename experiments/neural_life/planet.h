@@ -211,39 +211,45 @@ static int planet_texture_slot(int band) {
 static void planet_band(int band, int first, int rows, int g) {
     uint8_t *day = p_day[g] + band * BAND_STRIDE;
     uint8_t *night = p_ngt[g] + band * BAND_STRIDE;
-    static const uint8_t D[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } }; static uint8_t buf[2][LIFE_FINE_W + 8]; uint8_t *up = buf[0], *e = buf[1];
-    memcpy(up + 4, fine_energy + ((first ? first : 1) - 1) * LIFE_FINE_W, LIFE_FINE_W);
+    static const uint8_t D[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+    const uint8_t *up = fine_energy + (first ? first - 1 : 0) * LIFE_FINE_W;
     for (int y = first; y < first + rows; y++) {
-        memcpy(e + 4, fine_energy + y * LIFE_FINE_W, LIFE_FINE_W); memcpy(e, e + LIFE_FINE_W, 4); memcpy(e + 4 + LIFE_FINE_W, e + 4, 4);
+        /* Use the unpublished night row for the colorizer's energy samples.
+           The first slope of each band still reads the canonical energy row. */
+        uint8_t *e = night + (y - first) * PS;
+        memcpy(e, fine_energy + y * LIFE_FINE_W, LIFE_FINE_W);
+        memcpy(e + LIFE_FINE_W, e, 8);
         uint8_t *o = day + (y - first) * PS; const uint8_t *d4 = D[y & 3]; int yy = (y * 2 + 1) * 256 * 32 / (2 * LIFE_FINE_H) - 128, y0 = (yy >> 8) & 31, fy = yy & 255; const int16_t *A = p_q[y0], *B = p_q[(y0 + 1) & 31];
         int pole = y < 120 ? y : 239 - y, ice = pole < 16;
         int v0 = A[31] + ((B[31] - A[31]) * fy >> 8);
         for (int c = 0; c < 33; c++) { int cc = c & 31, v1 = A[cc] + ((B[cc] - A[cc]) * fy >> 8), dv = v1 - v0, x = c * 16 - 8, n = 16, v = v0 * 16; if (!c) { x = 0; n = 8; v += 8 * dv; } if (c == 32) n = 8;
-            const uint8_t *p = e + 4 + x, *u = up + 4 + x; uint8_t *w = o + x;
-            if (ice) for (; n; n--, x++, v += dv, p++, u++) {
-                int h = (v >> 4) + d4[x & 3] * 16;
-                int m = h >> 8;
+            const uint8_t *p = e + x, *u = up + x; uint8_t *w = o + x;
+            if (ice) {
+                int left = x ? p[-1] : e[LIFE_FINE_W - 1];
+                for (; n; n--, x++, v += dv, left = *p++, u++) {
+                    int h = (v >> 4) + d4[x & 3] * 16;
+                    int m = h >> 8;
 #if PLANET_ICE_BLEND
-                const int coverage = p_ice[x] + 32 - pole * 16;
-                if (coverage >= 64) {
-                    o[x] = 0xf8 | (p_rel[512 + ((p[1] - p[0]) >> 1)] >> 1);
-                    continue;
-                }
-                if (coverage > 0) {
-                    o[x] = 0xf0 | (m < 4 ? 0 : 4) | ((coverage - 1) >> 4);
-                    continue;
-                }
+                    const int coverage = p_ice[x] + 32 - pole * 16;
+                    if (coverage >= 64) {
+                        o[x] = 0xf8 | (p_rel[512 + ((p[1] - p[0]) >> 1)] >> 1);
+                        continue;
+                    }
+                    if (coverage > 0) {
+                        o[x] = 0xf0 | (m < 4 ? 0 : 4) | ((coverage - 1) >> 4);
+                        continue;
+                    }
 #endif
-                int r = m < 4 ? p_foam[p[0]] : p_rel[512 + p[1] + p[2] - p[0] - p[-1] + ((p[0] - u[0]) >> 1)];
+                    int r = m < 4 ? p_foam[p[0]] : p_rel[512 + p[1] + p[2] - p[0] - left + ((p[0] - u[0]) >> 1)];
 #if !PLANET_ICE_BLEND
-                if (pole < p_ice[x]) {
-                    m = 15;
-                    r = p_rel[512 + ((p[1] - p[0]) >> 1)];
-                }
+                    if (pole < p_ice[x]) {
+                        m = 15;
+                        r = p_rel[512 + ((p[1] - p[0]) >> 1)];
+                    }
 #endif
-                o[x] = m << 4 | r;
-            }
-            else {
+                    o[x] = m << 4 | r;
+                }
+            } else {
                 /* Specialize spans that cannot cross the shoreline. Bounds
                    include the whole subpixel dither range and both ends. */
                 int end = v + (n - 1) * dv;
@@ -259,7 +265,7 @@ static void planet_band(int band, int first, int rows, int g) {
                 if (hi + 240 < 1024) {
                     SPAN(WATER)
                 } else {
-                    int l = p[-1], a = p[0], b = p[1];
+                    int l = x ? p[-1] : e[LIFE_FINE_W - 1], a = p[0], b = p[1];
                     const uint8_t *rel = p_rel + 512;
                     #define PIXEL(i, d, all_land) { \
                         int q = p[i + 2], h = (v >> 4) + d; v += dv; \
@@ -278,8 +284,9 @@ static void planet_band(int band, int first, int rows, int g) {
                 #undef SPAN
             }
             v0 = v1; }
-        memcpy(o + LIFE_FINE_W, o, 8); uint8_t *w = night + (y - first) * PS; memcpy(w, e + 4, LIFE_FINE_W); memcpy(w + LIFE_FINE_W, w, 8);
-        uint8_t *t = up; up = e; e = t; }
+        memcpy(o + LIFE_FINE_W, o, 8);
+        up = e;
+    }
     /* The bilinear look-up reaches row 24. Each band owns its guard
        row so an adjacent update cannot change a list already in flight. */
     memcpy(day + rows * PS, day + (rows - 1) * PS, PS);
