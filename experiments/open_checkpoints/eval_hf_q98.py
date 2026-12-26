@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Everyday-98 and reworded-219 answers from a public Hugging Face causal model.
+
+Writes {q98,q98-null,reword,reword-null}.json in the float-scorer layout {nll, text} that
+quality/wed-compare-20261223/q98_report.py --wed and quality/reword-20261222/report.py read.
+Prompts are those of wed_rows.py and reword-20261222/build.py, tokenized by the model's own
+tokenizer. nll is the summed loss of the tokens of ' <choice>' after the prompt (the reports
+divide by characters); free answers are 10 greedy tokens.
+
+--check TOKENIZER_JSON ROWS_DIR REWORD_ROWS_DIR verifies the prompts against our N1 token rows.
+--chat sends each prompt as the user turn of the model's chat template (instruct models), thinking off.
+"""
+import argparse
+import json
+from pathlib import Path
+
+GEN_TOKENS = 10
+SHOTS = [('What do you use to open a lock?', 'key'), ('What do you sit on at a desk?', 'chair')]
+OLD = [('What color is the sky on a clear day?', 'blue'), ('What do cows drink?', 'water')]
+shot = lambda ex: ''.join(f'Question: {q}\nAnswer: {a}\n' for q, a in ex)
+
+
+def q98_suite(path):
+    """(98 x 5 forms x 4 choices, 98 x 4 no-question) as (prompt, choice) pairs, and 98 x 5 prompts."""
+    rows, null, gen = [], [], []
+    for line in path.read_text().splitlines():
+        q, stem, answer, others = line.split('\t')
+        choices = [answer] + others.split('|')
+        plain = f'Question: {q}\nAnswer:'
+        for p in (plain, shot(SHOTS[:1]) + plain, shot(SHOTS) + plain, shot(OLD) + plain, stem):
+            rows += [(p, c) for c in choices]
+            gen.append(p)
+        null += [('Question:\nAnswer:', c) for c in choices]
+    return rows, null, gen
+
+
+def reword_suite(path):
+    """(219 x 3 wordings x 4 choices, 219 x 4 no-question) pairs, and 219 x 3 prompts."""
+    lines = path.read_text().splitlines()
+    head = lines[0].split()
+    rows, null, gen = [], [], []
+    for line in lines[1:]:
+        f = dict(zip(head, line.split('\t')))
+        choices = [f['answer']] + f['wrong'].split('|')
+        for key in ('taught', 'reworded', 'held'):
+            p = f'Question: {f[key]}\nAnswer:'
+            rows += [(p, c) for c in choices]
+            gen.append(p)
+        null += [('Question:\nAnswer:', c) for c in choices]
+    return rows, null, gen
+
+
+SUITES = {'q98': q98_suite, 'reword': reword_suite}
+
+
+def check(tokenizer, rows_dir, reword_rows, items, facts):
+    """Every prompt and choice, encoded with our tokenizer, must reproduce the N1 rows."""
+    import numpy as np
+    from tokenizers import Tokenizer
+    tk = Tokenizer.from_file(str(tokenizer))
+    ids = lambda s: tk.encode(s).ids
+    for suite, source, folder in (('q98', items, rows_dir), ('reword', facts, reword_rows)):
+        rows, null, gen = SUITES[suite](source)
+        for name, pairs in (('every', rows), ('every-null', null)):
+            saved = np.load(folder / f'{name}.npy')
+            assert len(saved) == len(pairs), (suite, name, len(saved), len(pairs))
+            for r, (p, c) in zip(saved, pairs):
+                n, full = len(ids(p)), ids(p + ' ' + c)
+                w = len(full) - 1
+                assert list(r[0, :w]) + [r[1, w - 1]] == full and r[4].sum() == w - n + 1, (suite, name, p, c)
+        saved = [[int(t) for t in line.split()[2:]] for line in (folder / 'genevery.txt').read_text().splitlines()]
+        assert saved == [ids(p) for p in gen], (suite, 'genevery')
+        print(f'{suite}: {len(rows)} choice rows, {len(null)} no-question rows, {len(gen)} free prompts match')
+
+
+def score(args):
+    import torch
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+    if args.trust_code:     # as smlm-bpb-20261219/hf_score.py: Pebble's classes skip post_init()
+        from transformers import PreTrainedModel
+        mark = PreTrainedModel.mark_tied_weights_as_initialized
+
+        def shim(self, *a, **k):
+            if not hasattr(self, 'all_tied_weights_keys'):
+                self.all_tied_weights_keys = {}
+            return mark(self, *a, **k)
+        PreTrainedModel.mark_tied_weights_as_initialized = shim
+        finalize = PreTrainedModel._finalize_model_loading
+
+        def finalize_compat(model, load_config, loading_info):
+            tie = model.tie_weights
+
+            def tie_compat(*a, **k):
+                try:
+                    return tie(*a, **k)
+                except TypeError:
+                    return tie()
+            model.tie_weights = tie_compat
+            try:
+                return finalize(model, load_config, loading_info)
+            finally:
+                model.tie_weights = tie
+        PreTrainedModel._finalize_model_loading = staticmethod(finalize_compat)
+    code = dict(revision=args.revision, trust_remote_code=args.trust_code)
+    tk = AutoTokenizer.from_pretrained(args.model, **code)
+    config = AutoConfig.from_pretrained(args.model, **code)
+    if isinstance(getattr(config, 'mamba2', None), dict):
+        config.mamba2['use_mem_eff_path'] = False      # Pebble: as in the earlier doc128 scoring on flux
+    model, loading = AutoModelForCausalLM.from_pretrained(args.model, config=config, dtype=torch.float32,
+                                                          output_loading_info=True, **code)
+    bad = {k: sorted(loading[k]) for k in ('missing_keys', 'unexpected_keys', 'mismatched_keys') if loading.get(k)}
+    try:
+        tied = model.get_input_embeddings().weight is model.get_output_embeddings().weight
+    except (AttributeError, NotImplementedError):      # Pebble defines neither accessor
+        tied = model.wte.weight is model.lm_head.weight
+    print('load', args.model, 'problems', bad, 'embeddings tied', tied, flush=True)
+    assert not bad.get('mismatched_keys') and not bad.get('missing_keys'), bad      # nothing left at random values
+    model.to(args.device).eval()
+
+    # Keep a leading BOS where the tokenizer adds one; never a trailing EOS or separator.
+    with_special, bare = tk('x').input_ids, tk('x', add_special_tokens=False).input_ids
+    bos = with_special[:with_special.index(bare[0])]
+
+    def encode(prompt, tail=''):
+        if not args.chat:
+            return bos + tk(prompt + tail, add_special_tokens=False).input_ids
+        text = tk.apply_chat_template([{'role': 'user', 'content': prompt}], tokenize=False, add_generation_prompt=True,
+                                      enable_thinking=False)          # Qwen3: non-thinking; others ignore it
+        return tk(text + tail.lstrip(' '), add_special_tokens=False).input_ids
+
+    @torch.inference_mode()
+    def losses(pairs):
+        made, merged = [], []
+        for p, c in pairs:
+            head, full = encode(p), encode(p, ' ' + c)
+            start = len(head)
+            if full[:start] != head:      # a token spans the boundary: score from the first token that differs
+                start = next((i for i, (a, b) in enumerate(zip(head, full)) if a != b), min(len(head), len(full)) - 1)
+                merged.append(len(made))
+            assert 0 < start < len(full), (p, c)
+            made.append((full, start))
+        out = []
+        for a in range(0, len(made), args.batch):
+            part = made[a:a + args.batch]
+            width = max(len(f) for f, _ in part)
+            x = torch.zeros(len(part), width, dtype=torch.long)
+            mask = torch.zeros_like(x)
+            for i, (f, _) in enumerate(part):          # right padding: the causal model never sees it
+                x[i, :len(f)], mask[i, :len(f)] = torch.tensor(f), 1
+            logits = model(input_ids=x.to(args.device), attention_mask=mask.to(args.device), use_cache=False).logits
+            logp = logits.float().log_softmax(-1).cpu()
+            out += [-sum(logp[i, j - 1, f[j]].item() for j in range(start, len(f))) for i, (f, start) in enumerate(part)]
+        return out, merged
+
+    # Plain greedy, the same loop for every model (some custom classes have no generate()); no penalties.
+    declared = getattr(getattr(model, 'generation_config', None), 'eos_token_id', None)
+    if declared is None:
+        declared = model.config.eos_token_id if hasattr(model.config, 'eos_token_id') else None
+    stops = {t for t in (declared if isinstance(declared, list) else [declared]) + [tk.eos_token_id] if t is not None}
+    stops = stops or {tk.sep_token_id}
+
+    @torch.inference_mode()
+    def replies(prompts):
+        out, ended, tokens = [], [], []
+        for p in prompts:
+            ids, new = encode(p), []
+            end = 'cap'
+            while len(new) < GEN_TOKENS and end == 'cap':
+                x = torch.tensor([ids + new], device=args.device)
+                new.append(int(model(input_ids=x, use_cache=False).logits[0, -1].argmax()))
+                end = 'eos' if new[-1] in stops else 'lf' if '\n' in tk.decode(new) else 'cap'
+            out.append(tk.decode(new, skip_special_tokens=True))
+            tokens.append(new)
+            ended.append(end)
+        return out, ended, tokens
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    info = dict(model=args.model, revision=getattr(model.config, '_commit_hash', None), chat=args.chat,
+                parameters=sum(p.numel() for p in model.parameters()), gen_tokens=GEN_TOKENS, bos=bos, trust_code=args.trust_code,
+                stop_tokens=sorted(stops), loading=bad, embeddings_tied=tied, merged_boundaries={}, merged_rows={}, reply_ends={})
+    for suite, source in (('q98', args.items), ('reword', args.facts)):
+        rows, null, gen = SUITES[suite](source)
+        for name, pairs, prompts in ((suite, rows, gen), (f'{suite}-null', null, [])):
+            nll, merged = losses(pairs)
+            info['merged_boundaries'][name], info['merged_rows'][name] = len(merged), merged
+            text, ended, tokens = replies(prompts)
+            if prompts:
+                info['reply_ends'][name] = {k: ended.count(k) for k in ('eos', 'lf', 'cap')}
+            (args.out / f'{name}.json').write_text(json.dumps(dict(ckpt=args.model, nll=nll, text=text, ended=ended, tokens=tokens)))
+            print(name, len(nll), 'rows', len(prompts), 'replies', flush=True)
+    (args.out / 'info.json').write_text(json.dumps(info, indent=1) + '\n')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--items', type=Path, required=True, help='facts-levers-20261222/everyday.tsv')
+    p.add_argument('--facts', type=Path, required=True, help='reword-20261222/facts.tsv')
+    p.add_argument('--check', type=Path, nargs=3, metavar=('TOKENIZER_JSON', 'ROWS_DIR', 'REWORD_ROWS_DIR'))
+    p.add_argument('--model')
+    p.add_argument('--revision')
+    p.add_argument('--out', type=Path)
+    p.add_argument('--chat', action='store_true')
+    p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
+    p.add_argument('--device', default='cuda')
+    p.add_argument('--batch', type=int, default=32)
+    args = p.parse_args()
+    if args.check:
+        check(*args.check, args.items, args.facts)
+    else:
+        assert args.model and args.out, '--model and --out'
+        assert args.revision or not args.trust_code, '--trust-code needs a pinned --revision'
+        score(args)
+
+
+if __name__ == '__main__':
+    main()
