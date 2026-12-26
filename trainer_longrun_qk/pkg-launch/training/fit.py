@@ -45,7 +45,7 @@ def parser():
 def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     """Pin T64_* before the trainer imports. One configuration per process."""
     from n1stack.manifest import (
-        M1_MODEL, M1_TRAIN, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT,
+        M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT,
         verify_manifest, verify_sources,
     )
 
@@ -57,14 +57,14 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     if env.get("T64_M1") == "1":
-        if pins["model.py"] not in (M1_MODEL, P1_MODEL):
+        if pins["model.py"] not in (M1_MODEL, P1_MODEL, P1_DEPTH_MODEL):
             raise ValueError("T64_M1 needs an M1-capable trainer source")
-        pins["train.py"] = verify_manifest(l1 / "train.py", M1_TRAIN if pins["model.py"] == M1_MODEL else P1_TRAIN)
+        pins["train.py"] = verify_manifest(l1 / "train.py", P1_TRAIN if pins["model.py"] == P1_MODEL else M1_TRAIN)
     if env.get("T64_P1") == "1":
-        if pins["model.py"] != P1_MODEL:
+        if pins["model.py"] not in (P1_MODEL, P1_DEPTH_MODEL):
             raise ValueError("T64_P1 needs a P1-capable trainer source")
-        pins["train.py"] = verify_manifest(l1 / "train.py", P1_TRAIN)
-        pins["pkm.py"] = verify_manifest(l1 / "pkm.py", P1_PKM)
+        pins["train.py"] = verify_manifest(l1 / "train.py", P1_TRAIN if pins["model.py"] == P1_MODEL else M1_TRAIN)
+        pins["pkm.py"] = verify_manifest(l1 / "pkm.py", P1_DEPTH_PKM if pins["model.py"] == P1_DEPTH_MODEL else P1_PKM)
     for name in tuple(os.environ):
         if name.startswith("T64_") and not name.startswith("T64_MLFLOW_"):  # keep deployment settings
             del os.environ[name]

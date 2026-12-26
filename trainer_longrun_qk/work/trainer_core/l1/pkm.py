@@ -57,12 +57,13 @@ class WeightedRows(torch.autograd.Function):
 
 
 class PKM(nn.Module):
-    def __init__(self, width):
+    def __init__(self, width, *, owns_values=True, gated=False):
         super().__init__()
         n, heads, half = RF.PKM, RF.PKM_HEADS, RF.PKM_HALF
         self.width, self.n, self.heads, self.half = width, n, heads, half
         self.keys = nn.Parameter(torch.empty(heads, 2, n, half))
-        self.values = nn.Parameter(torch.zeros(n * n, VALUE_WIDTH))
+        if owns_values:
+            self.values = nn.Parameter(torch.zeros(n * n, VALUE_WIDTH))
         outputs = heads * 2 * half
         self.query = nn.Linear(width, outputs, bias=not RF.PKM_BN)
         if RF.PKM_BN:  # not nn.BatchNorm1d: the trainer's state digest cannot hash its 0-d step counter
@@ -75,6 +76,11 @@ class PKM(nn.Module):
         nn.init.xavier_uniform_(self.query.weight)
         if self.query.bias is not None:
             nn.init.zeros_(self.query.bias)
+        if gated:
+            self.read_gate = nn.Linear(width, VALUE_WIDTH, bias=False)
+            self.read_up = nn.Linear(VALUE_WIDTH, width, bias=False)
+            nn.init.zeros_(self.read_gate.weight)
+            nn.init.eye_(self.read_up.weight)  # start with the native padded readout
         # Slot-use counters since the last usage() call; not part of the checkpoint.
         for name in ("first", "picked"):
             self.register_buffer(name, torch.zeros(n * n, dtype=torch.int64), persistent=False)
@@ -106,10 +112,11 @@ class PKM(nn.Module):
         best, where = (top[:, :, 0, :, None] + top[:, :, 1, None, :]).flatten(2).topk(k, dim=-1)
         return at[:, :, 0].gather(2, where // m) * self.n + at[:, :, 1].gather(2, where % m), best
 
-    def forward(self, x, live, onto=None, *, gate=None):
+    def forward(self, x, live, onto=None, *, values=None):
         """x (B, T, width) makes the query; the values are added to onto (x itself unless it is a later state).
         live: flat indices of the real tokens. Padding is neither read nor counted."""
         flat = x.flatten(0, 1)
+        base = flat if onto is None else onto.flatten(0, 1)
         k = RF.PKM_READ or RF.PKM_KNN
         learning = self.training and torch.is_grad_enabled()
         if learning and RF.PKM_READ:
@@ -123,20 +130,25 @@ class PKM(nn.Module):
             index, score = self.pick(q, k)  # (tokens, heads, k), best first
             weight = score.softmax(-1)
             used, row = torch.unique(index, return_inverse=True)  # quantize only the rows read
-            rows = self.values[used]
+            bank = self.values if values is None else values
+            rows = bank[used]
             if RF.PKM_INT8:
                 rows = int8_rows(rows)
             read = WeightedRows.apply(rows, row.flatten(1), weight.flatten(1))
-            if gate is not None:
-                read = read * (2 * F.linear(normalized, gate[None]).sigmoid())
+            if hasattr(self, "read_gate"):
+                read = self.read_up(read * (2 * self.read_gate(normalized).sigmoid()))
+                # Match the amplitude of the residual this read joins, without training through its scale.
+                residual = h if onto is None else base[live].float()
+                read = read * residual.detach().square().mean(-1, keepdim=True).sqrt()
+            else:
+                residual = h
             if learning:
                 with torch.no_grad():
                     size = self.n * self.n
                     self.first += torch.bincount(index[..., 0].flatten(), minlength=size)
                     self.picked += torch.bincount(index.flatten(), minlength=size)
-                    self.energy += torch.stack((read.detach().square().sum(), h.detach().square().sum()))
-        add = F.pad(read, (0, self.width - VALUE_WIDTH))
-        base = flat if onto is None else onto.flatten(0, 1)
+                    self.energy += torch.stack((read.detach().square().sum(), residual.detach().square().sum()))
+        add = F.pad(read, (0, self.width - read.shape[-1]))
         return base.index_add(0, live, add.to(base.dtype)).view_as(x)
 
     @torch.no_grad()

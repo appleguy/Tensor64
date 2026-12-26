@@ -284,7 +284,8 @@ def log_step(logger, record: dict) -> None:
     try:
         logger.log_metrics({k: float(record[k]) for k in ("loss", "grad_norm", "lr", "seconds", "targets_per_second",
                                                            "peak_bytes", "valid_targets", "live_inputs",
-                                                           "pkm_use1", "pkm_usek", "pkm_eff1", "pkm_read_ratio")
+                                                           "pkm_use1", "pkm_usek", "pkm_eff1", "pkm_read_ratio",
+                                                           "pkm_use1_deep", "pkm_usek_deep", "pkm_eff1_deep", "pkm_read_ratio_deep")
                             if record.get(k) is not None}, step=step)
     except Exception as ex:     # noqa: BLE001
         _FAILS["n"] += 1

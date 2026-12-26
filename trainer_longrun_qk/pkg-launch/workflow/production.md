@@ -121,8 +121,9 @@ The training recipe uses its own graph binding.
 ## P1 from scratch
 
 Set `T64_P1="1"` and clear `T64_M1`. P1 runs ten distinct blocks with no
-recurrent adapters. Its two reads share one product-key bank, with separate
-state-dependent gates before blocks four and eight. Configure `T64_PKM`
+recurrent adapters. Its two reads share one product-key value bank, with
+separate keys, queries, gates and readout projections before blocks four and
+eight. Configure `T64_PKM`
 and set `T64_PKM_BN="0"` so every query depends only on its causal state.
 The native fit entry records the model, optimizer and memory source digests.
 Use a fresh recipe with `parent_step: null`. Review native predictions

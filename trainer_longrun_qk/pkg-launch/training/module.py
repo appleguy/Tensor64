@@ -198,6 +198,8 @@ class FullN1(pl.LightningModule):
         pkm = getattr(self.model, "pkm", None)
         if pkm is not None and (step % 256 == 0 or step == self.stop_at):
             record.update(pkm.usage())  # slot use over the updates since the last such record
+            if hasattr(pkm, "deep"):
+                record.update({f"{key}_deep": value for key, value in pkm.deep.usage().items()})
         if self.trainer.is_global_zero:
             with (self.output / "steps.jsonl").open("a") as log:
                 log.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")

@@ -713,9 +713,9 @@ class R1(nn.Module):
             nn.init.zeros_(self.site2_value.weight)  # starts as no change at all
         if RF.PKM:  # last, so the other weights are initialised as before
             from .pkm import PKM
-            self.pkm = PKM(WIDTH)
-        if P1:
-            self.p1_memory_gate = nn.Parameter(torch.zeros(len(P1_READ_SITES), WIDTH))
+            self.pkm = PKM(WIDTH, gated=P1)
+            if P1:
+                self.pkm.deep = PKM(WIDTH, owns_values=False, gated=True)
         if ATTN_GATE:  # last and on a forked RNG: every other weight and the RNG state stay as without the gate
             with torch.random.fork_rng(devices=[]):
                 for block in (*self.dense, *self.core):
@@ -809,8 +809,10 @@ class R1(nn.Module):
                 core = self.core[letter]
                 site = 5 * visit + letter
                 reread = not P1 and letter == 4
-                if P1 and site in P1_READ_SITES:
-                    x = self.pkm(x, live, gate=self.p1_memory_gate[P1_READ_SITES.index(site)])
+                if P1 and site == P1_READ_SITES[0]:
+                    x = self.pkm(x, live)
+                if P1 and site == P1_READ_SITES[1]:
+                    x = self.pkm.deep(x, live, values=self.pkm.values)
                 if RF.ENGRAM_SITE2 and visit == 1 and letter == 0:  # before the second pass
                     x = self.second_read(x, far, qat)
                 asks = RF.PKM and visit == 1 and letter == 0  # learned lookup: the query is the state after pass 1

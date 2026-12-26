@@ -32,6 +32,8 @@ M1_TRAIN = "fde5262cc8e70a7a65ec33fdb7b3fb0f770d3c1b0ab144d8dca03554e76f2ca2"
 P1_MODEL = "db9b256f811a782f1c9de6ab1530ef69df015ef10f6473a231042146a5b157ff"
 P1_TRAIN = "b55c08e013e215fb8bcad000ad011744c15c5925c234b76840b726a509ce0b00"
 P1_PKM = "a49a9393c81292f0ddd32f1a3e307a92bd7fbf559d6e69d9209476ce53e7e5bc"
+P1_DEPTH_MODEL = "a7987f387d69a5f2719027b3aa0c066cd983cee2e9fe9547ef1ac0d4151aaecb"
+P1_DEPTH_PKM = "f98fce4f8f27e8c3c67da00215a6edd917faeaabd280ee0fac44b6379649e1ca"
 
 
 def file_sha256(path: Path) -> str:
@@ -41,7 +43,8 @@ def file_sha256(path: Path) -> str:
 def _verify_sha256(path: Path, expected: str) -> str:
     actual = file_sha256(path)
     # Keep earlier source pins readable. Always report the bytes actually loaded.
-    if path.name == "model.py" and expected == _SOURCE_SHA256["model.py"] and actual in (GATED_MODEL, M1_MODEL, P1_MODEL):
+    if (path.name == "model.py" and expected == _SOURCE_SHA256["model.py"]
+            and actual in (GATED_MODEL, M1_MODEL, P1_MODEL, P1_DEPTH_MODEL)):
         return actual
     if actual != expected:
         raise ValueError(f"SHA-256 mismatch for {path}: expected {expected}, got {actual}")
