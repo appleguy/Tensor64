@@ -91,6 +91,8 @@ def early_pi_code():
 def main_overlay(text):
     text = edit(text, "CART_SCRATCH = 0x02000000", "CART_SCRATCH = 0x02d20000")
     text = edit(text, "DUO_B_CART = 0x02140000", "DUO_B_CART = 0x02e60000")
+    text = edit(text, "scratch=0x02000000,sd_bytes=", "scratch=0x%08lx,sd_bytes=")
+    text = edit(text, "rom_offset=0x00060000,vi=320x128x16\\n\");", "rom_offset=0x00060000,vi=320x128x16\\n\", (unsigned long)CART_SCRATCH);")
     text = edit(text, "cold0/pin1/pin2/cold3", "cold0/discard1/hit2/hit3/discard4/cold5")
     text = edit(text, "q8_sd_chain_prefix", "q8_sd_handoff")
     text = edit(text, "jobs=40/39/39/40", "jobs=40/40/36/36/40/40")
