@@ -10,6 +10,38 @@ from .image_c_sd_feedback import checksum_predictions, completion, fit_no_backgr
 
 
 class ImageCSD(unittest.TestCase):
+    def test_paired_checksum_join_uses_shared_pi_budget_and_waits_to_poll(self):
+        cost = fit_no_background(dict(
+            case="full0", background_bytes=0, head_batches=153, first_published=12402,
+            first_head=50917, final_head=4336462, issue=55376, observe=258710,
+            polls=1679, other=4028138,
+        ))
+        burst = 32 * 1024
+        common = dict(full_bundle=False, background_burst=burst, consumer_ticks=(80_000,) * 28)
+        serial = simulate(cost, **common, join_mode="serial")
+        overlap = simulate(cost, **common, join_mode="overlap")
+        self.assertEqual(serial["first_ready"], overlap["first_ready"])
+        for mode, run in (("serial", serial), ("overlap", overlap)):
+            self.assertEqual(len(run["background_pi"]), BENCH_BACKGROUND_BYTES // burst)
+            self.assertEqual(len(run["joined_background"]), 28)
+            for (pi_start, pi_end), (cpu_start, cpu_end) in zip(
+                run["joined_background"], run["consumer_spans"]
+            ):
+                self.assertEqual(cpu_start, pi_end if mode == "serial" else pi_start)
+                self.assertFalse(any(pi_start < t < max(pi_end, cpu_end)
+                                     for t in run["observed_ticks"]))
+            tail = completion(run)
+            self.assertEqual(tail["tail_background_pi_count"] + tail["tail_other_count"]
+                             + tail["expert_or_consumer_end"], run["total"])
+        self.assertLess(overlap["total"], serial["total"])
+        self.assertEqual(overlap["total"], simulate(cost, **common, join_mode="overlap",
+                                                   overlap_pi_count=10_000)["total"])
+        stretched = simulate(cost, **common, join_mode="overlap", overlap_pi_count=100_000)
+        self.assertGreater(stretched["total"], overlap["total"])
+        self.assertGreater(stretched["last_join_end"], stretched["consumer_spans"][-1][1])
+        self.assertGreaterEqual(completion(stretched)["expert_or_consumer_end"],
+                                stretched["last_join_end"])
+
     def test_lighter_background_sweep_partitions_tail_without_repricing_pi(self):
         source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
                       first_head=50917, final_head=4336462, issue=55376, observe=258710,
