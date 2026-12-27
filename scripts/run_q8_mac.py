@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OPERATOR = "/Users/tech/T64-build/scan32-v4"
 SOURCES = {
     "verify_q8_band": "benchmarks/n64/tinybrain/verify_q8_band.py",
+    "sc64_trace": "codesign/event_sim/sc64_trace.py",
+    "q8_pi_log": "scripts/q8_pi_log.py",
     "q8_capture_log": "scripts/q8_capture_log.py",
     "run_q8_capture": "scripts/run_q8_capture.py",
 }
@@ -22,7 +24,7 @@ SOURCES = {
 
 def program(revision):
     # The console host already has the cart helpers and ROMs. Stream only
-    # these three Python source modules to the interpreter, with no install.
+    # the Python source modules to the interpreter, with no install.
     sources = [(name, rel, (ROOT / rel).read_bytes()) for name, rel in SOURCES.items()]
     return f"""import sys, types, pathlib
 for name, rel, source in {sources!r}:
