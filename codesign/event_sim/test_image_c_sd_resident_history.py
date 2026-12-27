@@ -1,6 +1,8 @@
 import unittest
 
-from .image_c_sd_resident_history import COMBINE_COUNT, layer_components, resident_head
+from .image_c_sd_resident_history import (
+    COMBINE_COUNT, TICK_HZ, layer_components, resident_head, target_budget,
+)
 
 
 class ResidentHistory(unittest.TestCase):
@@ -27,3 +29,28 @@ class ResidentHistory(unittest.TestCase):
         receipt["cases"][1]["activation"]["preload"] = 0
         with self.assertRaises(ValueError):
             resident_head(receipt)
+
+
+    def test_target_budget_replaces_expert_walls_and_keeps_fixed_terms(self):
+        count = dict(head=1, fixed_body=2, embedding_pi=3, router=4, combine=5,
+                     cold=1000, hot=2000, expert_setup=3000)
+        resident = {128: dict(count=count, mean_ms=4000)}
+        replay = dict(tokens=535, layouts={"full_usb": {"histories": {
+            "static": {"scenarios": {"resident": resident}},
+        }}})
+        hot = {"cases": [dict(arm="resident", consumer_count=22, gate_count=8,
+                              kernel_count=2, exposed_pi_count=13, total_count=50)]}
+        cold = {"cases": [dict(arm="resident", consumer_count=23, gate_count=7,
+                               kernel_count=3, exposed_pi_count=17, total_count=70)]}
+        summary = target_budget(replay, cold, hot)
+        self.assertEqual(summary["routed_experts_per_layer"], 4)
+        self.assertEqual(summary["expert_scenario_count"], dict(
+            measured_all_hot_with_pi=52,
+            zero_sd_cold_exposed_pi_unchanged=50,
+            all_hot_consumer_and_gate_only=32,
+        ))
+        context = summary["contexts"][128]
+        self.assertEqual(context["models"]["measured_all_hot_with_pi"],
+                         (15 + 12 * 52) * 1000 / TICK_HZ)
+        self.assertEqual(context["budgets"][1200]["expert_budget_ms"], 1200 - 15000 / TICK_HZ)
+        self.assertEqual(context["budgets"][1030]["gap_ms"]["current_full_usb_static"], 2970)

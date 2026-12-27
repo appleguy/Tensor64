@@ -9,7 +9,7 @@ from statistics import mean
 
 from .image_c_sd_gated_history import BITS, COMBINE_COUNT
 from .tinybrain_v6 import (
-    TICK_HZ, TOP, W8_MMAC_S, dense_cart_placement, dense_embedding_pi,
+    LAYERS, TICK_HZ, TOP, W8_MMAC_S, dense_cart_placement, dense_embedding_pi,
     dense_head_full, experts, fixed_body, policies,
 )
 from .v6_trace import read_trace
@@ -168,18 +168,66 @@ def compare(control, baseline_head, full_head, short_chain, four_chain, hot_chai
                 ])
 
 
+def target_budget(replay, four_chain, hot_chain):
+    """Price the .315 target bounds on the same full USB static history."""
+    def resident_terms(receipt):
+        cases = [case for case in receipt["cases"] if case["arm"] == "resident"]
+        return {key: mean(case[key] for case in cases) for key in
+                ("consumer_count", "gate_count", "exposed_pi_count", "total_count", "kernel_count")}
+
+    def compute(terms):
+        return terms["consumer_count"] + terms["gate_count"] + terms["kernel_count"]
+
+    def ms(count):
+        return count * 1000 / TICK_HZ
+
+    hot, cold = resident_terms(hot_chain), resident_terms(four_chain)
+    expert_costs = dict(
+        measured_all_hot_with_pi=hot["total_count"] + hot["kernel_count"],
+        zero_sd_cold_exposed_pi_unchanged=compute(cold) + cold["exposed_pi_count"],
+        all_hot_consumer_and_gate_only=compute(hot),
+    )
+    history = replay["layouts"]["full_usb"]["histories"]["static"]["scenarios"]["resident"]
+    contexts = {}
+    for context, row in history.items():
+        parts = row["count"]
+        fixed = sum(parts[key] for key in ("fixed_body", "head", "embedding_pi", "router", "combine"))
+        models = dict(current_full_usb_static=row["mean_ms"],
+                      head_body_only=ms(parts["head"] + parts["fixed_body"]),
+                      fixed_including_layer_combine=ms(fixed))
+        models.update({name: ms(fixed + LAYERS * cost) for name, cost in expert_costs.items()})
+        budgets = {
+            target: dict(expert_budget_ms=target - ms(fixed),
+                         expert_budget_per_layer_count=(target / 1000 * TICK_HZ - fixed) / LAYERS,
+                         gap_ms={name: value - target for name, value in models.items()})
+            for target in (1030, 1200)
+        }
+        contexts[context] = dict(models=models, head_ms=ms(parts["head"]), body_ms=ms(parts["fixed_body"]),
+                                 other_fixed_ms=ms(fixed - parts["head"] - parts["fixed_body"]),
+                                 budgets=budgets)
+    return dict(tokens=replay["tokens"], routed_experts_per_layer=TOP, layers=LAYERS, all_hot=hot,
+                four_cold=cold, expert_scenario_count=expert_costs, contexts=contexts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=argparse.FileType("r"))
     for name in ("baseline_head", "full_head", "short_chain", "four_chain"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--hot-prefix", type=Path, help="optional matched .287 all-hot receipt")
+    parser.add_argument("--target-budget", action="store_true",
+                        help="append the .315 1030/1200 ms bounds; requires --hot-prefix")
     args = parser.parse_args()
+    if args.target_budget and not args.hot_prefix:
+        parser.error("--target-budget requires --hot-prefix")
     arms, _ = read_trace(args.trace)
     inputs = [json.loads(path.read_text()) for path in
               (args.baseline_head, args.full_head, args.short_chain, args.four_chain)]
     hot = json.loads(args.hot_prefix.read_text()) if args.hot_prefix else None
-    print(json.dumps(compare(arms[8, "free"], *inputs, hot_chain=hot), indent=2))
+    report = compare(arms[8, "free"], *inputs, hot_chain=hot)
+    if args.target_budget:
+        report["target_budget"] = target_budget(report, inputs[-1], hot)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
