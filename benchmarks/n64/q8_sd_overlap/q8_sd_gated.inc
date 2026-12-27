@@ -9,7 +9,7 @@ typedef struct {
     float scales[RSP_DOWN_BLOCKS], intermediate[GATED_ROWS];
 } rsp_gated_input;
 
-#ifdef SDOV_PLACE
+#if defined(SDOV_PLACE) || defined(SDOV_ORDER)
 enum { PLACE_COLOR_BYTES = 8192, PLACE_COLOR_PREFIX = 0x1a0 };
 _Static_assert(sizeof(rsp_gated_input) == 0xc40, "match .134 gated input stride");
 static _Alignas(PLACE_COLOR_BYTES) struct {
@@ -149,7 +149,20 @@ static unsigned rsp_gated_smoke(void)
                 (-3 * q8_codes[RSP_K + 3]) * q8_scales[1];
     bad += edge_bad;
 
-    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+#ifdef SDOV_ORDER
+    uint8_t winners[DUO_BUNDLES][BANDS];
+    unsigned repeat_bad = 0;
+    const unsigned experts = 2 * DUO_BUNDLES;
+#else
+    const unsigned experts = DUO_BUNDLES;
+#endif
+    for (unsigned i = 0; i < experts; ++i) {
+        unsigned expert = i % DUO_BUNDLES;
+#ifdef SDOV_ORDER
+        unsigned reverse = i / DUO_BUNDLES;
+        unsigned source = duo_order_source(expert, reverse);
+        seed = 0xb746cb39u + 0x9e3779b9u * source;
+#endif
         rsp_select_base_input();
         for (unsigned b = 0; b < BANDS; ++b) {
             unsigned bytes = band_size(b), blocks = rsp_blocks(b);
@@ -166,6 +179,12 @@ static unsigned rsp_gated_smoke(void)
                 bad += rsp_gated_check(expert, logits, &reference);
             }
             int winner = rsp_consume_clear(band, blocks, logits[b]);
+#ifdef SDOV_ORDER
+            if (!reverse)
+                winners[source][b] = winner;
+            else
+                repeat_bad += winners[source][b] != (uint8_t)winner;
+#endif
             if (winner < 0)
                 ++bad;
             else if (b < GATE_BANDS)
@@ -176,6 +195,14 @@ static unsigned rsp_gated_smoke(void)
             bad += guard_errors(band, bytes);
         }
     }
+#ifdef SDOV_ORDER
+    bad += repeat_bad;
+#ifdef __mips__
+    debugf("SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", repeat_bad, bad);
+#else
+    printf("SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", repeat_bad, bad);
+#endif
+#endif
 #ifdef SDOV_PLACE
     /* Republishing identical data at the other address must move both planes. */
     rsp_gated_reference saved[DUO_BUNDLES];
@@ -194,11 +221,13 @@ static unsigned rsp_gated_smoke(void)
 #endif
     rsp_select_base_input();
 #ifdef __mips__
-    debugf("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,logits=3584,edge_bad=%u,errors=%u\n",
-           edge_bad, bad);
+    debugf("SDOV,GATE_SMOKE,experts=%u,pairs=%u,codes=%u,scales=%u,logits=%u,edge_bad=%u,errors=%u\n",
+           experts, experts * GATED_ROWS, experts * GATED_ROWS, experts * RSP_DOWN_BLOCKS,
+           experts * BANDS * RSP_ROWS, edge_bad, bad);
 #else
-    printf("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,logits=3584,edge_bad=%u,errors=%u\n",
-           edge_bad, bad);
+    printf("SDOV,GATE_SMOKE,experts=%u,pairs=%u,codes=%u,scales=%u,logits=%u,edge_bad=%u,errors=%u\n",
+           experts, experts * GATED_ROWS, experts * GATED_ROWS, experts * RSP_DOWN_BLOCKS,
+           experts * BANDS * RSP_ROWS, edge_bad, bad);
 #endif
     return bad;
 }

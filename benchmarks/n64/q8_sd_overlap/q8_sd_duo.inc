@@ -143,7 +143,8 @@ typedef struct {
 
 #ifdef SDOV_SLICE
 static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
-                           unsigned band, unsigned acked, unsigned b_cart, unsigned *sent)
+                           unsigned band, unsigned acked, uint32_t b_lba,
+                           unsigned b_cart, unsigned *sent)
 {
     unsigned jobs;
     while ((jobs = slice_jobs(policy, observed, acked, *sent - DUO_JOBS)) != 0) {
@@ -157,7 +158,7 @@ static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
             d->tail_head = observed;
             d->tail_ack = acked;
         }
-        if (!publish(&d->common, bundles[1].lba, *sent, jobs, 1, b_cart))
+        if (!publish(&d->common, b_lba, *sent, jobs, 1, b_cart))
             return false;
         *sent += jobs;
     }
@@ -165,21 +166,21 @@ static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
 }
 #endif
 
-static bool duo_run(duo_result *d, duo_policy policy)
+static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_BUNDLES])
 {
     case_result *r = &d->common;
     unsigned sent = DUO_JOBS, observed = 0;
     r->start = stamp();
 #ifdef SDOV_SLICE
     const unsigned b_cart = duo_cart[policy == DUO_SINGLE ? 0 : 1];
-    if (!publish(r, bundles[0].lba, 0, DUO_JOBS, 0, CART_SCRATCH))
+    if (!publish(r, run[0].lba, 0, DUO_JOBS, 0, CART_SCRATCH))
 #else
-    if (!publish(r, bundles[0].lba, 0, DUO_JOBS, 0))
+    if (!publish(r, run[0].lba, 0, DUO_JOBS, 0))
 #endif
         return false;
 
     for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
-        const duo_bundle *bundle = &bundles[b];
+        const duo_bundle *bundle = &run[b];
 #ifdef SDOV_GATED
         rsp_select_base_input();
 #endif
@@ -197,13 +198,14 @@ static bool duo_run(duo_result *d, duo_policy policy)
              * Once B starts, A's full extent has completed PI and consumption. */
             const unsigned acked = b ? EXTENT_SECTORS : offset / SECTOR_BYTES;
             if (sent != DUO_BUNDLES * DUO_JOBS &&
-                !slice_dispatch(d, policy, observed, b * BANDS + band, acked, b_cart, &sent))
+                !slice_dispatch(d, policy, observed, b * BANDS + band, acked,
+                                run[1].lba, b_cart, &sent))
                 return false;
 #else
             if (sent == DUO_JOBS && duo_ready(policy, observed, b * BANDS + band)) {
                 d->dispatch_band = b * BANDS + band;
                 d->dispatch_head = observed;
-                if (!publish(r, bundles[1].lba, DUO_JOBS, DUO_JOBS, 1))
+                if (!publish(r, run[1].lba, DUO_JOBS, DUO_JOBS, 1))
                     return false;
                 sent = DUO_BUNDLES * DUO_JOBS;
             }
@@ -287,13 +289,54 @@ static bool duo_run(duo_result *d, duo_policy policy)
     return observed == DUO_BUNDLES * DUO_JOBS;
 }
 
-static bool duo_measure(const char *name, duo_policy policy
+#ifdef SDOV_ORDER
+typedef struct {
+    uint8_t winners[DUO_BUNDLES][BANDS];
+    bool seen[DUO_BUNDLES];
+} duo_order_reference;
+
+static unsigned duo_order_report(const char *name, unsigned reverse,
+                                 uint8_t winners[DUO_BUNDLES][BANDS], duo_order_reference *reference)
+{
+    static const char hex[] = "0123456789abcdef";
+    unsigned errors = 0;
+    for (unsigned ordinal = 0; ordinal < DUO_BUNDLES; ++ordinal) {
+        unsigned source = duo_order_source(ordinal, reverse);
+        unsigned repeat_bad = 0;
+        char encoded[2 * BANDS + 1];
+        for (unsigned band = 0; band < BANDS; ++band) {
+            unsigned winner = winners[ordinal][band];
+            if (reference->seen[source])
+                repeat_bad += winner != reference->winners[source][band];
+            encoded[2 * band] = hex[winner >> 4];
+            encoded[2 * band + 1] = hex[winner & 15];
+        }
+        if (!reference->seen[source]) {
+            memcpy(reference->winners[source], winners[ordinal], BANDS);
+            reference->seen[source] = true;
+        }
+        encoded[2 * BANDS] = '\0';
+        debugf("SDOV,ORDER_WIN,case=%s,ordinal=%u,source=%c,winners=%s,repeat_bad=%u\n",
+               name, ordinal, 'a' + source, encoded, repeat_bad);
+        errors += repeat_bad;
+    }
+    return errors;
+}
+#endif
+
+static bool duo_measure(const char *name, duo_policy policy, const duo_bundle run[DUO_BUNDLES]
 #ifdef SDOV_WATCH
                         , bool record
 #endif
+#ifdef SDOV_ORDER
+                        , unsigned reverse, duo_order_reference *order_reference
+#endif
                         )
 {
-#ifdef SDOV_GATED
+#ifdef SDOV_ORDER
+    duo_result d = {.gated = true};
+    uint8_t winners[DUO_BUNDLES][BANDS] = {{0}};
+#elif defined(SDOV_GATED)
     duo_result d = {.gated = name[0] == 'g'};
 #else
     duo_result d = {0};
@@ -309,7 +352,7 @@ static bool duo_measure(const char *name, duo_policy policy
     engine_run watch = {0};
     ok = ok && engine_start(&watch, record);
 #endif
-    ok = ok && duo_run(&d, policy);
+    ok = ok && duo_run(&d, policy, run);
     if (!ok)
         r->end = stamp();
 #ifdef SDOV_WATCH
@@ -337,7 +380,7 @@ static bool duo_measure(const char *name, duo_policy policy
 #endif
     if (ok) {
         for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
-            const duo_bundle *bundle = &bundles[b];
+            const duo_bundle *bundle = &run[b];
             for (unsigned i = 0; i < SD_BYTES; ++i)
                 sd_bad[b] += bundle->oracle[i] != bundle->ram[i];
             guard_bad[b] = guard_errors(bundle->ram, SD_BYTES);
@@ -356,9 +399,12 @@ static bool duo_measure(const char *name, duo_policy policy
             if (e->kind != RSP_CONSUME)
                 continue;
             unsigned b = e->first / BANDS, band = e->first % BANDS;
-            const uint8_t *original = bundles[b].oracle + e->offset;
+            const uint8_t *original = run[b].oracle + e->offset;
             const float *logits = rsp_logits[e->first];
             int winner = (int)e->part - 1;
+#ifdef SDOV_ORDER
+            winners[b][band] = winner;
+#endif
 #ifdef SDOV_GATED
             if (d.gated && band >= GATE_BANDS) {
                 if (checked <= b) {
@@ -401,6 +447,10 @@ static bool duo_measure(const char *name, duo_policy policy
            "bands=%u,pi=%u,calls=%u,a_bad=%u,b_bad=%u,a_guard=%u,b_guard=%u\n",
            name, label, d.dispatch_band, d.dispatch_head, (unsigned long)d.a_end,
            d.bands, d.pi, d.calls, sd_bad[0], sd_bad[1], guard_bad[0], guard_bad[1]);
+#ifdef SDOV_ORDER
+    if (ok)
+        errors += duo_order_report(name, reverse, winners, order_reference) != 0;
+#endif
     debugf("SDOV,CASE_END,case=%s,bg=0,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
            "sd_bad=%u,pi_bad=0,disarmed=%d,overflow=%d,errors=%u,rsp_bad=%u\n",
            name, (unsigned long)r->end, (unsigned long)r->issue, (unsigned long)r->observe,
@@ -418,7 +468,11 @@ static bool duo_measure(const char *name, duo_policy policy
 
 static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 {
-#ifdef SDOV_WATCH
+#ifdef SDOV_ORDER
+    static const char *const names[] = {"forward0", "reverse1", "reverse2", "forward3"};
+    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    duo_order_reference order_reference = {0};
+#elif defined(SDOV_WATCH)
     static const char *const names[] = {
         "base0", "gated1", "gated2", "base3", "base4", "gated5", "gated6", "base7"
     };
@@ -445,7 +499,13 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
         unsigned offset = duo_window[i];
 #endif
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
-               'a' + i, (unsigned long)b->lba, offset / SECTOR_BYTES, duo_cart[i]);
+               'a' + i, (unsigned long)b->lba, offset / SECTOR_BYTES,
+#ifdef SDOV_ORDER
+               CART_SCRATCH
+#else
+               duo_cart[i]
+#endif
+               );
         source[i] = prefill_source(b->oracle);
         if (source[i] < 0) {
             debugf("SDOV,PREFILL_ERROR,bundle=%c,reason=no_distinct_source\n", 'a' + i);
@@ -473,23 +533,53 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     prepare_rsp_consumer();
     active_extent = &extent_plans[HYBRID_PLAN];
     debugf("SDOV,EXTENT,kind=hybrid,jobs=%u\n", active_extent->jobs);
+#ifdef SDOV_ORDER
+    debugf("SDOV,ORDER_LAYOUT,ram0=0x%08lx,ram1=0x%08lx,code0=0x%08lx,scale0=0x%08lx,"
+           "code1=0x%08lx,scale1=0x%08lx\n",
+           (unsigned long)(uintptr_t)bundles[0].ram, (unsigned long)(uintptr_t)bundles[1].ram,
+           (unsigned long)(uintptr_t)rsp_down[0].codes, (unsigned long)(uintptr_t)rsp_down[0].scales,
+           (unsigned long)(uintptr_t)rsp_down[1].codes, (unsigned long)(uintptr_t)rsp_down[1].scales);
+#endif
     for (unsigned i = 0; i < sizeof(order) / sizeof(order[0]); ++i) {
+#ifdef SDOV_ORDER
+        const unsigned reverse = i == 1 || i == 2;
+        duo_bundle run[DUO_BUNDLES];
+        for (unsigned ordinal = 0; ordinal < DUO_BUNDLES; ++ordinal) {
+            unsigned src = duo_order_source(ordinal, reverse);
+            run[ordinal] = bundles[src];
+            run[ordinal].ram = bundles[ordinal].ram;
+            unsigned offset = src ? slice_b_offset : duo_window[0];
+            debugf("SDOV,ORDER_SRC,case=%s,ordinal=%u,source=%c,offset=%u,lba=%lu,ram=0x%08lx,cart=0x%08x\n",
+                   names[i], ordinal, 'a' + src, offset / SECTOR_BYTES, (unsigned long)run[ordinal].lba,
+                   (unsigned long)(uintptr_t)run[ordinal].ram, CART_SCRATCH);
+        }
+#else
+        const duo_bundle *run = bundles;
+#endif
         for (unsigned j = 0; j < DUO_BUNDLES; ++j) {
-            duo_bundle *b = &bundles[j];
+            const duo_bundle *b = &run[j];
+#ifdef SDOV_ORDER
+            unsigned src = duo_order_source(j, reverse);
+#else
+            unsigned src = j;
+#endif
 #ifdef SDOV_SLICE
             bool needs_prefill = j == 0 || order[i] != DUO_SINGLE;
 #else
             const bool needs_prefill = true;
 #endif
-            if (needs_prefill && !prefill_scratch(names[i], b->lba, source[j], j, b->oracle, b->ram))
+            if (needs_prefill && !prefill_scratch(names[i], b->lba, source[src], j, b->oracle, b->ram))
                 return 1;
             /* Single-slot B skips the cart prefill but still receives PI data. */
             duo_poison_destination(b->ram, b->oracle, SD_BYTES);
         }
         ++*cases;
-        if (!duo_measure(names[i], order[i]
+        if (!duo_measure(names[i], order[i], run
 #ifdef SDOV_WATCH
                          , (i & 1) ^ (i >> 2)
+#endif
+#ifdef SDOV_ORDER
+                         , reverse, &order_reference
 #endif
                          ))
             return 1;

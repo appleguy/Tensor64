@@ -44,6 +44,13 @@ _Static_assert(CART_SCRATCH + SD_BYTES <= DUO_B_CART &&
 static const unsigned duo_cart[] = {CART_SCRATCH, DUO_B_CART};
 static const unsigned duo_window[] = {WINDOW_BYTES, 0};
 
+#ifdef SDOV_ORDER
+static unsigned duo_order_source(unsigned ordinal, unsigned reverse)
+{
+    return ordinal ^ reverse;
+}
+#endif
+
 typedef enum {
     DUO_DRAIN, DUO_HEAD, DUO_EARLY,
 #ifdef SDOV_SLICE
@@ -1507,7 +1514,11 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
                    e->offset, e->n, rsp_blocks(band), lo, hi, (int)e->part - 1,
                    rsp_bad[e->first]
 #ifdef SDOV_GATED
+#ifdef SDOV_ORDER
+                   , band >= GATE_BANDS ? "gated" : "base"
+#else
                    , name[0] == 'g' && band >= GATE_BANDS ? "gated" : "base"
+#endif
 #endif
                    );
             break;
@@ -1802,7 +1813,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_PLACE
+#ifdef SDOV_ORDER
+    t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_PLACE)
     t64_status_init("q8_sd_gated_place", T64_BUILD_SHA);
 #elif defined(SDOV_GATED) && defined(SDOV_WATCH)
     t64_status_init("q8_sd_gated_watch", T64_BUILD_SHA);
@@ -1872,7 +1885,9 @@ int main(void)
            (unsigned long)(uintptr_t)rsp_consume_clear);
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
-#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+#ifdef SDOV_ORDER
+           "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED) && defined(SDOV_WATCH)
            "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
 #elif defined(SDOV_GATED)
            "base0/gated1/gated2/base3"
@@ -1893,7 +1908,9 @@ int main(void)
            (unsigned long)(uintptr_t)rsp_consume_clear);
 #ifdef SDOV_SLICE
     debugf("SDOV,SLICE_PLAN,arms="
-#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+#ifdef SDOV_ORDER
+           "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED) && defined(SDOV_WATCH)
            "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
 #elif defined(SDOV_GATED)
            "base0/gated1/gated2/base3"
@@ -1905,6 +1922,10 @@ int main(void)
 #ifdef SDOV_GATED
     debugf("SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
            "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic\n");
+#ifdef SDOV_ORDER
+    debugf("SDOV,ORDER_PLAN,arms=forward0/reverse1/reverse2/forward3,a_offset=2448,b_offset=4896,"
+           "gated=all,slots=ordinal,oracle=source\n");
+#endif
 #ifdef SDOV_WATCH
     debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
 #endif
