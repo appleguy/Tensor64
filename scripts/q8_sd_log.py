@@ -39,6 +39,11 @@ LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,"
 LOOK_CASES = ("serial0", "look1", "look2", "serial3")
 WATCH_PLAN = "SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010"
 SCAN_PLAN = "SDOV,SCAN_PLAN,head=all,capacity=2048,added_reads=0"
+WINDOW_SCAN = SCAN_PLAN.replace("added_reads=0", "added_reads=window")
+QUIET_AT, SINGLE_AT, DENSE_AT, STOP_AT = 2450000, 2597300, 2588000, 2597800
+RETIRE_PLAN = (f"SDOV,RETIRE_PLAN,quiet={QUIET_AT},single={SINGLE_AT},"
+               f"dense={DENSE_AT},stop={STOP_AT},blocks=2")
+RETIRE_END = "SDOV,END,mode=image_c,cases=16,errors=0"
 LIVE_CASES = ("base0", "live1", "live2", "base3")
 LIVE_LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,"
                   "release=band,depth=1,chunk=file_first")
@@ -381,7 +386,7 @@ def _resident_setup(c, row, arm):
              sp_activation_requests=1 if enabled else 576)
 
 
-def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, paired=None):
+def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, paired=None, retire=False):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
     plans = WINDOW_EXTENTS if window else EXTENTS
@@ -393,7 +398,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
         group = []
         names = PAIRED[paired] if paired else LOOK_CASES if look else CASES
-        for i, name in enumerate(names * (2 if watch else 1)):
+        for i, name in enumerate(names * (4 if retire else 2 if watch else 1)):
             p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
             if source is None:
                 source = p["source_lba"]
@@ -441,7 +446,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
         for policy, arm in ((a, group[::4]+group[3::4]), (b, group[1::4]+group[2::4])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind][a]["total_count"] - summary[kind][b]["total_count"]
-    terminal = END if watch else JOIN_END if rsp else WINDOW_END if window else CADENCE_END
+    terminal = RETIRE_END if retire else END if watch else JOIN_END if rsp else WINDOW_END if window else CADENCE_END
     if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("unexpected extent terminal or trailing records")
     return dict(mode="image_c", timing_usable=True, lba=lba, prefill_lba=source,
@@ -449,7 +454,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
 
 
 def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
-           window=False, rsp=False, look=False, watch=None, paired=None, scan=False):
+           window=False, rsp=False, look=False, watch=None, paired=None, scan=False, retire=False):
     look = look or bool(watch) or bool(paired)
     rsp = rsp or look
     window = window or rsp
@@ -475,8 +480,10 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong matched RSP plan")
     if watch and next(rows, "") != WATCH_PLAN:
         raise ValueError("wrong SD recorder plan")
-    if scan and next(rows, "") != SCAN_PLAN:
+    if scan and next(rows, "") != (WINDOW_SCAN if retire else SCAN_PLAN):
         raise ValueError("wrong SD poll retention plan")
+    if retire and next(rows, "") != RETIRE_PLAN:
+        raise ValueError("wrong terminal poll intervention")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
@@ -498,7 +505,8 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch, paired=paired)
+        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch, paired=paired,
+                              retire=retire)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
