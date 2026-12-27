@@ -22,6 +22,10 @@ CROSS_PLAN = ("SDOV,PHASE_CROSS_PLAN,windows=4896/7344,k=144/204,d=144/204,cente
 CROSS_END = "SDOV,END,mode=image_c,cases=16,errors=0"
 CROSS_PAIRS = ((144, 144), (204, 144), (204, 204), (144, 204))
 CROSS_ORIGIN = 0x02020000
+SPLIT_ORDER = (0, 96, 112, 128, 128, 112, 96, 0)
+SPLIT_PLAN = ("SDOV,PHASE_SPLIT_PLAN,windows=4896/7344,k=144/160,cut=0/96/112/128/128/112/96/0,"
+              "groups=8,group_sectors=256,tail=400-k,jobs=10/18,poll_us=50,control=0x09,"
+              "vi_target=178,cases=32")
 MASK = engine.MASK
 pop = engine._pop
 
@@ -32,7 +36,7 @@ def _intervals(item):
     dat = raw["dat"]["pulses_ns"]
     dma = raw["dma"]["pulses_ns"]
     close = [max(d[1], t[1]) for d, t in zip(dma, dat)]
-    width = 256 // unit
+    width = 2 if item.get("cut") else 256 // unit
     end = 8 * width
     groups = []
     for i in range(8):
@@ -41,6 +45,17 @@ def _intervals(item):
                            span_ns=close[right]-close[left],
                            dat_ns=sum(b-a for a, b in dat[left+1:right+1]),
                            dat_gap_ns=sum(dat[j][0]-dat[j-1][1] for j in range(left+1, right+1))))
+    if "cut" in item:
+        cut = item["cut"]
+        for g in groups:
+            j = g["first"]
+            g.update(first_dat_ns=dat[j][1]-dat[j][0],
+                     second_dat_ns=dat[j+1][1]-dat[j+1][0] if cut else 0,
+                     second_sector=g["sector"]+cut if cut else None,
+                     dat_outer_gap_ns=dat[j][0]-dat[j-1][1],
+                     dat_inner_gap_ns=dat[j+1][0]-dat[j][1] if cut else 0)
+        item.update(center_inner_gap_ns=sum(g["dat_inner_gap_ns"] for g in groups),
+                    center_outer_gap_ns=sum(g["dat_outer_gap_ns"] for g in groups))
     item.update(groups=groups, center_ns=close[end]-close[0],
                 center_active_ns=close[end]-min(dat[1][0], dma[1][0]),
                 center_dat_ns=sum(g["dat_ns"] for g in groups),
@@ -61,11 +76,14 @@ def _reads(base, stripe):
     return chunks
 
 
-def _case(rows, f, index, value, phase, d=None):
+def _case(rows, f, index, value, phase, d=None, cut=None):
     bundle = f["bundle"]
     name = f"{bundle}{value}_{index}" if d is None else f"{bundle}{value}_{d}_{index}"
     tag = "PHASE_CROSS" if d is not None else "PHASE" if phase else "RESTART"
     unit, jobs = (256, 10) if phase else (value, 2048//value+3)
+    if cut is not None:
+        name = f"{bundle}{value}_{cut}_{index}"
+        tag, jobs = "PHASE_SPLIT", 18 if cut else 10
     poison = " cart pi_reads" if d is not None else ""
     p = sd.record(pop(rows), "PREFILL", f"case source_lba sectors chunk tail reads{poison} bad ok")
     if d is not None:
@@ -82,7 +100,7 @@ def _case(rows, f, index, value, phase, d=None):
     line = pop(rows)
     if not line.startswith(f"SDOV,{tag},case={name},source={bundle},"):
         raise ValueError(f"{name}: source or case order changed")
-    keys = "arm k tail" if phase else "unit"
+    keys = "arm k cut tail" if cut is not None else "arm k tail" if phase else "unit"
     if d is not None:
         keys = "arm k d tail jobs stage_base stage_end center_lba center_cart"
     else:
@@ -95,7 +113,7 @@ def _case(rows, f, index, value, phase, d=None):
                           or r["center_lba"] != f["lba"]+value or r["center_cart"] != CROSS_ORIGIN+d*512
                           or r["readback_pi"] != _reads(base, 2448)):
         raise ValueError(f"{name}: wrong destination, LBA or PI readback geometry")
-    if phase and (r["arm"], r["k"], r["tail"]) != (index, value, 400-value):
+    if r.get("cut") != cut or (phase and (r["arm"], r["k"], r["tail"]) != (index, value, 400-value)):
         raise ValueError(f"{name}: wrong phase or sector count")
     if (r.get("unit", 256) != unit or r["jobs"] != jobs or r["vi_in"] not in (178, 179) or r["vi_out"] > 1023
             or not 1 <= r["polls"] <= 2048 or r["bytes_bad"] or r["guard_bad"]
@@ -134,6 +152,8 @@ def _case(rows, f, index, value, phase, d=None):
                 observed_lo_ticks=lows, observed_ticks=highs)
     if phase:
         item.update(arm=index, k=value, tail=r["tail"])
+    if cut is not None:
+        item["cut"] = cut
     if d is not None:
         item.update(d=d, stage_base=base, stage_end=stage_end, center_lba=r["center_lba"],
                     center_cart=r["center_cart"], readback_pi=r["readback_pi"], prefill_pi=_reads(base, 128))
@@ -186,9 +206,37 @@ def _summary(cases, phase, crossed):
     return result
 
 
-def verify(lines, phase=False, crossed=False):
-    phase = phase or crossed
-    plan = CROSS_PLAN if crossed else PHASE_PLAN if phase else PLAN
+def _split_summary(cases):
+    """Count each internal restart against an equal-byte unsplit group at the same location."""
+    summary = {}
+    for source in "ab":
+        for k in (144, 160):
+            base = None
+            for cut in SPLIT_ORDER[:4]:
+                pair = [c for c in cases if (c["source"], c["k"], c["cut"]) == (source, k, cut)]
+                item = summary[f"{source}{k}_{cut}"] = {
+                    field: mean(c[field] for c in pair) for field in
+                    ("setup_count", "stage_count", "post_count", "wall_count", "after_post_count")}
+                item["clean_traces"] = sum(not c["trace"]["problems"] for c in pair)
+                if item["clean_traces"] != 2:
+                    continue
+                for field in ("center", "center_dat", "center_dat_gap", "center_inner_gap", "center_outer_gap",
+                              "prefix_dat", "tail_dat", "raw"):
+                    item[field+"_count"] = mean(c[field+"_ns"] for c in pair)*3/64
+                item["center_dat_spread"] = abs(pair[0]["center_dat_ns"]-pair[1]["center_dat_ns"])*3/64
+                if not cut:
+                    base = item
+                elif base is not None:
+                    for field in ("center", "center_dat", "center_dat_gap", "center_outer_gap",
+                                  "raw", "wall", "stage"):
+                        item[field+"_delta"] = item[field+"_count"] - base[field+"_count"]
+                    item["dat_per_restart"] = item["center_dat_delta"]/8
+    return summary
+
+
+def verify(lines, phase=False, crossed=False, split=False):
+    phase = phase or crossed or split
+    plan = SPLIT_PLAN if split else CROSS_PLAN if crossed else PHASE_PLAN if phase else PLAN
     terminal = CROSS_END if crossed else PHASE_END if phase else sd.CADENCE_END
     rows = deque(lines)
     if pop(rows) != sd.BOOT or pop(rows) != plan:
@@ -207,10 +255,14 @@ def verify(lines, phase=False, crossed=False):
                 (files and abs(files[0]["lba"]-f["lba"]) < 2448)):
             raise ValueError("invalid or overlapping restart windows")
         files.append(f)
+        if split:
+            for i, cut in enumerate(SPLIT_ORDER*2):
+                cases.append(_case(rows, f, i, 144 if i < 8 else 160, True, cut=cut))
+            continue
         order = CROSS_PAIRS + CROSS_PAIRS[::-1] if crossed else [
             (v, None) for v in (PHASE_ORDER if phase else ORDER)]
         cases.extend(_case(rows, f, i, value, phase, d) for i, (value, d) in enumerate(order))
     if pop(rows) != terminal or rows:
         raise ValueError("unexpected restart terminal")
     return dict(mode="image_c", timing_usable=True, trace_usable=all(not c["trace"]["problems"] for c in cases),
-                files=files, cases=cases, summary=_summary(cases, phase, crossed))
+                files=files, cases=cases, summary=_split_summary(cases) if split else _summary(cases, phase, crossed))

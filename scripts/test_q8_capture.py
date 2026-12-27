@@ -379,10 +379,10 @@ def stream_fixture(pace=False):
     return ("\n".join(rows + [stream.END, ""])).encode()
 
 
-def restart_fixture(phase=False, crossed=False):
+def restart_fixture(phase=False, crossed=False, split=False):
     sd, restart = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
-    phase = phase or crossed
-    rows = [sd.BOOT, restart.CROSS_PLAN if crossed else restart.PHASE_PLAN if phase else restart.PLAN]
+    phase = phase or crossed or split
+    rows = [sd.BOOT, restart.SPLIT_PLAN if split else restart.CROSS_PLAN if crossed else restart.PHASE_PLAN if phase else restart.PLAN]
     origin = 2**32-128
 
     def stamp(t):
@@ -395,11 +395,18 @@ def restart_fixture(phase=False, crossed=False):
                     f"cart=0x{nominal:08x},contiguous=1,block=1")
         order = restart.CROSS_PAIRS+restart.CROSS_PAIRS[::-1] if crossed else [
             (v, None) for v in (restart.PHASE_ORDER if phase else restart.ORDER)]
+        if split:
+            order = [(k, None) for k in (144, 160) for _ in range(8)]
         for n, (unit, d) in enumerate(order):
             name, jobs = f"{source}{unit}_{n}", 10 if phase else 2048//unit+3
             tag = "PHASE" if phase else "RESTART"
             shape = f"arm={n},k={unit},tail={400-unit}" if phase else f"unit={unit}"
             poison = layout = reads = ""
+            if split:
+                cut = (0, 96, 112, 128, 128, 112, 96, 0)[n % 8]
+                shape = f"arm={n},k={unit},cut={cut},tail={400-unit}"
+                jobs = 18 if cut else 10
+                name, tag = f"{source}{unit}_{cut}_{n}", "PHASE_SPLIT"
             if crossed:
                 tag, name = "PHASE_CROSS", f"{source}{unit}_{d}_{n}"
                 shift = d-unit
@@ -1437,6 +1444,7 @@ class Capture(unittest.TestCase):
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
                        "sd-phase-cross": b"T64STATUS1T64WORK1sd-phase-cross",
+                       "sd-phase-split": b"T64STATUS1T64WORK1sd-phase-split",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -2375,6 +2383,26 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-partition", raw.replace(old, new, 1))
+
+    def test_split_intervals_separate_dat_and_both_gaps(self):
+        raw = restart_fixture(split=True)
+        result = runner.logs.verify("sd-phase-split", raw)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(sum(c["jobs"] for c in result["cases"]), 512)
+        for c in result["cases"]:
+            self.assertEqual(len(c["groups"]), 8)
+            self.assertEqual(c["center_dat_gap_ns"], c["center_inner_gap_ns"] + c["center_outer_gap_ns"])
+            for i, g in enumerate(c["groups"]):
+                self.assertEqual(g["dat_ns"], g["first_dat_ns"]+g["second_dat_ns"])
+                self.assertEqual(g["second_sector"], c["k"]+256*i+c["cut"] if c["cut"] else None)
+                self.assertEqual(g["jobs"], 2 if c["cut"] else 1)
+        self.assertGreater(result["summary"]["a160_96"]["dat_per_restart"], 0)
+        for old, new in ((b"k=144,cut=112", b"k=144,cut=96"),
+                         (b"cut=96,tail=240,jobs=18", b"cut=96,tail=240,jobs=10"),
+                         (b"arm=14,k=160", b"arm=13,k=160")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-phase-split", raw.replace(old, new, 1))
 
     def test_chain_phase_fixed_interior_and_variable_ownership(self):
         raw = duo_fixture(phase_cuts=True)
