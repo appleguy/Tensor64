@@ -147,14 +147,36 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     return ok;
 }
 
+#ifdef SDOV_PHASE_HOLDOUT
+static uint32_t restart_lba[RESTART_WINDOWS];
+
+static const char *restart_preflight(void)
+{
+    for (unsigned source = 0; source < RESTART_WINDOWS; ++source) {
+        const char *reason = prepare_oracle(&restart_lba[source], restart_offset[source]);
+        if (!reason && prefill_source(oracle) < 0)
+            reason = "no_distinct_source";
+        if (reason) {
+            debugf("SDOV,PHASE_ERROR,source=%c,reason=%s\n", 'a' + source, reason);
+            return reason;
+        }
+    }
+    return NULL;
+}
+#endif
+
 static unsigned restart_suite(unsigned *cases)
 {
     data_cache_hit_writeback_invalidate(ring, sizeof(ring));
     data_cache_hit_writeback_invalidate(engine_words, sizeof(engine_words));
-    for (unsigned source = 0; source < sizeof(restart_offset) / sizeof(restart_offset[0]); ++source) {
+    for (unsigned source = 0; source < RESTART_WINDOWS; ++source) {
         const unsigned offset = restart_offset[source];
         uint32_t lba = 0;
         const char *reason = prepare_oracle(&lba, offset);
+#ifdef SDOV_PHASE_HOLDOUT
+        if (!reason && lba != restart_lba[source])
+            reason = "extent_changed";
+#endif
         const int prefill = reason ? -1 : prefill_source(oracle);
         if (prefill < 0) {
             debugf(

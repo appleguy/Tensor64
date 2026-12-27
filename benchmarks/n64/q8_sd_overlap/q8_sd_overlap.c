@@ -524,7 +524,13 @@ static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *
 #endif
 
 #ifdef SDOV_RESTART
-static const unsigned restart_offset[] = {2 * SD_BYTES, 3 * SD_BYTES};
+static const unsigned restart_offset[] = {
+    2 * SD_BYTES, 3 * SD_BYTES,
+#ifdef SDOV_PHASE_HOLDOUT
+    4 * SD_BYTES, 5 * SD_BYTES, 6 * SD_BYTES, 7 * SD_BYTES,
+#endif
+};
+enum { RESTART_WINDOWS = sizeof(restart_offset) / sizeof(restart_offset[0]) };
 #ifdef SDOV_PHASE
 enum { PHASE_INTERIOR_JOBS = 8, PHASE_INTERIOR_SECTORS = 256, PHASE_EDGES_SECTORS = 400,
        PHASE_JOBS = PHASE_INTERIOR_JOBS + 2, RESTART_POLL_US = 50 };
@@ -556,7 +562,11 @@ enum { PHASE_CHOICES = sizeof(phase_split_cuts) / sizeof(phase_split_cuts[0]),
 _Static_assert(2 * PHASE_INTERIOR_JOBS + 2 <= RING_USABLE,
                "split phase descriptors fit one publication");
 #else
+#ifdef SDOV_PHASE_HOLDOUT
+static const unsigned phase_prefixes[] = {144, 160};
+#else
 static const unsigned phase_prefixes[] = {144, 145, 146, 148, 152, 160, 176, 204};
+#endif
 enum { PHASE_CHOICES = sizeof(phase_prefixes) / sizeof(phase_prefixes[0]),
        RESTART_ARMS = 2 * PHASE_CHOICES };
 #endif
@@ -987,9 +997,12 @@ int main(int argc, char **argv)
     puts("SDOV,HOST_WINDOW,cluster_shapes=11,valid_samples=1");
 
 #ifdef SDOV_RESTART
-    for (unsigned i = 0; i < sizeof(restart_offset) / sizeof(restart_offset[0]); ++i) {
+#ifdef SDOV_PHASE_HOLDOUT
+    assert(RESTART_WINDOWS == 6 && RESTART_ARMS == 4);
+#endif
+    for (unsigned i = 0; i < RESTART_WINDOWS; ++i) {
         const unsigned offset = restart_offset[i];
-        assert(offset / SECTOR_BYTES == (i ? 7344 : 4896));
+        assert(offset / SECTOR_BYTES == 4896 + 2448 * i);
         for (unsigned sectors = 1; sectors <= 1024; sectors *= 2) {
             const unsigned cluster_bytes = sectors * SECTOR_BYTES;
             unsigned cluster = 0;
@@ -1069,6 +1082,9 @@ int main(int argc, char **argv)
         assert(readback_pi == 20);
 #else
         assert(jobs == 10 && setting >= 144 && setting <= 204);
+#ifdef SDOV_PHASE_HOLDOUT
+        assert(setting == (i == 0 || i == 3 ? 144u : 160u));
+#endif
         if (i && i < PHASE_CHOICES)
             assert(setting > restart_arm_setting(i - 1));
 #endif
@@ -1097,6 +1113,8 @@ int main(int argc, char **argv)
     puts("SDOV,HOST_PHASE_SPLIT,windows=2,arms=32,jobs=10/18,center_groups=8,sectors=2448,paired_starts=2,head_checks=1");
 #elif defined(SDOV_PHASE_CROSS)
     puts("SDOV,HOST_PHASE_CROSS,windows=2,arms=16,jobs=10,sectors=2448,poison_pi=30/20/29,readback_pi=20,head_checks=1");
+#elif defined(SDOV_PHASE_HOLDOUT)
+    puts("SDOV,HOST_PHASE_HOLDOUT,windows=6,arms=24,jobs=10,center_groups=8,sectors=2448,head_checks=1");
 #elif defined(SDOV_PHASE)
     puts("SDOV,HOST_PHASE,windows=2,arms=32,jobs=10,center_groups=8,sectors=2448,head_checks=1");
 #else
@@ -2773,6 +2791,8 @@ int main(void)
     t64_status_init("q8_sd_phase_split", T64_BUILD_SHA);
 #elif defined(SDOV_PHASE_CROSS)
     t64_status_init("q8_sd_phase_cross", T64_BUILD_SHA);
+#elif defined(SDOV_PHASE_HOLDOUT)
+    t64_status_init("q8_sd_phase_holdout", T64_BUILD_SHA);
 #elif defined(SDOV_PHASE)
     t64_status_init("q8_sd_phase", T64_BUILD_SHA);
 #elif defined(SDOV_RESTART)
@@ -2806,6 +2826,10 @@ int main(void)
            "tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,vi_target=178,"
            "order=144:144/204:144/204:204/144:204/reverse,origin=0x%08x,min=0x%08x,end=0x%08x,cases=16\n",
            PHASE_CROSS_ORIGIN, PHASE_CROSS_MIN, PHASE_CROSS_END);
+#elif defined(SDOV_PHASE_HOLDOUT)
+    debugf("SDOV,PHASE_HOLDOUT_PLAN,windows=4896/7344/9792/12240/14688/17136,k=144/160/160/144,"
+           "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
+           "vi_target=178,controls=a/b,cases=24\n");
 #elif defined(SDOV_PHASE)
     debugf("SDOV,PHASE_PLAN,windows=4896/7344,k=144/145/146/148/152/160/176/204,"
            "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
@@ -3123,6 +3147,9 @@ int main(void)
 #ifdef SDOV_DUO
             else
                 reason = duo_prepare();
+#elif defined(SDOV_PHASE_HOLDOUT)
+            else
+                reason = restart_preflight();
 #elif !defined(SDOV_RESTART)
             else
                 reason = prepare_oracle(&lba
