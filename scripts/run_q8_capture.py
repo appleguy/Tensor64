@@ -80,12 +80,15 @@ class Wire:
         self.listening = False
         self.text = bytearray()
         self.other_packets = 0
+        self.debug_types = {}
 
     def debug(self, body):
         if len(body) < 4 or int.from_bytes(body[1:4], "big") != len(body) - 4:
             raise ValueError("invalid SC64 debug length")
         if body[0] != 1:  # Binary, header, screenshot and heartbeat are not log lines.
             self.other_packets += 1
+            key = f"{body[0]}:{len(body)-4}"
+            self.debug_types[key] = self.debug_types.get(key, 0) + 1
             return
         chunk = body[4:]
         self.output.write(chunk)
@@ -207,7 +210,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resident = wire.read_range(0, length)
     if digest(resident) != wanted:
         raise ValueError("resident ROM differs from the expected starting image")
-    resume = "staged_receipt" in receipt
+    resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
     receipt["sram_before"] = wire.state()
@@ -249,7 +252,30 @@ def run(args, *, session, serial, revision, physical=False):
                    started_utc=utc(), state="unverified", serial=args.serial, target=target,
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
-    if args.resume_staged:
+    if args.resume_silent_mixed:
+        # The first mixed-phase boot had verified bytes and two non-text
+        # packets, but no guest text. A fresh run may use the same RAM only
+        # after live image, firmware, config, SRAM and AUX echo all match.
+        failed = args.resume_silent_mixed
+        previous = json.loads(failed.read_text())
+        if (target != "mixed" or args.action != "capture" or
+                previous.get("action") != "capture" or previous.get("start") != "idle" or
+                previous.get("target") != target or previous.get("phase") != "capture" or
+                previous.get("status") != "failed" or previous.get("state") != "unresolved" or
+                previous.get("evidence") != mode + "-attempt" or
+                previous.get("serial") != args.serial or previous.get("terminal") or
+                not previous.get("error", "").startswith("TimeoutError:") or
+                previous.get("readback_verified") is not True or
+                previous.get("other_debug_packets") != 2 or
+                previous.get("rom_zhash") != IMAGES[target][1] or
+                previous.get("rom_bytes") != IMAGES[target][0] or
+                not previous.get("sram_before") or not previous.get("firmware") or
+                failed.with_name("usb.log").stat().st_size):
+            raise ValueError("expected reviewed silent mixed boot")
+        start = target
+        receipt.update(silent_boot_receipt=str(failed), expected_sram=previous["sram_before"],
+                       expected_firmware=previous["firmware"])
+    elif args.resume_staged:
         # A completed SDRAM upload was followed by a failed read, before
         # REBOOT. Check the actual resident bytes in a new locked session.
         # Never upload or HALT again on this path.
@@ -344,6 +370,7 @@ def run(args, *, session, serial, revision, physical=False):
     finally:
         if wire:
             receipt["other_debug_packets"] = wire.other_packets
+            receipt["nontext_type_bytes"] = wire.debug_types
             checkpoint(receipt["phase"])
     return receipt
 
@@ -369,6 +396,11 @@ def main(argv=None, *, source_revision=None):
                            help="operator-reviewed, complete reducer terminal with rejected timing")
         prior.add_argument("--resume-staged", type=Path,
                            help="reviewed readback timeout before boot, verify in place without upload")
+        if action == "capture":
+            prior.add_argument("--resume-silent-mixed", type=Path,
+                               help="reviewed empty mixed-PI timeout after boot, recheck and run in place")
+        else:
+            command.set_defaults(resume_silent_mixed=None)
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
