@@ -20,7 +20,23 @@ TAGS = (0x6101, 0x6102, 0x6103, 0x6104)
 PLANES = (("weights", 98304, 0x60000), ("scales", 6144, 0x78000))
 
 
-def payload_windows(capture, *, mixed=False):
+def pause_edge(pauses, *, initial_active, threshold=700):
+    """Estimate the single change in frequent long /RD pauses, in intervals.
+
+    Use the cumulative deviation of the long-gap indicator from 1/4. In
+    this display profile about half the active intervals and very few blank
+    intervals exceed the reference threshold. A flat series has no edge.
+    """
+    scores = [0]
+    for value in pauses:
+        scores.append(scores[-1] + (3 if value >= threshold else -1))
+    change = max(scores) if initial_active else min(scores)
+    if change in (scores[0], scores[-1]):
+        return None
+    return scores.index(change)
+
+
+def payload_windows(capture, *, mixed=False, launch_origin=None):
     """Read only data latches between tagged calls, excluding PI register I/O."""
     windows = {}
     tags = [e for e in capture.events if e.kind == 4 and e.value]
@@ -59,16 +75,32 @@ def payload_windows(capture, *, mixed=False):
                     for name, span in (("first", slice(256)), ("last", slice(-256, None)))}
                 windows[label]["pause_bins_ns"] = [mean(pauses[i:i+64])
                                                    for i in range(0, len(pauses), 64)]
+                if launch_origin is not None:
+                    offsets = capture.alignment(launch_origin)
+                    edges = {}
+                    for threshold in (650, 700, 750):
+                        index = pause_edge(pauses, initial_active=capture.case.startswith("a2b"),
+                                           threshold=threshold)
+                        if index is None:
+                            edges[str(threshold)] = None
+                            continue
+                        # Pause i is at the end of gap[i] -> gap[i+1].
+                        ns = gaps[index].ns
+                        edges[str(threshold)] = dict(
+                            intervals=index, fpga_ns=ns,
+                            after_pi_start=[(ns + off) * 3/64 for off in offsets])
+                    windows[label]["pause_edge"] = edges
     return windows
 
 
-def video_config(record, mixed=False):
+def video_config(record, mixed=False, anchor=False):
     row = record("Q8PI,VI_CONFIG", "v_video v_sync start end active_target blank_target")
     d = {k: trace.uint(v, 32 if k == "v_video" else 10) for k, v in row.items()}
     start, end = (d["v_video"] >> 16) & 1023, d["v_video"] & 1023
     if mixed:
-        if (start, end, d["start"], d["end"], d["v_sync"], d["active_target"],
-                d["blank_target"]) != (146, 402, 146, 402, 525, 370, 112):
+        targets = (386, 130) if anchor else (370, 112)
+        if ((start, end, d["start"], d["end"], d["v_sync"]) != (146, 402, 146, 402, 525)
+                or (d["active_target"], d["blank_target"]) != targets):
             raise ValueError("incorrect mixed VI config")
         return d
     if ((d["start"], d["end"]) != (start, end) or not 112 <= start < end <= d["v_sync"]
@@ -78,7 +110,46 @@ def video_config(record, mixed=False):
     return d
 
 
-def phase_span(record, config, case, *, probe=False, mixed=False):
+def read_anchors(record, case, target, edge, vi_in, probe):
+    samples = {}
+    for kind, line in (("ref_target", target), ("ref_edge", edge), ("request", target)):
+        row = record("Q8PI,VI_EDGE," + case, "kind target prev raw lo hi ok")
+        if row.pop("kind") != kind or row.pop("ok") != "1":
+            raise ValueError("invalid VI transition sample")
+        v = {k: trace.uint(x, 32 if k in ("lo", "hi") else 10) for k, x in row.items()}
+        if (v["target"] != line or v["raw"] & 1022 != line or v["prev"] + 2 != v["raw"]
+                or (v["hi"]-v["lo"]) & trace.MASK >= 2**31):
+            raise ValueError("unexpected VI transition")
+        samples[kind] = v
+    a, b, c = (samples[k] for k in ("ref_target", "ref_edge", "request"))
+    ref = [(b["lo"]-a["hi"]) & trace.MASK, (b["hi"]-a["lo"]) & trace.MASK]
+    field = (c["hi"] - a["hi"]) & trace.MASK
+    if (not 0 < ref[0] <= ref[1] < 140625 or (a["raw"] ^ b["raw"]) & 1
+            or not 468750 < field < 1125000):
+        raise ValueError("inconsistent reference field")
+    result = dict(edges=samples, reference_count=ref, field_count=field)
+    if not probe:
+        launch = record("Q8PI,PI_LAUNCH," + case, "vi_raw vi_lo vi_hi len_lo len_hi ok")
+        if launch.pop("ok") != "1" or trace.uint(launch.pop("vi_raw"), 10) != vi_in:
+            raise ValueError("inconsistent launch sample")
+        result["launch"] = {k: trace.uint(v, 32) for k, v in launch.items()}
+    return result
+
+
+def launch_offsets(sample, pi_start, pi_end):
+    request, launch = sample["edges"]["request"], sample["launch"]
+    elapsed = [(pi_start - request[k]) & trace.MASK for k in ("hi", "lo")]
+    before_vi = [(pi_start - launch[k]) & trace.MASK for k in ("vi_hi", "vi_lo")]
+    length = [(launch[k]-pi_start) & trace.MASK for k in ("len_lo", "len_hi")]
+    if (not 0 <= before_vi[0] <= before_vi[1] <= elapsed[0] <= elapsed[1] < 46875 or
+            not 0 <= length[0] <= length[1] <= (pi_end-pi_start) & trace.MASK):
+        raise ValueError("unordered launch stamps")
+    lo, hi = sample["reference_count"]
+    return dict(request_to_pi=elapsed, vi_to_pi=before_vi, pi_to_len=length,
+                reference_after_pi_start=[lo-elapsed[1], hi-elapsed[0]])
+
+
+def phase_span(record, config, case, *, probe=False, mixed=False, anchor=False):
     tag = ("MIXED" if mixed else "PHASE") + ("_PROBE" if probe else "")
     row = record(f"Q8PI,{tag},{case}", "phase on target vi_in " + ("vi_mid " if mixed else "") +
                  "vi_out ok")
@@ -99,6 +170,9 @@ def phase_span(record, config, case, *, probe=False, mixed=False):
     if (row["phase"] != phase or row["ok"] != "1" or row["on"] != str(int(on))
             or trace.uint(row["target"], 10) != target or not valid):
         raise ValueError(f"{case}: outside requested VI window")
+    if anchor:
+        edge = config["end" if initial == "active" else "start"]
+        extra.update(read_anchors(record, case, target, edge, raw_in, probe))
     if not probe:
         for name, _, _ in PLANES:
             timing = record("Q8PI,DATA_TIMING," + case, "dataset latency pulse page release")
@@ -108,8 +182,9 @@ def phase_span(record, config, case, *, probe=False, mixed=False):
     return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out, **extra)
 
 
-def verify(lines, *, phase=False, mixed=False):
+def verify(lines, *, phase=False, mixed=False, anchor=False):
     """Validate a PI guest, retaining emulator probes apart from timings."""
+    mixed = mixed or anchor
     phase = phase or mixed
     terminal = PHASE_END if phase else END
     if not lines or lines[0] != BEGIN or lines[-1] not in (terminal, FALLBACK):
@@ -141,7 +216,7 @@ def verify(lines, *, phase=False, mixed=False):
             raise ValueError("inconsistent Count diagnostic")
         diagnostics[arm] = d
 
-    config = video_config(record, mixed) if phase else None
+    config = video_config(record, mixed, anchor) if phase else None
     probes, video = {}, {}
     cases = MIXED_CASES if mixed else PHASE_CASES if phase else CASES
     enabled = cases[2:6] if phase else cases[1:3]
@@ -154,13 +229,13 @@ def verify(lines, *, phase=False, mixed=False):
         raise ValueError("missing fallback reason")
     elif phase:
         for case in cases:
-            video[case] = phase_span(record, config, case, probe=True, mixed=mixed)
+            video[case] = phase_span(record, config, case, probe=True, mixed=mixed, anchor=anchor)
     results = {}
     for case in cases if measured else (f"fallback{i}" for i in range(4)):
         marks = []
         if measured:
             if phase:
-                video[case] = phase_span(record, config, case, mixed=mixed)
+                video[case] = phase_span(record, config, case, mixed=mixed, anchor=anchor)
             for tag in TAGS:
                 f = record("MARK," + case, "tag lo hi")
                 lo, hi = trace.uint(f["lo"], 32), trace.uint(f["hi"], 32)
@@ -186,12 +261,21 @@ def verify(lines, *, phase=False, mixed=False):
             if gap + sum(spans.values()) >= 375000:
                 raise ValueError("mixed pair exceeds field guard")
             results[case].update(between_count=gap, wall_count=sum(spans.values())+gap)
+            if anchor:
+                video[case].update(launch_offsets(video[case], *stamps[0]))
         if case in probes:
             capture = probes[case]
             if capture.problems or capture.control != 0x15:
                 raise ValueError(f"{case}: invalid recorder window")
             results[case]["trace"] = capture.summary()
-            results[case]["windows"] = payload_windows(capture, mixed=mixed)
+            results[case]["windows"] = payload_windows(
+                capture, mixed=mixed, launch_origin=stamps[0][0] if anchor else None)
+            if anchor:
+                ref_lo, ref_hi = video[case]["reference_after_pi_start"]
+                for estimate in results[case]["windows"]["weights"].get("pause_edge", {}).values():
+                    if estimate:
+                        lo, hi = estimate["after_pi_start"]
+                        estimate["relative_to_reference"] = [lo-ref_hi, hi-ref_lo]
     if next(rows, None) != lines[-1] or next(rows, None) is not None:
         raise ValueError("unexpected Q8PI records")
     result = dict(mode="image_c" if measured else "fallback", cases=results,
