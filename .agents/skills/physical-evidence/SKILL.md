@@ -30,6 +30,12 @@ mode, instructions for the interval being timed, expected output and stop
 marker, and the agreed end state. For an interrupted or failed run, preserve
 the partial trace and observed state. Record who owns recovery.
 
+For a question about console use, run
+[`q8_capture_usage.py`](../../../scripts/q8_capture_usage.py) on the original
+receipts. Report the time span, captures, restores, failures and union of
+runner intervals. Staging and recovery occupy the runner too. Gaps have
+unknown activity unless other owners can account for them.
+
 ## Match the clocks and the workload
 
 - On the tested VR4300, immediate use of a CP0 Count result disagreed with
@@ -63,6 +69,13 @@ the partial trace and observed state. Record who owns recovery.
   after the last visible engine edge. This includes several possible causes.
   [Queueing](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e7fca740fae1455a8b723bcfb3232d4d)
   lengthened individual DAT spans while improving complete batch time.
+- To distinguish delayed observation from delayed controller completion,
+  retain the last read of the old HEAD and the first read of the new one.
+  Bound each against the entire raw edge interval. A read that begins after
+  its latest possible close and still sees the old value sets a positive
+  lower bound. [All 1,107 reads](https://studio.scottgoodson.com:15201/#/experiments/9/runs/04e6924e6dd64b1bbed3f16ca6bb64ea)
+  in one scan left that lower bound at zero. A deliberately quiet window
+  can narrow it. Keep the pause out of latency and throughput calibration.
 - For an SD descriptor change, keep the byte range, PI cuts and consumer
   fixed. Before timing, prefill cart scratch with different data at each
   corresponding sector. Check the result against a separate read and verify

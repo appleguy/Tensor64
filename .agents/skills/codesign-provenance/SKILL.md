@@ -48,6 +48,21 @@ by its exposed suffix bytes. A hit count alone cannot recover this cost.
 Compare control and test compute with the nested probe time removed once.
 Keep the measured alignment period separate from a full-vocabulary estimate.
 
+For a carried PI request, the time from the length write through ACK
+can include an entire consumer and idle time. Use serialized service for
+the same fragment. Charge nested compute once, then the exposed join.
+After changing the consumer, recompute which prefixes are eligible. The
+[resident-activation pair](https://studio.scottgoodson.com:15201/#/experiments/9/runs/d4660fed7a664636a920cb722723b3f9)
+lost one 52,224-byte prefetch as the consumer got faster.
+
+When a smaller inner loop loses, compare the linked instruction addresses
+of the hot loop and its callees, including interrupt helpers. An
+[on-console comparison](https://studio.scottgoodson.com:15201/#/experiments/9/runs/81da6509809743189005650da382a4c3)
+cut 224 issued instructions to 146 but took 39,953 more Count per bundle.
+Use [ordered cache replay](../../../codesign/event_sim/icache_placement.py)
+to select a placement control. Hold the instruction bytes and helper
+addresses fixed. Keep a modeled refill count separate from its price.
+
 ### Example with the resident Q8 head
 
 - Keep Count ticks, CPU cycles and RSP clocks distinct. The CPU interval
