@@ -145,12 +145,12 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def sd_fixture(cadence=False, consumer=False, empty=1, volume=False):
-    consumer = consumer or volume
+def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False):
+    consumer = consumer or volume or join
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT]
     if consumer:
-        rows.append(sd.VOLUME_PLAN if volume else sd.CONSUMER_PLAN)
+        rows.append(sd.JOIN_PLAN if join else sd.VOLUME_PLAN if volume else sd.CONSUMER_PLAN)
     if cadence:
         rows.append(sd.CADENCE_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
@@ -166,14 +166,19 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False):
             offset += size
     if volume:
         plans = [(bg, 32768) for bg in (0, 1048576, 1572864)]
+    if join:
+        plans = [(2097152, 32768)]
     for bg, stride in plans:
         if volume:
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
-        elif cadence or consumer:
+        elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        for name in (sd.CONSUMER_CASES if consumer else sd.CASES):
+        for name in (sd.JOIN_CASES if join else sd.CONSUMER_CASES if consumer else sd.CASES):
             key = f"case={name},bg={bg}"
-            if consumer:
+            overlap = name.startswith("overlap")
+            if join:
+                rows.append(f"SDOV,JOIN_ARM,{key},overlap={int(overlap)}")
+            elif consumer:
                 rows.append(f"SDOV,CONSUMER_ARM,{key},enabled={int(name.startswith('on'))}")
             t = 2**32 - 10
             rows.append(f"SDOV,CASE,{key},lba=65536,start={t}")
@@ -225,18 +230,36 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False):
                             rows[-1] += f",sent={sent},status={raw:#x},ok=1"
                     t += 3
                     done += n
-                if consumer and name.startswith("on") and previous != band:
+                if consumer and (join or name.startswith("on")) and previous != band:
+                    paired = join and used < bg
+                    if paired:
+                        wait = t + (12 if overlap else 3)
+                        rows.append(f"SDOV,JOIN,{key},index={used//stride},band={previous},"
+                                    f"offset={0x60000 + used % 65536:#010x},bytes={stride},"
+                                    f"lo={t%2**32},start={(t+1)%2**32},launched={(t+2)%2**32},"
+                                    f"wait={wait%2**32},end={(t+13)%2**32},hi={(t+14)%2**32},status=8,ok=1")
+                        used += stride
+                        t += 3 if overlap else 15
                     rows.append(f"SDOV,CONSUME,{key},band={previous},offset={pos-sizes[previous]},"
                                 f"bytes={sizes[previous]},lo={t%2**32},scan={(t+2)%2**32},hi={(t+7)%2**32},"
                                 f"sum={previous+13},expected={previous+13},ok=1")
                     t += 8
+                    if paired and overlap:
+                        t += 4
+                    if paired and done < sent:
+                        raw = 0x80000000 | (done % 64 << 16) | sent%64
+                        rows.append(f"SDOV,HEAD,{key},first={done},jobs=0,lo={t%2**32},"
+                                    f"hi={(t+2)%2**32},head={done%64},sent={sent},status={raw:#x},ok=1")
+                        t += 3
+                        empties += 1
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={44+2*empties},"
                         f"total={t%2**32+10},polls={22+empties},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if consumer:
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    return ("\n".join(rows + [sd.CADENCE_END if cadence or volume else sd.END]) + "\n").encode()
+    terminal = sd.JOIN_END if join else sd.CADENCE_END if cadence or volume else sd.END
+    return ("\n".join(rows + [terminal]) + "\n").encode()
 
 
 def debug(body, kind=1):
@@ -384,6 +407,7 @@ class Capture(unittest.TestCase):
                        "mixed": b"T64STATUS1T64WORK1mixed",
                        "consumer": b"T64STATUS1T64WORK1consumer",
                        "volume": b"T64STATUS1T64WORK1volume",
+                       "join": b"T64STATUS1T64WORK1join",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
@@ -654,6 +678,33 @@ class Capture(unittest.TestCase):
                          (b"cases=12", b"cases=8"), (b"CONSUMER_ARM,case=on2", b"CONSUMER_ARM,case=off3")):
             with self.assertRaises(ValueError):
                 runner.logs.verify("volume", raw.replace(old, new, 1))
+
+    def test_join_counts_the_overlap_once_and_checks_the_order(self):
+        raw = sd_fixture(join=True)
+        out = self.invoke("join", output=raw)["result"]
+        self.assertEqual(out["overlap_minus_serial"]["total_count"], -28*8)
+        for c in out["cases"]:
+            self.assertEqual(len(c["joins"]), 28)
+            self.assertEqual(len(c["transfers"]), 37+64)
+            self.assertEqual(c["consumer_count"], 196)
+            self.assertEqual(c["nested_count"], 196 if c["overlap"] else 0)
+            self.assertEqual(c["joined_wait_count"], 28 if c["overlap"] else 280)
+            self.assertEqual(sum(c[k] for k in ("issue_count", "observe_count", "pi_count",
+                             "pi_setup_count", "pi_ack_count", "consumer_count", "marked_idle_count",
+                             "unmarked_count")), c["total_count"])
+        self.invoke("idle", output=IDLE, start="join", after=self.out / "capture.json")
+        for old, new in ((b"overlap=0", b"overlap=1"), (b"index=2,band=0,", b"index=2,band=2,"),
+                         (b"JOIN,case=overlap1", b"PI,case=overlap1"), (b"cases=4", b"cases=8")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("join", raw.replace(old, new, 1))
+        for name in ("serial0", "overlap2"):
+            line = next(s for s in raw.splitlines() if s.startswith(f"SDOV,JOIN,case={name}".encode()))
+            times = dict(c.split(b"=") for c in line.split(b",")[2:])
+            bad = (line.replace(b"hi="+times[b"hi"], b"hi="+str(int(times[b"hi"])+3).encode())
+                   if name == "serial0" else line.replace(b"wait="+times[b"wait"], b"wait="+times[b"launched"]))
+            with self.assertRaises(ValueError):
+                runner.logs.verify("join", raw.replace(line, bad, 1))
 
     def test_consumer_caps_empty_poll_detail_without_losing_busy_time(self):
         raw = sd_fixture(consumer=True, empty=517)

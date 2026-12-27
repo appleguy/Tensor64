@@ -25,6 +25,7 @@ TERMINALS = {
     "cadence": q8_sd_log.CADENCE_END,
     "consumer": q8_sd_log.END,
     "volume": q8_sd_log.CADENCE_END,
+    "join": q8_sd_log.JOIN_END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
@@ -45,7 +46,7 @@ CHECKS = (
 def terminals(fixture):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
-    if fixture in ("sd", "cadence", "consumer", "volume"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -100,9 +101,9 @@ def verify(fixture, data, *, diagnose_splits=False):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither"):
         return q8_pi_log.verify(relevant, phase=fixture == "phase", mixed=fixture == "mixed",
                                 anchor=fixture == "anchor", dither=fixture == "dither")
-    if fixture in ("sd", "cadence", "consumer", "volume"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
-                                volume=fixture == "volume")
+                                volume=fixture == "volume", join=fixture == "join")
     if fixture == "idle":
         if relevant != ["STATUS,heldout_x5_v6,passed", TERMINALS["idle"]]:
             raise ValueError("unexpected idle record")
