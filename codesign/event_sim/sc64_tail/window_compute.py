@@ -1,8 +1,9 @@
 """Transfer an earlier linked tiled compute profile to the C/D/E/F replay.
 
-The prediction path cannot read the target capture. Its only physical inputs
-are the older A/B profiles and the isolated DAT forecast. Whole consumer spans
-can include effects of concurrent PI. PI durations themselves are not added.
+The default prediction uses the older A/B profiles and isolated DAT forecast.
+The optional calibration uses C/D/E/F spans from the opposite partition only.
+Whole consumer spans can include concurrent PI effects. PI durations themselves
+are not added.
 """
 import argparse
 import json
@@ -37,9 +38,34 @@ def profiles(control):
             "fixed": {k: compute_profile(data[144]) for k in data}}
 
 
-def predict(build, prior, control, preparing):
+def cross_profiles(control, calibration):
+    """For each target, extract only the opposite partition's local timings."""
+    base = profiles(control)["same"]
+    check(calibration["mode"] == "image_c" and calibration["timing_usable"]
+          and calibration["trace_usable"] and calibration["clear"] == control["clear"]
+          and [r["offset"] for r in calibration["files"]] == [9792, 12240, 14688, 17136],
+          "expected earlier C/D/E/F controls")
+    result = {"gate": {}, "bands": {}, "both": {}}
+    for index, (k, other) in enumerate(((144, 160), (160, 144))):
+        source = [c for c in calibration["cases"] if c["arm"] == f"k{other}"]
+        check([c["case"] for c in source] == [f"k{other}_{j}" for j in (1-index, 2+index)]
+              and all(c["sources"] == list("cdef") and c["watch"]["on"]
+                      and tuple(c["sectors_per_descriptor"]) == shape(other)
+                      and c["sp"]["mode"] == "tile" for c in source), "wrong opposite partition")
+        alternate = compute_profile(source)
+        for mode in result:
+            mixed = [dict(arm="tile",
+                          consumer_spans=(old if mode == "gate" else new)["consumer_spans"],
+                          gate_spans=(old if mode == "bands" else new)["gate_spans"])
+                     for old, new in zip(base[k]["cases"], alternate["cases"], strict=True)]
+            result[mode][k] = dict(mode="image_c", timing_usable=True, cases=mixed)
+    return result
+
+
+def predict(build, prior, control, preparing, opposite=None):
     runs = {}
-    for mode, costs in profiles(control).items():
+    data = profiles(control) if opposite is None else cross_profiles(control, opposite)
+    for mode, costs in data.items():
         runs[mode] = {}
         for k, source in costs.items():
             key = f"k{k}"
@@ -48,7 +74,7 @@ def predict(build, prior, control, preparing):
                     runs[mode][key] = runs["same"][key]
                 continue
             cfg = prior["configs"][key]
-            prefix = "transfer-" + key + "-" + mode
+            prefix = ("transfer-" if opposite is None else "opposite-") + key + "-" + mode
             if preparing:
                 prepare(build, source, "tile", prefix + "-", config=cfg)
                 continue
@@ -97,13 +123,17 @@ def main():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--prepare", action="store_true")
     mode.add_argument("--score", nargs=2, type=Path, metavar=("PREDICTION", "TARGET"))
+    p.add_argument("--opposite", type=Path, help="calibrate from opposite C/D/E/F partition")
     args = p.parse_args()
     prior = json.loads(args.prior.read_text())
     if args.score:
+        if args.opposite:
+            p.error("supply --opposite during preparation and prediction, before scoring")
         runs, observed = (json.loads(path.read_text()) for path in args.score)
         result = score(runs, prior, observed)
     else:
-        result = predict(args.build, prior, json.loads(args.control.read_text()), args.prepare)
+        other = json.loads(args.opposite.read_text()) if args.opposite else None
+        result = predict(args.build, prior, json.loads(args.control.read_text()), args.prepare, other)
     if not args.prepare:
         print(json.dumps(result, indent=2, allow_nan=False))
 

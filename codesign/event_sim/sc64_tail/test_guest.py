@@ -15,7 +15,7 @@ from .resident_chain import dense_costs, transform
 from .resident_score import groups, compute_profile, paired
 from .window_service import isolated_service
 from .window_diagnostics import decision
-from .window_compute import profiles as transfer_profiles
+from .window_compute import cross_profiles, profiles as transfer_profiles
 
 
 def serial():
@@ -56,6 +56,31 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_opposite_partition_never_includes_target_timings(self):
+        def fixture(sources, order, bias):
+            cases = []
+            for j, k in enumerate(order):
+                if k is not None:
+                    cases.append(dict(case=f"k{k}_{j}", sources=list(sources), arm=f"k{k}",
+                                      watch=dict(on=True), sp=dict(mode="tile"),
+                                      sectors_per_descriptor=shape(k),
+                                      consumer_spans=[dict(band=0, count=bias + k)],
+                                      gate_spans=[dict(after=15, count=bias + k + 1)]))
+            return dict(mode="image_c", timing_usable=True, trace_usable=True, clear=0x8003ae00,
+                        files=[dict(offset=2448*(ord(i)-ord("a")+2)) for i in sources], cases=cases)
+        base = fixture("abab", (144, 160, None, None, None, None, 160, 144), 0)
+        alt = fixture("cdef", (144, 160, 160, 144), 1000)
+        results = cross_profiles(base, alt)
+        for k, calibrated in ((144, 1160), (160, 1144)):
+            for mode, consumer, gate in (("gate", k, calibrated+1), ("bands", calibrated, k+1),
+                                         ("both", calibrated, calibrated+1)):
+                for entry in results[mode][k]["cases"]:
+                    self.assertEqual(entry["consumer_spans"][0]["count"], consumer)
+                    self.assertEqual(entry["gate_spans"][0]["count"], gate)
+        alt["cases"][1]["arm"] = "k144"
+        with self.assertRaisesRegex(ValueError, "wrong opposite"):
+            cross_profiles(base, alt)
+
     def test_compute_transfer_does_not_take_launches_or_target_intervals(self):
         cases = [dict(arm=f"k{k}", case=f"k{k}_{i}", sources=list("abab"),
                       watch=dict(on=True), sp=dict(mode="tile"), sectors_per_descriptor=shape(k),

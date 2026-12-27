@@ -265,4 +265,13 @@ python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" > "$PREDICTION"
 python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --score "$PREDICTION" "$DISTINCT"
 ```
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283, .311 and .314
+For a second retrospective test, calibrate K160 with K144 on the same C/D/E/F inputs and vice versa. Replace only activation gate times, only consumer occupancy or both. Every other duration and the execution policy stay fixed. The two predictions share calibration data with the opposite outcomes, so the resulting contrast is diagnostic.
+
+```sh
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --opposite "$DISTINCT" --prepare
+(cd "$BUILD" && sh /path/to/resident_chain.sh --opposite)
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --opposite "$DISTINCT" > "$CROSS"
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --score "$CROSS" "$DISTINCT"
+```
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283, .311, .314 and .316

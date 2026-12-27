@@ -26,15 +26,22 @@ case "${1:-}" in
         run_case transfer-k160-fixed 160
         exit 0 ;;
     --distinct)
-        for mode in dat host both; do
-            run_case "distinct-k144-$mode" 144 &
-            pid=$!
-            run_case "distinct-k160-$mode" 160
-            wait "$pid"
-        done
-        exit 0 ;;
-    *) echo 'expected no argument, --score, --windows, --transfer or --distinct' >&2; exit 2 ;;
+        group=distinct
+        modes='dat host both' ;;
+    --opposite)
+        group=opposite
+        modes='gate bands both' ;;
+    *) echo 'expected no argument, --score, --windows, --transfer, --distinct or --opposite' >&2; exit 2 ;;
 esac
+if [ "$group" = distinct ] || [ "$group" = opposite ]; then
+    for mode in $modes; do
+        run_case "$group-k144-$mode" 144 &
+        pid=$!
+        run_case "$group-k160-$mode" 160
+        wait "$pid"
+    done
+    exit 0
+fi
 run_case "$group-tile" &
 pid=$!
 run_case "$group-resident"
