@@ -165,6 +165,21 @@ static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsig
 {
     return enabled && band < BANDS && observed >= fence;
 }
+
+#ifdef SDOV_WATCH
+#define GATED_LOOK_WATCH_ARMS "serial0/look1/look2/serial3/serial4/look5/look6/serial7"
+
+static bool gated_look_case(unsigned index)
+{
+    unsigned arm = index % 4;
+    return arm == 1 || arm == 2;
+}
+
+static bool gated_look_record(unsigned index)
+{
+    return (index % 2) != (index / 4);
+}
+#endif
 #endif
 
 static inline unsigned extent_dat_command(unsigned sectors)
@@ -603,6 +618,15 @@ int main(int argc, char **argv)
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
     assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
+#if defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+    unsigned look_mask = 0, record_mask = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        look_mask |= (unsigned)gated_look_case(i) << i;
+        record_mask |= (unsigned)gated_look_record(i) << i;
+    }
+    assert(look_mask == 0x66 && record_mask == 0x5a);
+    puts("SDOV,HOST_GATED_LOOK_WATCH,arms=8,look=0110/0110,record=0101/1010");
+#endif
 #ifdef SDOV_SLICE
     assert(hybrid_prefix[SLICE_PREFIX_JOBS] == SLICE_PREFIX_SECTORS);
     assert(!slice_jobs(DUO_SINGLE, 8, 1382, 0));
@@ -1838,6 +1862,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+    t64_status_init("q8_sd_gated_look_watch", T64_BUILD_SHA);
 #elif defined(SDOV_GATED_LOOK)
     t64_status_init("q8_sd_gated_look", T64_BUILD_SHA);
 #elif defined(SDOV_FACTOR)
@@ -1933,6 +1959,8 @@ int main(void)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+           GATED_LOOK_WATCH_ARMS
 #elif defined(SDOV_GATED_LOOK)
            "serial0/look1/look2/serial3"
 #elif defined(SDOV_GATED) && defined(SDOV_WATCH)
@@ -1958,6 +1986,8 @@ int main(void)
     debugf("SDOV,SLICE_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+           GATED_LOOK_WATCH_ARMS
 #elif defined(SDOV_GATED_LOOK)
            "serial0/look1/look2/serial3"
 #elif defined(SDOV_GATED) && defined(SDOV_WATCH)

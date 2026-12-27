@@ -527,8 +527,18 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_GATED_LOOK)
-    static const char *const names[] = {"serial0", "look1", "look2", "serial3"};
-    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    static const char *const names[] = {
+        "serial0", "look1", "look2", "serial3",
+#ifdef SDOV_WATCH
+        "serial4", "look5", "look6", "serial7",
+#endif
+    };
+    static const duo_policy order[] = {
+        DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE,
+#ifdef SDOV_WATCH
+        DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE,
+#endif
+    };
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_WATCH)
     static const char *const names[] = {
@@ -637,13 +647,15 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
         }
         ++*cases;
         if (!duo_measure(names[i], order[i], run
-#ifdef SDOV_WATCH
+#if defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+                         , gated_look_record(i), gated_look_case(i), &order_reference
+#elif defined(SDOV_WATCH)
                          , (i & 1) ^ (i >> 2)
 #endif
 #ifdef SDOV_ORDER
                          , reverse, &order_reference
 #endif
-#ifdef SDOV_GATED_LOOK
+#if defined(SDOV_GATED_LOOK) && !defined(SDOV_WATCH)
                          , i == 1 || i == 2, &order_reference
 #endif
                          ))
