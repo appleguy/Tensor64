@@ -45,22 +45,23 @@ class Reducer:
 
 
 def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
-            activation_writeback=None):
+            activation_quantize=None, activation_writeback=None):
     """Compare modeled subtotal ranges in Count, with omitted work explicit.
 
     PI fills the next band once, before that band's consumers. The overlapped
     case assumes two staging buffers and no contention; the serial case
     assumes no PI overlap. Neither overlaps CPU reduction with the synchronous
     RSP invocation. Embedding traffic is reported outside both schedules.
-    activation_writeback, if supplied, is a once-per-vector Count estimate.
+    Activation quantization and writeback prices apply once per vector.
     """
     if type(bands) is not int or bands < 1:
         raise ValueError("expected a positive band count")
-    if activation_writeback is not None and (
-        type(activation_writeback) is not int or activation_writeback < 0
-    ):
-        raise ValueError("expected nonnegative activation writeback Count")
-    vector = linked_cpu_issue_floors()["quantize"][0] + (activation_writeback or 0)
+    for cost in (activation_quantize, activation_writeback):
+        if cost is not None and (type(cost) is not int or cost < 0):
+            raise ValueError("expected nonnegative vector preparation Count")
+    quantize = (linked_cpu_issue_floors()["quantize"][0]
+                if activation_quantize is None else activation_quantize)
+    vector = quantize + (activation_writeback or 0)
     cpu = linked_cpu_issue_floors()
     cpu["quantize"] = (0, 0)
     cpu["activation_writeback"] = (0, 0)
@@ -96,7 +97,7 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
 
     return {
         "evidence": "SIM-UNVALIDATED", "bands": bands,
-        "vector_quantize_count": linked_cpu_issue_floors()["quantize"][0],
+        "vector_quantize_count": quantize,
         "vector_writeback_count": activation_writeback,
         "scale_bytes_per_band": scale_bytes, "band_bytes": band_bytes,
         "pi_requests_per_band": requests, "pi_count_per_band": pi,
@@ -104,10 +105,11 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
         "embedding_bytes": embedding_bytes, "embedding_pi_requests": embedding_requests,
         "embedding_pi_count": pi_ticks(embedding_bytes, embedding_requests),
         "scenarios": scenarios,
-        "unpriced": band["unpriced_cpu"] + ["FP conversion and bypass stalls",
-                                            "PI contention", "embedding gather",
-                                            "cross-band winner merge"]
-        + (["activation_writeback"] if activation_writeback is None else []),
+        "unpriced": band["unpriced_cpu"] + [
+            "activation writeback cache service", "vector quantization FP stalls",
+            "FP conversion and bypass stalls", "band setup and loop overhead",
+            "PI contention", "embedding gather", "cross-band winner merge",
+        ] + (["activation_writeback"] if activation_writeback is None else []),
     }
 
 
@@ -115,8 +117,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-instructions", type=int, default=32 * CONTRIBUTIONS)
     parser.add_argument("--compact-instructions", type=int, required=True)
+    parser.add_argument("--positive-normal-instructions", type=int)
     parser.add_argument("--widened-instructions", type=int, required=True)
     parser.add_argument("--bands", type=int, default=1)
+    parser.add_argument("--activation-quantize", type=int)
     parser.add_argument("--activation-writeback", type=int)
     parser.add_argument("--rsp-cycles", type=int, nargs=2, default=(517, 517),
                         metavar=("LOW", "HIGH"))
@@ -127,9 +131,12 @@ def main():
         "compact_fp16": Reducer(2, args.compact_instructions),
         "export_fp32": Reducer(4, args.widened_instructions),
     }
+    if args.positive_normal_instructions is not None:
+        arms["positive_normal_fp16"] = Reducer(2, args.positive_normal_instructions)
     print(json.dumps({
         name: compare(reducer, args.rsp_cycles, bands=args.bands,
                       separate_planes=not args.contiguous_planes,
+                      activation_quantize=args.activation_quantize,
                       activation_writeback=args.activation_writeback)
         for name, reducer in arms.items()
     }, indent=2))
