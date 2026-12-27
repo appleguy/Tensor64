@@ -14,6 +14,7 @@ from statistics import mean
 
 from . import v6_prefix_depth as depth
 from . import v6_decision_impact as impact
+from .cart_leases import cleared
 from .v6_depth_diagnosis import host_prior
 from .v6_horizon import setup
 from .v6_release_search import CONTROL, splits
@@ -71,14 +72,18 @@ def geometry(depths, slots):
 
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
-             redispatch=False):
+             redispatch=False, placement=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
     only advances over the contiguous joined portion of its logical bytes.
     redispatch=True matches the guest's idle and partial-band loop re-entry.
     False reproduces the original once-per-band forecasts.
+    A placement supplies explicit physical releases and cart addresses.
+    Its ACK dependencies replace the fixed, shared scratch thresholds.
     """
+    if placement is not None and (placement.depths != depths or slots is not None):
+        raise ValueError("a placement must own all source addresses")
     starts, bands = geometry(depths, slots)
     count = 2 if queue is None else queue.slots
     if queue is not None and (count < 2 or policy != Policy()):
@@ -95,10 +100,15 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         before = now
         last = starts[r-1] + min(8, starts[r]-starts[r-1]) if r else 0
         upto = depths[r]*PAGE + sum(K144[:j+n])
-        if (sent != starts[r]+j or sent+n-ready > RING_SLOTS or ready < last or
-                (r and ack[r-1] < upto) or upto > BUNDLE):
-            raise ValueError("premature post")
         index = len(posts)
+        if placement is None:
+            permitted = ready >= last and (not r or ack[r-1] >= upto)
+        else:
+            release = placement.releases[index]
+            permitted = (ready >= release.head and cleared(release.fence, ack)
+                         and (r, j, n) == (release.rank, release.first, release.jobs))
+        if (sent != starts[r]+j or sent+n-ready > RING_SLOTS or not permitted or upto > BUNDLE):
+            raise ValueError("premature post")
         now += service.post[index] + 350*(index == split)
         posts.append((band, sent, n, ready, ack[r-1] if r else 0, before, now))
         sent += n
@@ -140,6 +150,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         while ack[r] in holes[r]:
             ack[r] = holes[r].pop(ack[r])
         if detail:
+            if placement is not None:
+                addr = placement.address(r, offset)
             transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
                                   finish=finish, joined=now, ack=ack[r], overlap=label))
@@ -166,6 +178,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         piece(target, part, work, "gate" if gate else "consumer")
 
     def dispatch(i, rank):
+        if placement is not None:
+            while len(posts) < len(placement.releases):
+                p = placement.releases[len(posts)]
+                if ready < p.head or not cleared(p.fence, ack):
+                    break
+                post(p.rank, p.first, p.jobs, i)
+            return
         for dest in range(max(rank,1), min(rank+2,TOP)):
             prior = dest-1
             n = 6-depths[dest]
@@ -241,6 +260,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
         result.update(posts=posts, pi=transfers, reads=reads)
+        if placement is not None:
+            result.update(placement=asdict(placement), raw=raw)
     return result
 
 
