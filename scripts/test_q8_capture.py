@@ -1260,6 +1260,7 @@ class Capture(unittest.TestCase):
                        "checkpoint-text": b"T64STATUS1T64WORK1checkpoint-text",
                        "period": b"T64STATUS1T64WORK1period",
                        "period-tile": b"T64STATUS1T64WORK1period-tile",
+                       "period-tile-clear": b"T64STATUS1T64WORK1period-tile-clear",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1541,6 +1542,9 @@ class Capture(unittest.TestCase):
     def test_dense_tile_period_tracks_early_reads_and_per_band_probes(self):
         raw = dense_fixture(pipeline=True)
         result = runner.logs.verify("period-tile", raw)
+        # Exact ROM identities distinguish linked placements, both use
+        # the same arithmetic checks and probe tables on the wire.
+        self.assertEqual(result, runner.logs.verify("period-tile-clear", raw))
         self.assertEqual([c["mode"] for c in result["cases"]],
                          ["serial", "tile", "retimed", "retimed", "tile", "serial"])
         self.assertEqual(result["serial"]["tile_early"], 0)
