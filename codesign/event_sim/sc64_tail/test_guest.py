@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from . import analyze_guest as guest
 from .profile_guest import profile
+from .publication import calibrate
 
 
 def serial():
@@ -71,6 +72,21 @@ class GuestTest(unittest.TestCase):
         r["timing_usable"] = False
         with self.assertRaises(ValueError):
             list(profile(r, "gated"))
+
+    def test_service_by_job_and_dispatch(self):
+        jobs = [dict(job=i, dat_ns=22030+20940*(n-1)+20*(17000+i))
+                for i, n in enumerate(guest.HYBRID*2)]
+        idle = [dict(reason="idle", lo=2600*i, hi=2600*i+200) for i in range(3)]
+        arm = dict(watch=dict(on=1), arm="look", trace=dict(jobs=jobs), poll_spans=idle,
+                   transfers=[], exposed_pi_count=0, unmarked_count=2400*3+700*56,
+                   observe_count=600)
+        control = dict(mode="image_c", trace_usable=True, timing_usable=True, cases=[arm]*4)
+        settings = calibrate(control)
+        self.assertEqual(settings["latencies"], list(range(17000, 17022)))
+        self.assertEqual((settings["turn"], settings["work"], settings["poll"]), (120, 1373, 209))
+        jobs[0]["job"] = 5
+        with self.assertRaises(ValueError):
+            calibrate(control)
 
     def test_serial_and_rejected_mutations(self):
         sim, lines, spans = serial()

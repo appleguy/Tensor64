@@ -36,8 +36,15 @@ def source(path):
     if path.name == "sd_model.sv":
         # Same start and decrement as the original 40-clock assumption.
         code = change(data.decode(), "busy = 40;", "busy = busy_clocks;")
+        # Optional position-specific effective delay. Every job is CMD18
+        # followed by CMD12 in the two-window experiment. The completed
+        # stop count therefore identifies the next command at decode.
+        code = change(code, "cnt = lat;",
+                      "cnt = use_service ? service[stops] : lat;")
         anchor = "    int lat ="
-        return change(code, anchor, """    int busy_clocks = 40;
+        return change(code, anchor, """    bit use_service = 0;
+    int service [0:21];
+    int busy_clocks = 40;
     initial void'($value$plusargs("CARD_BUSY=%d", busy_clocks));
 """ + anchor).encode()
     if path.name == "tb_chip.sv":

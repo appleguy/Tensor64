@@ -6,6 +6,7 @@ localparam int GW_CART = 'h0200_0000;
 int gw_compute [0:55], gw_prep [0:55];
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
+int gw_work;
 bit gw_look;
 
 function automatic int gw_size(input int band);
@@ -116,6 +117,7 @@ task gw_run;
                 gw_poll(0);
                 continue;
             end
+            if (gw_work > 0) #(10*gw_work);
             if (offset != finish) begin
                 nbytes = 131072 - (offset % 131072);
                 if (nbytes > finish-offset) nbytes = finish-offset;
@@ -165,6 +167,7 @@ endtask
 // in 100 MHz ticks only. It supplies no HEAD, publication, PI or release time.
 task guest_suite(input string file_name);
     int f, n, total, mismatches, id, work_ticks, prep_ticks;
+    string service_name;
     rt_shared = 1;
     rt_pi = 1;
     rt_done = 0;
@@ -174,6 +177,7 @@ task guest_suite(input string file_name);
     gw_idle = 5000;
     gw_poll_extra = 140;
     gw_overhead = 300;
+    gw_work = 0;
     gw_look = !$test$plusargs("SERIAL");
     gw_delay = 0;
     card.lat = 17508;
@@ -183,8 +187,10 @@ task guest_suite(input string file_name);
     void'($value$plusargs("PI_GAP=%d", GAPNS));
     void'($value$plusargs("TAIL_AT=%d", gw_delay));
     void'($value$plusargs("TURN=%d", gw_overhead));
+    void'($value$plusargs("WORK=%d", gw_work));
+    void'($value$plusargs("POLL=%d", gw_poll_extra));
     void'($value$plusargs("CARD_LAT=%d", card.lat));
-    if (gw_delay < 0 || gw_delay > 12000000 || gw_overhead < 0 ||
+    if (gw_delay < 0 || gw_delay > 12000000 || gw_overhead < 0 || gw_work < 0 || gw_poll_extra < 0 ||
         card.lat < 1 || card.lat > 100000 || GAPNS < 0) $fatal(1, "invalid guest setting");
     f = $fopen(file_name, "r");
     if (!f) $fatal(1, "no cost input");
@@ -196,6 +202,20 @@ task guest_suite(input string file_name);
         gw_prep[i] = prep_ticks;
     end
     $fclose(f);
+    if ($value$plusargs("SERVICE=%s", service_name)) begin
+        f = $fopen(service_name, "r");
+        if (!f) $fatal(1, "no service input");
+        for (int i = 0; i < 22; i++) begin
+            n = $fscanf(f, "%d %d", id, work_ticks);
+            if (n != 2 || id != i || work_ticks <= 0 || work_ticks > 100000)
+                $fatal(1, "invalid service at %0d", i);
+            card.service[i] = work_ticks;
+            $display("GUEST_LAT,%0d,%0d", i, work_ticks);
+        end
+        $fclose(f);
+        card.use_service = 1;
+    end
+    if (gw_work) $display("GUEST_WORK,%0d", gw_work);
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
     total = 0;
     for (int i = 0; i < 22; i++) begin

@@ -43,4 +43,16 @@ Run the final unit test from the repository root. The other commands run here. S
 3. The card, list, collector, SDRAM, register path, PI transactions and recorder run concurrently. The chip bench models the external card and SDRAM. It does not execute MIPS or RSP instructions. Independent elapsed service replaces CPU and RSP work, a fixed PI pause replaces scanout, and scheduling overhead is parameterized. A delay or gap sweep measures sensitivity to those assumptions. A shift in the observed HEAD can come entirely from the next legal poll.
 4. The seven runs cover the original gated profile, the two active-window policies, two delayed publications and two PI pause controls. The reported elapsed time ends at the last compute deadline. Simulated time after the terminal for trace dumping or final verification is excluded. The prior `+SDTAIL` controls still require the original full set of arms.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149 and trial-half-086.166
+## Delayed publication
+
+Use a separate build directory for the active pair. Estimate idle turn, active dispatch and poll costs from the undelayed paired watch. Use the median observed DAT interval at each of the 22 positions to set an optional per-command card delay. The two profiles exercise a common card delay and a position-dependent delay, respectively. Both keep the original guest and idle poll rules. The late arm tests whether effective service transfers to a restart after idle.
+
+```sh
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --prepare
+(cd "$BUILD" && sh "$SOURCE/publication.sh")
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" > "$FORECAST_JSON"
+```
+
+The experiment uses 0, 3,750,000 and 4,218,750 Count as lower bounds for the final five descriptors. A later eligible dispatch determines the actual publication. The indexed input is valid for this particular extent order. It cannot identify SD internals or extrapolate to arbitrary sectors. The fitter never reads the delayed comparison. Both suites leave the original controller and the physical card untouched.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166 and .173
