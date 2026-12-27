@@ -32,7 +32,7 @@ def main(argv):
     if not argv or argv[0] not in ("capture", "restore", "replay", "check"):
         raise SystemExit("expected capture, restore, check or replay (see run_n1_display.py)")
     revision = os.environ.get("T64_N1_REVISION")
-    if argv[0] in ("capture", "restore") and not revision:
+    if argv[0] != "replay" and not revision:
         raise SystemExit("select the operator's pinned T64_N1_REVISION")
     if revision:
         if not re.fullmatch("[0-9a-f]{40}", revision):

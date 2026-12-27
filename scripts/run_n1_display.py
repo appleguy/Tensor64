@@ -331,7 +331,7 @@ def operate(args, revisions, session, serial):
 def main(argv=None, *, source_revision=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    check = commands.add_parser("check", help="offline image composition only")
+    check = commands.add_parser("check", help="offline operator path, revision and image composition")
     check.add_argument("display", choices=("P", "W"))
     replay = commands.add_parser("replay", help="offline text verification only")
     replay.add_argument("arm", choices=(*decoder.ARMS, "idle"))
@@ -346,17 +346,20 @@ def main(argv=None, *, source_revision=None):
         p.add_argument("--serial", required=True)
         p.add_argument("--timeout", type=int, default=150, choices=range(1, 301), metavar="SECONDS")
     args = parser.parse_args(argv)
-    if args.action == "check":
-        print(json.dumps({k: PINS[k] for k in images(args.display)}))
-        return
     if args.action == "replay":
         print(json.dumps(verify(args.arm, args.log.read_bytes())))
         return
-    if not re.fullmatch("SC64[A-Za-z0-9]+", args.serial):
-        parser.error("expected authorized SC64 serial")
-    if (Path.cwd() != HOST or not re.fullmatch("[0-9a-f]{40}", source_revision or "")
+    # The Mac's established operator checkout is reached through a symlink.
+    # Check its identity on the offline path too, before importing any drivers.
+    if (not Path.cwd().samefile(HOST) or not re.fullmatch("[0-9a-f]{40}", source_revision or "")
             or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != TRANSPORT):
         parser.error("use the pinned Mac launcher and known operator checkout")
+    if args.action == "check":
+        print(json.dumps({"transport": TRANSPORT, "runner": source_revision,
+                          "images": {k: PINS[k] for k in images(args.display)}}))
+        return
+    if not re.fullmatch("SC64[A-Za-z0-9]+", args.serial):
+        parser.error("expected authorized SC64 serial")
     import sc64_live
     import sc64_lock
     sc64_live.guard()
