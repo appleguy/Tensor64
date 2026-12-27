@@ -178,6 +178,13 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
     return bytes < page_left ? bytes : page_left;
 }
 
+#ifdef SDOV_RSP_LOOKAHEAD
+static unsigned lookahead_bytes(unsigned offset, unsigned end)
+{
+    return burst_size(CART_SCRATCH + offset, end - offset);
+}
+#endif
+
 /* Each arm repeats the same exact 64 KiB payload. Shorter bursts only
  * change how often the guest can poll, refill and release an expert band. */
 #if defined(SDOV_CADENCE) || !defined(__mips__)
@@ -461,6 +468,23 @@ int main(int argc, char **argv)
         assert(sum_words(words, bytes) == expected - 0x10000);
     }
     printf("SDOV,HOST,checksum_bands=%u,empty_limit=%u\n", BANDS, EMPTY_LIMIT);
+#ifdef SDOV_RSP_LOOKAHEAD
+    unsigned carried = 0, split = 0, look_offset = band_size(0);
+    for (unsigned band = 1; band < BANDS; ++band) {
+        unsigned end = look_offset + band_size(band);
+        unsigned bytes = lookahead_bytes(look_offset, end);
+        assert(bytes > 0 && bytes <= band_size(band));
+        assert((look_offset + bytes - 1) / PI_PAGE == look_offset / PI_PAGE);
+        unsigned remainder = end - look_offset - bytes;
+        assert(!remainder || (look_offset + bytes) % PI_PAGE == 0);
+        assert(!remainder || burst_size(CART_SCRATCH + look_offset + bytes, remainder) == remainder);
+        ++carried;
+        split += remainder != 0;
+        look_offset = end;
+    }
+    assert(look_offset == SD_BYTES && carried == 27 && split == 9);
+    puts("SDOV,HOST_LOOK,eligible_prefixes=27,remaining_suffixes=9,bytes=1253376");
+#endif
 #ifdef SDOV_RSP
     prepare_rsp_consumer();
     unsigned rsp_bad = rsp_smoke();
@@ -511,6 +535,9 @@ typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
 #ifdef SDOV_RSP
                , RSP_CONSUME
 #endif
+#ifdef SDOV_RSP_LOOKAHEAD
+               , PI_LOOKAHEAD
+#endif
 #ifdef SDOV_CONSUMER
                , CONSUME, IDLE
 #endif
@@ -522,6 +549,11 @@ typedef struct {
     span time;
     unsigned first, n, offset, part;
     event_kind kind;
+#ifdef SDOV_RSP_LOOKAHEAD
+    span look_launch, look_join;
+    uint32_t look_status;
+    bool look_ok;
+#endif
 #ifdef SDOV_CONSUMER
     span outer;
     uint32_t sum, scan;
@@ -535,6 +567,9 @@ typedef struct {
     uint32_t start, end, issue, observe;
     unsigned used, polls;
     bool overflow;
+#ifdef SDOV_RSP_LOOKAHEAD
+    bool lookahead;
+#endif
 #ifdef SDOV_CONSUMER
     unsigned empty, empty_omitted;
     uint32_t empty_omitted_count;
@@ -644,6 +679,36 @@ static bool dma(const volatile void *ram, uint32_t cart, unsigned size, bool inp
     *PI_STATUS = ok ? 2 : 3;
     return ok;
 }
+
+#ifdef SDOV_RSP_LOOKAHEAD
+static bool launch_expert_lookahead(event *e, const volatile void *ram)
+{
+    e->look_launch.start = stamp();
+    if (!select_timing(true) || (*PI_STATUS & 7))
+        return false;
+    *PI_DRAM_ADDR = (uintptr_t)ram & 0x1fffffffu;
+    *PI_CART_ADDR = ROM_PI + e->offset;
+    MEMORY_BARRIER();
+    e->time.start = stamp();
+    *PI_WR_LEN = e->n - 1;
+    MEMORY_BARRIER();
+    e->look_launch.end = stamp();
+    return true;
+}
+
+static bool join_expert_lookahead(event *e)
+{
+    e->look_join.start = stamp();
+    bool idle = pi_idle();
+    e->look_status = *PI_STATUS;
+    e->look_ok = idle && !(e->look_status & 7);
+    *PI_STATUS = e->look_ok ? 2 : 3;
+    MEMORY_BARRIER();
+    e->look_join.end = stamp();
+    e->time.end = e->look_join.end;
+    return e->look_ok;
+}
+#endif
 
 static bool stop_and_disarm(void)
 {
@@ -1030,6 +1095,9 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #endif
     r->start = stamp();
     while (observed < total_jobs || band < BANDS || bg < bg_bytes) {
+#ifdef SDOV_RSP_LOOKAHEAD
+        bool poll_after_pi = true;
+#endif
 #if defined(SDOV_CONSUMER) || defined(SDOV_RSP)
         unsigned finished = BANDS;
 #endif
@@ -1044,6 +1112,11 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #else
         if (band < BANDS && observed >= releases_at(band_end, full)) {
 #endif
+#ifdef SDOV_RSP_LOOKAHEAD
+            /* A fully carried band needs neither a second PI nor its poll. */
+            poll_after_pi = offset != band_end;
+            if (poll_after_pi) {
+#endif
             unsigned cart_offset = CART_SCRATCH + offset;
             unsigned n = burst_size(cart_offset, band_end - offset);
             event e = {.kind = PI_EXPERT, .first = band, .part = part, .offset = cart_offset, .n = n};
@@ -1055,6 +1128,9 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
                 return false;
             offset += n;
             ++part;
+#ifdef SDOV_RSP_LOOKAHEAD
+            }
+#endif
             if (offset == band_end) {
 #if defined(SDOV_CONSUMER) || defined(SDOV_RSP)
                 finished = band;
@@ -1094,7 +1170,11 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #endif
             wait_ticks(TICKS_FROM_US(50));
         }
+#ifdef SDOV_RSP_LOOKAHEAD
+        if (poll_after_pi && observed < sent && !poll(r, &observed, sent))
+#else
         if (observed < sent && !poll(r, &observed, sent))
+#endif
             return false;
 #ifdef SDOV_JOIN
         if (finished != BANDS) {
@@ -1113,6 +1193,17 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             return false;
 #elif defined(SDOV_RSP)
         if (finished != BANDS) {
+#ifdef SDOV_RSP_LOOKAHEAD
+            bool launched = r->lookahead && band < BANDS && observed >= fence;
+            event look;
+            if (launched) {
+                look = (event){.kind = PI_LOOKAHEAD, .first = band, .part = 0,
+                               .offset = CART_SCRATCH + offset,
+                               .n = lookahead_bytes(offset, band_end)};
+                if (!launch_expert_lookahead(&look, expert + offset))
+                    return false;
+            }
+#endif
             unsigned bytes = band_size(finished);
             event e = {.kind = RSP_CONSUME, .first = finished, .n = bytes, .offset = offset - bytes};
             const uint8_t *cached = CachedAddr(expert + e.offset);
@@ -1122,7 +1213,19 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             e.time.end = stamp();
             e.part = winner + 1;
             r->end = e.time.end;
+#ifdef SDOV_RSP_LOOKAHEAD
+            bool consumed = add_event(r, e) && winner >= 0;
+            if (launched) {
+                bool joined = join_expert_lookahead(&look);
+                if (!add_event(r, look) || !joined)
+                    return false;
+                offset += look.n;
+                ++part;
+            }
+            if (!consumed)
+#else
             if (!add_event(r, e) || winner < 0)
+#endif
                 return false;
             if (observed < sent && !poll(r, &observed, sent))
                 return false;
@@ -1182,6 +1285,17 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
             debugf("SDOV,IDLE,case=%s,bg=%u,lo=%lu,hi=%lu\n", name, bg, lo, hi);
             break;
 #endif
+#ifdef SDOV_RSP_LOOKAHEAD
+        case PI_LOOKAHEAD:
+            debugf("SDOV,PI,case=%s,bg=%u,kind=expert,index=%u,part=0,offset=0x%08x,bytes=%u,start=%lu,end=%lu\n",
+                   name, bg, e->first, e->offset, e->n, lo, hi);
+            debugf("SDOV,RSP_LOOK,case=%s,from=%u,to=%u,offset=0x%08x,bytes=%u,launch_lo=%lu,len=%lu,"
+                   "launch_hi=%lu,join_lo=%lu,join_hi=%lu,status=0x%08lx,ok=%d\n",
+                   name, e->first - 1, e->first, e->offset, e->n, (unsigned long)e->look_launch.start,
+                   lo, (unsigned long)e->look_launch.end, (unsigned long)e->look_join.start,
+                   (unsigned long)e->look_join.end, (unsigned long)e->look_status, e->look_ok);
+            break;
+#endif
         default:
 #ifdef SDOV_CONSUMER
             debugf("SDOV,PI,case=%s,bg=%u,kind=%s,index=%u,part=%u,offset=0x%08x,bytes=%u,start=%lu,end=%lu,"
@@ -1208,6 +1322,11 @@ static bool measure(const char *name, uint32_t lba, unsigned bg, bool overlap)
 static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
 {
     case_result r = {.consume = consume};
+    const bool full = false;
+#elif defined(SDOV_RSP_LOOKAHEAD)
+static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg)
+{
+    case_result r = {.lookahead = lookahead};
     const bool full = false;
 #else
 static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
@@ -1347,7 +1466,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_RSP
+#ifdef SDOV_RSP_LOOKAHEAD
+    t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
+#elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
 #elif defined(SDOV_WINDOW)
     t64_status_init("q8_sd_window", T64_BUILD_SHA);
@@ -1389,6 +1510,9 @@ int main(void)
 #ifdef SDOV_RSP
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
            "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling\n");
+#endif
+#ifdef SDOV_RSP_LOOKAHEAD
+    debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
 #endif
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
@@ -1453,6 +1577,8 @@ int main(void)
         static const char *const names[] = {"serial0", "overlap1", "overlap2", "serial3"};
 #elif defined(SDOV_CONSUMER)
         static const char *const names[] = {"off0", "on1", "on2", "off3"};
+#elif defined(SDOV_RSP_LOOKAHEAD)
+        static const char *const names[] = {"serial0", "look1", "look2", "serial3"};
 #else
         static const char *const names[] = {"full0", "band1", "band2", "full3"};
 #endif
@@ -1503,7 +1629,9 @@ int main(void)
                 }
 #endif
                 ++cases;
-#ifdef SDOV_CONSUMER
+#ifdef SDOV_RSP_LOOKAHEAD
+                errors += !measure(names[i], lba, i == 1 || i == 2, bg);
+#elif defined(SDOV_CONSUMER)
                 errors += !measure(names[i], lba, bg, i == 1 || i == 2);
 #else
                 errors += !measure(names[i], lba, i == 0 || i == 3, bg);
