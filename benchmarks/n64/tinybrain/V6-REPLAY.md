@@ -147,6 +147,35 @@ From the repository root pass the matched JSON array to
 The optional cost model charges grouped reads of the pre-interleaved head.
 The host check reads native rows directly and supplies no N64 timing.
 
+### Fresh prompt comparison
+
+The 16 prompts in [head_heldout.tsv](head_heldout.tsv) use the native
+single-turn template. Keep the original inclusive `0.05f` cutoff on this
+set. From this directory, with the original GGUF and the existing
+`llama-tokenize` (llama.cpp revision `79513e8`) on the host, run in Bash
+
+```bash
+set -eo pipefail
+while IFS=$'\t' read -r label question; do
+    printf ' <|user|>\n%s\n<|end|>\n<|assistant|>\n' "$question" |
+        llama-tokenize -m "$MODEL" --stdin --ids --no-bos --no-escape \
+            -t 1 -tb 1 --device none -ngl 0 |
+        jq -er --arg label "$label" '[$label, .[]] | @tsv'
+done < head_heldout.tsv > heldout.ids
+./tb-trace "$MODEL" < heldout.ids > heldout.tsv
+./tb-head "$MODEL" matched heldout.tsv < heldout.ids | jq -se 'select(length>0)' > native.json
+./tb-head "$MODEL" free < heldout.ids | jq -se 'select(length>0)' > raw.json
+./tb-head "$MODEL" free 2 0.05 < heldout.ids | jq -se 'select(length>0)' > rescued.json
+python3 q8_head_quality.py native.json raw.json rescued.json --gap 0.05
+```
+
+Check the first divergent token, answer bytes and EOS position and ID
+separately. A matching continuation inherits any errors in the native answer.
+Use `--linked-selection` in the Tick comparison for the standalone
+[selection fixture](../q8_head_select_bench/q8_head_select.c). Its two input
+orders give branch sensitivities. The four final token IDs per step cannot
+reconstruct local promotion counts.
+
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
 
-Band and head integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 through trial-v35.7
+Band and head integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 through trial-v35.7 and trial-v35.9
