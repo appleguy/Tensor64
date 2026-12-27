@@ -1,6 +1,6 @@
 import pytest
 
-from experiments.fact_assignment import PAIRS, measure, read_statements
+from experiments.fact_assignment import PAIRS, measure, read_statements, statement_likelihoods
 
 
 class Example:
@@ -63,3 +63,21 @@ def test_reader_balances_order_with_identical_evidence():
     assert [r["id"] for r in rows] == [0, 1] * 3
     assert [r["evidence"] for r in rows] == [(0,), (1,), (0, 1), (0, 1), (1, 0), (1, 0)]
     assert [r["length"] for r in rows] == [1, 2, 2, 2, 2, 2]
+
+
+def test_statement_scores_keep_reader_questions_and_fixed_answer_columns():
+    class Ranker(Example):
+        def _loglikelihood_tokens(self, requests):
+            assert [(self.decode(x), self.decode(y)) for _, x, y in requests] == [
+                (q, a) for q in ("B.\nY?", "A.\nX?", "B.\nA.\nY?", "B.\nA.\nX?",
+                                 "A.\nB.\nY?", "A.\nB.\nX?") for a in (" many", " x")
+            ]
+            return [(s, False) for s in self.logp]
+
+    facts = [dict(statement="A.", answer="x"), {}, dict(statement="B.", answer="many")]
+    scores = [-1, -2, -2, -1, -3, -1, -3, -1, -1, -3, -1, -3]
+    rows = statement_likelihoods(Ranker(scores), ["X?", "", "Y?"], facts, [(2, 0)])
+    assert [r["logp"] for r in rows] == [[-1, -2], [-2, -1], [-3, -1], [-3, -1], [-1, -3], [-1, -3]]
+    assert [r["id"] for r in rows] == [2, 0] * 3
+    assert [r["evidence"] for r in rows] == [(2,), (0,), (2, 0), (2, 0), (0, 2), (0, 2)]
+    assert all(r["pair"] == (2, 0) for r in rows)

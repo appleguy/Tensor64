@@ -51,8 +51,8 @@ def measure(lm, texts, gold, pairs=PAIRS):
     return rows
 
 
-def read_statements(lm, texts, facts, pairs=PAIRS):
-    """Generate once per question with its own line and with both orders of a common prefix."""
+def statement_inputs(texts, facts, pairs):
+    """Keep questions A and B adjacent even when their evidence lines are reversed."""
     requests, keys = [], []
     for pair in pairs:
         for order in (None, pair, pair[::-1]):
@@ -61,9 +61,26 @@ def read_statements(lm, texts, facts, pairs=PAIRS):
                 prefix = "".join(facts[j]["statement"] + "\n" for j in evidence)
                 requests.append(prefix + texts[i])
                 keys.append(dict(id=i, pair=pair, evidence=evidence))
+    return requests, keys
+
+
+def read_statements(lm, texts, facts, pairs=PAIRS):
+    """Generate once per question with its own line and with both orders of a common prefix."""
+    requests, keys = statement_inputs(texts, facts, pairs)
     replies = lm.first_line(requests, cap=40)
     return [dict(**row, **key, length=len(row["tokens"]) + int(row["stop"] is not None))
             for key, row in zip(keys, replies, strict=True)]
+
+
+def statement_likelihoods(lm, texts, facts, pairs=PAIRS):
+    """Rank the same two continuations as in the bare test on each reader prompt."""
+    requests, keys = statement_inputs(texts, facts, pairs)
+    gold = [facts[key["id"]]["answer"] for key in keys]
+    adjacent = [(i, i + 1) for i in range(0, len(keys), 2)]
+    matrices = measure(lm, requests, gold, adjacent)
+    # Columns always follow pair order, never the order in which facts were supplied.
+    scores = (row for matrix in matrices for row in matrix["logp"])
+    return [dict(**key, logp=row) for key, row in zip(keys, scores, strict=True)]
 
 
 def main():
@@ -72,8 +89,10 @@ def main():
     from training.identity import atomic_json, check_arm
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--statements", action="store_true",
-                        help="Generate answers with supplied evidence instead of scoring bare candidates")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--statements", action="store_true", help="Generate answers with supplied evidence")
+    mode.add_argument("--statement-likelihoods", action="store_true",
+                      help="Score both candidates on the identical supplied-evidence prompts")
     for name in ("arm", "stage", "l1", "panels", "compass", "facts", "out"):
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
@@ -97,7 +116,16 @@ def main():
         texts = prompts(args.panels, args.compass, name)
         if any(texts[i] != f"Question: {row[field]}\nAnswer:" for i, row in enumerate(facts)):
             raise ValueError("Gold rows and frozen questions disagree")
-        results[name] = (read_statements(lm, texts, facts) if args.statements else measure(lm, texts, gold))
+        if args.statement_likelihoods:
+            results[name] = statement_likelihoods(lm, texts, facts)
+        elif args.statements:
+            results[name] = read_statements(lm, texts, facts)
+        else:
+            results[name] = measure(lm, texts, gold)
+    if args.statement_likelihoods:
+        count = sum(map(len, results.values()))
+        atomic_json(args.out / "evidence.json", dict(**meta, prompts=count, continuations=2 * count, **results))
+        return
     if args.statements:
         atomic_json(args.out / "reading.json", dict(**meta, cap=40, generated=sum(map(len, results.values())),
                                                    **results))
