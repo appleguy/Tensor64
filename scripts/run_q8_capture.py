@@ -36,7 +36,9 @@ CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
 ROM_LIMIT = 1024 * 1024
-READ_CHUNK = 16 * 1024
+# The Mac serial path stopped at 3,570 buffered bytes on a 16 KiB
+# response. Stay below that observed boundary, including the frame header.
+READ_CHUNK = 2048
 
 
 def utc():
@@ -152,8 +154,11 @@ class Wire:
             try:
                 data.extend(self.exchange(b"m", pos, size))
             except TimeoutError as exc:
-                buffered = len(getattr(self.link, "_rxbuf", b""))
-                raise TimeoutError(f"read at {pos:#x}, {size} B, {buffered} B buffered") from exc
+                buf = getattr(self.link, "_rxbuf", b"")
+                # Disclose framing only. Never include any SRAM bytes.
+                header = buf[:8] == b"CMPm" + struct.pack(">I", size)
+                raise TimeoutError(f"read at {pos:#x}, {size} B, {len(buf)} B buffered, "
+                                   f"matching header={header}") from exc
         return bytes(data)
 
     def state(self):
