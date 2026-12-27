@@ -15,6 +15,10 @@ static bool chain_read(FIL *file, unsigned source)
     return duo_read(file, offset, ref.lba - offset / SECTOR_BYTES, &ref);
 }
 
+#ifdef SDOV_CHAIN_ALL_HOT
+#include "q8_sd_chain_all_hot.inc"
+#endif
+
 #ifdef SDOV_CHAIN_SLOTS
 enum { CHAIN_BUFFER_ALIGNMENT = 4096 };
 
@@ -49,6 +53,7 @@ static bool chain_allocate_destinations(const char *name, bool slots)
     return true;
 }
 
+#ifndef SDOV_CHAIN_ALL_HOT
 static bool chain_prefill_slots(const char *name, unsigned sector)
 {
     /* Preserve the same independently read back cart prefill in both arms.
@@ -71,6 +76,7 @@ static bool chain_prefill_slots(const char *name, unsigned sector)
             duo_poison_destination(bundles[i].ram, oracle + chain_band_begin(i), CHAIN_SLOT_BYTES);
     return ok;
 }
+#endif
 #endif
 
 #ifdef SDOV_CHAIN_HOT
@@ -127,6 +133,7 @@ static bool chain_hot_check(const char *name, bool load)
 }
 #endif
 
+#ifndef SDOV_CHAIN_ALL_HOT
 static bool chain_prefill(const char *name
 #ifdef SDOV_CHAIN_SLOTS
                           , bool slots
@@ -179,6 +186,7 @@ static bool chain_prefill(const char *name
     return true;
 #endif
 }
+#endif
 
 typedef struct {
     uint8_t winners[DUO_BUNDLES][BANDS];
@@ -214,15 +222,26 @@ static void chain_validate_slots(const uint8_t *oracle, chain_slot_check checks[
 static unsigned chain_report_destinations(const case_result *r, const char *name, bool slots)
 {
     unsigned errors = 0;
+#ifdef SDOV_CHAIN_ALL_HOT
+    unsigned lookahead = 0;
+#endif
     for (unsigned i = 0; i < r->used; ++i) {
         const event *e = &events[i];
         if (e->kind != PI_EXPERT && e->kind != PI_LOOKAHEAD && e->kind != RSP_CONSUME)
             continue;
         const bool rsp = e->kind == RSP_CONSUME;
         const unsigned bundle = e->first / BANDS, band = e->first % BANDS;
+#ifdef SDOV_CHAIN_ALL_HOT
+        if (e->kind == PI_LOOKAHEAD) {
+            ++lookahead;
+            errors += band == 0;
+        }
+#endif
         const unsigned start = chain_band_begin(band);
         const unsigned cart =
-#ifdef SDOV_CHAIN_HOT
+#ifdef SDOV_CHAIN_ALL_HOT
+            chain_all_hot_cart(bundle);
+#elif defined(SDOV_CHAIN_HOT)
             bundle ? CART_SCRATCH : CHAIN_HOT_CART;
 #else
             CART_SCRATCH;
@@ -236,6 +255,9 @@ static unsigned chain_report_destinations(const case_result *r, const char *name
                name, rsp ? "rsp" : "pi", e->first, rsp ? 0 : e->part,
                (unsigned long)(uintptr_t)e->ram, e->n);
     }
+#ifdef SDOV_CHAIN_ALL_HOT
+    errors += lookahead != DUO_BUNDLES * (BANDS - 1);
+#endif
     return errors;
 }
 #endif
@@ -381,7 +403,11 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
     fast_armed = true;
     bool ok = cart_write(FAST_CTL, 0x53430006u) &&
               cart_read(FAST_CTL, &fast) && fast >> 16 == 0x5b06 &&
+#ifdef SDOV_CHAIN_ALL_HOT
+              !list_active && select_timing(true);
+#else
               open_empty_list();
+#endif
 #ifdef SDOV_CHAIN_WATCH
     ok = ok && chain_watch_open(&d);
 #endif
@@ -467,6 +493,11 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #else
     const unsigned dest_bad = 0;
 #endif
+#ifdef SDOV_CHAIN_ALL_HOT
+    for (unsigned b = 0; b < experts; ++b)
+        debugf("SDOV,CHAIN_HOT_END,case=%s,ordinal=%u,source=%c,cart=0x%08x,end=%lu\n",
+               name, b, 'a' + chain_source(b), chain_all_hot_cart(b), (unsigned long)checks[b].end);
+#endif
     for (unsigned i = 0; i < d.releases; ++i) {
         const chain_release *rel = &d.release[i];
         debugf("SDOV,CHAIN_RELEASE,case=%s,first=%u,jobs=%u,band=%u,head=%u,ack=%u\n",
@@ -509,7 +540,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
         }
 #endif
     const unsigned expect_releases =
-#ifdef SDOV_CHAIN_HOT
+#ifdef SDOV_CHAIN_ALL_HOT
+        0;
+#elif defined(SDOV_CHAIN_HOT)
         2 * (DUO_BUNDLES - 1) - 1;
 #else
         2 * experts - (chain ? 1 : 2);
@@ -518,6 +551,11 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
                       (repeat_bad != 0) + r->overflow +
                       (d.bands != experts * BANDS || d.pi != experts * 37 || d.calls != experts * 576 ||
                        d.releases != expect_releases);
+#ifdef SDOV_CHAIN_ALL_HOT
+    errors += !(disarmed && chain_all_hot_check(name, HOT_AFTER)) ||
+              r->issue || r->observe || r->polls || !verified ||
+              checks[experts - 1].end != r->end;
+#endif
 #ifdef SDOV_CHAIN_HOT
     errors += !hot_ok + (d.hot_pi != 37);
     debugf("SDOV,CHAIN_HOT,case=%s,mode=%s,hot_start=%lu,hot_end=%lu,cold_start=%lu,cold_end=%lu,"
@@ -609,13 +647,17 @@ static unsigned duo_suite(unsigned *cases)
     for (unsigned b = 0; b < DUO_BUNDLES; ++b)
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
                'a' + b, (unsigned long)bundles[b].lba, duo_window[chain_source(b)] / SECTOR_BYTES,
-#ifdef SDOV_CHAIN_HOT
+#ifdef SDOV_CHAIN_ALL_HOT
+               chain_all_hot_cart(b)
+#elif defined(SDOV_CHAIN_HOT)
                b ? CART_SCRATCH : CHAIN_HOT_CART
 #else
                CART_SCRATCH
 #endif
                );
-#ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_ALL_HOT
+    prepare_rsp_consumer();
+#elif defined(SDOV_CHAIN_PARTITION)
     for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
         const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
         for (unsigned job = 0; job < plan->jobs; ++job) {
@@ -633,9 +675,11 @@ static unsigned duo_suite(unsigned *cases)
                DUO_JOBS + job, first, sectors, slice_equal[job], sectors - slice_equal[job]);
     }
 #endif
+#ifndef SDOV_CHAIN_ALL_HOT
     data_cache_hit_writeback_invalidate(ring, sizeof(ring));
     prepare_rsp_consumer();
-#ifndef SDOV_CHAIN_PARTITION
+#endif
+#if !defined(SDOV_CHAIN_PARTITION) && !defined(SDOV_CHAIN_ALL_HOT)
     active_extent = &extent_plans[HYBRID_PLAN];
     debugf("SDOV,EXTENT,kind=hybrid,jobs=%u\n", active_extent->jobs);
 #endif
@@ -644,6 +688,10 @@ static unsigned duo_suite(unsigned *cases)
                b, (unsigned long)(uintptr_t)bundles[b].ram,
                (unsigned long)(uintptr_t)rsp_down[b].codes,
                (unsigned long)(uintptr_t)rsp_down[b].scales);
+#ifdef SDOV_CHAIN_ALL_HOT
+    if (!chain_all_hot_check("stage", HOT_LOAD))
+        return 1;
+#endif
     for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
 #ifdef SDOV_CHAIN_LENGTH
         const unsigned experts = chain_lengths[i];
@@ -692,14 +740,23 @@ static unsigned duo_suite(unsigned *cases)
             return 1;
         }
         const unsigned count = slots ? CHAIN_SLOTS : DUO_BUNDLES;
+#ifdef SDOV_CHAIN_ALL_HOT
+        if (!chain_all_hot_check(names[i], HOT_BEFORE)) {
+            chain_free_destinations(count);
+            return 1;
+        }
+#else
         if (!chain_prefill(names[i], slots)) {
             chain_free_destinations(count);
+#endif
 #else
         if (!chain_prefill(names[i])) {
 #endif
+#ifndef SDOV_CHAIN_ALL_HOT
             debugf("SDOV,PREFILL_ERROR,case=%s,bundle=a,reason=chain_prefill\n", names[i]);
             return 1;
         }
+#endif
         ++*cases;
 #ifdef SDOV_CHAIN_SLOTS
         bool ok = chain_measure(names[i], experts, true, reference,

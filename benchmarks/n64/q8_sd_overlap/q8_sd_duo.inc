@@ -32,7 +32,7 @@ static bool duo_read(FIL *file, unsigned offset, uint64_t lba, duo_bundle *bundl
     return true;
 }
 
-#ifdef SDOV_SLICE
+#if defined(SDOV_SLICE) && !defined(SDOV_CHAIN_ALL_HOT)
 #ifdef SDOV_CHAIN_PARTITION
 static unsigned partition_equal[CHAIN_PARTITION_PLANS][DUO_JOBS];
 
@@ -138,7 +138,14 @@ static const char *duo_prepare(void)
 #ifndef SDOV_GATED_LOOK
     reason = "oracle_read";
 #endif
-#ifdef SDOV_CHAIN
+#ifdef SDOV_CHAIN_ALL_HOT
+    for (unsigned b = 0; b < 2; ++b)
+        if (!duo_read(&file, duo_window[b], lba, &bundles[b]))
+            goto finish;
+    for (unsigned b = 2; b < DUO_BUNDLES; ++b)
+        bundles[b].lba = bundles[b & 1].lba;
+    reason = NULL;
+#elif defined(SDOV_CHAIN)
 #ifdef SDOV_CHAIN_SLOTS
     duo_bundle second = {.oracle = malloc_uncached_aligned(16, SD_BYTES)};
     if (!second.oracle)
@@ -192,6 +199,12 @@ static const char *duo_prepare(void)
 finish:
     if (f_close(&file) != FR_OK)
         reason = "file_close";
+#ifdef SDOV_CHAIN_ALL_HOT
+    if (!reason)
+        debugf("SDOV,HOT_PREFLIGHT,a_offset=4896,b_offset=7344,a_lba=%lu,b_lba=%lu,"
+               "sectors=2448,contiguous=1,block=1\n",
+               (unsigned long)bundles[0].lba, (unsigned long)bundles[1].lba);
+#endif
     return reason;
 }
 
@@ -413,7 +426,7 @@ typedef struct {
 #endif
 } duo_result;
 
-#ifdef SDOV_CHAIN
+#if defined(SDOV_CHAIN) && !defined(SDOV_CHAIN_ALL_HOT)
 static bool chain_dispatch(duo_result *d, unsigned experts, unsigned expert, unsigned band,
                            unsigned observed, unsigned offset, unsigned *sent)
 {
@@ -457,7 +470,7 @@ static bool chain_dispatch(duo_result *d, unsigned experts, unsigned expert, uns
     } while (*sent < jobs_total);
     return true;
 }
-#elif defined(SDOV_SLICE)
+#elif defined(SDOV_SLICE) && !defined(SDOV_CHAIN_ALL_HOT)
 static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
                            unsigned band, unsigned acked, uint32_t b_lba,
                            unsigned b_cart, unsigned *sent)
@@ -490,6 +503,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                     unsigned experts)
 {
     case_result *r = &d->common;
+#ifdef SDOV_CHAIN_ALL_HOT
+    (void)policy;
+#else
     unsigned observed = 0;
 #ifdef SDOV_CHAIN_PARTITION
     const unsigned per_expert = active_extent->jobs;
@@ -502,8 +518,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #else
     unsigned sent = per_expert;
 #endif
+#endif
     r->start = stamp();
-#ifndef SDOV_CHAIN_HOT
+#if !defined(SDOV_CHAIN_HOT) && !defined(SDOV_CHAIN_ALL_HOT)
 #ifdef SDOV_SLICE
 #ifdef SDOV_CHAIN
     (void)policy;
@@ -529,7 +546,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #ifdef SDOV_GATED
         rsp_select_base_input();
 #endif
-#if defined(SDOV_SLICE) && !defined(SDOV_CHAIN_HOT)
+#if defined(SDOV_CHAIN_ALL_HOT)
+        const unsigned cart_base = chain_all_hot_cart(b);
+#elif defined(SDOV_SLICE) && !defined(SDOV_CHAIN_HOT)
         const unsigned cart_base = b ? b_cart : CART_SCRATCH;
 #elif !defined(SDOV_CHAIN_HOT)
         const unsigned cart_base = duo_cart[b];
@@ -545,6 +564,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
         while (band < BANDS) {
             if (stamp() - r->start >= TICKS_FROM_MS(2500))
                 return false;
+#ifndef SDOV_CHAIN_ALL_HOT
 #ifdef SDOV_CHAIN
             if (!chain_dispatch(d, experts, b, band, observed, offset, &sent))
                 return false;
@@ -589,6 +609,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                     return false;
                 continue;
             }
+#endif
             unsigned index = b * BANDS + band;
 #ifdef SDOV_CHAIN_SLOTS
             const unsigned bytes = band_size(band), blocks = rsp_blocks(band);
@@ -611,8 +632,10 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                     return false;
                 ++d->pi;
                 offset += bytes;
+#ifndef SDOV_CHAIN_ALL_HOT
                 if (observed < sent && !poll(r, &observed, sent))
                     return false;
+#endif
                 if (offset != end)
                     continue;
             }
@@ -628,7 +651,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             if (band < BANDS)
                 end += band_size(band);
             bool lookahead =
-#if defined(SDOV_CHAIN_HOT)
+#if defined(SDOV_CHAIN_ALL_HOT)
+                band < BANDS;
+#elif defined(SDOV_CHAIN_HOT)
                 duo_look_ready(d->look, band, observed,
                                chain_hot_fence(b, extent_job_fence(active_extent, end)));
 #elif defined(SDOV_GATED_LOOK)
@@ -768,8 +793,10 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 d->hot_pi = d->pi;
 #endif
             }
+#ifndef SDOV_CHAIN_ALL_HOT
             if (observed < sent && !poll(r, &observed, sent))
                 return false;
+#endif
 #ifdef SDOV_GATED
             if (d->gated && band == GATE_BANDS) {
                 event gate = {.kind = GATE_PREP, .first = b, .offset = index, .part = index + 1};
@@ -789,7 +816,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
         }
     }
-#ifdef SDOV_CHAIN_HOT
+#if defined(SDOV_CHAIN_ALL_HOT)
+    return true;
+#elif defined(SDOV_CHAIN_HOT)
     return observed == CHAIN_COLD_JOBS;
 #else
     return observed == experts * per_expert;

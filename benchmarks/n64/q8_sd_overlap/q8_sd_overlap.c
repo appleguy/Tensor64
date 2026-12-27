@@ -168,6 +168,20 @@ static unsigned chain_jobs(unsigned experts, bool chain, unsigned expert, unsign
                              DUO_JOBS, SLICE_PREFIX_SECTORS);
 }
 #endif
+#ifdef SDOV_CHAIN_ALL_HOT
+enum { CHAIN_HOT_STRIDE = 0x00140000, CHAIN_HOT_GUARD = 16 };
+_Static_assert(CART_SCRATCH % PI_PAGE == 0 && CHAIN_HOT_STRIDE % PI_PAGE == 0 &&
+               CHAIN_HOT_STRIDE >= SD_BYTES + 2 * CHAIN_HOT_GUARD &&
+               CART_SCRATCH - CHAIN_HOT_GUARD >= 1024 * 1024 &&
+               CART_SCRATCH + (DUO_BUNDLES - 1) * CHAIN_HOT_STRIDE +
+               SD_BYTES + CHAIN_HOT_GUARD <= 0x03800000,
+               "four page-aligned guarded windows must fit outside the ROM and USB reserve");
+static unsigned chain_all_hot_cart(unsigned ordinal)
+{
+    return CART_SCRATCH + ordinal * CHAIN_HOT_STRIDE;
+}
+#endif
+
 #ifdef SDOV_CHAIN_HOT
 enum { CHAIN_HOT_CART = 0x02400000, CHAIN_COLD_JOBS = (DUO_BUNDLES - 1) * DUO_JOBS };
 _Static_assert(CHAIN_HOT_CART >= CART_SCRATCH + SD_BYTES &&
@@ -1295,6 +1309,24 @@ int main(int argc, char **argv)
             assert(clock.eligible.band == 43 && clock.last.band == -1 && clock.deferred == 0);
     }
     puts("SDOV,HOST_TAIL_RELEASE,arms=6,deadline=exact,idle=bounded,wrap=exact");
+#elif defined(SDOV_CHAIN_ALL_HOT)
+    for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+        const unsigned base = chain_all_hot_cart(b);
+        unsigned fragments = 0, offset = 0;
+        for (unsigned band = 0; band < BANDS; ++band) {
+            unsigned remaining = band_size(band);
+            while (remaining) {
+                const unsigned size = burst_size(base + offset, remaining);
+                assert(size && size <= PI_LIMIT);
+                assert((base + offset) % PI_PAGE + size <= PI_PAGE);
+                offset += size;
+                remaining -= size;
+                ++fragments;
+            }
+        }
+        assert(offset == SD_BYTES && fragments == 37);
+    }
+    puts("SDOV,HOST_CHAIN_ALL_HOT,windows=4,bands=112,pi=148,carry=108,jobs=0,guards=16");
 #elif defined(SDOV_GATED_LOOK) && (defined(SDOV_WATCH) || defined(SDOV_CHAIN_BALANCE) || defined(SDOV_CHAIN_RESIDENT))
 #ifndef SDOV_CHAIN_PARTITION
     unsigned look_mask = 0, record_mask = 0;
@@ -2386,28 +2418,40 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
 #endif
 #ifdef SDOV_RSP_LOOKAHEAD
         case PI_LOOKAHEAD:
+        {
+            unsigned offset = e->offset;
+#ifdef SDOV_CHAIN_ALL_HOT
+            offset -= CART_SCRATCH;
+#endif
             debugf("SDOV,PI,case=%s,bg=%u,kind=expert,index=%u,part=0,offset=0x%08x,bytes=%u,start=%lu,end=%lu\n",
-                   name, bg, e->first, e->offset, e->n, lo, hi);
+                   name, bg, e->first, offset, e->n, lo, hi);
             debugf("SDOV,RSP_LOOK,case=%s,from=%u,to=%u,offset=0x%08x,bytes=%u,launch_lo=%lu,len=%lu,"
                    "launch_hi=%lu,join_lo=%lu,join_hi=%lu,status=0x%08lx,ok=%d\n",
-                   name, e->first - 1, e->first, e->offset, e->n, (unsigned long)e->look_launch.start,
+                   name, e->first - 1, e->first, offset, e->n, (unsigned long)e->look_launch.start,
                    lo, (unsigned long)e->look_launch.end, (unsigned long)e->look_join.start,
                    (unsigned long)e->look_join.end, (unsigned long)e->look_status, e->look_ok);
             break;
+        }
 #endif
         default:
+        {
+            unsigned offset = e->offset;
+#ifdef SDOV_CHAIN_ALL_HOT
+            offset -= CART_SCRATCH;
+#endif
 #ifdef SDOV_CONSUMER
             debugf("SDOV,PI,case=%s,bg=%u,kind=%s,index=%u,part=%u,offset=0x%08x,bytes=%u,start=%lu,end=%lu,"
                    "lo=%lu,hi=%lu,status=0x%08lx,ok=%d\n",
                    name, bg, e->kind == PI_EXPERT ? "expert" : "background",
-                   e->first, e->part, e->offset, e->n, lo, hi, (unsigned long)e->outer.start,
+                   e->first, e->part, offset, e->n, lo, hi, (unsigned long)e->outer.start,
                    (unsigned long)e->outer.end, (unsigned long)e->time.status, e->ok);
 #else
             debugf("SDOV,PI,case=%s,bg=%u,kind=%s,index=%u,part=%u,offset=0x%08x,bytes=%u,start=%lu,end=%lu\n",
                    name, bg, e->kind == PI_EXPERT ? "expert" : "background",
-                   e->first, e->part, e->offset, e->n, lo, hi);
+                   e->first, e->part, offset, e->n, lo, hi);
 #endif
             break;
+        }
         }
     }
 }
@@ -2649,6 +2693,8 @@ int main(void)
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_LENGTH)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_ALL_HOT)
+    t64_status_init("q8_sd_chain_all_hot", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_RESIDENT)
     t64_status_init("q8_sd_chain_resident", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_BALANCE)
@@ -2800,6 +2846,8 @@ int main(void)
 #endif
 #ifdef SDOV_CHAIN_HOT
            ",windows=7344/4896/7344/4896,jobs=33"
+#elif defined(SDOV_CHAIN_ALL_HOT)
+           ",windows=4896/7344/4896/7344,jobs=0"
 #elif defined(SDOV_CHAIN_RESIDENT)
            ",windows=4896/7344/4896/7344,jobs=40"
 #elif defined(SDOV_CHAIN_PHASE)
@@ -2809,7 +2857,10 @@ int main(void)
 #else
            ",windows=4896/7344/4896/7344,jobs=44"
 #endif
-#ifdef SDOV_CHAIN_RESIDENT
+#ifdef SDOV_CHAIN_ALL_HOT
+           ",bands=112,pi=148,calls=2304,head=0,prefix_jobs=0,prefix_sectors=0,"
+           "tail_jobs=0,poll_us=0,recorder=off"
+#elif defined(SDOV_CHAIN_RESIDENT)
            ",bands=112,pi=148,calls=2304,head=8,prefix_jobs=6,prefix_sectors=1424,"
            "tail_jobs=4,poll_us=50,recorder=off"
 #elif defined(SDOV_CHAIN_BALANCE)
@@ -2855,6 +2906,11 @@ int main(void)
            "scratch=1,fill=band,drain=band,order=all-tile\n");
     debugf("SDOV,CHAIN_RESIDENT_PLAN,arms=" CHAIN_ARMS
            ",preload_base=1536,preload_down=1024,dmem=0/1536/3584,pc=0/8/16,preloads=4/4\n");
+#ifdef SDOV_CHAIN_ALL_HOT
+    debugf("SDOV,CHAIN_ALL_HOT_PLAN,cart=0x%08x/0x%08x/0x%08x/0x%08x,load=once,guard=%u,mode=6\n",
+           chain_all_hot_cart(0), chain_all_hot_cart(1), chain_all_hot_cart(2),
+           chain_all_hot_cart(3), CHAIN_HOT_GUARD);
+#endif
 #elif defined(SDOV_CHAIN_BALANCE)
            "scratch=1,fill=band,drain=band,order=all-tile\n");
     debugf("SDOV,CHAIN_BALANCE_PLAN,blocks=HCSSCH/CSHHSC/SHCCHS,kinds=hybrid/k144/k160,cases=18\n");
