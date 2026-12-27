@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import floor, isfinite
 from pathlib import Path
 from statistics import mean
@@ -28,9 +28,19 @@ class GroupRate:
 class PhasePI:
     active: GroupRate
     blank: GroupRate
-    start: int
-    end: int
+    start: float
+    end: float
     period: int
+
+    def with_effective_delay(self, count, *, half_line_count=HALF_LINE_COUNT):
+        """Shift both service transitions while retaining the calibrated rates."""
+        if (not isfinite(count) or count < 0
+                or not isfinite(half_line_count) or half_line_count <= 0):
+            raise ValueError("expected nonnegative delay and positive VI cadence")
+        delay = count / half_line_count
+        if self.end + delay >= self.period:
+            raise ValueError("effective service edge must stay within the field")
+        return replace(self, start=self.start + delay, end=self.end + delay)
 
     def request(self, position, size, *, half_line_count=HALF_LINE_COUNT):
         """Price one aligned, compatible request within the two calibrated lengths."""
@@ -117,7 +127,7 @@ def from_capture(result, *, recorder_on=False):
     return PhasePI(rate("active"), rate("blank"), vi["start"], vi["end"], vi["v_sync"])
 
 
-def forecast(result, starts=(370, 112)):
+def forecast(result, starts=(370, 112), *, effective_delays=()):
     primary = from_capture(result)
     recorder = from_capture(result, recorder_on=True)
     placements = []
@@ -134,6 +144,11 @@ def forecast(result, starts=(370, 112)):
         nominal["pi_count_sensitivity"] = [
             bound(s["immediate"]["pi_count"] for s in bounds) for bound in (min, max)
         ]
+        if effective_delays:
+            nominal["effective_vi_service"] = [
+                dict(delay_count=delay, **primary.with_effective_delay(delay).placement(position))
+                for delay in effective_delays
+            ]
         placements.append(nominal)
     return dict(
         evidence="SIM-MIXED-PHASE-FROM-MATCHED-IMAGE-C", count_hz=TICK_HZ,
@@ -153,9 +168,12 @@ def main():
     parser.add_argument("capture", type=Path, help="verified phase capture envelope or result")
     parser.add_argument("--start", type=float, nargs="+", default=(370, 112),
                         help="position in half-lines at the first PI request")
+    parser.add_argument("--effective-edge-delay-count", type=float, nargs="+", default=(),
+                        help="report alternate service forecasts for these shared edge delays")
     args = parser.parse_args()
     payload = json.loads(args.capture.read_text())
-    print(json.dumps(forecast(payload.get("result", payload), args.start), indent=2))
+    print(json.dumps(forecast(payload.get("result", payload), args.start,
+                              effective_delays=args.effective_edge_delay_count), indent=2))
 
 
 if __name__ == "__main__":

@@ -24,6 +24,23 @@ def matched_capture():
 
 
 class PhasePI(unittest.TestCase):
+    def test_effective_delay_is_opt_in_and_keeps_pure_phase_rates(self):
+        result = matched_capture()
+        baseline = forecast(result)
+        alternate = forecast(result, effective_delays=(0, 3000))
+        for base, placement, sign in zip(baseline["placements"], alternate["placements"], (1, -1)):
+            control, shifted = placement.pop("effective_vi_service")
+            self.assertEqual(placement, base)
+            self.assertEqual(control["immediate"], base["immediate"])
+            self.assertGreater(sign * (shifted["immediate"]["pi_count"]
+                                       - base["immediate"]["pi_count"]), 0)
+        law = from_capture(result)
+        delayed = law.with_effective_delay(3000)
+        for position in (34, 178):
+            self.assertEqual(law.pair(position), delayed.pair(position))
+        with self.assertRaises(ValueError):
+            law.with_effective_delay(-1)
+
     def test_recovers_pure_phase_pairs_without_charging_the_gap_as_pi(self):
         for on, active, blank in ((False, 101360.5, 94920.5), (True, 101367.5, 94894.5)):
             law = from_capture(matched_capture(), recorder_on=on)
