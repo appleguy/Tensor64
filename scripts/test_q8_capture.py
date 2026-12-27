@@ -922,8 +922,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
-                all_hot=False):
+                all_hot=False, distinct=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
     tile = tile or probes or hot or partition or all_hot
     resident = resident or all_hot
@@ -939,6 +940,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         watch = active = True
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     layouts = duo.PHASE_CUTS if phase_cuts else duo.PARTITIONS
+    if distinct:
+        layouts = {key: duo.PHASE_CUTS[key] for key in ("k144", "k160")}
     if balance:
         layouts = {key: duo.CHAIN_CUTS[key] for key in ("hybrid", "k144", "k160")}
     if resident:
@@ -1012,7 +1015,23 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                        "sectors=2448,contiguous=1,block=1")
             for j, cart in enumerate(duo.HOT_BASES):
                 rows[5+j] = rows[5+j].replace("0x02000000", f"{cart:#010x}")
-        for kind, cuts in (() if all_hot else layouts.items() if partition else [("", duo.SECTORS)]):
+        if distinct:
+            rows[2] = "SDOV,WINDOW,offset=9792,sectors=2448"
+            rows = rows[:4]
+            for i in range(3):
+                rows.append(f"SDOV,CHAIN_DISTINCT_PREFLIGHT,from={'cde'[i]},to={'def'[i]},"
+                            f"from_lba={24000+3000*i},to_lba={27000+3000*i},whole=0,checked=1")
+            for i, label in enumerate("cdef"):
+                rows.append(f"SDOV,FILE,bundle={label},lba={24000+3000*i},sectors=2448,"
+                            f"offset={9792+2448*i},cart=0x02000000,contiguous=1,block=1")
+            for i in range(3):
+                for kind, cuts in layouts.items():
+                    first = 0
+                    for job, n in enumerate(cuts, (i+1)*10):
+                        rows.append(f"SDOV,SLICE_ORACLE,from={'cde'[i]},to={'def'[i]},kind={kind},"
+                                    f"job={job},first={first},sectors={n},equal={i},different={n-i}")
+                        first += n
+        for kind, cuts in (() if all_hot or distinct else layouts.items() if partition else [("", duo.SECTORS)]):
             label = f"kind={kind}," if kind else ""
             first = 0
             for job, n in enumerate(cuts, len(cuts)):
@@ -1025,7 +1044,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         for j in range(4):
             code = (duo.ALL_HOT_CODE if all_hot else duo.RESIDENT_WATCH_CODE if resident and watch else
                     duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
-                    duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
+                    duo.DISTINCT_CODE if distinct else duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
                     duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
                     duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
                     0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
@@ -1051,6 +1070,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         elif balance:
             names = duo.BALANCE_NAMES
             rows[3:4] = duo.BALANCE_PLANS
+        elif distinct:
+            names = duo.DISTINCT_NAMES
+            rows[3:4] = duo.DISTINCT_PLANS
         elif partition:
             names = duo.PHASE_NAMES if phase_cuts else duo.PARTITION_NAMES
             rows[3:4] = duo.PHASE_PLANS if phase_cuts else duo.PARTITION_PLANS
@@ -1124,6 +1146,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 source = 8993
             if hot:
                 bundle = "b"
+            if distinct:
+                bundle, source = "c", 24001
             rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
         if hot:
@@ -1342,7 +1366,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows.extend(releases)
             for j, src in enumerate(indices):
                 win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
-                label = f"case={name},ordinal={j},source={'ab'[src]}"
+                letter = "cdef"[j] if distinct else "ab"[src]
+                label = f"case={name},ordinal={j},source={letter}"
                 rows.append(f"SDOV,UPSTREAM,{label},rows=512,gate_nonzero=512,up_nonzero=512,"
                             "cutoff_negative=10,gated_nonzero=502,code_nonzero=250,"
                             "scale_nonzero=16,cutoff_with_up=10")
@@ -1432,6 +1457,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 else sd.JOIN_END if sliced else duo.END)
     if length or phase_cuts:
         terminal = sd.END
+    if distinct:
+        terminal = sd.JOIN_END
     if balance:
         terminal = duo.BALANCE_END
     if resident:
@@ -1512,6 +1539,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-hot": b"T64STATUS1T64WORK1sd-chain-hot",
                        "sd-chain-partition": b"T64STATUS1T64WORK1sd-chain-partition",
                        "sd-chain-phase": b"T64STATUS1T64WORK1sd-chain-phase",
+                       "sd-chain-distinct": b"T64STATUS1T64WORK1sd-chain-distinct",
                        "sd-chain-balance": b"T64STATUS1T64WORK1sd-chain-balance",
                        "sd-chain-resident": b"T64STATUS1T64WORK1sd-chain-resident",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
@@ -2567,6 +2595,40 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-phase-split", raw.replace(old, new, 1))
+
+    def test_chain_distinct_validates_adjacent_reuse_and_ordinal_labels(self):
+        raw = duo_fixture(distinct=True)
+        data = runner.logs.verify("sd-chain-distinct", raw)
+        self.assertTrue(data["trace_usable"])
+        self.assertEqual([f["bundle"] for f in data["files"]], list("cdef"))
+        self.assertEqual(list(data["oracle"]), ["cd", "de", "ef"])
+        for j, key in enumerate(data["oracle"], 1):
+            for table in data["oracle"][key].values():
+                self.assertEqual([p["job"] for p in table], list(range(10*j, 10*j+10)))
+        for case, k in zip(data["cases"], (144, 160, 160, 144), strict=True):
+            self.assertEqual(case["sources"], list("cdef"))
+            self.assertEqual(case["sectors_per_descriptor"][0], k)
+            self.assertEqual(len(case["trace"]["jobs"]), 40)
+        for old, new in ((b"from_lba=27000", b"from_lba=27001"),
+                         (b"to_lba=33000", b"to_lba=24000"),
+                         (b"from=e,to=f,kind=k160,job=30", b"from=e,to=f,kind=k160,job=20"),
+                         (b"equal=2,different=142", b"equal=144,different=0"),
+                         (b"equal=2,different=142", b"equal=1,different=143"),
+                         (b"bundle=c,source_lba=24001", b"bundle=a,source_lba=24001"),
+                         (b"ordinal=3,source=f", b"ordinal=3,source=d")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-distinct", raw.replace(old, new, 1))
+
+    def test_chain_distinct_identical_descriptor_ends_before_timing(self):
+        prefix = duo_fixture(distinct=True).split(b"SDOV,FILE,")[0]
+        raw = prefix.replace(b"whole=0", b"whole=1", 1) + (
+            b"SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=1\n"
+            b"SDOV,UNSUPPORTED,reason=identical_descriptor\nSDOV,END,mode=fallback,cases=0,errors=0\n")
+        data = runner.logs.verify("sd-chain-distinct", raw)
+        self.assertFalse(data["timing_usable"])
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-chain-distinct", raw.replace(b"jobs=1\n", b"jobs=2\n"))
 
     def test_chain_phase_fixed_interior_and_variable_ownership(self):
         raw = duo_fixture(phase_cuts=True)

@@ -39,6 +39,9 @@ SECTORS = sd.WINDOW_EXTENTS["hybrid"]
 PARTITIONS = {"hybrid": SECTORS, "compact": (144,)+(256,)*9, "aligned": (204,)+(255,)*8+(204,)}
 PHASE_CUTS = {f"k{k}": (k,)+(256,)*8+(400-k,) for k in (144, 160, 176, 204)}
 PHASE_NAMES = tuple(f"k{k}_{i}" for i, k in enumerate((144, 160, 176, 204, 204, 176, 160, 144)))
+DISTINCT_NAMES = ("k144_0", "k160_1", "k160_2", "k144_3")
+DISTINCT_SOURCES = "cdef"
+DISTINCT_OFFSETS = (9792, 12240, 14688, 17136)
 CHAIN_CUTS = {**PARTITIONS, **PHASE_CUTS}
 BALANCE_BLOCKS = ("HCSSCH", "CSHHSC", "SHCCHS")
 BALANCE_NAMES = tuple(f"{s.lower()}{i}" for i, s in enumerate("".join(BALANCE_BLOCKS)))
@@ -749,6 +752,18 @@ PHASE_PLANS = (
     "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111",
     "SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10")
 CHAIN_PROBE_CLEAR = 0x8003aa00
+DISTINCT_CLEAR = 0x8003ae00
+DISTINCT_CODE = 0x800b01a0
+DISTINCT_RAM_MIN = 0xa00b7790
+DISTINCT_PLANS = (
+    "SDOV,CHAIN_PLAN,arms=" + "/".join(DISTINCT_NAMES) +
+    ",windows=9792/12240/14688/17136,jobs=40,bands=112,pi=148,calls=2304,head=8,"
+    "prefix_jobs=6,prefix_sectors=1424/1440,tail_jobs=4,poll_us=50,recorder=1111,"
+    f"clear={DISTINCT_CLEAR:#010x}", CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "all-tile"),
+    "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=1111",
+    "SDOV,CHAIN_DISTINCT_PLAN,sources=c/d/e/f,windows=9792/12240/14688/17136,"
+    "k=144/160/160/144,center=8x256,tail=400-k,jobs=10,slice=6/4")
 RESIDENT_CLEAR = 0x80039800
 RESIDENT_CODE = 0x800ae1a0
 RESIDENT_RAM_MIN = 0xa00b5790
@@ -826,18 +841,50 @@ def _preflight(rows, gated, active=False):
     return checks
 
 
-def _oracle(rows, kind=None):
+def _distinct_preflight(rows):
+    """The FAT allocation can have a break between windows, never inside one."""
+    pre = dict(whole=0, transitions=[])
+    mapped = {}
+    for src, dst in zip(DISTINCT_SOURCES, DISTINCT_SOURCES[1:]):
+        prefix = f"SDOV,CHAIN_DISTINCT_PREFLIGHT,from={src},to={dst},"
+        line = next(rows, "")
+        if not line.startswith(prefix):
+            raise ValueError("missing adjacent file-window comparison")
+        fields = sd.record("SDOV,MAP,"+line[len(prefix):], "MAP", "from_lba to_lba whole checked")
+        if fields["checked"] != 1 or fields["whole"] > 20:
+            raise ValueError("invalid distinct-window descriptor counts")
+        for key, label in (("from_lba", src), ("to_lba", dst)):
+            lba = fields[key]
+            if (not 0 < lba <= 2**32-2448 or mapped.setdefault(label, lba) != lba
+                    or any(abs(base-lba) < 2448 for k, base in mapped.items() if k != label)):
+                raise ValueError("overlapping or inconsistent file windows")
+        pre["whole"] += fields["whole"]
+        pre["transitions"].append(dict(source=src, target=dst, **fields))
+    for label, offset in zip(DISTINCT_SOURCES, DISTINCT_OFFSETS):
+        pre[label+"_offset"] = offset
+        pre[label+"_lba"] = mapped[label]
+    return pre
+
+
+def _oracle(rows, kind=None, transition=0):
     relative = 0
     descriptors = []
     cuts = CHAIN_CUTS[kind] if kind else SECTORS
-    for job, sectors in enumerate(cuts, len(cuts)):
-        r = sd.record(next(rows, ""), "SLICE_ORACLE",
+    for job, sectors in enumerate(cuts, (transition or 1)*len(cuts)):
+        line = next(rows, "")
+        if transition:
+            a, b = DISTINCT_SOURCES[transition-1:transition+1]
+            prefix = f"SDOV,SLICE_ORACLE,from={a},to={b},"
+            if not line.startswith(prefix):
+                raise ValueError("wrong source transition in slice proof")
+            line = "SDOV,SLICE_ORACLE,"+line[len(prefix):]
+        r = sd.record(line, "SLICE_ORACLE",
                       ("kind " if kind else "") + "job first sectors equal different")
         if r.get("kind") != kind:
             raise ValueError("wrong partition oracle")
         if ((r["job"], r["first"], r["sectors"]) != (job, relative, sectors) or
                 not r["different"] or r["equal"]+r["different"] != sectors):
-            raise ValueError("stale B descriptor cannot be distinguished from A")
+            raise ValueError("stale descriptor cannot be distinguished from predecessor")
         relative += sectors
         descriptors.append(r)
     return descriptors
@@ -866,11 +913,13 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False):
+def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distinct=False):
     """Read only the current case's live allocations, with both guards included."""
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
     if name in CHAIN_PROBE_NAMES:
         first = CHAIN_PROBE_RAM_MIN
+    elif distinct:
+        first = DISTINCT_RAM_MIN
     elif name in PARTITION_NAMES or name in PHASE_NAMES:
         first = PARTITION_RAM_MIN
     elif name in BALANCE_NAMES:
@@ -996,7 +1045,7 @@ def _chain_activation(rows, name, origin, kernel, cpu, gates):
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
     tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_WATCH_NAMES
-    mode = "tile" if hot or name in tiled else name[:-1]
+    mode = "tile" if hot or name in tiled or name in DISTINCT_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -1007,8 +1056,10 @@ def _chain_tile(rows, name, hot=False):
 
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
-                 partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False):
+                 partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
+                 distinct=False):
     rows = _PeekRows(lines) if probes else iter(lines)
+    phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
     if all_hot:
         tile = slots = resident = True
@@ -1020,6 +1071,10 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         else:
             names, plans, clear = RESIDENT_NAMES, RESIDENT_PLANS, RESIDENT_CLEAR
         layouts = {"k144": CHAIN_CUTS["k144"]}
+    elif distinct:
+        tile = slots = True
+        names, plans, clear = DISTINCT_NAMES, DISTINCT_PLANS, DISTINCT_CLEAR
+        layouts = {key: PHASE_CUTS[key] for key in ("k144", "k160")}
     elif balance:
         tile = slots = True
         names, plans, clear = BALANCE_NAMES, BALANCE_PLANS, BALANCE_CLEAR
@@ -1050,17 +1105,29 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         names, plans, clear = CHAIN_WATCH_NAMES, CHAIN_WATCH_PLANS, CHAIN_WATCH_CLEAR
     else:
         names, plans, clear = CHAIN_NAMES, (CHAIN_PLAN,), CHAIN_CLEAR
-    header = (sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans)
+    offset = DISTINCT_OFFSETS[0] if distinct else 4896
+    header = (sd.BOOT, sd.EXTENT_PLAN, f"SDOV,WINDOW,offset={offset},sectors=2448", *plans)
     if any(next(rows, "") != expected for expected in header):
         raise ValueError("incorrect four-expert plan")
     pre = None
-    if all_hot and lines[-1] != sd.FALLBACK:
+    if distinct and len(lines) > len(header) and lines[len(header)].startswith("SDOV,CHAIN_DISTINCT_PREFLIGHT,"):
+        pre = _distinct_preflight(rows)
+        if pre["whole"]:
+            if list(rows) != [f"SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs={pre['whole']}",
+                              "SDOV,UNSUPPORTED,reason=identical_descriptor", sd.FALLBACK]:
+                raise ValueError("indistinguishable descriptors cannot be timed")
+            return dict(mode="fallback", reason="identical_descriptor", timing_usable=False, preflight=pre)
+    elif distinct and lines[len(header):] == ["SDOV,CHAIN_DISTINCT_UNSUPPORTED,reason=poison,source=c",
+                                             "SDOV,UNSUPPORTED,reason=gated_window_unavailable", sd.FALLBACK]:
+        return dict(mode="fallback", reason="poison", timing_usable=False)
+    elif all_hot and lines[-1] != sd.FALLBACK:
         pre = sd.record(next(rows, ""), "HOT_PREFLIGHT", "a_offset b_offset a_lba b_lba sectors contiguous block")
         if (not 4896 < pre["a_lba"] == pre["b_lba"]-2448 <= 2**32-4896 or
                 (pre["a_offset"], pre["b_offset"], pre["sectors"], pre["contiguous"], pre["block"])
                 != (4896, 7344, 2448, 1, 1)):
             raise ValueError("invalid hot input windows")
-    elif not all_hot and len(lines) > len(header) and lines[len(header)].startswith("SDOV,CHAIN_PREFLIGHT,"):
+    elif (not distinct and not all_hot and len(lines) > len(header)
+          and lines[len(header)].startswith("SDOV,CHAIN_PREFLIGHT,")):
         pre = sd.record(next(rows), "CHAIN_PREFLIGHT", "a_offset b_offset a_lba b_lba whole checked")
         if ((pre["a_offset"], pre["b_offset"], pre["checked"]) != (4896, 7344, 1) or
                 not 4896 < pre["a_lba"] == pre["b_lba"]-2448 <= 2**32-4896 or
@@ -1101,15 +1168,23 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     if pre is None:
         raise ValueError("missing chain preflight")
     files, layout = [], []
-    sources = "baba" if hot else "abab"
-    for j, bundle in enumerate("abcd"):
+    sources = DISTINCT_SOURCES if distinct else "baba" if hot else "abab"
+    for j, bundle in enumerate(sources if distinct else "abcd"):
         source = sources[j]
         f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
         if f != dict(bundle=bundle, lba=pre[source+"_lba"], sectors=2448, offset=pre[source+"_offset"],
                      cart=HOT_BASES[j] if all_hot else HOT_CART if hot and not j else sd.BASE, contiguous=1, block=1):
             raise ValueError("incorrect chain file, extent or cart address")
         files.append(f)
-    if partition:
+    if distinct:
+        oracles, oracle = {}, []
+        for j in range(1, 4):
+            transition = sources[j-1:j+1]
+            pair = oracles[transition] = {k: _oracle(rows, k, j) for k in layouts}
+            if len({sum(r["equal"] for r in group) for group in pair.values()}) != 1:
+                raise ValueError("partition changed adjacent sector equality")
+            oracle.extend(pair["k144"])
+    elif partition:
         oracles = {kind: _oracle(rows, kind) for kind in layouts}
         oracle = next(iter(oracles.values()))
         if len({sum(r["equal"] for r in group) for group in oracles.values()}) != 1:
@@ -1123,7 +1198,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         ram = slot["ram"]
         code = (ALL_HOT_CODE if all_hot else RESIDENT_WATCH_CODE if resident and watch else
                 RESIDENT_CODE if resident else BALANCE_CODE if balance else
-                PARTITION_CODE if partition else
+                DISTINCT_CODE if distinct else PARTITION_CODE if partition else
                 CHAIN_PROBE_CODE if probes else
                 CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
                 CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
@@ -1160,7 +1235,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if length and next(rows, "") != (f"SDOV,CHAIN_LENGTH,case={name},experts={count},jobs={count*JOBS},"
                                          f"bands={count*BANDS},pi={count*37},calls={count*576}"):
             raise ValueError("wrong chain length or work count")
-        buffers = _chain_buffers(rows, name, tile=tile, watch=bool(watch), all_hot=all_hot) if slots else None
+        buffers = _chain_buffers(rows, name, tile=tile, watch=bool(watch), all_hot=all_hot,
+                                 distinct=distinct) if slots else None
         if all_hot:
             _hot_slot_checks(rows, name, "before", files)
         else:

@@ -81,6 +81,7 @@ IMAGES = {
     "sd-chain-hot": (507904, "76e40e0d4c7cc7d27ec7803d6bea7110e1031e511d19adc6beddc198fb3674a1"),
     "sd-chain-partition": (507904, "9b35af3057f0c940a230ebc20bd3544694fa33c4961e1b69e52752cecc577558"),
     "sd-chain-phase": (507904, "8475c164869ec75b6570a281a338f148311881d39e378aeacbc6a9a1de050a63"),
+    "sd-chain-distinct": (507904, "cfa16fbe1f16f78a2860ce04fbe7ee74c66f0ca369f083b066143421038be474"),
     "sd-chain-balance": (507904, "4da5613d9653b9dfbb2e24f617251a00089851ca979928a38179a43a2a1710b2"),
     "sd-chain-resident": (507904, "717109899468c8dac6476e81e8daf147df1739354ff9d44de7131028c963fbee"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),

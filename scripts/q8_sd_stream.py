@@ -371,9 +371,10 @@ def _chain_readback(rows, case, index):
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
 
 
-def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False, resident=False):
+def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False, resident=False, distinct=False):
+    phase_cuts = phase_cuts or distinct
     result = duo.verify_chain(lines, watch=_chain_readback, tile=tile, partition=partition,
-                              phase_cuts=phase_cuts, resident=resident)
+                              phase_cuts=phase_cuts, resident=resident, distinct=distinct)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
