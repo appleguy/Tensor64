@@ -13,6 +13,13 @@ _Static_assert(GATE_BYTES % 16 == 0 && DOWN_BYTES % 16 == 0,
 
 static _Alignas(16) int16_t rsp_activation[RSP_GATE_BLOCKS][RSP_K];
 static float rsp_activation_scale[RSP_GATE_BLOCKS];
+#ifdef SDOV_GATED
+static const int16_t (*rsp_codes)[RSP_K] = rsp_activation;
+static const float *rsp_scales = rsp_activation_scale;
+#else
+#define rsp_codes rsp_activation
+#define rsp_scales rsp_activation_scale
+#endif
 static _Alignas(16) struct {
     int16_t high[RSP_LANES];
     uint16_t middle[RSP_LANES];
@@ -47,7 +54,7 @@ static void prepare_rsp_consumer(void)
 static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
 {
 #ifdef __mips__
-    rsp_load_data(rsp_activation[first], RSP_ACT_BYTES, 0);
+    rsp_load_data((void *)rsp_codes[first], RSP_ACT_BYTES, 0);
     rsp_load_data((void *)codes, RSP_CODE_BYTES, 512);
     __rsp_run_async(SP_WSTATUS_CLEAR_INTR_BREAK);
     rsp_wait();
@@ -62,7 +69,7 @@ static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
             int64_t acc = 0;
             for (unsigned k = 0; k < RSP_K; ++k) {
                 int code = (codes[(b * RSP_K + k) * RSP_LANES + l] ^ 128) - 128;
-                acc += (int64_t)rsp_activation[first + b][k] * code * 16777216;
+                acc += (int64_t)rsp_codes[first + b][k] * code * 16777216;
             }
             uint32_t high = (uint64_t)acc >> 32;
             rsp_sums[b].high[l] = (int)(high & 0x7fff) - (int)(high & 0x8000);
@@ -147,8 +154,9 @@ static unsigned rsp_live_check_scales(void)
 #endif
 
 /* Independent round-to-FP32 scalar evaluation in logical row/K order. */
-static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
-                            const float logits[RSP_ROWS], int winner, bool smoke)
+static unsigned rsp_compare_input(const uint8_t *band, unsigned blocks,
+                                  const float logits[RSP_ROWS], int winner, bool smoke,
+                                  const int16_t input[][RSP_K], const float *input_scales)
 {
     float expected[RSP_ROWS];
     const uint8_t *scales = band + RSP_ROWS * blocks * RSP_K;
@@ -163,11 +171,11 @@ static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
             int32_t dot = 0;
             for (unsigned k = 0; k < RSP_K; ++k) {
                 int code = band[weight + k * RSP_LANES];
-                dot += rsp_activation[block][k] * (code < 128 ? code : code - 256);
+                dot += input[block][k] * (code < 128 ? code : code - 256);
             }
             unsigned i = 2 * ((tile * RSP_GROUPS + group) * RSP_LANES + lane);
             float scale = (1024u + 256u * (scales[i] & 3u) + scales[i + 1]) / 65536.0f;
-            result += dot * (rsp_activation_scale[block] * scale);
+            result += dot * (input_scales[block] * scale);
         }
         expected[row] = result;
         if (memcmp(&result, logits + row, sizeof(result)) != 0) {
@@ -188,6 +196,13 @@ static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
         }
     }
     return bad + (winner != (int)rsp_winner(expected));
+}
+
+static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
+                            const float logits[RSP_ROWS], int winner, bool smoke)
+{
+    return rsp_compare_input(band, blocks, logits, winner, smoke,
+                             rsp_activation, rsp_activation_scale);
 }
 
 #ifdef SDOV_RSP_CACHE

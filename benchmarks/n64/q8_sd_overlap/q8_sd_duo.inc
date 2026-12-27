@@ -55,8 +55,10 @@ static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t
 {
     unsigned whole = slice_compare_oracles();
     debugf("SDOV,SLICE_PREFLIGHT,offset=0,whole=%u,checked=1\n", whole);
+#ifndef SDOV_GATED
     if (!whole)
         return NULL;
+#endif
     const unsigned alternate = 2 * SD_BYTES;
     if (lba + 3 * EXTENT_SECTORS <= (1ull << 32) &&
         duo_contiguous(file, alternate + SD_BYTES, cluster_bytes) &&
@@ -69,6 +71,9 @@ static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t
         }
     } else {
         debugf("SDOV,SLICE_PREFLIGHT,offset=4896,whole=0,checked=0\n");
+#ifdef SDOV_GATED
+        return "gated_window_unavailable";
+#endif
     }
     debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
     return "identical_descriptor";
@@ -131,6 +136,9 @@ typedef struct {
 #ifdef SDOV_SLICE
     unsigned first_ack, tail_band, tail_head, tail_ack;
 #endif
+#ifdef SDOV_GATED
+    bool gated;
+#endif
 } duo_result;
 
 #ifdef SDOV_SLICE
@@ -172,6 +180,9 @@ static bool duo_run(duo_result *d, duo_policy policy)
 
     for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
         const duo_bundle *bundle = &bundles[b];
+#ifdef SDOV_GATED
+        rsp_select_base_input();
+#endif
 #ifdef SDOV_SLICE
         const unsigned cart_base = b ? b_cart : CART_SCRATCH;
 #else
@@ -261,6 +272,16 @@ static bool duo_run(duo_result *d, duo_policy policy)
                 d->a_end = r->end;
             if (observed < sent && !poll(r, &observed, sent))
                 return false;
+#ifdef SDOV_GATED
+            if (d->gated && band == GATE_BANDS) {
+                event gate = {.kind = GATE_PREP, .first = b, .offset = index, .part = index + 1};
+                gate.time.start = stamp();
+                rsp_gated_prepare(b, rsp_logits + b * BANDS);
+                gate.time.end = stamp();
+                if (!add_event(r, gate))
+                    return false;
+            }
+#endif
         }
     }
     return observed == DUO_BUNDLES * DUO_JOBS;
@@ -268,7 +289,11 @@ static bool duo_run(duo_result *d, duo_policy policy)
 
 static bool duo_measure(const char *name, duo_policy policy)
 {
+#ifdef SDOV_GATED
+    duo_result d = {.gated = name[0] == 'g'};
+#else
     duo_result d = {0};
+#endif
     case_result *r = &d.common;
     disable_interrupts();
     uint32_t fast;
@@ -285,6 +310,11 @@ static bool duo_measure(const char *name, duo_policy policy)
 
     unsigned sd_bad[DUO_BUNDLES] = {0}, guard_bad[DUO_BUNDLES] = {0}, fp_bad = 0;
     memset(rsp_bad, 0, sizeof(rsp_bad));
+#ifdef SDOV_GATED
+    rsp_gated_reference reference[DUO_BUNDLES];
+    unsigned checked = 0;
+    memset(rsp_gate_bad, 0, sizeof(rsp_gate_bad));
+#endif
     if (ok) {
         for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
             const duo_bundle *bundle = &bundles[b];
@@ -294,11 +324,32 @@ static bool duo_measure(const char *name, duo_policy policy)
         }
         for (unsigned i = 0; i < r->used; ++i) {
             const event *e = &events[i];
+#ifdef SDOV_GATED
+            if (e->kind == GATE_PREP) {
+                unsigned b = e->first;
+                rsp_gate_bad[b] = rsp_gated_check(b, rsp_logits + b * BANDS, &reference[b]);
+                fp_bad += rsp_gate_bad[b];
+                ++checked;
+                continue;
+            }
+#endif
             if (e->kind != RSP_CONSUME)
                 continue;
-            rsp_bad[e->first] = rsp_compare(bundles[e->first / BANDS].oracle + e->offset,
-                                           rsp_blocks(e->first % BANDS), rsp_logits[e->first],
-                                           (int)e->part - 1, false);
+            unsigned b = e->first / BANDS, band = e->first % BANDS;
+            const uint8_t *original = bundles[b].oracle + e->offset;
+            const float *logits = rsp_logits[e->first];
+            int winner = (int)e->part - 1;
+#ifdef SDOV_GATED
+            if (d.gated && band >= GATE_BANDS) {
+                if (checked <= b) {
+                    rsp_bad[e->first] = 1;
+                } else {
+                    rsp_bad[e->first] = rsp_compare_input(original, rsp_blocks(band), logits, winner,
+                                                         false, reference[b].codes, reference[b].scales);
+                }
+            } else
+#endif
+                rsp_bad[e->first] = rsp_compare(original, rsp_blocks(band), logits, winner, false);
             fp_bad += rsp_bad[e->first];
         }
     }
@@ -306,6 +357,9 @@ static bool duo_measure(const char *name, duo_policy policy)
     bool disarmed = clean && !list_active && !fast_armed && !timing_tuned;
     unsigned errors = !ok + !disarmed + (bytes_bad != 0) + (fp_bad != 0) +
                       (d.bands != DUO_BANDS || d.pi != 74 || d.calls != 1152);
+#ifdef SDOV_GATED
+    errors += checked != (d.gated ? DUO_BUNDLES : 0);
+#endif
 #ifdef SDOV_SLICE
     const char *label = policy == DUO_SINGLE ? "single" : "dual";
 #else
@@ -333,7 +387,10 @@ static bool duo_measure(const char *name, duo_policy policy)
 
 static unsigned duo_suite(unsigned *cases)
 {
-#ifdef SDOV_SLICE
+#ifdef SDOV_GATED
+    static const char *const names[] = {"base0", "gated1", "gated2", "base3"};
+    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+#elif defined(SDOV_SLICE)
     static const char *const names[] = {"dual0", "single1", "single2", "dual3"};
     static const duo_policy order[] = {DUO_EARLY, DUO_SINGLE, DUO_SINGLE, DUO_EARLY};
 #else

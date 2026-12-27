@@ -347,6 +347,9 @@ static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *wor
 
 #if defined(SDOV_RSP) && !defined(__mips__)
 #include "q8_sd_rsp.inc"
+#ifdef SDOV_GATED
+#include "q8_sd_gated.inc"
+#endif
 #endif
 
 #ifndef __mips__
@@ -583,6 +586,9 @@ int main(int argc, char **argv)
 #else
     unsigned rsp_bad = rsp_smoke();
 #endif
+#ifdef SDOV_GATED
+    rsp_bad += rsp_gated_smoke();
+#endif
     printf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", rsp_bad);
     return rsp_bad != 0;
 #else
@@ -601,6 +607,10 @@ int main(int argc, char **argv)
 
 #ifdef SDOV_RSP
 #include "q8_sd_rsp.inc"
+#ifdef SDOV_GATED
+#include "q8_sd_gated.inc"
+static unsigned rsp_gate_bad[DUO_BUNDLES];
+#endif
 #ifdef SDOV_DUO
 static float rsp_logits[DUO_BANDS][RSP_ROWS];
 static unsigned rsp_bad[DUO_BANDS];
@@ -636,6 +646,9 @@ typedef struct {
 typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
 #ifdef SDOV_RSP
                , RSP_CONSUME
+#endif
+#ifdef SDOV_GATED
+               , GATE_PREP
 #endif
 #ifdef SDOV_RSP_LOOKAHEAD
                , PI_LOOKAHEAD
@@ -1467,12 +1480,27 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
             unsigned band = e->first;
 #endif
             debugf("SDOV,RSP,case=%s,bg=%u,band=%u,role=%s,offset=0x%08x,bytes=%u,calls=%u,"
-                   "lo=%lu,hi=%lu,winner=%d,bad=%u\n", name, bg, e->first,
+                   "lo=%lu,hi=%lu,winner=%d,bad=%u"
+#ifdef SDOV_GATED
+                   ",input=%s"
+#endif
+                   "\n", name, bg, e->first,
                    band < GATE_BANDS / 2 ? "gate" : band < GATE_BANDS ? "up" : "down",
                    e->offset, e->n, rsp_blocks(band), lo, hi, (int)e->part - 1,
-                   rsp_bad[e->first]);
+                   rsp_bad[e->first]
+#ifdef SDOV_GATED
+                   , name[0] == 'g' && band >= GATE_BANDS ? "gated" : "base"
+#endif
+                   );
             break;
         }
+#endif
+#ifdef SDOV_GATED
+        case GATE_PREP:
+            debugf("SDOV,GATE,case=%s,expert=%u,after=%u,before=%u,lo=%lu,hi=%lu,"
+                   "inputs=512,blocks=16,sp_bytes=1024,bad=%u\n",
+                   name, e->first, e->offset, e->part, lo, hi, rsp_gate_bad[e->first]);
+            break;
 #endif
 #ifdef SDOV_CONSUMER
 #ifdef SDOV_JOIN
@@ -1753,7 +1781,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_SLICE
+#ifdef SDOV_GATED
+    t64_status_init("q8_sd_gated", T64_BUILD_SHA);
+#elif defined(SDOV_SLICE)
     t64_status_init("q8_sd_slice", T64_BUILD_SHA);
 #elif defined(SDOV_DUO)
     t64_status_init("q8_sd_duo", T64_BUILD_SHA);
@@ -1813,7 +1843,9 @@ int main(void)
 #ifdef SDOV_RSP
 #ifdef SDOV_DUO
     debugf("SDOV,DUO_PLAN,arms="
-#ifdef SDOV_SLICE
+#ifdef SDOV_GATED
+           "base0/gated1/gated2/base3"
+#elif defined(SDOV_SLICE)
            "dual0/single1/single2/dual3"
 #else
            "drain0/head1/early2/early3/head4/drain5"
@@ -1823,7 +1855,17 @@ int main(void)
            "poll_us=50,head=all,recorder=off,clear=0x%08lx\n",
            (unsigned long)(uintptr_t)rsp_consume_clear);
 #ifdef SDOV_SLICE
-    debugf("SDOV,SLICE_PLAN,arms=dual0/single1/single2/dual3,head=9,prefix_jobs=6,prefix_sectors=1382,tail_jobs=5\n");
+    debugf("SDOV,SLICE_PLAN,arms="
+#ifdef SDOV_GATED
+           "base0/gated1/gated2/base3"
+#else
+           "dual0/single1/single2/dual3"
+#endif
+           ",head=9,prefix_jobs=6,prefix_sectors=1382,tail_jobs=5\n");
+#endif
+#ifdef SDOV_GATED
+    debugf("SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
+           "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic\n");
 #endif
 #else
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
@@ -1919,6 +1961,9 @@ int main(void)
 #ifdef SDOV_SLICE
             && strcmp(reason, "identical_descriptor") != 0
 #endif
+#ifdef SDOV_GATED
+            && strcmp(reason, "gated_window_unavailable") != 0
+#endif
             ) {
             prepare_rsp_consumer();
 #ifdef SDOV_RSP_RESIDENT
@@ -1927,6 +1972,9 @@ int main(void)
             errors = rsp_cache_suite();
 #else
             errors = rsp_smoke();
+#endif
+#ifdef SDOV_GATED
+            errors += rsp_gated_smoke();
 #endif
             debugf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", errors);
         }

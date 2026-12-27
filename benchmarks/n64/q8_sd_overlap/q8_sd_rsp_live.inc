@@ -26,7 +26,7 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
                 return -1;
             for (unsigned b = 0; b < RSP_GROUPS; ++b) {
                 const uint8_t *weight = scales + 2 * RSP_LANES * (tile * RSP_GROUPS + b);
-                float xs = rsp_activation_scale[first + b];
+                float xs = rsp_scales[first + b];
 #define RSP_ADD_LANE(sum, lane) do {                                          \
     int32_t dot = (int32_t)rsp_sums[b].high[lane] * 256 +                     \
                   (rsp_sums[b].middle[lane] >> 8);                           \

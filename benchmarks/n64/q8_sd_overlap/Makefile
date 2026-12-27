@@ -13,9 +13,9 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice watch scan retire
+.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice sd-gated watch scan retire
 all: q8_sd_overlap.z64
-RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire q8_sd_rsp_cache q8_sd_duo q8_sd_slice
+RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated
 GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window $(RSP_GUESTS)
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
@@ -42,7 +42,8 @@ Q8_CACHE_CLEAR_INDEX ?= 0x1000
 # Move the alias one cache period closer so the ROM keeps its fixed payload offset.
 q8_sd_duo.z64: N64_ROM_TITLE = "T64 Q8 SD Duo"
 q8_sd_slice.z64: N64_ROM_TITLE = "T64 Q8 SD Slice"
-Q8_CACHE_ROMS := q8_sd_rsp_cache q8_sd_duo q8_sd_slice
+q8_sd_gated.z64: N64_ROM_TITLE = "T64 Q8 SD Gated"
+Q8_CACHE_ROMS := q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated
 $(addsuffix .z64,$(Q8_CACHE_ROMS)): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x14000 --defsym=q8_clear_index=$(Q8_CACHE_CLEAR_INDEX) $(N64_LDFLAGS)
 q8_sd_watch.z64: N64_ROM_TITLE = "T64 Q8 SD Watch"
 q8_sd_scan.z64: N64_ROM_TITLE = "T64 Q8 SD HEAD Scan"
@@ -102,6 +103,7 @@ $(BUILD_DIR)/q8_sd_rsp_cache.o $(BUILD_DIR)/q8_sd_rsp_cache_host: RSP_LOOK_DEFIN
 Q8_DUO_DEFINES := -DSDOV_RSP_LOOKAHEAD -DSDOV_RSP_CACHE -DSDOV_DUO
 $(BUILD_DIR)/q8_sd_duo.o $(BUILD_DIR)/q8_sd_duo_host: RSP_LOOK_DEFINE := $(Q8_DUO_DEFINES)
 $(BUILD_DIR)/q8_sd_slice.o $(BUILD_DIR)/q8_sd_slice_host: RSP_LOOK_DEFINE := $(Q8_DUO_DEFINES) -DSDOV_SLICE
+$(BUILD_DIR)/q8_sd_gated.o $(BUILD_DIR)/q8_sd_gated_host: RSP_LOOK_DEFINE := $(Q8_DUO_DEFINES) -DSDOV_SLICE -DSDOV_GATED
 $(BUILD_DIR)/q8_sd_watch.o $(BUILD_DIR)/q8_sd_watch_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH
 $(BUILD_DIR)/q8_sd_scan.o $(BUILD_DIR)/q8_sd_scan_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH -DSDOV_SCAN
 $(BUILD_DIR)/q8_sd_retire.o $(BUILD_DIR)/q8_sd_retire_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH -DSDOV_SCAN -DSDOV_RETIRE
@@ -113,7 +115,9 @@ $(BUILD_DIR)/q8_sd_watch.o $(BUILD_DIR)/q8_sd_scan.o $(BUILD_DIR)/q8_sd_retire.o
 $(BUILD_DIR)/q8_sd_rsp_live.o $(BUILD_DIR)/q8_sd_rsp_live_host: $(SOURCE_DIR)/q8_sd_rsp_live.inc
 $(BUILD_DIR)/q8_sd_rsp_resident.o $(BUILD_DIR)/q8_sd_rsp_resident_host: $(SOURCE_DIR)/q8_sd_rsp_resident.inc
 $(addsuffix .o,$(Q8_CACHE_OBJECTS)) $(addsuffix _host,$(Q8_CACHE_OBJECTS)): $(SOURCE_DIR)/q8_sd_rsp_cache.inc $(SOURCE_DIR)/q8_sd_rsp_live.inc
-$(BUILD_DIR)/q8_sd_duo.o $(BUILD_DIR)/q8_sd_slice.o: $(SOURCE_DIR)/q8_sd_duo.inc
+$(BUILD_DIR)/q8_sd_duo.o $(BUILD_DIR)/q8_sd_slice.o $(BUILD_DIR)/q8_sd_gated.o: $(SOURCE_DIR)/q8_sd_duo.inc
+$(BUILD_DIR)/q8_sd_gated.o $(BUILD_DIR)/q8_sd_gated_host: $(SOURCE_DIR)/q8_sd_gated.inc $(SOURCE_DIR)/../tinybrain/q8_head_dot.h
+$(BUILD_DIR)/q8_sd_gated_host: HOST_LDLIBS += -lm
 
 $(BUILD_DIR)/q8_sd_overlap.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
@@ -162,10 +166,12 @@ rsp-resident: $(BUILD_DIR)/q8_sd_rsp_resident_host q8_sd_rsp_resident.z64
 rsp-cache: Q8_CACHE_GUEST = q8_sd_rsp_cache
 duo: Q8_CACHE_GUEST = q8_sd_duo
 sd-slice: Q8_CACHE_GUEST = q8_sd_slice
+sd-gated: Q8_CACHE_GUEST = q8_sd_gated
 rsp-cache: $(BUILD_DIR)/q8_sd_rsp_cache_host q8_sd_rsp_cache.z64
 duo: $(BUILD_DIR)/q8_sd_duo_host q8_sd_duo.z64
 sd-slice: $(BUILD_DIR)/q8_sd_slice_host q8_sd_slice.z64
-rsp-cache duo sd-slice:
+sd-gated: $(BUILD_DIR)/q8_sd_gated_host q8_sd_gated.z64
+rsp-cache duo sd-slice sd-gated:
 	$(BUILD_DIR)/$(Q8_CACHE_GUEST)_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify $(Q8_CACHE_GUEST).z64
 	python3 $(SOURCE_DIR)/verify_q8_rsp_cache.py $(N64_OBJDUMP) $(BUILD_DIR)/$(Q8_CACHE_GUEST).elf
@@ -177,7 +183,7 @@ watch scan retire: %: $(BUILD_DIR)/q8_sd_%_host q8_sd_%.z64
 $(BUILD_DIR)/q8_sd_rsp_look_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD
 $(addsuffix _host,$(basename $(RSP_OBJECTS))): $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
 	@mkdir -p $(@D)
-	$(HOST_CC) $(HOST_CFLAGS) -fno-fast-math -ffp-contract=off -DSDOV_RSP $(RSP_LOOK_DEFINE) $< -o $@
+	$(HOST_CC) $(HOST_CFLAGS) -fno-fast-math -ffp-contract=off -DSDOV_RSP $(RSP_LOOK_DEFINE) $< -o $@ $(HOST_LDLIBS)
 
 $(BUILD_DIR)/q8_sd_overlap_host: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
