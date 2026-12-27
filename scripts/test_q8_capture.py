@@ -679,6 +679,42 @@ class FakeLink:
         return self.frames.popleft()
 
 
+def placement_fixture(synthetic=False):
+    sd, place = runner.logs.q8_sd_log, runner.logs.q8_sd_place
+    lines = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, place.PLAN]
+    if synthetic:
+        lines.extend(["SDOV,UNSUPPORTED,reason=sc64_signature", *[sd.RSP_RAW]*3,
+                      sd.CACHE_SMOKE, runner.logs.q8_sd_duo.GATE_SMOKE, sd.RSP_SMOKE])
+    else:
+        lines.extend(["SDOV,SLICE_PREFLIGHT,offset=0,whole=1,checked=1",
+                      "SDOV,SLICE_PREFLIGHT,offset=4896,whole=0,checked=1"])
+    kind = "synthetic" if synthetic else "file"
+    lines.append(f"SDOV,PLACE_LAYOUT,source={kind},code_a=0x800621a0,scale_a=0x800625a0,"
+                 "code_b=0x80062de0,scale_b=0x800631e0,weights_a=0x801b0000,"
+                 "weights_b=0x80416000,logits_a=0x8005d9e8,logits_b=0x8005f5e8")
+    if not synthetic:
+        lines.extend(["SDOV,PLACE_SOURCE,expert=0,offset=2448,lba=12448,sectors=2448",
+                      "SDOV,PLACE_SOURCE,expert=1,offset=4896,lba=14896,sectors=2448"])
+    lines.append(place.PREP)
+    stamp = sd.MASK-7
+    for name in place.NAMES:
+        swap = int(name.startswith("swap"))
+        lines.append(f"SDOV,PLACE_CASE,case={name},swap={swap},bands=24,calls=384")
+        for expert in range(2):
+            slot = expert ^ swap
+            for band in range(16, 28):
+                end = (stamp+20+slot*4) & sd.MASK
+                lines.append(f"SDOV,PLACE_BAND,case={name},expert={expert},band={band},slot={slot},"
+                             f"lo={stamp},hi={end},winner={band},bad=0")
+                stamp = end+1
+        lines.append(f"SDOV,PLACE_END,case={name},operand_bad=0,logit_bad=0,payload_bad=0,"
+                     "guard_bad=0,pi_idle=1,errors=0")
+    if synthetic:
+        lines.append("SDOV,PLACE_SMOKE,cases=4,errors=0")
+    lines.append(sd.FALLBACK if synthetic else sd.JOIN_END)
+    return ("\n".join(lines)+"\n").encode()
+
+
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
@@ -879,6 +915,7 @@ class Capture(unittest.TestCase):
                        "sd-slice": b"T64STATUS1T64WORK1sd-slice",
                        "sd-gated": b"T64STATUS1T64WORK1sd-gated",
                        "sd-gated-watch": b"T64STATUS1T64WORK1sd-gated-watch",
+                       "sd-place": b"T64STATUS1T64WORK1sd-place",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1368,6 +1405,32 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_place_matches_slots_winners_and_wraparound(self):
+        raw = placement_fixture()
+        result = self.invoke("sd-place", output=raw)["result"]
+        self.assertEqual([result["summary"][k]["swap_minus_normal"] for k in "ab"], [48, -48])
+        self.assertEqual(result["logits"], 6144)
+        self.assertTrue(result["timing_usable"])
+        self.invoke("idle", output=IDLE, start="sd-place", after=self.out / "capture.json")
+        for a, b in [(b"0x80062de0", b"0x800621a0"), (b"0x80416000", b"0x801b0000"),
+                     (b"4896,whole=0", b"4896,whole=1"), (b"lba=14896", b"lba=14897"),
+                     (b"slot=1", b"slot=0"), (b"winner=16", b"winner=17"),
+                     (b"guard_bad=0", b"guard_bad=1"), (b"operand_bad=0", b"operand_bad=1"),
+                     (b"hi=12,", b"hi=4294967288,"), (b"pi_idle=1", b"pi_idle=0"),
+                     (b"band=22", b"band=21"), (b"source=file", b"source=synthetic")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-place", raw.replace(a, b, 1))
+
+    def test_place_synthetic_arithmetic_is_not_timing(self):
+        raw = placement_fixture(synthetic=True)
+        result = runner.logs.verify("sd-place", raw)
+        self.assertEqual((result["smoke_cases"], result["logits"]), (4, 6144))
+        self.assertFalse(result["timing_usable"])
+        self.assertNotIn("summary", result)
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-place", raw.replace(b"payload_bad=0", b"payload_bad=2", 1))
+
 
     def test_gated_two_window_trace_and_fifo(self):
         raw = duo_fixture(watch=True)
