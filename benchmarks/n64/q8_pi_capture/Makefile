@@ -1,0 +1,63 @@
+N64_INST ?= $(HOME)/.local/share/n64-toolchain
+export N64_INST
+.DEFAULT_GOAL := all
+SOURCE_DIR := .
+BUILD_DIR := obj
+N64_ROM_TITLE = "T64 Q8 PI Capture"
+N64_ROM_SAVETYPE =
+include $(N64_INST)/include/n64.mk
+
+T64_BUILD_SHA ?= $(shell git -C $(SOURCE_DIR) rev-parse --short=8 HEAD)
+CFLAGS += -DT64_BUILD_SHA=\"$(T64_BUILD_SHA)\"
+HOST_CC ?= cc
+HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
+ROMS = q8_pi_capture.z64 q8_pi_capture_image_c.z64
+COMMON = $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
+
+.PHONY: all test
+all: $(ROMS)
+
+# The packer's offset excludes the 4 KiB boot header. ROM offset is 0x60000.
+$(ROMS): %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
+	$(N64_SYM) $< $<.sym
+	$(N64_OBJCOPY) --strip-all $< $<.stripped
+	$(N64_ELFCOMPRESS) -o $(dir $<) -c 0 $<.stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --offset 389120 $(BUILD_DIR)/payload.bin
+
+$(BUILD_DIR)/q8_pi_capture.elf: $(BUILD_DIR)/q8_pi_capture.o $(COMMON)
+$(BUILD_DIR)/q8_pi_capture_image_c.elf: $(BUILD_DIR)/q8_pi_capture_image_c.o $(COMMON)
+$(BUILD_DIR)/q8_pi_capture.elf $(BUILD_DIR)/q8_pi_capture_image_c.elf: LDFLAGS += --wrap=debug_assert_func_f
+
+$(BUILD_DIR)/q8_pi_capture.o: $(SOURCE_DIR)/q8_pi_capture.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/q8_pi_capture_image_c.o: $(SOURCE_DIR)/q8_pi_capture.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DQ8PI_IMAGE_C -c $< -o $@
+
+$(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/t64_status_romfs.o: $(SOURCE_DIR)/../common/t64_status.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DT64_STATUS_FONTS_ROMFS -c $< -o $@
+
+$(BUILD_DIR)/payload.bin: $(SOURCE_DIR)/payload.py
+	@mkdir -p $(@D)
+	python3 $< generate $@
+
+test: $(BUILD_DIR)/q8_pi_capture_host $(BUILD_DIR)/payload.bin $(ROMS)
+	$(BUILD_DIR)/q8_pi_capture_host $(BUILD_DIR)/payload.bin
+	python3 $(SOURCE_DIR)/payload.py verify $(ROMS)
+
+$(BUILD_DIR)/q8_pi_capture_host: $(SOURCE_DIR)/q8_pi_capture.c
+	@mkdir -p $(@D)
+	$(HOST_CC) $(HOST_CFLAGS) $< -o $@
+
+-include $(wildcard $(BUILD_DIR)/*.d)
