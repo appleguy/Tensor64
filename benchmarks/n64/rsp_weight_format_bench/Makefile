@@ -37,6 +37,32 @@ $(BUILD_DIR)/q8_preinterleaved_test.elf: $(BUILD_DIR)/q8_preinterleaved_test.o \
 $(BUILD_DIR)/q8_preinterleaved_test.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/q8_preinterleaved_test.o: $(SOURCE_DIR)/q8_block_test.c $(BUILD_DIR)/q8_band_generated.h
 	$(CC) $(CFLAGS) -DQ8_PREINTERLEAVED -I$(BUILD_DIR) -c $< -o $@
+# Standalone matched RSP schedules. Build the ROM entirely under BUILD_DIR.
+q8-issue: $(BUILD_DIR)/q8_issue.z64
+.PHONY: q8-issue q8-issue-host
+$(BUILD_DIR)/q8_issue.z64: $(BUILD_DIR)/q8_issue.elf
+$(BUILD_DIR)/q8_issue.z64: N64_ROM_TITLE = "T64 Q8 RSP Issue"
+$(BUILD_DIR)/q8_issue.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_issue.z64:
+	$(N64_SYM) $< $<.sym
+	$(N64_OBJCOPY) --strip-all $< $<.stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $<.stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym
+$(BUILD_DIR)/q8_issue.elf: $(BUILD_DIR)/q8_issue.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_issue.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+    $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_issue.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_issue.o: CFLAGS += -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8issue27\"
+Q8_ISSUE_FLAGS := -DQ8_PREINTERLEAVED -DQ8_ISSUE -I$(BUILD_DIR)
+Q8_ISSUE_SOURCE := $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_issue_bench.inc $(BUILD_DIR)/q8_band_generated.h
+$(BUILD_DIR)/q8_issue.o: $(Q8_ISSUE_SOURCE)
+	$(CC) $(CFLAGS) $(Q8_ISSUE_FLAGS) -c $< -o $@
+q8-issue-host: $(BUILD_DIR)/q8_issue_host
+	$(BUILD_DIR)/q8_issue_host
+$(BUILD_DIR)/q8_issue_host: $(Q8_ISSUE_SOURCE)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+	    -fsanitize=address,undefined $(Q8_ISSUE_FLAGS) $< -o $@ -lm
+
 q8_reduce_test.z64: $(BUILD_DIR)/q8_reduce_test.elf
 q8_reduce_test.z64: N64_ROM_TITLE = "T64 Q8 Reducer"
 q8_reduce_test.z64: N64_ROM_SAVETYPE =

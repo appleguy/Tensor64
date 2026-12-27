@@ -9,12 +9,17 @@
 
 #ifdef __mips__
 #include <libdragon.h>
+#ifndef Q8_ISSUE
 DEFINE_RSP_UCODE(rsp_wfmt_q8_block);
+#endif
 #ifdef Q8_PREINTERLEAVED
 #include "../common/t64_status.h"
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
+#ifdef Q8_ISSUE
+DEFINE_RSP_UCODE(rsp_wfmt_q8_issue);
+#endif
 #ifdef Q8_PI_PIPE_RESIDENT
 DEFINE_RSP_UCODE(rsp_q8_resident);
 #endif
@@ -52,15 +57,20 @@ _Static_assert(sizeof(dmem_input) == OUT_OFFSET, "DMEM output base");
 _Static_assert(sizeof(dmem_sums) == 32, "DMEM result stride");
 _Static_assert(OUT_OFFSET + SLAB * sizeof(dmem_sums) <= 4096, "DMEM capacity");
 
+#ifndef Q8_ISSUE
 static _Alignas(16) dmem_input input;
+#endif
 static _Alignas(16) dmem_sums sums[SLAB];
 static int8_t weights[ROWS][COLS];
 static int8_t active[COLS];
 static float original[COLS];
 static float active_scale[BLOCKS], weight_scale[ROWS][BLOCKS];
+#ifndef Q8_ISSUE
 static float q8_logits[ROWS], reference_logits[ROWS], float_logits[ROWS];
+#endif
 static unsigned mismatches;
 
+#ifndef Q8_ISSUE
 static void execute(unsigned count)
 {
     input.count = count;
@@ -88,6 +98,8 @@ static void execute(unsigned count)
 #endif
 }
 
+#endif
+
 static int32_t unpack_sum(int block, int lane)
 {
     int32_t high = sums[block].high[lane];
@@ -106,6 +118,7 @@ static inline int32_t unpack_live_sum(int block, int lane)
 }
 #endif
 
+#ifndef Q8_ISSUE
 static int32_t signed_sum(int block, int lane)
 {
     mismatches += (sums[block].middle[lane] & 255u) != 0;
@@ -158,6 +171,8 @@ static void signed_block(void)
     REPORT("Q8,BLOCK_END,calls=1,errors=%u\n", mismatches);
 }
 
+#endif
+
 static uint32_t fixture_random(void)
 {
     static uint32_t state = 0x50524131u;
@@ -190,6 +205,7 @@ static void fill_band(void)
     }
 }
 
+#ifndef Q8_ISSUE
 static void head_band(void)
 {
     fill_band();
@@ -237,6 +253,8 @@ static void head_band(void)
            sqrt(squared_error / squared_reference), integer_winner, float_winner);
 }
 
+#endif
+
 #ifdef Q8_PREINTERLEAVED
 #ifndef Q8_PI_PIPE
 #include "q8_band_generated.h"
@@ -251,8 +269,10 @@ enum {
 
 static _Alignas(16) int16_t widened[BLOCKS][BLOCK];
 #ifndef Q8_PI_PIPE
+#ifndef Q8_ISSUE
 static _Alignas(16) uint8_t packed_codes[TILE_CODES];
 static uint16_t packed_scales[TILE_SCALES];
+#endif
 static float timed_logits[ROWS];
 
 _Static_assert(sizeof(q8_disk_blocks) == ROWS * BLOCKS * DISK_BLOCK_BYTES, "Q8_0 disk size");
@@ -287,9 +307,16 @@ static float fp16_scale(uint16_t half)
     return value;
 }
 
+#ifdef Q8_ISSUE
+static void quantize_activations(int blocks)
+#else
 static void quantize_activations(void)
+#endif
 {
-    for (int b = 0; b < BLOCKS; ++b) {
+#ifndef Q8_ISSUE
+    const int blocks = BLOCKS;
+#endif
+    for (int b = 0; b < blocks; ++b) {
         const float *block = &original[b * BLOCK];
         float max_abs = 0;
         for (int c = 0; c < BLOCK; ++c)
@@ -302,7 +329,7 @@ static void quantize_activations(void)
     }
 }
 
-#ifndef Q8_PI_PIPE
+#if !defined(Q8_PI_PIPE) && !defined(Q8_ISSUE)
 static void repack_tile(int row, int first)
 {
     for (int b = 0; b < SLAB; ++b) {
@@ -405,7 +432,7 @@ static uint32_t count_read(void)
 {
 #ifdef __mips__
     uint32_t ticks;
-#ifdef Q8_REDUCE_PADDED
+#if defined(Q8_REDUCE_PADDED) || defined(Q8_ISSUE)
     uint32_t raw;
     /* VR4300 can expose different values to an immediate use and a later
      * use of the same Count GPR. Copy it once, after the two delay slots. */
@@ -432,6 +459,9 @@ static uint32_t split_ticks(uint32_t *last)
 }
 #endif
 
+#if defined(Q8_ISSUE)
+#include "q8_issue_bench.inc"
+#else
 #if !defined(Q8_REDUCE)
 typedef struct {
     uint32_t quant, setup_cache, repack, sp_in, run_wait, sp_out, reduce, winner, total;
@@ -569,6 +599,8 @@ static void timed_head_band(void)
 #endif
 #endif
 
+#endif
+
 int main(void)
 {
 #ifdef __mips__
@@ -594,6 +626,8 @@ int main(void)
     t64_status_init("q8_pi_pipe_c", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE)
     t64_status_init("q8_pi_pipe", T64_BUILD_SHA);
+#elif defined(Q8_ISSUE)
+    t64_status_init("q8_issue", T64_BUILD_SHA);
 #elif defined(Q8_REDUCE)
     t64_status_init("q8_reducer", T64_BUILD_SHA);
 #else
@@ -603,15 +637,23 @@ int main(void)
 #endif
     debug_init_emulog();
     rsp_init();
+#ifndef Q8_ISSUE
     rsp_load(&rsp_wfmt_q8_block);
 #endif
+#endif
+#ifndef Q8_ISSUE
     signed_block();
     head_band();
+#endif
 #ifdef Q8_PREINTERLEAVED
 #ifdef __mips__
     t64_status_update(&(t64_status_data){.phase = "Q8 band"});
 #endif
+#ifdef Q8_ISSUE
+    issue_bench();
+#else
     timed_head_band();
+#endif
 #ifdef __mips__
     t64_status_update(&(t64_status_data){
         .phase = "Done", .verification = mismatches == 0 ? "PASS" : "FAIL",
