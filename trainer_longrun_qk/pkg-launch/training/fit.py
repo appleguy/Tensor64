@@ -47,7 +47,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     from n1stack.manifest import (
         DENSE_DISTRIBUTED, DENSE_MODEL, DENSE_TRAIN,
         M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT, S1_MODEL, S2_MODEL, S34_MODEL,
-        S1_VOCAB_MODEL, S1_REFINED_MODEL, verify_manifest, verify_sources,
+        S1_VOCAB_MODEL, S1_REFINED_MODELS, verify_manifest, verify_sources,
     )
 
     l1 = Path(l1).resolve()
@@ -58,11 +58,11 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     model_pin = pins["model.py"]
-    if env.get("T64_S1_REFINEMENT") and model_pin != S1_REFINED_MODEL:
+    if env.get("T64_S1_REFINEMENT") and model_pin not in S1_REFINED_MODELS:
         raise ValueError("Trainer source predates the S1 refinements")
-    if "T64_VOCAB_SIZE" in env and model_pin not in (S1_VOCAB_MODEL, S1_REFINED_MODEL):
+    if "T64_VOCAB_SIZE" in env and model_pin not in (S1_VOCAB_MODEL, *S1_REFINED_MODELS):
         raise ValueError("Trainer source predates the S1 tokenizer comparison")
-    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL, S34_MODEL, S1_VOCAB_MODEL, S1_REFINED_MODEL)
+    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL, S34_MODEL, S1_VOCAB_MODEL, *S1_REFINED_MODELS)
     if arch := env.get("T64_DENSE_ARCH"):
         supported = {"h1": dense_sources, "k1": dense_sources, "s1": dense_sources[1:],
                      "s2": dense_sources[2:], "s3": dense_sources[3:], "s4": dense_sources[3:]}

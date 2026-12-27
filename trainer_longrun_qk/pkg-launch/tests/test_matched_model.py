@@ -90,9 +90,17 @@ if __name__ == "__main__":
                 torch.testing.assert_close(after[3:6], alone, atol=2e-5, rtol=2e-5)
         else:
             assert len(new) == 48 and all(p.grad.any() for p in new)
-            sources, q = torch.randn(2, 3, 7, 512), torch.randn(512) * .05
+            # Compare every slot, including the next attention or final readout (-1).
+            sources = torch.randn(2, 3, 7, 512, requires_grad=True)
+            queries = (torch.randn(8, 512) * .03).requires_grad_()
+            *history, active = sources.unbind(-2)
+            bank = lib.model.depth_bank(history, queries.unbind())
+            actual = torch.stack([lib.model.depth_mix(bank, active, i) for i in (*range(7), -1)])
             normed = lib.model.rms(sources)
-            expected = ((normed @ q).softmax(-1)[..., None] * sources).sum(-2)
-            bank = (sources[..., :-1, :], normed[..., :-1, :])
-            torch.testing.assert_close(lib.model.depth_mix(bank, sources[..., -1, :], q), expected)
+            expected = torch.stack([((normed @ q).softmax(-1)[..., None] * sources).sum(-2)
+                                    for q in queries])
+            torch.testing.assert_close(actual, expected)
+            upstream = torch.randn_like(expected)
+            gradients = [torch.autograd.grad(x, (sources, queries), upstream) for x in (actual, expected)]
+            torch.testing.assert_close(*gradients, rtol=3e-5, atol=3e-5)
     print(original, digest({"logits": logits}))

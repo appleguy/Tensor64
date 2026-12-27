@@ -732,14 +732,27 @@ class ScaledAttention(Attention):
         return self._attend(q, k, v, z, mask, True), v
 
 
-def depth_mix(bank, partial, query):
+def depth_scale(x):
+    # RMSNorm has no learned gain here, so apply its scalar after projection.
+    return (x.square().mean(-1) + 1e-5).rsqrt()
+
+
+def depth_bank(completed, queries):
+    """Project the completed groups once for all sublayers in this group."""
+    values = torch.stack(completed, dim=-2)
+    with torch.autocast(values.device.type, enabled=False):
+        logits = F.linear(values, torch.stack(queries)) * depth_scale(values).unsqueeze(-1)
+    return values, logits.unbind(-1), queries
+
+
+def depth_mix(bank, partial, slot):
     """Block Attention Residuals (arXiv:2603.15031), independently at each token."""
-    values, keys = bank
-    # Completed groups are constant for eight sublayers. Only the active group changes.
-    with torch.autocast(query.device.type, enabled=False):
-        scores = torch.cat((keys @ query, (rms(partial) @ query).unsqueeze(-1)), dim=-1)
-        weights = scores.softmax(-1)
-        return (values * weights[..., :-1, None]).sum(-2) + weights[..., -1:] * partial
+    values, logits, queries = bank
+    with torch.autocast(partial.device.type, enabled=False):
+        active = (partial @ queries[slot]) * depth_scale(partial)
+        weights = torch.cat((logits[slot], active.unsqueeze(-1)), dim=-1).softmax(-1)
+        history = (weights[..., None, :-1] @ values).squeeze(-2)
+        return history + weights[..., -1:] * partial
 
 
 class ScaledDense(nn.Module):
@@ -951,13 +964,15 @@ class R1(nn.Module):
         use_depth = S1_REFINEMENT == "block-attnres"
         if use_depth:
             completed = []
+            queries = tuple(self.depth_queries)
         order = self.block_order if SCALED_GQA else range(len(self.dense))
         for site, index in enumerate(order):
             block = self.dense[index]
             if DENSE_ARCH in ("s3", "s4") and site in (4, 20):
                 x = x + self.pass_vectors[(site - 4) // 16]
             # Norms, attention windows and fresh Q/K/V history belong to the visit.
-            source = depth_mix(bank, x, self.depth_queries[2 * site - 1]) if use_depth and site else x
+            # At a boundary, attention uses the last slot of the outgoing group.
+            source = depth_mix(bank, x, 2 * (site % 4) - 1) if use_depth and site else x
             z = norm_in(source, self.attention_gain[site])
             if isinstance(block, DeltaDense):
                 read = block.read(z, indexes, offsets).float()
@@ -970,12 +985,11 @@ class R1(nn.Module):
                 if site % 4 == 0:
                     # The first source is the embedding. Thereafter add one completed group.
                     completed.append(x)
-                    values = torch.stack(completed, dim=-2)
-                    bank = values, rms(values)
+                    bank = depth_bank(completed, queries[2 * site:2 * site + 8])
                     x = read.float()
                 else:
                     x = x + read
-                h = norm_in(depth_mix(bank, x, self.depth_queries[2 * site]), self.ffn_gain[site])
+                h = norm_in(depth_mix(bank, x, 2 * (site % 4)), self.ffn_gain[site])
             else:
                 x, h = add_norm(x, read, self.ffn_gain[site])
             if isinstance(block.ffn, ScaledMoE):
@@ -989,7 +1003,7 @@ class R1(nn.Module):
                 if S1_REFINEMENT == "lexical-v13":
                     x, lexical = x
         if use_depth:
-            x = depth_mix(bank, x, self.depth_queries[-1])
+            x = depth_mix(bank, x, -1)
         logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
         if VOCAB != 2048:
             # Exclude PAD, KLM's BOS, and alignment rows before CE, ARC or sampling.
