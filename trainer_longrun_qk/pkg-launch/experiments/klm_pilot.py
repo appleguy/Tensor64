@@ -100,7 +100,8 @@ def capture(arm, root):
     recipe = control["resolved"]
     v = vocabulary(recipe)
     if (v != VOCABS["klm4k"] or recipe["variant"] != "ce" or recipe["looks"][0] != STEPS
-            or recipe.get("lineage") or recipe["data"].get("prefix") or recipe["data"]["carry"]):
+            or recipe.get("lineage") or recipe["data"].get("prefix") or recipe["data"]["carry"]
+            or recipe["data"].get("join_contiguous")):
         raise ValueError("Expected a fresh KLM CE control with a save at 256")
     if any((root / name).exists() for name in ("cache", "kd.json", "next.json")):
         raise FileExistsError("Pilot already present. Reuse the existing targets.")

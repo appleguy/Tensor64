@@ -102,6 +102,44 @@ def test_one_schedule_two_maps(tmp_path):
         check_data(source, k["resolved"])
 
 
+def test_joined_context_is_a_distinct_ce_recipe(tmp_path):
+    spec = pack(tmp_path / "source")
+    base = arm(tmp_path / "base", spec)["resolved"]
+    joined = arm(tmp_path / "joined", dict(spec, join_contiguous=True))["resolved"]
+    assert joined["run_id"] != base["run_id"]
+    assert check_data(tmp_path / "source", joined) == check_data(tmp_path / "source", base)
+    with pytest.raises(ValueError, match="Joined context"):
+        check_data(tmp_path / "source", dict(joined, variant="klm-kd", distillation={"pilot": True}))
+    assert joined["data"].pop("join_contiguous") is True
+    assert run_id_of(joined) == base["run_id"]
+
+
+def test_join_only_touching_members_preserves_ordered_targets(tmp_path):
+    # The two rows touch each other at byte 9. Reset there, at the one-byte
+    # gap and at the change of document even though its offsets touch.
+    np.save(tmp_path / "row_ptr.npy", np.array([0, 1, 4, 8], "<u4"))
+    np.save(tmp_path / "members.npy", np.array([
+        [1, 0, 2], [2, 0, 3], [2, 3, 6], [2, 6, 9],
+        [2, 9, 12], [2, 13, 16], [3, 16, 19], [3, 19, 22]], "<u4"))
+    ids = np.zeros((3, 512), dtype="<u2")
+    ids[0, :2] = [8, 2]
+    ids[1, :8] = [11, 12, 2, 13, 2, 14, 15, 2]
+    ids[2, :9] = [16, 2, 17, 18, 2, 19, 2, 20, 2]
+    np.save(tmp_path / "klm4k.ids.npy", ids)
+    np.save(tmp_path / "klm4k.lengths.npy", np.array([2, 3, 2, 3, 2, 3, 2, 2], "<u2"))
+    plain = matched.MatchedRows(tmp_path, "klm4k", 3)[1:]
+    rows = matched.MatchedRows(tmp_path, "klm4k", 3, join_contiguous=True)
+    joined = rows[1:]
+    for before, after in zip(plain, joined):
+        np.testing.assert_array_equal(before[:2, before[4] == 1], after[:2, after[4] == 1])
+    assert joined[0, :, :7].tolist() == [
+        [11, 12, 13, 14, 15, 2, 0], [12, 2, 2, 15, 2, 0, 0],
+        [0, 0, 0, 0, 0, -1, -1], [0, 1, 2, 3, 4, 0, 0], [1, 1, 1, 1, 1, 0, 0]]
+    assert joined[1, 2, :9].tolist() == [0, -1, 1, 1, -1, 2, 2, -1, -1]
+    assert joined[1, 3, :9].tolist() == [0, 0, 0, 1, 0, 0, 1, 0, 0]
+    np.testing.assert_array_equal(joined[1:], rows[2:])
+
+
 def test_boundary_validation_and_full_width(tmp_path):
     source = tmp_path / "source"
     pack(source)
@@ -117,9 +155,16 @@ def test_boundary_validation_and_full_width(tmp_path):
     batches = matched.MatchedRows(source, "klm4k", len(ids))
     x, y, seg, pos, mask = batches[0:1][0]
     assert (x[-1], y[-2], seg[-1], pos[-2], mask.sum()) == (2, 2, -1, 507, 510)
+    spans = np.load(source / "members.npy", mmap_mode="r+")
+    spans[1] = [0, 7, 20]
+    joined = matched.MatchedRows(source, "klm4k", len(ids), join_contiguous=True)
+    x, y, seg, pos, mask = joined[:1][0]
+    assert (x[-2], x[-1], y[-3], y[1], seg[-3], pos[-3], mask.sum()) == (2, 0, 2, 2, 0, 509, 510)
     for i in range(1, 9):
         with pytest.raises(ValueError, match="Matched (token|member)"):
             batches[i:i+1]
+        with pytest.raises(ValueError, match="Matched (token|member)"):
+            joined[i:i+1]
 
 
 def test_no_relabel_or_cursor_change(tmp_path):
@@ -127,7 +172,7 @@ def test_no_relabel_or_cursor_change(tmp_path):
     parent = arm(tmp_path / "arm", spec)["resolved"]
     suffix = pack(tmp_path / "tail", start=128, rows=64, prefix=spec["manifest_sha256"])
     parent["looks"] = [1, 3]
-    for change in (dict(tokenizer="pyra16k"), dict(manifest_sha256="e"*64), {}):
+    for change in (dict(tokenizer="pyra16k"), dict(manifest_sha256="e"*64), dict(join_contiguous=True), {}):
         with pytest.raises(ValueError):
             matched.bind(parent, {**suffix, "tokenizer": "klm4k", **change}, 1 if change else 2)
     with pytest.raises(ValueError, match="requires its pinned parent"):

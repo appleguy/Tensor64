@@ -74,9 +74,14 @@ def bind(resolved, spec, parent_step=None):
     data = dict(context=CONTEXT, global_rows=64, micro_rows=info["micro_rows"],
                 packing=PACKING, path=str(folder), order="manifest-order", carry=0,
                 tokenizer=key, tokenizer_sha256=VOCABS[key].sha256)
+    if "join_contiguous" in spec:
+        if spec["join_contiguous"] is not True:
+            raise ValueError("Expected join_contiguous=true or the default independent members")
+        data["join_contiguous"] = True
     start = 0
     if parent_step is not None:
         if (vocabulary(resolved) != VOCABS[key] or info.get("prefix")
+                or info.get("join_contiguous") != data.get("join_contiguous")
                 or record.get("prefix_sha256") != resolved["data_sha"]):
             raise ValueError("Expected a continuation of the same tokenizer and prefix")
         start = (parent_step + 1) * data["global_rows"]
@@ -102,6 +107,8 @@ def verify(folder, resolved):
     info = resolved["data"]
     vocab = vocabulary(resolved)
     ce = resolved.get("variant") == "ce" and "distillation" not in resolved
+    if "join_contiguous" in info and (not ce or info["join_contiguous"] is not True):
+        raise ValueError("Joined context requires CE, not the independent-member teacher cache")
     kd = (resolved.get("variant") == "klm-kd" and resolved.get("distillation")
           and vocab == VOCABS["klm4k"] and not info.get("prefix")
           and resolved["looks"] == [256] and not resolved.get("lineage"))
@@ -131,7 +138,7 @@ def verify(folder, resolved):
 
 class MatchedRows:
     """Map only IDs and offsets. Expand the requested rows to the native five planes."""
-    def __init__(self, folder, key, rows, prefix=None):
+    def __init__(self, folder, key, rows, prefix=None, *, join_contiguous=False):
         def read(name, dtype, shape):
             a = np.load(Path(folder) / name, mmap_mode="r", allow_pickle=False)
             if a.dtype != np.dtype(dtype) or a.shape != shape or not a.flags.c_contiguous:
@@ -139,7 +146,8 @@ class MatchedRows:
             return a
 
         self.vocab = VOCABS[key]
-        self.prefix = MatchedRows(prefix["path"], key, prefix["rows"]) if prefix else None
+        self.prefix = (MatchedRows(prefix["path"], key, prefix["rows"], join_contiguous=join_contiguous)
+                       if prefix else None)
         self.start = len(self.prefix) if prefix else 0
         rows -= self.start
         self.ids = read(f"{key}.ids.npy", "<u2", (rows, CONTEXT))
@@ -148,6 +156,7 @@ class MatchedRows:
         if self.ptr[0] or np.any(self.ptr[1:] <= self.ptr[:-1]):
             raise ValueError("Expected ordered, nonempty matched rows")
         spans = read("members.npy", "<u4", (members, 3))
+        self.context_spans = spans if join_contiguous else None
         self.last_end = tuple(spans[-1, [0, 2]])
         if self.prefix and tuple(spans[0, :2]) < self.prefix.last_end:
             raise ValueError("Matched suffix repeats a source span from the prefix")
@@ -181,7 +190,8 @@ class MatchedRows:
         # Member lengths include the terminal EOS. Never infer a boundary from a text ID.
         r = np.repeat(np.arange(n), np.diff(ptr))
         end = np.zeros_like(x, dtype=bool)
-        end[r, ends - starts[r] - 1] = True
+        terminal = ends - starts[r] - 1
+        end[r, terminal] = True
         columns = np.arange(CONTEXT, dtype=np.int16)
         pad = columns >= widths[:, None]
         v = self.vocab
@@ -192,6 +202,21 @@ class MatchedRows:
         live = ~(end | pad)
         x[:] = ids
         y[:, :-1] = np.where(live[:, :-1], ids[:, 1:], v.pad)
+        if self.context_spans is not None:
+            # Form y before compacting. Keep each original EOS target and never
+            # predict the next member's first token. Remove only the inactive
+            # separator input so lexical history sees adjacent content IDs.
+            spans = self.context_spans[ptr[0]:ptr[-1]]
+            join = ((r[:-1] == r[1:]) & (spans[:-1, 0] == spans[1:, 0])
+                    & (spans[:-1, 2] == spans[1:, 1]))
+            keep = ~pad
+            keep[r[:-1][join], terminal[:-1][join]] = False
+            dest = columns < keep.sum(axis=1, keepdims=True)
+            # Boolean gathers preserve order, with equal counts per row.
+            for plane, fill in ((x, v.pad), (y, v.pad), (end, False)):
+                plane[dest] = plane[keep]
+                plane[~dest] = fill
+            live = dest & ~end
         mask[:] = live
         seg[:] = np.where(live, np.cumsum(end, axis=1), -1)
         offsets = np.maximum.accumulate(np.where(end, columns + 1, 0), axis=1)
