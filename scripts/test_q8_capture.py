@@ -189,6 +189,54 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
+def stream_fixture():
+    sd, stream = runner.logs.q8_sd_log, runner.logs.q8_sd_stream
+    rows = [sd.BOOT, stream.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
+            "SDOV,STREAM_WARM,prefill_job=8,bytes=65536,distinct=1"]
+    for n in range(32):
+        plan = stream._treatment(n)
+        name = plan["case"]
+        paced, on, poll = plan["paced"], plan["on"], plan["poll_us"]
+        stride = 2800 if paced else 375
+        origin = 2**32 - 150
+
+        def stamp(t):
+            return (origin+t) % 2**32
+
+        reg = 0x8800+34*2 if on else 0
+        rows.append(f"SDOV,STREAM,case={name},pass={plan['pass']},paced={paced},"
+                    f"adjacent={plan['adjacent']},poll_us={poll},on={on},vi_in=178,vi_out=212,"
+                    f"setup_lo={origin-400},setup_hi={origin-300},start={origin},polls=16,"
+                    f"reg=0x{reg:04x},stable={on},clear=1")
+        for i in range(8 if paced else 1):
+            rows.append(f"SDOV,SUBMIT,case={name},tail={i+1 if paced else 8},"
+                        f"lo={stamp(i*stride)},hi={stamp(i*stride+20)}")
+        end = 7*stride+300
+        rows += [f"MARK,{name},tag=0x6201,lo={stamp(-80)},hi={stamp(-70)}",
+                 f"MARK,{name},tag=0x6202,lo={stamp(end+70)},hi={stamp(end+80)}"]
+        events = [(-75, 4, 0x6201)]
+        for i in range(8):
+            at = i*stride
+            for j, dt in enumerate((40, 300)):
+                head = i + j
+                tail = i + 1 if paced else 8
+                raw = (0x80000000 if head == tail else 0x88008000) | head << 16 | tail
+                rows.append(f"SDOV,POLL,case={name},index={2*i+j},lo={stamp(at+dt-5)},"
+                            f"hi={stamp(at+dt)},status=0x{raw:08x}")
+            events.extend([(at+50, 5, 2), (at+65, 5, 3), (at+215, 5, 2), (at+230, 5, 0)])
+        if on:
+            rows.append(f"TRC,{name},events=34,lost=0,full=0,control=0x09")
+            events.append((end+75, 4, 0x6202))
+            prior = 0
+            triples = []
+            for t, kind, value in events:
+                ticks = round((t+80)*64/30)
+                triples.append(f"{kind}:{ticks-prior}:{value}")
+                prior = ticks
+            rows.append("TE " + " ".join(triples))
+    return ("\n".join(rows + [stream.END, ""])).encode()
+
+
 def engine_fixture():
     sd, engine = runner.logs.q8_sd_log, runner.logs.q8_sd_engine
     lines = [sd.BOOT, engine.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
@@ -478,6 +526,7 @@ class Capture(unittest.TestCase):
                        "volume": b"T64STATUS1T64WORK1volume",
                        "join": b"T64STATUS1T64WORK1join",
                        "engine": b"T64STATUS1T64WORK1engine",
+                       "stream": b"T64STATUS1T64WORK1stream",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "anchor": b"T64STATUS1T64WORK1anchor",
@@ -739,6 +788,32 @@ class Capture(unittest.TestCase):
                 self.assertNotEqual(raw, changed)
                 with self.assertRaises(ValueError):
                     runner.logs.verify("pipe", changed)
+
+    def test_stream_separates_publication_and_head(self):
+        raw = stream_fixture()
+        result = self.invoke("stream", output=raw)["result"]
+        self.assertEqual(len(result["cases"]), 32)
+        self.assertEqual(len(result["summary"]), 8)
+        for entry in result["summary"]:
+            self.assertEqual(entry["clean"], 2)
+            self.assertEqual(entry["later_count"], 280 if entry["paced"] else 375)
+            self.assertEqual(entry["excluded_gap_count"], 7*2520 if entry["paced"] else 0)
+            self.assertEqual(entry["mean_later_dat_ns"], 3840)
+        self.invoke("idle", output=IDLE, start="stream", after=self.out / "capture.json")
+        # Two completions in one observation must share the same interval.
+        batch = raw.replace(b"0x88018008", b"0x88008008", 2)
+        out = runner.logs.verify("stream", batch)["cases"][0]
+        self.assertEqual(out["releases"][0], out["releases"][1])
+        self.assertEqual(out["batches"][0], 2)
+
+    def test_stream_rejects_malformed_poll_publication_or_recorder(self):
+        raw = stream_fixture()
+        for old, new in ((b"prefill_job=8", b"prefill_job=0"), (b"paced=1", b"paced=0"),
+                         (b"0x88008008", b"0x88098008"), (b"tail=8", b"tail=1"),
+                         (b"0x80080008", b"0x80070008"), (b"0x88018008", b"0x88028008"),
+                         (b"events=34", b"events=35"), (b"poll_us=50", b"poll_us=4")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("stream", raw.replace(old, new, 1))
 
     def test_engine_recorder_and_poll_domains(self):
         data = self.invoke("engine", output=engine_fixture())["result"]
