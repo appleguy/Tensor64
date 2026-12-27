@@ -59,13 +59,19 @@ def bases(depths):
     return [SLOTS[sum(depths[:i]):sum(depths[:i+1])] for i in range(TOP)]
 
 
-def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False):
+def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,6,6)):
     """Full-band readiness with a single joined PI and scratch lease.
 
     Dispatch can only occur at a band boundary with no active PI. A short
-    outgoing list must be completely observed. Keep both ACK thresholds.
+    outgoing list must be completely observed. Each cut is an exclusive
+    logical command boundary, counting the already staged prefix pages.
+    The joined ACK must clear every byte of the next write.
     """
     defaults = bases(depths)
+    if len(cuts)!=TOP-1 or any(type(c)!=int or not d<c<len(K144)
+                               for c,d in zip(cuts,depths[1:])):
+        raise ValueError("need one interior prefix cut per successor")
+    release = tuple(sum(K144[:c]) for c in cuts)
     slots = defaults if slots is None else slots
     if tuple(map(len,slots))!=tuple(depths) or len({a for row in slots for a in row})!=sum(depths):
         raise ValueError("page alias or incomplete allocation")
@@ -152,12 +158,12 @@ def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False):
         # Only the current or next rank can have an unpublished suffix.
         for dest in range(max(1,rank),min(TOP,rank+2)):
             prior = dest-1
-            cut = jobs[dest]-4
+            cut = cuts[dest-1]-depths[dest]
             if (len(raw)==starts[dest] and seen>=starts[prior]+min(8,jobs[prior])
-                    and ack[prior]>=1424):
+                    and ack[prior]>=release[dest-1]):
                 post(dest,0,cut,i)
             if len(raw)==starts[dest]+cut and ack[prior]==BUNDLE:
-                post(dest,cut,4,i)
+                post(dest,cut,jobs[dest]-cut,i)
         for piece in pieces[int(carried):]:
             while seen<required(i):
                 if seen==len(raw):
