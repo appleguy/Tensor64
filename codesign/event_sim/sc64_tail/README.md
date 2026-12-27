@@ -132,4 +132,17 @@ Both profiles overlap the first eligible PI fragment with the current band. Seri
 
 The continuation results are conditional. Changing an SD gap can change the next eligible PI launch. The model holds each measured CPU span fixed, including any contention in that observation. It cannot infer the behavior of a particular card during an unmeasured continuous read. The original paired-profile invocation continues to repeat its two measured windows.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208 and .229
+## Concurrent independent SD and dense output reads
+
+Use the ordinary Image C build. Supply the four-window chain trace and the separate lean, retimed 64-band dense control. The first three observed SD windows supply effective card service. Both retimed passes supply per-band CPU spans and checkpoint times. The pin master recomputes every PI duration, hit, join, status read and recorder edge. The first blocking wait is replaced by the actual pin duration plus a 20 Count ACK estimate.
+
+```sh
+python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" --prepare
+(cd "$BUILD" && sh "$SOURCE/mixed.sh")
+python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" > "$RESULT_JSON"
+python3 -B -m unittest codesign.event_sim.sc64_tail.test_mixed
+```
+
+For separate hosts, pass `-` as the last argument in place of the build directory and stream serial then overlap logs at 450, 350 and 650 ns, in order. These are fixed pauses after every 128 bytes. The modeled N64 drives AD and RD independently of the cartridge. A missed pin deadline is a data error. The model does not predict a console-side slowdown from display or SP contention. The reference clocks issue 33 jobs in one publication and use three separate scratch destinations. Serial polls until the last job finishes before starting PI. Overlap starts PI immediately after publication and issues no status reads until all dense work completes. The output head does not consume the SD payload. Any elapsed time saved demonstrates the opportunity for independent work only.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229 and .237

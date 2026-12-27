@@ -80,7 +80,7 @@ def verify_changes(internal, changes, scale):
 
 
 def _arm(plan, rows, changes, trace, result):
-    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2, 44: HYBRID*4}[plan["jobs"]]
+    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2, 33: HYBRID*3, 44: HYBRID*4}[plan["jobs"]]
     check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
           "incorrect descriptor geometry")
     if plan["jobs"] == 44 and "scale" not in plan:
@@ -156,11 +156,11 @@ def parse(lines, *, guest=False):
             if follow is not None:
                 check(plan["jobs"] == 44, "continuation study requires four windows")
                 plan.update(follow)
-            check(plan["jobs"] in (3, 11, 22, 44), "invalid job count")
+            check(plan["jobs"] in (3, 11, 22, 33, 44), "invalid job count")
         elif plan is None:
             raise ValueError("missing simulation plan")
         elif key == "SDSCALE" and not rows and "scale" not in plan:
-            check(plan["jobs"] == 44 and values == [32], "unexpected prescaler")
+            check(plan["jobs"] in (33, 44) and values == [32], "unexpected prescaler")
             plan["scale"] = values[0]
         elif key == "SDTAIL" and trace is None and not changes:
             rows.append(_fields(TAIL, values))
@@ -181,8 +181,8 @@ def parse(lines, *, guest=False):
     check(plan and done and done > 0, "missing positive simulation terminal")
     modes = [(0, 0)] if plan["jobs"] == 3 else []
     expected = [(1, 1)] if guest else modes + [(1, 0), (1, 1)]
-    check(not guest or plan["jobs"] in (22, 44), "guest requires two or four windows")
-    check(guest or plan["jobs"] != 44, "four windows require guest master")
+    check(not guest or plan["jobs"] in (22, 33, 44), "guest requires two to four windows")
+    check(guest or plan["jobs"] not in (33, 44), "three and four windows require guest master")
     check([(a["shared"], a["pi"]) for a in arms] == expected,
           "missing direct/shared/PI control")
     return dict(plan=plan, cycles=done, arms=arms)

@@ -48,11 +48,15 @@ def source(path):
     initial void'($value$plusargs("CARD_BUSY=%d", busy_clocks));
 """ + anchor).encode()
     if path.name == "tb_chip.sv":
-        bench = (HERE / "retire.svh").read_text() + "\n" + (HERE / "guest.svh").read_text()
+        bench = "\n".join((HERE / part).read_text()
+                          for part in ("retire.svh", "guest.svh", "mixed.svh"))
         code = change(data.decode(), "    task share_tests;",
                       bench + "\n    string guest_file;\n    task share_tests;")
         anchor = '        if ($test$plusargs("SDL")) begin sd_tests();'
-        return change(code, anchor, """        if ($value$plusargs("GUEST=%s", guest_file)) begin
+        return change(code, anchor, """        if ($value$plusargs("MIXED=%s", guest_file)) begin
+            mixed_suite(guest_file);
+            $finish;
+        end else if ($value$plusargs("GUEST=%s", guest_file)) begin
             guest_suite(guest_file);
             $finish;
         end else if ($test$plusargs("SDTAIL")) begin
@@ -112,8 +116,7 @@ def main():
                *interfaces, *sources, *sorted((rtl/"serv").glob("*.v")), *models]
     # Verilator's input cache does not track the Python pipe filter or the
     # included simulation-only RTL. Re-elaborate when using this experiment.
-    if args.continuation:
-        command.insert(1, "--no-skip-identical")
+    command.insert(1, "--no-skip-identical")
     subprocess.run(command, cwd=build, check=True)
     if not args.generate_only:
         subprocess.run(["make", "-f", "Vtb_chip.mk", "-j4"], cwd=build, check=True)
