@@ -159,6 +159,9 @@ typedef struct {
 #ifdef SDOV_GATED_LOOK
     bool look;
 #endif
+#ifdef SDOV_TAIL_RELEASE
+    tail_release_clock tail;
+#endif
 } duo_result;
 
 #ifdef SDOV_SLICE
@@ -174,6 +177,10 @@ static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
             d->first_ack = acked;
         }
         if (*sent + jobs == DUO_BUNDLES * DUO_JOBS) {
+#ifdef SDOV_TAIL_RELEASE
+            if (!tail_release_test(&d->tail, band, d->common.start, stamp()))
+                return true;
+#endif
             d->tail_band = band;
             d->tail_head = observed;
             d->tail_ack = acked;
@@ -232,6 +239,18 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
             unsigned fence = b * DUO_JOBS + extent_job_fence(active_extent, end);
             if (observed < fence) {
+#ifdef SDOV_TAIL_RELEASE
+                if (b && observed == sent && sent == DUO_JOBS + SLICE_PREFIX_JOBS) {
+                    uint32_t pause = tail_release_idle(r->start, stamp(), d->tail.minimum,
+                                                       TICKS_FROM_US(50));
+                    if (pause) {
+                        ++d->tail.idle_waits;
+                        d->tail.idle_ticks += pause;
+                        wait_ticks(pause);
+                    }
+                    continue;
+                }
+#endif
                 wait_ticks(TICKS_FROM_US(50));
                 if (observed >= sent || !poll(r, &observed, sent))
                     return false;
@@ -365,10 +384,18 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
 #ifdef SDOV_GATED_LOOK
                         , bool look, duo_order_reference *order_reference
 #endif
+#ifdef SDOV_TAIL_RELEASE
+                        , uint32_t tail_minimum
+#endif
                         )
 {
 #ifdef SDOV_GATED_LOOK
     duo_result d = {.gated = true, .look = look};
+#ifdef SDOV_TAIL_RELEASE
+    d.tail = (tail_release_clock){
+        .minimum = tail_minimum, .eligible.band = -1, .last.band = -1, .release.band = -1,
+    };
+#endif
     uint8_t winners[DUO_BUNDLES][BANDS] = {{0}};
 #elif defined(SDOV_ORDER)
     duo_result d = {.gated = true};
@@ -486,6 +513,15 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
            name, label, d.dispatch_band, d.dispatch_head, d.first_ack,
            d.tail_band, d.tail_head, d.tail_ack);
 #endif
+#ifdef SDOV_TAIL_RELEASE
+    const tail_release_clock *tail = &d.tail;
+    debugf("SDOV,TAIL_RELEASE,case=%s,min_count=%lu,eligible_band=%d,eligible_count=%lu,deferred=%lu,"
+           "last_band=%d,last_count=%lu,release_band=%d,release_count=%lu,idle_waits=%lu,idle_ticks=%lu\n",
+           name, (unsigned long)tail->minimum, tail->eligible.band, (unsigned long)tail->eligible.count,
+           (unsigned long)tail->deferred, tail->last.band, (unsigned long)tail->last.count,
+           tail->release.band, (unsigned long)tail->release.count,
+           (unsigned long)tail->idle_waits, (unsigned long)tail->idle_ticks);
+#endif
     debugf("SDOV,DUO,case=%s,policy=%s,dispatch_band=%u,dispatch_head=%u,a_end=%lu,"
            "bands=%u,pi=%u,calls=%u,a_bad=%u,b_bad=%u,a_guard=%u,b_guard=%u\n",
            name, label, d.dispatch_band, d.dispatch_head, (unsigned long)d.a_end,
@@ -525,6 +561,12 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 #ifdef SDOV_ORDER
     static const char *const names[] = {"forward0", "reverse1", "reverse2", "forward3"};
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    duo_order_reference order_reference = {0};
+#elif defined(SDOV_TAIL_RELEASE)
+    static const char *const names[] = {"early0", "before1", "after2", "after3", "before4", "early5"};
+    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    _Static_assert(sizeof(names) / sizeof(names[0]) ==
+                   sizeof(tail_release_minimum) / sizeof(tail_release_minimum[0]), "tail case minimums");
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_GATED_LOOK)
     static const char *const names[] = {
@@ -647,7 +689,9 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
         }
         ++*cases;
         if (!duo_measure(names[i], order[i], run
-#if defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+#ifdef SDOV_TAIL_RELEASE
+                         , true, true, &order_reference, tail_release_minimum[i]
+#elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
                          , gated_look_record(i), gated_look_case(i), &order_reference
 #elif defined(SDOV_WATCH)
                          , (i & 1) ^ (i >> 2)

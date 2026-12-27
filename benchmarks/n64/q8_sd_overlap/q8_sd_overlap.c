@@ -92,6 +92,45 @@ static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, u
         return DUO_JOBS - SLICE_PREFIX_JOBS;
     return 0;
 }
+
+#ifdef SDOV_TAIL_RELEASE
+#define TAIL_RELEASE_ARMS "early0/before1/after2/after3/before4/early5"
+
+static const uint32_t tail_release_minimum[] = {0, 3750000, 4218750, 4218750, 3750000, 0};
+
+typedef struct {
+    int band;
+    uint32_t count;
+} tail_release_check;
+
+typedef struct {
+    uint32_t minimum, deferred, idle_waits, idle_ticks;
+    tail_release_check eligible, last, release;
+} tail_release_clock;
+
+static bool tail_release_test(tail_release_clock *clock, unsigned band, uint32_t start, uint32_t count)
+{
+    tail_release_check check = {(int)band, count};
+    if (clock->eligible.band < 0)
+        clock->eligible = check;
+    if (count - start >= clock->minimum) {
+        clock->release = check;
+        return true;
+    }
+    clock->last = check;
+    ++clock->deferred;
+    return false;
+}
+
+static uint32_t tail_release_idle(uint32_t start, uint32_t count, uint32_t minimum, uint32_t limit)
+{
+    uint32_t elapsed = count - start;
+    if (elapsed >= minimum)
+        return 0;
+    uint32_t remaining = minimum - elapsed;
+    return remaining < limit ? remaining : limit;
+}
+#endif
 #endif
 #endif
 
@@ -166,7 +205,7 @@ static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsig
     return enabled && band < BANDS && observed >= fence;
 }
 
-#ifdef SDOV_WATCH
+#if defined(SDOV_WATCH) && !defined(SDOV_TAIL_RELEASE)
 #define GATED_LOOK_WATCH_ARMS "serial0/look1/look2/serial3/serial4/look5/look6/serial7"
 
 static bool gated_look_case(unsigned index)
@@ -618,7 +657,27 @@ int main(int argc, char **argv)
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
     assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
-#if defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
+#if defined(SDOV_TAIL_RELEASE)
+    for (unsigned i = 0; i < sizeof(tail_release_minimum) / sizeof(tail_release_minimum[0]); ++i) {
+        uint32_t minimum = tail_release_minimum[i];
+        uint32_t start = UINT32_MAX - 500;
+        tail_release_clock clock = {.minimum = minimum, .eligible.band = -1, .last.band = -1, .release.band = -1};
+        if (minimum) {
+            assert(tail_release_idle(start, start, minimum, 2343) == 2343);
+            assert(tail_release_idle(start, start + minimum - 1, minimum, 2343) == 1);
+            assert(!tail_release_test(&clock, 27, start, start + 10));
+            assert(!tail_release_test(&clock, 43, start, start + minimum - 1));
+            assert(clock.eligible.band == 27 && clock.last.band == 43 && clock.deferred == 2);
+            assert(clock.release.band == -1);
+        }
+        assert(tail_release_idle(start, start + minimum, minimum, 2343) == 0);
+        assert(tail_release_test(&clock, 43, start, start + minimum));
+        assert(clock.release.band == 43 && clock.release.count == start + minimum);
+        if (!minimum)
+            assert(clock.eligible.band == 43 && clock.last.band == -1 && clock.deferred == 0);
+    }
+    puts("SDOV,HOST_TAIL_RELEASE,arms=6,deadline=exact,idle=bounded,wrap=exact");
+#elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
     unsigned look_mask = 0, record_mask = 0;
     for (unsigned i = 0; i < 8; ++i) {
         look_mask |= (unsigned)gated_look_case(i) << i;
@@ -1862,6 +1921,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_TAIL_RELEASE)
+    t64_status_init("q8_sd_tail_release", T64_BUILD_SHA);
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
     t64_status_init("q8_sd_gated_look_watch", T64_BUILD_SHA);
 #elif defined(SDOV_GATED_LOOK)
@@ -1959,6 +2020,8 @@ int main(void)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_TAIL_RELEASE)
+           TAIL_RELEASE_ARMS
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
            GATED_LOOK_WATCH_ARMS
 #elif defined(SDOV_GATED_LOOK)
@@ -1975,7 +2038,9 @@ int main(void)
            ",extent=hybrid,"
            "rows=64,bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
            "poll_us=50,head=all,recorder="
-#ifdef SDOV_WATCH
+#ifdef SDOV_TAIL_RELEASE
+           "on"
+#elif defined(SDOV_WATCH)
            "paired"
 #else
            "off"
@@ -1986,6 +2051,8 @@ int main(void)
     debugf("SDOV,SLICE_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_TAIL_RELEASE)
+           TAIL_RELEASE_ARMS
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
            GATED_LOOK_WATCH_ARMS
 #elif defined(SDOV_GATED_LOOK)
@@ -2012,7 +2079,10 @@ int main(void)
     debugf("SDOV,ORDER_PLAN,arms=forward0/reverse1/reverse2/forward3,a_offset=2448,b_offset=4896,"
            "gated=all,slots=ordinal,oracle=source\n");
 #endif
-#ifdef SDOV_WATCH
+#ifdef SDOV_TAIL_RELEASE
+    debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=111111\n");
+    debugf("SDOV,TAIL_RELEASE_PLAN,min_count=0/3750000/4218750/4218750/3750000/0,idle_us=50\n");
+#elif defined(SDOV_WATCH)
     debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
 #endif
 #endif
