@@ -146,6 +146,8 @@ is recorded does it release the evaluation. If setup fails, inspect the held
 job and already-bound checks before retrying. Use one submitter per work ID.
 Run the coordinator on the submit host with the same visible Python, package
 and checker paths as the checker allocation.
+For the WRX80 package on `/srv/wNVM`, use `--check-partition train`.
+The `score` partition runs on Flux, which lacks those local paths.
 
 Publish each completed model **inside the evaluation job** before it exits.
 Native publishers using `--ckpt` and `--set` can consume a reservation when

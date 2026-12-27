@@ -79,7 +79,8 @@ def dispatch(client, reservations, check_by, *, command=(), checker=None, partit
 
     job = job_id(["sbatch", "--parsable", "--hold", *command])
     checks = {}
-    env = dict(os.environ, PYTHON=sys.executable, T64_PKG=str(Path(__file__).resolve().parents[1]))
+    # A shared submitter can be symlinked into a newer publisher package.
+    env = dict(os.environ, PYTHON=sys.executable, T64_PKG=str(Path(__file__).absolute().parents[1]))
     try:
         for name, run_id, common in reservations:
             prefix = f"tensor64.score.{name}"

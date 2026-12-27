@@ -15,14 +15,20 @@ def tracking_client():
     return client
 
 
-def test_release_only_after_checker_and_tags():
+def test_release_only_after_checker_and_tags(tmp_path):
     client = tracking_client()
-    with (patch("training.score_submit.job_id", side_effect=["200", "201"]) as submit,
+    # The current view reuses the submitter but has a newer training.score_log.
+    module = tmp_path / "current" / "training" / "score_submit.py"
+    module.parent.mkdir(parents=True)
+    module.symlink_to(tmp_path / "old" / "training" / "score_submit.py")
+    with (patch("training.score_submit.__file__", str(module)),
+          patch("training.score_submit.job_id", side_effect=["200", "201"]) as submit,
           patch("training.score_submit.subprocess.run") as control):
         result = dispatch(client, [ROW], 1800000000, command=["eval.sh"], checker="check.sh",
                           partition="score")
     assert "--hold" in submit.call_args_list[0].args[0]
     assert "--dependency=afterany:200" in submit.call_args_list[1].args[0]
+    assert submit.call_args_list[1].args[1]["T64_PKG"] == str(tmp_path / "current")
     client.set_tag.assert_any_call(ROW[1], "tensor64.score.show.check_job_id", "201")
     control.assert_called_once_with(["scontrol", "release", "200"], check=True)
     assert result["checks"][ROW[1]] == "201"
