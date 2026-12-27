@@ -1,4 +1,4 @@
-"""Replay the explicitly ordered two-bundle image C guest against its USB events.
+"""Replay the explicitly ordered image C guest against its USB events.
 
 The card produces data in descriptor order. Guest HEAD is a release observation.
 A carried PI row spans a nested consumer and the join. Only its exposed time
@@ -22,6 +22,7 @@ TAIL_NAMES = ("early0", "before1", "after2", "after3", "before4", "early5")
 TAIL_MIN = (0, 3750000, 4218750, 4218750, 3750000, 0)
 BRIDGE_NAMES = ("within0", "bridge1", "bridge2", "within3")
 MID_NAMES = ("bridge0", "mid1", "mid2", "bridge3")
+CHAIN_NAMES = ("pair0", "chain1", "chain2", "pair3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -32,11 +33,13 @@ FIRST_SECTORS = sum(SECTORS[:FIRST_JOBS])
 END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
-def upstream(rows, case=None):
+def upstream(rows, case=None, ordinal=None):
     result = {}
-    for source in "ab":
+    for source in ("ab" if ordinal is None else "ab"[ordinal % 2]):
         line = next(rows, "")
         label = f"case={case}," if case else ""
+        if ordinal is not None:
+            label += f"ordinal={ordinal},"
         prefix = f"SDOV,UPSTREAM,{label}source={source},"
         if not line.startswith(prefix):
             raise ValueError("wrong upstream source")
@@ -136,7 +139,28 @@ def _mid_result(line, name, origin, state, cpu, probe, transfer):
     return dict(row, lo=lo, hi=hi, count=hi-lo)
 
 
+def _chain_reports(rows, name, origin, published, cpu):
+    for pub in published:
+        r = sd.record(next(rows, ""), "CHAIN_RELEASE", "case first jobs band head ack")
+        if r != dict(case=name, first=pub["first"], jobs=pub["jobs"], band=pub["band"],
+                     head=pub["head"], ack=pub["ack_sectors"]):
+            raise ValueError("release disagrees with reconstructed HEAD, publication or PI ACK")
+    counts = {}
+    for ordinal, source in enumerate("abab"):
+        report = upstream(rows, name, ordinal)[source]
+        if counts.setdefault(source, report) != report:
+            raise ValueError("different intermediate activity on repeated expert")
+        group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
+        encoded = bytes(c["winner"] for c in group).hex()
+        end = (origin + group[-1]["end"]) & sd.MASK
+        if next(rows, "") != (f"SDOV,CHAIN_EXPERT,case={name},ordinal={ordinal},source={source},"
+                              f"end={end},bytes_bad=0,guard_bad=0,rsp_bad=0,winners={encoded},repeat_bad=0"):
+            raise ValueError("incorrect chain completion, payload, guards or arithmetic")
+    return counts
+
+
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False):
+    four = name in CHAIN_NAMES
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -144,7 +168,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
-    allow_look = not active or name.startswith("look") or tail_min is not None or bridge
+    allow_look = not active or name.startswith("look") or tail_min is not None or bridge or four
     bridge_state = None
     probe = mid_transfer = None
     if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
@@ -177,8 +201,30 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         a, b = span(row)
         published.append(dict(start=a, end=b, count=b-a, first=first,
                               jobs=jobs, band=band, head=len(observed)))
-        if name in SLICE_NAMES or gating:
+        if four:
+            published[-1]["ack_sectors"] = retired
+        elif name in SLICE_NAMES or gating:
             published[-1]["a_retired_sectors"] = retired
+
+    def chain_dispatch(bundle, index, offset):
+        # A release can cover only the predecessor's acknowledged prefix.
+        # At the next expert's first dispatch that predecessor is fully read.
+        while True:
+            target, posted = divmod(sum(p["jobs"] for p in published), JOBS)
+            if target == 4:
+                return
+            retired = sum(SECTORS) if target == bundle else offset//512
+            if posted == FIRST_JOBS and retired == sum(SECTORS):
+                publish(index, JOBS-FIRST_JOBS, retired)
+            elif not posted and target == 2 and name.startswith("pair"):
+                if index != 2*BANDS:
+                    return
+                publish(index, JOBS, retired)
+            elif (not posted and target == bundle+1 and len(observed) >= bundle*JOBS+9
+                  and retired >= FIRST_SECTORS):
+                publish(index, FIRST_JOBS, retired)
+            else:
+                return
 
     def poll(reason):
         sent = sum(p["jobs"] for p in published)
@@ -200,7 +246,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                           reason=reason, status=status))
 
     publish(0, JOBS, 0)
-    for bundle, base in enumerate((sd.BASE, sd.BASE) if single else CART):
+    windows = 4 if four else 2
+    for bundle, base in enumerate((sd.BASE,)*windows if single else CART):
         offset = bridge_state["b_bytes"] if bundle and bridge else 0
         part = int(offset != 0)
         for band, size in enumerate(sd.SIZES):
@@ -216,12 +263,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 # offset increases only after the PI ACK or carried join. A
                 # HEAD observation alone cannot retire bytes for reuse.
                 retired = sum(SECTORS) if bundle else offset//512
-                if len(published) == 1 and due:
+                if four:
+                    chain_dispatch(bundle, index, offset)
+                elif len(published) == 1 and due:
                     if not single:
                         publish(index, JOBS, retired)
                     elif retired >= FIRST_SECTORS:
                         publish(index, FIRST_JOBS, retired)
-                if single and len(published) == 2 and retired == sum(SECTORS):
+                if not four and single and len(published) == 2 and retired == sum(SECTORS):
                     if tail_min is not None:
                         attempts.append(dict(band=index, lo=last,
                                              empty=len(observed) == JOBS+FIRST_JOBS < fence))
@@ -319,7 +368,9 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 gates.append(dict(expert=bundle, after=index, before=index+1,
                                   start=a, end=b, count=b-a))
 
-    if name in SLICE_NAMES or gating:
+    if four:
+        counts = _chain_reports(rows, name, origin, published, cpu)
+    elif name in SLICE_NAMES or gating:
         r = sd.record(next(rows, ""), "SLICE", "case policy first_band first_head first_ack "
                       "tail_band tail_head tail_ack")
         first, tail = published[1], published[-1]
@@ -335,23 +386,25 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             raise ValueError("bridge claim differs from A retirement or B release")
     if mid:
         checkpoint = _mid_result(next(rows, ""), name, origin, mid_state, cpu[33], probe, mid_transfer)
-    duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
-                    "bands pi calls a_bad b_bad a_guard b_guard")
     a_end = cpu[BANDS-1]["end"]
-    if (len(pi) != 74 or len(observed) != 2*JOBS or
-            duo != dict(case=name, policy=policy, dispatch_band=published[1]["band"],
+    if len(pi) != 37*windows or len(observed) != windows*JOBS:
+        raise ValueError("incomplete transfer geometry")
+    if not four:
+        duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
+                        "bands pi calls a_bad b_bad a_guard b_guard")
+        if duo != dict(case=name, policy=policy, dispatch_band=published[1]["band"],
                         dispatch_head=published[1]["head"], a_end=(origin+a_end) & sd.MASK,
                         bands=len(cpu), pi=len(pi), calls=sum(c["calls"] for c in cpu),
-                        a_bad=0, b_bad=0, a_guard=0, b_guard=0)):
-        raise ValueError("invalid two-bundle dispatch, geometry or arithmetic")
-    if active:
+                        a_bad=0, b_bad=0, a_guard=0, b_guard=0):
+            raise ValueError("invalid two-bundle dispatch, geometry or arithmetic")
+    if active and not four:
         counts = upstream(rows, name)
     if sources:
         for ordinal, source in enumerate(sources):
             group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
             encoded = bytes(c["winner"] for c in group).hex()
             label = f"LOOK_WIN,case={name}" if active else f"ORDER_WIN,case={name},ordinal={ordinal}"
-            if next(rows, "") != f"SDOV,{label},source={source},winners={encoded},repeat_bad=0":
+            if not four and next(rows, "") != f"SDOV,{label},source={source},winners={encoded},repeat_bad=0":
                 raise ValueError("per-source winners differ from the timed bands")
             for c in group:
                 c["source"] = source
@@ -379,6 +432,12 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         extra["sources"] = sources
     if active:
         extra["upstream"] = counts
+    if four:
+        extra.update(b_end=cpu[55]["end"], c_pub=published[3]["end"],
+                     c_first_head=observed[22], c_first_pi=pi[74]["start"],
+                     c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[32],
+                     d_pub=published[-2]["end"], d_first_head=observed[33],
+                     d_first_ready=ready[84], d_last_head=observed[43])
     if tail_min is not None:
         extra["release"] = release
     if bridge:
@@ -395,7 +454,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 consumer_spans=cpu, consumer_count=compute, a_consumer=sum(c["count"] for c in cpu[:BANDS]),
                 a_end=a_end, a_last_head=observed[JOBS-1], b_pub=published[1]["end"],
                 b_first_head=observed[JOBS], b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
-                b_last_head=observed[-1], head_gap=observed[JOBS]-observed[JOBS-1],
+                b_last_head=observed[2*JOBS-1], head_gap=observed[JOBS]-observed[JOBS-1],
                 b_first_wait=ready[BANDS]-a_end, tail_count=last-observed[-1],
                 launch_ids=[p["index"] for p in looks], look_count=len(looks),
                 exposed_pi_count=exposed, nested_count=nested, unmarked_count=unmarked,
@@ -460,6 +519,12 @@ FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
           "unmarked_count", "issue_count", "observe_count", "polls", "empty_polls", "look_count")
+CHAIN_CLEAR = 0x8003aa00
+CHAIN_PLAN = ("SDOV,CHAIN_PLAN,arms=" + "/".join(CHAIN_NAMES) + ",windows=4896/7344/4896/7344,"
+              "jobs=44,bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
+              f"tail_jobs=5,poll_us=50,recorder=off,clear={CHAIN_CLEAR:#010x}")
+CHAIN_FIELDS = ("b_end", "c_pub", "c_first_head", "c_first_pi", "c_first_ready",
+                "c_end", "c_last_head", "d_pub", "d_first_head", "d_first_ready", "d_last_head")
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -521,6 +586,69 @@ def _order_sources(rows, name, layout, files):
     # The prefill label is by ordinal. The poison window belongs to the file.
     _prefill(rows, name, order[0], ordinal="a")
     return [f["bundle"] for f in order]
+
+
+def verify_chain(lines):
+    rows = iter(lines)
+    header = (sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", CHAIN_PLAN)
+    if any(next(rows, "") != expected for expected in header):
+        raise ValueError("incorrect four-expert plan")
+    pre = None
+    if len(lines) > len(header) and lines[len(header)].startswith("SDOV,CHAIN_PREFLIGHT,"):
+        pre = sd.record(next(rows), "CHAIN_PREFLIGHT", "a_offset b_offset a_lba b_lba whole checked")
+        if ((pre["a_offset"], pre["b_offset"], pre["checked"]) != (4896, 7344, 1) or
+                not 4896 < pre["a_lba"] == pre["b_lba"]-2448 <= 2**32-4896 or pre["whole"] > JOBS):
+            raise ValueError("inconsistent chain window preflight")
+        if pre["whole"]:
+            if list(rows) != [f"SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs={pre['whole']}",
+                              "SDOV,UNSUPPORTED,reason=identical_descriptor", sd.FALLBACK]:
+                raise ValueError("cannot use identical descriptors for single-stage timing")
+            return dict(mode="fallback", reason="identical_descriptor", timing_usable=False, preflight=pre)
+    if lines[-1] == sd.FALLBACK:
+        reason = sd.record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
+        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE, LOOK_SMOKE[0],
+                 "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
+                 sd.RSP_SMOKE]
+        if reason == "gated_window_unavailable":
+            smoke = []
+        elif reason not in sd.REASONS:
+            raise ValueError("unknown chain fallback")
+        if pre or list(rows) != smoke+[sd.FALLBACK]:
+            raise ValueError("inconsistent four-expert fallback")
+        return dict(mode="fallback", reason=reason, timing_usable=False)
+    if pre is None:
+        raise ValueError("missing chain preflight")
+    files, layout = [], []
+    for j, bundle in enumerate("abcd"):
+        source = "ab"[j % 2]
+        f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
+        if f != dict(bundle=bundle, lba=pre[source+"_lba"], sectors=2448, offset=pre[source+"_offset"],
+                     cart=sd.BASE, contiguous=1, block=1):
+            raise ValueError("incorrect chain file, extent or cart address")
+        files.append(f)
+    oracle = _oracle(rows)
+    if next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11":
+        raise ValueError("missing chain extent")
+    for j in range(4):
+        slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
+        ram = slot["ram"]
+        code = 0x800a81a0 + j*0xc40
+        if (slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024) or ram % 4096 or
+                not 0xa00ab010 <= ram <= 0xa0800000-ENDS[-1]-16 or
+                any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
+            raise ValueError("incorrect linked operands or overlapping guarded destinations")
+        layout.append(slot)
+    cases = []
+    for name in CHAIN_NAMES:
+        _prefill(rows, name, files[0])
+        cases.append(_case(rows, name, list("abab"), active=True))
+        if cases[-1]["upstream"] != cases[0]["upstream"]:
+            raise ValueError("different upstream activity across chain arms")
+    if list(rows) != [sd.JOIN_END]:
+        raise ValueError("wrong four-expert terminal")
+    return _summarize(cases, files, CHAIN_CLEAR, sum(r["equal"] for r in oracle),
+                      dict(preflight=pre, oracle=oracle, layout=layout),
+                      gated=True, order=True, chain=True)
 
 
 def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False,
@@ -622,6 +750,13 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
             watch(rows, cases[-1], i)
     if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("incorrect two-bundle terminal")
+    return _summarize(cases, files, clear, equal["equal_sectors"], extra,
+                      gated=gated, order=order, active=active, release=release, bridge=bridge,
+                      mid=mid, sliced=sliced)
+
+
+def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=False,
+               active=False, release=False, bridge=False, mid=False, sliced=False, chain=False):
     # Gated down projections have different inputs. They must agree within
     # each arm. Gate and up must agree across the entire experiment.
     winners = {}
@@ -632,12 +767,14 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
                 raise ValueError("local winners changed with identical inputs")
     summary = {}
     arm_key = "arm" if gated else "policy"
-    fields = FIELDS + (("gate_count",) if gated else ())
+    fields = FIELDS + (("gate_count",) if gated else ()) + (CHAIN_FIELDS if chain else ())
     for policy in dict.fromkeys(c[arm_key] for c in cases):
         group = [c for c in cases if c[arm_key] == policy]
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
-        if bridge:
+        if chain:
+            reference = "pair"
+        elif bridge:
             reference = "within"
             summary[policy].update(hits=sum(c["bridge"]["hit"] for c in group),
                                    b2_observed=mean(c["b2_observed"] for c in group))
@@ -652,6 +789,6 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
             for k in ("eligible_count", "release_band", "release_count", "overshoot", "idle_ticks"):
                 summary[policy][k] = mean(c["release"][k] for c in group)
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
-    return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
+    return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal_sectors,
                 clear=clear, sectors_per_descriptor=SECTORS,
                 cases=cases, summary=summary, **extra)

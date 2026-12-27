@@ -751,8 +751,10 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
-                release=False, bridge=False, bridge_head=17, mid=None):
+                release=False, bridge=False, bridge_head=17, mid=None, chain=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    if chain:
+        active = True
     if mid:
         bridge, bridge_head = True, 12
     if release or bridge:
@@ -810,8 +812,25 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         "scale0=0x800a65a0,code1=0x800a6de0,scale1=0x800a71e0")
     if mid:
         rows[-1] = rows[-1].replace("0x800a6", "0x800a8").replace("0x800a7", "0x800a9")
+    if chain:
+        names = duo.CHAIN_NAMES
+        file_a, file_b = rows[8:10]
+        rows = rows[:3] + [duo.CHAIN_PLAN, "SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,"
+                           "a_lba=8992,b_lba=11440,whole=0,checked=1", file_a, file_b,
+                           file_a.replace("bundle=a", "bundle=c"), file_b.replace("bundle=b", "bundle=d")]
+        first = 0
+        for job, n in enumerate(duo.SECTORS, 11):
+            rows.append(f"SDOV,SLICE_ORACLE,job={job},first={first},sectors={n},equal=1,different={n-1}")
+            first += n
+        rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
+        for j in range(4):
+            code = 0x800a81a0+j*0xc40
+            rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={0xa01b0000+j*0x133000:#x},"
+                        f"code={code:#x},scale={code+1024:#x}")
     for case_no, name in enumerate(names):
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
+        if chain:
+            indices *= 2
         if order:
             for j, src in enumerate(indices):
                 rows.append(f"SDOV,ORDER_SRC,case={name},ordinal={j},source={'ab'[src]},"
@@ -843,8 +862,12 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             t += n
             return t & sd.MASK
 
-        def publish(jobs=11):
+        releases, ends = [], []
+
+        def publish(jobs=11, at=0, ack=0):
             nonlocal sent
+            releases.append(f"SDOV,CHAIN_RELEASE,case={name},first={sent},jobs={jobs},"
+                            f"band={at},head={head},ack={ack}")
             rows.append(f"SDOV,PUB,{key},first={sent},jobs={jobs},lo={step()},hi={step(3)}")
             sent += jobs
 
@@ -883,18 +906,28 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             return sent
 
         late = False
-        for j, base in enumerate((0x02000000, 0x02000000 if single else 0x02140000)):
+        bases = (sd.BASE,)*len(indices) if single else duo.CART
+        for j, base in enumerate(bases):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
                 i = b+28*j
-                if i == trigger:
+                if chain:
+                    if j == 2 and b == 0 and name.startswith("pair"):
+                        publish(11, i, 2448)
+                        poll(33)
+                    elif j < 3 and (j != 1 or name.startswith("chain")):
+                        if b == 13:
+                            publish(6, i, 1428)
+                        if b == 27:
+                            publish(5, i, 2448)
+                elif i == trigger:
                     dispatch = head
                     publish(6 if single else 11)
                     if j:
                         poll(22)
                 if release and i == 27:
                     eligible = step()
-                if single and i == tail_band:
+                if not chain and single and i == tail_band:
                     if release:
                         published_at = step(minimum) if minimum else eligible
                     publish(5)
@@ -939,6 +972,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             f"hi={step(90)},winner={winner},bad=0{source}")
                 if i == 27:
                     a_end = t & sd.MASK
+                if b == 27:
+                    ends.append(t & sd.MASK)
                 if carry:
                     addr, n = plan[(b+1) % 28][0]
                     wait, end = step(), step()
@@ -952,6 +987,19 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 if b == 15 and (order or active or name.startswith("gated")):
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
+        if chain:
+            rows.extend(releases)
+            for j, src in enumerate(indices):
+                win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
+                label = f"case={name},ordinal={j},source={'ab'[src]}"
+                rows.append(f"SDOV,UPSTREAM,{label},rows=512,gate_nonzero=512,up_nonzero=512,"
+                            "cutoff_negative=10,gated_nonzero=502,code_nonzero=250,"
+                            "scale_nonzero=16,cutoff_with_up=10")
+                rows.append(f"SDOV,CHAIN_EXPERT,{label},end={ends[j]},bytes_bad=0,guard_bad=0,"
+                            f"rsp_bad=0,winners={win},repeat_bad=0")
+            rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
+                        f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
+            continue
         if sliced:
             ack = f"first_ack=1428,tail_band={tail_band},tail_head=17,tail_ack=2448" if single else (
                 "first_ack=0,tail_band=0,tail_head=9,tail_ack=0")
@@ -1068,6 +1116,7 @@ class Capture(unittest.TestCase):
                        "sd-tail-release": b"T64STATUS1T64WORK1sd-tail-release",
                        "sd-bridge": b"T64STATUS1T64WORK1sd-bridge",
                        "sd-mid": b"T64STATUS1T64WORK1sd-mid",
+                       "sd-chain": b"T64STATUS1T64WORK1sd-chain",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1643,6 +1692,28 @@ class Capture(unittest.TestCase):
             self.assertIn(a, raw)
             with self.subTest(a=a), self.assertRaises(ValueError):
                 runner.logs.verify("sd-bridge", raw.replace(a, b, 1))
+
+    def test_cold_chain_and_pair_barrier(self):
+        raw = duo_fixture(chain=True)
+        data = self.invoke("sd-chain", output=raw)["result"]
+        self.invoke("idle", output=IDLE, start="sd-chain", after=self.out / "capture.json")
+        for c in data["cases"]:
+            self.assertEqual(len(c["transfers"]), 148)
+            self.assertEqual(len(c["observed_ticks"]), 44)
+            self.assertFalse({28, 56, 84}.intersection(c["launch_ids"]))
+            self.assertEqual(c["publications"][3]["jobs"], 11 if c["arm"] == "pair" else 6)
+            self.assertLess(c["c_pub"], c["c_first_ready"])
+            self.assertEqual(c["c_pub"] < c["b_end"], c["arm"] == "chain")
+        for old, new in ((b"first=22,jobs=11", b"first=22,jobs=6"),
+                         (b"first=22,jobs=6,band=41", b"first=22,jobs=6,band=40"),
+                         (b"ack=1428", b"ack=1381"), (b"ack=2448", b"ack=2447"),
+                         (b"ordinal=2,source=a", b"ordinal=2,source=b"),
+                         (b"bundle=d,lba=11440", b"bundle=d,lba=8992"),
+                         (b"ram=0xa02e3000", b"ram=0xa01b0000"),
+                         (b"repeat_bad=0", b"repeat_bad=1")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain", raw.replace(old, new, 1))
 
     def test_mid_read_hit_late_busy_or_already_ready(self):
         for mode in ("hit", "late", "busy", "ordinary"):
