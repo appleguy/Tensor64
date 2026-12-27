@@ -54,6 +54,20 @@ the partial trace and observed state. Record who owns recovery.
   Hold competing bytes and addresses fixed across burst sizes. Record empty
   polls too. In the [16/32/64 KiB trial](https://studio.scottgoodson.com:15201/#/experiments/9/runs/fd057058dc89426cac14cd6e6882a12d)
   first data arrived earlier at 32 KiB while wall time barely moved.
+- For image C, pair recorder-off and recorder-on reads at the same LBA.
+  Bracket guest submission and every status poll. Align the opening and
+  closing tags before comparing clocks. [Type 5](../../../scripts/q8_sd_engine.py)
+  sees raw DMA, DAT, clock stops and errors. A missing edge stays unknown.
+  Use observed HEAD to release the consumer. The stock read retained a
+  [95–114 µs tail](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e0fb9a94178c40218348187943a08dfa)
+  after the last visible engine edge. This includes several possible causes.
+  [Queueing](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e7fca740fae1455a8b723bcfb3232d4d)
+  lengthened individual DAT spans while improving complete batch time.
+- Record the actual PI timing and active FPGA mode on both sides of a
+  transfer. A fallback can verify arithmetic without exercising that mode.
+  In a pipelined guest, distinguish the initial fill, later launch/compute/
+  join sequence and final drain. Record busy on entry to each join. An
+  idle join bounds completion without timestamping the end of PI service.
 
 ## Check the actual entry point
 
