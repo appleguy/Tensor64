@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 import sys
 
 if __package__:
@@ -61,16 +61,35 @@ def calibrate(chain, head):
     latencies = card_service(chain, "chain", windows=4)[:33]
     check(head["timing_usable"] and head["mode"] == "image_c" and head["timing_scope"] == "band",
           "invalid separate dense control")
-    left, right = [host_costs(case) for case in head["cases"] if case["mode"] == "retimed"]
+    return settings(latencies, [case for case in head["cases"] if case["mode"] == "retimed"])
+
+
+def serial_calibration(comparison):
+    """Same-binary diagnostic. Only the two serial controls supply work."""
+    check(comparison["timing_usable"] and comparison["trace_usable"]
+          and comparison["mode"] == "image_c", "invalid mixed measurement")
+    controls = [case for case in comparison["cases"] if case["arm"] == "serial"]
+    check([c["case"] for c in controls] == ["serial0", "serial3"]
+          and all(c["guest_count"] < c["dense_start"] and
+                  [j["job"] for j in c["trace"]["jobs"]] == list(range(33))
+                  for c in controls), "need complete non-overlapping controls")
+    latencies = [round((median(c["trace"]["jobs"][i]["dat_ns"] for c in controls)
+                        -22030-(sectors-1)*20940)/20)
+                 for i, sectors in enumerate(HYBRID*3)]
+    return settings(latencies, [c["dense"] for c in controls])
+
+
+def settings(latencies, cases):
+    left, right = [host_costs(case) for case in cases]
     rows = [[round((x+y)/(2*C)) for x, y in zip(a, b, strict=True)]
             for a, b in zip(left[0], right[0], strict=True)]
     return dict(latencies=latencies, rows=rows, drain=round((left[1]+right[1])/(2*C)))
 
 
-def prepare(folder, config):
+def prepare(folder, config, name="mixed.txt"):
     content = "".join(f"{i} {n}\n" for i, n in enumerate(config["latencies"]))
     content += "".join(" ".join(map(str, (i, *row)))+"\n" for i, row in enumerate(config["rows"]))
-    (folder/"mixed.txt").write_text(content+str(config["drain"])+"\n")
+    (folder/name).write_text(content+str(config["drain"])+"\n")
 
 
 def entries(lines, tag):
@@ -168,16 +187,58 @@ def analyze(folder, config):
     return dict(config=config, runs=runs, metrics=metrics)
 
 
+def score(forecast, comparison, diagnostic):
+    """Keep the frozen schedule separate from the serial-only recalibration."""
+    metrics, rows = {}, {}
+    check([case["case"] for case in comparison["cases"]] ==
+          ["serial0", "overlap1", "overlap2", "serial3"], "unexpected physical order")
+    for name in ("serial", "overlap", "diagnostic"):
+        group = [c for c in comparison["cases"] if c["arm"] == ("serial" if name == "serial" else "overlap")]
+        run = diagnostic if name == "diagnostic" else forecast["runs"][name+"_450"]
+        prediction = run["summary"]
+        for key, field in (("wall", "wall_count"), ("head", "dense_count"),
+                           ("guest", "guest_count"), ("hits", "hits"),
+                           ("polls", "poll_total"), ("post", "post_count")):
+            metrics[name+"_"+key+"_residual"] = mean(c[field] for c in group)-prediction[key]
+        estimates = []
+        for i, raw in enumerate(run["raw_ends"]):
+            observation = [mean(c["trace"]["jobs"][i]["endpoint_count"][k] for c in group)
+                           for k in range(2)]
+            estimates.append(dict(job=i, predicted=raw, observed=observation,
+                                  residual=[x-raw for x in observation]))
+        rows[name] = estimates
+        metrics[name+"_raw_end_low"], metrics[name+"_raw_end_high"] = estimates[-1]["residual"]
+        metrics[name+"_max_abs_raw_mid"] = max(abs(mean(x["residual"])) for x in estimates)
+    metrics["saving_residual"] = metrics["serial_wall_residual"]-metrics["overlap_wall_residual"]
+    metrics["raw_shift"] = -forecast["metrics"]["serial_less_overlap_450_raw"]
+    return dict(metrics=metrics, estimates=rows, diagnostic=diagnostic)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("chain", type=Path)
     parser.add_argument("head", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--serial-control", type=Path,
+                        help="replace both priors with serial controls from the mixed binary")
+    parser.add_argument("--score", type=Path,
+                        help="frozen forecast JSON, used with --serial-control and its diagnostic log")
     args = parser.parse_args()
-    config = calibrate(json.loads(args.chain.read_text()), json.loads(args.head.read_text()))
+    if args.score and (not args.serial_control or args.prepare):
+        parser.error("scoring requires a diagnostic from --serial-control")
+    config = (serial_calibration(json.loads(args.serial_control.read_text())) if args.serial_control else
+              calibrate(json.loads(args.chain.read_text()), json.loads(args.head.read_text())))
     if args.prepare:
-        prepare(args.build, config)
+        prepare(args.build, config, "controls.txt" if args.serial_control else "mixed.txt")
+    elif args.score:
+        lines = (sys.stdin.read() if str(args.build) == "-" else
+                 (args.build/"control_diagnostic.log").read_text()).splitlines()
+        forecast = json.loads(args.score.read_text())
+        check(forecast["config"] == calibrate(json.loads(args.chain.read_text()),
+                                               json.loads(args.head.read_text())), "forecast input changed")
+        print(json.dumps(score(forecast, json.loads(args.serial_control.read_text()),
+                               decode(lines, config, 450, True)), indent=2))
     else:
         print(json.dumps(analyze(args.build, config), indent=2))
 

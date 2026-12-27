@@ -1,6 +1,6 @@
 import unittest
 
-from .mixed import SIZE, PAGE, host_costs, pieces
+from .mixed import SIZE, PAGE, HYBRID, host_costs, pieces, serial_calibration
 
 
 def calibration():
@@ -18,6 +18,23 @@ def calibration():
 
 
 class MixedTest(unittest.TestCase):
+    def test_diagnostic_uses_only_serial_controls(self):
+        def control(name, delay):
+            jobs = [dict(job=i, dat_ns=22030+(n-1)*20940+20*(delay+i))
+                    for i, n in enumerate(HYBRID*3)]
+            return dict(case=name, arm="serial", guest_count=3, dense_start=4,
+                        trace=dict(jobs=jobs), dense=calibration())
+
+        sample = dict(timing_usable=True, trace_usable=True, mode="image_c",
+                      cases=[control("serial0", 100), dict(case="overlap1", arm="overlap"),
+                             dict(case="overlap2", arm="overlap"), control("serial3", 104)])
+        fit = serial_calibration(sample)
+        self.assertEqual(fit["latencies"], list(range(102, 135)))
+        self.assertEqual(len(fit["rows"]), 64)
+        sample["cases"][0]["guest_count"] = 4
+        with self.assertRaises(ValueError):
+            serial_calibration(sample)
+
     def test_all_offsets_and_larger_first(self):
         self.assertEqual(sum(len(pieces(i)) for i in range(64)), 114)
         for i in range(64):
