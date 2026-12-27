@@ -118,6 +118,22 @@ static __attribute__((noinline)) int rsp_consume(const uint8_t *band, unsigned b
     return rsp_winner(logits);
 }
 
+#ifdef SDOV_RSP_LIVE
+#include "q8_sd_rsp_live.inc"
+
+static unsigned rsp_live_check_scales(void)
+{
+    unsigned bad = 0;
+    for (unsigned raw = 0; raw < 65536; ++raw) {
+        _Alignas(2) uint8_t bytes[2] = {raw >> 8, raw & 255};
+        float got = rsp_live_mapped_scale(bytes);
+        float expected = (1024u + raw % 1024u) / 65536.0f;
+        bad += memcmp(&got, &expected, sizeof(got)) != 0;
+    }
+    return bad;
+}
+#endif
+
 /* Independent round-to-FP32 scalar evaluation in logical row/K order. */
 static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
                             const float logits[RSP_ROWS], int winner, bool smoke)
@@ -169,6 +185,9 @@ static unsigned rsp_smoke(void)
     float logits[RSP_ROWS];
     uint32_t seed = 0xda67ac51u;
     unsigned errors = 0;
+#ifdef SDOV_RSP_LIVE
+    unsigned live_errors = rsp_live_check_scales();
+#endif
     for (unsigned b = 0; b < BANDS; ++b) {
         unsigned bytes = band_size(b);
         set_guards(band, bytes);
@@ -190,6 +209,20 @@ static unsigned rsp_smoke(void)
         int winner = rsp_consume(band, blocks, logits);
         errors += (winner < 0 ? 1 : rsp_compare(band, blocks, logits, winner, true)) +
                   guard_errors(band, bytes);
+#ifdef SDOV_RSP_LIVE
+        float live_logits[RSP_ROWS];
+        int live_winner = rsp_consume_live(band, blocks, live_logits);
+        if (live_winner < 0) {
+            ++live_errors;
+        } else {
+            live_errors += rsp_compare(band, blocks, live_logits, live_winner, true);
+            if (winner >= 0) {
+                live_errors += winner != live_winner;
+                live_errors += memcmp(logits, live_logits, sizeof(logits)) != 0;
+            }
+        }
+        live_errors += guard_errors(band, bytes);
+#endif
 #ifdef __mips__
         if (b == 0) {
             unsigned bad = 0;
@@ -218,5 +251,13 @@ static unsigned rsp_smoke(void)
         }
 #endif
     }
+#ifdef SDOV_RSP_LIVE
+#ifdef __mips__
+    debugf("SDOV,RSP_LIVE_SMOKE,bands=28,logits=1792,scales=65536,errors=%u\n", live_errors);
+#else
+    printf("SDOV,RSP_LIVE_SMOKE,bands=28,logits=1792,scales=65536,errors=%u\n", live_errors);
+#endif
+    errors += live_errors;
+#endif
     return errors;
 }

@@ -570,6 +570,9 @@ typedef struct {
 #ifdef SDOV_RSP_LOOKAHEAD
     bool lookahead;
 #endif
+#ifdef SDOV_RSP_LIVE
+    int (*reduce)(const uint8_t *, unsigned, float *);
+#endif
 #ifdef SDOV_CONSUMER
     unsigned empty, empty_omitted;
     uint32_t empty_omitted_count;
@@ -1210,7 +1213,11 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             const uint8_t *cached = CachedAddr(expert + e.offset);
             e.time.start = stamp();
             data_cache_hit_invalidate((void *)cached, bytes);
+#ifdef SDOV_RSP_LIVE
+            int winner = r->reduce(cached, rsp_blocks(finished), rsp_logits[finished]);
+#else
             int winner = rsp_consume(cached, rsp_blocks(finished), rsp_logits[finished]);
+#endif
             e.time.end = stamp();
             e.part = winner + 1;
             r->end = e.time.end;
@@ -1325,6 +1332,11 @@ static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
     case_result r = {.consume = consume};
     const bool full = false;
 #elif defined(SDOV_RSP_LOOKAHEAD)
+#ifdef SDOV_RSP_LIVE
+static bool measure(const char *name, uint32_t lba, bool live, unsigned bg)
+{
+    case_result r = {.lookahead = true, .reduce = live ? rsp_consume_live : rsp_consume};
+#else
 #ifdef SDOV_WATCH
 static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg, bool record)
 #else
@@ -1332,6 +1344,7 @@ static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg)
 #endif
 {
     case_result r = {.lookahead = lookahead};
+#endif
     const bool full = false;
 #else
 static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
@@ -1428,6 +1441,9 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     debugf("SDOV,CONSUMER_ARM,case=%s,bg=%u,enabled=%d\n", name, bg, consume);
 #endif
 #endif
+#ifdef SDOV_RSP_LIVE
+    debugf("SDOV,RSP_REDUCER,case=%s,id=%s\n", name, live ? "live" : "base");
+#endif
     debugf("SDOV,CASE,case=%s,bg=%u,lba=%lu,start=%lu\n",
            name, bg, (unsigned long)lba, (unsigned long)r.start);
     report_events(&r, name, bg);
@@ -1493,6 +1509,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_WATCH
     t64_status_init("q8_sd_watch", T64_BUILD_SHA);
+#elif defined(SDOV_RSP_LIVE)
+    t64_status_init("q8_sd_rsp_live", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LOOKAHEAD)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
@@ -1538,7 +1556,10 @@ int main(void)
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
            "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling\n");
 #endif
-#ifdef SDOV_RSP_LOOKAHEAD
+#ifdef SDOV_RSP_LIVE
+    debugf("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,release=band,depth=1,chunk=file_first\n");
+    debugf("SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all\n");
+#elif defined(SDOV_RSP_LOOKAHEAD)
     debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
 #endif
 #ifdef SDOV_WATCH
@@ -1607,6 +1628,8 @@ int main(void)
         static const char *const names[] = {"serial0", "overlap1", "overlap2", "serial3"};
 #elif defined(SDOV_CONSUMER)
         static const char *const names[] = {"off0", "on1", "on2", "off3"};
+#elif defined(SDOV_RSP_LIVE)
+        static const char *const names[] = {"base0", "live1", "live2", "base3"};
 #elif defined(SDOV_RSP_LOOKAHEAD)
         static const char *const names[] = {"serial0", "look1", "look2", "serial3"};
 #else
