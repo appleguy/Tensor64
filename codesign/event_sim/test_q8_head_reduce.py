@@ -47,3 +47,12 @@ class HeadReducer(unittest.TestCase):
         blocking = priced["blocking_fpu"]["reduction_count"]
         self.assertEqual(priced["blocking_fpu_with_cvt"]["reduction_count"], blocking + 6144)
         self.assertEqual(priced["blocking_fpu_with_cvt_interlock"]["reduction_count"], blocking + 7680)
+
+    def test_linked_winner_is_charged_per_band(self):
+        reducer = Reducer(2, 52608)
+        baseline = compare(reducer, bands=3)["scenarios"]["issue_floor"]
+        linked = compare(reducer, bands=3, winner_count=635)
+        self.assertEqual(linked["winner_count"], 635)
+        scenario = linked["scenarios"]["issue_floor"]
+        self.assertEqual(scenario["resident_band_count"][0] - baseline["resident_band_count"][0], 64)
+        self.assertEqual(scenario["serial_count"][0] - baseline["serial_count"][0], 3 * 64)
