@@ -379,9 +379,9 @@ def stream_fixture(pace=False):
     return ("\n".join(rows + [stream.END, ""])).encode()
 
 
-def restart_fixture():
+def restart_fixture(phase=False):
     sd, restart = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
-    rows = [sd.BOOT, restart.PLAN]
+    rows = [sd.BOOT, restart.PHASE_PLAN if phase else restart.PLAN]
     origin = 2**32-128
 
     def stamp(t):
@@ -391,11 +391,13 @@ def restart_fixture():
         lba = 12345+offset
         rows.append(f"SDOV,FILE,bundle={source},lba={lba},sectors=2448,offset={offset},"
                     "cart=0x02000000,contiguous=1,block=1")
-        for n, unit in enumerate(restart.ORDER):
-            name, jobs = f"{source}{unit}_{n}", 2048//unit+3
+        for n, unit in enumerate(restart.PHASE_ORDER if phase else restart.ORDER):
+            name, jobs = f"{source}{unit}_{n}", 10 if phase else 2048//unit+3
+            tag = "PHASE" if phase else "RESTART"
+            shape = f"arm={n},k={unit},tail={400-unit}" if phase else f"unit={unit}"
             end, count = jobs*3000, 4*jobs+2
             rows += [f"SDOV,PREFILL,case={name},source_lba={lba+1},sectors=2448,chunk=128,tail=16,reads=20,bad=0,ok=1",
-                     f"SDOV,RESTART,case={name},source={source},unit={unit},jobs={jobs},"
+                     f"SDOV,{tag},case={name},source={source},{shape},jobs={jobs},"
                      f"setup_lo={stamp(-800)},setup_hi={stamp(-700)},stage_lo={stamp(-600)},stage_hi={stamp(-200)},"
                      f"post_lo={origin},post_hi={stamp(30)},end={stamp(end)},polls={jobs+1},vi_in=178,vi_out=52,"
                      f"reg=0x{0x8800+2*count:04x},stable=1,clear=1,complete=1,trace_ok=1,readback=1,"
@@ -416,7 +418,7 @@ def restart_fixture():
                 triples.append(f"{kind}:{ticks-previous}:{value}")
                 previous = ticks
             rows += [f"TRC,{name},events={count},lost=0,full=0,control=0x09", "TE " + " ".join(triples)]
-    return ("\n".join(rows + [sd.CADENCE_END, ""])).encode()
+    return ("\n".join(rows + [restart.PHASE_END if phase else sd.CADENCE_END, ""])).encode()
 
 
 def engine_fixture():
@@ -1402,6 +1404,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-hot": b"T64STATUS1T64WORK1sd-chain-hot",
                        "sd-chain-partition": b"T64STATUS1T64WORK1sd-chain-partition",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
+                       "sd-phase": b"T64STATUS1T64WORK1sd-phase",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1961,6 +1964,32 @@ class Capture(unittest.TestCase):
                          (b"bad=0,ok=1", b"bad=1,ok=1"), (b"stage_hi=", b"stage_hi=8")):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-restart", raw.replace(old, new, 1))
+
+    def test_phase_forward_reverse_and_prefix(self):
+        raw = restart_fixture(phase=True)
+        result = runner.logs.verify("sd-phase", raw)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(len(result["cases"]), 32)
+        for i, c in enumerate(result["cases"]):
+            self.assertEqual(c["arm"], i % 16)
+            self.assertEqual(c["source"], "ab"[i//16])
+            self.assertEqual(c["k"]+2048+c["tail"], 2448)
+            self.assertEqual([g["sector"] for g in c["groups"]], [c["k"]+n*256 for n in range(8)])
+            self.assertEqual(c["center_ns"], sum(g["span_ns"] for g in c["groups"]))
+            self.assertNotIn("tail68_ns", c)
+        self.assertEqual(result["summary"]["b204"]["center_dat_delta_vs_144"], 0)
+        for old, new in ((b"k=144,tail=256", b"k=145,tail=255"), (b"arm=15", b"arm=0"),
+                         (b"tail=196", b"tail=197"), (b"jobs=10,setup", b"jobs=11,setup"),
+                         (b"0x800a000a", b"0x800a800a"), (b"case=b144_0", b"case=a144_0")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-phase", raw.replace(old, new, 1))
+
+    def test_phase_bad_trace_loses_matching_contrast(self):
+        raw = restart_fixture(phase=True).replace(b"5:32:3", b"5:32:2", 1)
+        decoded = runner.logs.verify("sd-phase", raw)
+        self.assertFalse(decoded["trace_usable"])
+        self.assertNotIn("center_dat_delta_vs_144", decoded["summary"]["a145"])
+        self.assertEqual(decoded["summary"]["b145"]["center_dat_delta_vs_144"], 0)
 
     def test_restart_partial_recorder_preserves_cpu_wall(self):
         raw = restart_fixture().replace(b"5:32:3", b"5:32:2", 1)
