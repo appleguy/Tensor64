@@ -15,9 +15,9 @@ from zipfile import BadZipFile
 
 
 if __package__:
-    from .artifact_publish import PublicationError, publish, verify
+    from .artifact_publish import PublicationError, file_digest, local_matches, publish, verify
 else:  # Keep direct script invocation for existing scoring workflows.
-    from artifact_publish import PublicationError, publish, verify
+    from artifact_publish import PublicationError, file_digest, local_matches, publish, verify
 
 
 UNLINKED_EXPERIMENT = "Tensor64 scores (unlinked)"
@@ -39,14 +39,6 @@ def digest(value):
     if not re.fullmatch(r"[a-fA-F0-9]{64}", value):
         raise ValueError("expected a 64-character SHA-256 digest")
     return value.lower()
-
-
-def file_digest(path):
-    output = subprocess.check_output(["zhash", str(Path(path).resolve())], text=True)
-    fields = output.split(maxsplit=1)
-    if not fields:
-        raise ValueError("zhash returned no digest")
-    return digest(fields[0])
 
 
 def read_npz(path):
@@ -206,7 +198,10 @@ def bound_score(client, args, export_sha, tags, artifacts):
         if (not isinstance(sizes, dict) or sorted(sizes) != sorted(paths)
                 or any(type(size) is not int or size < 0 for size in sizes.values())):
             raise PublicationError("The reserved artifact list does not match the published sizes")
-        verify(client, run.info.run_id, paths, sizes=sizes)
+        digests = json.loads(held.get(f"{prefix}.artifact_sha256", "{}"))
+        if not isinstance(digests, dict) or not digests:
+            raise PublicationError("Missing artifact digests. Check the saved original score outputs.")
+        verify(client, run.info.run_id, paths, sizes=sizes, digests=digests)
         if f"{prefix}.check_by_unix" in held:
             client.set_tag(run.info.run_id, f"{prefix}.checked_unix", str(int(time.time())))
     elif not args.begin and expected != sorted(Path(path).name for path in artifacts):
@@ -218,6 +213,11 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
     from mlflow.entities import Metric, RunTag
 
     prefix = f"tensor64.score.{score_set}"
+    sources = {f"score/{score_set}/{Path(a).name}": a for a in artifacts}
+    if len(sources) != len(artifacts):
+        raise ValueError("Score artifact names must be unique")
+    sizes = {name: Path(a).stat().st_size for name, a in sources.items()}
+    digests = {name: file_digest(a) for name, a in sources.items()}
     experiments = [] if bound else [experiment.experiment_id for experiment in search_pages(client.search_experiments)]
     run, ambiguous, rejected = select_run(client, experiments, export_sha)
     if bound and RECEIPT_EXPORT in bound.data.tags:
@@ -251,16 +251,33 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
         run_id, created = unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
                                        model=tags.get("model"))
 
-    if bound and f"{prefix}.checked_unix" in bound.data.tags:
+    held = (run or bound or client.get_run(run_id)).data.tags
+    digest_tag = f"{prefix}.artifact_sha256"
+    if digest_tag in held and digests != json.loads(held[digest_tag]):
+        raise PublicationError(f"Artifact content differs from the original score for {run_id}")
+    if bound and f"{prefix}.checked_unix" in held:
         # A completed check is durable. A retry must not reopen it or replace its files.
-        sizes = {f"score/{score_set}/{Path(a).name}": Path(a).stat().st_size for a in artifacts}
-        if sizes != json.loads(bound.data.tags[f"{prefix}.artifact_sizes"]):
-            raise ValueError("Artifact sizes differ from the checked publication")
-        verify(client, run_id, list(sizes), sizes=sizes)
+        if digest_tag not in held or sizes != json.loads(held[f"{prefix}.artifact_sizes"]):
+            raise PublicationError("Checked publication has missing digests or different sizes")
+        verify(client, run_id, sizes, sizes=sizes, digests=digests)
         return run_id, run is not None
 
     try:
         client.set_tag(run_id, f"{prefix}.status", "incomplete")
+        if sources:
+            # Bind the first attempt before any transfer. A retry may supply a
+            # missing file but must never replace a conflicting one.
+            if digest_tag not in held:
+                client.set_tag(run_id, digest_tag, json.dumps(digests, sort_keys=True))
+            remote = client.tracking_uri.startswith(("http://", "https://"))
+            existing = verify(client, run_id, sources, sizes=sizes, digests=digests,
+                              allow_missing=True) if remote else set()
+            pending = {name: sha for name, sha in digests.items() if name not in existing}
+            staged = local_matches(client, run_id, pending) if pending else set()
+            for name in pending:
+                if name not in staged:
+                    client.log_artifact(run_id, sources[name], f"score/{score_set}")
+            publish(client, run_id, list(sources), sizes=sizes, digests=digests, existing=existing)
         score_tags = {}
         if ambiguous:
             score_tags["tensor64.link_ambiguous"] = " ".join(ambiguous)[:5000]
@@ -283,7 +300,7 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
                                for k, v in tags.items()})
         else:
             score_tags.update(tags)
-        for field in ("status", "work_id", "expected_artifacts", "artifact_sizes", "model",
+        for field in ("status", "work_id", "expected_artifacts", "artifact_sizes", "artifact_sha256", "model",
                       "reserved_at_ms", "export_sha256", "check_by_unix", "checked_unix",
                       "dispatch_host", "eval_job_id", "check_job_id"):
             score_tags.pop(f"{prefix}.{field}", None)
@@ -296,10 +313,6 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
         client.log_batch(run_id, metrics=points,
                          tags=[RunTag(key, value) for key, value in score_tags.items()],
                          synchronous=True)
-        for artifact in artifacts:
-            client.log_artifact(run_id, artifact, f"score/{score_set}")
-        sizes = {f"score/{score_set}/{Path(a).name}": Path(a).stat().st_size for a in artifacts}
-        publish(client, run_id, list(sizes), sizes=sizes)
         if bound:
             client.set_tag(run_id, f"{prefix}.artifact_sizes", json.dumps(sizes, sort_keys=True))
         client.set_tag(run_id, f"tensor64.scored.{score_set}", "1")
@@ -369,7 +382,7 @@ def main(argv=None):
             npz_sha = digest(supplied_npz) if supplied_npz else None
         if meta.get("ckpt_sha256") and export_sha and meta["ckpt_sha256"] != export_sha:
             raise ValueError("npz was scored on a different checkpoint; nothing logged")
-    except (ValueError, OSError, KeyError, TypeError, ZeroDivisionError, BadZipFile,
+    except (ValueError, OSError, KeyError, TypeError, ZeroDivisionError, BadZipFile, PublicationError,
             subprocess.CalledProcessError) as exc:
         print(f"score_log: {exc}", file=sys.stderr)
         return 1
@@ -395,7 +408,7 @@ def main(argv=None):
         print(f"score_log: MLflow logging failed ({exc.error_code}); replay using the saved results",
               file=sys.stderr)
         return 3
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"score_log: {exc}", file=sys.stderr)
         return 3
     print(f"score_log: {args.score_set} -> run {run_id} ({'linked' if linked else 'UNLINKED'}) {metrics}")

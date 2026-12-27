@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import re
 import shlex
 import socket
 import subprocess
@@ -14,14 +15,71 @@ class PublicationError(RuntimeError):
     pass
 
 
-def verify(client, run_id, paths, *, sizes=None):
+def _digest(output):
+    value = output.partition(b" ")[0].strip()
+    if not re.fullmatch(rb"[0-9a-f]{64}", value):
+        raise PublicationError("zhash returned no valid artifact digest")
+    return value.decode("ascii")
+
+
+def file_digest(path):
+    # The Linux workers and Studio all support stdin, which always reads the bytes.
+    with Path(path).open("rb") as source:
+        return _digest(subprocess.check_output(["zhash", "-"], stdin=source))
+
+
+def _server_digest(creds, run_id, name):
+    # A file: URI may refer to two different disks. Stream the tracking server's
+    # actual bytes, without MLflow's local artifact repository or a second file.
+    from mlflow.utils.rest_utils import http_request
+
+    with http_request(creds, "/get-artifact", "GET", params={"run_uuid": run_id, "path": name},
+                      stream=True, timeout=30, max_retries=1) as response:
+        if response.status_code != 200:
+            raise PublicationError(f"Cannot read {run_id}/{name} (HTTP {response.status_code})")
+        with subprocess.Popen(["zhash", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+            with proc.stdin:
+                proc.stdin.writelines(response.iter_content(chunk_size=1024 * 1024))
+            output = proc.stdout.read()
+            if proc.wait():
+                raise PublicationError(f"Cannot hash {run_id}/{name}")
+            return _digest(output)
+
+
+def local_matches(client, run_id, digests):
+    """Protect existing writer-side files, including an interrupted split-store upload."""
+    uri = urlsplit(client.get_run(run_id).info.artifact_uri)
+    if uri.scheme not in ("", "file") or uri.netloc not in ("", "localhost"):
+        return set()
+    root = Path(unquote(uri.path) if uri.scheme else uri.path)
+    present = set()
+    for name, expected in digests.items():
+        item = root / name
+        if item.exists():
+            if not item.is_file() or file_digest(item) != expected:
+                raise PublicationError(f"Existing artifact content differs for {run_id}/{name}")
+            present.add(name)
+    return present
+
+
+def verify(client, run_id, paths, *, sizes=None, digests=None, allow_missing=False):
     """Check the tracking service's artifact view, independently of the writer disk."""
     from mlflow.utils.credentials import get_default_host_creds
     from mlflow.utils.rest_utils import http_request_safe
 
+    paths = set(map(str, paths))
+    if digests is not None and (not isinstance(digests, dict) or paths != digests.keys()):
+        raise PublicationError(f"Artifact digest list does not match the expected files for {run_id}")
     uri = client.tracking_uri
     if urlsplit(uri).scheme not in {"http", "https"}:
-        return
+        if digests is None:
+            return set()
+        present = local_matches(client, run_id, digests)
+        if not allow_missing and present != paths:
+            raise PublicationError(f"Missing local artifacts for {run_id}: {sorted(paths - present)}")
+        return present
+    creds = get_default_host_creds(uri)
+    present = set()
     parents = {}
     for name in paths:
         parent = Path(name).parent.as_posix()
@@ -29,30 +87,38 @@ def verify(client, run_id, paths, *, sizes=None):
     for parent, expected in parents.items():
         params = {"run_id": run_id, "path": parent}
         while expected:
-            response = http_request_safe(get_default_host_creds(uri),
+            response = http_request_safe(creds,
                                          "/api/2.0/mlflow/artifacts/list", "GET",
                                          params=params, timeout=15, max_retries=1).json()
             for item in response.get("files", []):
                 name = item["path"]
+                if name not in expected:
+                    continue
                 size = (sizes or {}).get(name)
-                if size is None or (not item["is_dir"] and item.get("file_size") == size):
-                    expected.discard(name)
+                if size is not None and (item["is_dir"] or item.get("file_size") != size):
+                    raise PublicationError(f"Artifact size differs for {run_id}/{name}")
+                if digests is not None and _server_digest(creds, run_id, name) != digests[name]:
+                    raise PublicationError(f"Tracking service artifact content differs for {run_id}/{name}")
+                expected.remove(name)
+                present.add(name)
             token = response.get("next_page_token")
             if not token:
                 break
             params["page_token"] = token
-        if expected:
+        if expected and not allow_missing:
             raise PublicationError(f"Tracking service is missing expected artifacts or sizes for {run_id}: "
                                    + ", ".join(sorted(expected)))
+    return present
 
 
-def publish(client, run_id, paths, *, replay=False, sizes=None):
-    _transfer(client, run_id, paths, replay=replay)
+def publish(client, run_id, paths, *, replay=False, sizes=None, digests=None, existing=()):
+    _transfer(client, run_id, [p for p in paths if p not in existing],
+              replay=replay, protect=digests is not None)
     if paths:
-        verify(client, run_id, paths, sizes=sizes)
+        verify(client, run_id, paths, sizes=sizes, digests=digests)
 
 
-def _transfer(client, run_id, paths, *, replay=False):
+def _transfer(client, run_id, paths, *, replay=False, protect=False):
     """Native MLflow handles shared/proxied stores. Only configured clients need rsync."""
     host = os.environ.get("T64_MLFLOW_ARTIFACT_HOST")
     root = os.environ.get("T64_MLFLOW_ARTIFACT_ROOT")
@@ -84,8 +150,9 @@ def _transfer(client, run_id, paths, *, replay=False):
             raise PublicationError(f"Missing saved artifact {rel} for run {run_id}")
         names.append(os.fsencode(rel) + b"\0")
     try:
-        # --update preserves newer server files. Never delete or mirror unrelated stages.
-        subprocess.run(["rsync", "-rtu", "--mkpath", "--protect-args", "--from0",
+        # Scores are immutable even if another writer wins the race after preflight.
+        extra = ["--ignore-existing"] if protect else []
+        subprocess.run(["rsync", "-rtu", *extra, "--mkpath", "--protect-args", "--from0",
                         "--files-from=-", "--", f"{folder}/", f"{host}:{local}/"],
                        input=b"".join(names), check=True)
     except (OSError, subprocess.CalledProcessError) as exc:

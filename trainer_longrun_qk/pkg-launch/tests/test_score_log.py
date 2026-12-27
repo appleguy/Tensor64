@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from unittest.mock import MagicMock
 
 from mlflow.exceptions import MlflowException
 from mlflow.tracking import MlflowClient
@@ -208,6 +209,7 @@ def test_missing_tracking_uri_requires_explicit_configuration(tmp_path, monkeypa
 def test_artifact_failure_never_marks_a_score_complete(store, monkeypatch):
     client, _ = store
     reference = training_run(store)
+    Path("report").write_text("{}")
 
     def fail_upload(*_args):
         raise MlflowException("fixture failure")
@@ -241,11 +243,12 @@ def test_script_and_module_publish_only_the_new_score(store, monkeypatch, tmp_pa
     failed = cli(*args, check=False)
     assert failed.returncode == 3 and rid in failed.stderr
     assert client.get_run(rid).data.tags["tensor64.score.probe.status"] == "incomplete"
-    rsync.write_text("#!/bin/sh\ncat > selected\n")
+    rsync.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > arguments\ncat > selected\n')
     result = subprocess.run([sys.executable, "-B", score_log.__file__, *args],
                             check=True, text=True, capture_output=True)
     assert run_id(result, "probe", True) == rid
     assert (tmp_path / "selected").read_bytes() == b"score/probe/score.json\0"
+    assert "--ignore-existing" in (tmp_path / "arguments").read_text().splitlines()
     assert client.get_run(rid).data.tags["tensor64.score.probe.status"] == "complete"
 
 
@@ -352,3 +355,108 @@ def test_native_reservation_rejects_wrong_or_unsealed_receipts_and_collisions(st
         assert score_log.main(args) == 3
     assert client.get_run(rid).data.tags["tensor64.score.long.work_id"] == "a"
     assert client.get_experiment_by_name(score_log.UNLINKED_EXPERIMENT) is None
+
+
+def test_split_store_checks_content_before_completion_on_check_and_on_replay(store, monkeypatch):
+    from mlflow.utils import rest_utils
+    from training import artifact_publish
+
+    client, experiment = store
+    rid = training_run(store)
+    prefix = "tensor64.score.arc"
+    name = "score/arc/result.json"
+    original, stale = b'{"accuracy":0.9}', b'{"accuracy":0.1}'
+    result = Path("result.json")
+    result.write_bytes(original)
+    common = ["--set", "arc", "--work-id", "arc.17", "--training-run-id", rid,
+              "--export-sha", EXPORT, "--tag", "model=fixture"]
+    complete = [*common, "--artifact", str(result), "--metric", "accuracy=0.9"]
+    check = [*common, "--check"]
+    assert score_log.main([*common, "--begin", "--expect", result.name]) == 0
+    client.set_tag(rid, f"{prefix}.check_by_unix", "2000000000")
+
+    # Keep all tracking operations real. Only the server's view of its separate
+    # artifact disk differs from the MLflow file repository on this writer.
+    server, transfers = {}, []
+
+    def listing(_creds, endpoint, method, *, params, **kwargs):
+        assert endpoint == "/api/2.0/mlflow/artifacts/list" and method == "GET"
+        assert params == {"run_id": rid, "path": "score/arc"}
+        response = MagicMock()
+        response.json.return_value = {"files": [
+            {"path": path, "file_size": len(data), "is_dir": False} for path, data in server.items()
+        ]}
+        return response
+
+    def download(_creds, endpoint, method, *, params, stream, **kwargs):
+        assert endpoint == "/get-artifact" and method == "GET" and stream
+        assert params == {"run_uuid": rid, "path": name}
+        response = MagicMock(status_code=200)
+        response.__enter__.return_value = response
+        response.iter_content.return_value = [server[name][:5], server[name][5:]]
+        return response
+
+    def transfer(_client, run_id, paths, *, replay, protect):
+        assert run_id == rid and protect and not replay
+        if paths:
+            assert paths == [name]
+            transfers.append(name)
+            # A concurrent upload wins the first transfer, retaining same-size stale JSON.
+            server.setdefault(name, stale if len(transfers) == 1 else original)
+
+    monkeypatch.setattr(MlflowClient, "tracking_uri", property(lambda _: "https://tracking.example"))
+    monkeypatch.setattr(rest_utils, "http_request_safe", listing)
+    monkeypatch.setattr(rest_utils, "http_request", download)
+    monkeypatch.setattr(artifact_publish, "_transfer", transfer)
+    assert score_log.main(complete) == 3
+    held = client.get_run(rid)
+    assert held.info.status == "FINISHED" and held.data.tags[f"{prefix}.status"] == "incomplete"
+    assert json.loads(held.data.tags[f"{prefix}.artifact_sha256"]) == {name: score_log.file_digest(result)}
+    assert "tensor64.scored.arc" not in held.data.tags and not held.data.metrics
+    assert score_log.main(complete) == 3 and transfers == [name]  # no overwrite
+    result.write_bytes(stale)
+    assert score_log.main(complete) == 3  # retry cannot adopt the server's stale bytes
+    result.write_bytes(original)
+    server.clear()  # operator resolved the conflict, replay missing output
+    assert score_log.main(complete) == 0 and transfers == [name, name]
+    server[name] = stale
+    assert score_log.main(check) == 3
+    assert f"{prefix}.checked_unix" not in client.get_run(rid).data.tags
+    server[name] = original
+    assert score_log.main(check) == score_log.main(complete) == 0
+    checked = client.get_run(rid)
+    assert checked.data.tags[f"{prefix}.checked_unix"]
+    result.write_bytes(stale)
+    assert score_log.main(complete) == 3  # same-size writer drift after check
+    result.write_bytes(original)
+    server[name] = stale
+    assert score_log.main(complete) == score_log.main(check) == 3
+    assert client.get_run(rid).data.tags == checked.data.tags
+    assert [p.value for p in client.get_metric_history(rid, "score.arc.accuracy")] == [0.9]
+    assert [run.info.run_id for run in client.search_runs([experiment])] == [rid]
+    assert transfers == [name, name]
+
+
+def test_offline_store_never_overwrites_changed_artifacts_or_checks_size_only(store, tmp_path):
+    client, _ = store
+    rid = training_run(store)
+    common = ["--set", "test", "--work-id", "test.17", "--training-run-id", rid,
+              "--export-sha", EXPORT, "--tag", "model=fixture"]
+    source = tmp_path / "result.json"
+    source.write_bytes(b'{"x":1}')
+    assert score_log.main([*common, "--begin", "--expect", source.name]) == 0
+    publish = [*common, "--artifact", str(source)]
+    assert score_log.main(publish) == 0
+    stored, = (tmp_path / "artifacts").glob(f"**/{rid}/artifacts/score/test/result.json")
+    stored.write_bytes(b'{"x":2}')
+    assert score_log.main([*common, "--check"]) == score_log.main(publish) == 3
+    assert stored.read_bytes() == b'{"x":2}' and source.read_bytes() == b'{"x":1}'
+    stored.write_bytes(source.read_bytes())
+    assert score_log.main(publish) == score_log.main([*common, "--check"]) == 0
+    tag = "tensor64.score.test.artifact_sha256"
+    for identity in ("null", "{}", '{"wrong":"test"}'):
+        client.set_tag(rid, tag, identity)
+        assert score_log.main([*common, "--check"]) == 3
+    client.delete_tag(rid, tag)
+    assert score_log.main([*common, "--check"]) == 3
+    assert client.get_run(rid).info.status == "FINISHED"
