@@ -16,7 +16,7 @@ _Static_assert(SD_BYTES == GATE_BANDS * GATE_BYTES + DOWN_BANDS * DOWN_BYTES,
 _Static_assert(CART_SCRATCH + SD_BYTES <= 0x03800000 && CART_SCRATCH >= 1024 * 1024,
               "scratch must clear the dedicated ROM and USB reserve");
 
-#if defined(SDOV_ENGINE) || !defined(__mips__)
+#if (defined(SDOV_ENGINE) && !defined(SDOV_STREAM)) || !defined(__mips__)
 /* One previously empty queue, one submitted job, zero wrap. */
 static int engine_status(bool stock, uint32_t raw)
 {
@@ -28,6 +28,28 @@ static int engine_status(bool stock, uint32_t raw)
     if (head == 1)
         return raw & (1u << 15) ? -1 : 1;
     return 0;
+}
+#endif
+
+#if defined(SDOV_STREAM) || !defined(__mips__)
+enum { STREAM_JOBS = 8, STREAM_BYTES = STREAM_JOBS * JOB_BYTES, STREAM_CASES = 32 };
+
+static unsigned stream_arm(unsigned n)
+{
+    /* Each treatment occurs once in each position, then reverse the order
+     * for the second cadence. Bit 0 means paced, bit 1 means adjacent. */
+    static const unsigned order[] = {0, 1, 3, 2};
+    return (order[n < 16 ? n % 4 : 3 - n % 4] + n / 4) % 4;
+}
+
+static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *head)
+{
+    unsigned seen = (raw >> 16) & 63;
+    if (raw >> 28 != 8 || (raw & 63) != tail || seen < before || seen > tail ||
+        (seen == tail && (raw & (1u << 15))))
+        return false;
+    *head = seen;
+    return true;
 }
 #endif
 
@@ -153,6 +175,28 @@ int main(int argc, char **argv)
     assert(engine_status(false, 0x80010002u) < 0);
     assert(engine_status(true, 0x80000073u) == 0 && engine_status(true, 0x73) == 1);
     assert(engine_status(true, 0x40000073u) < 0);
+    for (unsigned block = 0; block < 2; ++block) {
+        unsigned slots[4] = {0};
+        for (unsigned pass = 0; pass < 4; ++pass) {
+            unsigned mask = 0;
+            for (unsigned pos = 0; pos < 4; ++pos) {
+                unsigned arm = stream_arm(block*16 + pass*4 + pos);
+                mask |= 1u << arm;
+                slots[pos] |= 1u << arm;
+            }
+            assert(mask == 15);
+        }
+        for (unsigned pos = 0; pos < 4; ++pos)
+            assert(slots[pos] == 15);
+    }
+    unsigned done;
+    assert(stream_head(0x88048008u, 1, 8, &done) && done == 4);
+    assert(stream_head(0x80080008u, 4, 8, &done) && done == 8);
+    assert(!stream_head(0x88038008u, 4, 8, &done));
+    assert(!stream_head(0x88048004u, 3, 4, &done));
+    assert(!stream_head(0xc0040004u, 3, 4, &done));
+    assert(!stream_head(0x80050004u, 3, 4, &done));
+    puts("SDOV,HOST,stream_cases=32,balanced=1,head_checks=6");
     static uint8_t payload[PI_LIMIT];
     FILE *file = fopen(argv[1], "rb");
     assert(file != NULL && fread(payload, 1, sizeof(payload), file) == sizeof(payload));
@@ -958,7 +1002,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_ENGINE
+#ifdef SDOV_STREAM
+    debugf("SDOV,STREAM_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,polls=4/50,gap_us=50\n");
+#elif defined(SDOV_ENGINE)
     debugf("SDOV,ENGINE_PLAN,paths=list16/stock16/list1,control=0x09,vi_target=178,poll_us=4\n");
 #elif defined(SDOV_JOIN)
     debugf("SDOV,JOIN_PLAN,background=2097152,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);

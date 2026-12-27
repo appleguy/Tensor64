@@ -46,7 +46,7 @@ def _level(states, mask):
                 occupied_ns=sum(b-a for a, b in pulses) if pulses and begin is None else None)
 
 
-def _profile(cap, origin, release):
+def _levels(cap):
     info = cap.summary()
     info["states_ns"] = [(e.ns, e.value) for e in cap.events if e.kind == 5]
     if cap.problems:
@@ -68,6 +68,14 @@ def _profile(cap, origin, release):
                             if (v ^ prev) & ((v ^ prev)-1)]
     dma, dat, stop = (_level(states, mask) for mask in (1, 2, 4))
     info.update(dma=dma, dat=dat, clock_stop=stop)
+    return info
+
+
+def _profile(cap, origin, release):
+    info = _levels(cap)
+    if info["problems"]:
+        return info
+    dma, dat = info["dma"], info["dat"]
     # Multiple pulses have a valid observed occupancy but no unique request edge.
     if info["error_seen"] or any(len(p["pulses_ns"]) != 1 or p["open_ns"] is not None
                                  for p in (dma, dat)):
@@ -88,7 +96,7 @@ def _profile(cap, origin, release):
     return info
 
 
-def _trace(rows, marks, r, release):
+def _trace(rows, marks, r, release, profile=_profile):
     name = r["case"]
     header = _pop(rows)
     if not header.startswith(f"TRC,{name},"):
@@ -107,7 +115,7 @@ def _trace(rows, marks, r, release):
     expected = 0x8000 | (int(cap.lost) << 14) | (int(cap.full) << 13) | (0x800 + 2*cap.declared)
     if r["reg"] != expected:
         raise ValueError(f"{name}: unexpected recorder status")
-    return _profile(cap, r["start"], release)
+    return profile(cap, r["start"], release)
 
 
 def _done(raw, stock):

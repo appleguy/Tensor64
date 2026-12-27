@@ -21,6 +21,7 @@ SOURCES = {
     "q8_pi_log": "scripts/q8_pi_log.py",
     "q8_sd_log": "scripts/q8_sd_log.py",
     "q8_sd_engine": "scripts/q8_sd_engine.py",
+    "q8_sd_stream": "scripts/q8_sd_stream.py",
     "q8_pipe_log": "scripts/q8_pipe_log.py",
     "q8_capture_log": "scripts/q8_capture_log.py",
     "run_q8_capture": "scripts/run_q8_capture.py",

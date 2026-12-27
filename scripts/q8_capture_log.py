@@ -10,6 +10,7 @@ import verify_q8_band  # noqa: E402
 import q8_pi_log  # noqa: E402
 import q8_sd_log  # noqa: E402
 import q8_sd_engine  # noqa: E402
+import q8_sd_stream  # noqa: E402
 import q8_pipe_log  # noqa: E402
 
 TERMINALS = {
@@ -30,6 +31,7 @@ TERMINALS = {
     "volume": q8_sd_log.CADENCE_END,
     "join": q8_sd_log.JOIN_END,
     "engine": q8_sd_log.CADENCE_END,
+    "stream": q8_sd_stream.END,
     "pipe": q8_pipe_log.END,
     "tuned": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
@@ -52,7 +54,7 @@ CHECKS = (
 def terminals(fixture):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
-    if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine", "stream"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -110,6 +112,8 @@ def verify(fixture, data, *, diagnose_splits=False):
                                 holdout=fixture == "holdout")
     if fixture == "engine":
         return q8_sd_engine.verify(relevant)
+    if fixture == "stream":
+        return q8_sd_stream.verify(relevant)
     if fixture in ("pipe", "tuned"):
         return q8_pipe_log.verify(relevant, tuned=fixture == "tuned")
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):

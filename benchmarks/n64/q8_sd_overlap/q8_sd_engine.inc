@@ -45,12 +45,20 @@ static bool engine_stock_prepare(uint32_t lba)
            cart_write(FW_ARG0, ROM_PI + CART_SCRATCH) && cart_write(FW_ARG1, JOB_SECTORS);
 }
 
-static bool engine_list_prepare(uint32_t lba, unsigned sectors)
+static bool engine_arm(void)
 {
     uint32_t fast;
     fast_armed = true;
     if (!cart_write(FAST_CTL, 0x53430006u) || !cart_read(FAST_CTL, &fast) ||
         fast >> 16 != 0x5b06 || !open_empty_list())
+        return false;
+    return true;
+}
+
+#ifndef SDOV_STREAM
+static bool engine_list_prepare(uint32_t lba, unsigned sectors)
+{
+    if (!engine_arm())
         return false;
     volatile uint32_t *words = UncachedAddr(ring);
     words[0] = (sectors - 1) << 4 | 5;
@@ -61,6 +69,7 @@ static bool engine_list_prepare(uint32_t lba, unsigned sectors)
     span prep;
     return dma(words, SL_RING, 16, false, false, &prep);
 }
+#endif
 
 static bool engine_mark(span *s, unsigned tag)
 {
@@ -70,6 +79,7 @@ static bool engine_mark(span *s, unsigned tag)
     return ok;
 }
 
+#ifndef SDOV_STREAM
 static bool engine_request(engine_run *r, bool stock)
 {
     r->submit.start = stamp();
@@ -90,6 +100,7 @@ static bool engine_request(engine_run *r, bool stock)
     }
     return false;
 }
+#endif
 
 static bool engine_snapshot(engine_run *r)
 {
@@ -127,11 +138,13 @@ static bool engine_verify(unsigned offset, unsigned bytes)
     return true;
 }
 
+#ifndef SDOV_STREAM
 static bool engine_prefill(uint32_t lba)
 {
     bool ok = engine_stock_prepare(lba+JOB_SECTORS) && cart_write(FW_STATUS, 's') && engine_fw_wait();
     return ok && engine_verify(JOB_BYTES, JOB_BYTES);
 }
+#endif
 
 static void engine_dump(const char *name, const engine_run *r, bool record)
 {
@@ -160,45 +173,59 @@ static void engine_dump(const char *name, const engine_run *r, bool record)
     }
 }
 
-static bool engine_case(const char *name, uint32_t lba, bool stock, unsigned sectors,
-                        bool record, bool warm)
+static bool engine_finish(engine_run *r, bool record, bool ok)
 {
-    engine_run r = {0};
     span dump;
     uint32_t after = 0;
-    disable_interrupts();
-    bool ok = engine_prefill(lba);
-    r.setup.start = stamp();
-    ok = ok && (stock ? engine_stock_prepare(lba) : engine_list_prepare(lba, sectors));
-    r.setup.end = stamp();
-    if (ok)
-        ok = engine_line(176);
-    if (ok && record) {
-        engine_recording = true;
-        ok = cart_write(ENGINE_TRACE, 0x54090000u);
-    }
-    if (ok)
-        ok = engine_line(178) && engine_mark(&r.mark[0], OPEN_TAG);
-    r.vi_in = engine_vi();
-    bool started = ok && (r.vi_in & 1022) == 178;
-    bool complete = started && engine_request(&r, stock);
-    r.vi_out = engine_vi();
-    ok = complete && engine_mark(&r.mark[1], CLOSE_TAG);
     if (ok && record)
-        ok = engine_snapshot(&r);
+        ok = engine_snapshot(r);
     bool stopped = stop_and_disarm();
     if (!stopped)
         recovery_disarm();
     bool clear = stopped && cart_read(ENGINE_TRACE, &after) && (after >> 16) == 0x0800;
-    if (ok && clear && r.events)
-        ok = dma(UncachedAddr(engine_words), ENGINE_DATA, (r.events*4+15u)&~15u, true, false, &dump);
+    if (ok && clear && r->events)
+        ok = dma(UncachedAddr(engine_words), ENGINE_DATA, (r->events*4+15u)&~15u, true, false, &dump);
     if (!ok && !engine_fw_wait()) {
         uint32_t raw;
         /* Do not issue any further command while a prior MCU request owns SD. */
         if (!cart_read(FW_STATUS, &raw) || raw & (1u << 31))
             for (;;) wait_ms(10);
     }
-    ok = ok && clear && engine_verify(0, sectors * SECTOR_BYTES);
+    return ok && clear;
+}
+
+static bool engine_start(engine_run *r, bool record)
+{
+    if (!engine_line(176))
+        return false;
+    if (record) {
+        engine_recording = true;
+        if (!cart_write(ENGINE_TRACE, 0x54090000u))
+            return false;
+    }
+    if (!engine_line(178) || !engine_mark(&r->mark[0], OPEN_TAG))
+        return false;
+    r->vi_in = engine_vi();
+    return (r->vi_in & 1022) == 178;
+}
+
+#ifdef SDOV_STREAM
+#include "q8_sd_stream.inc"
+#else
+static bool engine_case(const char *name, uint32_t lba, bool stock, unsigned sectors,
+                        bool record, bool warm)
+{
+    engine_run r = {0};
+    disable_interrupts();
+    bool ok = engine_prefill(lba);
+    r.setup.start = stamp();
+    ok = ok && (stock ? engine_stock_prepare(lba) : engine_list_prepare(lba, sectors));
+    r.setup.end = stamp();
+    bool started = ok && engine_start(&r, record);
+    bool complete = started && engine_request(&r, stock);
+    r.vi_out = engine_vi();
+    bool clear = engine_finish(&r, record, complete && engine_mark(&r.mark[1], CLOSE_TAG));
+    ok = clear && engine_verify(0, sectors * SECTOR_BYTES);
     enable_interrupts();
     if (!warm && ok) {
         debugf("SDOV,ENGINE,case=%s,stock=%d,sectors=%u,on=%d,vi_in=%u,vi_out=%u,"
@@ -242,3 +269,4 @@ static unsigned engine_suite(uint32_t lba, unsigned *cases)
     }
     return 0;
 }
+#endif
