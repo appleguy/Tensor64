@@ -89,30 +89,35 @@ def prepare(study: Study, root: Path):
             or file_digest(study.export) != study.parent_export_sha256):
         raise ValueError("Expected the selected S1 32768 parent and export")
     planes, facts = read_rows(study)
-    steps = len(planes) // ROWS
-    if steps != study.updates:
+    if len(planes) != study.updates * ROWS:
         raise ValueError("One complete QA2 pass must fit the planned update count")
-    variant = "qa2-prompt" if study.prompt_weight else "qa2"
+    return bind(root, parent, receipt, study, planes, facts, env=cfg["env"],
+                variant="qa2-prompt" if study.prompt_weight else "qa2",
+                role="treatment" if study.prompt_weight else "control", comparison="s1.reply",
+                data=dict(packing="qa2-standalone", global_rows=ROWS, micro_rows=16, context=CONTEXT))
+
+
+def bind(root, parent, receipt, study, planes, facts, *, env, variant, role, comparison, data):
+    """Bind one weights-only pass to its input and the selected export."""
+    cfg, steps = parent["resolved"], study.updates
     resolved = dict(study="s1-reply", arm=parent["arm"], variant=variant, graph_id=cfg["graph_id"],
                     graph_sha=parent["graph_sha"], commit=cfg["commit"], model=cfg["model"],
-                    seed=cfg["seed"], env=cfg["env"], updates=steps, looks=[steps],
-                    role="treatment" if study.prompt_weight else "control", comparison="s1.reply",
+                    seed=cfg["seed"], env=env, updates=steps, looks=[steps],
+                    role=role, comparison=comparison,
                     reply=dict(prompt_weight=study.prompt_weight, denominator="global_reply_targets"),
-                    continuation=dict(parent_sha256=study.parent_export_sha256, parent_step=32768,
+                    continuation=dict(parent_sha256=study.parent_export_sha256, parent_step=receipt["step"],
                                       parent_run_id=parent["run_id"], parent_mlflow_run_id=study.parent_mlflow_run_id),
                     execution=dict(cfg["execution"], world=1, checkpoint_every=steps),
                     optimizer=dict(name=cfg["optimizer"]["name"], lr=0.00016, schedule="constant",
                                    start_step=1, warmup=0),
-                    data_sha=study.overlay_sha256,
-                    data=dict(packing="qa2-standalone", global_rows=ROWS, micro_rows=16,
-                              context=CONTEXT, **facts))
+                    data_sha=facts["manifest_sha"], data=dict(data, **facts))
     resolved["run_id"] = run_id_of(resolved)
     arm = root / "arm"
     arm.mkdir(parents=True, exist_ok=True)
     if not (arm / "resolved.json").exists():
         graph = arm / "model.keras.json"
         if not graph.exists():
-            graph.symlink_to((parent_arm / graph.name).resolve())
+            graph.symlink_to((Path(study.parent) / "arm" / graph.name).resolve())
         atomic_json(arm / "resolved.json", resolved)
     check_arm(arm, resolved["run_id"])
     return Chat(resolved["run_id"], facts, planes, study, receipt), steps
@@ -120,6 +125,11 @@ def prepare(study: Study, root: Path):
 
 def run(study: Study, root: Path, l1: Path, *, prepare_only=False):
     chat, steps = prepare(study, root)
+    return run_prepared(chat, steps, root, l1, prepare_only=prepare_only)
+
+
+def run_prepared(chat, steps, root, l1, *, prepare_only=False):
+    study = chat.study
     out = root / "run" / f"train{steps}"
     if prepare_only:
         return dict(run_id=chat.run_id, steps=steps, output=str(out), **chat.facts)

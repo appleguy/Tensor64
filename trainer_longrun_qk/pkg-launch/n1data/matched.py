@@ -10,6 +10,7 @@ from n1stack.manifest import file_sha256
 from . import CONTEXT
 
 PACKING = "s1-matched-v1"
+EVIDENCE = "s1-evidence-v1"
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,11 @@ VOCABS = {
 def vocabulary(resolved):
     """The data identity, trainer and native scorer must select the same vocabulary."""
     info, env = resolved["data"], resolved["env"]
-    if info.get("packing") != PACKING:
+    if info.get("packing") == EVIDENCE:
+        if (resolved.get("study") != "s1-reply" or resolved.get("variant") != "evidence"
+                or info.get("tokenizer") != "klm4k"):
+            raise ValueError("Evidence practice requires the KLM reply study")
+    elif info.get("packing") != PACKING:
         if "T64_VOCAB_SIZE" in env:
             raise ValueError("Alternate S1 vocabulary requires matched data")
         return None
