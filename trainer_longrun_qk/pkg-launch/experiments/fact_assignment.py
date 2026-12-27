@@ -51,12 +51,29 @@ def measure(lm, texts, gold, pairs=PAIRS):
     return rows
 
 
+def read_statements(lm, texts, facts, pairs=PAIRS):
+    """Generate once per question with its own line and with both orders of a common prefix."""
+    requests, keys = [], []
+    for pair in pairs:
+        for order in (None, pair, pair[::-1]):
+            for i in pair:
+                evidence = order or (i,)
+                prefix = "".join(facts[j]["statement"] + "\n" for j in evidence)
+                requests.append(prefix + texts[i])
+                keys.append(dict(id=i, pair=pair, evidence=evidence))
+    replies = lm.first_line(requests, cap=40)
+    return [dict(**row, **key, length=len(row["tokens"]) + int(row["stop"] is not None))
+            for key, row in zip(keys, replies, strict=True)]
+
+
 def main():
     from experiments.matched_score import PANELS, NativeLM, prompts
     from n1stack.manifest import file_sha256
     from training.identity import atomic_json, check_arm
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--statements", action="store_true",
+                        help="Generate answers with supplied evidence instead of scoring bare candidates")
     for name in ("arm", "stage", "l1", "panels", "compass", "facts", "out"):
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
@@ -71,19 +88,23 @@ def main():
     if receipt["binding_sha"] != arm["binding_sha"] or file_sha256(export) != receipt["export_sha256"]:
         raise ValueError("Export does not match its receipt")
     lm = NativeLM.from_export(args.arm, args.l1, export, sys.stdin.buffer.read(), batch_size=16)
+    meta = dict(run_id=arm["run_id"], step=receipt["step"], export_sha256=receipt["export_sha256"],
+                tokenizer_sha256=lm.vocab.sha256, manifest_sha256=arm["resolved"]["data_sha"],
+                precision="bf16", facts_sha256=FACTS_SHA, panel_sha256={k: v[2] for k, v in PANELS.items()},
+                pairs=len(PAIRS))
     results = {}
     for name, field in (("primary", "reworded"), ("held", "held")):
         texts = prompts(args.panels, args.compass, name)
         if any(texts[i] != f"Question: {row[field]}\nAnswer:" for i, row in enumerate(facts)):
             raise ValueError("Gold rows and frozen questions disagree")
-        results[name] = measure(lm, texts, gold)
+        results[name] = (read_statements(lm, texts, facts) if args.statements else measure(lm, texts, gold))
+    if args.statements:
+        atomic_json(args.out / "reading.json", dict(**meta, cap=40, generated=sum(map(len, results.values())),
+                                                   **results))
+        return
     wins = sum(a["margin_nats"] > 0 and b["margin_nats"] > 0
                for a, b in zip(results["primary"], results["held"], strict=True))
-    atomic_json(args.out / "swap.json", dict(
-        run_id=arm["run_id"], step=receipt["step"], export_sha256=receipt["export_sha256"],
-        tokenizer_sha256=lm.vocab.sha256, manifest_sha256=arm["resolved"]["data_sha"],
-        precision="bf16", facts_sha256=FACTS_SHA, panel_sha256={k: v[2] for k, v in PANELS.items()},
-        correct_both_forms=wins, pairs=len(PAIRS), **results))
+    atomic_json(args.out / "swap.json", dict(**meta, correct_both_forms=wins, **results))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import pytest
 
-from experiments.fact_assignment import PAIRS, measure
+from experiments.fact_assignment import PAIRS, measure, read_statements
 
 
 class Example:
@@ -47,3 +47,19 @@ def test_no_incomplete_assignments():
     small.max_length = 6
     with pytest.raises(ValueError, match="untruncated"):
         trial(small)
+
+
+def test_reader_balances_order_with_identical_evidence():
+    class Reader:
+        def first_line(self, prompts, cap):
+            assert cap == 40
+            assert prompts == ["A.\nX?", "B.\nY?",
+                               "A.\nB.\nX?", "A.\nB.\nY?",
+                               "B.\nA.\nX?", "B.\nA.\nY?"]
+            return [dict(tokens=[i], stop=2 if i else None) for i in range(6)]
+
+    facts = [{"statement": "A."}, {"statement": "B."}]
+    rows = read_statements(Reader(), ["X?", "Y?"], facts, [(0, 1)])
+    assert [r["id"] for r in rows] == [0, 1] * 3
+    assert [r["evidence"] for r in rows] == [(0,), (1,), (0, 1), (0, 1), (1, 0), (1, 0)]
+    assert [r["length"] for r in rows] == [1, 2, 2, 2, 2, 2]
