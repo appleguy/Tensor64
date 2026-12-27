@@ -70,11 +70,14 @@ def geometry(depths, slots):
     return starts, tuple(rows)
 
 
-def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None):
+def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
+             redispatch=False):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
     only advances over the contiguous joined portion of its logical bytes.
+    redispatch=True matches the guest's idle and partial-band loop re-entry.
+    False reproduces the original once-per-band forecasts.
     """
     starts, bands = geometry(depths, slots)
     count = 2 if queue is None else queue.slots
@@ -162,9 +165,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         stats["distance_"+str(target-i)] += 1
         piece(target, part, work, "gate" if gate else "consumer")
 
-    post(0,0,10-depths[0],0)
-    for i,(need,parts) in enumerate(bands):
-        rank, local = divmod(i,BANDS)
+    def dispatch(i, rank):
         for dest in range(max(rank,1), min(rank+2,TOP)):
             prior = dest-1
             n = 6-depths[dest]
@@ -173,15 +174,26 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 post(dest,0,n,i)
             if sent == starts[dest]+n and ack[prior] == BUNDLE:
                 post(dest,n,4,i)
+
+    post(0,0,10-depths[0],0)
+    for i,(need,parts) in enumerate(bands):
+        rank, local = divmod(i,BANDS)
+        dispatch(i,rank)
         while ready < need:
             if ready == sent:
                 raise ValueError("unpublished band")
             now += IDLE_COUNT
             stats["idle"] += 1
             poll()
+            if redispatch:
+                dispatch(i,rank)
         for k in range(len(parts)):
             if not (done[i] & (1 << k)):
                 piece(i,k)
+                # Only an unfinished synchronous band loops back. A joined
+                # upper carry can leave a hole that this low piece closes.
+                if redispatch and done[i] != (1 << len(parts))-1:
+                    dispatch(i,rank)
         if ack[rank] < parts[-1][3] + parts[-1][1]//SECTOR:
             raise ValueError("unauthorized consumer")
         work = service.consumer[i]

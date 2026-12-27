@@ -59,10 +59,12 @@ def bases(depths):
     return [SLOTS[sum(depths[:i]):sum(depths[:i+1])] for i in range(TOP)]
 
 
-def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,6,6)):
+def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,6,6),
+             redispatch=False):
     """Full-band readiness with a single joined PI and scratch lease.
 
-    Dispatch can only occur at a band boundary with no active PI. A short
+    Dispatch requires idle PI. In guest mode (redispatch=True) idle retries
+    and partial synchronous joins also return to the dispatcher. A short
     outgoing list must be completely observed. Each cut is an exclusive
     logical command boundary, counting the already staged prefix pages.
     The joined ACK must clear every byte of the next write.
@@ -151,10 +153,7 @@ def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,
                                slot=i%2,carry=carry))
         poll()
 
-    post(0,0,jobs[0],0)
-    carried = False
-    for i,pieces in enumerate(parts):
-        rank,local = divmod(i,BANDS)
+    def dispatch(i,rank):
         # Only the current or next rank can have an unpublished suffix.
         for dest in range(max(1,rank),min(TOP,rank+2)):
             prior = dest-1
@@ -164,13 +163,23 @@ def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,
                 post(dest,0,cut,i)
             if len(raw)==starts[dest]+cut and ack[prior]==BUNDLE:
                 post(dest,cut,jobs[dest]-cut,i)
-        for piece in pieces[int(carried):]:
+
+    post(0,0,jobs[0],0)
+    carried = False
+    for i,pieces in enumerate(parts):
+        rank,local = divmod(i,BANDS)
+        dispatch(i,rank)
+        for j in range(int(carried),len(pieces)):
             while seen<required(i):
                 if seen==len(raw):
                     raise ValueError("waiting on unpublished suffix")
                 spend("idle",s.IDLE_COUNT)
                 poll()
-            transfer(i,piece,False)
+                if redispatch:
+                    dispatch(i,rank)
+            transfer(i,pieces[j],False)
+            if redispatch and j+1<len(pieces):
+                dispatch(i,rank)
         carried = local+1<BANDS and seen>=required(i+1)
         if carried:
             transfer(i+1,parts[i+1][0],True)
@@ -191,11 +200,11 @@ def simulate(service,depths,*,slots=None,split=-1,wrap=350,detail=False,cuts=(6,
 
 class Price:
     """Cache by ordered tuple and split publication. One wrap at most."""
-    def __init__(self,service,wrap=350):
-        self.legacy = demand_model(service,"band",wrap)
+    def __init__(self,service,wrap=350,*,redispatch=False):
+        self.legacy = demand_model(service,"band",wrap,redispatch=redispatch)
         self.service = service
         self.wrap = wrap
-        self.run = lru_cache(None)(lambda d,p: simulate(service,d,wrap=wrap,split=p))
+        self.run = lru_cache(None)(lambda d,p: simulate(service,d,wrap=wrap,split=p,redispatch=redispatch))
 
     def __call__(self,depths,first=0):
         if len(depths)!=TOP or not 0<=min(depths)<=max(depths)<=CAP:

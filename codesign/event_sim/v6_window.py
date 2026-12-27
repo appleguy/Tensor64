@@ -149,7 +149,7 @@ def ring_cuts(first, jobs):
     return [(index, lo)] + ([(0, jobs-lo)] if jobs > lo else [])
 
 
-def demand_model(service, gate="band", wrap_cost=350):
+def demand_model(service, gate="band", wrap_cost=350, *, redispatch=False):
     """Cache by rank pattern and split publication, not by prior ring phase."""
     if gate not in ("band", "fragment"):
         raise ValueError("invalid PI readiness gate")
@@ -159,7 +159,8 @@ def demand_model(service, gate="band", wrap_cost=350):
         lengths = tuple((code//(3**r)) % 3 for r in range(4))
         post = tuple(v + (wrap_cost if i == wrapped else 0) for i, v in enumerate(service.post))
         sources = [(p*PAGE, (12+2*r)*PI_PAGE_BYTES) for r,p in enumerate(lengths)]
-        plan = replay(replace(service, post=post), sources, 0, partial=gate=="fragment", detail=True)
+        plan = replay(replace(service, post=post), sources, 0, partial=gate=="fragment",
+                      detail=True, redispatch=redispatch)
         sent = head = peak = 0
         publications = []
         for e in plan["events"]:

@@ -4,11 +4,34 @@ import unittest
 
 from .test_v6_search_adapter import model
 from . import v6_pi_queue as q
+from . import v6_prefix_depth as depth
 
 
 class Rotation(unittest.TestCase):
     def setUp(self):
         self.s = model().services["resident1"]
+
+    def test_idle_retry_can_release_before_current_pi(self):
+        d = (2,2,0,0)
+        # Make the final A descriptor late. It gates both the next A read
+        # and publication of B, whose scratch prefix is already retired.
+        s = replace(self.s,dat=self.s.dat[:7]+(1_000_000,)+self.s.dat[8:])
+        old = q.simulate(s,d,q.Policy(),detail=True)
+        new = q.simulate(s,d,q.Policy(),detail=True,redispatch=True)
+        band,first,n,head,ack,start,end = new["posts"][1]
+        self.assertEqual((first,n,head),(8,4,8))
+        self.assertGreaterEqual(ack,1424)
+        self.assertLess(start,old["posts"][1][-2])
+        self.assertEqual(next(hi for lo,hi,h in new["reads"] if h == 8),start)
+        self.assertEqual(next(t["issue"] for t in new["pi"] if t["band"]==band),end)
+        for mode,ref in ((False,old),(True,new)):
+            sources = [(n*depth.PAGE,p or 0) for n,p in zip(d,depth.bases(d))]
+            full = depth.s.replay(s,sources,depth.SCRATCH,redispatch=mode)
+            self.assertEqual(ref["ticks"],full["count"]["wall"])
+            self.assertEqual(ref["ticks"],depth.simulate(s,d,redispatch=mode)["ticks"])
+            price,wrap = depth.Price(s,redispatch=mode)(d)
+            self.assertEqual(wrap,0)
+            self.assertEqual(price["ticks"],ref["ticks"])
 
     def test_reproduce_matches_two_slots_and_bound(self):
         for d in ((0,0,0,0),(4,3,0,0),(4,4,4,4),(0,1,4,2)):

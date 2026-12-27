@@ -7,6 +7,7 @@ resources, speculative reads, instruction-level timing or cache credit are assum
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
+from functools import partial
 from multiprocessing import get_context
 from os import cpu_count
 from platform import node
@@ -125,7 +126,7 @@ def policies(mask, fee):
         yield f"gate{n}",Window(n,"due",mask,gate=True,check=fee)
 
 
-def run_depth(arg):
+def run_depth(arg, *, redispatch=False):
     d, weights, services, mask, fee = arg
     start = process_time()
     cases = sum(weights.values())
@@ -138,13 +139,14 @@ def run_depth(arg):
         lower = counts["floor112"]["ticks"]//cases
         for split,weight in weights.items():
             for tag,q in policies(mask,fee):
-                result = simulate(s,d,Policy(),split=split,queue=q)
+                result = simulate(s,d,Policy(),split=split,queue=q,redispatch=redispatch)
                 added = FEE if q and q.order=="due" else 0
                 ticks = result["ticks"]+added
                 if (q and ticks < counts["floor"+str(q.slots)]["ticks"]//cases) or ticks < lower:
                     raise ValueError("invalid bound")
                 if tag=="plain2":
-                    expected = simulate(s,d,Policy(longer=True,rank_mask=mask,test=128),split=split)
+                    expected = simulate(s,d,Policy(longer=True,rank_mask=mask,test=128),
+                                        split=split,redispatch=redispatch)
                     if result["ticks"] != expected["ticks"]:
                         raise ValueError("two-slot implementation mismatch")
                 a = result["stats"]
@@ -165,6 +167,7 @@ def evaluate(_, data, args):
     p.add_argument("--fee",type=int,default=128)
     p.add_argument("--limit",type=int)
     p.add_argument("--workers",type=int,default=1)
+    p.add_argument("--redispatch",action="store_true",help="re-enter on idle retries and partial joins")
     opt = p.parse_args(args)
     if not 1<=opt.workers<=cpu_count() or opt.fee<0:
         raise ValueError("invalid run settings")
@@ -180,11 +183,12 @@ def evaluate(_, data, args):
     todo = [(d,hist[d],services,data["masks"][125*d[0]+25*d[1]+5*d[2]+d[3]],opt.fee)
             for d in keys]
     begin = perf_counter()
+    price = partial(run_depth,redispatch=opt.redispatch)
     if opt.workers == 1:
-        records = list(map(run_depth,todo))
+        records = list(map(price,todo))
     else:
         with get_context("fork").Pool(opt.workers) as pool:
-            records = pool.map(run_depth,todo,chunksize=2)
+            records = pool.map(price,todo,chunksize=2)
     seconds = perf_counter()-begin
     layers = sum(r["cases"] for r in records)
     metrics = dict(workers=opt.workers,fee=opt.fee,wall=seconds,cpu=sum(r["cpu"] for r in records),
@@ -201,7 +205,7 @@ def evaluate(_, data, args):
             for ref in ("current","plain2"):
                 out[tag]["vs_"+ref] = (aggregate[ref]["ticks"]-ct["ticks"])*MS*LAYERS/layers
             metrics[name+"_"+tag+"_vs_plain2"] = out[tag]["vs_plain2"]
-    print(json.dumps(dict(metrics=metrics,host=node(),summary=summary,
+    print(json.dumps(dict(metrics=metrics,host=node(),summary=summary,redispatch=opt.redispatch,
                           weights="fixed 69+8 depth four. Totals per token normalized to 12 layers; times ms.",
                           spare_by_slots={n:SPARE-625-(n-2)*SLOT_STRIDE for n in (2,3,4)},
                           records=[dict(d=r["d"],cases=r["cases"],

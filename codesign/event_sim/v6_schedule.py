@@ -123,8 +123,12 @@ def fragments(prefix, hot, scratch):
     return parts
 
 
-def replay(service, sources, scratch, *, partial=False, detail=False):
-    """Run one routed group. Acknowledgements apply only after a PI join."""
+def replay(service, sources, scratch, *, partial=False, detail=False, redispatch=False):
+    """Run one routed group. Acknowledgements apply only after a PI join.
+
+    Enable redispatch to revisit publication on each idle or unfinished
+    synchronous transfer, as in the guest. False preserves earlier studies.
+    """
     if len(sources) != TOP:
         raise ValueError("expected four ordered (prefix sectors, cart offset) pairs")
     parts = [band for prefix, hot in sources for band in fragments(prefix, hot, scratch)]
@@ -213,6 +217,8 @@ def replay(service, sources, scratch, *, partial=False, detail=False):
                 now += IDLE_COUNT
                 tally["idle"] += IDLE_COUNT
                 poll(band)
+                if redispatch:
+                    dispatch(band)
             end = now + duration(size)
             if not part and band == 0:
                 tally["first_pi"] = now
@@ -222,6 +228,8 @@ def replay(service, sources, scratch, *, partial=False, detail=False):
             now = end
             ack[rank] += size // SECTOR
             poll(band)
+            if redispatch and part+1 < len(pieces):
+                dispatch(band)
 
         carried = local + 1 < BANDS and head >= fence(band + 1, 0 if partial else -1)
         if carried:
