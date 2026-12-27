@@ -160,6 +160,28 @@ class Tick(unittest.TestCase):
         with self.assertRaises(ValueError):
             resident_costs(capture)
 
+    def test_same_linked_break_groups_both_modes_without_reusing_control_service(self):
+        prep = dict(quant=50306, writeback=696, total=51002)
+        base = dict(zip(STAGES, (631, 23076, 25689, 9837, 67320, 789), strict=True))
+        rows = []
+        for arm in ("live_pos_fp16", "live_fp32"):
+            for flag in (0, 1):
+                counts = dict(base, run_wait=base["run_wait"] + flag * 15000)
+                rows.extend(dict(counts, arm=arm, intr_break=flag, band_total=sum(counts.values()))
+                            for _ in range(6))
+        capture = dict(vector_prep=prep, padded_passes=rows, break_control=True)
+        with self.assertRaises(ValueError):
+            resident_costs(capture)
+        measured = resident_costs(capture, break_control=True)
+        self.assertEqual(len(measured["arms"]), 4)
+        self.assertEqual(measured["vector_prep"], prep)
+        control = measured["arms"]["live_pos_fp16_intr1"]
+        polling = measured["arms"]["live_pos_fp16_intr0"]
+        self.assertEqual(polling["break_mode"], "polling_only")
+        self.assertEqual(control["layout"], "live_pos_fp16")
+        self.assertEqual(control["mean_count"]["band_total"]-polling["mean_count"]["band_total"],
+                         15000)
+
     def test_trace(self):
         ids = ",".join(["0,1,2,3"]*12)
         first = f"STEP\tx\t8\tfree\t0\t25\t7\t{ids}"

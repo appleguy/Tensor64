@@ -270,11 +270,11 @@ def compare_image_c_history(control, receipts):
                 ])
 
 
-def compare_padded_head_history(control, capture, *, global_merge_count=None):
+def compare_padded_head_history(control, capture, *, global_merge_count=None, break_control=False):
     """Replace only tied-head service and embedding traffic on Q8 histories."""
     bits = (8, 8, 8)
     space = footprint(bits, 1)
-    measured = q8_head_padded.resident_costs(capture)
+    measured = q8_head_padded.resident_costs(capture, break_control=break_control)
     sequences = {name: [p.layers for p in seq[1:]] for name, seq in control.items()}
     ms_per_tick = 1000 / TICK_HZ
     arms = {}
@@ -283,7 +283,7 @@ def compare_padded_head_history(control, capture, *, global_merge_count=None):
         links = {}
         for link in ("tuned", "image_c"):
             head = q8_head_padded.streamed_head(
-                arm, resident, measured["vector_prep"]["total"], LINKS[link][0],
+                sample.get("layout", arm), resident, measured["vector_prep"]["total"], LINKS[link][0],
                 global_merge_count=global_merge_count,
             )
             head_extra = head["band_pi_bytes"] * head["bands"] - HEAD
@@ -314,7 +314,7 @@ def compare_padded_head_history(control, capture, *, global_merge_count=None):
                 }
             links[link] = dict(head, hot_expert_slots=slots, locality=locality)
         arms[arm] = dict(sample, links=links)
-    return dict(evidence="SIM-WITH-MEASURED-PADDED-RESIDENT-SERVICE",
+    result = dict(evidence="SIM-WITH-MEASURED-PADDED-RESIDENT-SERVICE",
                 shape=[32_000, WIDTH], vector_prep=measured["vector_prep"], arms=arms,
                 unpriced=[
                     "PI/RDRAM contention and overlap orchestration",
@@ -323,6 +323,17 @@ def compare_padded_head_history(control, capture, *, global_merge_count=None):
                     else "validation of supplied cross-band winner merge Count",
                     "integration, deployment-scale service variation, and staging placement",
                 ])
+    if break_control:
+        result["evidence"] = "SIM-WITH-MEASURED-SAME-LINKED-BREAK-SERVICE"
+        result["control_minus_polling_count_per_band"] = {
+            layout: {
+                stage: arms[f"{layout}_intr1"]["mean_count"][stage]
+                - arms[f"{layout}_intr0"]["mean_count"][stage]
+                for stage in (*q8_head_padded.STAGES, "band_total")
+            }
+            for layout in q8_head_padded.ARMS
+        }
+    return result
 
 
 def main():
@@ -332,10 +343,13 @@ def main():
     parser.add_argument("--deep", action="store_true", help="search DP and staging depths")
     parser.add_argument("--image-c-observations", type=argparse.FileType("r"), metavar="JSON",
                         help="run only the paired image C HEAD replay on the Q8 decode history")
-    parser.add_argument("--q8-padded-head", type=argparse.FileType("r"), metavar="JSON",
-                        help="replay the v6 tied head with a verified padded capture result")
+    physical_head = parser.add_mutually_exclusive_group()
+    physical_head.add_argument("--q8-padded-head", type=argparse.FileType("r"), metavar="JSON",
+                               help="replay the v6 tied head with a verified padded capture result")
+    physical_head.add_argument("--q8-break-head", type=argparse.FileType("r"), metavar="JSON",
+                               help="compare verified same-linked BREAK control and polling-only")
     parser.add_argument("--q8-global-merge-count", type=int, metavar="COUNT",
-                        help="optional whole-head merge service for the padded replay")
+                        help="optional whole-head merge service for either physical head replay")
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
                         help="report the optional resident pre-interleaved band using "
                              "the supplied RSP cycles per invocation")
@@ -344,15 +358,17 @@ def main():
     args = parser.parse_args()
     if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
         parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
-    if args.q8_global_merge_count is not None and args.q8_padded_head is None:
-        parser.error("--q8-global-merge-count requires --q8-padded-head")
+    head_capture = args.q8_padded_head or args.q8_break_head
+    if args.q8_global_merge_count is not None and head_capture is None:
+        parser.error("--q8-global-merge-count requires --q8-padded-head or --q8-break-head")
     control = read_trace(args.trace)[0][8, "free"]
-    if args.q8_padded_head is not None:
+    if head_capture is not None:
         if args.deep or args.probes or args.q8_head_band is not None or args.image_c_observations:
             parser.error("padded head replay is a standalone Q8 scenario with one expert staging slot")
-        payload = json.load(args.q8_padded_head)
+        payload = json.load(head_capture)
         print(json.dumps(compare_padded_head_history(
             control, payload.get("result", payload), global_merge_count=args.q8_global_merge_count,
+            break_control=args.q8_break_head is not None,
         ), indent=2))
         return
     if args.image_c_observations is not None:

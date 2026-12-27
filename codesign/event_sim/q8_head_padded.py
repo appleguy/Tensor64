@@ -12,22 +12,34 @@ ARMS = {"live_pos_fp16": 2, "live_fp32": 4}
 STAGES = ("setup", "sp_in", "run_wait", "sp_out", "reduce", "winner")
 
 
-def resident_costs(result):
+def resident_costs(result, *, break_control=False):
     """Use the verifier's padded passes, retaining measured phase boundaries."""
     prep = result["vector_prep"]
     passes = result["padded_passes"]
-    if len(passes) != 24 or prep["total"] != prep["quant"] + prep["writeback"]:
+    if (len(passes) != 24 or prep["total"] != prep["quant"] + prep["writeback"]
+            or bool(result.get("break_control")) != break_control):
         raise ValueError("expected a verified padded capture result")
     arms = {}
     for arm in ARMS:
         samples = [row for row in passes if row["arm"] == arm]
-        if len(samples) != 6 or any(
-            row["band_total"] != sum(row[key] for key in STAGES) for row in samples
-        ):
-            raise ValueError("expected six closing padded passes per head arm")
-        means = {key: mean(row[key] for row in samples) for key in (*STAGES, "band_total")}
-        arms[arm] = {"mean_count": means, "sample_total_count": [s["band_total"] for s in samples]}
+        if break_control:
+            for flag in (1, 0):
+                group = [row for row in samples if row["intr_break"] == flag]
+                mode = "interrupt_enabled_control" if flag else "polling_only"
+                arms[f"{arm}_intr{flag}"] = dict(_arm_costs(group), layout=arm,
+                                              break_mode=mode)
+        else:
+            arms[arm] = _arm_costs(samples)
     return {"vector_prep": prep, "arms": arms}
+
+
+def _arm_costs(samples):
+    if len(samples) != 6 or any(
+        row["band_total"] != sum(row[key] for key in STAGES) for row in samples
+    ):
+        raise ValueError("expected six closing padded passes per head arm")
+    means = {key: mean(row[key] for row in samples) for key in (*STAGES, "band_total")}
+    return {"mean_count": means, "sample_total_count": [s["band_total"] for s in samples]}
 
 
 def streamed_head(arm, band_count, prep_count, pi_mb_s, *, global_merge_count=None):
