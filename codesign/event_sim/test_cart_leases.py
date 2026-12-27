@@ -5,6 +5,7 @@ import unittest
 from .cart_leases import Claim, clearance, cleared, compile_fences
 from .test_v6_search_adapter import model
 from .v6_cart_leases import place
+from .v6_lease_search import landing, layout_menu
 from .v6_pi_lookahead import simulate, Policy
 from .v6_prefix_depth import SCRATCH
 from .v6_schedule import BANDS, BUNDLE, PAGE, SECTOR, TOP
@@ -91,6 +92,36 @@ class Physical(unittest.TestCase):
                 if not guard:
                     self.assertEqual(r["posts"][1][3],0)
                     self.assertEqual(r["posts"][2][3],0)
+
+    def test_range_guard(self):
+        for d in ((0,0,0,0),(4,3,0,0),(2,2,2,2),(1,3,4,1)):
+            spec = place(d,d,10,guard="range")
+            for i in range(3):
+                first = sum(10-n for n in d[:i])
+                self.assertEqual(spec.releases[2*i+1].head,first+6-d[i])
+                self.assertEqual(spec.releases[2*i+2].head,first+10-d[i])
+            for policy in (Policy(),Policy(longer=True,rank_mask=14,test=128)):
+                r = self.replay(spec,policy)
+                self.assertEqual(r["posts"], self.replay(place(d,d,10,guard=False),policy)["posts"])
+        with self.assertRaises(ValueError):
+            place((2,0,0,0),(0,0,0,0),10,guard="range")
+
+    def test_edge_ownership(self):
+        d = (4,3,0,0)
+        owners = (0,4,1,2,5,6,3,-1)
+        # The reversed edge is free for A, the next page needs A's
+        # fourth join. B cannot use its own hot page in this policy.
+        extra,hot = landing(d,owners,0,range(7,-1,-1))
+        self.assertEqual(extra,(1,2,8,8))
+        for _,cold in layout_menu(d,extra):
+            self.replay(place(d,cold,18,guard=False,hot=hot))
+        with self.assertRaises(ValueError):
+            landing(d,owners,1,range(8))
+        with self.assertRaises(ValueError):
+            landing(d,owners,0,[0]*8)
+        n,slots = landing((1,0,1,0),[-1]*8,5,range(8))
+        self.assertEqual(n,(8,8,8,8))
+        self.assertEqual(slots,((18,),(),(20,),()))
 
     def test_live_post_page(self):
         hot = ((10,),(),(),())

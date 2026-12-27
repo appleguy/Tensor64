@@ -54,8 +54,16 @@ def place(depths, cold, capacity, *, guard=True, cuts=(6, 6, 6), hot=None):
     By default all hot pages are placed beyond the writable pool, using
     representative distinct aligned addresses. Explicit hot addresses can
     share it, e.g. after a temporary landing page's last PI joins.
+    guard=True preserves the eighth-command threshold. "range" states
+    the predecessor's matching K144 fence explicitly for fixed scratch.
+    False uses only the compiled joins, each already gated on HEAD.
     """
     depths, cold = tuple(depths), tuple(cold)
+    if guard == "range":
+        if cold != depths or tuple(cuts) != (6, 6, 6):
+            raise ValueError("range guard requires original physical cuts")
+    elif type(guard) is not bool:
+        raise ValueError("unknown completion guard")
     if (len(depths) != TOP or len(cold) != TOP or len(cuts) != TOP-1 or
             any(type(d) is not int or not 0 <= d <= CAP for d in depths) or
             type(capacity) is not int or not PAGES <= capacity <= POOL or
@@ -85,6 +93,8 @@ def place(depths, cold, capacity, *, guard=True, cuts=(6, 6, 6), hot=None):
         for a, b in ((0, cut), (cut, n)):
             if a == b:
                 continue
+            if guard == "range" and r:
+                head = done if a else prev+6-depths[r-1]
             claim = Claim(cold[r]*PAGE+ENDS[a], ENDS[b]-ENDS[a], r, d*PAGE+ENDS[a])
             groups.append((claim,))
             commands.append((r, a, b-a, head))
