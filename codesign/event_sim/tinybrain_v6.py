@@ -13,7 +13,7 @@ from statistics import mean
 
 from ..planner import route_cache
 from .projection_tick import TICK_HZ, PI_MB_S, PI_SETUP_US, W8_MMAC_S
-from . import q8_head_band
+from . import image_c_sd, q8_head_band
 from .resource_dag import Task, schedule_tasks
 from .v6_trace import compare, direct_stats, read_trace
 
@@ -48,18 +48,22 @@ def footprint(bits, stages):
 
 class Phase:
     """Branch-free segment between causal barriers. No speculative fetch."""
-    def __init__(self, link, mmac):
+    def __init__(self, link, mmac, cold_transport=None):
         self.pi, self.sd, self.setup, self.serial = LINKS[link]
         self.mmac = mmac
+        self.cold_transport = cold_transport
         self.tasks, self.buffers = [], []
         self.cart = ("cart",) if self.serial else ()
 
     def add(self, name, us, resources, *parents):
-        self.tasks.append(Task(name, ceil(us*TICK_HZ/1e6), resources,
+        return self.add_ticks(name, ceil(us*TICK_HZ/1e6), resources, *parents)
+
+    def add_ticks(self, name, ticks, resources, *parents):
+        self.tasks.append(Task(name, ticks, resources,
                                tuple(dict.fromkeys(p for p in parents if p))))
         return name
 
-    def matrix(self, name, rows, columns, bits, data, ready=None):
+    def matrix(self, name, rows, columns, bits, data, ready=None, *, cold=None):
         # At most 64 KiB per DMA. Each RDRAM band stays live to the end of
         # its consumer. Q6/Q7 model the same math throughput as Q8 unless
         # a slower rate is supplied. No measured unpack implementation.
@@ -68,8 +72,18 @@ class Phase:
             work = min(64, rows-i)*columns
             size = work//32*(2+4*bits)
             wait = self.buffers[-2] if len(self.buffers) >= 2 else None
-            fetched = self.add(label+".pi", PI_SETUP_US+size/self.pi,
-                               ("pi",)+self.cart, ready, wait, self.last_pi)
+            if cold is None:
+                fetched = self.add(label+".pi", PI_SETUP_US+size/self.pi,
+                                   ("pi",)+self.cart, ready, wait, self.last_pi)
+            else:
+                origin, first_band = cold
+                delay, bursts = self.cold_transport.band(first_band + i//64)
+                head = self.add_ticks(label+".head", delay, (), origin)
+                parents = (head, wait, self.last_pi)
+                for part, cost in enumerate(bursts):
+                    suffix = ".pi" if part + 1 == len(bursts) else f".pi.part{part}"
+                    fetched = self.add_ticks(label+suffix, cost, ("pi",), *parents)
+                    parents = (fetched,)
             self.last_pi = fetched
             data = self.add(label+".dot", work/self.mmac, ("rsp",), data, fetched)
             self.buffers.append(data)
@@ -82,12 +96,14 @@ class Phase:
 
 
 @lru_cache(None)
-def experts(bits, stages, link, mmac, misses):
+def experts(bits, stages, link, mmac, misses, *, cold_transport=None):
     """One routed layer. Hot work first, cold SD live through final PI."""
     if not 0 <= misses <= TOP:
         raise ValueError("expected 0..4 misses")
+    if cold_transport is not None and (bits, stages, link) != ((8, 8, 8), 1, "image_c"):
+        raise ValueError("observed transport supports image C Q8 with one cart staging slot")
     size = footprint(bits, stages)["bundle"]
-    phase = Phase(link, mmac)
+    phase = Phase(link, mmac, cold_transport)
     # Begin after the router. Each SD refill can issue while RSP is busy.
     # Register drains first for serial cart arbitration, avoiding a queue
     # of refills starving ready PI drains.
@@ -96,13 +112,20 @@ def experts(bits, stages, link, mmac, misses):
         cold = rank - (TOP - misses)
         name = f"bundle{rank}"
         ready = name+".sd" if cold >= 0 else None
-        done = phase.matrix(name+".gate", 512, 768, bits[0], done, ready)
-        done = phase.matrix(name+".up", 512, 768, bits[1], done, ready)
+        transport = cold >= 0 and cold_transport is not None
+        if transport:
+            ready = None
+            origin = phase.add_ticks(name+".case_origin", 0, (), drains[-1] if drains else None)
+        done = phase.matrix(name+".gate", 512, 768, bits[0], done, ready,
+                            cold=(origin, 0) if transport else None)
+        done = phase.matrix(name+".up", 512, 768, bits[1], done, ready,
+                            cold=(origin, 8) if transport else None)
         done = phase.add(name+".silu", 94, ("cpu",), done)
-        done = phase.matrix(name+".down", 768, 512, bits[2], done, ready)
-        if ready:
+        done = phase.matrix(name+".down", 768, 512, bits[2], done, ready,
+                            cold=(origin, 16) if transport else None)
+        if cold >= 0:
             drains.append(phase.last_pi)
-    for i in range(misses):
+    for i in range(misses if cold_transport is None else 0):
         name = f"bundle{TOP-misses+i}.sd"
         previous = f"bundle{TOP-misses+i-1}.sd" if i else None
         release = drains[i-stages] if i >= stages else None
@@ -189,11 +212,65 @@ def solve(arm, bits, deep):
     return result
 
 
+def compare_image_c_history(control, receipts):
+    """Pair full and per-band fences on each source HEAD trace and route history."""
+    bits = (8, 8, 8)
+    slots = footprint(bits, 1)["slots"]
+    sequences = {name: [p.layers for p in seq[1:]] for name, seq in control.items()}
+    rows = {}
+    for _, _, cases, _ in policies(sequences, (slots,), False):
+        for policy, history in cases.items():
+            rows.setdefault(policy, []).extend(history)
+    if not rows or not all(rows.values()) or not receipts:
+        raise ValueError("expected decode history and at least one benchmark receipt")
+    fixed_ticks = {context: fixed(context, "image_c", W8_MMAC_S) for context in (128, 384)}
+    ms_per_tick = 1000 / TICK_HZ
+    cases = []
+    for receipt in receipts:
+        image_c_sd.replay_benchmark_case(receipt)
+        observed = tuple(receipt["observed_ticks"])
+        layer_ticks = {}
+        for fence, full in (("full_bundle", True), ("per_band", False)):
+            transport = image_c_sd.ExpertReplay(observed, full)
+            layer_ticks[fence] = [
+                experts(bits, 1, "image_c", W8_MMAC_S, n,
+                        cold_transport=transport).makespan_ticks for n in range(TOP + 1)
+            ]
+        result = dict(case=receipt["case"], background_bytes=receipt["background_bytes"],
+                      first_band_head_ticks=observed[6], bundle_head_ticks=observed[-1],
+                      layer_ticks_by_misses=layer_ticks, locality={})
+        for policy, history in rows.items():
+            full = [sum(layer_ticks["full_bundle"][misses] for misses in row) for row in history]
+            band = [sum(layer_ticks["per_band"][misses] for misses in row) for row in history]
+            saved = [a - b for a, b in zip(full, band, strict=True)]
+            result["locality"][policy] = {
+                "tokens": len(history),
+                "mean_misses": mean(map(sum, history)),
+                "mean_saved_ms": mean(saved) * ms_per_tick,
+                "p95_saved_ms": sorted(saved)[ceil(.95 * len(saved)) - 1] * ms_per_tick,
+                "mean_token_ms": {
+                    context: {"full_bundle": (base + mean(full)) * ms_per_tick,
+                              "per_band": (base + mean(band)) * ms_per_tick}
+                    for context, base in fixed_ticks.items()
+                },
+            }
+        cases.append(result)
+    return dict(evidence="SIM-CONDITIONAL-ON-OBSERVED-HEAD", stages=1, slots=slots, cases=cases,
+                limitations=[
+                    "One independent case-relative HEAD trace reused per miss, serial cart staging.",
+                    "No shared-card or policy-dependent observation feedback.",
+                    "Source background affects only the observed HEAD stamps. No fixture background PI.",
+                    "Page-split PI uses the existing tuned rate and setup proxy.",
+                ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=argparse.FileType("r"))
     parser.add_argument("probes", nargs="*", type=argparse.FileType("r"))
     parser.add_argument("--deep", action="store_true", help="search DP and staging depths")
+    parser.add_argument("--image-c-observations", type=argparse.FileType("r"), metavar="JSON",
+                        help="run only the paired image C HEAD replay on the Q8 decode history")
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
                         help="report the optional resident pre-interleaved band using "
                              "the supplied RSP cycles per invocation")
@@ -203,6 +280,12 @@ def main():
     if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
         parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
     control = read_trace(args.trace)[0][8, "free"]
+    if args.image_c_observations is not None:
+        if args.deep or args.probes or args.q8_head_band is not None:
+            parser.error("image C HEAD replay supports Q8 with one cart staging slot")
+        print(json.dumps(compare_image_c_history(control, json.load(args.image_c_observations)),
+                         indent=2))
+        return
     data = dict(evidence="SIM-UNVALIDATED", deep=args.deep,
                 direct={str(c): direct_stats(control, c) for c in (128, 384)},
                 q8=solve(control, (8, 8, 8), args.deep), probes={})
