@@ -7,6 +7,7 @@ from collections import deque
 from statistics import mean, median
 
 import q8_sd_engine as engine
+import q8_sd_duo as duo
 import q8_sd_log as sd
 import sc64_trace as trace
 
@@ -175,11 +176,19 @@ def _quiet_window(case, record, dense):
                                         for p in sample))
 
 
-def _watch(rows, case, i, *, scan=False, retire=False):
+def _watch(rows, case, i, *, scan=False, retire=False, gated=False):
     name = case["case"]
     if retire:
         probe = sd.record(next(rows, ""), "RETIRE", "case dense entered begin end index reads before after pi")
-    r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear")
+    extra = " fast_raw fast_ok min_words sampled" if gated else ""
+    r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear" + extra)
+    if gated:
+        level = r["fast_raw"] & 31
+        if (r["fast_raw"] != 0x5b060000 | level or r["fast_ok"] != 1 or
+                r["min_words"] != level or r["sampled"] != int(level != 31)):
+            raise ValueError("inconsistent pre-disarm FAST minimum")
+        # Reset writes set this field to 31. An unprimed window has no minimum.
+        case["fifo_min_halfwords"] = level if r["sampled"] else None
     on = (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or r["vi_in"] >> 1 != 89 or r["vi_out"] > 1023):
@@ -190,9 +199,10 @@ def _watch(rows, case, i, *, scan=False, retire=False):
     if not ((x[1]-x[0]) & MASK <= (r["start"]-x[0]) & MASK < 2**31 and
             duration <= (y[0]-r["start"]) & MASK <= (y[1]-r["start"]) & MASK < 2**31):
         raise ValueError("markers do not bracket the entire guest run")
-    case.update(watch=r, block=i//4, policy="look" if i%4 in (1, 2) else "serial",
-                launch_ids=[t["index"] for t in case["transfers"] if "nested_band" in t],
-                markers=[x, y])
+    case.update(watch=r, block=i//4, markers=[x, y])
+    if not gated:
+        case.update(policy="look" if i%4 in (1, 2) else "serial",
+                    launch_ids=[t["index"] for t in case["transfers"] if "nested_band" in t])
     if scan:
         _scan(rows, case)
     if retire:
@@ -284,6 +294,67 @@ def verify_watch(lines, *, scan=False, retire=False):
             by_policy = {c["policy"]: c for c in cases if c["watch"]["on"] and c["block"] == i}
             contrasts.append(_contrast(by_policy["look"], by_policy["serial"]))
         result["contrasts"] = contrasts
+    return result
+
+
+def _gated_readback(rows, case, index):
+    """Align both windows to Type 5 while preserving every physical poll."""
+    polls = case["poll_spans"]
+    case["observed_lo_ticks"] = [p["lo"] for p in polls for _ in range(p["first"], p["head"])]
+    _watch(rows, case, index, gated=True)
+    # B10 retires at global HEAD 21. The last poll before band 50 compute
+    # determines whether the guest will carry band 51 across it.
+    before = case["consumer_spans"][50]["start"]
+    decision = max(i for i, p in enumerate(polls) if p["hi"] <= before)
+    new = next(i for i, p in enumerate(polls) if p["head"] >= 21)
+    hit = 51 in case["launch_ids"]
+    if hit != (new <= decision):
+        raise ValueError("band 51 launch disagrees with its last legal HEAD poll")
+    case["head21"] = dict(old_read=new-1, new_read=new, decision_read=decision,
+                          carried=hit, relative_to_compute=polls[new]["hi"]-before)
+    if not case["watch"]["on"] or case["trace"]["problems"]:
+        return
+    jobs = case["trace"]["jobs"]
+    # Both global job indices and offsets are zero-based, B6 ends at job
+    # 16. The second doorbell releases B7 and must follow A's final PI ACK.
+    pub = case["publications"][2]
+    lo, hi = jobs[16]["endpoint_count"]
+    case["handoff"] = dict(b6_end_minus_publication=(lo-pub["end"]-1, hi-pub["start"]),
+                           b5_b6_ns=jobs[16]["gap_ns"], b6_b7_ns=jobs[17]["gap_ns"],
+                           b7_b8_ns=jobs[18]["gap_ns"])
+    lo, hi = jobs[20]["endpoint_count"]
+    for key, i in (("old", new-1), ("success", new), ("decision", decision)):
+        p = polls[i]
+        case["head21"][key+"_minus_raw_count"] = (p["lo"]-hi, p["hi"]+1-lo)
+
+
+def verify_gated_watch(lines):
+    """Cross recorder state with both input arms at each ABBA position."""
+    result = duo.verify(lines, watch=_gated_readback)
+    if not result["timing_usable"]:
+        return result
+    cases = result["cases"]
+    enabled = [c for c in cases if c["watch"]["on"]]
+    result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
+    pairs = []
+    for first, second in zip(cases[:4], cases[4:]):
+        off, on = sorted((first, second), key=lambda c: c["watch"]["on"])
+        pairs.append(dict(arm=first["arm"], off=off["case"], on=on["case"],
+                          wall=on["total_count"]-off["total_count"],
+                          head=on["b_last_head"]-off["b_last_head"],
+                          changed_ids=on["launch_ids"] != off["launch_ids"]))
+    effect = {}
+    for arm in ("base", "gated"):
+        group = [p for p in pairs if p["arm"] == arm]
+        effect[arm] = dict(wall=mean(p["wall"] for p in group),
+                           head=mean(p["head"] for p in group), pairs=group)
+    effect["interaction"] = {k: effect["gated"][k]-effect["base"][k] for k in ("wall", "head")}
+    result["recorder_effect"] = effect
+    if result["trace_usable"]:
+        result["contrasts"] = []
+        for block in (0, 1):
+            arms = {c["arm"]: c for c in enabled if c["block"] == block}
+            result["contrasts"].append(_contrast(arms["gated"], arms["base"]))
     return result
 
 

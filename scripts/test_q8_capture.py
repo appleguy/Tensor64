@@ -679,13 +679,14 @@ class FakeLink:
         return self.frames.popleft()
 
 
-def duo_fixture(sliced=False, alternate=False, gated=False):
+def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
             "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
+    gated = gated or watch
     if gated:
         sliced = alternate = True
     b_lba = 8992 if alternate else 4096
@@ -700,10 +701,13 @@ def duo_fixture(sliced=False, alternate=False, gated=False):
             rows.insert(-2, f"SDOV,SLICE_ORACLE,job={job},first={start},sectors={n},equal=1,different={n-1}")
             start += n
         rows[-2] = "SDOV,DUO_ORACLE,equal_sectors=11,sectors=2448"
-    if gated:
+    if watch:
+        rows[3:5] = duo.WATCH_PLANS
+    elif gated:
         rows[3:5] = duo.GATED_PLANS
-    names = duo.GATED_NAMES if gated else duo.SLICE_NAMES if sliced else duo.NAMES
-    for name in names:
+    names = duo.WATCH_NAMES if watch else duo.GATED_NAMES if gated else duo.SLICE_NAMES if sliced else duo.NAMES
+    for case_no, name in enumerate(names):
+        events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
         policy = "single" if gated else name[:-1]
         single = policy == "single"
@@ -729,6 +733,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False):
 
         def poll(value):
             nonlocal polls, head
+            if watch:
+                for _ in range(head, value):
+                    step(6)
+                    events.extend([(t-origin-4, 5, 3), (t-origin-1, 5, 0)])
             status = 0x80000000 | (value << 16) | sent
             rows.append(f"SDOV,HEAD,{key},first={head},jobs={value-head},lo={step()},hi={step(2)},"
                         f"head={value},sent={sent},status={status:#x},ok=1")
@@ -795,7 +803,26 @@ def duo_fixture(sliced=False, alternate=False, gated=False):
                     f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
         rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={9 if single else 6},observe={2*polls},total={t-origin},"
                     f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
-    return ("\n".join(rows+[sd.JOIN_END if sliced else duo.END])+"\n").encode()
+        if watch:
+            on = (case_no & 1) ^ (case_no >> 2)
+            events.append((t-origin+75, 4, 0x6202))
+            prev, triples = 0, []
+            for ts, kind, value in events:
+                tick = round((ts+80)*64/30)
+                while tick-prev > 8191:
+                    triples.append("0:8191:0")
+                    prev += 8191
+                triples.append(f"{kind}:{tick-prev}:{value}")
+                prev = tick
+            reg = 0x8800 + 2*len(triples) if on else 0
+            rows += [f"SDOV,WATCH,case={name},on={on},vi_in=178,vi_out=190,start={origin},"
+                     f"reg={reg:#06x},stable={on},clear=1,fast_raw=0x5b060002,fast_ok=1,min_words=2,sampled=1",
+                     f"MARK,{name},tag=0x6201,lo={origin-80},hi={origin-70}",
+                     f"MARK,{name},tag=0x6202,lo={step(70)},hi={step(10)}"]
+            if on:
+                rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
+                rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
+    return ("\n".join(rows+[sd.END if watch else sd.JOIN_END if sliced else duo.END])+"\n").encode()
 
 
 class Transport(unittest.TestCase):
@@ -851,6 +878,7 @@ class Capture(unittest.TestCase):
                        "sd-duo": b"T64STATUS1T64WORK1sd-duo",
                        "sd-slice": b"T64STATUS1T64WORK1sd-slice",
                        "sd-gated": b"T64STATUS1T64WORK1sd-gated",
+                       "sd-gated-watch": b"T64STATUS1T64WORK1sd-gated-watch",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1340,6 +1368,33 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_gated_two_window_trace_and_fifo(self):
+        raw = duo_fixture(watch=True)
+        result = self.invoke("sd-gated-watch", output=raw)["result"]
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual([c["watch"]["on"] for c in result["cases"]], [0,1,0,1,1,0,1,0])
+        self.assertEqual([len(c["jobs"]) for c in result["contrasts"]], [22, 22])
+        self.assertEqual(result["recorder_effect"]["interaction"], {"head": 0, "wall": 0})
+        self.assertEqual(result["clear"], 0x80039800)
+        for c in result["cases"]:
+            self.assertEqual(c["fifo_min_halfwords"], 2)
+            self.assertTrue(c["head21"]["carried"])
+            if c["watch"]["on"]:
+                self.assertLess(c["handoff"]["b6_end_minus_publication"][1], 0)
+                self.assertEqual(len(c["trace"]["jobs"]), 22)
+        self.invoke("idle", output=IDLE, start="sd-gated-watch", after=self.out / "capture.json")
+        for a, b in [(b"fast_ok=1", b"fast_ok=0"), (b"0x5b060002", b"0x5b000002"),
+                     (b"0x5b060002", b"0x5b060022"), (b"min_words=2", b"min_words=4"),
+                     (b"sampled=1", b"sampled=0"), (b"case=gated1,on=1", b"case=gated1,on=0"),
+                     (b"clear=1,fast", b"clear=0,fast"), (b"tag=0x6202", b"tag=0x6201"),
+                     (b"recorder=paired", b"recorder=off"), (b"control=0x09", b"control=0x08")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-gated-watch", raw.replace(a, b, 1))
+        empty = raw.replace(b"0x5b060002,fast_ok=1,min_words=2,sampled=1",
+                            b"0x5b06001f,fast_ok=1,min_words=31,sampled=0", 1)
+        result = runner.logs.verify("sd-gated-watch", empty)
+        self.assertIsNone(result["cases"][0]["fifo_min_halfwords"])
 
     def test_gated_experts_prepare_only_after_up_join_and_poll(self):
         raw = duo_fixture(gated=True)

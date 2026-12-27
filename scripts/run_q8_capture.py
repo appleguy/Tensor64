@@ -56,6 +56,7 @@ IMAGES = {
     "sd-retire": (507904, "1d583096ea990d329eaeedd36247005c6b67cbc3bbead7bcf83ce37eba9e66ef"),
     "sd-slice": (507904, "e6dddc9390ccfd71d966793c6a5833c435be4fe3fd591af1f5215b3a7cd1f864"),
     "sd-gated": (507904, "dabb6fda43ec55df102e2217e5ccfcaa8c47c35a8c48b0ac26ff8631606cec6f"),
+    "sd-gated-watch": (507904, "5cbbb0d07d9cbcb1e25e347a74930e48c0023f636af060c434f3695853cdd457"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),
     "sd-cache": (507904, "062525630b2098535511bbdc9222ef07ba67b2de4e798aede1bf206f09f0dd82"),
     "sd-live": (507904, "d9cdb04dab61036a288d5f35e7499f40ab9654bb659780141de960aefb0530f8"),

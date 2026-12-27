@@ -14,6 +14,7 @@ import q8_sd_log as sd
 NAMES = ("drain0", "head1", "early2", "early3", "head4", "drain5")
 SLICE_NAMES = ("dual0", "single1", "single2", "dual3")
 GATED_NAMES = ("base0", "gated1", "gated2", "base3")
+WATCH_NAMES = GATED_NAMES + ("base4", "gated5", "gated6", "base7")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -25,7 +26,7 @@ END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
 def _case(rows, name):
-    gating = name in GATED_NAMES
+    gating = name in WATCH_NAMES
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated")
     gates = []
@@ -225,6 +226,11 @@ GATED_PLANS = (PLAN.replace("/".join(NAMES), "/".join(GATED_NAMES)).replace(hex(
                "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic")
 GATE_SMOKE = ("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,"
               "logits=3584,edge_bad=0,errors=0")
+WATCH_CLEAR = 0x80039800
+WATCH_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(WATCH_NAMES))
+                    .replace("recorder=off", "recorder=paired")
+                    .replace(hex(GATED_CLEAR), hex(WATCH_CLEAR)) for row in GATED_PLANS) + (
+                        "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010",)
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -269,10 +275,18 @@ def _oracle(rows):
     return descriptors
 
 
-def verify(lines, *, sliced=False, gated=False):
+def verify(lines, *, sliced=False, gated=False, watch=None):
     rows = iter(lines)
+    gated = gated or watch is not None
     sliced = sliced or gated
-    plans = GATED_PLANS if gated else (SLICE_DUO_PLAN, SLICE_PLAN) if sliced else (PLAN,)
+    if watch:
+        plans, names, clear, terminal = WATCH_PLANS, WATCH_NAMES, WATCH_CLEAR, sd.END
+    elif gated:
+        plans, names, clear, terminal = GATED_PLANS, GATED_NAMES, GATED_CLEAR, sd.JOIN_END
+    elif sliced:
+        plans, names, clear, terminal = (SLICE_DUO_PLAN, SLICE_PLAN), SLICE_NAMES, CLEAR, sd.JOIN_END
+    else:
+        plans, names, clear, terminal = (PLAN,), NAMES, CLEAR, END
     header = (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, *plans)
     for expected in header:
         if next(rows, "") != expected:
@@ -323,12 +337,13 @@ def verify(lines, *, sliced=False, gated=False):
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
     cases = []
-    names = GATED_NAMES if gated else SLICE_NAMES if sliced else NAMES
-    for name in names:
+    for i, name in enumerate(names):
         for f in files[:1] if gated or name.startswith("single") else files:
             _prefill(rows, name, f)
         cases.append(_case(rows, name))
-    if next(rows, "") != (sd.JOIN_END if sliced else END) or next(rows, None) is not None:
+        if watch:
+            watch(rows, cases[-1], i)
+    if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("incorrect two-bundle terminal")
     # Gated down projections have different inputs. They must agree within
     # each arm. Gate and up must agree across the entire experiment.
@@ -347,5 +362,5 @@ def verify(lines, *, sliced=False, gated=False):
         reference = "base" if gated else "dual" if sliced else "drain"
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
-                clear=GATED_CLEAR if gated else CLEAR, sectors_per_descriptor=SECTORS,
+                clear=clear, sectors_per_descriptor=SECTORS,
                 cases=cases, summary=summary, **extra)
