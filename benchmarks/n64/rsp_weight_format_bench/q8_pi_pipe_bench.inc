@@ -27,12 +27,21 @@ _Static_assert(offsetof(pipe_payload, scales) == 98304, "scale plane");
 _Static_assert(PIPE_BYTES < PIPE_PAGE && PIPE_OFFSET % PIPE_PAGE == 0, "cart page");
 _Static_assert(offsetof(pipe_slot, payload) % 2048 == 0, "PI destination alignment");
 
+#ifndef Q8_PI_PIPE_TUNED
 static pipe_slot pipe_slots[2];
+#endif
 static float pipe_logits[PIPE_BANDS][ROWS];
+#ifdef Q8_PI_PIPE_TUNED
+/* Keep the linked PI destinations at the boot-control addresses. */
+static pipe_slot pipe_slots[2];
+#endif
 static float pipe_expected[2][ROWS];
 
 #ifdef __mips__
 #define PIPE_PI_REG(off) (*(volatile uint32_t *)(0xa4600000u + (off)))
+#ifdef Q8_PI_PIPE_TUNED
+#include "q8_pi_pipe_mode6.inc"
+#endif
 #else
 static pipe_payload host_rom[2];
 static int host_pending = -1;
@@ -196,6 +205,13 @@ static __attribute__((noinline)) bool run_pipe(bool overlap, pipe_band bands[PIP
 static void timed_head_band(void)
 {
 #ifdef __mips__
+#ifdef Q8_PI_PIPE_TUNED
+    if (!pipe_profile_init()) {
+        ++mismatches;
+        REPORT("Q8PIPE,END,pass=0,reason=profile_init\n");
+        return;
+    }
+#endif
     rsp_load(&rsp_wfmt_q8_pre);
     break_flag = SP_WSTATUS_CLEAR_INTR_BREAK;
     uint32_t prep_start = count_read();
@@ -232,9 +248,17 @@ static void timed_head_band(void)
         data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
         bool pi_irq = (*(volatile uint32_t *)0xa430000cu & 0x10u) != 0;
         set_PI_interrupt(0);
+#ifdef Q8_PI_PIPE_TUNED
+        pipe_profile profile = {0};
+        bool armed = pipe_profile_enter(&profile);
+#endif
         unsigned vi_in = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
 #endif
+#if defined(__mips__) && defined(Q8_PI_PIPE_TUNED)
+        bool ok = armed && run_pipe(order[pass], bands);
+#else
         bool ok = run_pipe(order[pass], bands);
+#endif
         uint32_t end = count_read();
 #ifdef __mips__
         unsigned vi_out = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
@@ -244,7 +268,27 @@ static void timed_head_band(void)
             *PI_STATUS = 3;
             MEMORY_BARRIER();
         }
+#ifdef Q8_PI_PIPE_TUNED
+        bool restored = pipe_profile_leave(&profile);
+        if (!restored)
+            pipe_profile_recover();
+        /* There is no safe cart I/O if even the local timing readback
+         * failed after recovery. Do not report through USB in that case. */
+        while (t64_pi_read() != profile_boot)
+            pipe_profile_recover();
+        bool profile_ok = armed && restored &&
+                          (!profile_supported || (profile.fast_end >> 16) == 0x5b06);
+        ok &= profile_ok;
+#endif
         set_PI_interrupt(pi_irq);
+#ifdef Q8_PI_PIPE_TUNED
+        REPORT("Q8PIPE,PROFILE,pass=%u,mode=%s,boot=0x%08lx,data=0x%08lx,restored=0x%08lx,"
+               "fast_on=0x%08lx,fast_end=0x%08lx,fast_off=0x%08lx,ok=%d\n",
+               pass, pipe_profile_mode(), (unsigned long)profile_boot,
+               (unsigned long)profile.data, (unsigned long)profile.restored,
+               (unsigned long)profile.fast_on, (unsigned long)profile.fast_end,
+               (unsigned long)profile.fast_off, profile_ok);
+#endif
         data_cache_hit_invalidate(pipe_slots, sizeof(pipe_slots));
         ok &= !(pi_status & 7u) && break_status_ok(sp_status, false) &&
               get_interrupts_state() == INTERRUPTS_ENABLED &&
