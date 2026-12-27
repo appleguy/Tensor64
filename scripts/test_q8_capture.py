@@ -1691,16 +1691,35 @@ class Capture(unittest.TestCase):
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
-               verify_timeout=None, serial="SC64TEST", label=None):
+               verify_timeout=None, handoff_layout=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
-                               after_verify_timeout=verify_timeout)
+                               after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_rejected_layout_rechecks_log_and_live_state_before_idle(self):
+        raw = duo_fixture(handoff=True)
+        with patch.object(runner.logs, "verify", side_effect=ValueError("expected SDOV CHAIN_LAYOUT")):
+            with self.assertRaisesRegex(ValueError, "CHAIN_LAYOUT"):
+                self.invoke("sd-handoff", output=raw)
+        failed = self.out/"capture.json"
+        prior = failed.read_text()
+        with self.assertRaisesRegex(ValueError, "resident ROM"):
+            self.invoke("idle", start="sd-handoff", handoff_layout=failed, fault="resident", label="changed")
+        self.assertFalse(self.link.aux)
+        data = self.invoke("idle", start="sd-handoff", handoff_layout=failed, output=IDLE)
+        self.assertEqual(data["sram_after"], json.loads(prior)["sram_before"])
+        self.assertEqual(data["state"], "idle")
+        self.assertEqual(failed.read_text(), prior)
+        failed.with_name("usb.log").write_bytes(b"incomplete\n")
+        with self.assertRaises(ValueError):
+            self.invoke("idle", start="sd-handoff", handoff_layout=failed, label="truncated")
+        self.assertFalse(self.link.synced)
 
     def test_post_terminal_digest_timeout_allows_verified_idle_only(self):
         def digest(data):
