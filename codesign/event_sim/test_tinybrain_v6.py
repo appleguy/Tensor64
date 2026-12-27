@@ -5,6 +5,7 @@ from itertools import combinations, product
 from ..planner import route_cache as cache
 from . import tinybrain_v6 as v
 from .image_c_sd import ExpertReplay
+from .q8_head_padded import STAGES, resident_costs, streamed_head
 from .v6_trace import read_trace, direct, compare
 
 
@@ -129,6 +130,35 @@ class Tick(unittest.TestCase):
         self.assertGreater(cases[0]["locality"]["static"]["mean_saved_ms"], 0)
         self.assertEqual(cases[1]["locality"]["static"]["mean_saved_ms"], 0)
         self.assertEqual(cases[0]["locality"]["lru"]["tokens"], 2)
+
+    def test_padded_head_prices_complete_resident_band_and_one_vector_prep(self):
+        sample = dict(zip(STAGES, (650, 28000, 48000, 14500, 66000, 850), strict=True))
+        band = sum(sample.values())
+        capture = {
+            "vector_prep": {"quant": 50544, "writeback": 669, "total": 51213},
+            "padded_passes": [
+                dict(sample, arm=arm, band_total=band)
+                for arm in ("ref_fp16", "live_fp16", "live_pos_fp16", "live_fp32")
+                for _ in range(6)
+            ],
+        }
+        measured = resident_costs(capture)
+        self.assertEqual(measured["arms"]["live_pos_fp16"]["mean_count"]["winner"], 850)
+        compact = streamed_head("live_pos_fp16", band, 51213, 49.33)
+        wide = streamed_head("live_fp32", band, 51213, 49.33)
+        self.assertEqual(compact["band_pi_requests"], 3)
+        self.assertEqual(wide["band_pi_bytes"] - compact["band_pi_bytes"], 6144)
+        self.assertEqual(compact["embedding_group_bytes"], 6528)
+        self.assertEqual(wide["embedding_group_bytes"], 6912)
+        pi = compact["band_pi_count"]
+        self.assertEqual(compact["serial_head_count"], 51213 + 250 * (pi + band))
+        self.assertEqual(compact["ideal_overlap_head_count"], 51213 + pi + 250 * band)
+        with_merge = streamed_head("live_pos_fp16", band, 51213, 49.33, global_merge_count=200)
+        self.assertEqual(with_merge["serial_head_count"] - compact["serial_head_count"], 200)
+        self.assertEqual(with_merge["ideal_overlap_head_count"] - compact["ideal_overlap_head_count"], 200)
+        capture["padded_passes"][-1]["band_total"] += 1
+        with self.assertRaises(ValueError):
+            resident_costs(capture)
 
     def test_trace(self):
         ids = ",".join(["0,1,2,3"]*12)
