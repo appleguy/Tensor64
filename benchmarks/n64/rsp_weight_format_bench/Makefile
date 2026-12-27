@@ -47,6 +47,16 @@ $(BUILD_DIR)/q8_reduce_test.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/q8_reduce_test.o: $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_reduce_bench.inc \
     $(BUILD_DIR)/q8_band_generated.h
 	$(CC) $(CFLAGS) -DQ8_PREINTERLEAVED -DQ8_REDUCE -I$(BUILD_DIR) -c $< -o $@
+q8_reduce_padded_test.z64: $(BUILD_DIR)/q8_reduce_padded_test.elf
+q8_reduce_padded_test.z64: N64_ROM_TITLE = "T64 Q8 Count Padded"
+q8_reduce_padded_test.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_reduce_padded_test.elf: $(BUILD_DIR)/q8_reduce_padded_test.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_reduce_padded_test.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_reduce_padded_test.o: $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_reduce_bench.inc \
+    $(BUILD_DIR)/q8_band_generated.h
+	$(CC) $(CFLAGS) -DQ8_PREINTERLEAVED -DQ8_REDUCE -DQ8_REDUCE_PADDED -I$(BUILD_DIR) -c $< -o $@
 $(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
 	@mkdir -p $(dir $@)
 	python3 $< $@
@@ -87,7 +97,7 @@ $(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c $(SOURCE_DIR)/.
 	$(CC) $(CFLAGS) -c $< -o $@
 clean:
 	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf \
-	    q8_block_test.z64 q8_preinterleaved_test.z64 q8_reduce_test.z64 $(addsuffix .S,$(UCODES))
+	    q8_block_test.z64 q8_preinterleaved_test.z64 q8_reduce_test.z64 q8_reduce_padded_test.z64 $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
 
 
