@@ -76,11 +76,17 @@ q8_pi_pipe_test.z64: N64_ROM_TITLE = "T64 Q8 PI Pipeline"
 q8_pi_pipe_image_c_test.z64: N64_ROM_TITLE = "T64 Q8 PI C Mode6"
 q8_pi_pipe_dense_test.z64: N64_ROM_TITLE = "T64 Q8 Dense PI C"
 q8_pi_pipe_checkpoint_test.z64: N64_ROM_TITLE = "T64 Q8 PI Checkpoint"
+q8_pi_pipe_checkpoint_text_test.z64: N64_ROM_TITLE = "T64 Q8 CP Text"
+q8_pi_pipe_checkpoint_text_test.z64: $(SOURCE_DIR)/Makefile
+Q8_CHECKPOINT_ROMS = q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64
+Q8_CHECKPOINT_ELFS = $(addprefix $(BUILD_DIR)/,$(Q8_CHECKPOINT_ROMS:.z64=.elf))
 # ld processes the INSERT script before the SDK's complete script.
-q8_pi_pipe_checkpoint_test.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
-Q8_DENSE_ROMS = q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64
+$(Q8_CHECKPOINT_ROMS): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
+Q8_DENSE_ROMS = q8_pi_pipe_dense_test.z64 $(Q8_CHECKPOINT_ROMS)
 $(Q8_DENSE_ROMS): Q8_PIPE_EXPORT_FLAGS = --dense
-Q8_PIPE_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 $(Q8_DENSE_ROMS)
+Q8_PIPE_SCREENSHOT_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64
+Q8_PIPE_ROMS = $(Q8_PIPE_SCREENSHOT_ROMS) q8_pi_pipe_checkpoint_text_test.z64
+Q8_PIPE_ELFS = $(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf))
 $(Q8_PIPE_ROMS): N64_ROM_SAVETYPE =
 q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64: $(BUILD_DIR)/q8_pi_pipe.bin
 $(Q8_DENSE_ROMS): $(BUILD_DIR)/q8_pi_pipe_dense.bin
@@ -92,11 +98,13 @@ $(Q8_PIPE_ROMS): %.z64: $(BUILD_DIR)/%.elf
 	    --align 8 $(filter %.elf,$^).sym \
 	    --offset 520192 $(filter %.bin,$^)
 	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py $(Q8_PIPE_EXPORT_FLAGS) $(filter %.bin,$^) --verify-rom $@
-$(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf)): %.elf: %.o \
-    $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
-    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs.o
-$(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf)): LDFLAGS += --wrap=debug_assert_func_f
-$(BUILD_DIR)/q8_pi_pipe_checkpoint_test.elf: $(SOURCE_DIR)/q8_pi_checkpoint.ld
+Q8_PIPE_LINK_SUPPORT = $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+$(addprefix $(BUILD_DIR)/,$(Q8_PIPE_SCREENSHOT_ROMS:.z64=.elf)): %.elf: %.o $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_pi_pipe_checkpoint_text_test.elf: $(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o \
+    $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs_text.o
+$(Q8_PIPE_ELFS): LDFLAGS += --wrap=debug_assert_func_f
+$(Q8_CHECKPOINT_ELFS): $(SOURCE_DIR)/q8_pi_checkpoint.ld
 $(BUILD_DIR)/q8_pi_pipe_test.o: $(Q8_PI_PIPE_SOURCE)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -c $< -o $@
@@ -105,7 +113,7 @@ $(BUILD_DIR)/q8_pi_pipe_image_c_test.o: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -c $< -o $@
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECKPOINT
-$(addprefix $(BUILD_DIR)/,$(Q8_DENSE_ROMS:.z64=.o)): $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_mode6.inc \
+$(BUILD_DIR)/q8_pi_pipe_dense_test.o $(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_mode6.inc \
     $(SOURCE_DIR)/q8_pi_pipe_dense.inc $(SOURCE_DIR)/../common/t64_pi_profile.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -DQ8_PI_PIPE_DENSE $(Q8_CHECKPOINT_FLAG) -c $< -o $@
@@ -139,6 +147,9 @@ $(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
 $(BUILD_DIR)/t64_status_romfs.o: $(SOURCE_DIR)/../common/t64_status.c $(SOURCE_DIR)/../common/t64_status.h
 	@mkdir -p $(dir $@)
 	$(CC) $(N64_CFLAGS) $(CFLAGS) -DT64_STATUS_FONTS_ROMFS -c $< -o $@
+$(BUILD_DIR)/t64_status_romfs_text.o: $(SOURCE_DIR)/../common/t64_status.c $(SOURCE_DIR)/../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -DT64_STATUS_FONTS_ROMFS -DT64_STATUS_NO_SCREENSHOTS -c $< -o $@
 $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o: $(SOURCE_DIR)/rsp_q8_dot.inc
 
 test: all $(BUILD_DIR)/test_tile_overlap_host
