@@ -288,6 +288,15 @@ static void set_guards(volatile uint8_t *data, unsigned bytes)
 }
 #endif
 
+#ifdef SDOV_DUO
+static void duo_poison_destination(uint8_t *data, const uint8_t *oracle, unsigned bytes)
+{
+    set_guards(data, bytes);
+    for (unsigned i = 0; i < bytes; ++i)
+        data[i] = oracle[i] ^ 0xff;
+}
+#endif
+
 #ifndef SDOV_EXTENT
 static unsigned releases_at(unsigned band_end, bool full)
 {
@@ -574,6 +583,15 @@ int main(int argc, char **argv)
     assert(!slice_jobs(DUO_SINGLE, 11, 2448, 11));
     assert(slice_jobs(DUO_EARLY, 9, 0, 0) == 11);
     puts("SDOV,HOST_SLICE,prefix=6,tail=5,ack_fences=1382/2448,dispatch=exact");
+    /* Fresh single-slot B has never been the destination of a cart prefill. */
+    uint8_t cold[SECTOR_BYTES + 32] = {0};
+    uint8_t *cold_b = cold + 16;
+    assert(guard_errors(cold_b, SECTOR_BYTES) == 32);
+    duo_poison_destination(cold_b, prefill_data, SECTOR_BYTES);
+    assert(!guard_errors(cold_b, SECTOR_BYTES));
+    for (unsigned i = 0; i < SECTOR_BYTES; ++i)
+        assert((cold_b[i] ^ prefill_data[i]) == 0xff);
+    puts("SDOV,HOST_SLICE_GUARDS,cold_bad=32,prepared_bad=0,poison=exact");
 #endif
 #endif
 #endif

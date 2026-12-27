@@ -441,8 +441,8 @@ static unsigned duo_suite(unsigned *cases)
 #endif
             if (needs_prefill && !prefill_scratch(names[i], b->lba, source[j], j, b->oracle, b->ram))
                 return 1;
-            for (unsigned k = 0; k < SD_BYTES; ++k)
-                b->ram[k] = b->oracle[k] ^ 0xff;
+            /* Single-slot B skips the cart prefill but still receives PI data. */
+            duo_poison_destination(b->ram, b->oracle, SD_BYTES);
         }
         ++*cases;
         if (!duo_measure(names[i], order[i]))
