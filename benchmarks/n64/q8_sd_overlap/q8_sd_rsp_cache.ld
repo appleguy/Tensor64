@@ -6,7 +6,7 @@ SECTIONS
     {
         KEEP(*(.t64_q8_clear))
     }
-    .q8_trial_alias (rsp_load_data + 0x18000 - 0x140) :
+    .q8_trial_alias (rsp_load_data + (DEFINED(q8_alias_distance) ? q8_alias_distance : 0x18000) - 0x140) :
     {
         KEEP(*(.t64_q8_alias))
     }
