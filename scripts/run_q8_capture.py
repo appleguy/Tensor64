@@ -332,6 +332,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
 
 
 SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89779192"
+RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b2729"
 
 
 def run(args, *, session, serial, revision, physical=False):
@@ -345,13 +346,22 @@ def run(args, *, session, serial, revision, physical=False):
     silent_idle = getattr(args, "after_silent_checkpoint", None)
     failed_verify = getattr(args, "after_verify_timeout", None)
     rejected_layout = getattr(args, "after_handoff_layout", None)
-    rejected_scatter = getattr(args, "after_scatter_watch", None)
-    if rejected_scatter:
-        # s1 drained the post list (HEAD=TAIL=26) and cleared the recorder,
-        # then rejected the edge count. This identifies the start for idle
-        # only. Do not accept the failed run as a measurement.
-        previous = json.loads(rejected_scatter.read_text())
-        start = "pi-scatter"
+    rejected_guest = getattr(args, "after_rejected_guest", None)
+    if rejected_guest:
+        # s1 cleared its recorder. r43_1 stopped at HEAD 34 of 41 with event
+        # overflow, disarmed and completed its landing checks. Neither log
+        # supplies a measurement. Use only to identify the resident for idle.
+        previous = json.loads(rejected_guest.read_text())
+        start = previous.get("target")
+        if start == "sd-range":
+            wanted = RANGE_FAILED_LOG
+            suffix = [b"SDOV,END,mode=image_c,cases=2,errors=1"]
+        elif start == "pi-scatter":
+            wanted = SCATTER_FAILED_LOG
+            suffix = [b"PROJ,END,mode=image_c,cases=1,errors=1", b"Q8PIPE,END,pass=0,errors=1",
+                      b"Q8,END,pass=0,errors=1"]
+        else:
+            raise ValueError("unreviewed rejected guest")
         if (target != "idle" or args.action != "restore" or previous.get("action") != "capture"
                 or previous.get("start") != "idle" or previous.get("target") != start
                 or previous.get("status") != "failed" or previous.get("state") != "unresolved"
@@ -361,13 +371,11 @@ def run(args, *, session, serial, revision, physical=False):
                 or (previous.get("rom_bytes"), previous.get("rom_zhash")) != IMAGES[start]
                 or not previous.get("firmware") or not previous.get("sram_before")
                 or previous.get("sram_after")):
-            raise ValueError("expected the reviewed scatter watch failure")
-        raw = rejected_scatter.with_name("usb.log").read_bytes()
-        if digest(raw) != SCATTER_FAILED_LOG or raw.splitlines()[-3:] != [
-                b"PROJ,END,mode=image_c,cases=1,errors=1", b"Q8PIPE,END,pass=0,errors=1",
-                b"Q8,END,pass=0,errors=1"]:
-            raise ValueError("unexpected scatter failure log")
-        receipt.update(scatter_failure_receipt=str(rejected_scatter), failed_log_zhash=SCATTER_FAILED_LOG,
+            raise ValueError("expected the reviewed guest failure")
+        raw = rejected_guest.with_name("usb.log").read_bytes()
+        if digest(raw) != wanted or raw.splitlines()[-len(suffix):] != suffix:
+            raise ValueError("unexpected guest failure log")
+        receipt.update(failed_guest_receipt=str(rejected_guest), failed_log_zhash=wanted,
                        expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
     elif rejected_layout:
         # The linked guest prints the eight page rows before CHAIN_LAYOUT.
@@ -577,8 +585,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
-            prior.add_argument("--after-scatter-watch", type=Path,
-                               help="idle only after the reviewed rejected scatter trace")
+            prior.add_argument("--after-rejected-guest", "--after-scatter-watch", type=Path,
+                               help="idle only after a specific reviewed and disarmed guest failure")
             prior.add_argument("--after-handoff-layout", type=Path,
                                help="return to idle after replaying the reviewed handoff page ordering")
             prior.add_argument("--after-verify-timeout", type=Path,

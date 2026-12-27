@@ -1832,7 +1832,7 @@ class Capture(unittest.TestCase):
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
-               verify_timeout=None, handoff_layout=None, scatter_watch=None, serial="SC64TEST", label=None):
+               verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
@@ -1840,9 +1840,22 @@ class Capture(unittest.TestCase):
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
                                after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
-                               after_scatter_watch=scatter_watch)
+                               after_rejected_guest=rejected_guest)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_range_overflow_restores_without_accepting_timing(self):
+        raw = b"SDOV,END,mode=image_c,cases=2,errors=1\n"
+        with self.assertRaisesRegex(ValueError, "wrong or unsuccessful guest terminal"):
+            self.invoke("sd-range", output=raw)
+        failed = self.out/"capture.json"
+        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
+            self.invoke("idle", start="sd-range", rejected_guest=failed, label="unreviewed")
+        self.assertFalse(self.link.synced)
+        with patch.object(runner, "RANGE_FAILED_LOG", raw.hex()):
+            data = self.invoke("idle", start="sd-range", rejected_guest=failed, output=IDLE)
+        self.assertEqual(data["sram_after"], data["expected_sram"])
+        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
 
     def test_rejected_scatter_returns_only_exact_failure_to_idle(self):
         raw = (b"PROJ,END,mode=image_c,cases=1,errors=1\nQ8PIPE,END,pass=0,errors=1\n"
@@ -1851,14 +1864,14 @@ class Capture(unittest.TestCase):
             self.invoke("pi-scatter", output=raw)
         failed = self.out/"capture.json"
         prior = failed.read_text()
-        with self.assertRaisesRegex(ValueError, "unexpected scatter failure log"):
-            self.invoke("idle", start="pi-scatter", scatter_watch=failed, label="unreviewed")
+        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
+            self.invoke("idle", start="pi-scatter", rejected_guest=failed, label="unreviewed")
         self.assertFalse(self.link.synced)
         with patch.object(runner, "SCATTER_FAILED_LOG", raw.hex()):
             with self.assertRaisesRegex(ValueError, "resident ROM"):
-                self.invoke("idle", start="pi-scatter", scatter_watch=failed, fault="resident", label="changed")
+                self.invoke("idle", start="pi-scatter", rejected_guest=failed, fault="resident", label="changed")
             self.assertFalse(self.link.aux)
-            data = self.invoke("idle", start="pi-scatter", scatter_watch=failed, output=IDLE)
+            data = self.invoke("idle", start="pi-scatter", rejected_guest=failed, output=IDLE)
         self.assertEqual(data["sram_after"], data["expected_sram"])
         self.assertEqual(failed.read_text(), prior)
 
