@@ -9,8 +9,18 @@ from sc64_trace import MASK, fields, uint
 ORDER = ("serial", "overlap", "overlap", "serial")
 DENSE = ("file_order", "larger_first", "larger_first", "file_order")
 CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
+PIPELINED = ("serial", "tile", "retimed", "retimed", "tile", "serial")
+TILE_PLAN = ("Q8PIPE,TILE_PLAN,order=" + "/".join(PIPELINED) +
+             ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
 N = 8
 PERIOD = 64  # 51 units of 2 KiB per band, 64 per cartridge page.
+# Frozen incoming-band checkpoints from the independent .210 timing model.
+RETIMED = (
+    0, 33, 23, 35, 0, 44, 32, 24, 36, 0, 44, 32, 25, 36, 0, 42,
+    31, 25, 37, 0, 42, 30, 27, 38, 0, 41, 29, 28, 38, 0, 39, 28,
+    28, 40, 0, 39, 27, 29, 38, 0, 38, 26, 30, 41, 0, 37, 26, 31,
+    43, 0, 36, 25, 32, 44, 0, 36, 24, 32, 44, 0, 35, 23, 33, 0,
+)
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
 END = "Q8,END,pass=1,errors=0"
@@ -45,18 +55,25 @@ def _board(rows, dense):
     return b
 
 
-def _dense_band(rows, r, index):
+def _dense_band(rows, r, index, *, pipeline=False):
     b = _read(rows, "BAND", "pass band slot chunks first_part compute_lo compute_hi "
               "sp_in run_wait sp_out reduce winner")
     prefix = min(104448, 131072 - (index * 104448) % 131072)
     pieces = [(0, 0, prefix)]
     if prefix < 104448:
         pieces.append((1, prefix, 104448-prefix))
-    if r["mode"] in CHECKPOINT:
+    if pipeline or r["mode"] in CHECKPOINT:
         pieces.sort(key=lambda x: -x[2])
     if (b["pass"], b["band"], b["slot"], b["winner"], b["chunks"], b["first_part"]) != (
             r["pass"], index, index % 2, (15, 31)[index % 2], len(pieces), pieces[0][0]):
         raise ValueError("wrong packed band, slot, count or winner")
+    if pipeline:
+        stage = _read(rows, "TILE", "pass band setup probe winner_count launches reads early fill drain")
+        early = 0 if r["mode"] == "serial" else 47
+        if (stage["pass"], stage["band"], stage["launches"], stage["reads"],
+                stage["early"], stage["fill"], stage["drain"]) != (r["pass"], index, 48, 48, early, 1, 1):
+            raise ValueError("wrong scratch turnover, SP launches or band drain")
+        b["tile"] = stage
     parts = []
     for order, (part, offset, size) in enumerate(pieces):
         x = _read(rows, "CHUNK", "pass band part order offset bytes launch_lo len_lo "
@@ -123,6 +140,8 @@ def _tiles(n):
 def _probes(rows, r, n):
     probes = {}
     for band, tile in _tiles(n):
+        if r["mode"] == "retimed":
+            tile = RETIMED[band]
         p = _read(rows, "PROBE", "pass band tile lo hi status result")
         if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
                 or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
@@ -160,19 +179,21 @@ def _probe_costs(probes, bands):
                 probe_control=occupied-nested_wait-nested_launch, nested_fragment=hidden)
 
 
-def _case(rows, number, mode, checkpoint=False, n=N):
+def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
-    probes = _probes(rows, r, n) if mode == "checkpoint" else {}
-    read_band = _dense_band if mode in DENSE or checkpoint else _band
-    bands = [read_band(rows, r, i) for i in range(n)]
+    probes = _probes(rows, r, n) if mode == "checkpoint" or pipeline else {}
+    if mode in DENSE or checkpoint:
+        bands = [_dense_band(rows, r, i, pipeline=pipeline) for i in range(n)]
+    else:
+        bands = [_band(rows, r, i) for i in range(n)]
     if bands[0]["launch_lo"] != 0:
         raise ValueError("initial PI launch must start the wall")
     for prior, now in zip(bands, bands[1:]):
-        if mode == "serial":
+        if mode == "serial" and not pipeline:
             valid = prior["compute_hi"] <= now["launch_lo"]
         else:
             early = probes.get(now["band"], {}).get("result") == "hit"
@@ -193,6 +214,18 @@ def _case(rows, number, mode, checkpoint=False, n=N):
         parts["compute_without_probe"] = parts["compute"] - parts["probe_count"]
         if parts["other"] < 0:
             raise ValueError("overlapping pipeline intervals")
+    if pipeline:
+        for i, band in enumerate(bands):
+            stage = band["tile"]
+            p = probes.get(i+1)
+            # A probe for band i+1 consumes time in i. The measured probe
+            # already contains any early ACK and launch on a hit.
+            if (stage["probe"] != (p["hi"]-p["lo"] if p else 0) or
+                    not stage["setup"] or not stage["winner_count"] or
+                    band["setup_and_winner"] != stage["setup"]+stage["winner_count"]):
+                raise ValueError("tile stage partition does not close")
+        for k in ("setup", "winner_count", "launches", "reads", "early", "fill", "drain"):
+            parts["tile_"+k] = sum(b["tile"][k] for b in bands)
     parts["first_fill"] = bands[0]["join_hi"]
     parts["drain"] = bands[-1]["compute"]
     parts["later_wait"] = parts["wait"] - bands[0]["wait"]
@@ -263,7 +296,26 @@ def _split_results(cases):
     return result
 
 
-def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False):
+def _tile_splits(cases):
+    """Distinguish a missed probe from a hit whose suffix still waits."""
+    result = []
+    for i, (band, original) in enumerate(_tiles(PERIOD)):
+        first, second = cases[0]["bands"][band]["parts"]
+        item = dict(band=band, first_bytes=first["bytes"], second_bytes=second["bytes"],
+                    original_tile=original, retimed_tile=RETIMED[band])
+        for case in cases:
+            probe = case["probes"][i]
+            a, b = case["bands"][band]["parts"]
+            item.setdefault(case["mode"], []).append(dict(
+                pass_index=case["pass"], hit=probe["result"] == "hit",
+                elapsed_from_len=probe["lo"]-a["len_lo"],
+                suffix_busy=bool(b["join_status"] & 3), suffix_wait=b["wait"]))
+        result.append(item)
+    return result
+
+
+def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False):
+    period = period or pipeline
     n = PERIOD if period else N
     checkpoint = checkpoint or period
     dense = dense or checkpoint
@@ -276,6 +328,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False):
     if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
             base=0x10080000, stride=104448, bands=n, page=131072):
         raise ValueError("unexpected packed placement")
+    if pipeline and (not rows or rows.popleft() != TILE_PLAN.split(",")):
+        raise ValueError("unexpected one-scratch plan")
     if image:
         boot = sum(board[k] << (8*i) for i, k in enumerate(("lat", "pwd", "pgs", "rls")))
         fast, trace = image["fast_raw"] >> 16, image["trace_raw"] >> 16
@@ -285,28 +339,38 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False):
                 (fast >> 8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))):
             raise ValueError("inconsistent idle image C signatures or PI timing")
     cases = []
-    order = CHECKPOINT if checkpoint else DENSE if dense else ORDER
+    order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
-        case = _case(rows, number, mode, checkpoint, n)
+        case = _case(rows, number, mode, checkpoint, n, pipeline)
         if profile:
             case["profile"] = profile
         cases.append(case)
     if _read(rows, "END", "pass errors") != {"pass": 1, "errors": 0} or list(rows) != [END.split(",")]:
         raise ValueError("missing or duplicate pipeline terminal")
     summary = {}
-    for mode in order[:2]:
+    for mode in dict.fromkeys(order):
         group = [c for c in cases if c["mode"] == mode]
         parts = {k: mean(c["counts"][k] for c in group) for k in group[0]["counts"]}
+        if pipeline:
+            suffixes = [(p["result"], c["bands"][p["band"]]["parts"][1])
+                        for c in group for p in c["probes"]]
+            parts.update(hit_busy=sum(bool(s["join_status"] & 3) for v, s in suffixes if v == "hit")/len(group),
+                         hit_wait=sum(s["wait"] for v, s in suffixes if v == "hit")/len(group),
+                         miss_wait=sum(s["wait"] for v, s in suffixes if v == "busy")/len(group))
         wall = mean(c["total"] for c in group)
         summary[mode] = dict(**parts, wall=wall, with_prep=wall + prep["total"])
     if not dense:
         for c in cases[1:3]:
             c["conditional"] = _conditional((cases[0], cases[3]), c)
-    baseline, alternative = (summary[k] for k in order[:2])
+    baseline, alternative = summary[order[0]], summary[order[len(order)//2]]
     delta = {k: baseline[k] - alternative[k] for k in baseline}
     result = dict(mode="boot", vector_prep=prep, board=board, cases=cases, **summary, saved=delta)
-    if period:
+    if pipeline:
+        result["fixed_saved"] = {k: baseline[k]-summary["tile"][k] for k in baseline}
+        result["retiming_saved"] = {k: summary["tile"][k]-alternative[k] for k in baseline}
+        result["splits"] = _tile_splits(cases)
+    elif period:
         result["splits"] = _split_results(cases)
     if image:
         result.update(mode=image["mode"], image=image, timing_usable=image["mode"] == "image_c")

@@ -71,6 +71,7 @@ TERMINALS = {
     "checkpoint": q8_pipe_log.END,
     "checkpoint-text": q8_pipe_log.END,
     "period": q8_pipe_log.END,
+    "period-tile": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
@@ -185,10 +186,10 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
-    if fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text", "period"):
+    if fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text", "period", "period-tile"):
         return q8_pipe_log.verify(relevant, tuned=fixture != "pipe", dense=fixture == "dense",
                                   checkpoint=fixture in ("checkpoint", "checkpoint-text"),
-                                  period=fixture == "period")
+                                  period=fixture == "period", pipeline=fixture == "period-tile")
     if fixture in ("sd", "cadence", "consumer", "volume", "join", "extent", "window", "sd-rsp", "sd-look"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join", extent=fixture == "extent",

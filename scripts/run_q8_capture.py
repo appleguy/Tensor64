@@ -78,6 +78,7 @@ IMAGES = {
     "sd-resident": (507904, "19017621e6c1e9082ffe4c2cd55b521758eee076e60b68f6217d4e1932ae2728"),
     "checkpoint-text": (0x14c000, "83adaba33b21dadd693c90b0b3de4c9e9157f083e2a8eda8c2832709ff9faecd"),
     "period": (0x6e0000, "352680bfccac4252c2ca09336cabaca1c15ba0876e1e2ad19084e33ca0450f81"),
+    "period-tile": (0x6e0000, "2735baf5a05a9196cc2fcb2be087f10d984927a651024a39dbdaea80de87fac9"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
