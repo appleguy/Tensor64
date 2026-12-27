@@ -2,11 +2,13 @@ import unittest
 
 from .image_c_sd import (
     BENCH_BACKGROUND_BYTES, BENCH_SCRATCH_OFFSET, Costs, EXPERT_BYTES,
-    GATE_BAND_BYTES, JOB_BYTES, PI_CHUNK_BYTES, PI_PAGE_BYTES, RING_SLOTS,
+    GATE_BAND_BYTES, IMAGE_C_PI_MB_S, JOB_BYTES, PI_CHUNK_BYTES, PI_PAGE_BYTES, RING_SLOTS,
     compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
     replay_observed, ticks,
 )
-from .image_c_sd_feedback import checksum_predictions, completion, fit_no_background, simulate
+from .image_c_sd_feedback import (
+    PIHostOccupancy, checksum_predictions, completion, fit_no_background, simulate,
+)
 
 
 class ImageCSD(unittest.TestCase):
@@ -41,6 +43,14 @@ class ImageCSD(unittest.TestCase):
         self.assertGreater(stretched["last_join_end"], stretched["consumer_spans"][-1][1])
         self.assertGreaterEqual(completion(stretched)["expert_or_consumer_end"],
                                 stretched["last_join_end"])
+        occupancy = PIHostOccupancy(setup=41, acknowledge=20, turn_gap=396)
+        split = simulate(cost, **common, join_mode="overlap", host_occupancy=occupancy)
+        pi_start, pi_end = split["joined_background"][0]
+        cpu_start, cpu_end = split["consumer_spans"][0]
+        self.assertEqual(pi_end - pi_start, occupancy.setup + ticks(burst / IMAGE_C_PI_MB_S))
+        self.assertEqual(cpu_start - pi_start, occupancy.setup)
+        self.assertGreaterEqual(split["expert_pi"][1][-2],
+                                max(pi_end, cpu_end) + occupancy.acknowledge)
 
     def test_lighter_background_sweep_partitions_tail_without_repricing_pi(self):
         source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
