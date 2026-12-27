@@ -3,6 +3,9 @@ enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT };
 
 typedef struct {
     uint32_t setup, sp_in, run_wait, sp_out, reduce, winner, total;
+#ifdef Q8_REDUCE_PADDED
+    uint32_t start, last, end;
+#endif
 } reduce_ticks;
 
 _Static_assert(sizeof(q8_fp32_scales) == TILES * TILE_SCALES * 4, "binary32 scale plane size");
@@ -111,6 +114,11 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
     uint32_t finish = count_read();
     ticks->winner = finish - last;
     ticks->total = finish - start;
+#ifdef Q8_REDUCE_PADDED
+    ticks->start = start;
+    ticks->last = last;
+    ticks->end = finish;
+#endif
     return best;
 }
 
@@ -173,12 +181,22 @@ typedef struct {
     bool timed;
 } scale_fixture;
 
+#if defined(__mips__) && defined(Q8_REDUCE_PADDED)
+static unsigned vi_current(void)
+{
+    return *(volatile uint32_t *)0xa4400010u & 0x3ff;
+}
+#endif
+
 static void check_reducer(enum reducer arm, unsigned pass, const scale_fixture *fixture,
                           const float *expected)
 {
     static const char *const names[] = {"ref_fp16", "live_fp16", "live_pos_fp16", "live_fp32"};
     reduce_ticks t = {0};
     int best;
+#if defined(__mips__) && defined(Q8_REDUCE_PADDED)
+    unsigned vi_in = fixture->timed ? vi_current() : 0;
+#endif
     switch (arm) {
     case REDUCE_REF: best = run_reduce_ref(fixture->half, &t); break;
     case REDUCE_HALF: best = run_reduce_half(fixture->half, &t); break;
@@ -186,6 +204,9 @@ static void check_reducer(enum reducer arm, unsigned pass, const scale_fixture *
     case REDUCE_FLOAT: best = run_reduce_float(fixture->wide, &t); break;
     default: abort();
     }
+#if defined(__mips__) && defined(Q8_REDUCE_PADDED)
+    unsigned vi_out = fixture->timed ? vi_current() : 0;
+#endif
     unsigned errors = 0;
     int expected_best = 0;
     for (int r = 0; r < ROWS; ++r) {
@@ -198,11 +219,17 @@ static void check_reducer(enum reducer arm, unsigned pass, const scale_fixture *
     REPORT("Q8,REDUCE_CHECK,fixture=%s,arm=%s,pass=%u,calls=%d,logits=%d,winner=%d,bit_errors=%u\n",
            fixture->name, names[arm], pass, TILES, ROWS, best, errors);
 #ifdef __mips__
-    if (fixture->timed)
+    if (fixture->timed) {
         REPORT("Q8,REDUCE_COUNT,arm=%s,pass=%u,band_total=%lu,setup=%lu,sp_in=%lu,run_wait=%lu,"
                "sp_out=%lu,reduce=%lu,winner=%lu\n", names[arm], pass, (unsigned long)t.total,
                (unsigned long)t.setup, (unsigned long)t.sp_in, (unsigned long)t.run_wait,
                (unsigned long)t.sp_out, (unsigned long)t.reduce, (unsigned long)t.winner);
+#ifdef Q8_REDUCE_PADDED
+        REPORT("Q8,REDUCE_STAMP,arm=%s,pass=%u,start=%lu,last=%lu,end=%lu,vi_in=%u,vi_out=%u\n",
+               names[arm], pass, (unsigned long)t.start, (unsigned long)t.last, (unsigned long)t.end,
+               vi_in, vi_out);
+#endif
+    }
 #endif
 }
 
@@ -233,14 +260,24 @@ static void timed_head_band(void)
     REPORT("Q8,PREP_COUNT,quant=%lu,writeback=%lu,total=%lu\n",
            (unsigned long)(quantized - start), (unsigned long)(ready - quantized),
            (unsigned long)(ready - start));
+#ifdef Q8_REDUCE_PADDED
+    REPORT("Q8,PREP_STAMP,start=%lu,quantized=%lu,end=%lu\n",
+           (unsigned long)start, (unsigned long)quantized, (unsigned long)ready);
+#endif
 #endif
     static const scale_fixture dyadic = {"dyadic", q8_fp16_scales, q8_fp32_scales, true};
     static const scale_fixture signed_finite = {"signed_finite", q8_edge_fp16, q8_edge_fp32, false};
     static const scale_fixture positive = {"positive_normal", q8_positive_fp16, q8_positive_fp32, false};
     static const enum reducer order[] = {REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT,
                                          REDUCE_FLOAT, REDUCE_POS, REDUCE_HALF, REDUCE_REF};
+#ifdef Q8_REDUCE_PADDED
+    enum { ARM_ORDER = sizeof(order) / sizeof(order[0]), ROUNDS = 3 };
+    for (unsigned i = 0; i < ARM_ORDER * ROUNDS; ++i)
+        check_reducer(order[i % ARM_ORDER], i, &dyadic, reference_logits);
+#else
     for (unsigned i = 0; i < sizeof(order) / sizeof(order[0]); ++i)
         check_reducer(order[i], i, &dyadic, reference_logits);
+#endif
 
     check_finite_decode();
     float expected[ROWS];

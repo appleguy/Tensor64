@@ -336,7 +336,17 @@ static uint32_t count_read(void)
 {
 #ifdef __mips__
     uint32_t ticks;
+#ifdef Q8_REDUCE_PADDED
+    uint32_t raw;
+    /* VR4300 can expose different values to an immediate use and a later
+     * use of the same Count GPR. Copy it once, after the two delay slots. */
+    __asm__ volatile(
+        ".set push\n\t.set noreorder\n\tmfc0 %[raw],$9\n\tnop\n\tnop\n\t"
+        "or %[ticks],%[raw],$0\n\t.set pop"
+        : [raw] "=&r"(raw), [ticks] "=r"(ticks) :: "memory");
+#else
     __asm__ volatile("mfc0 %0,$9" : "=r"(ticks) :: "memory");
+#endif
     return ticks;
 #else
     return 0;
