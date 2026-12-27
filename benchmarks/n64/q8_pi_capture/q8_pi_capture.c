@@ -53,10 +53,17 @@ typedef struct {
 } phase_case;
 
 static const phase_case phase_cases[] = {
+#ifdef Q8PI_MIXED_PHASE
+    {"a2b0", true, false}, {"b2a0", false, false},
+    {"b2a1", false, true}, {"a2b1", true, true},
+    {"a2b2", true, true},  {"b2a2", false, true},
+    {"b2a3", false, false}, {"a2b3", true, false},
+#else
     {"active0", true, false}, {"blank0", false, false},
     {"blank1", false, true},  {"active1", true, true},
     {"active2", true, true},  {"blank2", false, true},
     {"blank3", false, false}, {"active3", true, false},
+#endif
 };
 
 typedef struct {
@@ -76,12 +83,37 @@ static vi_window decode_window(uint32_t v_video, unsigned v_sync)
     return window;
 }
 
+#if !defined(Q8PI_MIXED_PHASE) || !defined(__mips__)
 static bool in_phase(const vi_window *window, bool active, unsigned in, unsigned out)
 {
     in &= 0x3fe;
     out &= 0x3fe;
     return in <= out && (active ? in >= window->start && out < window->end : out < window->start);
 }
+#endif
+
+#if defined(Q8PI_MIXED_PHASE) || !defined(__mips__)
+enum { MIXED_V_SYNC = 525 };
+typedef struct {
+    unsigned in, mid, out;
+} mixed_sample;
+
+static vi_window mixed_window(uint32_t video, unsigned sync)
+{
+    vi_window window = decode_window(video, sync);
+    window.valid &= sync == MIXED_V_SYNC && window.start == 146 && window.end == 402;
+    window.active_target = 370;
+    window.blank_target = 112;
+    return window;
+}
+
+static bool valid_mixed_sample(unsigned target, unsigned sync, mixed_sample phase)
+{
+    unsigned in = phase.in & 0x3fe, mid = phase.mid & 0x3fe, out = phase.out & 0x3fe;
+    /* A valid receipt may disagree with the predicted phase boundary crossing. */
+    return in == target && in <= mid && mid <= out && out < sync;
+}
+#endif
 #endif
 
 #ifndef __mips__
@@ -129,6 +161,17 @@ int main(int argc, char **argv)
         ++count[phase_cases[i].active][phase_cases[i].on];
     assert(count[0][0] == 2 && count[0][1] == 2 && count[1][0] == 2 && count[1][1] == 2);
     puts("Q8PI,HOST,phase_pairs=8,phase_boundaries=ok");
+    window = mixed_window(0x00920192, 525);
+    assert(window.valid && window.active_target == 370 && window.blank_target == 112);
+    assert(!mixed_window(0x00920192, 625).valid);
+    assert(!mixed_window(0x00920194, 525).valid);
+    assert(valid_mixed_sample(370, 525, (mixed_sample){370, 432, 436}));
+    assert(valid_mixed_sample(112, 525, (mixed_sample){113, 174, 179}));
+    assert(valid_mixed_sample(112, 525, (mixed_sample){112, 140, 144}));
+    assert(!valid_mixed_sample(370, 525, (mixed_sample){372, 432, 436}));
+    assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 432, 2}));
+    assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 522, 526}));
+    puts("Q8PI,HOST,mixed_targets=2,mixed_boundaries=ok");
     return 0;
 }
 
@@ -196,11 +239,29 @@ static bool pi_idle(void)
     return true;
 }
 
+#ifdef Q8PI_PHASE_CONTROL
+#define VI_REG(offset) (*(volatile uint32_t *)(0xa4400000u + (offset)))
+
+static unsigned vi_current(void)
+{
+    return VI_REG(0x10) & 0x3ff;
+}
+#endif
+
+#ifdef Q8PI_MIXED_PHASE
+static inline span read_span_sample(volatile void *dst, uint32_t cart, unsigned bytes,
+                                    unsigned *vi_before, unsigned *vi_after)
+#else
 static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
+#endif
 {
     if (!pi_idle())
         return (span){0};
 
+#ifdef Q8PI_MIXED_PHASE
+    if (vi_before)
+        *vi_before = vi_current();
+#endif
     uint32_t start = count_read();
     *PI_DRAM_ADDR = (uintptr_t)dst & 0x1fffffffu;
     *PI_CART_ADDR = cart;
@@ -211,8 +272,19 @@ static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
     bool ok = idle && !(*PI_STATUS & PI_ERROR);
     /* Clear PI interrupt, and reset only on a failed test transfer. */
     *PI_STATUS = ok ? 2 : 3;
+#ifdef Q8PI_MIXED_PHASE
+    if (vi_after)
+        *vi_after = vi_current();
+#endif
     return (span) { .start = start, .end = end, .ok = ok };
 }
+
+#ifdef Q8PI_MIXED_PHASE
+static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
+{
+    return read_span_sample(dst, cart, bytes, NULL, NULL);
+}
+#endif
 
 static unsigned report_band(const char *name, const volatile uint8_t *buf, const span *s)
 {
@@ -256,21 +328,18 @@ static _Alignas(16) uint16_t trace_words[TRACE_HALFWORDS];
 static const unsigned tags[] = {0x6101, 0x6102, 0x6103, 0x6104};
 
 #ifdef Q8PI_PHASE_CONTROL
-#define VI_REG(offset) (*(volatile uint32_t *)(0xa4400000u + (offset)))
-
 static vi_window read_vi_window(void)
 {
     uint32_t video = VI_REG(0x28);
     unsigned sync = VI_REG(0x18) & 0x3ff;
+#ifdef Q8PI_MIXED_PHASE
+    vi_window window = mixed_window(video, sync);
+#else
     vi_window window = decode_window(video, sync);
+#endif
     debugf("Q8PI,VI_CONFIG,v_video=0x%08lx,v_sync=%u,start=%u,end=%u,active_target=%u,blank_target=%u\n",
            (unsigned long)video, sync, window.start, window.end, window.active_target, window.blank_target);
     return window;
-}
-
-static unsigned vi_current(void)
-{
-    return VI_REG(0x10) & 0x3ff;
 }
 
 static bool wait_for_phase(unsigned target)
@@ -288,12 +357,22 @@ static unsigned target_for(const vi_window *window, bool active)
     return active ? window->active_target : window->blank_target;
 }
 
+#ifdef Q8PI_MIXED_PHASE
+static void report_mixed_phase(const char *record, const phase_case *test, unsigned target,
+                               mixed_sample phase, bool ok)
+{
+    debugf("Q8PI,%s,%s,phase=%s,on=%d,target=%u,vi_in=%u,vi_mid=%u,vi_out=%u,ok=%d\n",
+           record, test->name, test->active ? "a2b" : "b2a", test->on, target,
+           phase.in, phase.mid, phase.out, ok);
+}
+#else
 static void report_phase(const char *record, const phase_case *test, unsigned target,
                          unsigned in, unsigned out, bool ok)
 {
     debugf("Q8PI,%s,%s,phase=%s,on=%d,target=%u,vi_in=%u,vi_out=%u,ok=%d\n",
            record, test->name, test->active ? "active" : "blank", test->on, target, in, out, ok);
 }
+#endif
 
 static unsigned probe_phases(const vi_window *window)
 {
@@ -303,10 +382,18 @@ static unsigned probe_phases(const vi_window *window)
         unsigned target = target_for(window, test->active);
         disable_interrupts();
         bool reached = window->valid && wait_for_phase(target);
+#ifdef Q8PI_MIXED_PHASE
+        unsigned in = vi_current();
+        enable_interrupts();
+        mixed_sample phase = {in, in, in};
+        bool ok = reached && valid_mixed_sample(target, MIXED_V_SYNC, phase);
+        report_mixed_phase("MIXED_PROBE", test, target, phase, ok);
+#else
         unsigned in = vi_current(), out = vi_current();
         enable_interrupts();
         bool ok = reached && in_phase(window, test->active, in, out);
         report_phase("PHASE_PROBE", test, target, in, out, ok);
+#endif
         errors += !ok;
     }
     return errors;
@@ -374,7 +461,10 @@ static bool write_mark(unsigned tag, span *mark)
     return mark->ok;
 }
 
-#ifdef Q8PI_PHASE_CONTROL
+#ifdef Q8PI_MIXED_PHASE
+static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2], uint32_t timing[2][4],
+                     mixed_sample *phase)
+#elif defined(Q8PI_PHASE_CONTROL)
 static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2], uint32_t timing[2][4])
 #else
 static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2])
@@ -395,7 +485,12 @@ static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2])
         if (!timing_ok)
             return false;
 #endif
+#ifdef Q8PI_MIXED_PHASE
+        pi[i] = read_span_sample(dst, ROM_PI + offsets[i], sizes[i],
+                                 i == 0 ? &phase->in : NULL, i == 0 ? &phase->mid : &phase->out);
+#else
         pi[i] = read_span(dst, ROM_PI + offsets[i], sizes[i]);
+#endif
         if (!set_timing(boot_timing) || !write_mark(tags[2 * i + 1], &marks[2 * i + 1])
             || !pi[i].ok)
             return false;
@@ -439,7 +534,12 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
     bool supported = cart_has_recorder();
 #ifdef Q8PI_PHASE_CONTROL
     unsigned target = target_for(window, test->active);
-    bool reached = window->valid && wait_for_phase(target);
+#ifdef Q8PI_MIXED_PHASE
+    unsigned arm_phase = target - 2;
+#else
+    unsigned arm_phase = target;
+#endif
+    bool reached = window->valid && wait_for_phase(arm_phase);
     case_armed = supported && reached;
 #else
     case_armed = supported;
@@ -450,7 +550,16 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
         trace_armed = true;
         ready = cart_write(TRACE_CTL, 0x54150000u);
     }
-#ifdef Q8PI_PHASE_CONTROL
+#ifdef Q8PI_MIXED_PHASE
+    /* End the deliberate wait before the first recorder mark and PI span. */
+    bool launch_ready = ready && wait_for_phase(target);
+    mixed_sample phase = {0};
+    uint32_t timing[2][4] = {{0}};
+    uint32_t before = count_read();
+    bool pair_ok = launch_ready && run_pair(buf + GUARD_BYTES, marks, pi, timing, &phase);
+    bool short_pair = count_read() - before < TICKS_FROM_MS(8);
+    bool phase_ok = pair_ok && short_pair && valid_mixed_sample(target, MIXED_V_SYNC, phase);
+#elif defined(Q8PI_PHASE_CONTROL)
     uint32_t timing[2][4] = {{0}};
     uint32_t before = count_read();
     unsigned vi_in = vi_current();
@@ -476,11 +585,19 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
     enable_interrupts();
 
 #ifdef Q8PI_PHASE_CONTROL
+#ifdef Q8PI_MIXED_PHASE
+    report_mixed_phase("MIXED", test, target, phase, phase_ok);
+    if (!phase_ok)
+        debugf("Q8PI,MIXED_ERROR,%s,reason=%s\n", name,
+               !window->valid ? "invalid_vi_window" : !reached || (ready && !launch_ready) ? "scanline_timeout" :
+               !pair_ok ? "pair_failed" : "launch_or_field_mismatch");
+#else
     report_phase("PHASE", test, target, vi_in, vi_out, phase_ok);
     if (!phase_ok)
         debugf("Q8PI,PHASE_ERROR,%s,reason=%s\n", name,
                !window->valid ? "invalid_vi_window" : !reached ? "scanline_timeout" :
                !pair_ok ? "pair_failed" : "phase_exit");
+#endif
     for (unsigned i = 0; i < 2; ++i)
         debugf("Q8PI,DATA_TIMING,%s,dataset=%s,latency=%lu,pulse=%lu,page=%lu,release=%lu\n",
                name, i == 0 ? "weights" : "scales", (unsigned long)timing[i][0],
