@@ -1,10 +1,27 @@
 ---
 name: t64-training-knowledge
-description: Plan or review Tensor64 model training, memory, data, evaluation and hardware fit. Locate the N1 decision records and distinguish older CDB measurements.
+description: Plan Tensor64 recipes and checkpoint comparisons, review English answer quality, interpret native and public ARC results, or choose between continuation, a short finish and distillation.
 ---
 # Tensor64 training knowledge
 
 Start with [Decisions before experiments](../../../docs/TENSOR64_APM.md#decisions-before-experiments) and [experiment tracking](../../../docs/TENSOR64_APM.md#active-work). Use the current primary papers and open implementations to choose the comparison. Identify the decision a result could change. Check for an existing control before requesting card time.
+
+## Choose the next training allocation
+
+Training Infra schedules GPU work. Training and evaluation on available GPUs need no separate approval. Preserve explicit holds. Obtain owner approval for new bulk work, including corpus jobs and teacher scoring. Data reviews matched English answers. Ask Console for a physical comparison when runtime or representation could change the model choice.
+
+1. Read the [production recipe](../../../trainer_longrun_qk/pkg-launch/workflow/production.md) and [review plan](../../../trainer_longrun_qk/pkg-launch/progress_review.md). Match the declared control export, panel, scorer, seed, data cursor, update size and LR horizon. Distinguish an 8,192-step health check from the first 32,768-step quality decision. A failed review can follow a valid save. Check the receipt before proposing a rerun.
+2. For native long317, use the checkpoint’s own frozen code and resolved environment. Generate all 317 prompts in order under the recorded BF16 protocol, then exclude rows 7, 273 and 274. Report hit, nonempty EOS 0 or LF 199 before piece 40, and both for 96 Everyday and 218 factual items separately. Read gained and lost replies. An empty answer after a stock prefix can count as a stop. A wrong explanation can contain the expected word.
+3. Pair [stock ARC](../../../trainer_longrun_qk/pkg-launch/experiments/native_lm_eval.md) on item, prompt, target and literal choices. Record precision, batch size and split. Show raw and length-normalized accuracy. Compare public base and post-trained releases separately. Likelihood ranking does not test generated reasoning.
+4. For a short decay or mix comparison, start both children from one verified checkpoint. Hold absolute rows outside the intervention, optimizer state, schedule and budget fixed. A tokenized source still needs the right masks, document boundaries and held exclusions. For soft targets, check the token IDs, positions, segment boundaries and next-token sites including interior EOS before estimating capture cost.
+
+### Worked comparison · S1 and S2 at 32,768
+
+See `reporting/slm-study-20261226/next-training.md` in the workspace. Compare S1 and S2 with matched N1 (job 675). Keep mature N1 at 229,376 (job 600) separate, including when it is the formal control for a different plan such as K1.
+
+Both models hit 8 of 96 Everyday answers. S1 finished eight of those, S2 two. Data found one usable gain and six losses for S2 against S1. S2 had lower training loss on the same last 2,048 batches, but its three fact hits all ran to the cap. The shared policy held S2 for fewer clean factual endings and allowed investigation of S1. That supports comparing decay alone with reply supervision on one S1 parent. It does not authorize an extension.
+
+For a missing review input, have Infra link the exact paired JSON digest with [the score logger](../../../trainer_longrun_qk/pkg-launch/training/score_log.py) using `--set progress` and `tensor64.score.progress.evidence_sha256`. Check the original run and export with `training.progress_review.verify_scores`. A read-only policy result leaves the stored decision intact.
 
 ## N1 · December 2026
 
@@ -18,10 +35,12 @@ This N1 cycle trains at 512 positions with a 2,048-piece vocabulary. The physica
 
 For the matched N1 shape screens, a positive control-minus-candidate difference in non-EOS loss is an improvement. Keep the paired interval in its stated units. Treat 1.2 seconds per piece as a guide. Report a typed question’s first-word delay separately.
 
-Use training infrastructure for GPU work. Obtain owner approval before a new bulk batch, including scoring or corpus work. Keep the research archive local.
+Keep the research archive local.
 
 ## Earlier work · October 2026
 
 Use the [measurements](results.md), [CDB recipes](recipes.md), [console assumptions](n64_limits.md) and [source index](sources.md) when reconstructing an older run. Its 8K vocabulary, 512 MB card allocation and G2 validation margin belonged to that experiment. Keep the 650M-token screens distinct from long runs.
 
 Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
+
+Updated by tensor64-training-lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.11
