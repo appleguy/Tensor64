@@ -5,7 +5,8 @@ optimizer step and the routing-balance update, once per update. This adapter doe
 update it calls the stock function unchanged, with two scoped substitutions that are removed in `finally`:
 
 * `distributed.masked_ce` is replaced by a closure that calls the stock fused CE kernel and, for the primary
-  logits only, adds `weight * KL(teacher || student)` from the cache. Deep-supervision extras get CE only.
+  logits only, adds `weight * KL(teacher || student)` from the cache. The matched KLM study instead
+  mixes hard and projected soft CE and logs both unweighted means. Deep-supervision extras get CE only.
 * `model.forward` is wrapped to count micro-batches, so the closure knows which cache rows it is looking at.
 
 The sum is divided by the global valid-target count inside the stock function, so KD and CE share one denominator.
@@ -28,8 +29,8 @@ import numpy as np
 import torch
 
 from .kd_cache import TeacherCache
-from .kd_loss import KDOptions, kd_sum
-from .kd_packing import CONTRACTS, N1DATA, policies_for
+from .kd_loss import KDOptions, kd_sum, partition_ce
+from .kd_packing import CONTRACTS, MATCHED, N1DATA, policies_for
 
 from .kd_identity import (CANONICAL_FIELDS, CLAMPS, END_SENTINEL, VERSION, canonical_config_sha256,  # noqa: F401,E402
                           check_resolved_switches)  # noqa: F401,E402
@@ -69,6 +70,9 @@ class KDConfig:
             raise ValueError("carry must be an integer in [0, 32]")
         if isinstance(self.clamp, bool) or self.clamp not in CLAMPS:
             raise ValueError(f"clamp must be one of {CLAMPS} (the recipe T64_ROUTE_CLAMP)")
+        if self.packing == MATCHED and (self.carry or self.overlap_prefix or self.renorm_topk
+                                        or self.temperature != 1 or not 0 < self.weight < 1):
+            raise ValueError("Matched KLM uses a convex T=1 mix with the tail and no carry")
         if self.packing == N1DATA and self.overlap_prefix:
             # Prepacked rows carry their own overlap, already unsupervised. Clearing a fixed count on every row
             # would also clear document starts.
@@ -173,11 +177,12 @@ class KDStep:
         eff[:, 4, :p] = 0
         return eff
 
-    def step(self, lib, model, dense, sparse, params, rows, micro, step, device, cursor, lr):
+    def step(self, lib, model, dense, sparse, params, rows, micro, step, device, cursor, lr, *, backward=None):
         eff = self.effective_rows(rows)
         stock = lib.distributed.ranked_step
+        kwargs = dict(backward=backward) if backward is not None else {}
         if not self.on:
-            return stock(model, dense, sparse, params, eff, micro, step, device, 0, 1, None, lr=lr)
+            return stock(model, dense, sparse, params, eff, micro, step, device, 0, 1, None, lr=lr, **kwargs)
         chunk = self.cache.chunk(cursor, rows)                     # validated against the stored rows
         idx, q, tail, tmask = chunk
         kd_mask = torch.as_tensor(eff[:, 4] != 0).long() * tmask
@@ -185,6 +190,9 @@ class KDStep:
         state = dict(chunk=-1, call=0)
         kd_total = torch.zeros((), device=device)
         options = self.config.options
+        mixed = self.config.packing == MATCHED
+        if mixed:
+            hard_total = torch.zeros((), device=device)
         dist = lib.distributed
         stock_ce = dist.masked_ce
         had_forward = "forward" in model.__dict__
@@ -203,15 +211,21 @@ class KDStep:
                 return ce
             sl = slice(starts[state["chunk"]], starts[state["chunk"]] + micro)
             rows_here = idx[sl].shape[0]
-            kd = kd_sum(logits.reshape(rows_here, -1, logits.shape[-1]), idx[sl].to(device), q[sl].to(device),
-                        tail[sl].to(device), kd_mask[sl].to(device), options)
+            parts = (logits.reshape(rows_here, -1, logits.shape[-1]), idx[sl].to(device), q[sl].to(device),
+                     tail[sl].to(device), kd_mask[sl].to(device))
+            if mixed:
+                hard_total.add_(ce.detach())
+                soft = partition_ce(*parts)
+                kd_total.add_(soft.detach())
+                return (1 - options.weight) * ce + options.weight * soft
+            kd = kd_sum(*parts, options)
             kd_total.add_(kd.detach())
             return ce + kd
 
         model.forward = forward
         dist.masked_ce = masked_ce
         try:
-            metrics = stock(model, dense, sparse, params, eff, micro, step, device, 0, 1, None, lr=lr)
+            metrics = stock(model, dense, sparse, params, eff, micro, step, device, 0, 1, None, lr=lr, **kwargs)
         finally:
             dist.masked_ce = stock_ce
             if had_forward:
@@ -225,6 +239,7 @@ class KDStep:
         if not math.isfinite(kd_loss):
             raise FloatingPointError(f"nonfinite KD loss at update {step}")
         self.last_chunk_sha = self._digest(chunk)
-        metrics.update(ce_loss=metrics["loss"] - kd_loss, kd_loss=kd_loss, kd_targets=int(kd_mask.sum()),
+        metrics.update(ce_loss=float(hard_total) / count if mixed else metrics["loss"] - kd_loss,
+                       kd_loss=kd_loss, kd_targets=int(kd_mask.sum()),
                        kd_cache_row0=int(cursor), kd_chunk_sha256=self.last_chunk_sha)
         return metrics

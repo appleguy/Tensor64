@@ -1,4 +1,4 @@
-"""Packing contracts for KD (numpy only). Two row formats, selected explicitly, never guessed:
+"""Packing contracts for KD (numpy only). Row formats are selected explicitly:
 
 * legacy_rows_of: data-cut-bestfit-c512 (segments derived from EOS-as-previous-input; see kd-next DESIGN.md).
 * n1data_pack_rows: rows from `n1data.pack_rows` (stack commit 65d0ff4): int32 (5, T) x, y, segment, position,
@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 
 import numpy as np
+
+from n1data.matched import PACKING as MATCHED, VOCABS
 
 X, Y, SEG, POS, MASK = range(5)
 
@@ -117,8 +119,34 @@ def classify_prepacked(rows) -> dict:
                 row_end_supervised=int(sup[:, -1].sum()))
 
 
+def check_matched(rows):
+    """KLM consumes real EOS separators. EOS is a target, never a live input for loss."""
+    vocab = VOCABS["klm4k"]
+    if rows.ndim != 3 or rows.shape[1] != 5 or rows.dtype.kind not in "iu":
+        raise ValueError("Expected five integer planes for matched KLM")
+    x, y, seg, pos, mask = rows.transpose(1, 0, 2)
+    pad, end = x == vocab.pad, x == vocab.eos
+    live = ~(pad | end)
+    if ((x < 0).any() or (x >= vocab.size).any() or (x == vocab.bos).any()
+            or not live[:, 0].all() or live[:, -1].any()
+            or (pad[:, :-1] & ~pad[:, 1:]).any() or (end[:, :-1] & end[:, 1:]).any()
+            or (live[:, :-1] & pad[:, 1:]).any()):
+        raise ValueError("Expected whole matched KLM members with EOS and trailing padding")
+    targets = np.where(live, np.roll(x, -1, axis=1), vocab.pad)
+    columns = np.arange(x.shape[1])
+    offsets = np.maximum.accumulate(np.where(end, columns + 1, 0), axis=1)
+    if (not np.array_equal(mask, live) or not np.array_equal(y, targets)
+            or not np.array_equal(seg, np.where(live, end.cumsum(1), -1))
+            or not np.array_equal(pos, np.where(live, columns - offsets, 0))):
+        raise ValueError("KLM target, mask or document reset mismatch")
+    return dict(rows=len(rows), supervised=int(live.sum()), supervised_eos=int(end.sum()),
+                padding=int(pad.sum()))
+
+
 def check_packing(rows: np.ndarray, contract: str = LEGACY) -> dict:
     """Validate rows under an explicit contract; never changes them. Returns boundary counts."""
+    if contract == MATCHED:
+        return check_matched(rows)
     if contract == N1DATA:
         return check_prepacked(rows)
     if contract == LEGACY:
@@ -138,6 +166,8 @@ def check_packing_chunked(rows, contract: str = LEGACY, chunk: int = 2048) -> di
 
 
 def classify(rows, contract: str = LEGACY) -> dict:
+    if contract == MATCHED:
+        return check_matched(rows)
     return classify_prepacked(rows) if contract == N1DATA else _classify_legacy(rows)
 
 
@@ -160,14 +190,14 @@ def _classify_legacy(rows) -> dict:
                 seg_changes=int((seg[:, 1:] != seg[:, :-1]).sum()), padding=int((x == 0).sum()))
 
 
-CONTRACTS = (LEGACY, N1DATA)
+CONTRACTS = (LEGACY, N1DATA, MATCHED)
 PACKER_POLICY = "packer_segments"
 CONTEXT_POLICIES = ("seams_visible", "reset_at_boundaries", PACKER_POLICY)
 
 
 def policies_for(contract):
     """Context policies a packing contract admits. The packer's own segments are the only policy for n1data."""
-    if contract == N1DATA:
+    if contract in (N1DATA, MATCHED):
         return (PACKER_POLICY,)
     if contract == LEGACY:
         return ("seams_visible", "reset_at_boundaries")

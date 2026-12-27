@@ -100,10 +100,14 @@ def bind(resolved, spec, parent_step=None):
 def verify(folder, resolved):
     """Verify shared provenance and this arm's two arrays once before training."""
     info = resolved["data"]
-    vocabulary(resolved)
-    if (folder != Path(info["path"]) or info.get("splice") or resolved.get("variant") != "ce"
-            or "distillation" in resolved or info.get("context") != CONTEXT or info["global_rows"] != 64):
-        raise ValueError("Expected matched S1 CE data")
+    vocab = vocabulary(resolved)
+    ce = resolved.get("variant") == "ce" and "distillation" not in resolved
+    kd = (resolved.get("variant") == "klm-kd" and resolved.get("distillation")
+          and vocab == VOCABS["klm4k"] and not info.get("prefix")
+          and resolved["looks"] == [256] and not resolved.get("lineage"))
+    if (folder != Path(info["path"]) or info.get("splice") or not (ce or kd)
+            or info.get("context") != CONTEXT or info["global_rows"] != 64):
+        raise ValueError("Expected matched S1 CE data or its KLM distillation prefix")
     prefix = info.get("prefix")
     shards = ([prefix] if prefix else []) + [dict(path=str(folder), manifest_sha256=resolved["data_sha"])]
     rows, previous, source = 0, None, None

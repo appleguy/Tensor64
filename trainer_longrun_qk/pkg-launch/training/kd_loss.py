@@ -32,6 +32,24 @@ def baseline_ce(logits, y, mask):
     return (F.cross_entropy(logits.float(), y, reduction="none") * mask).sum()
 
 
+def partition_ce(logits, idx, q, q_tail, mask):
+    """Soft CE over the teacher's selected classes and the rest as one event.
+
+    logsumexp on the complement keeps probability and gradient on every
+    unlisted legal token. The small normalization corrects fp16 storage
+    error on all buckets together, including the teacher's fp32 tail.
+    """
+    logits = logits.float()
+    ids = idx.masked_fill(~mask.bool().unsqueeze(-1), 2)
+    top = logits.gather(-1, ids)
+    rest = logits.scatter(-1, ids, -torch.inf).logsumexp(-1, keepdim=True)
+    grouped = torch.cat((top, rest), dim=-1)
+    target = torch.cat((q.float(), q_tail.float().unsqueeze(-1)), dim=-1)
+    target = target / target.sum(-1, keepdim=True).clamp_min(1e-12)
+    target = target * mask.unsqueeze(-1)
+    return F.cross_entropy(grouped.flatten(0, 1), target.flatten(0, 1), reduction="sum")
+
+
 @dataclass(frozen=True)
 class KDOptions:
     weight: float = 0.0           # 0 = off

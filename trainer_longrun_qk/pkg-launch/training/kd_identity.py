@@ -25,7 +25,7 @@ def check_resolved_switches(resolved: dict, *, packing: str, carry: int, clamp: 
     env = (resolved.get("env") or {}).get("T64_ROUTE_CLAMP")
     if env is None or float(env) != float(clamp):
         raise ValueError(f"KD config clamp {clamp!r} differs from resolved env T64_ROUTE_CLAMP {env!r}")
-    if packing == "n1data_pack_rows":
+    if packing in ("n1data_pack_rows", "s1-matched-v1"):
         data = (resolved.get("data") or {}).get("carry")
         if isinstance(data, bool) or not isinstance(data, int) or data != carry:
             raise ValueError(f"KD config carry {carry!r} differs from resolved data.carry {data!r}")

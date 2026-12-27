@@ -1,7 +1,8 @@
-"""Teacher cache: writer, loader and alignment validation (CPU, numpy only).
+"""Teacher cache: writer, loader and alignment validation.
 
 Reuses the earlier n1kd-cache-v1 arrays (top-k int16 ids, float32 probabilities, float32 lumped tail,
 manifest pinned by sha256) and adds sharding, a per-row alignment digest and a stricter header.
+Matched KLM stores the selected probabilities in fp16 and keeps fp32 for the lumped tail.
 """
 from __future__ import annotations
 
@@ -9,12 +10,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 
 import numpy as np
 import torch
 
 from .identity import sha256_file
 from .kd_loss import check_partition
+from .kd_packing import MATCHED
 from .kd_packing import (check_packing_chunked, CONTEXT_POLICIES, CONTRACTS, CONVENTION, LEGACY, N1DATA, policies_for, MASK, POS, SEG, X, Y, check_packing, classify,  # noqa: F401
                      convention_ok, convention_probe, policy_planes, row_digests)
 
@@ -76,7 +79,7 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
     The finite check and `top_partition` run on the logits' own device; only the compact top-k ids, probabilities
     and tail mass are moved to the host (`.cpu()`), where the host-side masks apply. The full logits never reach the host.
 
-    Atomic output: everything is written to a hidden sibling directory `.<name>.partial-<pid>` holding an
+    Atomic output: everything is written to a partial sibling directory holding an
     `INCOMPLETE` marker (fsynced files, then the manifest, then the marker is removed and the directory fsynced)
     and renamed into place. An existing complete cache is refused unless replace=True; then the old cache is renamed
     aside, the new one renamed in, and the old removed (two renames; the old one is restored if the second fails).
@@ -88,7 +91,9 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
             raise FileExistsError(f"{final} holds a complete cache; pass replace=True to swap it atomically")
     elif final.exists() and any(final.iterdir()) and not replace:
         raise FileExistsError(f"{final} exists, is not empty and holds no complete cache")
-    folder = final.parent / f".{final.name}.partial-{os.getpid()}"
+    matched = packing_contract == MATCHED
+    prob_type = np.float16 if matched else np.float32
+    folder = final.parent / f"{'' if matched else '.'}{final.name}.partial-{os.getpid()}"
     if folder.exists():
         _clear_dir(folder)
     folder.mkdir(parents=True)
@@ -101,7 +106,8 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
     if context_policy not in policies_for(packing_contract):
         raise ValueError(f"unknown context policy {context_policy!r}")
     teacher = dict(teacher)
-    ck = sha256_file(teacher_checkpoint)
+    ck = (subprocess.check_output(["zhash", "-"], input=teacher_checkpoint).decode().split()[0]
+          if isinstance(teacher_checkpoint, bytes) else sha256_file(teacher_checkpoint))
     if teacher.get("sha256", ck) != ck:
         raise ValueError("teacher sha256 differs from the checkpoint bytes")
     teacher["sha256"], teacher["convention"] = ck, CONVENTION
@@ -135,7 +141,7 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
         part = np.ascontiguousarray(rows[first:stop], dtype="<i4")
         pmask = tm(first, stop)
         idx = np.zeros((len(part), context, k), np.int16)
-        prob = np.zeros((len(part), context, k), np.float32)
+        prob = np.zeros((len(part), context, k), prob_type)
         tail = np.zeros((len(part), context), np.float32)
         for b in range(0, len(part), batch):
             c = torch.as_tensor(part[b:b + batch], dtype=torch.long)
@@ -146,7 +152,11 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
                 raise ValueError(f"teacher logits shape {tuple(lg.shape)} != {(len(c), context, vocab)}")
             if not bool(torch.isfinite(lg).all()):
                 raise ValueError("teacher logits are not finite")
-            i, p, t = (a.cpu() for a in top_partition(lg, k))          # compact results only; logits stay on device
+            # The KLM teacher and student suppress PAD and BOS. Exclude them
+            # before top-k even if a very peaked distribution underflows.
+            offset = 2 if matched else 0
+            i, p, t = (a.cpu() for a in top_partition(lg[..., offset:], k))
+            i += offset
             del lg
             check_topk_ids(i.numpy(), (part[b:b + batch, MASK] != 0) & (pmask[b:b + batch] != 0), vocab)
             keep = torch.as_tensor((part[b:b + batch, MASK] != 0) & (pmask[b:b + batch] != 0))
@@ -172,6 +182,8 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
             os.replace(tmp, folder / fname)
             files[name] = dict(file=fname, bytes=(folder / fname).stat().st_size, sha256=sha256_file(folder / fname))
         shards.append(dict(first_row=first, rows=stop - first, files=files))
+        if matched:
+            print(json.dumps(dict(cached_rows=stop, total_rows=n, valid_targets=mass_n)), flush=True)
     probe = {kk: float(sum(v * w for v, w in vs) / max(sum(w for _, w in vs), 1)) for kk, vs in probe_sum.items()}
     if k < vocab and not convention_ok(probe):      # a full-vocabulary top-k hits everywhere: no signal
         raise ValueError(f"teacher is not aligned with 'position t predicts y[t]': top-k hit rate by shift {probe}")
@@ -180,12 +192,13 @@ def write_cache(folder, *, rows, logits_fn, k, teacher, tokenizer_sha256, data_m
         tokenizer_sha256=tokenizer_sha256,
         data_manifest_sha256=data_manifest_sha256, data_train_sha256=data_train_sha256,
         context=context, rows=n, global_rows=global_rows, updates=n // global_rows, topk=k, vocab=vocab,
-        dtypes=dict(topk_idx="int16", topk_prob="float32", tail_prob="float32", row_digest="uint8[32]", teacher_mask="uint8"),
+        dtypes=dict(topk_idx="int16", topk_prob=np.dtype(prob_type).name, tail_prob="float32", row_digest="uint8[32]", teacher_mask="uint8"),
         temperature=1.0, alignment="row i of the cache is row i of train.npy; row_digest = sha256(int32 LE planes "
                                    "x,y,seg,pos,mask); masked positions hold zeros",
         packing=dict(contract=packing_contract,
                      source=("pack_bestfit_c512.py sha256 804d28c0f8ddee4af760fdc7df2e53bda3812fe6c61ed3db39b7114287b0c047"
-                             if packing_contract == LEGACY else "n1data.pack_rows at stack commit 65d0ff4"),
+                             if packing_contract == LEGACY else
+                             "n1data.matched.MatchedRows klm4k" if matched else "n1data.pack_rows at stack commit 65d0ff4"),
                      valid_rule=("input > 0 and target >= 0" if packing_contract == LEGACY
                                  else "the packer supervision plane (explicit; no label inference)"), counts=counts),
         stats=dict(topk_mass_mean=mass_sum / mass_n if mass_n else 0.0, topk_mass_min=mass_min if mass_n else 0.0),
@@ -264,7 +277,7 @@ class TeacherCache:
                 arrays[name] = np.load(p, mmap_mode="r")
             r = sh["rows"]
             want = dict(topk_idx=((r, self.context, self.topk), np.int16),
-                        topk_prob=((r, self.context, self.topk), np.float32),
+                        topk_prob=((r, self.context, self.topk), np.float16 if expected_packing_contract == MATCHED else np.float32),
                         tail_prob=((r, self.context), np.float32), row_digest=((r, 32), np.uint8),
                         teacher_mask=((r, self.context), np.uint8))
             for name, (shape, dtype) in want.items():
@@ -328,6 +341,9 @@ class TeacherCache:
         kd_valid = (np.asarray(batch_rows)[:, MASK] != 0) & (tmask != 0)
         if ids.size and (int(ids.min()) < 0 or int(ids.max()) >= self.vocab):      # cheap per-step bound only
             raise ValueError("cached top-k ids outside the vocabulary")
+        if self.manifest["packing"]["contract"] == MATCHED:
+            if not tmask.all() or np.any(ids[kd_valid] < 2):
+                raise ValueError("KLM requires all supervised positions and no PAD or BOS in top-k")
         idx = torch.from_numpy(ids.astype(np.int64))
         q = torch.from_numpy(self._take("topk_prob", row0, n))
         tail = torch.from_numpy(self._take("tail_prob", row0, n))

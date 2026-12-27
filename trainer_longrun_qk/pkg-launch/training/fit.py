@@ -179,8 +179,9 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     from .recovery import RollingRecovery, recover_terminal_publication
     packing = resolved["data"].get("packing")
     native = packing in (PACKING, matched.PACKING)
-    if packing == matched.PACKING and (stop > resolved["looks"][-1] or args.kd or chat is not None):
-        raise ValueError("Matched S1 supports plain CE through the planned stop only")
+    if packing == matched.PACKING and (stop > resolved["looks"][-1] or chat is not None
+            or (args.kd is not None) != (resolved.get("variant") == "klm-kd")):
+        raise ValueError("Expected the declared matched S1 objective through the planned stop only")
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     if (not native and args.resume is None
@@ -276,8 +277,15 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     groups = group_table(base, dense, sparse)
     if zero: atomic_json(identity_file, dict(json.loads(identity_file.read_text()), param_groups=groups,
                                     param_split=dense_sparse_split(groups)))
-    if kd is not None and kd.on and kd.config.vocab != base.embedding.num_embeddings:
-        raise ValueError("KD config vocab differs from the model embedding")
+    if kd is not None and kd.on:
+        if packing == matched.PACKING:
+            v = matched.vocabulary(resolved)
+            if (kd.config.packing != packing or kd.config.tokenizer_sha256 != v.sha256
+                    or kd.config.vocab != v.size or lib.model.VOCAB != v.size
+                    or kd.cache.rows != 256 * 64 or kd.cache.topk != 32):
+                raise ValueError("KD must use the same assigned KLM IDs and the first 256 batches")
+        elif kd.config.vocab != base.embedding.num_embeddings:
+            raise ValueError("KD config vocab differs from the model embedding")
     info = resolved["data"]
     splice = info.get("splice")
     base_dir = Path(splice["base"]) if splice is not None else args.data

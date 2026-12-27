@@ -168,8 +168,8 @@ class FullN1(pl.LightningModule):
         rank, world = self.trainer.global_rank, self.trainer.world_size
         if world > 1 and self._reducer is None:
             self._reducer = self.lib.distributed.make_reducer(self.model, self.params)
+        kwargs = {"backward": self.manual_backward} if self._delegate_backward else {}
         if self.kd is None:
-            kwargs = {"backward": self.manual_backward} if self._delegate_backward else {}
             if "reply" in self.identity:
                 kwargs["prompt_weight"] = self.identity["reply"]["prompt_weight"]
             metrics = self.lib.distributed.ranked_step(
@@ -177,7 +177,7 @@ class FullN1(pl.LightningModule):
                 self._reducer, lr=lr, **kwargs)
         else:
             metrics = self.kd.step(self.lib, self.model, dense, self.sparse, self.params, rows, self.micro,
-                                   step, device, cursor, lr)
+                                   step, device, cursor, lr, **kwargs)
         if metrics is None:
             raise RuntimeError(f"Update {step} has no valid targets")
         cuda = device.type == "cuda"

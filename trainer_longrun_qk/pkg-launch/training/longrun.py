@@ -36,8 +36,16 @@ class Recipe:
     micro_rows: int | None = None
     l1: str | None = None
     matched: dict | None = None
+    kd: dict | None = None
 
     def __post_init__(self):
+        if self.kd is not None:
+            # Reuse the control's entire resolved recipe, including its WSD
+            # horizon. Only the prefix, objective and run identity change.
+            if (self.looks != [256] or self.stop != 256 or self.parent_step is not None
+                    or self.updates is not None or self.env or self.micro_rows is not None
+                    or self.matched or self.finish or not Path(self.kd["path"]).is_absolute()):
+                raise ValueError("Matched KD starts from the clean control recipe at row zero")
         if self.matched is not None and (self.finish or self.decay_updates is not None):
             raise ValueError("Matched S1 uses base CE with the unchanged schedule")
         if self.parent_step is not None:
@@ -53,7 +61,8 @@ class Recipe:
         elif self.parent_stage is not None or self.decay_updates is not None or self.l1 is not None:
             raise ValueError("A decay stage needs a declared parent_step")
         if (not self.looks or any(type(n) is not int or n <= 0 for n in self.looks)
-                or self.looks != sorted(set(self.looks)) or not 0 < self.checkpoint_every <= self.looks[-1]):
+                or self.looks != sorted(set(self.looks)) or self.checkpoint_every <= 0
+                or (self.kd is None and self.checkpoint_every > self.looks[-1])):
             raise ValueError("Expected increasing look steps and a positive checkpoint interval within the run")
 
         if self.review is not None or self.parent_step or self.looks[-1] > 8192:
@@ -102,6 +111,18 @@ class Recipe:
     def resolve(self, base):
         arm = check_arm(base)
         result = arm["resolved"]
+        if self.kd is not None:
+            from n1data.matched import VOCABS, vocabulary
+            if (arm["run_id"] != self.control_arm_id or result.get("variant") != "ce"
+                    or result.get("lineage") or result.get("distillation") or result["looks"][0] != 256
+                    or vocabulary(result) != VOCABS["klm4k"]
+                    or result["execution"]["checkpoint_every"] != self.checkpoint_every):
+                raise ValueError("Expected the identical fresh KLM control with a 256-step save")
+            result.update(variant="klm-kd", looks=self.looks,
+                          distillation=dict(config_sha256=self.kd["config_sha256"],
+                                            control_arm_id=arm["run_id"]))
+            result["run_id"] = run_id_of(result)
+            return result, arm["graph"]
         if self.parent_step:
             stage = Path(self.parent_stage)
             receipt = validate_terminal_receipt(stage, step=self.parent_step,
@@ -219,6 +240,8 @@ def stage(root: Path, python: str, step: int, base: Path):
             progress_review.check(root, previous, step)
         args = [python, "-B", "-m", "training.fit", "--world", "1", "--arm-dir", str(root / "arm"),
                 "--output", str(out), "--l1", recipe.l1 or str(L1), "--data", data["path"], "--stop-after", str(step)]
+        if recipe.kd is not None:
+            args.extend(["--kd", recipe.kd["path"]])
         if previous:
             parent = progress_review.stage_path(root, previous, recipe.parent_step)
             if previous == recipe.parent_step:
