@@ -50,16 +50,41 @@ def check_packing(read):
     return summarize(samples, "total")
 
 
-def check_reducers(read, residuals=None):
+def endpoints(row, pivot, total, tail):
+    points = [int(row.get(k, -1)) for k in ("start", pivot, "end")]
+    if any(not 0 <= t < 2**32 for t in points):
+        raise ValueError("invalid Count endpoint")
+    start, middle, end = points
+    if ((end-start) % 2**32 != total or (end-middle) % 2**32 != tail
+            or (middle-start) % 2**32 != total-tail):
+        raise ValueError("Count endpoints disagree with stage totals")
+    return points
+
+
+def check_reducers(read, residuals=None, *, padded=False):
     # PREP_COUNT covers one vector. None of the following bands repeats it.
     prep = split(read("PREP_COUNT"), ("quant", "writeback"))
+    extra = {}
+    if padded:
+        extra["prep_stamps"] = endpoints(read("PREP_STAMP"), "quantized", prep["total"],
+                                         prep["writeback"])
+        extra["padded_passes"] = []
     samples = {arm: [] for arm in REDUCERS}
-    for index, arm in enumerate(REDUCERS + REDUCERS[::-1]):
+    order = REDUCERS + REDUCERS[::-1]
+    for index, arm in enumerate(order * (3 if padded else 1)):
         key = {"arm": arm, "pass": index}
         read("REDUCE_CHECK", fixture="dyadic", **key, calls=48, logits=128,
              winner=80, bit_errors=0)
         samples[arm].append(split(read("REDUCE_COUNT", **key), BAND_STAGES, "band_total",
                                   residuals=residuals))
+        if padded:
+            count = samples[arm][-1]
+            row = read("REDUCE_STAMP", **key)
+            start, last, end = endpoints(row, "last", count["band_total"], count["winner"])
+            vi = {k: int(row.get(k, -1)) for k in ("vi_in", "vi_out")}
+            if any(not 0 <= t < 1024 for t in vi.values()):
+                raise ValueError("invalid VI_CURRENT sample")
+            extra["padded_passes"].append(dict(**key, **count, **vi, start=start, last=last, end=end))
     read("FINITE_DECODE", patterns=63488, positive_normals=30720, export_values=9216, errors=0)
     for fixture, winner in (("signed_finite", 83), ("positive_normal", 89)):
         for arm in REDUCERS:
@@ -67,7 +92,7 @@ def check_reducers(read, residuals=None):
                 continue
             read("REDUCE_CHECK", fixture=fixture, arm=arm, **{"pass": 0},
                  calls=48, logits=128, winner=winner, bit_errors=0)
-    return {"vector_prep": prep, "bands": summarize(samples, "band_total")}
+    return {"vector_prep": prep, "bands": summarize(samples, "band_total"), **extra}
 
 
 def verify(lines, *, diagnose_splits=False):
@@ -97,7 +122,8 @@ def verify(lines, *, diagnose_splits=False):
             raise ValueError(f"missing or invalid {name}")
     if rows and rows[0][1] == "PREP_COUNT":
         residuals = [] if diagnose_splits else None
-        result = check_reducers(read, residuals)
+        padded = len(rows) > 1 and rows[1][1] == "PREP_STAMP"
+        result = check_reducers(read, residuals, padded=padded)
         if diagnose_splits:
             result["residuals"] = residuals
             result["stage_timing"] = "rejected" if any(residuals) else "closed"

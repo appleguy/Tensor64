@@ -13,6 +13,7 @@ import q8_sd_log  # noqa: E402
 TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
     "reduce": "Q8,END,pass=1,errors=0",
+    "padded": "Q8,END,pass=1,errors=0",
     "select": "Q8_SELECT,END,bands=250,rows_per_band=128,errors=0",
     "pi": q8_pi_log.END,
     "sd": q8_sd_log.END,
@@ -76,7 +77,7 @@ def unpad(data):
 
 def verify(fixture, data, *, diagnose_splits=False):
     """Check an entire text trace. A terminal alone is insufficient."""
-    if diagnose_splits and fixture != "reduce":
+    if diagnose_splits and fixture not in ("reduce", "padded"):
         raise ValueError("split diagnosis requires the reducer fixture")
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
@@ -107,6 +108,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return result
     if "bands" not in result:
         raise ValueError("expected the four-arm reducer")
+    if ("padded_passes" in result) != (fixture == "padded"):
+        raise ValueError("padded reducer identity mismatch")
     if result.get("stage_timing") == "rejected":
         return result  # No paired timing price for a non-closing split.
     for band in result["bands"].values():
