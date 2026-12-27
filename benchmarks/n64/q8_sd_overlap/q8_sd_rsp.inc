@@ -1,0 +1,222 @@
+/* 64 output rows, eight rows and eight K blocks per existing LPV tile. */
+enum {
+    RSP_ROWS = 64, RSP_LANES = 8, RSP_K = 32, RSP_GROUPS = 8,
+    RSP_GATE_BLOCKS = 24, RSP_DOWN_BLOCKS = 16,
+    RSP_CODE_BYTES = RSP_GROUPS * RSP_K * RSP_LANES, RSP_ACT_BYTES = 512,
+    RSP_BLOCK_BYTES = RSP_K + 2,
+};
+_Static_assert(GATE_BYTES == RSP_ROWS * RSP_GATE_BLOCKS * RSP_BLOCK_BYTES &&
+               DOWN_BYTES == RSP_ROWS * RSP_DOWN_BLOCKS * RSP_BLOCK_BYTES,
+               "SD band byte layout must exactly cover its LPV codes and scale plane");
+_Static_assert(GATE_BYTES % 16 == 0 && DOWN_BYTES % 16 == 0,
+               "cache invalidation must stay within a single delivered band");
+
+static _Alignas(16) int16_t rsp_activation[RSP_GATE_BLOCKS][RSP_K];
+static float rsp_activation_scale[RSP_GATE_BLOCKS];
+static _Alignas(16) struct {
+    int16_t high[RSP_LANES];
+    uint16_t middle[RSP_LANES];
+} rsp_sums[RSP_GROUPS];
+
+static unsigned rsp_blocks(unsigned band)
+{
+    return band < GATE_BANDS ? RSP_GATE_BLOCKS : RSP_DOWN_BLOCKS;
+}
+
+#ifdef __mips__
+DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
+extern void __rsp_run_async(uint32_t status_flags);
+#endif
+
+static void prepare_rsp_consumer(void)
+{
+    for (unsigned b = 0; b < RSP_GATE_BLOCKS; ++b) {
+        rsp_activation_scale[b] = (73 + b) / 2048.0f;
+        for (unsigned k = 0; k < RSP_K; ++k)
+            rsp_activation[b][k] = (int)((b * 97 + k * 13 + 181) & 255u) - 128;
+    }
+#ifdef __mips__
+    data_cache_hit_writeback(rsp_activation, sizeof(rsp_activation));
+    rsp_init();
+    rsp_load(&rsp_wfmt_q8_pre);
+#endif
+}
+
+static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
+{
+#ifdef __mips__
+    rsp_load_data(rsp_activation[first], RSP_ACT_BYTES, 0);
+    rsp_load_data((void *)codes, RSP_CODE_BYTES, 512);
+    __rsp_run_async(SP_WSTATUS_CLEAR_INTR_BREAK);
+    rsp_wait();
+    rsp_read_data(rsp_sums, sizeof(rsp_sums), 2560);
+    const uint32_t good = SP_STATUS_HALTED | SP_STATUS_BROKE;
+    const uint32_t mask = good | SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL |
+                          SP_STATUS_INTERRUPT_ON_BREAK;
+    return (*SP_STATUS & mask) == good;
+#else
+    for (unsigned b = 0; b < RSP_GROUPS; ++b) {
+        for (unsigned l = 0; l < RSP_LANES; ++l) {
+            int64_t acc = 0;
+            for (unsigned k = 0; k < RSP_K; ++k) {
+                int code = (codes[(b * RSP_K + k) * RSP_LANES + l] ^ 128) - 128;
+                acc += (int64_t)rsp_activation[first + b][k] * code * 16777216;
+            }
+            uint32_t high = (uint64_t)acc >> 32;
+            rsp_sums[b].high[l] = (int)(high & 0x7fff) - (int)(high & 0x8000);
+            rsp_sums[b].middle[l] = (uint64_t)acc >> 16;
+        }
+    }
+    return true;
+#endif
+}
+
+static float rsp_mapped_scale(const uint8_t *bytes)
+{
+    /* Forcing exponent 9 and clearing the sign keeps every scale finite and
+     * positive while retaining the ten fraction bits from the source. */
+    uint32_t raw = (unsigned)bytes[0] << 8 | bytes[1];
+    uint32_t bits = ((0x2400u | (raw & 1023u)) << 13) + 0x38000000u;
+    float scale;
+    memcpy(&scale, &bits, sizeof(scale));
+    return scale;
+}
+
+static unsigned rsp_winner(const float logits[RSP_ROWS])
+{
+    unsigned winner = 0;
+    for (unsigned row = 1; row < RSP_ROWS; ++row)
+        if (logits[row] > logits[winner])
+            winner = row;
+    return winner;
+}
+
+/* One band is delivered by PI before this runs. DMEM uses the same 0/512/2560
+ * offsets as the existing polling-only reducer and gets a direct code DMA. */
+static __attribute__((noinline)) int rsp_consume(const uint8_t *band, unsigned blocks,
+                                                 float logits[RSP_ROWS])
+{
+    const uint8_t *scales = band + RSP_ROWS * blocks * RSP_K;
+    unsigned tile = 0;
+    for (unsigned row = 0; row < RSP_ROWS; row += RSP_LANES) {
+        float live[RSP_LANES] = {0};
+        for (unsigned first = 0; first < blocks; first += RSP_GROUPS, ++tile) {
+            if (!rsp_consume_tile(first, band + tile * RSP_CODE_BYTES))
+                return -1;
+            for (unsigned b = 0; b < RSP_GROUPS; ++b) {
+                const uint8_t *weight = scales + 2 * RSP_LANES * (tile * RSP_GROUPS + b);
+                float xs = rsp_activation_scale[first + b];
+                for (unsigned l = 0; l < RSP_LANES; ++l) {
+                    int32_t dot = (int32_t)rsp_sums[b].high[l] * 256 +
+                                  (rsp_sums[b].middle[l] >> 8);
+                    live[l] += dot * (xs * rsp_mapped_scale(weight + 2 * l));
+                }
+            }
+        }
+        memcpy(logits + row, live, sizeof(live));
+    }
+    return rsp_winner(logits);
+}
+
+/* Independent round-to-FP32 scalar evaluation in logical row/K order. */
+static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
+                            const float logits[RSP_ROWS], int winner, bool smoke)
+{
+    float expected[RSP_ROWS];
+    const uint8_t *scales = band + RSP_ROWS * blocks * RSP_K;
+    unsigned bad = 0;
+    for (unsigned row = 0; row < RSP_ROWS; ++row) {
+        float result = 0;
+        for (unsigned block = 0; block < blocks; ++block) {
+            unsigned lane = row % RSP_LANES;
+            unsigned group = block % RSP_GROUPS;
+            unsigned tile = (row / RSP_LANES) * (blocks / RSP_GROUPS) + block / RSP_GROUPS;
+            unsigned weight = tile * RSP_CODE_BYTES + group * RSP_K * RSP_LANES + lane;
+            int32_t dot = 0;
+            for (unsigned k = 0; k < RSP_K; ++k) {
+                int code = band[weight + k * RSP_LANES];
+                dot += rsp_activation[block][k] * (code < 128 ? code : code - 256);
+            }
+            unsigned i = 2 * ((tile * RSP_GROUPS + group) * RSP_LANES + lane);
+            float scale = (1024u + 256u * (scales[i] & 3u) + scales[i + 1]) / 65536.0f;
+            result += dot * (rsp_activation_scale[block] * scale);
+        }
+        expected[row] = result;
+        if (memcmp(&result, logits + row, sizeof(result)) != 0) {
+#ifdef __mips__
+            static unsigned examples;
+            if (smoke && examples < 8) {
+                uint32_t a, b;
+                memcpy(&a, logits + row, sizeof(a));
+                memcpy(&b, &result, sizeof(b));
+                debugf("SDOV,RSP_DIFF,row=%u,got=0x%08lx,expected=0x%08lx\n",
+                       row, (unsigned long)a, (unsigned long)b);
+                ++examples;
+            }
+#else
+            (void)smoke;
+#endif
+            ++bad;
+        }
+    }
+    return bad + (winner != (int)rsp_winner(expected));
+}
+
+static unsigned rsp_smoke(void)
+{
+    static _Alignas(16) uint8_t data[GATE_BYTES + 32];
+    uint8_t *band = data + 16;
+    float logits[RSP_ROWS];
+    uint32_t seed = 0xda67ac51u;
+    unsigned errors = 0;
+    for (unsigned b = 0; b < BANDS; ++b) {
+        unsigned bytes = band_size(b);
+        set_guards(band, bytes);
+        for (unsigned i = 0; i < bytes; ++i) {
+            seed = next_payload(seed);
+            band[i] = seed >> 24;
+        }
+        /* Guaranteed signed extremes and a zero-code tile. */
+        band[0] = 0x80;
+        band[1] = 0x7f;
+        if (b == 0)
+            memset(band + RSP_CODE_BYTES, 0, RSP_CODE_BYTES);
+#ifdef __mips__
+        /* The synthetic producer uses the CPU cache. The measured producer
+         * is PI DMA into RDRAM and instead invalidates the CPU alias. */
+        data_cache_hit_writeback(band, bytes);
+#endif
+        unsigned blocks = rsp_blocks(b);
+        int winner = rsp_consume(band, blocks, logits);
+        errors += (winner < 0 ? 1 : rsp_compare(band, blocks, logits, winner, true)) +
+                  guard_errors(band, bytes);
+#ifdef __mips__
+        if (b == 0) {
+            unsigned bad = 0;
+            for (unsigned tile = 0; tile < 24; ++tile) {
+                const uint8_t *codes = band + tile * RSP_CODE_BYTES;
+                unsigned first = tile % 3 * RSP_GROUPS;
+                if (!rsp_consume_tile(first, codes)) {
+                    ++bad;
+                    break;
+                }
+                for (unsigned group = 0; group < RSP_GROUPS; ++group) {
+                    for (unsigned lane = 0; lane < RSP_LANES; ++lane) {
+                        int32_t dot = 0;
+                        for (unsigned k = 0; k < RSP_K; ++k) {
+                            int code = codes[(group * RSP_K + k) * RSP_LANES + lane];
+                            dot += rsp_activation[first + group][k] * (code < 128 ? code : code - 256);
+                        }
+                        int32_t got = (int32_t)rsp_sums[group].high[lane] * 256 +
+                                      (rsp_sums[group].middle[lane] >> 8);
+                        bad += dot != got;
+                    }
+                }
+            }
+            debugf("SDOV,RSP_RAW,dots=1536,errors=%u\n", bad);
+            errors += bad;
+        }
+#endif
+    }
+    return errors;
+}

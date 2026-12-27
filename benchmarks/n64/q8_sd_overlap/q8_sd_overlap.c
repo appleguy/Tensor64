@@ -25,7 +25,7 @@ enum {
 };
 
 #if defined(SDOV_WINDOW) || !defined(__mips__)
-enum { WINDOW_BYTES = SD_BYTES };
+enum { WINDOW_BYTES = SD_BYTES, HYBRID_PLAN = 3 };
 static const uint16_t hybrid_prefix[] = {
     0, 102, 358, 614, 870, 1126, 1382, 1638, 1894, 2150, 2380, EXTENT_SECTORS,
 };
@@ -55,7 +55,7 @@ static const extent_plan extent_plans[] = {
      .first_jobs = EXTENT_SECTORS / UNIFORM_SECTORS,
      .first_sectors = UNIFORM_SECTORS, .second_sectors = UNIFORM_SECTORS},
 #if defined(SDOV_WINDOW) || !defined(__mips__)
-    {.name = "hybrid", .jobs = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
+    [HYBRID_PLAN] = {.name = "hybrid", .jobs = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
      .sector_prefix = hybrid_prefix},
     {.name = "compact", .jobs = 10, .first_jobs = 1,
      .first_sectors = 144, .second_sectors = 256},
@@ -278,6 +278,10 @@ static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *wor
 }
 #endif
 
+#if defined(SDOV_RSP) && !defined(__mips__)
+#include "q8_sd_rsp.inc"
+#endif
+
 #ifndef __mips__
 #include <assert.h>
 
@@ -457,7 +461,14 @@ int main(int argc, char **argv)
         assert(sum_words(words, bytes) == expected - 0x10000);
     }
     printf("SDOV,HOST,checksum_bands=%u,empty_limit=%u\n", BANDS, EMPTY_LIMIT);
+#ifdef SDOV_RSP
+    prepare_rsp_consumer();
+    unsigned rsp_bad = rsp_smoke();
+    printf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", rsp_bad);
+    return rsp_bad != 0;
+#else
     return 0;
+#endif
 }
 
 #else
@@ -468,6 +479,12 @@ int main(int argc, char **argv)
 #include "../common/t64_status.h"
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
+
+#ifdef SDOV_RSP
+#include "q8_sd_rsp.inc"
+static float rsp_logits[BANDS][RSP_ROWS];
+static unsigned rsp_bad[BANDS];
+#endif
 
 #define ROM_PI 0x10000000u
 #define PI_REG(offset) (*(volatile uint32_t *)(0xa4600000u + (offset)))
@@ -491,6 +508,9 @@ typedef struct {
 } span;
 #ifndef SDOV_ENGINE
 typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
+#ifdef SDOV_RSP
+               , RSP_CONSUME
+#endif
 #ifdef SDOV_CONSUMER
                , CONSUME, IDLE
 #endif
@@ -549,8 +569,14 @@ _Static_assert(RECORD_CAPACITY > 2 * JOBS + 37 + BACKGROUND_BYTES / 16384 + BAND
 static inline uint32_t stamp(void)
 {
     uint32_t v;
+#ifdef SDOV_RSP
+    uint32_t raw;
+    __asm__ volatile(".set push\n\t.set noreorder\n\tmfc0 %0,$9\n\tnop\n\tnop\n\t"
+                     "or %1,%0,$0\n\t.set pop" : "=&r"(raw), "=r"(v) :: "memory");
+#else
     __asm__ volatile(".set push\n\t.set noreorder\n\tmfc0 %0,$9\n\tnop\n\tnop\n\t.set pop"
                      : "=r"(v) :: "memory");
+#endif
     return v;
 }
 
@@ -1004,7 +1030,7 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #endif
     r->start = stamp();
     while (observed < total_jobs || band < BANDS || bg < bg_bytes) {
-#ifdef SDOV_CONSUMER
+#if defined(SDOV_CONSUMER) || defined(SDOV_RSP)
         unsigned finished = BANDS;
 #endif
         if (stamp() - r->start >= TICKS_FROM_MS(2500))
@@ -1030,7 +1056,7 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             offset += n;
             ++part;
             if (offset == band_end) {
-#ifdef SDOV_CONSUMER
+#if defined(SDOV_CONSUMER) || defined(SDOV_RSP)
                 finished = band;
 #endif
                 if (++band < BANDS) {
@@ -1085,6 +1111,22 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #elif defined(SDOV_CONSUMER)
         if (r->consume && finished != BANDS && !consume_band(r, finished, offset))
             return false;
+#elif defined(SDOV_RSP)
+        if (finished != BANDS) {
+            unsigned bytes = band_size(finished);
+            event e = {.kind = RSP_CONSUME, .first = finished, .n = bytes, .offset = offset - bytes};
+            const uint8_t *cached = CachedAddr(expert + e.offset);
+            e.time.start = stamp();
+            data_cache_hit_invalidate((void *)cached, bytes);
+            int winner = rsp_consume(cached, rsp_blocks(finished), rsp_logits[finished]);
+            e.time.end = stamp();
+            e.part = winner + 1;
+            r->end = e.time.end;
+            if (!add_event(r, e) || winner < 0)
+                return false;
+            if (observed < sent && !poll(r, &observed, sent))
+                return false;
+        }
 #endif
     }
     return true;
@@ -1110,6 +1152,15 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
                    name, bg, e->first, e->n, lo, hi, e->offset);
 #endif
             break;
+#ifdef SDOV_RSP
+        case RSP_CONSUME:
+            debugf("SDOV,RSP,case=%s,bg=%u,band=%u,role=%s,offset=0x%08x,bytes=%u,calls=%u,"
+                   "lo=%lu,hi=%lu,winner=%d,bad=%u\n", name, bg, e->first,
+                   e->first < GATE_BANDS / 2 ? "gate" : e->first < GATE_BANDS ? "up" : "down",
+                   e->offset, e->n, rsp_blocks(e->first), lo, hi, (int)e->part - 1,
+                   rsp_bad[e->first]);
+            break;
+#endif
 #ifdef SDOV_CONSUMER
 #ifdef SDOV_JOIN
         case JOIN:
@@ -1183,7 +1234,12 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     bool armed = cart_write(FAST_CTL, 0x53430006u) &&
                  cart_read(FAST_CTL, &fast) && (fast >> 16) == 0x5b06;
     bool ok = armed && open_empty_list() && run_case(&r, lba, full, bg);
+#ifdef SDOV_RSP
+    if (!ok)
+        r.end = stamp();
+#else
     r.end = stamp();
+#endif
     bool cleanup_failed = !stop_and_disarm();
     if (cleanup_failed)
         recovery_disarm();
@@ -1202,6 +1258,22 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     }
     bool disarmed = !list_active && !fast_armed && !timing_tuned;
     unsigned errors = !ok + cleanup_failed + (sd_bad != 0) + (pi_bad != 0);
+#ifdef SDOV_RSP
+    unsigned rsp_errors = 0, consumed = 0;
+    memset(rsp_bad, 0, sizeof(rsp_bad));
+    for (unsigned i = 0; i < r.used; ++i) {
+        const event *e = &events[i];
+        if (e->kind != RSP_CONSUME)
+            continue;
+        ++consumed;
+        rsp_bad[e->first] = e->part
+            ? rsp_compare(oracle + e->offset, rsp_blocks(e->first), rsp_logits[e->first], e->part - 1, false)
+            : 1;
+        rsp_errors += rsp_bad[e->first];
+    }
+    rsp_errors += BANDS - consumed;
+    errors += rsp_errors != 0;
+#endif
 #ifdef SDOV_CONSUMER
     unsigned checksum_bad = 0, consumed = 0;
     for (unsigned i = 0; i < r.used; ++i) {
@@ -1229,6 +1301,12 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
            name, bg, (unsigned long)r.end, (unsigned long)r.issue, (unsigned long)r.observe,
            (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow, errors,
            checksum_bad, r.empty, r.empty_omitted, (unsigned long)r.empty_omitted_count);
+#elif defined(SDOV_RSP)
+    debugf("SDOV,CASE_END,case=%s,bg=%u,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
+           "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u,rsp_bad=%u\n",
+           name, bg, (unsigned long)r.end, (unsigned long)r.issue, (unsigned long)r.observe,
+           (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow,
+           errors, rsp_errors);
 #else
     debugf("SDOV,CASE_END,case=%s,bg=%u,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
            "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u\n",
@@ -1269,7 +1347,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_WINDOW
+#ifdef SDOV_RSP
+    t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
+#elif defined(SDOV_WINDOW)
     t64_status_init("q8_sd_window", T64_BUILD_SHA);
 #elif defined(SDOV_EXTENT)
     t64_status_init("q8_sd_extent", T64_BUILD_SHA);
@@ -1305,6 +1385,10 @@ int main(void)
     debugf("SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50\n");
 #ifdef SDOV_WINDOW
     debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
+#endif
+#ifdef SDOV_RSP
+    debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
+           "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling\n");
 #endif
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
@@ -1352,6 +1436,14 @@ int main(void)
     unsigned cases = 0, errors = 0;
     if (reason) {
         debugf("SDOV,UNSUPPORTED,reason=%s\n", reason);
+#ifdef SDOV_RSP
+        /* No card or register prerequisites for this resident arithmetic smoke. */
+        if (usb_safe && !fast_armed && !list_active) {
+            prepare_rsp_consumer();
+            errors = rsp_smoke();
+            debugf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", errors);
+        }
+#endif
     } else {
 #ifdef SDOV_ENGINE
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
@@ -1370,12 +1462,19 @@ int main(void)
 #endif
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
 #ifdef SDOV_EXTENT
+#ifdef SDOV_RSP
+        prepare_rsp_consumer();
+#endif
         int source_sector = prefill_source(oracle);
         if (source_sector < 0) {
             debugf("SDOV,PREFILL_ERROR,reason=no_distinct_source\n");
             ++errors;
         }
+#ifdef SDOV_RSP
+        for (unsigned k = HYBRID_PLAN; k <= HYBRID_PLAN && !errors; ++k) {
+#else
         for (unsigned k = 0; k < sizeof(extent_plans) / sizeof(extent_plans[0]) && !errors; ++k) {
+#endif
             const unsigned bg = 0;
             active_extent = &extent_plans[k];
             debugf("SDOV,EXTENT,kind=%s,jobs=%u\n", active_extent->name, active_extent->jobs);
