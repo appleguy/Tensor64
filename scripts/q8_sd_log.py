@@ -11,6 +11,9 @@ BOOT = "SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=3
 END = "SDOV,END,mode=image_c,cases=8,errors=0"
 CADENCE_END = "SDOV,END,mode=image_c,cases=12,errors=0"
 CADENCE_PLAN = "SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16"
+CONSUMER_PLAN = ("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,"
+                 "guard=16,empty_limit=512")
+CONSUMER_CASES = ("off0", "on1", "on2", "off3")
 INTERVALS = (16384, 32768, 65536)
 FALLBACK = "SDOV,END,mode=fallback,cases=0,errors=0"
 CASES = ("full0", "band1", "band2", "full3")
@@ -33,19 +36,46 @@ def record(line, tag, keys):
             for k, v in data.items()}
 
 
-def trial(rows, name, bg, lba, stride=BURST):
+def calibration(rows):
+    bands = []
+    offset = 0
+    for i, size in enumerate(SIZES):
+        r = record(next(rows, ""), "CONSUMER_CAL", "band offset bytes lo hi sum ok")
+        ticks = (r["hi"] - r["lo"]) & MASK
+        if ((r["band"], r["offset"], r["bytes"], r["ok"]) != (i, offset, size, 1)
+                or not 0 < ticks < 2**31):
+            raise ValueError("invalid consumer calibration")
+        bands.append(dict(band=i, offset=offset, bytes=size, count=ticks, sum=r["sum"]))
+        offset += size
+    return bands
+
+
+def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
+    profiled = cal is not None
+    enabled = profiled and name.startswith("on")
+    if profiled:
+        arm = record(next(rows, ""), "CONSUMER_ARM", "case bg enabled")
+        if arm != dict(case=name, bg=bg, enabled=int(enabled)):
+            raise ValueError("wrong consumer arm")
     header = record(next(rows, ""), "CASE", "case bg lba start")
     if (header["case"], header["bg"], header["lba"]) != (name, bg, lba):
         raise ValueError("changed extent or incorrect case order")
     origin = header["start"]
     observed, published, ready, pi = [], [], [], []
+    polls, cpu, idle = [], [], []
     issued = poll_busy = head_batches = last = background = part = offset = 0
     cut = SIZES[0]
+    extra = {"PUB": "first jobs lo hi", "HEAD": "first jobs lo hi head",
+             "PI": "kind index part offset bytes start end",
+             "CASE_END": "end issue observe total polls sd_bad pi_bad disarmed overflow errors"}
+    if profiled:
+        extra["PI"] += " lo hi status ok"
+        extra["HEAD"] += " sent status ok"
+        extra["CONSUME"] = "band offset bytes lo scan hi sum expected ok"
+        extra["IDLE"] = "lo hi"
+        extra["CASE_END"] += " checksum_bad empty empty_omitted empty_omitted_count"
     for line in rows:
         tag = line.split(",", 2)[1] if line.startswith("SDOV,") else ""
-        extra = {"PUB": "first jobs lo hi", "HEAD": "first jobs lo hi head",
-                 "PI": "kind index part offset bytes start end",
-                 "CASE_END": "end issue observe total polls sd_bad pi_bad disarmed overflow errors"}
         if tag not in extra:
             raise ValueError("unexpected SD overlap event")
         r = record(line, tag, "case bg " + extra[tag])
@@ -55,11 +85,18 @@ def trial(rows, name, bg, lba, stride=BURST):
             break
         lo, hi = ("start", "end") if tag == "PI" else ("lo", "hi")
         start, end = ((r[k] - origin) & MASK for k in (lo, hi))
-        if not last <= start < end < 2**31:
+        outer_start, outer_end = start, end
+        if profiled and tag == "PI":
+            outer_start, outer_end = ((r[k]-origin) & MASK for k in ("lo", "hi"))
+            if r["ok"] != 1 or r["status"] & 7:
+                raise ValueError("busy or failed payload read")
+        if not last <= outer_start <= start < end <= outer_end < 2**31:
             raise ValueError("unordered or invalid guest interval")
-        last = end
+        last = outer_end
         sent, seen = len(published), len(observed)
         room = min(CREDITS - (sent - seen), JOBS - sent)
+        if enabled and len(cpu) < len(ready) and tag not in ("HEAD", "CONSUME"):
+            raise ValueError("missing consumption before next dispatch")
         if tag == "PUB":
             if not room or (r["first"], r["jobs"]) != (sent, room):
                 raise ValueError("wrong publication or ring overrun")
@@ -67,12 +104,31 @@ def trial(rows, name, bg, lba, stride=BURST):
             issued += end - start
         elif tag == "HEAD":
             n = r["jobs"]
-            if (r["first"] != seen or not 0 < n <= sent - seen or
+            if (r["first"] != seen or not int(not profiled) <= n <= sent - seen or
                     r["head"] != (seen + n) % 64):
                 raise ValueError("invalid observed progress")
+            if profiled:
+                status = r["status"]
+                if (r["ok"] != 1 or r["sent"] != sent or sent == seen or status >> 30 != 2
+                        or status & 63 != sent % 64 or (status >> 16) & 63 != r["head"]):
+                    raise ValueError("poll status disagrees with list progress")
+                polls.append(dict(start=start, end=end, first=seen, jobs=n, sent=sent, status=status))
             observed.extend([end] * n)
             poll_busy += end - start
-            head_batches += 1
+            head_batches += bool(n)
+        elif tag == "IDLE":
+            if room or background < bg or seen * JOB_BYTES >= cut:
+                raise ValueError("idle despite eligible work")
+            idle.append(dict(start=start, end=end))
+        elif tag == "CONSUME":
+            i = len(cpu)
+            scan = (r["scan"] - origin) & MASK
+            if (not enabled or i >= len(ready) or r["ok"] != 1 or not start <= scan < end or
+                    any(r[k] != cal[i][k] for k in ("band", "offset", "bytes", "sum"))
+                    or r["expected"] != r["sum"]):
+                raise ValueError("incorrect band checksum or order")
+            cpu.append(dict(band=i, start=start, scan=scan, end=end, count=end-start,
+                            invalidate_count=scan-start, scan_count=end-scan))
         else:
             if room:
                 raise ValueError("PI before pending refill")
@@ -97,6 +153,8 @@ def trial(rows, name, bg, lba, stride=BURST):
                 raise ValueError("incorrect PI priority, address or page split")
             pi.append(dict(kind=r["kind"], index=r["index"], part=r["part"],
                            offset=r["offset"], bytes=r["bytes"], start=start, end=end))
+            if profiled:
+                pi[-1].update(lo=outer_start, hi=outer_end, status=r["status"])
     else:
         raise ValueError("missing SD case terminal")
     if (len(published) != JOBS or len(observed) != JOBS or len(ready) != len(SIZES)
@@ -110,22 +168,46 @@ def trial(rows, name, bg, lba, stride=BURST):
             and r["polls"] >= head_batches and poll_busy <= r["observe"]
             and issued + r["observe"] + busy <= total):
         raise ValueError("invalid SD case timing or totals")
+    detail = {}
+    if profiled:
+        omitted = r["empty_omitted"]
+        if (r["checksum_bad"] or len(cpu) != len(SIZES) * enabled
+                or r["empty"] + head_batches != r["polls"] or omitted + len(polls) != r["polls"]
+                or omitted != max(0, r["empty"] - 512)
+                or bool(omitted) != bool(r["empty_omitted_count"])
+                or poll_busy + r["empty_omitted_count"] != r["observe"]):
+            raise ValueError("inconsistent consumer or poll totals")
+        pre = sum(t["start"] - t["lo"] for t in pi)
+        post = sum(t["hi"] - t["end"] for t in pi)
+        cpu_time = sum(t["count"] for t in cpu)
+        idle_time = sum(t["end"] - t["start"] for t in idle)
+        remainder = total-issued-r["observe"]-busy-pre-post-cpu_time-idle_time
+        if remainder < 0:
+            raise ValueError("overlapping consumer and controller costs")
+        detail = dict(consumer=enabled, consumer_spans=cpu, consumer_count=cpu_time,
+                      invalidate_count=sum(t["invalidate_count"] for t in cpu),
+                      poll_spans=polls, empty_polls=r["empty"], empty_omitted=omitted,
+                      empty_omitted_count=r["empty_omitted_count"], idle_spans=idle,
+                      marked_idle_count=idle_time, pi_setup_count=pre, pi_ack_count=post,
+                      unmarked_count=remainder)
     return dict(case=name, background_bytes=bg, burst_bytes=stride, origin_count=origin,
                 total_count=total, issue_count=issued, observe_count=r["observe"],
                 polls=r["polls"], head_batches=head_batches, pi_count=busy,
                 other_count=total-issued-r["observe"]-busy, published_ticks=published,
-                observed_ticks=observed, band_ready_ticks=ready, transfers=pi)
+                observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def verify(lines, *, cadence=False):
+def verify(lines, *, cadence=False, consumer=False):
     rows = iter(lines)
     if next(rows, "") != BOOT:
         raise ValueError("wrong SD overlap image")
     if cadence and next(rows, "") != CADENCE_PLAN:
         raise ValueError("wrong background cadence plan")
+    if consumer and next(rows, "") != CONSUMER_PLAN:
+        raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if reason not in REASONS or len(lines) != 3 + int(cadence):
+        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer):
             raise ValueError("unexpected SD overlap fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False)
     f = record(next(rows, ""), "FILE", "lba sectors contiguous block")
@@ -133,12 +215,27 @@ def verify(lines, *, cadence=False):
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     cases, deltas = [], []
+    cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
+    if consumer:
+        plans = [(2**21, n) for n in INTERVALS[:2]]
     for bg, stride in plans:
-        if cadence and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
+        if (cadence or consumer) and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
             raise ValueError("unexpected background cadence")
-        group = [trial(rows, name, bg, lba, stride) for name in CASES]
+        group = [trial(rows, name, bg, lba, stride, cal=cal)
+                 for name in (CONSUMER_CASES if consumer else CASES)]
         cases.extend(group)
+        if consumer:
+            off, on = group[::3], group[1:3]
+            delta = dict(background_bytes=bg, burst_bytes=stride)
+            for key in ("total_count", "polls", "empty_polls", "issue_count", "observe_count",
+                        "pi_count", "pi_setup_count", "pi_ack_count", "consumer_count",
+                        "invalidate_count", "marked_idle_count", "unmarked_count"):
+                delta[key] = mean(c[key] for c in on) - mean(c[key] for c in off)
+            delta["first_ready"] = (mean(c["band_ready_ticks"][0] for c in on)
+                                    - mean(c["band_ready_ticks"][0] for c in off))
+            deltas.append(delta)
+            continue
         full, band = group[::3], group[1:3]
         deltas.append(dict(background_bytes=bg, burst_bytes=stride,
                            full_mean_count=mean(t["total_count"] for t in full),
@@ -147,4 +244,7 @@ def verify(lines, *, cadence=False):
                            band_first_count=mean(t["band_ready_ticks"][0] for t in band)))
     if next(rows, "") != (CADENCE_END if cadence else END) or next(rows, None) is not None:
         raise ValueError("unexpected SD terminal or trailing records")
+    if consumer:
+        return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, calibration=cal,
+                    on_minus_off=deltas)
     return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, pairs=deltas)

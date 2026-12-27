@@ -125,26 +125,38 @@ def phase_fixture(fallback=False, mixed=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def sd_fixture(cadence=False):
+def sd_fixture(cadence=False, consumer=False, empty=1):
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT]
+    if consumer:
+        rows.append(sd.CONSUMER_PLAN)
     if cadence:
         rows.append(sd.CADENCE_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
         plans = [(2097152, b) for b in (16384, 32768, 65536)]
+    if consumer:
+        plans = [(2097152, b) for b in (16384, 32768)]
+        offset = 0
+        for band, size in enumerate(sd.SIZES):
+            rows.append(f"SDOV,CONSUMER_CAL,band={band},offset={offset},bytes={size},"
+                        f"lo=4294967295,hi=4,sum={band+13},ok=1")
+            offset += size
     for bg, stride in plans:
-        if cadence:
+        if cadence or consumer:
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        for name in ("full0", "band1", "band2", "full3"):
+        for name in (sd.CONSUMER_CASES if consumer else sd.CASES):
             key = f"case={name},bg={bg}"
+            if consumer:
+                rows.append(f"SDOV,CONSUMER_ARM,{key},enabled={int(name.startswith('on'))}")
             t = 2**32 - 10
             rows.append(f"SDOV,CASE,{key},lba=65536,start={t}")
             sent = done = band = part = used = pos = 0
             sizes = [52224] * 16 + [34816] * 12
             limit = sizes[0]
             pubs = 0
+            empties = 0
             while done < 153 or band < 28 or used < bg:
                 n = min(153, done + 63) - sent
                 if n:
@@ -152,7 +164,9 @@ def sd_fixture(cadence=False):
                     pubs += 1
                     t += 4
                     sent += n
-                if band < 28 and (done == 153 or name.startswith("band") and limit <= 8192*done):
+                previous = band
+                first_event = len(rows)
+                if band < 28 and (done == 153 or (consumer or name.startswith("band")) and limit <= 8192*done):
                     size = min(limit-pos, 131072-pos%131072)
                     rows.append(f"SDOV,PI,{key},kind=expert,index={band},part={part},"
                                 f"offset={0x2000000+pos:#010x},bytes={size},start={t%2**32},end={(t+5)%2**32}")
@@ -170,14 +184,33 @@ def sd_fixture(cadence=False):
                                 f"offset={addr:#010x},bytes={stride},start={t%2**32},end={(t+5)%2**32}")
                     t += 6
                     used += stride
+                if consumer and len(rows) > first_event:
+                    rows[-1] += f",lo={(t-7)%2**32},hi={t%2**32},status=8,ok=1"
+                    t += 1
                 if done < 153:
                     n = min(7, 153-done)
-                    rows.append(f"SDOV,HEAD,{key},first={done},jobs={n},lo={t%2**32},"
-                                f"hi={(t+2)%2**32},head={(done+n)%64}")
+                    if consumer and empties < empty:
+                        n = 0
+                        empties += 1
+                    if n or empties <= 512:
+                        rows.append(f"SDOV,HEAD,{key},first={done},jobs={n},lo={t%2**32},"
+                                    f"hi={(t+2)%2**32},head={(done+n)%64}")
+                        if consumer:
+                            raw = 0x80000000 | ((done+n)%64 << 16) | sent%64
+                            rows[-1] += f",sent={sent},status={raw:#x},ok=1"
                     t += 3
                     done += n
-            rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe=44,"
-                        f"total={t%2**32+10},polls=22,sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
+                if consumer and name.startswith("on") and previous != band:
+                    rows.append(f"SDOV,CONSUME,{key},band={previous},offset={pos-sizes[previous]},"
+                                f"bytes={sizes[previous]},lo={t%2**32},scan={(t+2)%2**32},hi={(t+7)%2**32},"
+                                f"sum={previous+13},expected={previous+13},ok=1")
+                    t += 8
+            rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={44+2*empties},"
+                        f"total={t%2**32+10},polls={22+empties},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
+            if consumer:
+                omit = max(0, empties-512)
+                rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
+                             f"empty_omitted_count={2*omit}")
     return ("\n".join(rows + [sd.CADENCE_END if cadence else sd.END]) + "\n").encode()
 
 
@@ -324,6 +357,7 @@ class Capture(unittest.TestCase):
                        "cadence": b"T64STATUS1T64WORK1cadence",
                        "break": b"T64STATUS1T64WORK1break",
                        "mixed": b"T64STATUS1T64WORK1mixed",
+                       "consumer": b"T64STATUS1T64WORK1consumer",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -555,6 +589,51 @@ class Capture(unittest.TestCase):
         self.assertFalse(data["result"]["timing_usable"])
         self.assertEqual(data["terminal"], sd.FALLBACK)
         self.invoke("idle", output=IDLE, start="sd", after=self.out / "capture.json")
+
+    def test_consumer_validates_calibration_advanced_and_empty_heads(self):
+        raw = sd_fixture(consumer=True)
+        data = self.invoke("consumer", output=raw)["result"]
+        self.assertEqual(len(data["calibration"]), 28)
+        self.assertEqual(data["calibration"][0]["count"], 5)
+        self.assertEqual(len(data["cases"]), 8)
+        self.assertEqual(data["cases"][0]["consumer_spans"], [])
+        for delta in data["on_minus_off"]:
+            self.assertEqual(delta["consumer_count"], 28*7)
+            self.assertEqual(delta["invalidate_count"], 28*2)
+            self.assertEqual(delta["total_count"], 28*8)
+            self.assertEqual(delta["first_ready"], 0)
+        self.invoke("idle", output=IDLE, start="consumer", after=self.out / "capture.json")
+        for old, new in ((b"checksum_bad=0", b"checksum_bad=1"), (b"sum=13", b"sum=14"),
+                         (b"expected=13", b"expected=12"), (b"empty=1,", b"empty=2,"),
+                         (b"CONSUME,", b"IDLE,"), (b"status=8,", b"status=12,"),
+                         (b"enabled=1", b"enabled=0"), (b"jobs=0", b"jobs=1"),
+                         (b"sent=63", b"sent=62"), (b"status=0x8000003f", b"status=0xc000003f")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                self.assertIn(old, raw)
+                runner.logs.verify("consumer", raw.replace(old, new, 1))
+
+    def test_consumer_caps_empty_poll_detail_without_losing_busy_time(self):
+        raw = sd_fixture(consumer=True, empty=517)
+        case = runner.logs.verify("consumer", raw)["cases"][0]
+        self.assertEqual(case["empty_omitted"], 5)
+        self.assertEqual(case["empty_omitted_count"], 10)
+        self.assertEqual(case["observe_count"], 1078)
+        with self.assertRaises(ValueError):
+            runner.logs.verify("consumer", raw.replace(b"empty_omitted_count=10", b"empty_omitted_count=9", 1))
+
+    def test_consumer_separates_calibration_and_actual_occupancy(self):
+        import q8_sd_replay
+        baseline = {"samples": [dict(background_bytes=0, case="full0", first_published=12100,
+                                     head_batches=153, observe=155000, polls=1000, issue=55300,
+                                     first_head=43000, final_head=4330000, other=2400000)]}
+        result = q8_sd_replay.consumer(sd_fixture(consumer=True), baseline)
+        self.assertEqual(result["calibration"], [5]*28)
+        for pair in result["pairs"]:
+            self.assertEqual(pair["observed_band_counts"], [7]*28)
+            self.assertEqual(pair["delta"]["consumer_count"], 196)
+            self.assertEqual(pair["delta"]["total"], 224)
+            self.assertEqual(pair["calibrated"]["delta"]["first_ready"], [0, 0])
+            self.assertEqual(pair["observed_service"]["delta"]["first_ready"], [0, 0])
 
     def test_three_cadences_keep_identical_bytes(self):
         raw = sd_fixture(True)
