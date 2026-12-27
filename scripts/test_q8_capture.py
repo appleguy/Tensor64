@@ -679,17 +679,32 @@ class FakeLink:
         return self.frames.popleft()
 
 
-def duo_fixture():
+def duo_fixture(sliced=False, alternate=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
             "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
-    for name in duo.NAMES:
+    b_lba = 8992 if alternate else 4096
+    if sliced:
+        rows[3:4] = [duo.SLICE_DUO_PLAN, duo.SLICE_PLAN,
+                     f"SDOV,SLICE_PREFLIGHT,offset=0,whole={int(alternate)},checked=1"]
+        if alternate:
+            rows.insert(6, "SDOV,SLICE_PREFLIGHT,offset=4896,whole=0,checked=1")
+            rows[-3] = rows[-3].replace("lba=4096", "lba=8992").replace("offset=0,", "offset=4896,")
+        start = 0
+        for job, n in enumerate((102,)+(256,)*8+(230, 68), 11):
+            rows.insert(-2, f"SDOV,SLICE_ORACLE,job={job},first={start},sectors={n},equal=1,different={n-1}")
+            start += n
+        rows[-2] = "SDOV,DUO_ORACLE,equal_sectors=11,sectors=2448"
+    for name in duo.SLICE_NAMES if sliced else duo.NAMES:
         key = f"case={name},bg=0"
         policy = name[:-1]
-        for bundle, source in (("a", 6545), ("b", 4097)):
+        single = policy == "single"
+        for bundle, source in (("a", 6545), ("b", b_lba+1)):
+            if bundle == "b" and single:
+                continue
             rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
         origin = 2**32-240
@@ -702,10 +717,10 @@ def duo_fixture():
             t += n
             return t & sd.MASK
 
-        def publish():
+        def publish(jobs=11):
             nonlocal sent
-            rows.append(f"SDOV,PUB,{key},first={sent},jobs=11,lo={step()},hi={step(3)}")
-            sent += 11
+            rows.append(f"SDOV,PUB,{key},first={sent},jobs={jobs},lo={step()},hi={step(3)}")
+            sent += jobs
 
         def poll(value):
             nonlocal polls, head
@@ -725,16 +740,18 @@ def duo_fixture():
         publish()
         poll(0)
         poll(9)
-        trigger = dict(early=0, head=1, drain=28)[policy]
-        for j, base in enumerate((0x02000000, 0x02140000)):
+        trigger = dict(early=0, head=1, drain=28, dual=0, single=13)[policy]
+        for j, base in enumerate((0x02000000, 0x02000000 if single else 0x02140000)):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
                 i = b+28*j
                 if i == trigger:
                     dispatch = head
-                    publish()
+                    publish(6 if single else 11)
                     if j:
                         poll(22)
+                if single and i == 27:
+                    publish(5)
                 for k, (address, n) in enumerate(chunks):
                     if b and not k:
                         continue
@@ -760,11 +777,15 @@ def duo_fixture():
                     a_end = t & sd.MASK
                 if head < sent:
                     poll(sent)
+        if sliced:
+            ack = "first_ack=1428,tail_band=27,tail_head=17,tail_ack=2448" if single else (
+                "first_ack=0,tail_band=0,tail_head=9,tail_ack=0")
+            rows.append(f"SDOV,SLICE,case={name},policy={policy},first_band={trigger},first_head={dispatch},{ack}")
         rows.append(f"SDOV,DUO,case={name},policy={policy},dispatch_band={trigger},dispatch_head={dispatch},"
                     f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
-        rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue=6,observe={2*polls},total={t-origin},"
+        rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={9 if single else 6},observe={2*polls},total={t-origin},"
                     f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
-    return ("\n".join(rows+[duo.END])+"\n").encode()
+    return ("\n".join(rows+[sd.JOIN_END if sliced else duo.END])+"\n").encode()
 
 
 class Transport(unittest.TestCase):
@@ -818,6 +839,7 @@ class Capture(unittest.TestCase):
                        "sd-retire": b"T64STATUS1T64WORK1sd-retire",
                        "sd-cache": b"T64STATUS1T64WORK1sd-cache",
                        "sd-duo": b"T64STATUS1T64WORK1sd-duo",
+                       "sd-slice": b"T64STATUS1T64WORK1sd-slice",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1307,6 +1329,43 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_single_slice_reuse_requires_pi_ack_and_descriptor_changes(self):
+        raw = duo_fixture(sliced=True)
+        result = self.invoke("sd-slice", output=raw)["result"]
+        self.assertEqual([len(c["publications"]) for c in result["cases"]], [2, 3, 3, 2])
+        single = result["cases"][1]
+        self.assertEqual([p["a_retired_sectors"] for p in single["publications"]], [0, 1428, 2448])
+        self.assertEqual(single["transfers"][37]["offset"], 0x02000000)
+        self.assertEqual(len(single["published_ticks"]), 22)
+        self.invoke("idle", output=IDLE, start="sd-slice", after=self.out / "capture.json")
+        alternate = runner.logs.verify("sd-slice", duo_fixture(sliced=True, alternate=True))
+        self.assertEqual(alternate["files"][1]["offset"], 4896)
+        for a, b in [(b"first_ack=1428", b"first_ack=1381"), (b"tail_ack=2448", b"tail_ack=2447"),
+                     (b"first=11,jobs=6", b"first=11,jobs=11"), (b"equal=1,different=101", b"equal=102,different=0"),
+                     (b"equal_sectors=11", b"equal_sectors=12"), (b"first=17,jobs=5", b"first=16,jobs=5"),
+                     (b"whole=0,checked=1", b"whole=1,checked=1"),
+                     (b"index=28,part=0,offset=33554432", b"index=28,part=0,offset=34865152")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-slice", raw.replace(a, b, 1))
+        # Move publication ahead of the join that actually retires the data.
+        rows = raw.splitlines()
+        idx = next(i for i, r in enumerate(rows) if b"first=11,jobs=6" in r)
+        rows.insert(idx-2, rows.pop(idx))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-slice", b"\n".join(rows)+b"\n")
+
+    def test_no_distinct_slice_descriptor_stays_unpriced(self):
+        start = duo_fixture(sliced=True).split(b"SDOV,SLICE_PREFLIGHT", 1)[0]
+        for alternate in (b"whole=0,checked=0", b"whole=2,checked=1"):
+            raw = start + (b"SDOV,SLICE_PREFLIGHT,offset=0,whole=2,checked=1\n"
+                           b"SDOV,SLICE_PREFLIGHT,offset=4896," + alternate + b"\n"
+                           b"SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=2\n"
+                           b"SDOV,UNSUPPORTED,reason=identical_descriptor\n"
+                           b"SDOV,END,mode=fallback,cases=0,errors=0\n")
+            self.assertFalse(runner.logs.verify("sd-slice", raw)["timing_usable"])
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-slice", raw.replace(b"jobs=2\n", b"jobs=1\n"))
 
     def test_two_bundle_publication_boundaries_and_replay(self):
         raw = duo_fixture()
