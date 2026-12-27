@@ -7,14 +7,16 @@ from statistics import mean
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks/n64/tinybrain"))
 import verify_q8_band  # noqa: E402
+import q8_pi_log  # noqa: E402
 
 TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
     "reduce": "Q8,END,pass=1,errors=0",
     "select": "Q8_SELECT,END,bands=250,rows_per_band=128,errors=0",
+    "pi": q8_pi_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("Q8,", "Q8_SELECT,")
+PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "TRC,", "TE ", "MARK,", "PI,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -27,6 +29,12 @@ CHECKS = (
     ("scrambled", 31901, 128, "3d4ccccd", 1),
     ("ascending", 31999, 31998, "3a800000", 1),
 )
+
+
+def terminals(fixture):
+    if fixture == "pi":
+        return (q8_pi_log.END, q8_pi_log.FALLBACK)
+    return (TERMINALS[fixture],)
 
 
 def selection(lines):
@@ -74,8 +82,10 @@ def verify(fixture, data, *, diagnose_splits=False):
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
-    if not relevant or relevant[-1] != TERMINALS[fixture]:
+    if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
+    if fixture == "pi":
+        return q8_pi_log.verify(relevant)
     if fixture == "idle":
         if relevant != ["STATUS,heldout_x5_v6,passed", TERMINALS["idle"]]:
             raise ValueError("unexpected idle record")

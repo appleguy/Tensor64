@@ -39,6 +39,33 @@ def selector():
 IDLE = b"STATUS,heldout_x5_v6,passed\nSAVE_DMA_COMPLETE,DONE\n"
 
 
+def pi_fixture(fallback=False):
+    pi = runner.logs.q8_pi_log
+    rows = [pi.BEGIN]
+    for arm in ("immediate", "padded"):
+        rows.append(f"Q8PI,COUNT_CHECK,arm={arm},pairs=256,mismatches=0,first_bad=0,kept_bad=0")
+    if fallback:
+        rows.append("Q8PI,UNSUPPORTED,reason=sc64_recorder_signature")
+    for i, name in enumerate(pi.CASES):
+        base = (1 << 32) - 80
+        if fallback:
+            name = f"fallback{i}"
+        else:
+            for j, tag in enumerate(pi.TAGS):
+                lo = (base + 30*j) & 0xffffffff
+                rows.append(f"MARK,{name},tag={tag:#x},lo={lo},hi={lo+8}")
+        for j, (plane, length, _) in enumerate(pi.PLANES):
+            start = (base + j*60 + 10) & 0xffffffff
+            end = (start+19) & 0xffffffff
+            rows.append(f"PI,{name},dataset={plane},bytes={length},start={start},end={end},count=19,bad=0")
+        if not fallback and i in (1, 2):
+            rows += [f"TRC,{name},events=10,lost=0,full=0,control=0x15",
+                     "TE 4:10:24833 1:10:192 2:12:12 3:32:24576 4:10:24834",
+                     "TE 4:64:24835 1:10:240 2:12:12 3:32:1536 4:10:24836"]
+    rows.append(pi.FALLBACK if fallback else pi.END)
+    return ("\n".join(rows) + "\n").encode()
+
+
 def debug(body, kind=1):
     return b"PKT", b"U", bytes([kind]) + len(body).to_bytes(3, "big") + body
 
@@ -157,7 +184,7 @@ class Capture(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
-                       "select": b"T64STATUS1T64WORK1select"}
+                       "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
         # Synthetic fixtures use a transparent byte encoding in place of the
@@ -307,6 +334,37 @@ class Capture(unittest.TestCase):
             runner.logs.verify("reduce", text)
         with self.assertRaisesRegex(ValueError, "packing"):
             runner.logs.verify("pack", reducer())
+
+    def test_pi_abba_wrap_and_explicit_restore(self):
+        data = self.invoke("pi", output=pi_fixture())
+        result = data["result"]
+        self.assertEqual(result["recorder_delta_count"], 0)
+        self.assertEqual(result["off_count"], 38)
+        self.assertTrue(result["timing_usable"])
+        on = result["cases"]["on1"]
+        self.assertIn("offset_ns", on["trace"])
+        self.assertEqual(on["windows"]["weights"]["latch_to_end_ns"], 440)
+        self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
+        self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_unsupported_fallback_is_not_a_profile(self):
+        data = self.invoke("pi", output=pi_fixture(True))
+        self.assertFalse(data["result"]["timing_usable"])
+        self.assertNotIn("off_count", data["result"])
+        self.assertEqual(data["terminal"], runner.logs.q8_pi_log.FALLBACK)
+        self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_bad_pi_capture(self):
+        changes = [(b"events=10", b"events=12"), (b"lost=0", b"lost=1"),
+                   (b"control=0x15", b"control=0x1d"), (b"count=19", b"count=18"),
+                   (b"bad=0\nMARK", b"bad=1\nMARK"), (b"24836", b"24835"),
+                   (b"arm=padded", b"arm=immediate"), (b"3:32:24576", b"3:32:24575"),
+                   (b"cases=4", b"cases=1"), (b"1:10:192", b"1:10:191")]
+        for old, new in changes:
+            trace = pi_fixture().replace(old, new, 1)
+            self.assertNotEqual(trace, pi_fixture())
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("pi", trace)
 
 
 if __name__ == "__main__":

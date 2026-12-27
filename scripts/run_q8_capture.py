@@ -28,6 +28,7 @@ IMAGES = {
     "idle": (131072, "8d6d74d3ca20ffa012089ba9bd24532344062bde789c68ae52cb19bc3cc5dc66"),
     "reduce": (540672, "6530bc988b9affaa2794a189794330ab93cc9999a9d86d878fdbee6c9e96a541"),
     "select": (262144, "30a3e8e5caf12cd5b3d9187032398ca16acc6b165631db916b26af7294eef76b"),
+    "pi": (507904, "407aa1808636c81bc0427a2464083c9b12b4399a2e194fc4ec018952a86d27db"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
@@ -149,15 +150,15 @@ class Wire:
         return digest(self.exchange(b"m", *SAVE_REGION))
 
     def result(self, fixture, deadline):
-        terminal = logs.TERMINALS[fixture].encode()
+        terminals = tuple(t.encode() for t in logs.terminals(fixture))
         while True:
             data = logs.unpad(self.text)
-            if terminal in data.splitlines() and data.endswith(b"\n"):
+            if data.endswith(b"\n") and any(t in data.splitlines() for t in terminals):
                 return logs.verify(fixture, data)
             if self.frame(deadline):
                 raise ValueError("unexpected response during capture")
-            if any(row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"SAVE_DMA_COMPLETE,"))
-                   and row != terminal for row in logs.unpad(self.text).split(b"\n")[:-1]):
+            if any(row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,", b"SAVE_DMA_COMPLETE,"))
+                   and row.rstrip(b"\r") not in terminals for row in logs.unpad(self.text).split(b"\n")[:-1]):
                 raise ValueError("wrong or unsuccessful guest terminal")
 
 
@@ -198,7 +199,8 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
         raise ValueError("SRAM changed during run")
     # The state reads may also deliver debug packets queued after END.
     receipt["result"] = logs.verify(target, wire.text)
-    receipt["terminal"] = logs.TERMINALS[target]
+    receipt["terminal"] = (logs.q8_pi_log.FALLBACK if target == "pi" and
+                           receipt["result"]["mode"] == "fallback" else logs.TERMINALS[target])
     receipt["state"] = target
 
 
@@ -241,7 +243,7 @@ def run(args, *, session, serial, revision, physical=False):
                 previous.get("evidence") != mode + "-capture" or
                 previous.get("serial") != args.serial or
                 previous.get("rom_zhash") != IMAGES[start][1] or
-                previous.get("terminal") != logs.TERMINALS[start] or
+                previous.get("terminal") not in logs.terminals(start) or
                 not previous.get("sram_before") or
                 previous["sram_before"] != previous.get("sram_after")):
             raise ValueError("previous receipt does not establish a successful matching run")
