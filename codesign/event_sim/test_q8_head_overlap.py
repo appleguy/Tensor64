@@ -1,6 +1,6 @@
 import unittest
 
-from .q8_head_overlap import layout, schedule
+from .q8_head_overlap import BAND_BYTES, PAGE_BYTES, layout, page_fragments, schedule
 
 
 class HeadOverlap(unittest.TestCase):
@@ -30,3 +30,9 @@ class HeadOverlap(unittest.TestCase):
         self.assertEqual(head["dense_requests"], 446)
         self.assertEqual(head["padding_bytes"], 6_656_000)
         self.assertEqual(head["payload_bytes"], 26_112_000)
+        for band in range(250):
+            parts = page_fragments(band, aligned=False)
+            self.assertEqual(sum(parts), BAND_BYTES)
+            self.assertLessEqual((band * BAND_BYTES) % PAGE_BYTES + parts[0], PAGE_BYTES)
+            self.assertTrue(all(part % 2048 == 0 for part in parts))
+        self.assertEqual(page_fragments(1, aligned=False), (26_624, 77_824))
