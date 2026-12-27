@@ -31,7 +31,11 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
 /* Each arm repeats the same exact 64 KiB payload. Shorter bursts only
  * change how often the guest can poll, refill and release an expert band. */
 #if defined(SDOV_CADENCE) || !defined(__mips__)
-static const unsigned intervals[] = {16384, 32768, PI_LIMIT};
+static const unsigned intervals[] = {16384, 32768,
+#ifndef SDOV_CONSUMER
+                                     PI_LIMIT,
+#endif
+};
 static unsigned background_offset(unsigned pos)
 {
     return ROM_OFFSET + pos % PI_LIMIT;
@@ -91,6 +95,20 @@ static unsigned background_bad(const uint8_t *data)
     }
     return bad;
 }
+
+#if defined(SDOV_CONSUMER) || !defined(__mips__)
+enum { CACHE_LINE_BYTES = 16, EMPTY_LIMIT = 512 };
+_Static_assert(GATE_BYTES % CACHE_LINE_BYTES == 0 && DOWN_BYTES % CACHE_LINE_BYTES == 0,
+               "consumer invalidation must not share boundary lines");
+
+static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *words, unsigned bytes)
+{
+    uint32_t sum = 0;
+    for (unsigned i = 0; i < bytes / sizeof(*words); ++i)
+        sum += words[i];
+    return sum;
+}
+#endif
 
 #ifndef __mips__
 #include <assert.h>
@@ -156,6 +174,18 @@ int main(int argc, char **argv)
     }
     printf("SDOV,HOST,jobs=%u,bands=%u,page_splits=%u,ring_patterns=%u\n",
            JOBS, BANDS, splits, RING_USABLE);
+    static uint32_t words[GATE_BYTES / sizeof(uint32_t)];
+    for (unsigned band = 0; band < BANDS; ++band) {
+        unsigned bytes = band_size(band);
+        unsigned n = bytes / sizeof(*words);
+        for (unsigned i = 0; i < n; ++i)
+            words[i] = UINT32_MAX - i;
+        uint32_t expected = (uint32_t)(n * (uint64_t)UINT32_MAX - n * (uint64_t)(n - 1) / 2);
+        assert(sum_words(words, bytes) == expected);
+        words[n - 1] ^= 0x10000;
+        assert(sum_words(words, bytes) == expected - 0x10000);
+    }
+    printf("SDOV,HOST,checksum_bands=%u,empty_limit=%u\n", BANDS, EMPTY_LIMIT);
     return 0;
 }
 
@@ -175,20 +205,43 @@ enum {
     FAST_CTL = 0x1fff0040, SL_CTL = 0x1fff0050, SL_TAIL = 0x1fff0054, SL_RING = 0x1fff0800,
     FW_STATUS = 0x1fff0000, FW_ARG0 = 0x1fff0004, FW_ARG1 = 0x1fff0008,
     LIST_ON = 1u << 31, LIST_ERROR = 1u << 30, LIST_BUSY = 1u << 15,
+#ifdef SDOV_CONSUMER
+    RECORD_CAPACITY = 1536,
+#else
     RECORD_CAPACITY = 512,
+#endif
 };
 
-typedef struct { uint32_t start, end; } span;
-typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND } event_kind;
+typedef struct {
+    uint32_t start, end;
+#ifdef SDOV_CONSUMER
+    uint32_t status;
+#endif
+} span;
+typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
+#ifdef SDOV_CONSUMER
+               , CONSUME, IDLE
+#endif
+} event_kind;
 typedef struct {
     span time;
     unsigned first, n, offset, part;
     event_kind kind;
+#ifdef SDOV_CONSUMER
+    span outer;
+    uint32_t sum, scan;
+    bool ok;
+#endif
 } event;
 typedef struct {
     uint32_t start, end, issue, observe;
     unsigned used, polls;
     bool overflow;
+#ifdef SDOV_CONSUMER
+    unsigned empty, empty_omitted;
+    uint32_t empty_omitted_count;
+    bool consume;
+#endif
 } case_result;
 
 static event events[RECORD_CAPACITY];
@@ -200,6 +253,11 @@ static bool timing_tuned, list_active, fast_armed;
 static unsigned background_stride;
 _Static_assert(RECORD_CAPACITY >= 2 * JOBS + 37 + BACKGROUND_BYTES / 16384,
                "capture must fit even if every job gets its own publication and observation");
+#endif
+#ifdef SDOV_CONSUMER
+static uint32_t band_checksums[BANDS];
+_Static_assert(RECORD_CAPACITY > 2 * JOBS + 37 + BACKGROUND_BYTES / 16384 + BANDS + 2 * EMPTY_LIMIT,
+               "include capped empty polls and idle intervals plus one failed record");
 #endif
 
 static inline uint32_t stamp(void)
@@ -265,7 +323,12 @@ static bool dma(const volatile void *ram, uint32_t cart, unsigned size, bool inp
         *PI_RD_LEN = size - 1;
     bool idle = pi_idle();
     time->end = stamp();
+#ifdef SDOV_CONSUMER
+    time->status = *PI_STATUS;
+    bool ok = idle && !(time->status & 7);
+#else
     bool ok = idle && !(*PI_STATUS & 4);
+#endif
     *PI_STATUS = ok ? 2 : 3;
     return ok;
 }
@@ -411,12 +474,32 @@ static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs)
 
 static bool poll(case_result *r, unsigned *observed, unsigned sent)
 {
+#ifdef SDOV_CONSUMER
+    uint32_t status = 0;
+#else
     uint32_t status;
+#endif
     span elapsed = {.start = stamp()};
     bool ok = cart_read(SL_CTL, &status);
     elapsed.end = stamp();
     ++r->polls;
     r->observe += elapsed.end - elapsed.start;
+#ifdef SDOV_CONSUMER
+    unsigned first = *observed;
+    unsigned count = head_advance(first, status);
+    ok = ok && (status & LIST_ON) && !(status & LIST_ERROR) &&
+         count <= sent - first && (status & 63) == sent % RING_SLOTS;
+    if (ok && !count && ++r->empty > EMPTY_LIMIT) {
+        ++r->empty_omitted;
+        r->empty_omitted_count += elapsed.end - elapsed.start;
+        return true;
+    }
+    if (ok)
+        *observed += count;
+    elapsed.status = status;
+    return add_event(r, (event){.time = elapsed, .first = first, .n = ok ? count : 0,
+                                .offset = (status >> 16) & 63, .part = sent, .kind = HEAD, .ok = ok}) && ok;
+#else
     if (!ok || !(status & LIST_ON) || (status & LIST_ERROR))
         return false;
     unsigned first = *observed;
@@ -426,7 +509,56 @@ static bool poll(case_result *r, unsigned *observed, unsigned sent)
     *observed += count;
     return !count || add_event(r, (event){.time = elapsed, .first = first, .n = count,
                                          .offset = (status >> 16) & 63, .kind = HEAD});
+#endif
 }
+
+#ifdef SDOV_CONSUMER
+static bool capture_pi(case_result *r, event e, void *dest)
+{
+    e.outer.start = stamp();
+    e.ok = dma(dest, ROM_PI + e.offset, e.n, true, true, &e.time);
+    e.outer.end = stamp();
+    return add_event(r, e) && e.ok;
+}
+
+static bool consume_band(case_result *r, unsigned band, unsigned end)
+{
+    unsigned bytes = band_size(band);
+    unsigned offset = end - bytes;
+    volatile uint32_t *cached = CachedAddr(expert + offset);
+    event e = {.kind = CONSUME, .first = band, .n = bytes, .offset = offset};
+    e.time.start = stamp();
+    /* PI and the poison fill use the uncached alias. This alias is read-only. */
+    data_cache_hit_invalidate(cached, bytes);
+    e.scan = stamp();
+    e.sum = sum_words(cached, bytes);
+    e.time.end = stamp();
+    return add_event(r, e);
+}
+
+static unsigned calibrate_consumer(void)
+{
+    unsigned errors = 0, offset = 0;
+    for (unsigned band = 0; band < BANDS; ++band) {
+        unsigned bytes = band_size(band);
+        volatile uint32_t *cached = CachedAddr(oracle + offset);
+        data_cache_hit_invalidate(cached, bytes);
+        disable_interrupts();
+        uint32_t expected = sum_words(cached, bytes);
+        uint32_t lo = stamp();
+        uint32_t sum = sum_words(cached, bytes);
+        uint32_t hi = stamp();
+        enable_interrupts();
+        band_checksums[band] = expected;
+        debugf("SDOV,CONSUMER_CAL,band=%u,offset=0x%08x,bytes=%u,lo=%lu,hi=%lu,sum=0x%08lx,ok=%d\n",
+               band, offset, bytes, (unsigned long)lo, (unsigned long)hi,
+               (unsigned long)sum, sum == expected);
+        errors += sum != expected;
+        offset += bytes;
+    }
+    return errors;
+}
+#endif
 
 static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 {
@@ -434,6 +566,9 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
     unsigned offset = 0, band_end = band_size(0), bg = 0;
     r->start = stamp();
     while (observed < JOBS || band < BANDS || bg < bg_bytes) {
+#ifdef SDOV_CONSUMER
+        unsigned finished = BANDS;
+#endif
         if (stamp() - r->start >= TICKS_FROM_MS(2500))
             return false;
         unsigned jobs = jobs_to_send(sent, observed);
@@ -444,11 +579,18 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             unsigned cart_offset = CART_SCRATCH + offset;
             unsigned n = burst_size(cart_offset, band_end - offset);
             event e = {.kind = PI_EXPERT, .first = band, .part = part, .offset = cart_offset, .n = n};
+#ifdef SDOV_CONSUMER
+            if (!capture_pi(r, e, expert + offset))
+#else
             if (!dma(expert + offset, ROM_PI + cart_offset, n, true, true, &e.time) || !add_event(r, e))
+#endif
                 return false;
             offset += n;
             ++part;
             if (offset == band_end) {
+#ifdef SDOV_CONSUMER
+                finished = band;
+#endif
                 if (++band < BANDS)
                     band_end += band_size(band);
                 part = 0;
@@ -460,15 +602,31 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #else
             event e = {.kind = PI_BACKGROUND, .first = bg / PI_LIMIT, .offset = ROM_OFFSET, .n = PI_LIMIT};
 #endif
-            if (!dma(background + bg, ROM_PI + e.offset, e.n, true, true, &e.time) ||
-                !add_event(r, e))
+#ifdef SDOV_CONSUMER
+            if (!capture_pi(r, e, background + bg))
+#else
+            if (!dma(background + bg, ROM_PI + e.offset, e.n, true, true, &e.time) || !add_event(r, e))
+#endif
                 return false;
             bg += e.n;
         } else {
+#ifdef SDOV_CONSUMER
+            if (band == 0 && part == 0 && r->empty < EMPTY_LIMIT) {
+                event e = {.kind = IDLE, .time.start = stamp()};
+                wait_ticks(TICKS_FROM_US(50));
+                e.time.end = stamp();
+                if (!add_event(r, e))
+                    return false;
+            } else
+#endif
             wait_ticks(TICKS_FROM_US(50));
         }
         if (observed < sent && !poll(r, &observed, sent))
             return false;
+#ifdef SDOV_CONSUMER
+        if (r->consume && finished != BANDS && !consume_band(r, finished, offset))
+            return false;
+#endif
     }
     return true;
 }
@@ -484,21 +642,54 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
                    name, bg, e->first, e->n, lo, hi);
             break;
         case HEAD:
+#ifdef SDOV_CONSUMER
+            debugf("SDOV,HEAD,case=%s,bg=%u,first=%u,jobs=%u,lo=%lu,hi=%lu,head=%u,sent=%u,status=0x%08lx,ok=%d\n",
+                   name, bg, e->first, e->n, lo, hi, e->offset, e->part,
+                   (unsigned long)e->time.status, e->ok);
+#else
             debugf("SDOV,HEAD,case=%s,bg=%u,first=%u,jobs=%u,lo=%lu,hi=%lu,head=%u\n",
                    name, bg, e->first, e->n, lo, hi, e->offset);
+#endif
             break;
+#ifdef SDOV_CONSUMER
+        case CONSUME:
+            debugf("SDOV,CONSUME,case=%s,bg=%u,band=%u,offset=0x%08x,bytes=%u,lo=%lu,scan=%lu,hi=%lu,"
+                   "sum=0x%08lx,expected=0x%08lx,ok=%d\n",
+                   name, bg, e->first, e->offset, e->n, lo, (unsigned long)e->scan, hi,
+                   (unsigned long)e->sum, (unsigned long)band_checksums[e->first],
+                   e->sum == band_checksums[e->first]);
+            break;
+        case IDLE:
+            debugf("SDOV,IDLE,case=%s,bg=%u,lo=%lu,hi=%lu\n", name, bg, lo, hi);
+            break;
+#endif
         default:
+#ifdef SDOV_CONSUMER
+            debugf("SDOV,PI,case=%s,bg=%u,kind=%s,index=%u,part=%u,offset=0x%08x,bytes=%u,start=%lu,end=%lu,"
+                   "lo=%lu,hi=%lu,status=0x%08lx,ok=%d\n",
+                   name, bg, e->kind == PI_EXPERT ? "expert" : "background",
+                   e->first, e->part, e->offset, e->n, lo, hi, (unsigned long)e->outer.start,
+                   (unsigned long)e->outer.end, (unsigned long)e->time.status, e->ok);
+#else
             debugf("SDOV,PI,case=%s,bg=%u,kind=%s,index=%u,part=%u,offset=0x%08x,bytes=%u,start=%lu,end=%lu\n",
                    name, bg, e->kind == PI_EXPERT ? "expert" : "background",
                    e->first, e->part, e->offset, e->n, lo, hi);
+#endif
             break;
         }
     }
 }
 
+#ifdef SDOV_CONSUMER
+static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
+{
+    case_result r = {.consume = consume};
+    const bool full = false;
+#else
 static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 {
     case_result r = {0};
+#endif
 #ifdef SDOV_CADENCE
     set_guards(expert, SD_BYTES);
     set_guards(background, bg);
@@ -538,13 +729,35 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     }
     bool disarmed = !list_active && !fast_armed && !timing_tuned;
     unsigned errors = !ok + cleanup_failed + (sd_bad != 0) + (pi_bad != 0);
+#ifdef SDOV_CONSUMER
+    unsigned checksum_bad = 0, consumed = 0;
+    for (unsigned i = 0; i < r.used; ++i) {
+        const event *e = &events[i];
+        if (e->kind == CONSUME) {
+            ++consumed;
+            checksum_bad += e->sum != band_checksums[e->first];
+        }
+    }
+    checksum_bad += consumed != (consume ? BANDS : 0);
+    errors += checksum_bad != 0;
+    debugf("SDOV,CONSUMER_ARM,case=%s,bg=%u,enabled=%d\n", name, bg, consume);
+#endif
     debugf("SDOV,CASE,case=%s,bg=%u,lba=%lu,start=%lu\n",
            name, bg, (unsigned long)lba, (unsigned long)r.start);
     report_events(&r, name, bg);
+#ifdef SDOV_CONSUMER
+    debugf("SDOV,CASE_END,case=%s,bg=%u,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
+           "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u,checksum_bad=%u,empty=%u,"
+           "empty_omitted=%u,empty_omitted_count=%lu\n",
+           name, bg, (unsigned long)r.end, (unsigned long)r.issue, (unsigned long)r.observe,
+           (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow, errors,
+           checksum_bad, r.empty, r.empty_omitted, (unsigned long)r.empty_omitted_count);
+#else
     debugf("SDOV,CASE_END,case=%s,bg=%u,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
            "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u\n",
            name, bg, (unsigned long)r.end, (unsigned long)r.issue, (unsigned long)r.observe,
            (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow, errors);
+#endif
     return errors == 0;
 }
 
@@ -587,7 +800,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_CADENCE
+#ifdef SDOV_CONSUMER
+    debugf("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
+#elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
 #endif
 
@@ -630,8 +845,15 @@ int main(void)
     if (reason) {
         debugf("SDOV,UNSUPPORTED,reason=%s\n", reason);
     } else {
+#ifdef SDOV_CONSUMER
+        static const char *const names[] = {"off0", "on1", "on2", "off3"};
+#else
         static const char *const names[] = {"full0", "band1", "band2", "full3"};
+#endif
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
+#ifdef SDOV_CONSUMER
+        errors += calibrate_consumer();
+#endif
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
 #ifdef SDOV_CADENCE
         for (unsigned b = 0; b < sizeof(intervals)/sizeof(intervals[0]) && !errors; ++b) {
@@ -643,7 +865,11 @@ int main(void)
 #endif
             for (unsigned i = 0; i < 4 && !errors; ++i) {
                 ++cases;
+#ifdef SDOV_CONSUMER
+                errors += !measure(names[i], lba, bg, i == 1 || i == 2);
+#else
                 errors += !measure(names[i], lba, i == 0 || i == 3, bg);
+#endif
             }
         }
     }
