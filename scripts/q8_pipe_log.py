@@ -55,9 +55,9 @@ def _board(rows, dense):
     return b
 
 
-def _dense_band(rows, r, index, *, pipeline=False):
-    b = _read(rows, "BAND", "pass band slot chunks first_part compute_lo compute_hi "
-              "sp_in run_wait sp_out reduce winner")
+def _dense_band(rows, r, index, *, pipeline=False, lean=False):
+    stages = "" if lean else "sp_in run_wait sp_out reduce "
+    b = _read(rows, "BAND", f"pass band slot chunks first_part compute_lo compute_hi {stages}winner")
     prefix = min(104448, 131072 - (index * 104448) % 131072)
     pieces = [(0, 0, prefix)]
     if prefix < 104448:
@@ -68,7 +68,8 @@ def _dense_band(rows, r, index, *, pipeline=False):
             r["pass"], index, index % 2, (15, 31)[index % 2], len(pieces), pieces[0][0]):
         raise ValueError("wrong packed band, slot, count or winner")
     if pipeline:
-        stage = _read(rows, "TILE", "pass band setup probe winner_count launches reads early fill drain")
+        stamps = "" if lean else "setup probe winner_count "
+        stage = _read(rows, "TILE", f"pass band {stamps}launches reads early fill drain")
         early = 0 if r["mode"] == "serial" else 47
         if (stage["pass"], stage["band"], stage["launches"], stage["reads"],
                 stage["early"], stage["fill"], stage["drain"]) != (r["pass"], index, 48, 48, early, 1, 1):
@@ -98,6 +99,9 @@ def _dense_band(rows, r, index, *, pipeline=False):
         raise ValueError("consumer before final fragment")
     b.update(parts=parts, wait=sum(p["wait"] for p in parts),
              launch=sum(p["launch"] for p in parts))
+    if lean:
+        b["compute"] = b["compute_hi"] - b["compute_lo"]
+        return b
     return _compute(b)
 
 
@@ -162,9 +166,10 @@ def _probe_costs(probes, bands):
         if not prior["compute_lo"] <= p["lo"] < p["hi"] <= prior["compute_hi"]:
             raise ValueError("checkpoint outside the producing compute interval")
         duration = p["hi"] - p["lo"]
-        if duration >= prior["setup_and_winner"]:
+        if duration >= prior.get("setup_and_winner", prior["compute"]):
             raise ValueError("checkpoint overlaps recorded reducer stages")
-        prior["setup_and_winner"] -= duration
+        if "setup_and_winner" in prior:
+            prior["setup_and_winner"] -= duration
         occupied += duration
         if p["result"] == "hit":
             if (first["join_status"] != p["status"] or first["join_lo"] < p["lo"]
@@ -179,7 +184,7 @@ def _probe_costs(probes, bands):
                 probe_control=occupied-nested_wait-nested_launch, nested_fragment=hidden)
 
 
-def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
+def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
@@ -187,7 +192,7 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
     probes = _probes(rows, r, n) if mode == "checkpoint" or pipeline else {}
     if mode in DENSE or checkpoint:
-        bands = [_dense_band(rows, r, i, pipeline=pipeline) for i in range(n)]
+        bands = [_dense_band(rows, r, i, pipeline=pipeline, lean=lean) for i in range(n)]
     else:
         bands = [_band(rows, r, i) for i in range(n)]
     if bands[0]["launch_lo"] != 0:
@@ -214,7 +219,7 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
         parts["compute_without_probe"] = parts["compute"] - parts["probe_count"]
         if parts["other"] < 0:
             raise ValueError("overlapping pipeline intervals")
-    if pipeline:
+    if pipeline and not lean:
         for i, band in enumerate(bands):
             stage = band["tile"]
             p = probes.get(i+1)
@@ -224,7 +229,9 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
                     not stage["setup"] or not stage["winner_count"] or
                     band["setup_and_winner"] != stage["setup"]+stage["winner_count"]):
                 raise ValueError("tile stage partition does not close")
-        for k in ("setup", "winner_count", "launches", "reads", "early", "fill", "drain"):
+    if pipeline:
+        stages = () if lean else ("setup", "winner_count")
+        for k in (*stages, "launches", "reads", "early", "fill", "drain"):
             parts["tile_"+k] = sum(b["tile"][k] for b in bands)
     parts["first_fill"] = bands[0]["join_hi"]
     parts["drain"] = bands[-1]["compute"]
@@ -240,8 +247,13 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False):
         if checkpoint:
             parts["extra_exposed"] = parts["extra_occupied"] - parts["nested_fragment"]
             parts["busy_suffix"] = sum(bool(p["join_status"] & 3) for p in follow)
-    for k in (*STAGES, "setup_and_winner"):
-        parts[k] = sum(b[k] for b in bands)
+    if lean:
+        # Both intervals are already included in the whole-band bracket on a hit.
+        parts["pi_outside_compute"] = (parts["launch"] + parts["wait"] -
+                                       parts["nested_launch"] - parts["nested_wait"])
+    else:
+        for k in (*STAGES, "setup_and_winner"):
+            parts[k] = sum(b[k] for b in bands)
     return dict(**r, bands=bands, counts=parts)
 
 
@@ -314,7 +326,8 @@ def _tile_splits(cases):
     return result
 
 
-def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False):
+def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False, lean=False):
+    pipeline = pipeline or lean
     period = period or pipeline
     n = PERIOD if period else N
     checkpoint = checkpoint or period
@@ -330,6 +343,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         raise ValueError("unexpected packed placement")
     if pipeline and (not rows or rows.popleft() != TILE_PLAN.split(",")):
         raise ValueError("unexpected one-scratch plan")
+    if lean and (not rows or rows.popleft() != ["Q8PIPE", "TIMING", "scope=band", "stages=absent"]):
+        raise ValueError("missing whole-band timing declaration")
     if image:
         boot = sum(board[k] << (8*i) for i, k in enumerate(("lat", "pwd", "pgs", "rls")))
         fast, trace = image["fast_raw"] >> 16, image["trace_raw"] >> 16
@@ -342,7 +357,7 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
-        case = _case(rows, number, mode, checkpoint, n, pipeline)
+        case = _case(rows, number, mode, checkpoint, n, pipeline, lean)
         if profile:
             case["profile"] = profile
         cases.append(case)
@@ -366,6 +381,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     baseline, alternative = summary[order[0]], summary[order[len(order)//2]]
     delta = {k: baseline[k] - alternative[k] for k in baseline}
     result = dict(mode="boot", vector_prep=prep, board=board, cases=cases, **summary, saved=delta)
+    if lean:
+        result.update(timing_scope="band", stages_measured=False)
     if pipeline:
         result["fixed_saved"] = {k: baseline[k]-summary["tile"][k] for k in baseline}
         result["retiming_saved"] = {k: summary["tile"][k]-alternative[k] for k in baseline}

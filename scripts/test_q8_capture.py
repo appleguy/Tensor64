@@ -189,7 +189,8 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def dense_fixture(checkpoint=False, period=False, pipeline=False):
+def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
+    pipeline = pipeline or lean
     period = period or pipeline
     n = 64 if period else 8
     checkpoint = checkpoint or period
@@ -202,6 +203,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False):
         modes = ("serial", "tile", "retimed", "retimed", "tile", "serial")
         rows.append("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
+        if lean:
+            rows.append("Q8PIPE,TIMING,scope=band,stages=absent")
     for p, mode in enumerate(modes):
         total = n*1000
         key = f"pass={p},mode={mode}"
@@ -229,14 +232,16 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False):
             t = i*1000
             order = [0] if size == 104448 else (
                 [1, 0] if mode != "file_order" and size < 52224 else [0, 1])
+            stages = "" if lean else "sp_in=20,run_wait=30,sp_out=10,reduce=100,"
             rows.append(f"Q8PIPE,BAND,pass={p},band={i},slot={i%2},chunks={len(order)},"
                         f"first_part={order[0]},compute_lo={t+500},compute_hi={t+800},"
-                        f"sp_in=20,run_wait=30,sp_out=10,reduce=100,winner={15 if i%2==0 else 31}")
+                        f"{stages}winner={15 if i%2==0 else 31}")
             if pipeline:
                 probe = 55 if i+1 < n and sizes[i+1] < 104448 else 0
                 early = 0 if mode == "serial" else 47
-                rows.append(f"Q8PIPE,TILE,pass={p},band={i},setup={120-probe},probe={probe},"
-                            f"winner_count=20,launches=48,reads=48,early={early},fill=1,drain=1")
+                stamps = "" if lean else f"setup={120-probe},probe={probe},winner_count=20,"
+                rows.append(f"Q8PIPE,TILE,pass={p},band={i},{stamps}launches=48,reads=48,"
+                            f"early={early},fill=1,drain=1")
             for j, part in enumerate(order):
                 a = (t-600 if i else 0) if j == 0 else t+200
                 b = t + 20 + j*200
@@ -1292,6 +1297,7 @@ class Capture(unittest.TestCase):
                        "period": b"T64STATUS1T64WORK1period",
                        "period-tile": b"T64STATUS1T64WORK1period-tile",
                        "period-tile-clear": b"T64STATUS1T64WORK1period-tile-clear",
+                       "period-tile-lean": b"T64STATUS1T64WORK1period-tile-lean",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1594,6 +1600,30 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("period-tile", raw.replace(old, new, 1))
+
+    def test_lean_dense_checks_full_bands_and_charges_nested_pi_once(self):
+        raw = dense_fixture(lean=True)
+        result = runner.logs.verify("period-tile-lean", raw)
+        self.assertFalse(result["stages_measured"])
+        self.assertEqual(result["timing_scope"], "band")
+        self.assertEqual(len(result["splits"]), 50)
+        for case in result["cases"]:
+            counts = case["counts"]
+            self.assertEqual(case["total"], counts["compute"] + counts["pi_outside_compute"] + counts["other"])
+            self.assertEqual(counts["hits"] + counts["misses"], 50)
+            self.assertGreater(counts["misses"], 0)
+            self.assertGreater(counts["nested_launch"], 0)
+            for key in ("sp_in", "sp_out", "reduce", "run_wait", "setup_and_winner", "tile_setup"):
+                self.assertNotIn(key, counts)
+        with self.assertRaises(ValueError):
+            runner.logs.verify("period-tile-clear", raw)
+        for old, new in ((b"stages=absent", b"stages=measured"), (b"early=47", b"early=46"),
+                         (b"winner=15", b"reduce=0,winner=15"), (b"launches=48", b"setup=0,launches=48"),
+                         (b"tile=33,lo=600", b"tile=33,lo=499"),
+                         (b"lo=600,hi=655", b"lo=600,hi=801")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("period-tile-lean", raw.replace(old, new, 1))
 
     def test_period_has_every_split_twice(self):
         self.assertEqual(runner.ROM_LIMIT, 0x6e0000)
