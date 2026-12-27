@@ -11,9 +11,12 @@ DENSE = ("file_order", "larger_first", "larger_first", "file_order")
 CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
 PIPELINED = ("serial", "tile", "retimed", "retimed", "tile", "serial")
 FULL_ORDER = ("serial", "retimed", "retimed", "serial")
+RESIDENT_ORDER = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
 TILE_FIELDS = ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1"
 TILE_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(PIPELINED) + TILE_FIELDS
 FULL_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(FULL_ORDER) + TILE_FIELDS
+RESIDENT_TILES = "Q8PIPE,TILE_PLAN,order=" + "/".join(RESIDENT_ORDER) + TILE_FIELDS
+RESIDENT_PLAN = "Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16"
 FULL_BANDS = 250
 N = 8
 PERIOD = 64  # 51 units of 2 KiB per band, 64 per cartridge page.
@@ -23,6 +26,13 @@ RETIMED = (
     31, 25, 37, 0, 42, 30, 27, 38, 0, 41, 29, 28, 38, 0, 39, 28,
     28, 40, 0, 39, 27, 29, 38, 0, 38, 26, 30, 41, 0, 37, 26, 31,
     43, 0, 36, 25, 32, 44, 0, 36, 24, 32, 44, 0, 35, 23, 33, 0,
+)
+# .272 incoming-band schedule for the shorter resident-input loop.
+ADJUSTED = (
+    0, 35, 25, 37, 0, 47, 34, 26, 39, 0, 47, 34, 27, 39, 0, 45,
+    33, 27, 40, 0, 45, 32, 29, 41, 0, 44, 31, 30, 41, 0, 42, 30,
+    30, 43, 0, 42, 29, 31, 41, 0, 41, 28, 32, 44, 0, 40, 28, 33,
+    46, 0, 39, 27, 34, 47, 0, 39, 26, 34, 47, 0, 38, 25, 35, 0,
 )
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
@@ -147,8 +157,10 @@ def _tiles(n):
 def _probes(rows, r, n):
     probes = {}
     for band, tile in _tiles(n):
-        if r["mode"] == "retimed":
+        if r["mode"] in ("retimed", "resident"):
             tile = RETIMED[band % PERIOD]
+        elif r["mode"] == "adjusted":
+            tile = ADJUSTED[band % PERIOD]
         p = _read(rows, "PROBE", "pass band tile lo hi status result")
         if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
                 or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
@@ -198,7 +210,30 @@ def _merge(rows, case):
     return dict(g, gap=gap)
 
 
-def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False):
+def _resident_setup(rows, case):
+    """The IMEM and input brackets precede mode 6 and the first PI launch."""
+    kernel = _read(rows, "KERNEL", "pass mode lo hi total")
+    act = _read(rows, "ACT", "pass mode lo hi total writeback preload")
+    for row in (kernel, act):
+        if ((row["pass"], row["mode"]) != (case["pass"], case["mode"]) or
+                row["total"] != (row["hi"]-row["lo"]) & MASK):
+            raise ValueError("incorrect dense setup identity or duration")
+    # Use the first PI launch as origin even when CP0 Count wraps in setup.
+    k0, k1, a0, a1 = [(case["start"]-row[key]) & MASK
+                      for row in (kernel, act) for key in ("lo", "hi")]
+    preload = 0 if case["mode"] == "retimed" else 1536
+    if (not 2**31 > k0 >= k1 >= a0 >= a1 > 0 or
+            (act["writeback"], act["preload"]) != (1536, preload)):
+        raise ValueError("invalid kernel order or DMEM activation preload")
+    case.update(kernel=kernel, activation=act)
+    # Keep the variable profile/VI alignment gap separate from performed work.
+    return dict(kernel_count=kernel["total"], activation_count=act["total"],
+                setup_gap=k1-a0+a1, with_activation=case["total"]+act["total"],
+                with_kernel_and_activation=case["total"]+kernel["total"]+act["total"],
+                through_setup_and_case=k0+case["total"])
+
+
+def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False, resident=False):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
@@ -206,6 +241,7 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False)
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
     if n == FULL_BANDS:
         r["global"] = _merge(rows, r)
+    setup = _resident_setup(rows, r) if resident else {}
     probes = _probes(rows, r, n) if mode == "checkpoint" or pipeline else {}
     if mode in DENSE or checkpoint:
         bands = [_dense_band(rows, r, i, pipeline=pipeline, lean=lean) for i in range(n)]
@@ -281,6 +317,7 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False)
     else:
         for k in (*STAGES, "setup_and_winner"):
             parts[k] = sum(b[k] for b in bands)
+    parts.update(setup)
     return dict(**r, bands=bands, counts=parts)
 
 
@@ -342,6 +379,8 @@ def _tile_splits(cases):
         first, second = cases[0]["bands"][band]["parts"]
         item = dict(band=band, first_bytes=first["bytes"], second_bytes=second["bytes"],
                     original_tile=original, retimed_tile=RETIMED[band % PERIOD])
+        if cases[0]["mode"] == "retimed" and any(c["mode"] == "adjusted" for c in cases):
+            item["adjusted_tile"] = ADJUSTED[band % PERIOD]
         for case in cases:
             probe = case["probes"][i]
             a, b = case["bands"][band]["parts"]
@@ -378,23 +417,28 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False):
 
 
 def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
-           lean=False, full=False):
-    lean = lean or full
+           lean=False, full=False, resident=False):
+    lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
     n = FULL_BANDS if full else PERIOD if period else N
     checkpoint = checkpoint or period
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
+    plan = FULL_PLAN if full else TILE_PLAN if pipeline else None
     image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n,
-                                 tile_plan=FULL_PLAN if full else TILE_PLAN if pipeline else None, lean=lean)
+                                 tile_plan=RESIDENT_TILES if resident else plan, lean=lean)
     cases = []
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
     if full:
         order = FULL_ORDER
+    if resident:
+        if not rows or rows.popleft() != RESIDENT_PLAN.split(","):
+            raise ValueError("unexpected resident DMEM layout")
+        order = RESIDENT_ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
-        case = _case(rows, number, mode, checkpoint, n, pipeline, lean)
+        case = _case(rows, number, mode, checkpoint, n, pipeline, lean, resident)
         if profile:
             case["profile"] = profile
         cases.append(case)
@@ -412,6 +456,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
                          miss_wait=sum(s["wait"] for v, s in suffixes if v == "busy")/len(group))
         wall = mean(c["total"] for c in group)
         summary[mode] = dict(**parts, wall=wall, with_prep=wall + prep["total"])
+        if resident:
+            summary[mode]["with_prep_and_activation"] = parts["with_activation"] + prep["total"]
         if full:
             summary[mode]["with_prep_and_merge"] = parts["through_merge"] + prep["total"]
     if not dense:
@@ -426,8 +472,9 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         result["splits"] = _tile_splits(cases)
         result["rows"] = n * 128
     elif pipeline:
-        result["fixed_saved"] = {k: baseline[k]-summary["tile"][k] for k in baseline}
-        result["retiming_saved"] = {k: summary["tile"][k]-alternative[k] for k in baseline}
+        fixed = summary["resident" if resident else "tile"]
+        result["fixed_saved"] = {k: baseline[k]-fixed[k] for k in baseline}
+        result["retiming_saved"] = {k: fixed[k]-alternative[k] for k in baseline}
         result["splits"] = _tile_splits(cases)
     elif period:
         result["splits"] = _split_results(cases)

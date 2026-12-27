@@ -189,8 +189,9 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False):
-    lean = lean or full
+def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
+                  resident=False):
+    lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
     n = 250 if full else 64 if period else 8
@@ -206,10 +207,14 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
             modes = ("serial", "retimed", "retimed", "serial")
         if mixed:
             modes = ("retimed",) * 4
+        if resident:
+            modes = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
             rows.append("Q8PIPE,TIMING,scope=band,stages=absent")
+        if resident:
+            rows.append("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16")
     for p, mode in enumerate(modes):
         total = n*1000
         key = f"pass={p},mode={mode}"
@@ -217,6 +222,13 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                  "restored=0x03071240,fast_on=0x5b060080,fast_end=0x5b060012,fast_off=0x5b000001,ok=1",
                  f"Q8PIPE,CASE,{key},start=0,end={total},total={total},vi_in=180,vi_out=191,"
                  "pi_status=0x0,sp_status=0x3,ok=1"]
+        if resident:
+            # Counter wraps after ACT and just before the first PI transfer.
+            preload = 0 if mode == "retimed" else 1536
+            delta = 10 if preload else 4
+            rows += [f"Q8PIPE,KERNEL,{key},lo=4294967256,hi=4294967266,total=10",
+                     f"Q8PIPE,ACT,{key},lo=4294967276,hi={4294967276+delta},total={delta},"
+                     f"writeback=1536,preload={preload}"]
         if full:
             rows.append(f"Q8PIPE,GLOBAL,pass={p},lo={total+10},hi={total+40},total=30,"
                         "winner=15,value_bits=0x42c975fc")
@@ -229,8 +241,10 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                 if size == 104448:
                     continue
                 tile = expected[max(size, 104448-size)//2048 - 26]
-                if mode == "retimed":
+                if mode in ("retimed", "resident"):
                     tile = runner.logs.q8_pipe_log.RETIMED[band % 64]
+                elif mode == "adjusted":
+                    tile = runner.logs.q8_pipe_log.ADJUSTED[band % 64]
                 lo = 1000*band-400
                 if band % 2:
                     hits.add(band)
@@ -1456,6 +1470,7 @@ class Capture(unittest.TestCase):
                        "period-tile": b"T64STATUS1T64WORK1period-tile",
                        "period-tile-clear": b"T64STATUS1T64WORK1period-tile-clear",
                        "period-tile-lean": b"T64STATUS1T64WORK1period-tile-lean",
+                       "period-resident": b"T64STATUS1T64WORK1period-resident",
                        "full-head": b"T64STATUS1T64WORK1full-head",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
                        "pace": b"T64STATUS1T64WORK1pace",
@@ -1813,6 +1828,31 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("period-tile-lean", raw.replace(old, new, 1))
+
+    def test_resident_activation_and_adjusted_probes(self):
+        raw = dense_fixture(resident=True)
+        result = runner.logs.verify("period-resident", raw)
+        self.assertTrue(result["timing_usable"])
+        self.assertEqual([c["activation"]["preload"] for c in result["cases"]],
+                         [0, 1536, 1536, 1536, 1536, 0])
+        self.assertEqual(result["splits"][0]["adjusted_tile"], 35)
+        self.assertEqual(result["splits"][0]["retimed_tile"], 33)
+        self.assertEqual(result["fixed_saved"]["with_activation"], -6)
+        self.assertEqual(result["retiming_saved"]["with_activation"], 0)
+        for mode in ("retimed", "resident", "adjusted"):
+            p = result[mode]
+            self.assertEqual(p["hits"]+p["misses"], 50)
+            self.assertEqual(p["through_setup_and_case"], p["with_kernel_and_activation"] + p["setup_gap"])
+            self.assertEqual(p["wall"], p["compute"] + p["pi_outside_compute"] + p["other"])
+        for old, new in ((b"pc=0/8/16", b"pc=0/8/12"), (b"writeback=1536,preload=0", b"writeback=1536,preload=1536"),
+                         (b"writeback=1536,preload=1536", b"writeback=1536,preload=0"),
+                         (b"KERNEL,pass=0", b"KERNEL,pass=1"), (b"hi=4294967266", b"hi=4294967265"),
+                         (b"lo=4294967276,hi=4294967280", b"lo=4294967261,hi=4294967265"),
+                         (b"pass=1,band=1,tile=33", b"pass=1,band=1,tile=35"),
+                         (b"pass=2,band=1,tile=35", b"pass=2,band=1,tile=33")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("period-resident", raw.replace(old, new, 1))
 
     def test_mixed_dense_head_separates_card_and_poll(self):
         result = self.invoke("head-sd", output=head_sd_fixture())["result"]

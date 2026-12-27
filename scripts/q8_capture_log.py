@@ -84,6 +84,7 @@ TERMINALS = {
     "period-tile": q8_pipe_log.END,
     "period-tile-clear": q8_pipe_log.END,
     "period-tile-lean": q8_pipe_log.END,
+    "period-resident": q8_pipe_log.END,
     "full-head": q8_pipe_log.END,
     "head-sd": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
@@ -217,12 +218,12 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
     if fixture == "head-sd":
         return q8_mixed_log.verify(relevant)
-    tiled = fixture in ("period-tile", "period-tile-clear", "period-tile-lean", "full-head")
+    tiled = fixture in ("period-tile", "period-tile-clear", "period-tile-lean", "full-head", "period-resident")
     if tiled or fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text", "period"):
         return q8_pipe_log.verify(relevant, tuned=fixture != "pipe", dense=fixture == "dense",
                                   checkpoint=fixture in ("checkpoint", "checkpoint-text"),
                                   period=fixture == "period", pipeline=tiled, lean=fixture == "period-tile-lean",
-                                  full=fixture == "full-head")
+                                  full=fixture == "full-head", resident=fixture == "period-resident")
     if fixture in ("sd", "cadence", "consumer", "volume", "join", "extent", "window", "sd-rsp", "sd-look"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join", extent=fixture == "extent",
