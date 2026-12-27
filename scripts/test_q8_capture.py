@@ -679,10 +679,13 @@ class FakeLink:
         return self.frames.popleft()
 
 
-def placement_fixture(synthetic=False, crossed=False):
+def placement_fixture(synthetic=False, crossed=False, factor=False):
     sd, place = runner.logs.q8_sd_log, runner.logs.q8_sd_place
     lines = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW]
-    lines.extend([place.CROSS_PLACE, place.CROSS_PLAN] if crossed else [place.PLAN])
+    if factor:
+        lines.extend([place.FACTOR_PLACE, place.FACTOR_PLAN])
+    else:
+        lines.extend([place.CROSS_PLACE, place.CROSS_PLAN] if crossed else [place.PLAN])
     if synthetic:
         lines.extend(["SDOV,UNSUPPORTED,reason=sc64_signature", *[sd.RSP_RAW]*3,
                       sd.CACHE_SMOKE, runner.logs.q8_sd_duo.GATE_SMOKE, sd.RSP_SMOKE])
@@ -698,20 +701,25 @@ def placement_fixture(synthetic=False, crossed=False):
                       "SDOV,PLACE_SOURCE,expert=1,offset=4896,lba=14896,sectors=2448"])
     lines.append(place.PREP)
     stamp = sd.MASK-7
-    for name in (place.CROSS_NAMES if crossed else place.NAMES):
+    for name in (place.FACTOR_NAMES if factor else place.CROSS_NAMES if crossed else place.NAMES):
         swap = int(name.startswith("swap"))
         cross = int(name.startswith("cross"))
         lines.append(f"SDOV,PLACE_CASE,case={name},swap={swap},bands=24,calls=384")
         if crossed:
             lines.append(f"SDOV,CROSS_CASE,case={name},cross={cross}")
+        if factor:
+            lines.append(f"SDOV,FACTOR_CASE,case={name},codes={name[0]},scales={name[1]}")
         for expert in range(2):
             slot = expert ^ swap
             operand = "ab"[expert ^ cross]
             for band in range(16, 28):
-                end = (stamp+20+(slot ^ cross)*4) & sd.MASK
+                extra = dict(aa=0, ab=1, ba=2, bb=5)[name[:2]] if factor else 0
+                end = (stamp+20+(slot ^ cross)*4+extra) & sd.MASK
+                suffix = f",input={operand}" if crossed else ""
+                if factor:
+                    suffix = f",codes={name[0]},scales={name[1]}"
                 lines.append(f"SDOV,PLACE_BAND,case={name},expert={expert},band={band},slot={slot},"
-                             f"lo={stamp},hi={end},winner={band+cross},bad=0"
-                             + (f",input={operand}" if crossed else ""))
+                             f"lo={stamp},hi={end},winner={band+cross},bad=0{suffix}")
                 stamp = end+1
         lines.append(f"SDOV,PLACE_END,case={name},operand_bad=0,logit_bad=0,payload_bad=0,"
                      "guard_bad=0,pi_idle=1,errors=0")
@@ -722,9 +730,23 @@ def placement_fixture(synthetic=False, crossed=False):
                              "scale_zero=1,scale_pow2=1,dots=12288,dot_zero=768,dot_pow2=12,"
                              "weight_pow2=1,mul_zero=768,mul_pow2=2,term_zero=768,term_pow2=1,"
                              "acc_zero=3,logit_zero=1")
+    if factor:
+        for source in "ab":
+            nz = 512 if source == "b" else 0
+            lines.append(f"SDOV,UPSTREAM,source={source},rows=512,gate_nonzero={nz},up_nonzero=512,"
+                         f"cutoff_negative=0,gated_nonzero={nz},code_nonzero={nz},"
+                         f"scale_nonzero={nz//32},cutoff_with_up=0")
+        for w in "ab":
+            for c, s in ("aa", "ab", "ba", "bb"):
+                dot, mul = 12288*int(c == "a"), 12288*int(s == "a")
+                z = max(dot, mul)
+                lines.append(f"SDOV,FACTOR_CLASS,weights={w},codes={c},scales={s},code_count=512,"
+                             f"code_zero={dot//24},scale_count=16,scale_zero={mul//768},scale_pow2=0,"
+                             f"dots=12288,dot_zero={dot},dot_pow2=0,weight_pow2=0,mul_zero={mul},"
+                             f"mul_pow2=0,term_zero={z},term_pow2=0,acc_zero={z},logit_zero={z//16}")
     if synthetic:
-        lines.append("SDOV,PLACE_SMOKE,cases=4,errors=0")
-    lines.append(sd.FALLBACK if synthetic else sd.JOIN_END)
+        lines.append(f"SDOV,PLACE_SMOKE,cases={8 if factor else 4},errors=0")
+    lines.append(sd.FALLBACK if synthetic else sd.END if factor else sd.JOIN_END)
     return ("\n".join(lines)+"\n").encode()
 
 
@@ -949,6 +971,7 @@ class Capture(unittest.TestCase):
                        "sd-gated-watch": b"T64STATUS1T64WORK1sd-gated-watch",
                        "sd-place": b"T64STATUS1T64WORK1sd-place",
                        "sd-cross": b"T64STATUS1T64WORK1sd-cross",
+                       "sd-factor": b"T64STATUS1T64WORK1sd-factor",
                        "sd-order": b"T64STATUS1T64WORK1sd-order",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1491,6 +1514,27 @@ class Capture(unittest.TestCase):
         self.assertFalse(synthetic["timing_usable"])
         self.assertNotIn("summary", synthetic)
         self.assertEqual(synthetic["logits"], 6144)
+
+    def test_factor_independent_input_labels_and_class_consistency(self):
+        raw = placement_fixture(factor=True)
+        r = self.invoke("sd-factor", output=raw)["result"]
+        self.assertEqual(r["logits"], 12288)
+        self.assertEqual(len(r["classes"]), 8)
+        for expert in "ab":
+            self.assertEqual([r["summary"][expert][k] for k in
+                              ("ab_minus_aa", "ba_minus_aa", "bb_minus_aa", "interaction")],
+                             [12, 24, 60, 24])
+        self.invoke("idle", output=IDLE, start="sd-factor", after=self.out / "capture.json")
+        for a, b in [(b"case=ab1,codes=a", b"case=ab1,codes=b"), (b"bad=0,codes=a", b"bad=0,codes=b"),
+                     (b"gate_nonzero=0", b"gate_nonzero=999"), (b"code_nonzero=512", b"code_nonzero=10"),
+                     (b"cutoff_with_up=0", b"cutoff_with_up=5"), (b"acc_zero=12288", b"acc_zero=1000"),
+                     (b"dot_pow2=0,weight_pow2=0,mul_zero=0", b"dot_pow2=0,weight_pow2=0,mul_zero=1"),
+                     (b"weights=a,codes=b", b"weights=b,codes=b"), (b"cases=8", b"cases=4")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-factor", raw.replace(a, b, 1))
+        smoke = runner.logs.verify("sd-factor", placement_fixture(synthetic=True, factor=True))
+        self.assertFalse(smoke["timing_usable"])
+        self.assertEqual((smoke["smoke_cases"], smoke["logits"]), (8, 12288))
 
     def test_place_synthetic_arithmetic_is_not_timing(self):
         raw = placement_fixture(synthetic=True)
