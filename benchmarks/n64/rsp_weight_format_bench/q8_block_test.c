@@ -530,7 +530,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#ifdef Q8_PI_PIPE
+#ifdef Q8_PI_PIPE_TUNED
+    t64_status_init("q8_pi_pipe_c", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE)
     t64_status_init("q8_pi_pipe", T64_BUILD_SHA);
 #elif defined(Q8_REDUCE)
     t64_status_init("q8_reducer", T64_BUILD_SHA);
