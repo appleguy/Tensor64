@@ -1,6 +1,8 @@
 /* Two ROM payloads, two coherent RDRAM slots, and one polling-only reducer. */
 enum {
-#ifdef Q8_PI_PIPE_PERIOD
+#if defined(Q8_PI_PIPE_FULL_HEAD)
+    PIPE_BANDS = 250,
+#elif defined(Q8_PI_PIPE_PERIOD)
     PIPE_BANDS = 64,
 #else
     PIPE_BANDS = 8,
@@ -68,7 +70,10 @@ static unsigned pipe_cart_offset(unsigned band)
 #include "q8_pi_pipe_mode6.inc"
 #endif
 #else
-#ifdef Q8_PI_PIPE_PERIOD
+#if defined(Q8_PI_PIPE_FULL_HEAD)
+#define PIPE_HOST_ROM "obj/q8_pi_pipe_full_head.bin"
+static pipe_payload host_rom[PIPE_BANDS];
+#elif defined(Q8_PI_PIPE_PERIOD)
 #define PIPE_HOST_ROM "obj/q8_pi_pipe_period.bin"
 static pipe_payload host_rom[PIPE_BANDS];
 #elif defined(Q8_PI_PIPE_DENSE)
@@ -255,6 +260,45 @@ static unsigned check_pipe_logits(const pipe_band bands[PIPE_BANDS])
     return errors;
 }
 
+#ifdef Q8_PI_PIPE_FULL_HEAD
+/* Each local winner is already the earliest row in its band. Ascending
+ * band order and a strict compare preserve the earliest global token. */
+static __attribute__((noinline))
+unsigned pipe_global_winner(const pipe_band bands[PIPE_BANDS], float *value)
+{
+    unsigned best = (unsigned)bands[0].winner;
+    float best_value = pipe_logits[0][best];
+    for (unsigned band = 1; band < PIPE_BANDS; ++band) {
+        unsigned row = (unsigned)bands[band].winner;
+        float logit = pipe_logits[band][row];
+        if (logit > best_value) {
+            best = band * ROWS + row;
+            best_value = logit;
+        }
+    }
+    *value = best_value;
+    return best;
+}
+
+static bool check_pipe_global(unsigned winner, float value, unsigned *ties)
+{
+    unsigned best = 0;
+    float best_value = pipe_expected[0][0];
+    *ties = 0;
+    for (unsigned token = 1; token < PIPE_BANDS * ROWS; ++token) {
+        float expected = pipe_expected[(token / ROWS) % 2][token % ROWS];
+        if (expected > best_value) {
+            best = token;
+            best_value = expected;
+        }
+    }
+    for (unsigned band = 0; band < PIPE_BANDS; ++band)
+        for (unsigned row = 0; row < ROWS; ++row)
+            *ties += pipe_expected[band % 2][row] == best_value;
+    return winner == best && float_bits(value) == float_bits(best_value) && *ties > 1;
+}
+#endif
+
 #ifdef Q8_PI_PIPE_DENSE
 #include "q8_pi_pipe_dense.inc"
 #else
@@ -329,14 +373,22 @@ static void timed_head_band(void)
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
+#ifdef Q8_PI_PIPE_FULL_HEAD
+    REPORT("Q8PIPE,TILE_PLAN,order=serial/retimed/retimed/serial,"
+#else
     REPORT("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
+#endif
            "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1\n");
 #ifdef Q8_PI_PIPE_TILE_LEAN
     REPORT("Q8PIPE,TIMING,scope=band,stages=absent\n");
 #endif
     static const enum pipe_tile_arm order[] = {
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        PIPE_TILE_SERIAL, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_SERIAL,
+#else
         PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
         PIPE_TILE_RETIMED, PIPE_TILE_ORIGINAL, PIPE_TILE_SERIAL,
+#endif
     };
 #else
     static const bool order[] = {false, true, true, false};
@@ -350,9 +402,15 @@ static void timed_head_band(void)
 #else
         const char *mode = order[pass] ? "checkpoint" : "larger_first";
 #endif
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        static pipe_plan plans[PIPE_BANDS];
+        static pipe_checkpoint checkpoints[PIPE_BANDS];
+        memset(checkpoints, 0, sizeof(checkpoints));
+#else
         pipe_plan plans[PIPE_BANDS];
-        build_pipe_plan(true, plans);
         pipe_checkpoint checkpoints[PIPE_BANDS] = {0};
+#endif
+        build_pipe_plan(true, plans);
 #ifdef Q8_PI_PIPE_TILE
         build_pipe_checkpoints(plans, checkpoints, order[pass]);
 #else
@@ -367,7 +425,12 @@ static void timed_head_band(void)
 #else
         const char *mode = order[pass] ? "overlap" : "serial";
 #endif
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        static pipe_band bands[PIPE_BANDS];
+        memset(bands, 0, sizeof(bands));
+#else
         pipe_band bands[PIPE_BANDS] = {0};
+#endif
         memset(pipe_slots, 0xa5, sizeof(pipe_slots));
 #ifdef __mips__
         data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
@@ -396,6 +459,18 @@ static void timed_head_band(void)
         uint32_t end = count_read();
 #ifdef __mips__
         unsigned vi_out = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
+#endif
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        unsigned global = 0;
+        float global_value = 0;
+        uint32_t global_lo = 0, global_hi = 0;
+        if (ok) {
+            global_lo = count_read();
+            global = pipe_global_winner(bands, &global_value);
+            global_hi = count_read();
+        }
+#endif
+#ifdef __mips__
         uint32_t sp_status = *SP_STATUS;
         uint32_t pi_status = *PI_STATUS;
         if (pi_status & 7u) {
@@ -435,6 +510,13 @@ static void timed_head_band(void)
 #else
         (void)end;
 #endif
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        if (ok)
+            REPORT("Q8PIPE,GLOBAL,pass=%u,lo=%lu,hi=%lu,total=%lu,winner=%u,value_bits=0x%08lx\n",
+                   pass, (unsigned long)global_lo, (unsigned long)global_hi,
+                   (unsigned long)(global_hi - global_lo), global,
+                   (unsigned long)float_bits(global_value));
+#endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
         for (unsigned band = 1; band < PIPE_BANDS; ++band)
             pipe_report_probe(pass, &checkpoints[band]);
@@ -468,6 +550,12 @@ static void timed_head_band(void)
         unsigned logits = check_pipe_logits(bands);
         mismatches += bytes + logits;
         REPORT("Q8PIPE,CHECK,pass=%u,mode=%s,bytes=%u,logit_bits=%u\n", pass, mode, bytes, logits);
+#ifdef Q8_PI_PIPE_FULL_HEAD
+        unsigned ties;
+        bool global_ok = check_pipe_global(global, global_value, &ties);
+        mismatches += !global_ok;
+        REPORT("Q8PIPE,GLOBAL_CHECK,pass=%u,ties=%u,ok=%d\n", pass, ties, global_ok);
+#endif
     }
 #ifdef __mips__
     *SP_STATUS = SP_WSTATUS_SET_INTR_BREAK;

@@ -12,6 +12,7 @@ OFFSET = 0x80000
 BAND_BYTES = 104448
 DENSE_BANDS = 8
 PERIOD_BANDS = 64
+FULL_HEAD_BANDS = 250
 
 
 def packed_band(band):
@@ -40,14 +41,21 @@ def main():
     placement = parser.add_mutually_exclusive_group()
     placement.add_argument("--dense", action="store_true")
     placement.add_argument("--period", action="store_true")
+    placement.add_argument("--full-head", action="store_true")
     args = parser.parse_args()
-    bands = PERIOD_BANDS if args.period else DENSE_BANDS if args.dense else 0
+    bands = (FULL_HEAD_BANDS if args.full_head else PERIOD_BANDS if args.period
+             else DENSE_BANDS if args.dense else 0)
     if args.verify_rom:
         expected = args.payload.read_bytes()
         rom = args.verify_rom.read_bytes()
         assert rom[OFFSET : OFFSET + len(expected)] == expected
         assert b"T64STATUS1" in rom and b"T64WORK1" in rom
-        if args.period:
+        if args.full_head:
+            assert len(expected) == FULL_HEAD_BANDS * BAND_BYTES
+            payload_end = OFFSET + len(expected)
+            assert payload_end == 0x1967000 and len(rom) == 0x1968000
+            assert not any(rom[payload_end:])
+        elif args.period:
             assert len(expected) == PERIOD_BANDS * BAND_BYTES and len(rom) == 0x6E0000
         elif args.dense:
             assert len(expected) == DENSE_BANDS * BAND_BYTES and len(rom) < 0x160000

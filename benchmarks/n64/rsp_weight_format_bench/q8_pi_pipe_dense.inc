@@ -61,8 +61,10 @@ struct pipe_checkpoint {
 };
 
 #ifdef Q8_PI_PIPE_PERIOD
+#ifndef Q8_PI_PIPE_FULL_HEAD
 _Static_assert(PIPE_BANDS * (sizeof(pipe_band) + sizeof(pipe_plan) + sizeof(pipe_checkpoint)) <= 16384,
                "full-period trace arrays must fit within the benchmark stack budget");
+#endif
 
 static unsigned period_checkpoint_tile(unsigned bytes)
 {
@@ -79,7 +81,7 @@ static unsigned period_checkpoint_tile(unsigned bytes)
 enum pipe_tile_arm { PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED };
 
 /* Frozen .210 forecast, indexed by the incoming band. Unsplit bands are zero. */
-static const uint8_t retimed_tile[PIPE_BANDS] = {
+static const uint8_t retimed_tile[] = {
      0, 33, 23, 35,  0, 44, 32, 24,
     36,  0, 44, 32, 25, 36,  0, 42,
     31, 25, 37,  0, 42, 30, 27, 38,
@@ -113,7 +115,7 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
         unsigned tile = period_checkpoint_tile(plans[band].chunks[0].bytes);
 #ifdef Q8_PI_PIPE_TILE
         if (arm == PIPE_TILE_RETIMED)
-            tile = retimed_tile[band];
+            tile = retimed_tile[band % sizeof(retimed_tile)];
 #endif
         checkpoints[band] = (pipe_checkpoint){
             .band = band, .tile = tile,
