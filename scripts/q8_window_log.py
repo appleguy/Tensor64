@@ -16,6 +16,14 @@ PAGE, END, SECOND, OBSERVE = 131072, 0x03800000, 1610483, 2252109
 PI_KEYS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi")
 VI_NAMES = tuple("low196_0/high196_1/high430_2/low430_3/low430_4/high430_5/high196_6/low196_7".split("/"))
 VI_PLAN = "MIX,WINDOW_PLAN,arms=" + "/".join(VI_NAMES) + ",jobs=8,bands=" + PLAN.split(",bands=")[1]
+POLICIES = ("fixed8", "ready4", "ready4", "fixed8")
+PATTERNS = "jjjjcccj"
+FEEDBACK_NAMES = tuple(f"w{i:02d}" for i in range(32))
+FEEDBACK_OBSERVE = 2150000
+FEEDBACK_WINDOW = ("MIX,WINDOW_PLAN,arms=w00..w31,jobs=1..8,bands=32,fragments=43,"
+                   "band_bytes=52224,poll_us=50,control=0x0b,second=1610483,observe=2150000")
+FEEDBACK_PLAN = ("MIX,FEEDBACK_PLAN,blocks=fixed8/ready4/ready4/fixed8,sequence=jjjjcccj,"
+                 "windows=32,initial=8,clean=0,probe=4,cart=0x03700000")
 
 
 def _vi_row(rows, tag, name, key, expected, ints):
@@ -74,8 +82,10 @@ def _source(rows):
     return first
 
 
-def _pages(rows, name, base, count, vi=None):
-    start = END - PAGE*count
+def _pages(rows, name, base, count, vi=None, *, pattern=None):
+    # The feedback guest always poisons and checks eight slots, including the unused suffix.
+    slots = 8 if pattern is not None else count
+    start = END - PAGE*slots
     if mix._read(rows, "WINDOW_ARM", "jobs cart", name) != dict(jobs=count, cart=start):
         raise ValueError("wrong cart region")
     if vi is not None:
@@ -83,7 +93,8 @@ def _pages(rows, name, base, count, vi=None):
         if arm["target"] != vi["target"]:
             raise ValueError("unexpected VI target")
     pages = []
-    for i, (letter, page) in enumerate(ORDER["r" if vi is not None else name[0]].split()[:count]):
+    order = pattern or ("r" if vi is not None else name[0])
+    for i, (letter, page) in enumerate(ORDER[order].split()[:count]):
         row = _expert(rows, "JOB", letter, name)
         offset = (ord(letter)-ord("A")+2)*2448 + int(page)*256
         if row != dict(index=i, page=int(page), file_sector=offset, lba=base+offset,
@@ -100,7 +111,7 @@ def _pages(rows, name, base, count, vi=None):
             raise ValueError("phase gate missed")
         vi["gate"] = gate
     poison = pre.pop("source_lba")
-    expected = dict(index=0, bytes=PAGE*count, bad=0, guard=0, ok=1)
+    expected = dict(index=0, bytes=PAGE*slots, bad=0, guard=0, ok=1)
     if (not 1 <= poison-base-4896 <= 2048-128 or pre != expected
             or mix._read(rows, "CHECK", "index bytes bad guard ok", name) != expected):
         raise ValueError("invalid SD prefill, readback or guard")
@@ -141,7 +152,7 @@ def _trains(rows, name, vi=None):
     return r, pi
 
 
-def _join(item, stamps, pi, vi=None):
+def _join(item, stamps, pi, vi=None, *, target=OBSERVE):
     """Normalize times to the end of the list post across a Count wrap."""
     base = item["origin_count"] + item["post_count"]
     first_poll = item["first_poll"] - item["post_count"]
@@ -167,12 +178,12 @@ def _join(item, stamps, pi, vi=None):
                                     ("first_done","second_lo","second_done","observe_lo"))
     if (first != pi[28]["join_hi"] or done != pi[42]["join_hi"]
             or not max(first, SECOND) <= second <= pi[29]["launch_lo"]
-            or not max(done, OBSERVE) <= observe <= first_poll
+            or not max(done, target) <= observe <= first_poll
             or pi[29]["launch_lo"]-SECOND != stamps["second_late"]
-            or first_poll-OBSERVE != stamps["observe_late"]):
+            or first_poll-target != stamps["observe_late"]):
         raise ValueError("incorrect PI phase or HEAD timestamp")
     item.update(pi=pi, stage_count=a-b, first_done=first, second_start=pi[29]["launch_lo"],
-                second_done=done, observe_late=first_poll-OBSERVE, second_late=stamps["second_late"],
+                second_done=done, observe_late=first_poll-target, second_late=stamps["second_late"],
                 first_head=item["polls"][0]["head"], first_sample=first_poll,
                 last_sample=item["guest_count"]-item["post_count"])
     if vi is not None:
@@ -184,11 +195,38 @@ def _join(item, stamps, pi, vi=None):
         item["vi"] = vi
 
 
-def verify(lines, *, video=False, origin_test=False):
+def _feedback(rows, item, index, issued, clean):
+    """Check the choice against the first legal read, before any later polls."""
+    block, pos = divmod(index, 8)
+    policy = POLICIES[block]
+    ready = item["first_head"]
+    data = _vi_row(rows, "FEEDBACK", item["case"], "policy", policy,
+                   "block position clean issued ready decision_lo decision_hi next_n next_clean ok")
+    lo, hi = ((data.pop(k)-item["origin_count"]) & MASK for k in ("decision_lo", "decision_hi"))
+    if not item["guest_count"] <= lo < hi <= item["wall_count"]:
+        raise ValueError("feedback decision outside completed list interval")
+    if policy == "fixed8" or ready == 8:
+        next_n, next_clean = 8, 0
+    elif ready < issued:
+        next_n, next_clean = max(1, ready), 0
+    else:
+        probe, next_clean = divmod(clean + 1, 4)
+        next_n = issued + probe
+    if data != dict(block=block, position=pos, clean=clean, issued=issued, ready=ready,
+                    next_n=next_n, next_clean=next_clean, ok=1):
+        raise ValueError(f"{item['case']}: invalid feedback transition")
+    item["feedback"] = dict(data, policy=policy, pattern=PATTERNS[pos],
+                            decision_lo=lo, decision_hi=hi, decision_count=hi-lo)
+    return next_n, next_clean
+
+
+def verify(lines, *, video=False, origin_test=False, feedback=False):
     rows = deque(lines)
     image = pipe._read(deque([engine._pop(rows).split(",")]), "IMAGE", "mode boot tuned fast_raw trace_raw ok")
+    plan = FEEDBACK_WINDOW if feedback else VI_PLAN if video else PLAN
     if ((image["boot"], image["tuned"], image["ok"]) != (0x03071240, 0x000f0028, 1)
-            or engine._pop(rows) != (VI_PLAN if video else PLAN)):
+            or engine._pop(rows) != plan
+            or (feedback and engine._pop(rows) != FEEDBACK_PLAN)):
         raise ValueError("unexpected boot tuple or window plan")
     boot_vi = _config(rows, "boot", "boot") if video and image["mode"] == "fallback" else None
     fallback = bool(rows and rows[0] == "MIX,UNSUPPORTED,reason=sc64_signature")
@@ -200,13 +238,20 @@ def verify(lines, *, video=False, origin_test=False):
         raise ValueError("need idle Image C")
     base = None if fallback else _source(rows)
     cases, poison = [], None
-    for i, name in enumerate(() if fallback else (VI_NAMES if video else NAMES)):
+    names = FEEDBACK_NAMES if feedback else VI_NAMES if video else NAMES
+    for i, name in enumerate(() if fallback else names):
         vi = dict(dram="high" if name.startswith("high") else "low",
                   target=196 if "196" in name else 430) if video else None
         if origin_test:
             vi["origin_test"] = True
-        n = 8 if video else int(name[1])
-        pages, source = _pages(rows, name, base, n, vi)
+        pattern = None
+        if feedback:
+            if i % 8 == 0:
+                n, clean = 8, 0
+            pattern = PATTERNS[i % 8]
+        else:
+            n = 8 if video else int(name[1])
+        pages, source = _pages(rows, name, base, n, vi, pattern=pattern)
         if poison is not None and source != poison:
             raise ValueError("inconsistent poison")
         poison = source
@@ -215,7 +260,9 @@ def verify(lines, *, video=False, origin_test=False):
         profile = pipe._profile(deque([engine._pop(rows).split(",")]), image, i)
         if profile["fast_end"] != item["fast"]:
             raise ValueError("inconsistent FAST state")
-        _join(item, stamps, pi, vi)
+        _join(item, stamps, pi, vi, target=FEEDBACK_OBSERVE if feedback else OBSERVE)
+        if feedback:
+            n, clean = _feedback(rows, item, i, n, clean)
         item.update(pages=pages, profile=profile)
         cases.append(item)
     mode = image["mode"]

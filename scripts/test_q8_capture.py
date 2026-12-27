@@ -1674,6 +1674,7 @@ class Capture(unittest.TestCase):
                        "pi-vi": b"T64STATUS1T64WORK1pi-vi",
                        "pi-origin": b"T64STATUS1T64WORK1pi-origin",
                        "pi-far": b"T64STATUS1T64WORK1pi-far",
+                       "pi-feedback": b"T64STATUS1T64WORK1pi-feedback",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -2091,6 +2092,34 @@ class Capture(unittest.TestCase):
                "MIX,END,mode=fallback,cases=0,errors=0\nQ8PIPE,END,pass=1,errors=0\nQ8,END,pass=1,errors=0\n")
         result = runner.logs.verify("pi-window", raw.encode())
         self.assertFalse(result["timing_usable"] or result["trace_usable"])
+        text = raw.replace(window.PLAN, window.FEEDBACK_WINDOW+"\n"+window.FEEDBACK_PLAN)
+        result = runner.logs.verify("pi-feedback", text.encode())
+        self.assertFalse(result["timing_usable"] or result["trace_usable"])
+
+    def test_window_feedback_uses_first_poll_and_full_poison_range(self):
+        w = runner.logs.q8_window_log
+        item = dict(case="w08", origin_count=2**32-150, guest_count=200,
+                    wall_count=240, first_head=7)
+        line = ("MIX,FEEDBACK,case=w08,block=1,position=0,policy=ready4,clean=0,issued=8,"
+                "ready=7,decision_lo=60,decision_hi=80,next_n=7,next_clean=0,ok=1")
+        self.assertEqual(w._feedback(deque([line]),item,8,8,0), (7,0))
+        self.assertEqual(item["feedback"]["decision_count"],20)
+        for bad in ("ready=8","decision_lo=40","next_n=8"):
+            key = bad.split("=")[0]+"="
+            row = ",".join(bad if x.startswith(key) else x for x in line.split(","))
+            with self.assertRaises(ValueError):
+                w._feedback(deque([row]),item,8,8,0)
+        probe = (line.replace("w08","w12").replace("position=0","position=4")
+                 .replace("clean=0,issued=8","clean=3,issued=7").replace("next_n=7","next_n=8"))
+        self.assertEqual(w._feedback(deque([probe]),dict(item,case="w12"),12,7,3),(8,0))
+        rows = ["MIX,WINDOW_ARM,case=w09,jobs=1,cart=0x03700000",
+                "MIX,JOB,case=w09,index=0,expert=A,page=0,file_sector=4896,lba=5896,cart=0x03700000,bytes=131072",
+                "MIX,PREFILL,case=w09,index=0,source_lba=5900,bytes=1048576,bad=0,guard=0,ok=1",
+                "MIX,CHECK,case=w09,index=0,bytes=1048576,bad=0,guard=0,ok=1"]
+        self.assertEqual(len(w._pages(deque(rows),"w09",1000,1,pattern="j")[0]),1)
+        rows[-1] = rows[-1].replace("1048576","131072")
+        with self.assertRaises(ValueError):
+            w._pages(deque(rows),"w09",1000,1,pattern="j")
 
     def test_video_changes_only_target_quartets(self):
         w = runner.logs.q8_window_log
