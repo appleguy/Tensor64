@@ -30,6 +30,20 @@ class EffectiveCosts:
         return round(self.refill_base + self.refill_per_job * jobs)
 
 
+@dataclass(frozen=True)
+class PIHostOccupancy:
+    """Replace the generic PI setup and add host work on ordinary PI turns."""
+
+    setup: int
+    acknowledge: int
+    turn_gap: int
+
+    def __post_init__(self):
+        if any(type(value) is not int or value < 0
+               for value in (self.setup, self.acknowledge, self.turn_gap)):
+            raise ValueError("expected nonnegative integer host occupancy Counts")
+
+
 def fit_no_background(sample, *, poll_phase=0.5):
     """Estimate effective runnable progress, not the card's completion timestamps."""
     if (sample["background_bytes"] != 0 or sample["head_batches"] != JOBS
@@ -60,7 +74,7 @@ def fit_no_background(sample, *, poll_phase=0.5):
 
 def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_BACKGROUND_BYTES,
              consumer_count_per_equivalent=0, consumer_ticks=None, join_mode="legacy",
-             overlap_cpu_count=0, overlap_pi_count=0, join_control_count=0):
+             overlap_cpu_count=0, overlap_pi_count=0, join_control_count=0, host_occupancy=None):
     """Run publish, one PI or idle slot, poll, then ready-band CPU service.
 
     Paired modes can launch one background request before CPU service and poll
@@ -97,6 +111,14 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
     ready, joined_background = [], []
     now = observed = next_expert = bg_sent = polls = issue_count = observe_count = 0
     empty_polls = batch_polls = last_join_end = 0
+    setup = host_occupancy.setup if host_occupancy else 0
+    ack = host_occupancy.acknowledge if host_occupancy else 0
+    turn_gap = host_occupancy.turn_gap if host_occupancy else 0
+
+    def pi_service(size):
+        if host_occupancy is None:
+            return sd._price_pi(size)
+        return sd.ticks(size / sd.IMAGE_C_PI_MB_S)
 
     def poll():
         nonlocal now, observed, polls, observe_count, empty_polls, batch_polls
@@ -131,17 +153,17 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
             band, part, size = bursts[next_expert]
             need = JOBS if full_bundle else (cuts[band] - 1) // sd.JOB_BYTES + 1
         if next_expert < len(bursts) and observed >= need:
-            end = now + sd._price_pi(size)
+            end = now + setup + pi_service(size) + ack
             expert.append((band, part, size, now, end))
-            now = end
+            now = end + turn_gap
             next_expert += 1
             if next_expert == len(bursts) or bursts[next_expert][0] != band:
                 completed_band = band
-                ready.append(now)
+                ready.append(end)
         elif bg_sent < background_bytes:
-            end = now + sd._price_pi(background_burst)
+            end = now + setup + pi_service(background_burst) + ack
             background.append((now, end))
-            now = end
+            now = end + turn_gap
             bg_sent += background_burst
         else:
             now += cost.idle
@@ -152,17 +174,18 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
             service = consumers_by_band[completed_band]
             if join_mode != "legacy" and bg_sent < background_bytes:
                 overlap = join_mode == "overlap"
-                pi_end = now + sd._price_pi(background_burst)
+                pi_end = now + setup + pi_service(background_burst)
                 if overlap:
+                    start += setup
                     service += overlap_cpu_count
                     pi_end += overlap_pi_count
                 else:
-                    start = pi_end
+                    start = pi_end + ack
                 span = (now, pi_end)
                 background.append(span)
                 joined_background.append(span)
                 bg_sent += background_burst
-                now = max(pi_end, start + service) + join_control_count
+                now = max(pi_end, start + service) + join_control_count + (ack if overlap else 0)
                 last_join_end = now
             else:
                 now = start + service
@@ -225,7 +248,7 @@ def predictions(comparison, consumer_count):
     return dict(evidence="SIM-EFFECTIVE-ZERO-BACKGROUND-FIT", count_hz=sd.TICK_HZ, fits=results)
 
 
-def checksum_predictions(comparison, counts, *, background_sweep=False):
+def checksum_predictions(comparison, counts, *, background_sweep=False, host_occupancy=None):
     """Pair identical transport arms with and without calibrated CPU checksum work."""
     if len(counts) == 2:
         counts = tuple(counts[0] if size == sd.GATE_BAND_BYTES else counts[1]
@@ -251,7 +274,7 @@ def checksum_predictions(comparison, counts, *, background_sweep=False):
                 for full in (False, True):
                     control, checked = [
                         simulate(cost, full_bundle=full, background_burst=kib*1024,
-                                 background_bytes=bg, consumer_ticks=work)
+                                 background_bytes=bg, consumer_ticks=work, host_occupancy=host_occupancy)
                         for work in (None, counts)
                     ]
                     arm = dict(
@@ -272,8 +295,11 @@ def checksum_predictions(comparison, counts, *, background_sweep=False):
             fits.append(dict(source=source["case"], poll_phase=phase, costs=asdict(cost), arms=arms))
     if not fits:
         raise ValueError("expected zero-background receipts")
-    return dict(evidence="SIM-FROZEN-CHECKSUM-RESPONSE", count_hz=sd.TICK_HZ,
-                resident_consumer_ticks=counts, total_consumer_count=sum(counts), fits=fits)
+    result = dict(evidence="SIM-FROZEN-CHECKSUM-RESPONSE", count_hz=sd.TICK_HZ,
+                  resident_consumer_ticks=counts, total_consumer_count=sum(counts), fits=fits)
+    if host_occupancy is not None:
+        result.update(evidence="SIM-HOST-OCCUPANCY-SENSITIVITY", host_occupancy=asdict(host_occupancy))
+    return result
 
 
 def completion(run):
@@ -287,7 +313,7 @@ def completion(run):
                 tail_background_pi_count=busy, tail_other_count=run["total"] - end - busy)
 
 
-def overlap_controls(comparison, counts):
+def overlap_controls(comparison, counts, *, host_occupancy=None):
     """Matched post-band scheduling with 2 MiB background at 32 KiB."""
     if len(counts) == 2:
         counts = tuple(counts[0] if size == sd.GATE_BAND_BYTES else counts[1]
@@ -315,7 +341,8 @@ def overlap_controls(comparison, counts):
             ):
                 run = simulate(cost, full_bundle=False, background_burst=32*1024,
                                consumer_ticks=counts, join_mode=mode, overlap_cpu_count=cpu,
-                               overlap_pi_count=pi, join_control_count=common)
+                               overlap_pi_count=pi, join_control_count=common,
+                               host_occupancy=host_occupancy)
                 keys = ("total", "first_ready", "last_ready", "final_head", "polls", "empty_polls",
                         "observe_count", "issue_count", "background_before_first_pi")
                 arms[name] = dict(completion(run), **{key: run[key] for key in keys},
@@ -325,8 +352,11 @@ def overlap_controls(comparison, counts):
             fits.append(dict(source=source["case"], poll_phase=phase, arms=arms))
     if not fits:
         raise ValueError("expected zero-background receipts")
-    return dict(evidence="SIM-FROZEN-PAIRED-CHECKSUM-PI-OVERLAP", count_hz=sd.TICK_HZ,
-                resident_consumer_ticks=counts, fits=fits)
+    result = dict(evidence="SIM-FROZEN-PAIRED-CHECKSUM-PI-OVERLAP", count_hz=sd.TICK_HZ,
+                  resident_consumer_ticks=counts, fits=fits)
+    if host_occupancy is not None:
+        result.update(evidence="SIM-HOST-OCCUPANCY-SENSITIVITY", host_occupancy=asdict(host_occupancy))
+    return result
 
 
 def main():
@@ -342,15 +372,21 @@ def main():
                           help="price a 32 KiB stream at 0, 1, 1.5 and 2 MiB, including its tail")
     controls.add_argument("--overlap-controls", action="store_true",
                           help="compare paired serial and concurrent 32 KiB background after checksum bands")
+    parser.add_argument("--pi-host-counts", type=int, nargs=3, metavar=("SETUP", "ACK", "TURN"),
+                        help="sensitivity replacing PI setup and adding host gap on ordinary PI turns")
     args = parser.parse_args()
     if (args.background_sweep or args.overlap_controls) and args.checksum_counts is None:
         parser.error("optional controls require --checksum-counts")
+    if args.pi_host_counts is not None and args.checksum_counts is None:
+        parser.error("--pi-host-counts requires --checksum-counts")
+    host = PIHostOccupancy(*args.pi_host_counts) if args.pi_host_counts is not None else None
     comparison = json.loads(args.comparison.read_text())
     if args.overlap_controls:
-        print(json.dumps(overlap_controls(comparison, args.checksum_counts), indent=2))
+        print(json.dumps(overlap_controls(comparison, args.checksum_counts,
+                                          host_occupancy=host), indent=2))
         return
     result = (checksum_predictions(comparison, args.checksum_counts,
-                                   background_sweep=args.background_sweep)
+                                   background_sweep=args.background_sweep, host_occupancy=host)
               if args.checksum_counts is not None else predictions(comparison, args.consumer_count))
     print(json.dumps(result, indent=2))
 
