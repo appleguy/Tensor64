@@ -4,7 +4,7 @@ task follow_tests;
     if (follow_mode != 4) $fatal(1, "FOLLOW_TEST requires FOLLOW=4");
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
     card.lat = 500;
-    for (int t = 0; t < 11; t++) begin
+    for (int t = 0; t < 13; t++) begin
         dest = 'h02000000 + t*'h10000;
         previous_joins = joins;
         stops = card.stops;
@@ -14,7 +14,9 @@ task follow_tests;
         card.gap = (t == 1 || t == 10) ? 0 : 4;
         cnt_[0] = 2; cnt_[1] = (t == 3 || t == 10) ? 1 : 3; cnt_[2] = 2;
         lba_[0] = 70000 + 300*t;
+        if (t == 11 || t == 12) lba_[0] = 32'h0001fffe;
         lba_[1] = lba_[0]+2;
+        if (t == 12) begin lba_[1] = 32'h00010000; expected = 1; end
         lba_[2] = lba_[1]+cnt_[1];
         if (t == 2) begin lba_[2]++; expected = 1; end
         if (t == 3 || t == 10) expected = 0;
@@ -51,7 +53,7 @@ task follow_tests;
             $fatal(1, "continuation test %0d failed", t);
         pw32(32'h1FFF_0050, 0);
     end
-    $display("FOLLOW_TEST_DONE,11");
+    $display("FOLLOW_TEST_DONE,13");
     // Cancel on both sides of a possible handoff. N64 reset and NMI are
     // synchronized from the actual pins. No direct clearing of card state.
     for (int k = 0; k < 8; k++) begin

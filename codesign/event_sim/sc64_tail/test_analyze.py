@@ -3,7 +3,7 @@ import unittest
 
 from .analyze import TAIL, _arm, _fields, parse, retire
 from .calibrate import HYBRID, fit
-from .continuation import prices
+from .continuation import directed, prices
 
 
 def sample(index, n, collector=0, response=10, card=7):
@@ -16,6 +16,25 @@ def sample(index, n, collector=0, response=10, card=7):
 
 
 class RetirementTest(unittest.TestCase):
+    def test_continuation_low_half_carry(self):
+        # Two jobs straddle a 16-bit sector boundary. Accept only the
+        # incremented upper half, even when the low word matches.
+        reads = []
+        for i, joined in enumerate((2, 2, 1, 0, 0, 1, 2, 1, 1, 2, 0, 2, 1)):
+            status = {4: "df000003", 5: "df010003", 6: "df020003"}.get(i, "80030003")
+            cmds = (2, 2, 4, 5, 2, 2, 2, 4, 4, 2, 5, 2, 4)[i]
+            reads.append(f"FOLLOW_TEST,{i},{status},{joined},{cmds},{cmds//2},0")
+        tail = [f"FOLLOW_CANCEL,{i},1,1,0,0" for i in range(8)]
+        tail += ["FOLLOW_TIMEOUT,ef010003,1", "FOLLOW_CLEAN"]
+        for n in (11, 13):
+            log = reads[:n]+[f"FOLLOW_TEST_DONE,{n}"]+tail
+            self.assertEqual(directed(log)["directed_reads"], n)
+        for i in (11, 12):
+            wrong = list(log)
+            wrong[i] = reads[23-i].replace(f"TEST,{23-i},", f"TEST,{i},")
+            with self.subTest(index=i), self.assertRaisesRegex(ValueError, "retirement"):
+                directed(wrong)
+
     def test_adjacent_read_preserves_collector_fence(self):
         row = sample(1, 256, collector=9)
         row.update(request=-1, stop=-1, cmd_start=-1, cmd_end=-1, card_end=-1,

@@ -40,8 +40,10 @@ def directed(lines):
     events = [l.strip().split(",") for l in lines if l.startswith("FOLLOW_")]
     tests = [r for r in events if r[0] == "FOLLOW_TEST"]
     cancels = [r for r in events if r[0] == "FOLLOW_CANCEL"]
-    check(len(tests) == 11 and ["FOLLOW_TEST_DONE", "11"] in events, "missing directed reads")
-    for i, (r, joins) in enumerate(zip(tests, (2, 2, 1, 0, 0, 1, 2, 1, 1, 2, 0), strict=True)):
+    count = len(tests)
+    check(count in (11, 13) and ["FOLLOW_TEST_DONE", str(count)] in events, "missing directed reads")
+    joins_expected = (2, 2, 1, 0, 0, 1, 2, 1, 1, 2, 0, 2, 1)
+    for i, (r, joins) in enumerate(zip(tests, joins_expected[:count], strict=True)):
         crc = 4 <= i <= 6
         status = f"df0{i-4}0003" if crc else "80030003"
         one = i in (3, 10)
