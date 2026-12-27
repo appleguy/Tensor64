@@ -57,36 +57,49 @@ def lines(trace, stop, *, exact=False):
     """Yield original JSONL bytes, including the prefix, bounded by physical step."""
     if stop < 0:
         raise ValueError("trace stop must be nonnegative")
+    trace = Path(trace).absolute()
     chain = []
     seen = set()
-    local = Path(trace).absolute()
-    end = stop
-    while True:
+    local = trace
+    while record := _parent(local):
         if local in seen:
             raise RuntimeError("cycle in trace parents")
         seen.add(local)
-        record = _parent(local)
-        start = record[1] if record else 0
-        chain.append((local, start, end))
-        if record is None:
-            break
-        local, end = record[0], min(start, end)
-    for path, start, end in reversed(chain):
-        if end >= start:
-            yield from _segment(path, start, end, exact=exact and path == Path(trace).absolute())
+        chain.append(record)
+        local = record[0]
+
+    # Verify each complete binding before exposing even a short read. Keep
+    # the bytes we checked so a second read cannot pick up a later rewrite.
+    prefix = []
+    for parent, bound, expected in reversed(chain):
+        if bound < len(prefix):
+            del prefix[bound:]  # branch before the parent's first local row
+        else:
+            prefix.extend(_segment(parent, len(prefix), bound))
+        if _digest(prefix) != expected:
+            raise RuntimeError(f"trace parent differs from the pinned prefix: {parent}")
+    start = len(prefix)
+    del prefix[stop:]
+    yield from prefix
+    del prefix
+    if stop >= start:
+        yield from _segment(trace, start, stop, exact=exact)
 
 
-def digest(trace, step, *, saving=False):
+def _digest(rows):
     with subprocess.Popen(["zhash", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         try:
-            for line in lines(trace, step, exact=saving):
-                proc.stdin.write(line)
+            proc.stdin.writelines(rows)
         finally:
             proc.stdin.close()
         result = proc.stdout.read()
         if proc.wait():
             raise RuntimeError("zhash failed to digest the trace")
     return result.split()[0].decode("ascii")
+
+
+def digest(trace, step, *, saving=False):
+    return _digest(lines(trace, step, exact=saving))
 
 
 def bind(trace, parent, step):

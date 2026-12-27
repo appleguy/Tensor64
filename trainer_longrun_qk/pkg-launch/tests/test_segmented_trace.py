@@ -38,6 +38,48 @@ def test_interrupted_child_restores_only_its_local_rows(tmp_path):
     assert child.read_bytes() == row(3)
 
 
+@pytest.mark.parametrize("source", ["first", "middle"])
+def test_altered_parent_rejected_before_first_row_and_on_save(tmp_path, source):
+    first, middle, last = (tmp_path / name for name in ("first", "middle", "last"))
+    first.write_bytes(b'{"step":1,"loss":1}\n' + row(2))
+    bind(middle, first, 2)
+    middle.write_bytes(b'{"step":3,"loss":1}\n' + row(4))
+    bind(last, middle, 4)
+    last.write_bytes(row(5))
+    path = tmp_path / source
+    path.write_bytes(path.read_bytes().replace(b'"loss":1', b'"loss":9'))
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        next(lines(last, 5, exact=True))
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        list(lines(last, 1))
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        digest(last, 5, saving=True)
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        bind(tmp_path / "new", last, 5)
+    assert not (tmp_path / "new.parent.json").exists()
+
+
+def test_nested_pin_checked_when_branch_precedes_parent_local_rows(tmp_path):
+    first, middle, last = (tmp_path / name for name in ("first", "middle", "last"))
+    first.write_bytes(row(1) + row(2))
+    bind(middle, first, 2)
+    middle.write_bytes(row(3))
+    bind(last, middle, 1)
+    last.write_bytes(b'{"step":2,"loss":0}\n')
+    with first.open("ab") as f:
+        f.write(row(3) + b'partial')
+    with middle.open("ab") as f:
+        f.write(row(4))
+    assert list(lines(last, 2, exact=True)) == [row(1), last.read_bytes()]
+    assert list(lines(last, 0)) == []
+    # The outer pin covers only row 1. A reader must still check the inner pin.
+    first.write_bytes(row(1) + b'{"step":2,"loss":9}\n')
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        digest(last, 2)
+    with pytest.raises(RuntimeError, match="pinned prefix"):
+        trim(last, 2)
+
+
 def test_legacy_and_pre_first_update_restart(tmp_path):
     parent, child = (tmp_path / name for name in ("parent", "child"))
     parent.write_bytes(row(1) + b'torn')
