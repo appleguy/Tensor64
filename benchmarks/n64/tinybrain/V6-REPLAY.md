@@ -46,4 +46,34 @@ expert bundles, and omit pack conversion and bank contention. The stock
 and tuned modes serialize SD and cart PI. The concurrent sensitivity uses
 experimental Image C rates. None establishes measured console throughput.
 
+## Resident Q8_0 head band
+
+The opt-in [RSP fixture](../rsp_weight_format_bench/q8_block_test.c) uses
+synthetic weights. Its [exporter](../rsp_weight_format_bench/export_q8_band.py)
+transposes the 128 × 768 band once at build time. Both layouts use 104,448
+bytes each. Only the comparison needs both layouts resident. The interleaved
+arm transfers codes directly to DMEM and still pays for activation
+quantization, cache work, SP transfers, RSP launch and wait, decoding scales,
+accumulation and winner selection. IMEM loading and cartridge I/O are outside
+the interval. A tied embedding lookup can read the 6,528-byte group and
+extract one lane to recover an 816-byte row.
+
+From the repository root, check a single captured log offline and request
+the corresponding optional Tick scenario on an existing trace.
+
+```sh
+python3 -m benchmarks.n64.tinybrain.verify_q8_band ares-run.log
+python3 -m unittest benchmarks.n64.tinybrain.test_q8_band codesign.event_sim.test_q8_head_band
+python3 -m codesign.event_sim.tinybrain_v6 direct.tsv --q8-head-band 517 517 --q8-head-cpu-issue-floor
+```
+
+The checker expects raw Q8 lines, including the four Count splits in
+control, interleaved, interleaved, control order. Keep the original capture
+with its source clock. Ares counts describe emulator behavior. The 517
+clocks per call assume one-cycle accumulator forwarding. The issue floors
+apply to the linked nonzero fixture. Check `unpriced_cpu` before interpreting
+the subtotal. This opt-in report leaves token replay rates unchanged.
+
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
+
+Band integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5
