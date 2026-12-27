@@ -1,0 +1,12 @@
+#ifndef TENSOR64_TINYBRAIN_SD_READER_H
+#define TENSOR64_TINYBRAIN_SD_READER_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+int tb_sd_open(const char *path, uint32_t expected_bytes);
+int tb_sd_read_at(uint32_t offset, void *dst, size_t size);
+const char *tb_sd_error(void);
+void tb_sd_close(void);
+
+#endif
