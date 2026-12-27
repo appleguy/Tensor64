@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import struct
+from dataclasses import dataclass
 from math import ceil, isfinite
 from pathlib import Path
 from statistics import mean
@@ -17,6 +19,28 @@ GROUP_CODES = COLUMNS * LANES
 GROUP_SCALES = BLOCKS * LANES * 2
 SECTOR = 512
 THRESHOLDS = (0.05, 0.1, 0.25, 0.5)
+HELDOUT_GAP = 0.05
+
+
+@dataclass(frozen=True)
+class LinkedSelection:
+    """Count bounds per local scan, per subsequent band merge, and per gate."""
+
+    top1_local: tuple[int, int]
+    top2_local: tuple[int, int]
+    top1_merge: tuple[int, int]
+    top2_merge: tuple[int, int]
+    gate: tuple[int, int]
+
+    def __post_init__(self):
+        for low, high in (self.top1_local, self.top2_local, self.top1_merge,
+                          self.top2_merge, self.gate):
+            if type(low) is not int or type(high) is not int or not 0 <= low <= high:
+                raise ValueError("expected ordered nonnegative integer Count bounds")
+
+
+def _f32(value):
+    return struct.unpack("f", struct.pack("f", value))[0]
 
 
 def _sd_extents(groups, group_bytes):
@@ -32,20 +56,32 @@ def _sd_extents(groups, group_bytes):
     return len(sectors), runs
 
 
-def _head_schedule(band_count, pi, prep, k):
+def _head_schedule(band_count, pi, prep, k, linked=None):
     # Same band-local winner budget as .6 for k=1. A sorted top-k list can
     # reject at its last slot or compare and insert through the whole list.
     # These are explicit instruction-budget scenarios, without a linked kernel.
     local = (635, 635 + ceil(6 * ROWS * (k - 1) / 2))
     merge = (ceil(BANDS * k * 10 / 2), ceil(BANDS * k * (10 + 6 * (k - 1)) / 2))
+    if linked is not None:
+        local, per_band_merge = ((linked.top1_local, linked.top1_merge) if k == 1
+                                 else (linked.top2_local, linked.top2_merge))
+        merge = tuple((BANDS - 1) * c for c in per_band_merge)
     resident = tuple(base - 635 + cost for base, cost in zip(band_count, local))
+    if linked is None:
+        overlapped = tuple(prep + pi + c + (BANDS - 1) * max(pi, c) + m
+                           for c, m in zip(resident, merge))
+    else:
+        # Band zero seeds the global candidates. Each later merge consumes
+        # CPU time before that band's stage completes.
+        overlapped = tuple(prep + pi + max(pi, c) + c + m
+                           + (BANDS - 2) * max(pi, c + m)
+                           for c, m in zip(resident, per_band_merge))
     return {
         "band_selection_count": local,
         "merge_count": merge,
         "serial_count": tuple(prep + BANDS * (pi + c) + m
                               for c, m in zip(resident, merge)),
-        "ideal_overlap_count": tuple(prep + pi + c + (BANDS - 1) * max(pi, c) + m
-                                     for c, m in zip(resident, merge)),
+        "ideal_overlap_count": overlapped,
     }
 
 
@@ -87,7 +123,8 @@ def _tail(ids, embedding_pi, placement, threshold):
     }
 
 
-def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517)):
+def estimate(steps, *, gap_threshold=None, placement="cart", rsp_cycles=(517, 517),
+             linked_selection=None):
     """Cost ranked Q8 top four IDs and the absolute top1–top2 gap per step.
 
     Cart and SD stage grouped fallback reads after selection. Retained means
@@ -95,6 +132,10 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
     """
     if placement not in ("cart", "sd", "retained"):
         raise ValueError("expected cart, sd, or retained placement")
+    if gap_threshold is None:
+        gap_threshold = 0.1 if linked_selection is None else HELDOUT_GAP
+    if linked_selection is not None and gap_threshold != HELDOUT_GAP:
+        raise ValueError("linked held-out policy uses the fixed 0.05 gap")
     if not isfinite(gap_threshold) or gap_threshold < 0:
         raise ValueError("expected finite nonnegative gap threshold")
     base = compare(Reducer(2, 52608), rsp_cycles, bands=BANDS,
@@ -102,9 +143,12 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
                    winner_count=635, adjacent_cvt_s_w=0)
     band_count = base["scenarios"]["blocking_fpu_with_cvt_interlock"]["resident_band_count"]
     prep = base["vector_quantize_count"] + base["vector_writeback_count"]
-    schedules = {k: _head_schedule(band_count, base["pi_count_per_band"], prep, k)
-                 for k in (1, 2, 4)}
-    policies = {"top2": [], "top4": [], "gap_top2": []}
+    ranks = (1, 2, 4) if linked_selection is None else (1, 2)
+    schedules = {k: _head_schedule(band_count, base["pi_count_per_band"], prep, k,
+                                   linked_selection) for k in ranks}
+    policies = {"top2": [], "top4": [], "gap_top2": []} if linked_selection is None else {
+        "top2": [], "gap_top2": []}
+    gate = (2, 3) if linked_selection is None else linked_selection.gate
     baseline_matches = []
     for step in steps:
         ids, gap = tuple(step["ids"]), step["gap"]
@@ -120,12 +164,15 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
         for winner, shortlist in ((rescored2, ids[:2]), (rescored4, ids)):
             if winner is not None and (type(winner) is not int or winner not in shortlist):
                 raise ValueError("rescored winner must belong to its ranked shortlist")
-        trigger = gap <= gap_threshold
+        trigger = (gap <= gap_threshold if linked_selection is None
+                   else gap < 1 and _f32(gap) <= _f32(HELDOUT_GAP))
         for name, kept, chosen, threshold in (
             ("top2", ids[:2], rescored2, (0, 0)),
             ("top4", ids, rescored4, (0, 0)),
-            ("gap_top2", ids[:2] if trigger else (), rescored2 if trigger else ids[0], (2, 3)),
+            ("gap_top2", ids[:2] if trigger else (), rescored2 if trigger else ids[0], gate),
         ):
+            if name not in policies:
+                continue
             tail = _tail(kept, base["embedding_pi_count"], placement, threshold)
             tail.update(
                 name=step.get("name"), step=step.get("step"), selected_id=chosen,
@@ -166,6 +213,8 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
     return {
         "evidence": "SIM-UNVALIDATED", "count_hz": TICK_HZ, "placement": placement,
         "gap_threshold": gap_threshold, "vector_prep_count": prep,
+        "selection_evidence": ("generic_issue_sensitivity" if linked_selection is None
+                               else "linked_issue_sensitivity"),
         "scan_pi_bytes": base["total_head_pi_bytes"],
         "baseline": {**baseline, "matched_winners": sum(baseline_matches),
                      "winner_labeled": len(baseline_matches)},
@@ -179,12 +228,17 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("steps", type=Path)
-    parser.add_argument("--gap", type=float, nargs="+", default=THRESHOLDS)
+    parser.add_argument("--gap", type=float, nargs="+")
+    parser.add_argument("--linked-selection", type=Path,
+                        help="JSON Count bounds for linked local scans, interleaved merges and gate")
     parser.add_argument("--placement", choices=("cart", "retained", "sd"), default="cart")
     parser.add_argument("--details", action="store_true")
     args = parser.parse_args()
     steps = json.loads(args.steps.read_text())
-    result = [estimate(steps, gap_threshold=gap, placement=args.placement) for gap in args.gap]
+    linked = LinkedSelection(**json.loads(args.linked_selection.read_text())) if args.linked_selection else None
+    gaps = args.gap or (THRESHOLDS if linked is None else (HELDOUT_GAP,))
+    result = [estimate(steps, gap_threshold=gap, placement=args.placement,
+                       linked_selection=linked) for gap in gaps]
     if not args.details:
         for scenario in result:
             for arm in scenario["arms"].values():
