@@ -1,6 +1,8 @@
 import unittest
 
-from .q8_head_band import CPU_TERMS, TARGET_TICKS, layout, predict, tuned_pi
+from .q8_head_band import (
+    CPU_TERMS, TARGET_TICKS, layout, linked_cpu_issue_floors, predict, tuned_pi,
+)
 
 
 class Q8HeadBand(unittest.TestCase):
@@ -38,3 +40,15 @@ class Q8HeadBand(unittest.TestCase):
         self.assertEqual(resident["external_pi_ticks"], 0)
         self.assertEqual(packed["resident_subtotal_ticks"], separate["resident_subtotal_ticks"])
         self.assertIn(separate["external_pi_ticks"] - packed["external_pi_ticks"], (75, 76))
+
+    def test_linked_cpu_issue_floors(self):
+        floors = linked_cpu_issue_floors()
+        self.assertEqual(floors, {"quantize": (8832, 8832),
+                                 "scale_and_reduce": (1024, 1024),
+                                 "winner": (571, 571)})
+        report = predict((517, 517), floors)
+        self.assertEqual(report["resident_subtotal_ticks"], (94891, 96763))
+        self.assertLess(report["remaining_target_ticks"][1], 0)
+        self.assertIsNone(report["complete_resident_ticks"])
+        self.assertEqual(report["unpriced_cpu"],
+                         ["activation_writeback", "output_cache", "controller"])
