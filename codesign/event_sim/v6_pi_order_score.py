@@ -25,9 +25,9 @@ def identity(c):
                 outputs=[(x["band"],x["input"],x["ram"],x["bytes"],x["winner"]) for x in c["consumer_spans"]])
 
 
-def detail(c):
+def detail(c, *, depths=None):
     r = measured(c)
-    pages = [int(c["case"][1]),int(c["case"][2]),0,0]
+    pages = list(depths) if depths is not None else [int(c["case"][1]),int(c["case"][2]),0,0]
     if (c["early_jobs"] != 8 or c["landed_pages"] != pages or
             c["handoff"]["timing"]["end_head"] != 48-sum(pages) or
             c["handoff"]["timing"]["router_head"] != 8 or len(c["publications"]) != 7 or

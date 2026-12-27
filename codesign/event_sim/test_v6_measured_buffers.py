@@ -6,6 +6,7 @@ from scripts import test_q8_capture as fixtures
 
 from . import v6_range_score as ranges
 from . import v6_scatter_score as scatter
+from . import v6_table_score as table
 
 
 def decode(probe, raw):
@@ -13,6 +14,38 @@ def decode(probe, raw):
 
 
 class MeasuredBuffers(unittest.TestCase):
+    def test_rank_table_mirror(self):
+        data = decode("sd-table", fixtures.duo_fixture(table=True))
+        schedule = dict(layouts=[dict(code=code,old=8,new=14,uses=10,
+                        contribution_ms={"range_resident1":1,"range_resident6":1})
+                        for code in (437,460,312)],changed_layers=100,
+                        summary={k:{"retune_gain":{"gain_ms":4}}
+                                 for k in ("range_resident1","range_resident6")})
+        prior = {"cases":[dict(case=c["case"],code=c["handoff"]["choice"]["code"],
+                               ranks=c["handoff"]["choice"]["ranks"],depths=c["landed_pages"],
+                               posts=c["publications"],launch_ids=c["launch_ids"],carries=c["look_count"],
+                               combined=c["combined_count"],wall=c["total_count"]) for c in data["cases"]]}
+        result = table.score(data,schedule,prior)
+        self.assertEqual(result["metrics"]["pairs"],6)
+        self.assertEqual(result["metrics"]["pair_mae"],0)
+        self.assertEqual(result["metrics"]["carry_misses"],0)
+        self.assertEqual(result["transfer"]["calls"],30)
+        self.assertEqual(result["metrics"]["reversed"],60)
+        self.assertEqual(result["transfer"]["profiles"]["range_resident1"]["others_unchanged_ms"],1)
+        for pair in result["pairs"]:
+            self.assertEqual(pair["old"][0],"a")
+            self.assertEqual(pair["new"][0],"b")
+            self.assertEqual(sum(pair["exposed_by_rank"]),pair["delta"]["exposed"])
+        case = data["cases"][0]
+        route = next(r for r in case["handoff"]["routes"] if r["slot"]==8)
+        route["cart"] = 0x03760000
+        with self.assertRaisesRegex(ValueError,"permanent"):
+            table.score(data)
+        route["cart"] = 0x02e60000
+        case["consumer_spans"][0]["winner"] += 1
+        with self.assertRaisesRegex(ValueError,"consumer results"):
+            table.score(data)
+
     def test_range_uses_contiguous_joins(self):
         data = decode("sd-range", fixtures.duo_fixture(range_release=True))
         prior = {"cases": [dict(case=case["case"], depths=case["landed_pages"], wall=0,
