@@ -27,6 +27,7 @@ CHAIN_WATCH_NAMES = CHAIN_NAMES + ("pair4", "chain5", "chain6", "pair7")
 CHAIN_SLOTS_NAMES = ("full0", "slots1", "slots2", "full3")
 CHAIN_LENGTHS = (1, 2, 3, 4, 4, 3, 2, 1)
 CHAIN_LENGTH_NAMES = tuple(f"len{n}_{i}" for i, n in enumerate(CHAIN_LENGTHS))
+CHAIN_TILE_NAMES = ("serial0", "tile1", "tile2", "serial3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -556,6 +557,14 @@ CHAIN_LENGTH_PLANS = (
     CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_LENGTH_NAMES))
     .replace(hex(CHAIN_CLEAR), hex(CHAIN_LENGTH_CLEAR)), CHAIN_SLOTS_PLANS[1],
     "SDOV,CHAIN_LENGTH_PLAN,order=1/2/3/4/4/3/2/1,mode=slots")
+CHAIN_TILE_CLEAR = 0x8003a200
+CHAIN_TILE_CODE = 0x800ae1a0
+CHAIN_TILE_RAM_MIN = 0xa00b5790
+CHAIN_TILE_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_TILE_NAMES))
+    .replace(hex(CHAIN_CLEAR), hex(CHAIN_TILE_CLEAR)), CHAIN_SLOTS_PLANS[1],
+    "SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
+    "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial")
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -621,7 +630,8 @@ def _order_sources(rows, name, layout, files):
 
 def _chain_buffers(rows, name):
     """Read only the current case's live allocations, with both guards included."""
-    mode = "slots" if name in CHAIN_LENGTH_NAMES else name[:-1]
+    first = CHAIN_TILE_RAM_MIN if name in CHAIN_TILE_NAMES else CHAIN_SLOTS_RAM_MIN
+    mode = "slots" if name in CHAIN_LENGTH_NAMES or name in CHAIN_TILE_NAMES else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
                           f"bytes={size},total={count*size},oracle={ENDS[-1]}"):
@@ -631,7 +641,7 @@ def _chain_buffers(rows, name):
         r = sd.record(next(rows, ""), "CHAIN_BUFFER", "case index ram bytes")
         addr = r["ram"]
         if (r != dict(case=name, index=i, ram=addr, bytes=size) or addr % 4096 or
-                not CHAIN_SLOTS_RAM_MIN+4096 <= addr <= 0xa0800000-size-16 or
+                not first+4096 <= addr <= 0xa0800000-size-16 or
                 any(abs(addr-other) < size+4096+16 for other in addresses)):
             raise ValueError("misaligned or overlapping active RDRAM buffers")
         addresses.append(addr)
@@ -690,9 +700,24 @@ def _slot_checks(rows, name, windows):
     return retained
 
 
-def verify_chain(lines, watch=None, *, slots=False, length=False):
+def _chain_tile(rows, name):
+    # Counts describe issue order. They give no length for the actual overlap.
+    mode = name[:-1]
+    per_band = [24]*16 + [16]*12
+    calls, bands = 4*sum(per_band), 4*len(per_band)
+    early = calls-bands if mode == "tile" else 0
+    if next(rows, "") != (f"SDOV,CHAIN_TILE,case={name},mode={mode},launches={calls},reads={calls},"
+                          f"early={early},fills={bands},drains={bands},ok=1"):
+        raise ValueError("incorrect SP launch, result or band drain count")
+    return dict(mode=mode, launches=calls, reads=calls, early=early, fills=bands, drains=bands)
+
+
+def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
     rows = iter(lines)
-    if length:
+    if tile:
+        slots = True
+        names, plans, clear = CHAIN_TILE_NAMES, CHAIN_TILE_PLANS, CHAIN_TILE_CLEAR
+    elif length:
         slots = True
         names, plans, clear = CHAIN_LENGTH_NAMES, CHAIN_LENGTH_PLANS, CHAIN_LENGTH_CLEAR
     elif slots:
@@ -721,6 +746,14 @@ def verify_chain(lines, watch=None, *, slots=False, length=False):
                  "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                  "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                  sd.RSP_SMOKE]
+        if tile:
+            gated = smoke[4:6]
+            smoke = smoke[:4]
+            for mode, early in (("serial", 0), ("tile", 4384)):
+                smoke.extend([sd.RSP_RAW, *gated,
+                              f"SDOV,CHAIN_TILE_SMOKE,mode={mode},launches=4608,reads=4608,"
+                              f"early={early},fills=224,drains=224,errors=0"])
+            smoke.append(sd.RSP_SMOKE)
         if reason == "gated_window_unavailable":
             smoke = []
         elif reason not in sd.REASONS:
@@ -744,7 +777,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
+        code = (CHAIN_TILE_CODE if tile else CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
                 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
         first_ram = 0xa00b1780 if watch else 0xa00ab010
         if slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024):
@@ -763,7 +796,11 @@ def verify_chain(lines, watch=None, *, slots=False, length=False):
             raise ValueError("wrong chain length or work count")
         buffers = _chain_buffers(rows, name) if slots else None
         _prefill(rows, name, files[0])
+        if tile:
+            tile_counts = _chain_tile(rows, name)
         cases.append(_case(rows, name, list("abab"[:count]), active=True, buffers=buffers))
+        if tile:
+            cases[-1]["sp"] = tile_counts
         if length:
             c = cases[-1]
             c.update(arm=f"len{count}", experts=count, final_head=c["observed_ticks"][-1])
@@ -912,11 +949,16 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
         if chain:
-            reference = "full" if "buffers" in group[0] else "pair"
-            if reference == "full":
+            reference = "serial" if "sp" in group[0] else "full" if "buffers" in group[0] else "pair"
+            if "buffers" in group[0]:
                 layout = group[0]["buffers"]
                 summary[policy].update(payload_bytes=layout["total"], requested_bytes=layout["requested_bytes"],
                                        oracle_bytes=layout["oracle"])
+            if reference == "serial":
+                summary[policy].update(early_launches=group[0]["sp"]["early"],
+                                       spread_count=abs(group[0]["total_count"]-group[1]["total_count"]))
+                for k in ("consumer_count", "exposed_pi_count", "d_last_head"):
+                    summary[policy]["saved_"+k] = summary[reference][k]-summary[policy][k]
         elif bridge:
             reference = "within"
             summary[policy].update(hits=sum(c["bridge"]["hit"] for c in group),

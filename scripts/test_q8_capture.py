@@ -791,9 +791,10 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
-                release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False):
+                release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
+                tile=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    slots = slots or length
+    slots = slots or length or tile
     chain = chain or slots
     if chain:
         active = True
@@ -867,13 +868,17 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             first += n
         rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (0x800ac1a0 if slots else 0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
+            code = (duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
+                    0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
             ram = 0 if slots else 0xa01b0000+j*0x133000
             rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={ram:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
         if coarse:
             names = duo.CHAIN_WATCH_NAMES
             rows[3:4] = duo.CHAIN_WATCH_PLANS
+        elif tile:
+            names = duo.CHAIN_TILE_NAMES
+            rows[3:4] = duo.CHAIN_TILE_PLANS
         elif length:
             names = duo.CHAIN_LENGTH_NAMES
             rows[3:4] = duo.CHAIN_LENGTH_PLANS
@@ -897,7 +902,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
         if slots:
-            small = length or name.startswith("slots")
+            small = length or tile or name.startswith("slots")
             num, capacity = (2, 52224) if small else (4, 1253376)
             addresses = [0xa01b0000+j*(0xe000 if small else 0x134000) for j in range(num)]
             rows.append(f"SDOV,CHAIN_BUFFERS,case={name},mode={'slots' if small else 'full'},count={num},"
@@ -918,7 +923,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
         origin = 2**32-240
         t = origin
-        look = not name.startswith("serial")
+        look = tile or not name.startswith("serial")
+        if tile:
+            early = 2192 if name.startswith("tile") else 0
+            rows.append(f"SDOV,CHAIN_TILE,case={name},mode={name[:-1]},launches=2304,reads=2304,"
+                        f"early={early},fills=112,drains=112,ok=1")
         enabled = bool(mid) or (bridge and name.startswith("bridge"))
         hit = enabled and bridge_head >= 12
         rows.append(f"SDOV,CASE,{key},full=0,look={int(look)},start={origin}")
@@ -1224,6 +1233,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-watch": b"T64STATUS1T64WORK1sd-chain-watch",
                        "sd-chain-slots": b"T64STATUS1T64WORK1sd-chain-slots",
                        "sd-chain-length": b"T64STATUS1T64WORK1sd-chain-length",
+                       "sd-chain-tile": b"T64STATUS1T64WORK1sd-chain-tile",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1894,18 +1904,41 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-length", raw.replace(old, new, 1))
 
+    def test_chain_tile_keeps_pi_policy_and_one_drain_per_band(self):
+        raw = duo_fixture(tile=True)
+        data = runner.logs.verify("sd-chain-tile", raw)
+        self.assertEqual([c["sp"]["early"] for c in data["cases"]], [0, 2192, 2192, 0])
+        self.assertEqual(data["summary"]["tile"]["saved_vs_serial"], 0)
+        self.assertEqual(data["summary"]["serial"]["look_count"], data["summary"]["tile"]["look_count"])
+        for old, new in ((b"scratch=1", b"scratch=2"), (b"early=2192", b"early=2303"),
+                         (b"early=0", b"early=2192"), (b"launches=2304", b"launches=2305"),
+                         (b"reads=2304", b"reads=2303"), (b"drains=112", b"drains=896"),
+                         (b"fills=112", b"fills=111"), (b"look=1", b"look=0"),
+                         (b"mode=serial", b"mode=tile"), (b"mode=slots", b"mode=full")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-tile", raw.replace(old, new, 1))
+
     def test_chain_fallback_checks_all_four_experts_per_arm(self):
         import q8_sd_duo as duo
         import q8_sd_log as sd
         for fixture, plans in (("sd-chain", [duo.CHAIN_PLAN]),
                                ("sd-chain-watch", duo.CHAIN_WATCH_PLANS),
                                ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS),
-                               ("sd-chain-length", duo.CHAIN_LENGTH_PLANS)):
+                               ("sd-chain-length", duo.CHAIN_LENGTH_PLANS),
+                               ("sd-chain-tile", duo.CHAIN_TILE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
+            if fixture == "sd-chain-tile":
+                gated = rows[-4:-2]
+                rows[-4:-2] = [
+                    sd.RSP_RAW, *gated,
+                    "SDOV,CHAIN_TILE_SMOKE,mode=serial,launches=4608,reads=4608,early=0,fills=224,drains=224,errors=0",
+                    sd.RSP_RAW, *gated,
+                    "SDOV,CHAIN_TILE_SMOKE,mode=tile,launches=4608,reads=4608,early=4384,fills=224,drains=224,errors=0"]
             raw = ("\n".join(rows)+"\n").encode()
             self.assertFalse(runner.logs.verify(fixture, raw)["timing_usable"])
             with self.assertRaises(ValueError):
