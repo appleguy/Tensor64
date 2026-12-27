@@ -623,6 +623,8 @@ int main(void)
     t64_status_init("q8_packet_path", T64_BUILD_SHA);
 #elif defined(Q8_PACKET_RETRY)
     t64_status_init("q8_packet_retry", T64_BUILD_SHA);
+#elif defined(Q8_PACKET_FIXED)
+    t64_status_init("q8_packet_fixed", T64_BUILD_SHA);
 #elif defined(Q8_FULL_PACKET)
     t64_status_init("q8_full_packet", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)

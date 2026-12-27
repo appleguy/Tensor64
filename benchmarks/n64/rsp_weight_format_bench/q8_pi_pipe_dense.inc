@@ -69,6 +69,7 @@ _Static_assert(PIPE_BANDS * (sizeof(pipe_band) + sizeof(pipe_plan) + sizeof(pipe
                "full-period trace arrays must fit within the benchmark stack budget");
 #endif
 
+#ifndef Q8_PACKET_FIXED
 static unsigned period_checkpoint_tile(unsigned bytes)
 {
     /* Frozen .77: ceil((bytes / 49.33 + 1.612) * 46.875) Count,
@@ -78,6 +79,7 @@ static unsigned period_checkpoint_tile(unsigned bytes)
     unsigned service = (numerator + 78928u - 1) / 78928u;
     return ((service + 2500u) * 144u + 382031u - 1) / 382031u;
 }
+#endif
 #endif
 
 #ifdef Q8_PI_PIPE_TILE
@@ -95,6 +97,7 @@ enum pipe_tile_arm {
 };
 
 /* Frozen .210 forecast, indexed by the incoming band. Unsplit bands are zero. */
+#ifndef Q8_PACKET_FIXED
 static const uint8_t retimed_tile[] = {
      0, 33, 23, 35,  0, 44, 32, 24,
     36,  0, 44, 32, 25, 36,  0, 42,
@@ -119,9 +122,13 @@ static const uint8_t adjusted_tile[sizeof(retimed_tile)] = {
 };
 #endif
 #endif
+#endif
 
 #ifdef Q8_FULL_PACKET
 #include "q8_full_packet_tiles.inc"
+#endif
+#ifdef Q8_PACKET_FIXED
+#include "q8_packet_fixed_tiles.inc"
 #endif
 #ifdef Q8_PACKET_RETRY
 #include "q8_packet_retry_tiles.inc"
@@ -132,7 +139,9 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
 #ifdef Q8_PACKET_RETRY
                                    , pipe_checkpoint retries[PIPE_BANDS]
 #endif
-#ifdef Q8_PI_PIPE_TILE
+#ifdef Q8_PACKET_FIXED
+                                   , const uint8_t schedule[64]
+#elif defined(Q8_PI_PIPE_TILE)
                                    , enum pipe_tile_arm arm
 #endif
                                    )
@@ -149,6 +158,9 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
         if (plans[band].count != 2)
             continue;
 #ifdef Q8_PI_PIPE_PERIOD
+#ifdef Q8_PACKET_FIXED
+        unsigned tile = schedule[band % 64];
+#else
         unsigned tile = period_checkpoint_tile(plans[band].chunks[0].bytes);
 #ifdef Q8_PI_PIPE_TILE
         if (arm == PIPE_TILE_RETIMED
@@ -168,6 +180,7 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
             tile = packet_alternate_single_tile[band % sizeof(packet_alternate_single_tile)];
         if (arm == PIPE_TILE_PACKET_RETRY)
             tile = packet_primary_tile[band % sizeof(packet_primary_tile)];
+#endif
 #endif
 #endif
 #endif

@@ -175,6 +175,30 @@ $(BUILD_DIR)/q8_full_packet_host: $(Q8_FULL_PACKET_SOURCE)
 	    -fsanitize=address,undefined $(filter-out -DQ8_PI_PIPE_TUNED,$(Q8_FULL_PACKET_FLAGS)) \
 	    -DPIPE_HOST_ROM=\"$(BUILD_DIR)/q8_pi_pipe_full_head.bin\" $< -o $@ -lm
 
+.PHONY: q8-packet-fixed
+q8-packet-fixed: $(BUILD_DIR)/q8_packet_fixed.z64
+$(BUILD_DIR)/q8_packet_fixed.z64: N64_ROM_TITLE = "T64 Q8 Packet Fixed"
+$(BUILD_DIR)/q8_packet_fixed.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_packet_fixed.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_full_packet.ld \
+    $(subst -Tn64.ld,-T$(BUILD_DIR)/q8_packet_fixed_slots.ld,$(N64_LDFLAGS))
+$(BUILD_DIR)/q8_packet_fixed.z64: $(BUILD_DIR)/q8_packet_fixed.elf $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
+	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $(filter %.elf,$^).stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $(filter %.elf,$^).stripped \
+	    --align 8 $(filter %.elf,$^).sym --offset 520192 $(filter %.bin,$^)
+	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py --full-head $(filter %.bin,$^) --verify-rom $@
+$(BUILD_DIR)/q8_packet_fixed.elf: $(BUILD_DIR)/q8_packet_fixed.o $(BUILD_DIR)/rsp_wfmt_q8_full_slices.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_full_packet.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+    $(BUILD_DIR)/t64_status_romfs_text.o $(BUILD_DIR)/q8_packet_fixed_slots.ld $(SOURCE_DIR)/q8_full_packet.ld
+$(BUILD_DIR)/q8_packet_fixed.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_packet_fixed.o: $(Q8_FULL_PACKET_SOURCE) $(SOURCE_DIR)/q8_packet_fixed_tiles.inc
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(Q8_FULL_PACKET_FLAGS) -DQ8_PACKET_FIXED -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8fixed27\" -c $< -o $@
+
+$(BUILD_DIR)/q8_packet_fixed_slots.ld: $(BUILD_DIR)/q8_pi_fixed_slots.ld $(SOURCE_DIR)/q8_packet_fixed_text.awk
+	awk -f $(SOURCE_DIR)/q8_packet_fixed_text.awk $< >$@
+
 Q8_PACKET_RETRY_FLAGS = $(Q8_FULL_PACKET_FLAGS) -DQ8_PACKET_RETRY
 Q8_PACKET_RETRY_SOURCE = $(Q8_FULL_PACKET_SOURCE) $(SOURCE_DIR)/q8_packet_retry_tiles.inc
 .PHONY: q8-packet-retry q8-packet-retry-host

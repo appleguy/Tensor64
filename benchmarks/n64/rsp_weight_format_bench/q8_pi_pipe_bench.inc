@@ -471,6 +471,8 @@ static void timed_head_band(void)
     REPORT("Q8PIPE,TILE_PLAN,order=f/c/e/e/c/f,"
 #elif defined(Q8_PACKET_RETRY)
     REPORT("Q8PIPE,TILE_PLAN,order=c/d/e/e/d/c,"
+#elif defined(Q8_PACKET_FIXED)
+    REPORT("Q8PIPE,TILE_PLAN,order=c/d/p/p/d/c,"
 #elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,TILE_PLAN,order=a/b/c/c/b/a,"
 #elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
@@ -495,9 +497,17 @@ static void timed_head_band(void)
     REPORT("Q8PIPE,PATH_PLAN,order=f/c/e/e/c/f,f=fast_control,c=retry_control,e=fast_primary_retry\n");
 #elif defined(Q8_PACKET_RETRY)
     REPORT("Q8PIPE,RETRY_PLAN,order=c/d/e/e/d/c,c=control,d=alternate_single,e=primary_retry\n");
+#elif defined(Q8_PACKET_FIXED)
+    REPORT("Q8PIPE,FIXED_PLAN,order=c/d/p/p/d/c,c=control,d=alternate_single,p=primary\n");
 #elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,PACKET_PLAN,order=a/b/c/c/b/a,a=slices_adjusted,b=biased_adjusted,c=biased_retimed\n");
 #endif
+#if defined(Q8_PACKET_FIXED)
+    static const uint8_t *const order[] = {
+        packet_retimed_tile, packet_fixed_alternate_single, packet_fixed_primary,
+        packet_fixed_primary, packet_fixed_alternate_single, packet_retimed_tile,
+    };
+#else
     static const enum pipe_tile_arm order[] = {
 #if defined(Q8_PACKET_PATH)
         PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_RETRY,
@@ -522,6 +532,7 @@ static void timed_head_band(void)
         PIPE_TILE_RETIMED, PIPE_TILE_ORIGINAL, PIPE_TILE_SERIAL,
 #endif
     };
+#endif
 #else
     static const bool order[] = {false, true, true, false};
 #endif
@@ -542,7 +553,12 @@ static void timed_head_band(void)
 #elif defined(Q8_PACKET_RETRY)
         static const char *const packet_modes[] = {"c", "d", "e", "e", "d", "c"};
 #else
+#ifdef Q8_PACKET_FIXED
+        static const char *const packet_modes[] = {"c", "d", "p", "p", "d", "c"};
+#else
         static const char *const packet_modes[] = {"a", "b", "c", "c", "b", "a"};
+#endif
+        /* Keep the cold slices dispatch and its linked placement. */
         const bool packet = packet_modes[pass][0] != 'a';
 #endif
         const char *mode = packet_modes[pass];
@@ -575,7 +591,11 @@ static void timed_head_band(void)
         pipe_checkpoint checkpoints[PIPE_BANDS] = {0};
 #endif
         build_pipe_plan(true, plans);
-#ifdef Q8_PI_PIPE_TILE
+#ifdef Q8_PACKET_FIXED
+        /* Reserve the original .8 caller frame slot during cold setup. */
+        const uint8_t *volatile schedule = order[pass];
+        build_pipe_checkpoints(plans, checkpoints, schedule);
+#elif defined(Q8_PI_PIPE_TILE)
         build_pipe_checkpoints(plans, checkpoints,
 #ifdef Q8_PACKET_RETRY
                                retries,
@@ -780,7 +800,11 @@ static void timed_head_band(void)
         for (unsigned band = 0; band < PIPE_BANDS; ++band) {
             const pipe_band *t = &bands[band];
 #ifdef Q8_PI_PIPE_TILE
+#ifdef Q8_PACKET_FIXED
+            mismatches += !pipe_tile_ok(&t->compute, true);
+#else
             mismatches += !pipe_tile_ok(&t->compute, order[pass] != PIPE_TILE_SERIAL);
+#endif
 #endif
 #ifdef Q8_PI_PIPE_DENSE
             pipe_report_band(pass, band, &plans[band], t);
