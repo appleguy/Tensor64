@@ -13,9 +13,9 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join
+.PHONY: all test cadence consumer volume join engine
 all: q8_sd_overlap.z64
-GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join
+GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
 # The packer excludes the 4 KiB boot header from --offset.
@@ -28,6 +28,7 @@ $(addsuffix .z64,$(GUESTS)): %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin 
 q8_sd_consumer.z64: N64_ROM_TITLE = "T64 Q8 SD Consumer"
 q8_sd_volume.z64: N64_ROM_TITLE = "T64 Q8 SD Volume"
 q8_sd_join.z64: N64_ROM_TITLE = "T64 Q8 SD Join"
+q8_sd_engine.z64: N64_ROM_TITLE = "T64 Q8 SD Engine"
 $(GUEST_ELFS): $(BUILD_DIR)/%.elf: $(BUILD_DIR)/%.o $(BUILD_DIR)/crash_recovery.o \
                         $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
 $(GUEST_ELFS): LDFLAGS += --wrap=debug_assert_func_f
@@ -47,6 +48,10 @@ $(BUILD_DIR)/q8_sd_volume.o: $(SOURCE_DIR)/q8_sd_overlap.c
 $(BUILD_DIR)/q8_sd_join.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DSDOV_CADENCE -DSDOV_CONSUMER -DSDOV_JOIN -c $< -o $@
+
+$(BUILD_DIR)/q8_sd_engine.o: $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_engine.inc
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DSDOV_ENGINE -c $< -o $@
 
 $(BUILD_DIR)/q8_sd_overlap.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
@@ -72,7 +77,7 @@ test: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_overlap.z64
 	$(BUILD_DIR)/q8_sd_overlap_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_overlap.z64
 
-cadence consumer volume join: %: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_%.z64
+cadence consumer volume join engine: %: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_%.z64
 	$(BUILD_DIR)/q8_sd_overlap_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_$@.z64
 

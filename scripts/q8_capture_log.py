@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks/n64/tin
 import verify_q8_band  # noqa: E402
 import q8_pi_log  # noqa: E402
 import q8_sd_log  # noqa: E402
+import q8_sd_engine  # noqa: E402
 
 TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -27,6 +28,7 @@ TERMINALS = {
     "consumer": q8_sd_log.END,
     "volume": q8_sd_log.CADENCE_END,
     "join": q8_sd_log.JOIN_END,
+    "engine": q8_sd_log.CADENCE_END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
@@ -47,7 +49,7 @@ CHECKS = (
 def terminals(fixture):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
-    if fixture in ("sd", "cadence", "consumer", "volume", "join"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -103,6 +105,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_pi_log.verify(relevant, phase=fixture == "phase", mixed=fixture == "mixed",
                                 anchor=fixture == "anchor", dither=fixture == "dither",
                                 holdout=fixture == "holdout")
+    if fixture == "engine":
+        return q8_sd_engine.verify(relevant)
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join")
