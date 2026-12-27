@@ -22,6 +22,9 @@ static int file_sectors(uint32_t lba, void *dst, uint32_t sectors) {
         return -1;
     ++transfers;
     transfer_bytes += size;
+#ifdef TB_SECTORS
+    TB_SECTORS(sectors);
+#endif
     if (offset + size > TB_GGUF_BYTES) {
         memset(dst, 0, size);
         size = TB_GGUF_BYTES - offset;
