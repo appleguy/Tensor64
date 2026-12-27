@@ -387,6 +387,9 @@ typedef struct {
     bool chain;
     unsigned releases;
     chain_release release[2 * DUO_BUNDLES - 1];
+#ifdef SDOV_CHAIN_RESIDENT
+    span base_preload[DUO_BUNDLES], down_preload[DUO_BUNDLES];
+#endif
 #ifdef SDOV_CHAIN_HOT
     bool early;
     uint32_t cold_start;
@@ -709,6 +712,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
             e.time.start = stamp();
             data_cache_hit_invalidate((void *)cached, bytes);
+#ifdef SDOV_CHAIN_RESIDENT
+            if (rsp_chain_resident && index % BANDS == 0) {
+                d->base_preload[b].start = stamp();
+                rsp_chain_preload(RSP_CHAIN_BASE_BYTES);
+                d->base_preload[b].end = stamp();
+            }
+#endif
             int winner = rsp_consume_clear(cached, blocks, rsp_logits[index]);
             e.time.end = stamp();
 #ifdef SDOV_CHAIN_PROBE
@@ -765,6 +775,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 event gate = {.kind = GATE_PREP, .first = b, .offset = index, .part = index + 1};
                 gate.time.start = stamp();
                 rsp_gated_prepare(b, rsp_logits + b * BANDS);
+#ifdef SDOV_CHAIN_RESIDENT
+                if (rsp_chain_resident) {
+                    d->down_preload[b].start = stamp();
+                    rsp_chain_preload(RSP_CHAIN_DOWN_BYTES);
+                    d->down_preload[b].end = stamp();
+                }
+#endif
                 gate.time.end = stamp();
                 if (!add_event(r, gate))
                     return false;

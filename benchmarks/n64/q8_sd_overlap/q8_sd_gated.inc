@@ -213,6 +213,10 @@ static unsigned rsp_gated_smoke(void)
         seed = 0xb746cb39u + 0x9e3779b9u * source;
 #endif
         rsp_select_base_input();
+#ifdef SDOV_CHAIN_RESIDENT
+        if (rsp_chain_resident)
+            rsp_chain_preload(RSP_CHAIN_BASE_BYTES);
+#endif
         for (unsigned b = 0; b < BANDS; ++b) {
             unsigned bytes = band_size(b), blocks = rsp_blocks(b);
             set_guards(band, bytes);
@@ -225,6 +229,10 @@ static unsigned rsp_gated_smoke(void)
 #endif
             if (b == GATE_BANDS) {
                 rsp_gated_prepare(expert, logits);
+#ifdef SDOV_CHAIN_RESIDENT
+                if (rsp_chain_resident)
+                    rsp_chain_preload(RSP_CHAIN_DOWN_BYTES);
+#endif
                 bad += rsp_gated_check(expert, logits, &reference);
             }
             int winner = rsp_consume_clear(band, blocks, logits[b]);
@@ -306,8 +314,13 @@ static unsigned rsp_chain_tile_smoke(void)
 {
     unsigned errors = 0;
     for (unsigned arm = 0; arm < 2; ++arm) {
+#ifdef SDOV_CHAIN_RESIDENT
+        rsp_tile_overlap = true;
+        rsp_chain_select_kernel(arm != 0);
+#else
         rsp_tile_overlap = arm != 0;
         errors += rsp_smoke(rsp_consume_clear);
+#endif
         rsp_tiles = (rsp_tile_counts){0};
 #ifdef SDOV_CHAIN_PROBE
         chain_probe_smoke_gate = chain_probe_smoke_down = 0;
@@ -334,11 +347,20 @@ static unsigned rsp_chain_tile_smoke(void)
         printf(
 #endif
             "SDOV,CHAIN_TILE_SMOKE,mode=%s,launches=%u,reads=%u,early=%u,fills=%u,drains=%u,errors=%u\n",
-            arm ? "tile" : "serial", rsp_tiles.launches, rsp_tiles.reads, rsp_tiles.early,
+#ifdef SDOV_CHAIN_RESIDENT
+            arm ? "resident" : "tile",
+#else
+            arm ? "tile" : "serial",
+#endif
+            rsp_tiles.launches, rsp_tiles.reads, rsp_tiles.early,
             rsp_tiles.fills, rsp_tiles.drains, bad);
         errors += bad;
     }
     rsp_tile_overlap = false;
+#ifdef SDOV_CHAIN_RESIDENT
+    rsp_chain_select_kernel(false);
+    rsp_select_base_input();
+#endif
     return errors;
 }
 #endif

@@ -13,9 +13,9 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots sd-chain-length sd-chain-tile sd-chain-tile-watch sd-chain-probe sd-chain-hot sd-chain-partition sd-chain-phase sd-chain-balance sd-restart sd-phase sd-phase-cross sd-phase-split watch scan retire
+.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots sd-chain-length sd-chain-tile sd-chain-tile-watch sd-chain-probe sd-chain-hot sd-chain-partition sd-chain-phase sd-chain-balance sd-chain-resident sd-restart sd-phase sd-phase-cross sd-phase-split watch scan retire
 all: q8_sd_overlap.z64
-RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance
+RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance q8_sd_chain_resident
 GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window q8_sd_restart q8_sd_phase q8_sd_phase_cross q8_sd_phase_split $(RSP_GUESTS)
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
@@ -68,12 +68,13 @@ q8_sd_chain_hot.z64: N64_ROM_TITLE = "T64 Q8 Chain Hot"
 q8_sd_chain_partition.z64: N64_ROM_TITLE = "T64 Q8 SD Partitions"
 q8_sd_chain_phase.z64: N64_ROM_TITLE = "T64 Q8 SD ChainPhase"
 q8_sd_chain_balance.z64: N64_ROM_TITLE = "T64 Q8 SD Balance"
-Q8_COMPACT_CACHE_ROMS := q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance
+q8_sd_chain_resident.z64: N64_ROM_TITLE = "T64 Q8 Chain Resident"
+Q8_COMPACT_CACHE_ROMS := q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance q8_sd_chain_resident
 Q8_CACHE_ROMS := q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated $(Q8_COMPACT_CACHE_ROMS)
 $(addsuffix .z64,$(filter-out $(Q8_COMPACT_CACHE_ROMS),$(Q8_CACHE_ROMS))): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x14000 --defsym=q8_clear_index=$(Q8_CACHE_CLEAR_INDEX) $(N64_LDFLAGS)
 # The observer moves SDK helpers and adds ROM text. Shift the clear color
 # and save one whole cache period in alias padding before the fixed payload.
-$(addsuffix .z64,$(filter-out q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance,$(Q8_COMPACT_CACHE_ROMS))): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x1800 $(N64_LDFLAGS)
+$(addsuffix .z64,$(filter-out q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance q8_sd_chain_resident,$(Q8_COMPACT_CACHE_ROMS))): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x1800 $(N64_LDFLAGS)
 # The combined observer link puts rsp_read_data in the old clear sets.
 q8_sd_gated_look_watch.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2800 $(N64_LDFLAGS)
 q8_sd_tail_release.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2a00 $(N64_LDFLAGS)
@@ -89,7 +90,7 @@ q8_sd_chain_tile.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym
 q8_sd_chain_tile_watch.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2a00 $(N64_LDFLAGS)
 # The partition guest shifts the SDK RSP launch helper into the recorder guest's clear sets.
 q8_sd_chain_partition.z64 q8_sd_chain_phase.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2e00 $(N64_LDFLAGS)
-q8_sd_chain_balance.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x1800 $(N64_LDFLAGS)
+q8_sd_chain_balance.z64 q8_sd_chain_resident.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x1800 $(N64_LDFLAGS)
 q8_sd_chain_probe.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2a00 $(N64_LDFLAGS)
 q8_sd_chain_hot.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2a00 $(N64_LDFLAGS)
 q8_sd_watch.z64: N64_ROM_TITLE = "T64 Q8 SD Watch"
@@ -146,7 +147,7 @@ $(BUILD_DIR)/q8_sd_restart.o $(BUILD_DIR)/q8_sd_phase.o $(BUILD_DIR)/q8_sd_phase
 
 RSP_OBJECTS := $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(RSP_GUESTS)))
 $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(RSP_GUESTS))): $(BUILD_DIR)/rsp_wfmt_q8_pre.o
-$(BUILD_DIR)/q8_sd_rsp_resident.elf: $(BUILD_DIR)/rsp_q8_resident.o
+$(BUILD_DIR)/q8_sd_rsp_resident.elf $(BUILD_DIR)/q8_sd_chain_resident.elf: $(BUILD_DIR)/rsp_q8_resident.o
 Q8_CACHE_OBJECTS := $(addprefix $(BUILD_DIR)/,$(Q8_CACHE_ROMS))
 $(addsuffix .elf,$(Q8_CACHE_OBJECTS)): $(SOURCE_DIR)/q8_sd_rsp_cache.ld
 $(addsuffix .o,$(Q8_CACHE_OBJECTS)): RSP_CODEGEN := -fno-ipa-icf
@@ -179,7 +180,8 @@ $(BUILD_DIR)/q8_sd_chain_partition.o $(BUILD_DIR)/q8_sd_chain_partition_host: RS
 $(BUILD_DIR)/q8_sd_chain_phase.o $(BUILD_DIR)/q8_sd_chain_phase_host: RSP_LOOK_DEFINE := $(Q8_GATED_DEFINES) -DSDOV_GATED_LOOK -DSDOV_CHAIN -DSDOV_CHAIN_SLOTS -DSDOV_CHAIN_TILE -DSDOV_WATCH -DSDOV_CHAIN_WATCH -DSDOV_CHAIN_PARTITION -DSDOV_CHAIN_PHASE
 $(BUILD_DIR)/q8_sd_chain_balance.o $(BUILD_DIR)/q8_sd_chain_balance_host: RSP_LOOK_DEFINE := $(Q8_GATED_DEFINES) -DSDOV_GATED_LOOK -DSDOV_CHAIN -DSDOV_CHAIN_SLOTS -DSDOV_CHAIN_TILE -DSDOV_CHAIN_PARTITION -DSDOV_CHAIN_BALANCE
 $(BUILD_DIR)/q8_sd_chain_partition.o $(BUILD_DIR)/q8_sd_chain_phase.o: $(SOURCE_DIR)/q8_sd_chain.inc $(SOURCE_DIR)/q8_sd_engine.inc $(SOURCE_DIR)/Makefile
-$(BUILD_DIR)/q8_sd_chain_balance.o: $(SOURCE_DIR)/q8_sd_chain.inc $(SOURCE_DIR)/Makefile
+$(BUILD_DIR)/q8_sd_chain_resident.o $(BUILD_DIR)/q8_sd_chain_resident_host: RSP_LOOK_DEFINE := $(Q8_GATED_DEFINES) -DSDOV_GATED_LOOK -DSDOV_CHAIN -DSDOV_CHAIN_SLOTS -DSDOV_CHAIN_TILE -DSDOV_CHAIN_PARTITION -DSDOV_CHAIN_RESIDENT
+$(BUILD_DIR)/q8_sd_chain_balance.o $(BUILD_DIR)/q8_sd_chain_resident.o: $(SOURCE_DIR)/q8_sd_chain.inc $(SOURCE_DIR)/Makefile
 $(BUILD_DIR)/q8_sd_chain_probe.o $(BUILD_DIR)/q8_sd_chain_probe_host: RSP_LOOK_DEFINE := $(Q8_GATED_DEFINES) -DSDOV_GATED_LOOK -DSDOV_CHAIN -DSDOV_CHAIN_SLOTS -DSDOV_CHAIN_TILE -DSDOV_CHAIN_PROBE
 $(BUILD_DIR)/q8_sd_chain_hot.o $(BUILD_DIR)/q8_sd_chain_hot_host: RSP_LOOK_DEFINE := $(Q8_GATED_DEFINES) -DSDOV_GATED_LOOK -DSDOV_CHAIN -DSDOV_CHAIN_SLOTS -DSDOV_CHAIN_TILE -DSDOV_CHAIN_HOT
 $(BUILD_DIR)/q8_sd_chain_hot.o: $(SOURCE_DIR)/q8_sd_chain.inc $(SOURCE_DIR)/Makefile
@@ -197,7 +199,7 @@ $(BUILD_DIR)/q8_sd_rsp_live.o $(BUILD_DIR)/q8_sd_rsp_live_host: $(SOURCE_DIR)/q8
 $(BUILD_DIR)/q8_sd_rsp_resident.o $(BUILD_DIR)/q8_sd_rsp_resident_host: $(SOURCE_DIR)/q8_sd_rsp_resident.inc
 $(addsuffix .o,$(Q8_CACHE_OBJECTS)) $(addsuffix _host,$(Q8_CACHE_OBJECTS)): $(SOURCE_DIR)/q8_sd_rsp_cache.inc $(SOURCE_DIR)/q8_sd_rsp_live.inc
 $(BUILD_DIR)/q8_sd_gated_place.o $(BUILD_DIR)/q8_sd_gated_cross.o $(BUILD_DIR)/q8_sd_gated_factor.o: $(SOURCE_DIR)/q8_sd_place.inc
-Q8_GATED_OBJECTS := $(addprefix $(BUILD_DIR)/,q8_sd_gated q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance)
+Q8_GATED_OBJECTS := $(addprefix $(BUILD_DIR)/,q8_sd_gated q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots q8_sd_chain_length q8_sd_chain_tile q8_sd_chain_tile_watch q8_sd_chain_probe q8_sd_chain_hot q8_sd_chain_partition q8_sd_chain_phase q8_sd_chain_balance q8_sd_chain_resident)
 $(addsuffix .o,$(Q8_GATED_OBJECTS)) $(BUILD_DIR)/q8_sd_duo.o $(BUILD_DIR)/q8_sd_slice.o: $(SOURCE_DIR)/q8_sd_duo.inc
 $(addsuffix .o,$(Q8_GATED_OBJECTS)) $(addsuffix _host,$(Q8_GATED_OBJECTS)): $(SOURCE_DIR)/q8_sd_gated.inc $(SOURCE_DIR)/../tinybrain/q8_head_dot.h
 $(addsuffix _host,$(Q8_GATED_OBJECTS)): HOST_LDLIBS += -lm
@@ -286,6 +288,7 @@ sd-chain-hot: Q8_CACHE_GUEST = q8_sd_chain_hot
 sd-chain-partition: Q8_CACHE_GUEST = q8_sd_chain_partition
 sd-chain-phase: Q8_CACHE_GUEST = q8_sd_chain_phase
 sd-chain-balance: Q8_CACHE_GUEST = q8_sd_chain_balance
+sd-chain-resident: Q8_CACHE_GUEST = q8_sd_chain_resident
 rsp-cache: $(BUILD_DIR)/q8_sd_rsp_cache_host q8_sd_rsp_cache.z64
 duo: $(BUILD_DIR)/q8_sd_duo_host q8_sd_duo.z64
 sd-slice: $(BUILD_DIR)/q8_sd_slice_host q8_sd_slice.z64
@@ -311,7 +314,8 @@ sd-chain-hot: $(BUILD_DIR)/q8_sd_chain_hot_host q8_sd_chain_hot.z64
 sd-chain-partition: $(BUILD_DIR)/q8_sd_chain_partition_host q8_sd_chain_partition.z64
 sd-chain-phase: $(BUILD_DIR)/q8_sd_chain_phase_host q8_sd_chain_phase.z64
 sd-chain-balance: $(BUILD_DIR)/q8_sd_chain_balance_host q8_sd_chain_balance.z64
-rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots sd-chain-length sd-chain-tile sd-chain-tile-watch sd-chain-probe sd-chain-hot sd-chain-partition sd-chain-phase sd-chain-balance:
+sd-chain-resident: $(BUILD_DIR)/q8_sd_chain_resident_host q8_sd_chain_resident.z64
+rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots sd-chain-length sd-chain-tile sd-chain-tile-watch sd-chain-probe sd-chain-hot sd-chain-partition sd-chain-phase sd-chain-balance sd-chain-resident:
 	$(BUILD_DIR)/$(Q8_CACHE_GUEST)_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify $(Q8_CACHE_GUEST).z64
 	python3 $(SOURCE_DIR)/verify_q8_rsp_cache.py $(N64_OBJDUMP) $(BUILD_DIR)/$(Q8_CACHE_GUEST).elf

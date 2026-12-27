@@ -341,6 +341,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_TILE
                           , bool overlap
 #endif
+#ifdef SDOV_CHAIN_RESIDENT
+                          , bool resident
+#endif
 #ifdef SDOV_CHAIN_HOT
                           , bool early
 #endif
@@ -369,6 +372,11 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #endif
     case_result *r = &d.common;
     disable_interrupts();
+#ifdef SDOV_CHAIN_RESIDENT
+    const uint32_t kernel_lo = stamp();
+    rsp_chain_select_kernel(resident);
+    const uint32_t kernel_hi = stamp();
+#endif
     uint32_t fast;
     fast_armed = true;
     bool ok = cart_write(FAST_CTL, 0x53430006u) &&
@@ -412,6 +420,12 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
     bool verified = ok && disarmed && chain_validate(r, experts, checks, winners, repeat);
 #endif
     unsigned bytes_bad = 0, fp_bad = 0, repeat_bad = 0;
+#ifdef SDOV_CHAIN_RESIDENT
+    bool preload_ok = kernel_hi != kernel_lo;
+    debugf("SDOV,CHAIN_KERNEL,case=%s,mode=%s,lo=%lu,hi=%lu,total=%lu\n", name,
+           resident ? "resident" : "tile", (unsigned long)kernel_lo,
+           (unsigned long)kernel_hi, (unsigned long)(kernel_hi - kernel_lo));
+#endif
 #ifdef SDOV_CHAIN_TILE
     const bool tiles_ok = rsp_tile_complete(d.bands, d.calls, overlap);
     debugf("SDOV,CHAIN_TILE,case=%s,mode=%s,launches=%u,reads=%u,early=%u,fills=%u,drains=%u,ok=%d\n",
@@ -420,6 +434,19 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #endif
     debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
     report_events(r, name, 0);
+#ifdef SDOV_CHAIN_RESIDENT
+    if (resident)
+        for (unsigned b = 0; b < experts; ++b) {
+            const span *base = &d.base_preload[b], *down = &d.down_preload[b];
+            preload_ok &= base->end != base->start && down->end != down->start;
+            debugf("SDOV,CHAIN_ACT,case=%s,ordinal=%u,kind=base,lo=%lu,hi=%lu,bytes=%u\n",
+                   name, b, (unsigned long)base->start, (unsigned long)base->end,
+                   RSP_CHAIN_BASE_BYTES);
+            debugf("SDOV,CHAIN_ACT,case=%s,ordinal=%u,kind=down,lo=%lu,hi=%lu,bytes=%u\n",
+                   name, b, (unsigned long)down->start, (unsigned long)down->end,
+                   RSP_CHAIN_DOWN_BYTES);
+        }
+#endif
 #ifdef SDOV_CHAIN_PROBE
     static const char *const result_name[] = {"off", "busy", "miss", "hit", "error"};
     for (unsigned b = 0; b < experts * BANDS; ++b) {
@@ -505,6 +532,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_TILE
     errors += !tiles_ok;
 #endif
+#ifdef SDOV_CHAIN_RESIDENT
+    errors += !preload_ok;
+#endif
     if (!errors && !repeat->seen) {
         memcpy(repeat->winners, winners, sizeof(winners));
         repeat->seen = true;
@@ -536,6 +566,8 @@ static unsigned duo_suite(unsigned *cases)
         "off0", "one1", "all2", "all3", "one4", "off5",
 #elif defined(SDOV_CHAIN_HOT)
         "serial0", "early1", "early2", "serial3",
+#elif defined(SDOV_CHAIN_RESIDENT)
+        "tile0", "resident1", "resident2", "tile3",
 #elif defined(SDOV_CHAIN_BALANCE)
         "h0", "c1", "s2", "s3", "c4", "h5",
         "c6", "s7", "h8", "h9", "s10", "c11",
@@ -677,7 +709,9 @@ static unsigned duo_suite(unsigned *cases)
                                 gated_look_record(i),
 #endif
                                 slots
-#if defined(SDOV_CHAIN_PARTITION)
+#if defined(SDOV_CHAIN_RESIDENT)
+                                , true, i == 1 || i == 2
+#elif defined(SDOV_CHAIN_PARTITION)
                                 , true
 #elif defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
                                 , gated_look_case(i)

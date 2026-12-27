@@ -33,6 +33,44 @@ static unsigned rsp_blocks(unsigned band)
 #ifdef __mips__
 DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
 extern void __rsp_run_async(uint32_t status_flags);
+#ifdef SDOV_CHAIN_RESIDENT
+DEFINE_RSP_UCODE(rsp_q8_resident);
+#endif
+#endif
+
+#ifdef SDOV_CHAIN_RESIDENT
+enum {
+    RSP_CHAIN_BASE_BYTES = 1536, RSP_CHAIN_DOWN_BYTES = 1024,
+    RSP_CHAIN_DMEM_CODES = 1536, RSP_CHAIN_DMEM_SUMS = 3584,
+};
+_Static_assert(sizeof(rsp_activation) == RSP_CHAIN_BASE_BYTES &&
+               RSP_DOWN_BLOCKS * sizeof(rsp_activation[0]) == RSP_CHAIN_DOWN_BYTES &&
+               RSP_CHAIN_DMEM_CODES + RSP_CODE_BYTES == RSP_CHAIN_DMEM_SUMS &&
+               RSP_CHAIN_DMEM_SUMS + sizeof(rsp_sums) == 3840,
+               "match the existing resident DMEM contract");
+static bool rsp_chain_resident;
+#ifndef __mips__
+static int16_t rsp_chain_shadow[RSP_GATE_BLOCKS][RSP_K];
+#endif
+
+static void rsp_chain_select_kernel(bool resident)
+{
+    rsp_chain_resident = resident;
+#ifdef __mips__
+    rsp_load(resident ? &rsp_q8_resident : &rsp_wfmt_q8_pre);
+#else
+    memset(rsp_chain_shadow, 0, sizeof(rsp_chain_shadow));
+#endif
+}
+
+static void rsp_chain_preload(unsigned bytes)
+{
+#ifdef __mips__
+    rsp_load_data((void *)rsp_codes, bytes, 0);
+#else
+    memcpy(rsp_chain_shadow, rsp_codes, bytes);
+#endif
+}
 #endif
 
 static void prepare_rsp_consumer(void)
@@ -54,6 +92,16 @@ static void prepare_rsp_consumer(void)
 #ifdef __mips__
 static inline void rsp_start_tile(unsigned first, const uint8_t *codes)
 {
+#ifdef SDOV_CHAIN_RESIDENT
+    if (rsp_chain_resident) {
+        rsp_load_data((void *)codes, RSP_CODE_BYTES, RSP_CHAIN_DMEM_CODES);
+        *SP_PC = first;
+        MEMORY_BARRIER();
+        *SP_STATUS = SP_WSTATUS_CLEAR_HALT | SP_WSTATUS_CLEAR_BROKE |
+                     SP_WSTATUS_CLEAR_INTR_BREAK;
+        return;
+    }
+#endif
     rsp_load_data((void *)rsp_codes[first], RSP_ACT_BYTES, 0);
     rsp_load_data((void *)codes, RSP_CODE_BYTES, 512);
     __rsp_run_async(SP_WSTATUS_CLEAR_INTR_BREAK);
@@ -62,7 +110,11 @@ static inline void rsp_start_tile(unsigned first, const uint8_t *codes)
 static inline bool rsp_read_tile(void)
 {
     rsp_wait();
+#ifdef SDOV_CHAIN_RESIDENT
+    rsp_read_data(rsp_sums, sizeof(rsp_sums), rsp_chain_resident ? RSP_CHAIN_DMEM_SUMS : 2560);
+#else
     rsp_read_data(rsp_sums, sizeof(rsp_sums), 2560);
+#endif
     const uint32_t good = SP_STATUS_HALTED | SP_STATUS_BROKE;
     const uint32_t mask = good | SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL |
                           SP_STATUS_INTERRUPT_ON_BREAK;
@@ -76,12 +128,17 @@ static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
     rsp_start_tile(first, codes);
     return rsp_read_tile();
 #else
+    const int16_t (*active)[RSP_K] = rsp_codes;
+#ifdef SDOV_CHAIN_RESIDENT
+    if (rsp_chain_resident)
+        active = rsp_chain_shadow;
+#endif
     for (unsigned b = 0; b < RSP_GROUPS; ++b) {
         for (unsigned l = 0; l < RSP_LANES; ++l) {
             int64_t acc = 0;
             for (unsigned k = 0; k < RSP_K; ++k) {
                 int code = (codes[(b * RSP_K + k) * RSP_LANES + l] ^ 128) - 128;
-                acc += (int64_t)rsp_codes[first + b][k] * code * 16777216;
+                acc += (int64_t)active[first + b][k] * code * 16777216;
             }
             uint32_t high = (uint64_t)acc >> 32;
             rsp_sums[b].high[l] = (int)(high & 0x7fff) - (int)(high & 0x8000);
