@@ -45,6 +45,7 @@ BALANCE_NAMES = tuple(f"{s.lower()}{i}" for i, s in enumerate("".join(BALANCE_BL
 BALANCE_KIND = {"h": "hybrid", "c": "k144", "s": "k160"}
 BALANCE_PARTS = {"hybrid": "102+8x256+230+68", "k144": "144+8x256+256", "k160": "160+8x256+240"}
 BALANCE_END = "SDOV,END,mode=image_c,cases=18,errors=0"
+RESIDENT_NAMES = ("tile0", "resident1", "resident2", "tile3")
 ENDS = tuple(accumulate(n * 512 for n in SECTORS))
 BANDS = len(sd.SIZES)
 JOBS = len(SECTORS)
@@ -218,11 +219,11 @@ def _chain_probes(rows, name, origin, candidates, cpu, transfers):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
-          probes=False, hot=False, geometry=None):
+          probes=False, hot=False, geometry=None, kernel=None):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = windows - int(hot)
-    arm = geometry or name[:-1]
+    arm = name[:-1] if kernel else geometry or name[:-1]
     sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
@@ -464,6 +465,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                                   start=a, end=b, count=b-a))
 
     if chain:
+        if kernel:
+            activation = _chain_activation(rows, name, origin, kernel, cpu, gates)
         if probes:
             checks = _chain_probes(rows, name, origin, candidates, cpu, pi)
         if buffers:
@@ -559,6 +562,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                      d_first_ready=ready[84], d_last_head=observed[-1])
     if geometry:
         extra.update(sectors_per_descriptor=sectors, first_ready=ready[0], first_head=observed[0])
+    if kernel:
+        extra.update(activation, with_kernel=last+kernel["total"])
     if tail_min is not None:
         extra["release"] = release
     if bridge:
@@ -701,6 +706,17 @@ PHASE_PLANS = (
     "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111",
     "SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10")
 CHAIN_PROBE_CLEAR = 0x8003aa00
+RESIDENT_CLEAR = 0x80039800
+RESIDENT_CODE = 0x800ae1a0
+RESIDENT_RAM_MIN = 0xa00b5790
+RESIDENT_PLANS = (
+    "SDOV,CHAIN_PLAN,arms=" + "/".join(RESIDENT_NAMES) +
+    ",windows=4896/7344/4896/7344,jobs=40,bands=112,pi=148,calls=2304,head=8,"
+    "prefix_jobs=6,prefix_sectors=1424,tail_jobs=4,poll_us=50,recorder=off,"
+    f"clear={RESIDENT_CLEAR:#010x}", CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "all-tile"),
+    "SDOV,CHAIN_RESIDENT_PLAN,arms=" + "/".join(RESIDENT_NAMES) +
+    ",preload_base=1536,preload_down=1024,dmem=0/1536/3584,pc=0/8/16,preloads=4/4")
 BALANCE_CLEAR = 0x80039800
 BALANCE_CODE = 0x800ae1a0
 BALANCE_RAM_MIN = 0xa00b5790
@@ -798,6 +814,8 @@ def _chain_buffers(rows, name, *, tile=False, watch=False):
         first = PARTITION_RAM_MIN
     elif name in BALANCE_NAMES:
         first = BALANCE_RAM_MIN
+    elif name in RESIDENT_NAMES:
+        first = RESIDENT_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
@@ -892,9 +910,32 @@ def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observ
                 first_cold_wait=ready[BANDS]-end, d_last_head=observed[-1])
 
 
+def _chain_activation(rows, name, origin, kernel, cpu, gates):
+    """Selection precedes CASE. Uploads are children of RSP and GATE, never additive."""
+    arm = name[:-1]
+    earlier, later = ((origin-kernel[k]) & sd.MASK for k in ("lo", "hi"))
+    if (kernel["case"] != name or kernel["mode"] != arm or
+            not later < earlier < 2**31 or kernel["total"] != earlier-later):
+        raise ValueError("invalid chain kernel mode or selection interval")
+    preloads = []
+    if arm == "resident":
+        for ordinal, gate in enumerate(gates):
+            for kind, size, parent in (("base", 1536, cpu[ordinal*BANDS]), ("down", 1024, gate)):
+                r = sd.record(next(rows, ""), "CHAIN_ACT", "case ordinal kind lo hi bytes")
+                a, b = ((r[k]-origin) & sd.MASK for k in ("lo", "hi"))
+                if ((r["case"], r["ordinal"], r["kind"], r["bytes"]) != (name, ordinal, kind, size)
+                        or not parent["start"] <= a < b <= parent["end"]):
+                    raise ValueError("incorrect resident preload or timing outside parent interval")
+                preloads.append(dict(ordinal=ordinal, kind=kind, bytes=size, start=a, end=b, count=b-a))
+    return dict(kernel=kernel, kernel_count=kernel["total"], kernel_gap=later, preloads=preloads,
+                base_count=sum(p["count"] for p in preloads if p["kind"] == "base"),
+                down_count=sum(p["count"] for p in preloads if p["kind"] == "down"))
+
+
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    mode = "tile" if hot or name in CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES else name[:-1]
+    tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_NAMES
+    mode = "tile" if hot or name in tiled else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -905,10 +946,14 @@ def _chain_tile(rows, name, hot=False):
 
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
-                 partition=False, phase_cuts=False, balance=False):
+                 partition=False, phase_cuts=False, balance=False, resident=False):
     rows = _PeekRows(lines) if probes else iter(lines)
-    partition = partition or phase_cuts or balance
-    if balance:
+    partition = partition or phase_cuts or balance or resident
+    if resident:
+        tile = slots = True
+        names, plans, clear = RESIDENT_NAMES, RESIDENT_PLANS, RESIDENT_CLEAR
+        layouts = {"k144": CHAIN_CUTS["k144"]}
+    elif balance:
         tile = slots = True
         names, plans, clear = BALANCE_NAMES, BALANCE_PLANS, BALANCE_CLEAR
         layouts = {kind: CHAIN_CUTS[kind] for kind in BALANCE_KIND.values()}
@@ -962,8 +1007,11 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if tile:
             gated = smoke[4:6]
             smoke = smoke[:4]
-            for mode, early in (("serial", 0), ("tile", 4384)):
-                smoke.extend([sd.RSP_RAW, *gated])
+            schedules = (("tile", 4384), ("resident", 4384)) if resident else (("serial", 0), ("tile", 4384))
+            for mode, early in schedules:
+                if not resident:
+                    smoke.append(sd.RSP_RAW)
+                smoke.extend(gated)
                 if probes:
                     smoke.append(f"SDOV,CHAIN_PROBE_SMOKE,mode={mode},gate={128 if early else 0},"
                                  f"down={96 if early else 0},errors=0")
@@ -1000,7 +1048,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (BALANCE_CODE if balance else PARTITION_CODE if partition else CHAIN_PROBE_CODE if probes else
+        code = (RESIDENT_CODE if resident else BALANCE_CODE if balance else PARTITION_CODE if partition else
+                CHAIN_PROBE_CODE if probes else
                 CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
                 CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
                 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
@@ -1017,7 +1066,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for i, name in enumerate(names):
         count = CHAIN_LENGTHS[i] if length else 4
         if partition:
-            kind = BALANCE_KIND[name[0]] if balance else name[:-1].removesuffix("_")
+            kind = "k144" if resident else BALANCE_KIND[name[0]] if balance else name[:-1].removesuffix("_")
             cuts = layouts[kind]
             n = len(cuts)
             if balance:
@@ -1042,10 +1091,11 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                                       f"lba={files[0]['lba']},cart={HOT_CART:#010x},sectors=2448,"
                                       "bytes_bad=0,guard_bad=0,ok=1"):
                     raise ValueError("hot payload, cart address or guard mismatch")
+        kernel = sd.record(next(rows, ""), "CHAIN_KERNEL", "case mode lo hi total") if resident else None
         if tile:
             tile_counts = _chain_tile(rows, name, hot)
         cases.append(_case(rows, name, list(sources[:count]), active=True, buffers=buffers,
-                           probes=probes, hot=hot, geometry=kind if partition else None))
+                           probes=probes, hot=hot, geometry=kind if partition else None, kernel=kernel))
         if balance:
             cases[-1].update(block=i//6, position=i%6)
         if tile:
@@ -1058,7 +1108,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         for src, stats in cases[-1]["upstream"].items():
             if activity.setdefault(src, stats) != stats:
                 raise ValueError("different upstream activity across chain arms")
-    terminal = (BALANCE_END if balance else END if probes or (partition and not phase_cuts)
+    terminal = (sd.JOIN_END if resident else BALANCE_END if balance else END if probes or (partition and not phase_cuts)
                 else sd.END if watch or length else sd.JOIN_END)
     if list(rows) != [terminal]:
         raise ValueError("wrong four-expert terminal")
@@ -1206,6 +1256,8 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
     partition = "sectors_per_descriptor" in cases[0]
     if partition:
         fields += ("first_ready", "first_head")
+    if "kernel" in cases[0]:
+        fields += ("kernel_count", "kernel_gap", "base_count", "down_count", "with_kernel")
     if "hot_end" in cases[0]:
         fields = tuple(k for k in FIELDS if not k.startswith(("a_", "b_")) and k != "head_gap")
         fields += ("gate_count",) + HOT_FIELDS
