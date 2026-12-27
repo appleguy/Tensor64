@@ -1,0 +1,151 @@
+"""Conditional SiLU/down-prep sensitivity for the verified Image C B6/B5 fixture."""
+
+import argparse
+import json
+from itertools import accumulate
+from pathlib import Path
+from statistics import median
+
+from .image_c_sd import EXPERT_BANDS, _head_index, _price_pi
+
+HYBRID_SECTORS = (102, 256, 256, 256, 256, 256, 256, 256, 256, 230, 68)
+GATE_AFTER = (15, 43)
+IDLE_COUNT = 2344
+
+
+def replay(case, gate_count):
+    """Price legal host actions against observed HEAD stamps as visibility proxies."""
+    ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
+    fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
+    consumers = case["consumer_spans"]
+    publications = case["publications"]
+    observed_proxy = case["observed_ticks"].copy()
+    if ([r["band"] for r in consumers] != list(range(56))
+            or [r["jobs"] for r in publications] != [11, 6, 5]
+            or len(observed_proxy) != 22 or gate_count < 0):
+        raise ValueError("expected verified two-expert single-slice case and nonnegative gate cost")
+    parts = [[] for _ in consumers]
+    nested = []
+    for r in case["transfers"]:
+        carried = "nested_band" in r
+        if carried:
+            nested.append(r)
+        duration = _price_pi(r["bytes"]) if carried else r["end"] - r["start"]
+        parts[r["index"]].append((r["part"], duration, r["bytes"]))
+    if (sum(map(len, parts)) != 74
+            or any([p for p, _, _ in band] != list(range(len(band))) for band in parts)
+            or tuple(sum(size for _, _, size in band) for band in parts) != EXPERT_BANDS * 2):
+        raise ValueError("expected two complete 37-transfer expert extents")
+    launch = round(median(r["launch_hi"] - r["launch_lo"] for r in nested))
+    ack = round(median(r["end"] - r["join_lo"] for r in nested))
+    read = round(case["observe_count"] / case["polls"])
+    now = publications[0]["end"]
+    sent, head, offset = 11, 0, 0
+    heads, prefixes, gates, batches, starts = [], [], [], [], []
+    polls = empties = idle_polls = 0
+    carried = False
+
+    def poll():
+        nonlocal now, head, polls, empties
+        if head == sent:
+            return
+        sample = now + read // 2
+        now += read
+        polls += 1
+        before = head
+        while head < sent and observed_proxy[head] <= sample:
+            head += 1
+            heads.append(now)
+        empties += int(head == before)
+
+    def publish_b():
+        nonlocal now, sent
+        if sent == 11 and head >= 9 and offset >= 1382 * 512:
+            now += publications[1]["count"]
+            batches.append(now)
+            # B can wait behind A service. The observed A terminal HEAD
+            # supplies a proxy boundary, and B media is otherwise fixed.
+            delay = max(0, now - observed_proxy[10])
+            observed_proxy[11:] = [t + delay for t in observed_proxy[11:]]
+            sent += 6
+        if sent == 17 and offset >= ends[-1]:
+            now += publications[2]["count"]
+            batches.append(now)
+            # A late second publication can exhaust the first B batch.
+            delay = max(0, now - observed_proxy[16])
+            observed_proxy[17:] = [t + delay for t in observed_proxy[17:]]
+            sent += 5
+
+    for index, consumer in enumerate(consumers):
+        expert, band = divmod(index, len(EXPERT_BANDS))
+        fence = expert * 11 + fences[band]
+        publish_b()
+        while head < fence:
+            if head == sent:
+                raise ValueError("current band requires an unpublished descriptor")
+            now += IDLE_COUNT
+            idle_polls += 1
+            poll()
+            publish_b()
+        for part, duration, size in parts[index][int(carried):]:
+            now += duration
+            if expert == 0:
+                offset += size
+            poll()
+            if part + 1 < len(parts[index]):
+                publish_b()
+        carried = band + 1 < len(fences) and head >= expert * 11 + fences[band + 1]
+        if carried:
+            prefixes.append(index + 1)
+            now += launch
+            pi_done = now + parts[index + 1][0][1]
+        starts.append(now)
+        now += consumer["count"]
+        if carried:
+            now = max(now, pi_done) + ack
+            if expert == 0:
+                offset += parts[index + 1][0][2]
+        poll()
+        if index in GATE_AFTER:
+            gates.append((now, now + gate_count))
+            now += gate_count
+    return dict(wall=now, heads=heads, prefixes=prefixes, gates=gates, publications=batches,
+                polls=polls, empty_polls=empties, idle_polls=idle_polls,
+                first_down_consume=[starts[i + 1] for i in GATE_AFTER])
+
+
+def compare(payload, costs):
+    """Return modeled changes and an absolute wall anchored to each physical case."""
+    if (payload.get("timing_usable") is not True or tuple(payload["sectors_per_descriptor"]) != HYBRID_SECTORS
+            or [r["offset"] for r in payload["files"]] != [2448, 4896]):
+        raise ValueError("expected verified .132 selected-window receipt")
+    result = []
+    for case in (r for r in payload["cases"] if r["policy"] == "single"):
+        baseline = replay(case, 0)
+        scenarios = []
+        for cost in costs:
+            modeled = replay(case, cost)
+            delta = modeled["wall"] - baseline["wall"]
+            scenarios.append(dict(gate_count=cost, wall_delta=delta, anchored_wall=case["total_count"] + delta,
+                                  head_a_delta=modeled["heads"][10] - baseline["heads"][10],
+                                  head_b_delta=modeled["heads"][21] - baseline["heads"][21],
+                                  added_prefixes=sorted(set(modeled["prefixes"]) - set(baseline["prefixes"])),
+                                  lost_prefixes=sorted(set(baseline["prefixes"]) - set(modeled["prefixes"])),
+                                  result=modeled))
+        result.append(dict(case=case["case"], actual_wall=case["total_count"],
+                           actual_prefixes=case["launch_ids"], baseline=baseline, scenarios=scenarios))
+    if len(result) != 2:
+        raise ValueError("expected two measured single-slice repeats")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("receipt", type=Path)
+    parser.add_argument("--gate-count", type=int, nargs="+", default=(44000, 65000, 100000))
+    args = parser.parse_args()
+    print(json.dumps(compare(json.loads(args.receipt.read_text()), args.gate_count), indent=2))
+
+
+if __name__ == "__main__":
+    main()
