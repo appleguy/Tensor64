@@ -1,13 +1,21 @@
 /* Opt-in arithmetic fixture for the signed Q8 RSP weight-format kernel. */
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef __mips__
 #include <libdragon.h>
 DEFINE_RSP_UCODE(rsp_wfmt_q8_block);
+#ifdef Q8_PREINTERLEAVED
+#include "../common/t64_status.h"
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
+#endif
 #define REPORT debugf
 #else
 #define REPORT printf
@@ -77,14 +85,19 @@ static void execute(unsigned count)
 #endif
 }
 
-static int32_t signed_sum(int block, int lane)
+static int32_t unpack_sum(int block, int lane)
 {
     int32_t high = sums[block].high[lane];
     if (high >= 32768)
         high -= 65536;
     uint16_t middle = sums[block].middle[lane];
-    mismatches += (middle & 255u) != 0;
     return high * 256 + middle / 256;
+}
+
+static int32_t signed_sum(int block, int lane)
+{
+    mismatches += (sums[block].middle[lane] & 255u) != 0;
+    return unpack_sum(block, lane);
 }
 
 static int32_t oracle(int row, int first)
@@ -209,19 +222,278 @@ static void head_band(void)
            sqrt(squared_error / squared_reference), integer_winner, float_winner);
 }
 
+#ifdef Q8_PREINTERLEAVED
+#include "q8_band_generated.h"
+
+enum {
+    TILES = (ROWS / LANES) * (BLOCKS / SLAB),
+    TILE_CODES = SLAB * BLOCK * LANES, TILE_SCALES = SLAB * LANES,
+    DISK_BLOCK_BYTES = 2 + BLOCK, PRE_WEIGHT_OFFSET = 512,
+    PRE_OUT_OFFSET = PRE_WEIGHT_OFFSET + TILE_CODES,
+};
+
+static _Alignas(16) int16_t widened[BLOCKS][BLOCK];
+static _Alignas(16) uint8_t packed_codes[TILE_CODES];
+static uint16_t packed_scales[TILE_SCALES];
+static float timed_logits[ROWS];
+
+_Static_assert(sizeof(q8_disk_blocks) == ROWS * BLOCKS * DISK_BLOCK_BYTES, "Q8_0 disk size");
+_Static_assert(sizeof(q8_lpv_weights) == TILES * TILE_CODES, "LPV export size");
+_Static_assert(sizeof(q8_fp16_scales) == TILES * TILE_SCALES * 2, "scale export size");
+_Static_assert(sizeof(widened[0]) * SLAB == PRE_WEIGHT_OFFSET, "activation DMA size");
+_Static_assert(PRE_OUT_OFFSET + sizeof(sums) <= 4096, "split DMEM capacity");
+
+static float fp16_scale(uint16_t half)
+{
+    uint32_t exponent = half & 0x7c00u;
+    uint32_t bits = (uint32_t)(half & 0x8000u) << 16;
+    if (exponent == 0) {
+        float magnitude = (half & 1023u) * 0x1p-24f;
+        return bits ? -magnitude : magnitude;
+    }
+    bits |= ((uint32_t)(half & 0x7fffu) << 13) +
+            ((exponent == 0x7c00u ? 224u : 112u) << 23);
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+static void quantize_activations(void)
+{
+    for (int b = 0; b < BLOCKS; ++b) {
+        const float *block = &original[b * BLOCK];
+        float max_abs = 0;
+        for (int c = 0; c < BLOCK; ++c)
+            max_abs = fmaxf(max_abs, fabsf(block[c]));
+        active_scale[b] = max_abs / 127.0f;
+        for (int c = 0; c < BLOCK; ++c) {
+            float x = max_abs == 0 ? 0 : block[c] / active_scale[b];
+            widened[b][c] = (int16_t)(x + (x < 0 ? -0.5f : 0.5f));
+        }
+    }
+}
+
+static void repack_tile(int row, int first)
+{
+    for (int b = 0; b < SLAB; ++b) {
+        for (int l = 0; l < LANES; ++l) {
+            size_t offset = ((row + l) * BLOCKS + first + b) * DISK_BLOCK_BYTES;
+            const uint8_t *disk = &q8_disk_blocks[offset];
+            packed_scales[b * LANES + l] = disk[0] | (uint16_t)disk[1] << 8;
+            for (int c = 0; c < BLOCK; ++c)
+                packed_codes[(b * BLOCK + c) * LANES + l] = disk[2 + c];
+        }
+    }
+}
+
+static void transfer_input(int first, const uint8_t *codes)
+{
+#ifdef __mips__
+    rsp_load_data(widened[first], PRE_WEIGHT_OFFSET, 0);
+    rsp_load_data((void *)codes, TILE_CODES, PRE_WEIGHT_OFFSET);
+#else
+    for (int b = 0; b < SLAB; ++b) {
+        for (int l = 0; l < LANES; ++l) {
+            int64_t accumulator = 0;
+            for (int c = 0; c < BLOCK; ++c) {
+                int signed_code = (codes[(b * BLOCK + c) * LANES + l] ^ 128) - 128;
+                accumulator += (int64_t)widened[first + b][c] * signed_code * 16777216;
+            }
+            sums[b].high[l] = (uint16_t)((uint64_t)accumulator >> 32);
+            sums[b].middle[l] = (uint16_t)((uint64_t)accumulator >> 16);
+        }
+    }
+#endif
+}
+
+static void run_pre_rsp(void)
+{
+#ifdef __mips__
+    rsp_run();
+#endif
+}
+
+static void transfer_output(void)
+{
+#ifdef __mips__
+    rsp_read_data(sums, sizeof(sums), PRE_OUT_OFFSET);
+#endif
+}
+
+static uint32_t count_read(void)
+{
+#ifdef __mips__
+    uint32_t ticks;
+    __asm__ volatile("mfc0 %0,$9" : "=r"(ticks) :: "memory");
+    return ticks;
+#else
+    return 0;
+#endif
+}
+
+static uint32_t split_ticks(uint32_t *last)
+{
+    uint32_t now = count_read();
+    uint32_t elapsed = now - *last;
+    *last = now;
+    return elapsed;
+}
+
+typedef struct {
+    uint32_t quant, setup_cache, repack, sp_in, run_wait, sp_out, reduce, winner, total;
+} band_ticks;
+
+static int run_timed_band(bool runtime_pack, band_ticks *ticks)
+{
+    int best = 0;
+    uint32_t start = count_read();
+    uint32_t last = start;
+    quantize_activations();
+    ticks->quant = split_ticks(&last);
+    memset(timed_logits, 0, sizeof(timed_logits));
+#ifdef __mips__
+    data_cache_hit_writeback(widened, sizeof(widened));
+#endif
+    ticks->setup_cache = split_ticks(&last);
+    int tile = 0;
+    for (int row = 0; row < ROWS; row += LANES) {
+        for (int first = 0; first < BLOCKS; first += SLAB, ++tile) {
+            const uint8_t *codes = &q8_lpv_weights[tile * TILE_CODES];
+            const uint16_t *scales = &q8_fp16_scales[tile * TILE_SCALES];
+            ticks->setup_cache += split_ticks(&last);
+            if (runtime_pack) {
+                repack_tile(row, first);
+#ifdef __mips__
+                data_cache_hit_writeback(packed_codes, sizeof(packed_codes));
+#endif
+                codes = packed_codes;
+                scales = packed_scales;
+            }
+            uint32_t repack = split_ticks(&last);
+            if (runtime_pack)
+                ticks->repack += repack;
+            else
+                ticks->setup_cache += repack;
+            transfer_input(first, codes);
+            ticks->sp_in += split_ticks(&last);
+            run_pre_rsp();
+            ticks->run_wait += split_ticks(&last);
+            transfer_output();
+            ticks->sp_out += split_ticks(&last);
+            for (int b = 0; b < SLAB; ++b)
+                for (int l = 0; l < LANES; ++l) {
+                    float scale = active_scale[first + b] * fp16_scale(scales[b * LANES + l]);
+                    timed_logits[row + l] += unpack_sum(b, l) * scale;
+                }
+            ticks->reduce += split_ticks(&last);
+        }
+    }
+    for (int r = 1; r < ROWS; ++r)
+        if (timed_logits[r] > timed_logits[best])
+            best = r;
+    uint32_t finish = count_read();
+    ticks->winner = finish - last;
+    ticks->total = finish - start;
+    return best;
+}
+
+static void check_export(void)
+{
+    unsigned errors = 0, tile = 0;
+    quantize_activations();
+#ifdef __mips__
+    data_cache_hit_writeback(widened, sizeof(widened));
+#endif
+    for (int row = 0; row < ROWS; row += LANES) {
+        for (int first = 0; first < BLOCKS; first += SLAB, ++tile) {
+            const uint8_t *codes = &q8_lpv_weights[tile * TILE_CODES];
+            const uint16_t *scales = &q8_fp16_scales[tile * TILE_SCALES];
+            repack_tile(row, first);
+            errors += memcmp(codes, packed_codes, sizeof(packed_codes)) != 0;
+            errors += memcmp(scales, packed_scales, sizeof(packed_scales)) != 0;
+            transfer_input(first, codes);
+            run_pre_rsp();
+            transfer_output();
+            for (int b = 0; b < SLAB; ++b)
+                for (int l = 0; l < LANES; ++l) {
+                    errors += fp16_scale(scales[b * LANES + l]) != weight_scale[row + l][first + b];
+                    errors += unpack_sum(b, l) != oracle(row + l, (first + b) * BLOCK);
+                    errors += (sums[b].middle[l] & 255u) != 0;
+                }
+        }
+    }
+    mismatches += errors;
+    REPORT("Q8,EXPORT,tiles=%u,disk_bytes=%u,code_bytes=%u,scale_bytes=%u,sums=%d,errors=%u\n",
+           tile, (unsigned)sizeof(q8_disk_blocks), (unsigned)sizeof(q8_lpv_weights),
+           (unsigned)sizeof(q8_fp16_scales), ROWS * BLOCKS, errors);
+}
+
+static void timed_head_band(void)
+{
+#ifdef __mips__
+    rsp_load(&rsp_wfmt_q8_pre);
+#endif
+    int reference_best = 0;
+    for (int r = 1; r < ROWS; ++r)
+        if (reference_logits[r] > reference_logits[reference_best])
+            reference_best = r;
+    for (unsigned pass = 0; pass < 4; ++pass) {
+        bool runtime_pack = (pass == 0 || pass == 3);
+        const char *arm = runtime_pack ? "runtime_pack" : "preinterleaved";
+        band_ticks t = {0};
+        int best = run_timed_band(runtime_pack, &t);
+        unsigned errors = best != reference_best;
+        for (int r = 0; r < ROWS; ++r)
+            errors += timed_logits[r] != reference_logits[r];
+        mismatches += errors;
+        REPORT("Q8,TIMED_CHECK,arm=%s,pass=%u,calls=%d,logits=%d,winner=%d,errors=%u\n",
+               arm, pass, TILES, ROWS, best, errors);
+#ifdef __mips__
+        REPORT("Q8,COUNT,arm=%s,pass=%u,total=%lu,quant=%lu,setup_cache=%lu,repack_and_wb=%lu,"
+               "sp_in=%lu,run_wait=%lu,sp_out=%lu,reduce=%lu,winner=%lu\n",
+               arm, pass, (unsigned long)t.total, (unsigned long)t.quant,
+               (unsigned long)t.setup_cache, (unsigned long)t.repack, (unsigned long)t.sp_in,
+               (unsigned long)t.run_wait, (unsigned long)t.sp_out, (unsigned long)t.reduce,
+               (unsigned long)t.winner);
+#endif
+    }
+    check_export();
+}
+#endif
+
 int main(void)
 {
 #ifdef __mips__
+#ifdef Q8_PREINTERLEAVED
+    t64_crash_recovery_install();
+    t64_status_init("q8_head_band", T64_BUILD_SHA);
+    debug_init_usblog();
+#endif
     debug_init_emulog();
     rsp_init();
     rsp_load(&rsp_wfmt_q8_block);
 #endif
     signed_block();
     head_band();
+#ifdef Q8_PREINTERLEAVED
+#ifdef __mips__
+    t64_status_update(&(t64_status_data){.phase = "Q8 band"});
+#endif
+    timed_head_band();
+#ifdef __mips__
+    t64_status_update(&(t64_status_data){
+        .phase = "Done", .verification = mismatches == 0 ? "PASS" : "FAIL",
+    });
+#endif
+#endif
     REPORT("Q8,END,pass=%d,errors=%u\n", mismatches == 0, mismatches);
 #ifdef __mips__
-    for (;;)
+    for (;;) {
+#ifdef Q8_PREINTERLEAVED
+        sc64aux_poll();
+#endif
         wait_ms(10);
+    }
 #else
     return mismatches != 0 ? EXIT_FAILURE : EXIT_SUCCESS;
 #endif
