@@ -7,6 +7,8 @@ from sc64_trace import MASK, fields, uint
 
 ORDER = ("serial", "overlap", "overlap", "serial")
 DENSE = ("file_order", "larger_first", "larger_first", "file_order")
+CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
+TILES = {1: 29, 2: 21, 3: 30, 5: 38, 6: 29, 7: 21}
 N = 8
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
@@ -20,7 +22,7 @@ def _read(rows, tag, keys):
     data = fields(raw[2:])
     if set(data) != set(keys.split()):
         raise ValueError(f"invalid {tag} fields")
-    return {k: v if k == "mode" else uint(v, 32) for k, v in data.items()}
+    return {k: v if k in ("mode", "result") else uint(v, 32) for k, v in data.items()}
 
 
 def _duration(r):
@@ -49,7 +51,7 @@ def _dense_band(rows, r, index):
     pieces = [(0, 0, prefix)]
     if prefix < 104448:
         pieces.append((1, prefix, 104448-prefix))
-    if r["mode"] == "larger_first":
+    if r["mode"] in CHECKPOINT:
         pieces.sort(key=lambda x: -x[2])
     if (b["pass"], b["band"], b["slot"], b["winner"], b["chunks"], b["first_part"]) != (
             r["pass"], index, index % 2, (15, 31)[index % 2], len(pieces), pieces[0][0]):
@@ -107,13 +109,54 @@ def _compute(b):
     return b
 
 
-def _case(rows, number, mode):
+def _probes(rows, r):
+    probes = {}
+    for band, tile in TILES.items():
+        p = _read(rows, "PROBE", "pass band tile lo hi status result")
+        if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
+                or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
+            raise ValueError("invalid checkpoint position or PI status")
+        for key in ("lo", "hi"):
+            p[key] = (p[key] - r["start"]) & MASK
+        probes[band] = p
+    return probes
+
+
+def _probe_costs(probes, bands):
+    # The probe is charged to the previous band's compute bracket. On hit
+    # it also includes the first ACK and second launch, counted in CHUNK.
+    hits = occupied = nested_wait = nested_launch = hidden = 0
+    for band, p in probes.items():
+        prior = bands[band-1]
+        first, second = bands[band]["parts"]
+        if not prior["compute_lo"] <= p["lo"] < p["hi"] <= prior["compute_hi"]:
+            raise ValueError("checkpoint outside the producing compute interval")
+        duration = p["hi"] - p["lo"]
+        if duration >= prior["setup_and_winner"]:
+            raise ValueError("checkpoint overlaps recorded reducer stages")
+        prior["setup_and_winner"] -= duration
+        occupied += duration
+        if p["result"] == "hit":
+            if (first["join_status"] != p["status"] or first["join_lo"] < p["lo"]
+                    or second["launch_hi"] > p["hi"] or second["join_lo"] < prior["compute_hi"]):
+                raise ValueError("checkpoint hit requires nested ACK and suffix launch only")
+            hits += 1
+            nested_wait += first["wait"]
+            nested_launch += second["launch"]
+            hidden += prior["compute_hi"] - second["launch_lo"]
+    return dict(hits=hits, misses=len(probes)-hits, probe_count=occupied,
+                nested_wait=nested_wait, nested_launch=nested_launch,
+                probe_control=occupied-nested_wait-nested_launch, nested_fragment=hidden)
+
+
+def _case(rows, number, mode, checkpoint=False):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
-    read_band = _dense_band if mode in DENSE else _band
+    probes = _probes(rows, r) if mode == "checkpoint" else {}
+    read_band = _dense_band if mode in DENSE or checkpoint else _band
     bands = [read_band(rows, r, i) for i in range(N)]
     if bands[0]["launch_lo"] != 0:
         raise ValueError("initial PI launch must start the wall")
@@ -121,28 +164,38 @@ def _case(rows, number, mode):
         if mode == "serial":
             valid = prior["compute_hi"] <= now["launch_lo"]
         else:
+            early = probes.get(now["band"], {}).get("result") == "hit"
             valid = (prior["join_hi"] <= now["launch_lo"] and now["launch_hi"] <= prior["compute_lo"]
-                     and prior["compute_hi"] <= now["join_lo"])
+                     and (early or prior["compute_hi"] <= now["join_lo"]))
         if not valid:
             raise ValueError("invalid two-slot execution order")
     if _read(rows, "CHECK", "pass mode bytes logit_bits") != {
             "pass": number, "mode": mode, "bytes": 0, "logit_bits": 0}:
         raise ValueError("payload, guards, logit bits or winner mismatch")
-    # Launch, join, and computation occupy disjoint intervals on the CPU.
-    # PI service may overlap computation. A post-compute join cannot time that service.
+    # Subtract nested CPU work once. PI service can overlap computation.
     parts = {k: sum(b[k] for b in bands) for k in ("launch", "wait", "compute")}
     parts["other"] = r["total"] - sum(parts.values())
+    if checkpoint:
+        r["probes"] = list(probes.values())
+        parts.update(_probe_costs(probes, bands))
+        parts["other"] += parts["nested_launch"] + parts["nested_wait"]
+        parts["compute_without_probe"] = parts["compute"] - parts["probe_count"]
+        if parts["other"] < 0:
+            raise ValueError("overlapping pipeline intervals")
     parts["first_fill"] = bands[0]["join_hi"]
     parts["drain"] = bands[-1]["compute"]
     parts["later_wait"] = parts["wait"] - bands[0]["wait"]
     parts["busy_later"] = sum(bool(b["join_status"] & 3) for b in bands[1:])
-    if mode in DENSE:
+    if mode in DENSE or checkpoint:
         follow = [b["parts"][1] for b in bands if b["chunks"] == 2]
         parts.update(first_fragment_wait=sum(b["parts"][0]["wait"] for b in bands[1:]),
                      extra_bytes=sum(p["bytes"] for p in follow),
                      extra_wait=sum(p["wait"] for p in follow),
                      extra_launch=sum(p["launch"] for p in follow),
                      extra_occupied=sum(p["join_hi"]-p["launch_lo"] for p in follow))
+        if checkpoint:
+            parts["extra_exposed"] = parts["extra_occupied"] - parts["nested_fragment"]
+            parts["busy_suffix"] = sum(bool(p["join_status"] & 3) for p in follow)
     for k in (*STAGES, "setup_and_winner"):
         parts[k] = sum(b[k] for b in bands)
     return dict(**r, bands=bands, counts=parts)
@@ -182,7 +235,8 @@ def _profile(rows, image, number):
     return p
 
 
-def verify(lines, *, tuned=False, dense=False):
+def verify(lines, *, tuned=False, dense=False, checkpoint=False):
+    dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     verify_q8_band.checked_prefix(rows)
     image = _read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok") if tuned else None
@@ -201,10 +255,10 @@ def verify(lines, *, tuned=False, dense=False):
                 (fast >> 8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))):
             raise ValueError("inconsistent idle image C signatures or PI timing")
     cases = []
-    order = DENSE if dense else ORDER
+    order = CHECKPOINT if checkpoint else DENSE if dense else ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
-        case = _case(rows, number, mode)
+        case = _case(rows, number, mode, checkpoint)
         if profile:
             case["profile"] = profile
         cases.append(case)

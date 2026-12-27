@@ -46,6 +46,7 @@ IMAGES = {
     "tuned": (770048, "3eddbc85a524ccaecfed7d3dcaf0d964aef7ca3436047206cec38b055c89dcb8"),
     "stream": (507904, "e675a88dbc86154a45d612331bc822a8cb8e28e833e5911425f41a1a91bd6fd7"),
     "dense": (0x14c000, "fce65b339b1dc349fb7f8830d41d01b6a9cd059206308e8815ecf4d69993a4f2"),
+    "checkpoint": (0x14c000, "cd01578ea688b4219c7f82243e49d51c569f3ea237d686e01b70c032c0e72416"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
