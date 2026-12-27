@@ -34,6 +34,9 @@ RSP_PLAN = ("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up
             "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling")
 RSP_RAW = "SDOV,RSP_RAW,dots=1536,errors=0"
 RSP_SMOKE = "SDOV,RSP_SMOKE,bands=28,logits=1792,errors=0"
+LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,"
+             "release=band,depth=1,chunk=file_first")
+LOOK_CASES = ("serial0", "look1", "look2", "serial3")
 WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
                   "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
@@ -78,7 +81,28 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS, rsp=False):
+def _lookahead(rows, name, origin, current, offset, n, earliest):
+    """Match the one immediately eligible prefix to the consumer it encloses."""
+    pi = record(next(rows, ""), "PI", "case bg kind index part offset bytes start end")
+    step = record(next(rows, ""), "RSP_LOOK",
+                  "case from to offset bytes launch_lo len launch_hi join_lo join_hi status ok")
+    i = current["band"]
+    if (pi != dict(case=name, bg=0, kind="expert", index=i+1, part=0, offset=BASE+offset,
+                   bytes=n, start=step["len"], end=step["join_hi"]) or
+            (step["case"], step["from"], step["to"], step["offset"], step["bytes"]) !=
+            (name, i, i+1, BASE+offset, n) or step["status"] & 7 or step["ok"] != 1):
+        raise ValueError("lookahead identity, status or page cut mismatch")
+    lo, issued, hi, wait, end = ((step[k]-origin) & MASK for k in
+                                 ("launch_lo", "len", "launch_hi", "join_lo", "join_hi"))
+    if not earliest <= lo <= issued <= hi <= current["start"] < current["end"] <= wait <= end < 2**31:
+        raise ValueError("PI lookahead does not enclose exactly one RSP consumer")
+    return dict(kind="expert", index=i+1, part=0, offset=BASE+offset, bytes=n,
+                start=issued, end=end, launch_lo=lo, launch_hi=hi, join_lo=wait,
+                status=step["status"], nested_band=i)
+
+
+def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS,
+          rsp=False, look=False):
     jobs = len(ends) - 1
     profiled = cal is not None
     enabled = rsp or join or profiled and name.startswith("on")
@@ -98,6 +122,8 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
     observed, published, ready, pi = [], [], [], []
     polls, cpu, idle = [], [], []
     joins, need_poll = [], False
+    prefetch = look and name.startswith("look")
+    prefixes = []
     issued = poll_busy = head_batches = last = background = part = offset = 0
     cut = SIZES[0]
     extra = {"PUB": "first jobs lo hi", "HEAD": "first jobs lo hi head",
@@ -135,7 +161,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 raise ValueError("busy or failed payload read")
         if not last <= outer_start <= start < end <= outer_end < 2**31:
             raise ValueError("unordered or invalid guest interval")
-        last = outer_end
+        previous, last = last, outer_end
         sent, seen = len(published), len(observed)
         room = min(CREDITS - (sent - seen), jobs - sent)
         pending = enabled and len(cpu) < len(ready)
@@ -177,6 +203,21 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 raise ValueError("incorrect RSP work or numerical disagreement")
             cpu.append(dict(band=i, role=role, start=start, end=end, count=end-start,
                             calls=r["calls"], bytes=r["bytes"], winner=r["winner"]))
+            # The next descriptor must have been observed before this consumer.
+            # Lookahead does not permit reading an unreleased page prefix.
+            if prefetch and i+1 < len(SIZES) and ends[seen] >= cut:
+                n = min(cut-offset, BURST, PAGE-(BASE+offset) % PAGE)
+                step = _lookahead(rows, name, origin, cpu[-1], offset, n, previous)
+                prefixes.append(step)
+                pi.append(step)
+                last = step["end"]
+                offset += n
+                part = 1
+                if offset == cut:
+                    ready.append(last)
+                    if len(ready) < len(SIZES):
+                        cut += SIZES[len(ready)]
+                    part = 0
         elif tag == "CONSUME":
             i = len(cpu)
             if not pending:
@@ -246,6 +287,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
     # In joined arms completion is first observed at the wait. Subtract the
     # nested CPU span exactly once for an exclusive host accounting partition.
     nested = sum(cpu[j["band"]]["count"] for j in joins) if overlap else 0
+    nested += sum(cpu[p["nested_band"]]["count"] for p in prefixes)
     busy = sum(p["end"] - p["start"] for p in pi) - nested
     if not (last <= total < 2**31 and total == r["total"] and r["issue"] == issued
             and r["polls"] >= head_batches and poll_busy <= r["observe"]
@@ -265,6 +307,14 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                       tail_count=total-observed[-1],
                       **{role+"_count": sum(t["count"] for t in cpu if t["role"] == role)
                          for role in ("gate", "up", "down")})
+        if look:
+            setup = sum(p["start"]-p["launch_lo"] for p in prefixes)
+            if setup > remainder:
+                raise ValueError("lookahead setup double-counted")
+            detail.update(look_count=len(prefixes), look_bytes=sum(p["bytes"] for p in prefixes),
+                          nested_count=nested, look_setup_count=setup, unmarked_count=remainder-setup,
+                          look_join_count=sum(p["end"]-p["join_lo"] for p in prefixes),
+                          look_exposed_count=sum(p["end"]-p["launch_lo"] for p in prefixes)-nested)
     if profiled:
         omitted = r["empty_omitted"]
         if (r["checksum_bad"] or len(cpu) != len(SIZES) * enabled
@@ -299,7 +349,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def _extent_trials(rows, lba, window, *, rsp=False):
+def _extent_trials(rows, lba, window, *, rsp=False, look=False):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
     plans = WINDOW_EXTENTS if window else EXTENTS
@@ -310,7 +360,7 @@ def _extent_trials(rows, lba, window, *, rsp=False):
             raise ValueError("incorrect SD extent geometry")
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
         group = []
-        for name in CASES:
+        for name in (LOOK_CASES if look else CASES):
             p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
             if source is None:
                 source = p["source_lba"]
@@ -318,7 +368,7 @@ def _extent_trials(rows, lba, window, *, rsp=False):
                     or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
                                  tail=16, reads=20, bad=0, ok=1)):
                 raise ValueError("unverified, changed or self-matching scratch prefill")
-            c = trial(rows, name, 0, lba, ends=ends, rsp=rsp)
+            c = trial(rows, name, 0, lba, ends=ends, rsp=rsp, look=look)
             c.update(geometry=kind, first_pi=c["transfers"][0]["start"],
                      first_ready=c["band_ready_ticks"][0], last_head=c["observed_ticks"][-1],
                      first_head=c["observed_ticks"][0], first_pub=c["published_ticks"][0])
@@ -331,10 +381,14 @@ def _extent_trials(rows, lba, window, *, rsp=False):
                        "first_consumed", "tail_count", "unmarked_count")
             if len({tuple(t["winner"] for t in c["consumer_spans"]) for c in group}) != 1:
                 raise ValueError("RSP local winners changed between matched passes")
+        if look:
+            fields += ("look_count", "look_bytes", "nested_count", "look_setup_count",
+                       "look_join_count", "look_exposed_count")
         summary[kind] = {"sectors": sectors}
-        for policy, arm in (("full", group[::3]), ("band", group[1:3])):
+        a, b = ("serial", "look") if look else ("full", "band")
+        for policy, arm in ((a, group[::3]), (b, group[1:3])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
-        summary[kind]["saved"] = summary[kind]["full"]["total_count"] - summary[kind]["band"]["total_count"]
+        summary[kind]["saved"] = summary[kind][a]["total_count"] - summary[kind][b]["total_count"]
     terminal = JOIN_END if rsp else WINDOW_END if window else CADENCE_END
     if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("unexpected extent terminal or trailing records")
@@ -343,7 +397,8 @@ def _extent_trials(rows, lba, window, *, rsp=False):
 
 
 def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
-           window=False, rsp=False):
+           window=False, rsp=False, look=False):
+    rsp = rsp or look
     window = window or rsp
     extent = extent or window
     consumer = consumer or volume or join
@@ -358,6 +413,8 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong file window")
     if rsp and next(rows, "") != RSP_PLAN:
         raise ValueError("wrong RSP expert plan")
+    if look and next(rows, "") != LOOK_PLAN:
+        raise ValueError("wrong RSP prefetch policy")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
@@ -373,7 +430,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba, window, rsp=rsp)
+        return _extent_trials(rows, lba, window, rsp=rsp, look=look)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
