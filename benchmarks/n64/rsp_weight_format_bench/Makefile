@@ -67,6 +67,39 @@ $(BUILD_DIR)/q8_reduce_break_test.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/q8_reduce_break_test.o: $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_reduce_bench.inc \
     $(BUILD_DIR)/q8_band_generated.h
 	$(CC) $(CFLAGS) -DQ8_PREINTERLEAVED -DQ8_REDUCE -DQ8_REDUCE_PADDED -DQ8_REDUCE_BREAK -I$(BUILD_DIR) -c $< -o $@
+
+Q8_PI_PIPE_FLAGS = -DQ8_PREINTERLEAVED -DQ8_REDUCE -DQ8_REDUCE_PADDED -DQ8_REDUCE_BREAK -DQ8_PI_PIPE
+Q8_PI_PIPE_SOURCE = $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_reduce_bench.inc \
+    $(SOURCE_DIR)/q8_pi_pipe_bench.inc
+
+q8_pi_pipe_test.z64: N64_ROM_TITLE = "T64 Q8 PI Pipeline"
+q8_pi_pipe_test.z64: N64_ROM_SAVETYPE =
+q8_pi_pipe_test.z64: %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/q8_pi_pipe.bin
+	$(N64_SYM) $< $<.sym
+	$(N64_OBJCOPY) --strip-all $< $<.stripped
+	$(N64_ELFCOMPRESS) -o $(dir $<) -c 0 $<.stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym \
+	    --offset 520192 $(BUILD_DIR)/q8_pi_pipe.bin
+	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py $(BUILD_DIR)/q8_pi_pipe.bin --verify-rom $@
+$(BUILD_DIR)/q8_pi_pipe_test.elf: $(BUILD_DIR)/q8_pi_pipe_test.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_pi_pipe_test.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_pi_pipe_test.o: $(Q8_PI_PIPE_SOURCE)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -c $< -o $@
+$(BUILD_DIR)/q8_pi_pipe.bin: $(SOURCE_DIR)/export_q8_pi_pipe.py $(SOURCE_DIR)/export_q8_band.py
+	@mkdir -p $(dir $@)
+	python3 $< $@
+
+.PHONY: q8-pi-pipe-host
+q8-pi-pipe-host: $(BUILD_DIR)/q8_pi_pipe_host $(BUILD_DIR)/q8_pi_pipe.bin
+	$(BUILD_DIR)/q8_pi_pipe_host
+$(BUILD_DIR)/q8_pi_pipe_host: $(Q8_PI_PIPE_SOURCE)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) $< -o $@ -lm
+
 $(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
 	@mkdir -p $(dir $@)
 	python3 $< $@
@@ -108,7 +141,7 @@ $(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c $(SOURCE_DIR)/.
 clean:
 	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf \
 	    q8_block_test.z64 q8_preinterleaved_test.z64 q8_reduce_test.z64 q8_reduce_padded_test.z64 \
-	    q8_reduce_break_test.z64 $(addsuffix .S,$(UCODES))
+	    q8_reduce_break_test.z64 q8_pi_pipe_test.z64 $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
 
 

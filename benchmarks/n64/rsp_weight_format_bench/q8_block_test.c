@@ -235,7 +235,9 @@ static void head_band(void)
 }
 
 #ifdef Q8_PREINTERLEAVED
+#ifndef Q8_PI_PIPE
 #include "q8_band_generated.h"
+#endif
 
 enum {
     TILES = (ROWS / LANES) * (BLOCKS / SLAB),
@@ -245,6 +247,7 @@ enum {
 };
 
 static _Alignas(16) int16_t widened[BLOCKS][BLOCK];
+#ifndef Q8_PI_PIPE
 static _Alignas(16) uint8_t packed_codes[TILE_CODES];
 static uint16_t packed_scales[TILE_SCALES];
 static float timed_logits[ROWS];
@@ -252,6 +255,7 @@ static float timed_logits[ROWS];
 _Static_assert(sizeof(q8_disk_blocks) == ROWS * BLOCKS * DISK_BLOCK_BYTES, "Q8_0 disk size");
 _Static_assert(sizeof(q8_lpv_weights) == TILES * TILE_CODES, "LPV export size");
 _Static_assert(sizeof(q8_fp16_scales) == TILES * TILE_SCALES * 2, "scale export size");
+#endif
 _Static_assert(sizeof(widened[0]) * SLAB == PRE_WEIGHT_OFFSET, "activation DMA size");
 _Static_assert(PRE_OUT_OFFSET + sizeof(sums) <= 4096, "split DMEM capacity");
 
@@ -285,6 +289,7 @@ static void quantize_activations(void)
     }
 }
 
+#ifndef Q8_PI_PIPE
 static void repack_tile(int row, int first)
 {
     for (int b = 0; b < SLAB; ++b) {
@@ -297,6 +302,7 @@ static void repack_tile(int row, int first)
         }
     }
 }
+#endif
 
 static void transfer_input(int first, const uint8_t *codes)
 {
@@ -382,7 +388,7 @@ static uint32_t split_ticks(uint32_t *last)
     return elapsed;
 }
 
-#ifndef Q8_REDUCE
+#if !defined(Q8_REDUCE)
 typedef struct {
     uint32_t quant, setup_cache, repack, sp_in, run_wait, sp_out, reduce, winner, total;
 } band_ticks;
@@ -442,6 +448,7 @@ static int run_timed_band(bool runtime_pack, band_ticks *ticks)
 }
 #endif
 
+#ifndef Q8_PI_PIPE
 static void check_export(void)
 {
     unsigned errors = 0, tile = 0;
@@ -479,6 +486,7 @@ static void check_export(void)
            tile, (unsigned)sizeof(q8_disk_blocks), (unsigned)sizeof(q8_lpv_weights),
            (unsigned)sizeof(q8_fp16_scales), ROWS * BLOCKS, errors);
 }
+#endif
 
 #ifdef Q8_REDUCE
 #include "q8_reduce_bench.inc"
@@ -522,7 +530,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#ifdef Q8_REDUCE
+#ifdef Q8_PI_PIPE
+    t64_status_init("q8_pi_pipe", T64_BUILD_SHA);
+#elif defined(Q8_REDUCE)
     t64_status_init("q8_reducer", T64_BUILD_SHA);
 #else
     t64_status_init("q8_head_band", T64_BUILD_SHA);

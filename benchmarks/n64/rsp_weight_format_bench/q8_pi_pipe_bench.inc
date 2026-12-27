@@ -1,0 +1,286 @@
+/* Two ROM payloads, two coherent RDRAM slots, and one polling-only reducer. */
+enum {
+    PIPE_BANDS = 8, PIPE_PAGE = 0x20000, PIPE_OFFSET = 0x80000,
+    PIPE_SCALAR_BYTES = TILES * TILE_SCALES * 2, PIPE_CODE_BYTES = TILES * TILE_CODES,
+    PIPE_BYTES = PIPE_CODE_BYTES + PIPE_SCALAR_BYTES, PIPE_GUARD = 16,
+};
+
+typedef struct {
+    uint8_t codes[PIPE_CODE_BYTES];
+    uint16_t scales[TILES * TILE_SCALES];
+} pipe_payload;
+
+typedef struct {
+    uint8_t head[PIPE_GUARD];
+    _Alignas(2048) pipe_payload payload;
+    uint8_t tail[PIPE_GUARD];
+} pipe_slot;
+
+typedef struct {
+    uint32_t launch_lo, launch_hi, len_lo, join_lo, join_hi, join_status;
+    reduce_ticks compute;
+    int winner;
+} pipe_band;
+
+_Static_assert(sizeof(pipe_payload) == 104448, "one contiguous PI read");
+_Static_assert(offsetof(pipe_payload, scales) == 98304, "scale plane");
+_Static_assert(PIPE_BYTES < PIPE_PAGE && PIPE_OFFSET % PIPE_PAGE == 0, "cart page");
+_Static_assert(offsetof(pipe_slot, payload) % 2048 == 0, "PI destination alignment");
+
+static pipe_slot pipe_slots[2];
+static float pipe_logits[PIPE_BANDS][ROWS];
+static float pipe_expected[2][ROWS];
+
+#ifdef __mips__
+#define PIPE_PI_REG(off) (*(volatile uint32_t *)(0xa4600000u + (off)))
+#else
+static pipe_payload host_rom[2];
+static int host_pending = -1;
+
+static bool read_host_rom(void)
+{
+    FILE *file = fopen("obj/q8_pi_pipe.bin", "rb");
+    if (!file)
+        return false;
+    bool ok = true;
+    for (unsigned band = 0; band < 2 && ok; ++band) {
+        pipe_payload *payload = &host_rom[band];
+        ok = fseek(file, band * PIPE_PAGE, SEEK_SET) == 0 &&
+             fread(payload, 1, sizeof(*payload), file) == sizeof(*payload);
+        for (unsigned i = 0; i < TILES * TILE_SCALES; ++i) {
+            const unsigned char *bytes = (const unsigned char *)&payload->scales[i];
+            payload->scales[i] = (uint16_t)(bytes[0] << 8 | bytes[1]);
+        }
+    }
+    return fclose(file) == 0 && ok;
+}
+#endif
+
+static __attribute__((noinline))
+int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_ticks *ticks)
+{
+    return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks);
+}
+
+static __attribute__((noinline))
+bool pipe_launch(unsigned band, pipe_band *trace)
+{
+    unsigned slot = band % 2;
+    trace->launch_lo = count_read();
+#ifdef __mips__
+    if (*PI_STATUS & 7u)
+        return false;
+    pipe_payload *payload = &pipe_slots[slot].payload;
+    /* The RSP consumes codes directly from RDRAM. Only the CPU's scale
+     * plane can acquire cache lines between otherwise identical PI fills. */
+    data_cache_hit_invalidate(payload->scales, sizeof(payload->scales));
+    *PI_DRAM_ADDR = (uintptr_t)payload & 0x1fffffffu;
+    *PI_CART_ADDR = 0x10000000u + PIPE_OFFSET + slot * PIPE_PAGE;
+    MEMORY_BARRIER();
+    trace->len_lo = count_read();
+    *PI_WR_LEN = PIPE_BYTES - 1;
+    MEMORY_BARRIER();
+#else
+    if (host_pending != -1)
+        return false;
+    host_pending = (int)slot;
+#endif
+    trace->launch_hi = count_read();
+    return true;
+}
+
+static __attribute__((noinline))
+bool pipe_join(unsigned band, pipe_band *trace)
+{
+    trace->join_lo = count_read();
+#ifdef __mips__
+    (void)band;
+    uint32_t status = *PI_STATUS;
+    trace->join_status = status;
+    while (status & 3u) {
+        if ((uint32_t)(count_read() - trace->join_lo) > TICKS_FROM_MS(250))
+            break;
+        status = *PI_STATUS;
+    }
+    bool ok = !(status & 7u);
+    *PI_STATUS = ok ? 2 : 3;
+    MEMORY_BARRIER();
+    if (!ok)
+        return false;
+#else
+    unsigned slot = band % 2;
+    if (host_pending != (int)slot)
+        return false;
+    pipe_slots[slot].payload = host_rom[slot];
+    host_pending = -1;
+#endif
+    trace->join_hi = count_read();
+    return true;
+}
+
+static unsigned check_pipe_slot(unsigned slot, bool generate_reference)
+{
+    static const uint16_t levels[] = {0x1735, 0x1a71, 0x2457, 0x2945, 0x2b35};
+    uint32_t seed = slot ? 0x9293c811u : 0x50524131u;
+    pipe_payload *payload = &pipe_slots[slot].payload;
+    unsigned errors = 0;
+    for (unsigned r = 0; r < ROWS; ++r) {
+        float logit = 0;
+        for (unsigned b = 0; b < BLOCKS; ++b) {
+            unsigned tile = r / LANES * (BLOCKS / SLAB) + b / SLAB;
+            unsigned group = b % SLAB;
+            unsigned lane = r % LANES;
+            uint16_t half = levels[(r * 3 + b + slot) % (sizeof(levels) / sizeof(levels[0]))];
+            if (!generate_reference)
+                errors += payload->scales[tile * TILE_SCALES + group * LANES + lane] != half;
+            int32_t dot = 0;
+            for (unsigned c = 0; c < BLOCK; ++c) {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                int code = (int)(seed >> 24) - 128;
+                dot += widened[b][c] * code;
+                if (!generate_reference) {
+                    uint8_t actual = payload->codes[tile * TILE_CODES +
+                                                    (group * BLOCK + c) * LANES + lane];
+                    errors += actual != (uint8_t)code;
+                }
+            }
+            logit += dot * (active_scale[b] * fp16_scale(half));
+        }
+        if (generate_reference)
+            pipe_expected[slot][r] = logit;
+    }
+    if (!generate_reference)
+        for (unsigned i = 0; i < PIPE_GUARD; ++i) {
+            errors += pipe_slots[slot].head[i] != 0xa5u;
+            errors += pipe_slots[slot].tail[i] != 0xa5u;
+        }
+    return errors;
+}
+
+static unsigned check_pipe_logits(const pipe_band bands[PIPE_BANDS])
+{
+    unsigned errors = 0;
+    for (unsigned band = 0; band < PIPE_BANDS; ++band) {
+        const float *expected = pipe_expected[band % 2];
+        unsigned best = 0;
+        for (unsigned row = 0; row < ROWS; ++row) {
+            if (expected[row] > expected[best])
+                best = row;
+            errors += float_bits(pipe_logits[band][row]) != float_bits(expected[row]);
+        }
+        errors += bands[band].winner != (int)best;
+    }
+    return errors;
+}
+
+static __attribute__((noinline)) bool run_pipe(bool overlap, pipe_band bands[PIPE_BANDS])
+{
+    if (!pipe_launch(0, &bands[0]) || !pipe_join(0, &bands[0]))
+        return false;
+    for (unsigned band = 0; band < PIPE_BANDS; ++band) {
+        bool next = band + 1 < PIPE_BANDS;
+        if (next && overlap && !pipe_launch(band + 1, &bands[band + 1]))
+            return false;
+        bands[band].winner = run_pipe_reduce(&pipe_slots[band % 2].payload,
+                                            pipe_logits[band], &bands[band].compute);
+        if (next && !overlap && !pipe_launch(band + 1, &bands[band + 1]))
+            return false;
+        if (next && !pipe_join(band + 1, &bands[band + 1]))
+            return false;
+    }
+    return true;
+}
+
+static void timed_head_band(void)
+{
+#ifdef __mips__
+    rsp_load(&rsp_wfmt_q8_pre);
+    break_flag = SP_WSTATUS_CLEAR_INTR_BREAK;
+    uint32_t prep_start = count_read();
+#endif
+    quantize_activations();
+#ifdef __mips__
+    data_cache_hit_writeback(widened, sizeof(widened));
+    uint32_t prep_end = count_read();
+    REPORT("Q8PIPE,PREP,start=%lu,end=%lu,total=%lu\n", (unsigned long)prep_start,
+           (unsigned long)prep_end, (unsigned long)(prep_end - prep_start));
+    REPORT("Q8PIPE,BOARD,cart_a=0x%08x,cart_b=0x%08x,bytes=%u,scale_offset=%u,"
+           "slot_a=0x%08lx,slot_b=0x%08lx,lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",
+           0x10000000u + PIPE_OFFSET, 0x10000000u + PIPE_OFFSET + PIPE_PAGE,
+           PIPE_BYTES, PIPE_CODE_BYTES,
+           (unsigned long)((uintptr_t)&pipe_slots[0].payload & 0x1fffffffu),
+           (unsigned long)((uintptr_t)&pipe_slots[1].payload & 0x1fffffffu),
+           (unsigned long)PIPE_PI_REG(0x14), (unsigned long)PIPE_PI_REG(0x18),
+           (unsigned long)PIPE_PI_REG(0x1c), (unsigned long)PIPE_PI_REG(0x20));
+#else
+    if (!read_host_rom()) {
+        ++mismatches;
+        REPORT("Q8PIPE,END,pass=0,reason=host_fixture\n");
+        return;
+    }
+#endif
+    check_pipe_slot(0, true);
+    check_pipe_slot(1, true);
+    static const bool order[] = {false, true, true, false};
+    for (unsigned pass = 0; pass < sizeof(order) / sizeof(order[0]); ++pass) {
+        const char *mode = order[pass] ? "overlap" : "serial";
+        pipe_band bands[PIPE_BANDS] = {0};
+        memset(pipe_slots, 0xa5, sizeof(pipe_slots));
+#ifdef __mips__
+        data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
+        bool pi_irq = (*(volatile uint32_t *)0xa430000cu & 0x10u) != 0;
+        set_PI_interrupt(0);
+        unsigned vi_in = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
+#endif
+        bool ok = run_pipe(order[pass], bands);
+        uint32_t end = count_read();
+#ifdef __mips__
+        unsigned vi_out = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
+        uint32_t sp_status = *SP_STATUS;
+        uint32_t pi_status = *PI_STATUS;
+        if (pi_status & 7u) {
+            *PI_STATUS = 3;
+            MEMORY_BARRIER();
+        }
+        set_PI_interrupt(pi_irq);
+        data_cache_hit_invalidate(pipe_slots, sizeof(pipe_slots));
+        ok &= !(pi_status & 7u) && break_status_ok(sp_status, false) &&
+              get_interrupts_state() == INTERRUPTS_ENABLED &&
+              (*(volatile uint32_t *)0xa430000cu & 1u) != 0;
+        REPORT("Q8PIPE,CASE,pass=%u,mode=%s,start=%lu,end=%lu,total=%lu,"
+               "vi_in=%u,vi_out=%u,pi_status=0x%lx,sp_status=0x%lx,ok=%d\n",
+               pass, mode, (unsigned long)bands[0].launch_lo, (unsigned long)end,
+               (unsigned long)(end - bands[0].launch_lo), vi_in, vi_out,
+               (unsigned long)pi_status, (unsigned long)sp_status, ok);
+#else
+        (void)end;
+#endif
+        if (!ok) {
+            ++mismatches;
+            break;
+        }
+        for (unsigned band = 0; band < PIPE_BANDS; ++band) {
+            const pipe_band *t = &bands[band];
+            REPORT("Q8PIPE,BAND,pass=%u,band=%u,slot=%u,launch_lo=%lu,len_lo=%lu,launch_hi=%lu,"
+                   "compute_lo=%lu,compute_hi=%lu,join_lo=%lu,join_hi=%lu,wait=%lu,"
+                   "join_status=0x%lx,sp_in=%lu,run_wait=%lu,sp_out=%lu,reduce=%lu,winner=%d\n",
+                   pass, band, band % 2, (unsigned long)t->launch_lo, (unsigned long)t->len_lo,
+                   (unsigned long)t->launch_hi, (unsigned long)t->compute.start,
+                   (unsigned long)t->compute.end, (unsigned long)t->join_lo,
+                   (unsigned long)t->join_hi, (unsigned long)(t->join_hi - t->join_lo),
+                   (unsigned long)t->join_status, (unsigned long)t->compute.sp_in,
+                   (unsigned long)t->compute.run_wait, (unsigned long)t->compute.sp_out,
+                   (unsigned long)t->compute.reduce, t->winner);
+        }
+        unsigned bytes = check_pipe_slot(0, false) + check_pipe_slot(1, false);
+        unsigned logits = check_pipe_logits(bands);
+        mismatches += bytes + logits;
+        REPORT("Q8PIPE,CHECK,pass=%u,mode=%s,bytes=%u,logit_bits=%u\n", pass, mode, bytes, logits);
+    }
+#ifdef __mips__
+    *SP_STATUS = SP_WSTATUS_SET_INTR_BREAK;
+#endif
+    REPORT("Q8PIPE,END,pass=%d,errors=%u\n", mismatches == 0, mismatches);
+}
