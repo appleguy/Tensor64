@@ -8,11 +8,13 @@ typedef struct {
 #endif
 } reduce_ticks;
 
+#ifndef Q8_PI_PIPE
 _Static_assert(sizeof(q8_fp32_scales) == TILES * TILE_SCALES * 4, "binary32 scale plane size");
 _Static_assert(sizeof(q8_edge_fp16) == sizeof(q8_fp16_scales), "binary16 edge plane size");
 _Static_assert(sizeof(q8_edge_fp32) == sizeof(q8_fp32_scales), "binary32 edge plane size");
 _Static_assert(sizeof(q8_positive_fp16) == sizeof(q8_fp16_scales), "binary16 positive plane size");
 _Static_assert(sizeof(q8_positive_fp32) == sizeof(q8_fp32_scales), "binary32 positive plane size");
+#endif
 
 static uint32_t float_bits(float value)
 {
@@ -23,7 +25,7 @@ static uint32_t float_bits(float value)
 
 /* This export format accepts finite scales. Positive/negative zero and
  * binary16 subnormals all have exact binary32 representations. */
-static inline float finite_fp16(uint16_t half)
+static inline __attribute__((unused)) float finite_fp16(uint16_t half)
 {
     uint32_t magnitude = half & 0x7fffu;
     uint32_t bits = (magnitude << 13) + 0x38000000u;
@@ -56,18 +58,18 @@ static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
  * can keep them in FPRs across reduction blocks and DMA calls. */
 static inline __attribute__((always_inline))
 int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wide,
-                    reduce_ticks *ticks)
+                    const uint8_t *packed, float logits[ROWS], reduce_ticks *ticks)
 {
     uint32_t start = count_read();
     uint32_t last = start;
     if (reducer == REDUCE_REF)
-        memset(timed_logits, 0, sizeof(timed_logits));
+        memset(logits, 0, ROWS * sizeof(*logits));
     ticks->setup = split_ticks(&last);
     int tile = 0;
     for (int row = 0; row < ROWS; row += LANES) {
         float live[LANES] = {0};
         for (int first = 0; first < BLOCKS; first += SLAB, ++tile) {
-            const uint8_t *codes = &q8_lpv_weights[tile * TILE_CODES];
+            const uint8_t *codes = &packed[tile * TILE_CODES];
             ticks->setup += split_ticks(&last);
             transfer_input(first, codes);
             ticks->sp_in += split_ticks(&last);
@@ -80,8 +82,8 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                 float xs = active_scale[first + b];
                 if (reducer == REDUCE_REF) {
                     for (int l = 0; l < LANES; ++l)
-                        timed_logits[row + l] = add_block(timed_logits[row + l], unpack_sum(b, l), xs,
-                                                          fp16_scale(half[scale_base + l]));
+                        logits[row + l] = add_block(logits[row + l], unpack_sum(b, l), xs,
+                                                   fp16_scale(half[scale_base + l]));
                 } else {
 #define ACCUMULATE_LANE(lane) do {                                                \
     float ws = reducer == REDUCE_HALF ? finite_fp16(half[scale_base + (lane)])     \
@@ -103,13 +105,13 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             ticks->reduce += split_ticks(&last);
         }
         if (reducer != REDUCE_REF) {
-            memcpy(&timed_logits[row], live, sizeof(live));
+            memcpy(&logits[row], live, sizeof(live));
             ticks->reduce += split_ticks(&last);
         }
     }
     int best = 0;
     for (int r = 1; r < ROWS; ++r)
-        if (timed_logits[r] > timed_logits[best])
+        if (logits[r] > logits[best])
             best = r;
     uint32_t finish = count_read();
     ticks->winner = finish - last;
@@ -122,28 +124,31 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
     return best;
 }
 
+#ifdef Q8_PI_PIPE
+#include "q8_pi_pipe_bench.inc"
+#else
 static __attribute__((noinline))
 int run_reduce_ref(const uint16_t *half, reduce_ticks *ticks)
 {
-    return run_reduce_band(REDUCE_REF, half, NULL, ticks);
+    return run_reduce_band(REDUCE_REF, half, NULL, q8_lpv_weights, timed_logits, ticks);
 }
 
 static __attribute__((noinline))
 int run_reduce_half(const uint16_t *half, reduce_ticks *ticks)
 {
-    return run_reduce_band(REDUCE_HALF, half, NULL, ticks);
+    return run_reduce_band(REDUCE_HALF, half, NULL, q8_lpv_weights, timed_logits, ticks);
 }
 
 static __attribute__((noinline))
 int run_reduce_pos(const uint16_t *half, reduce_ticks *ticks)
 {
-    return run_reduce_band(REDUCE_POS, half, NULL, ticks);
+    return run_reduce_band(REDUCE_POS, half, NULL, q8_lpv_weights, timed_logits, ticks);
 }
 
 static __attribute__((noinline))
 int run_reduce_float(const float *wide, reduce_ticks *ticks)
 {
-    return run_reduce_band(REDUCE_FLOAT, NULL, wide, ticks);
+    return run_reduce_band(REDUCE_FLOAT, NULL, wide, q8_lpv_weights, timed_logits, ticks);
 }
 
 static void check_finite_decode(void)
@@ -361,3 +366,5 @@ static void timed_head_band(void)
     check_export();
 #endif
 }
+
+#endif /* Q8_PI_PIPE */
