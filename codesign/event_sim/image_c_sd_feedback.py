@@ -1,0 +1,189 @@
+"""Opt-in image C transport feedback sensitivity fitted to zero-background cases."""
+
+import argparse
+import json
+from bisect import bisect_right
+from dataclasses import asdict, dataclass
+from math import ceil
+from pathlib import Path
+
+from . import image_c_sd as sd
+
+JOBS = sd.EXPERT_BYTES // sd.JOB_BYTES
+IDLE_COUNT = sd.ticks(50)
+
+
+@dataclass(frozen=True)
+class EffectiveCosts:
+    initial_publish: int
+    refill_base: float
+    refill_per_job: float
+    poll: int
+    idle: int
+    iteration: int
+    first_advance: int
+    job_spacing: float
+
+    def publish(self, sent, jobs):
+        if sent == 0:
+            return self.initial_publish
+        return round(self.refill_base + self.refill_per_job * jobs)
+
+
+def fit_no_background(sample, *, poll_phase=0.5):
+    """Estimate effective runnable progress, not the card's completion timestamps."""
+    if (sample["background_bytes"] != 0 or sample["head_batches"] != JOBS
+            or not 0 <= poll_phase <= 1):
+        raise ValueError("fit requires zero background, singleton HEAD and poll phase in [0, 1]")
+    initial = sample["first_published"]
+    poll = round(sample["observe"] / sample["polls"])
+    # No-bg HEAD batches contain one descriptor. The initial endpoint also
+    # includes case entry, so this division only approximates split refills.
+    single = (sample["issue"] - initial) / (JOBS - sd.RING_SLOTS)
+    per_job = (initial - single) / (sd.RING_SLOTS - 1)
+    band_parts = sum(
+        len(tuple(sd._bench_parts(sd.BENCH_SCRATCH_OFFSET + sum(sd.EXPERT_BANDS[:i]), size)))
+        for i, size in enumerate(sd.EXPERT_BANDS)
+    )
+    idle_count = sample["polls"]
+    if not sd.BENCH_CASES[sample["case"]]:
+        # One trailing burst is a useful approximation to the work that
+        # follows the last outstanding-HEAD poll in the no-bg band control.
+        idle_count -= band_parts - 1
+    iteration = max(0, round((sample["other"] - idle_count * IDLE_COUNT)
+                             / (idle_count + band_parts)))
+    first = sample["first_head"] - initial
+    first -= round(poll_phase * (IDLE_COUNT + poll + iteration))
+    return EffectiveCosts(initial, single - per_job, per_job, poll, IDLE_COUNT, iteration,
+                          first, (sample["final_head"] - sample["first_head"]) / (JOBS - 1))
+
+
+def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_BACKGROUND_BYTES,
+             consumer_count_per_equivalent=0):
+    """Run publish, one PI or idle slot, poll, then ready-band CPU service."""
+    if background_burst not in (16*1024, 32*1024, sd.PI_CHUNK_BYTES):
+        raise ValueError("expected background burst of 16, 32 or 64 KiB")
+    if background_bytes not in (0, sd.BENCH_BACKGROUND_BYTES):
+        raise ValueError("expected zero or 2 MiB background")
+    if type(consumer_count_per_equivalent) is not int or consumer_count_per_equivalent < 0:
+        raise ValueError("expected nonnegative Count per 128×768 equivalent")
+
+    cuts, _ = sd._layout(sd.EXPERT_BANDS, None)
+    bursts = [
+        (band, part, size)
+        for band, (start, end) in enumerate(zip([0] + cuts[:-1], cuts))
+        for part, (_, size) in enumerate(sd._bench_parts(sd.BENCH_SCRATCH_OFFSET + start, end - start))
+    ]
+    reached, heads, publications, expert, background, consumers = [], [], [], [], [], []
+    ready = []
+    now = observed = next_expert = bg_sent = polls = issue_count = observe_count = 0
+    while observed < JOBS or next_expert < len(bursts) or bg_sent < background_bytes:
+        if now:
+            now += cost.iteration
+        sent = len(reached)
+        jobs = min(JOBS - sent, sd.RING_SLOTS - (sent - observed))
+        if jobs:
+            before = now
+            price = cost.publish(sent, jobs)
+            issue_count += price
+            now += price
+            publications.append((sent, jobs, before, now))
+            nominal = max(now, reached[-1]) if reached else now
+            for i in range(jobs):
+                reached.append(nominal + (cost.first_advance + i * cost.job_spacing
+                                          if sent == 0 else (i + 1) * cost.job_spacing))
+
+        completed_band = None
+        if next_expert < len(bursts):
+            band, part, size = bursts[next_expert]
+            need = JOBS if full_bundle else (cuts[band] - 1) // sd.JOB_BYTES + 1
+        if next_expert < len(bursts) and observed >= need:
+            end = now + sd._price_pi(size)
+            expert.append((band, part, size, now, end))
+            now = end
+            next_expert += 1
+            if next_expert == len(bursts) or bursts[next_expert][0] != band:
+                completed_band = band
+                ready.append(now)
+        elif bg_sent < background_bytes:
+            end = now + sd._price_pi(background_burst)
+            background.append((now, end))
+            now = end
+            bg_sent += background_burst
+        else:
+            now += cost.idle
+
+        if observed < len(reached):
+            polls += 1
+            observe_count += cost.poll
+            now += cost.poll
+            after = bisect_right(reached, now)
+            heads.extend([now] * (after - observed))
+            observed = after
+        if completed_band is not None and consumer_count_per_equivalent:
+            start = now
+            # 64×768 gate/up is half an equivalent. 64×512 down is one third.
+            divisor = 2 if sd.EXPERT_BANDS[completed_band] == sd.GATE_BAND_BYTES else 3
+            now += ceil(consumer_count_per_equivalent / divisor)
+            consumers.append((start, now))
+
+    return {
+        "first_pi_start": expert[0][-2],
+        "background_before_first_pi": sum(end <= expert[0][-2] for _, end in background),
+        "first_ready": ready[0],
+        "last_ready": ready[-1],
+        "first_head": heads[0],
+        "seventh_head": heads[6],
+        "final_head": heads[-1],
+        "issue_count": issue_count,
+        "observe_count": observe_count,
+        "polls": polls,
+        "total": now,
+        "consumer_spans": consumers,
+        "expert_pi": expert,
+        "publish_spans": publications,
+        "observed_ticks": heads,
+    }
+
+
+def predictions(comparison, consumer_count):
+    """Freeze controls across the four zero-bg fits and three idle poll phases."""
+    samples = comparison["samples"]
+    results = []
+    metrics = ("first_pi_start", "background_before_first_pi", "first_ready", "last_ready",
+               "seventh_head", "final_head", "issue_count", "observe_count", "polls", "total")
+    for source in samples:
+        if source["background_bytes"]:
+            continue
+        for phase in (0, 0.5, 1):
+            cost = fit_no_background(source, poll_phase=phase)
+            arms = []
+            cases = [(0, 64, 0)] + [
+                (sd.BENCH_BACKGROUND_BYTES, kib, service)
+                for kib in (16, 32, 64) for service in (0, consumer_count)
+            ]
+            for background_bytes, kib, service in dict.fromkeys(cases):
+                for full in (False, True):
+                    run = simulate(cost, full_bundle=full, background_burst=kib*1024,
+                                   background_bytes=background_bytes,
+                                   consumer_count_per_equivalent=service)
+                    arms.append(dict(full_bundle=full, background_bytes=background_bytes,
+                                     background_kib=kib, consumer_count_per_equivalent=service,
+                                     **{key: run[key] for key in metrics}))
+            results.append(dict(source=source["case"], poll_phase=phase, costs=asdict(cost), arms=arms))
+    if not results:
+        raise ValueError("expected zero-background receipts")
+    return dict(evidence="SIM-EFFECTIVE-ZERO-BACKGROUND-FIT", count_hz=sd.TICK_HZ, fits=results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("comparison", type=Path, help="verified scripts/q8_sd_replay.py summary")
+    parser.add_argument("--consumer-count", type=int, default=0,
+                        help="synchronous CPU occupancy per 128×768 equivalent")
+    args = parser.parse_args()
+    print(json.dumps(predictions(json.loads(args.comparison.read_text()), args.consumer_count), indent=2))
+
+
+if __name__ == "__main__":
+    main()

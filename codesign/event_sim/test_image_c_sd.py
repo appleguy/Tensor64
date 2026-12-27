@@ -6,9 +6,46 @@ from .image_c_sd import (
     compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
     replay_observed, ticks,
 )
+from .image_c_sd_feedback import fit_no_background, simulate
 
 
 class ImageCSD(unittest.TestCase):
+    def test_moving_observation_changes_when_the_next_background_burst_can_issue(self):
+        control = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
+                       first_head=50917, final_head=4336462, issue=55376, observe=258710,
+                       polls=1679, other=4028138)
+        fitted = fit_no_background(control)
+        for kib, before_first in ((16, 14), (32, 7), (64, 4)):
+            result = simulate(fitted, full_bundle=False, background_burst=kib * 1024)
+            self.assertEqual(result["background_before_first_pi"], before_first)
+            self.assertEqual(len(result["expert_pi"]), 37)
+            observed = result["observed_ticks"]
+            self.assertGreaterEqual(result["first_pi_start"], observed[6])
+            self.assertTrue(any(a == b for a, b in zip(observed, observed[1:])))
+            for first, count, start, _ in result["publish_spans"]:
+                self.assertLessEqual(first + count - sum(t <= start for t in observed), RING_SLOTS)
+        with self.assertRaises(ValueError):
+            fit_no_background(dict(control, background_bytes=BENCH_BACKGROUND_BYTES))
+
+    def test_cpu_consumer_holds_host_but_card_can_advance(self):
+        fitted = fit_no_background(dict(
+            case="full0", background_bytes=0, head_batches=153, first_published=12402,
+            first_head=50917, final_head=4336462, issue=55376, observe=258710,
+            polls=1679, other=4028138,
+        ))
+        run = simulate(fitted, full_bundle=False, background_burst=32 * 1024,
+                       consumer_count_per_equivalent=66323)
+        cpu = run["consumer_spans"]
+        self.assertEqual(len(cpu), 28)
+        self.assertEqual(cpu[0][1] - cpu[0][0], 33162)
+        self.assertEqual(cpu[-1][1] - cpu[-1][0], 22108)
+        self.assertTrue(all(end <= start for (_, end), (start, _) in zip(cpu, cpu[1:])))
+        self.assertEqual(run["total"], cpu[-1][1])
+        observed = run["observed_ticks"]
+        for start, end in cpu:
+            self.assertFalse(any(start < t < end for t in observed))
+        self.assertTrue(any(a == b for a, b in zip(observed, observed[1:])))
+
     def test_ring_credits_require_observation_and_pi_is_nonpreemptive(self):
         result = compare(Costs(40, 2, 3, 7, 200), background_bytes=PI_CHUNK_BYTES + 8)
         for mode in ("full_bundle", "per_band"):
