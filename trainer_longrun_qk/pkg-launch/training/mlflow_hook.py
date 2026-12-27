@@ -100,6 +100,27 @@ def _run_name(arm, resolved, stage, attempt):
     return f"{label[:120]} · {stage} · attempt {attempt} · {arm['run_id'][:12]}"
 
 
+def _experiment(client, name, out):
+    """Concurrent first arms can both see a missing experiment before Lightning starts."""
+    from mlflow.exceptions import MlflowException
+
+    experiment = client.get_experiment_by_name(name)
+    if experiment is not None:
+        return experiment
+    options = {}
+    if _offline():
+        options["artifact_location"] = "file:" + str((Path(out) / "mlruns-offline-artifacts").resolve())
+    try:
+        client.create_experiment(name, **options)
+    except MlflowException as exc:
+        if exc.error_code != "RESOURCE_ALREADY_EXISTS":
+            raise
+    experiment = client.get_experiment_by_name(name)
+    if experiment is None:
+        raise RuntimeError(f"MLflow cannot resolve experiment {name!r} after creation")
+    return experiment
+
+
 def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int, world: int, zero: bool):
     """Create/attach the MLflow run before step 1. Returns the Lightning MLFlowLogger (rank 0) or None."""
     lineage = validate_lineage(resolved.get("lineage"))
@@ -113,19 +134,15 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     stage = "profile" if resolved.get("profile") else f"train{stop}"
     rid = arm["run_id"]
     client = MlflowClient(uri)
-    e = client.get_experiment_by_name(exp)
-    if e is None and _offline():
-        client.create_experiment(exp, artifact_location="file:" + str((Path(out) / "mlruns-offline-artifacts").resolve()))
-        e = client.get_experiment_by_name(exp)
+    e = _experiment(client, exp, out)
     run_id, attempt = None, 1
-    if e is not None:
-        runs = client.search_runs([e.experiment_id], f"tags.`tensor64.run_id` = '{rid}' and tags.`tensor64.stage` = '{stage}' and tags.`tensor64.output` = '{out}'",
-                                  max_results=50)
-        for r in runs:
-            if r.info.status == "RUNNING" and run_id is None:
-                run_id = r.info.run_id; attempt = int(r.data.tags.get("tensor64.attempt", "1"))
-        if run_id is None and runs:
-            attempt = 1 + max(int(r.data.tags.get("tensor64.attempt", "1")) for r in runs)
+    runs = client.search_runs([e.experiment_id], f"tags.`tensor64.run_id` = '{rid}' and tags.`tensor64.stage` = '{stage}' and tags.`tensor64.output` = '{out}'",
+                              max_results=50)
+    for r in runs:
+        if r.info.status == "RUNNING" and run_id is None:
+            run_id = r.info.run_id; attempt = int(r.data.tags.get("tensor64.attempt", "1"))
+    if run_id is None and runs:
+        attempt = 1 + max(int(r.data.tags.get("tensor64.attempt", "1")) for r in runs)
     tags = {"tensor64.run_id": rid, "tensor64.stage": stage, "tensor64.attempt": str(attempt), "tensor64.output": str(out),
             "tensor64.slurm_job_id": os.environ.get("SLURM_JOB_ID", ""), "tensor64.host": socket.gethostname(),
             "tensor64.pkg_sha256": _tree_sha(), "tensor64.logging": "trainer", "tensor64.offline": str(_offline())}

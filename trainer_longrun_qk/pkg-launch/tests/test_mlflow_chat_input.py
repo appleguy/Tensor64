@@ -9,6 +9,21 @@ import pytest
 from training import mlflow_hook
 
 
+def test_concurrent_first_experiment_creation(tmp_path, monkeypatch):
+    from mlflow.exceptions import MlflowException
+    from mlflow.protos.databricks_pb2 import RESOURCE_ALREADY_EXISTS
+    monkeypatch.delenv("T64_MLFLOW_OFFLINE", raising=False)
+    client = Mock()
+    existing = SimpleNamespace(experiment_id="27")
+    client.get_experiment_by_name.side_effect = [None, existing, None]
+    client.create_experiment.side_effect = MlflowException("sibling won", error_code=RESOURCE_ALREADY_EXISTS)
+    assert mlflow_hook._experiment(client, "siblings", tmp_path) is existing
+    client.create_experiment.assert_called_once_with("siblings")
+    client.create_experiment.side_effect = MlflowException("connection failed")
+    with pytest.raises(MlflowException, match="connection failed"):
+        mlflow_hook._experiment(client, "siblings", tmp_path)
+
+
 @pytest.mark.parametrize(("study", "reattached", "existing_name", "name", "with_receipts"), [
     ("n1-chat", False, None, "Tensor64 N1 chat pack", False),
     ("n1-chat", False, None, "Tensor64 N1 chat pack", True),
