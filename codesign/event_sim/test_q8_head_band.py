@@ -1,6 +1,6 @@
 import unittest
 
-from .q8_head_band import CPU_TERMS, layout, predict
+from .q8_head_band import CPU_TERMS, TARGET_TICKS, layout, predict, tuned_pi
 
 
 class Q8HeadBand(unittest.TestCase):
@@ -32,8 +32,9 @@ class Q8HeadBand(unittest.TestCase):
 
     def test_pi_is_external_and_counts_each_plane_once(self):
         resident = predict((517, 517))
-        packed = predict((517, 517), pi=(49.33, 2, False))
-        separate = predict((517, 517), pi=(49.33, 2, True))
+        packed = predict((517, 517), pi=tuned_pi())
+        separate = predict((517, 517), pi=tuned_pi(separate_planes=True))
+        self.assertEqual(TARGET_TICKS, 70893)
         self.assertEqual(resident["external_pi_ticks"], 0)
         self.assertEqual(packed["resident_subtotal_ticks"], separate["resident_subtotal_ticks"])
-        self.assertIn(separate["external_pi_ticks"] - packed["external_pi_ticks"], (93, 94))
+        self.assertIn(separate["external_pi_ticks"] - packed["external_pi_ticks"], (75, 76))
