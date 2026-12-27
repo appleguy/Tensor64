@@ -179,7 +179,11 @@ class Model:
                 program = layer["slates"][m][:n]
                 if len(program) != n or len(set(program)) != n:
                     raise ValueError("invalid page slate")
-                code, mask = resolve([divmod(v,2) for v in program], static[i], layer["keys"])
+                # A failed page-two integration falls back to demand. All
+                # speculative jobs were still issued and must be observed.
+                allowed = plan.get("allow_second", True)
+                code, mask = resolve([divmod(v,2) if allowed or not v%2 else (-1,0)
+                                      for v in program], static[i], layer["keys"])
                 useful += mask.bit_count()
                 issued += n
                 start = sent

@@ -4,6 +4,7 @@ from functools import lru_cache
 from math import ceil
 from statistics import linear_regression, median
 
+from .pi_cuts import pi_cuts
 from .resource_dag import Task, schedule_tasks
 from .tinybrain_v6 import CAP, W8_MMAC_S, body_plan, dense_cart_placement
 from .v6_prefetch import STRESS
@@ -37,13 +38,8 @@ def fragments(layer):
     pos = ATTENTION + layer * 32 * BAND
     for index in range(32):
         name = f"qkv.{index*64}" if index < 20 else f"out.{(index-20)*64}"
-        end = pos+BAND
-        parts = []
-        while pos < end:
-            size = min(end-pos, PI_PAGE_BYTES-pos % PI_PAGE_BYTES, 65536)
-            parts.append((pos, size))
-            pos += size
-        yield name+".pi", parts
+        yield name+".pi", list(pi_cuts(pos, BAND, PI_PAGE_BYTES, cap=65536))
+        pos += BAND
     if pos > END:
         raise ValueError("attention overflow")
 

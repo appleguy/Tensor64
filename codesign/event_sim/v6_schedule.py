@@ -20,6 +20,7 @@ from ..planner import route_cache
 from .image_c_sd import EXPERT_BANDS, EXPERT_BYTES, PI_PAGE_BYTES, RING_SLOTS, _price_pi
 from .image_c_sd_gate import IDLE_COUNT
 from .image_c_sd_resident_history import checked_cases
+from .pi_cuts import pi_cuts
 from .tinybrain_v6 import LAYERS, TICK_HZ, TOP, dense_cart_placement, dense_embedding_pi
 from .v6_trace import read_trace
 
@@ -96,15 +97,14 @@ def fragments(prefix, hot, scratch):
     for size in EXPERT_BANDS:
         end = offset + size
         band = []
-        while offset < end:
-            pinned = offset < prefix * SECTOR
-            address = (hot if pinned else scratch) + offset
-            stop = min(end, offset + PI_PAGE_BYTES - address % PI_PAGE_BYTES)
-            if pinned:
-                stop = min(stop, prefix * SECTOR)
-            fence = 0 if pinned else bisect_left(cold_ends, ceil(stop / SECTOR))
-            band.append((address, stop - offset, fence))
-            offset = stop
+        for pinned, base, limit in ((True, hot, min(end, prefix * SECTOR)),
+                                    (False, scratch, end)):
+            if offset >= limit:
+                continue
+            for address, length in pi_cuts(base + offset, limit - offset, PI_PAGE_BYTES):
+                offset += length
+                fence = 0 if pinned else bisect_left(cold_ends, ceil(offset / SECTOR))
+                band.append((address, length, fence))
         parts.append(band)
     return parts
 
