@@ -679,9 +679,10 @@ class FakeLink:
         return self.frames.popleft()
 
 
-def placement_fixture(synthetic=False):
+def placement_fixture(synthetic=False, crossed=False):
     sd, place = runner.logs.q8_sd_log, runner.logs.q8_sd_place
-    lines = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, place.PLAN]
+    lines = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW]
+    lines.extend([place.CROSS_PLACE, place.CROSS_PLAN] if crossed else [place.PLAN])
     if synthetic:
         lines.extend(["SDOV,UNSUPPORTED,reason=sc64_signature", *[sd.RSP_RAW]*3,
                       sd.CACHE_SMOKE, runner.logs.q8_sd_duo.GATE_SMOKE, sd.RSP_SMOKE])
@@ -697,18 +698,30 @@ def placement_fixture(synthetic=False):
                       "SDOV,PLACE_SOURCE,expert=1,offset=4896,lba=14896,sectors=2448"])
     lines.append(place.PREP)
     stamp = sd.MASK-7
-    for name in place.NAMES:
+    for name in (place.CROSS_NAMES if crossed else place.NAMES):
         swap = int(name.startswith("swap"))
+        cross = int(name.startswith("cross"))
         lines.append(f"SDOV,PLACE_CASE,case={name},swap={swap},bands=24,calls=384")
+        if crossed:
+            lines.append(f"SDOV,CROSS_CASE,case={name},cross={cross}")
         for expert in range(2):
             slot = expert ^ swap
+            operand = "ab"[expert ^ cross]
             for band in range(16, 28):
-                end = (stamp+20+slot*4) & sd.MASK
+                end = (stamp+20+(slot ^ cross)*4) & sd.MASK
                 lines.append(f"SDOV,PLACE_BAND,case={name},expert={expert},band={band},slot={slot},"
-                             f"lo={stamp},hi={end},winner={band},bad=0")
+                             f"lo={stamp},hi={end},winner={band+cross},bad=0"
+                             + (f",input={operand}" if crossed else ""))
                 stamp = end+1
         lines.append(f"SDOV,PLACE_END,case={name},operand_bad=0,logit_bad=0,payload_bad=0,"
                      "guard_bad=0,pi_idle=1,errors=0")
+    if crossed:
+        for w in "ab":
+            for i in "ab":
+                lines.append(f"SDOV,CROSS_CLASS,weights={w},input={i},codes=512,code_zero=32,scales=16,"
+                             "scale_zero=1,scale_pow2=1,dots=12288,dot_zero=768,dot_pow2=12,"
+                             "weight_pow2=1,mul_zero=768,mul_pow2=2,term_zero=768,term_pow2=1,"
+                             "acc_zero=3,logit_zero=1")
     if synthetic:
         lines.append("SDOV,PLACE_SMOKE,cases=4,errors=0")
     lines.append(sd.FALLBACK if synthetic else sd.JOIN_END)
@@ -935,6 +948,7 @@ class Capture(unittest.TestCase):
                        "sd-gated": b"T64STATUS1T64WORK1sd-gated",
                        "sd-gated-watch": b"T64STATUS1T64WORK1sd-gated-watch",
                        "sd-place": b"T64STATUS1T64WORK1sd-place",
+                       "sd-cross": b"T64STATUS1T64WORK1sd-cross",
                        "sd-order": b"T64STATUS1T64WORK1sd-order",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1456,6 +1470,27 @@ class Capture(unittest.TestCase):
                      (b"band=22", b"band=21"), (b"source=file", b"source=synthetic")]:
             with self.subTest(a=a), self.assertRaises(ValueError):
                 runner.logs.verify("sd-place", raw.replace(a, b, 1))
+
+    def test_cross_keeps_weight_and_slot_checks_on_both_input_pairings(self):
+        raw = placement_fixture(crossed=True)
+        result = self.invoke("sd-cross", output=raw)["result"]
+        self.assertEqual([result["summary"][k]["cross_minus_original"] for k in "ab"], [48, -48])
+        self.assertEqual(len(result["classes"]), 4)
+        self.invoke("idle", output=IDLE, start="sd-cross", after=self.out / "capture.json")
+        for a, b in [(b"input=a", b"input=b"), (b"cross=1", b"cross=0"),
+                     (b"slot=0", b"slot=1"), (b"winner=16", b"winner=17"),
+                     (b"weights=a,input=b", b"weights=a,input=a"), (b"code_zero=32", b"code_zero=1"),
+                     (b"scale_pow2=1", b"scale_pow2=16"), (b"weight_pow2=1", b"weight_pow2=3"),
+                     (b"dots=12288", b"dots=1"), (b"term_zero=768", b"term_zero=1"),
+                     (b"dot_zero=768", b"dot_zero=12288"), (b"logit_zero=1", b"logit_zero=4")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-cross", raw.replace(a, b, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-place", raw)
+        synthetic = runner.logs.verify("sd-cross", placement_fixture(synthetic=True, crossed=True))
+        self.assertFalse(synthetic["timing_usable"])
+        self.assertNotIn("summary", synthetic)
+        self.assertEqual(synthetic["logits"], 6144)
 
     def test_place_synthetic_arithmetic_is_not_timing(self):
         raw = placement_fixture(synthetic=True)

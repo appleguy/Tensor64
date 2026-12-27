@@ -1,4 +1,4 @@
-"""Audit a resident ABBA swap of the two experts' down codes and scales.
+"""Audit resident ABBA swaps of the two experts' down slots or input data.
 
 The file and synthetic runs share a layout and arithmetic check. Only the
 former is a console timing sample. All elapsed values are VR4300 Count ticks.
@@ -11,6 +11,9 @@ import q8_sd_log as sd
 NAMES = ("normal0", "swap1", "swap2", "normal3")
 PLAN = ("SDOV,PLACE_PLAN,arms=normal0/swap1/swap2/normal3,a_offset=2448,b_offset=4896,"
         "bands=12,calls_per_band=16,pi=idle,clear=0x80035800")
+CROSS_NAMES = ("original0", "cross1", "cross2", "original3")
+CROSS_PLACE = PLAN.replace("/".join(NAMES), "/".join(CROSS_NAMES))
+CROSS_PLAN = "SDOV,CROSS_PLAN,weights=ordinal,slots=ordinal,input=original/cross,classes=post_sweep"
 # Fixed by the linked image. Weight buffers are allocated separately at boot.
 LINK = dict(code_a=0x800621a0, scale_a=0x800625a0, code_b=0x80062de0, scale_b=0x800631e0,
             logits_a=0x8005d9e8, logits_b=0x8005f5e8)
@@ -39,16 +42,53 @@ def _layout(rows, source):
     return addresses
 
 
-def _case(rows, name, winners):
+def _classes(rows):
+    """Counters come from untimed scalar evaluation over 768 rows by 16 blocks."""
+    classes, inputs, weights = [], {}, {}
+    for weight in "ab":
+        for operand in "ab":
+            header = f"SDOV,CROSS_CLASS,weights={weight},input={operand},"
+            line = next(rows, "")
+            if not line.startswith(header):
+                raise ValueError("incorrect operand class order")
+            r = sd.record("SDOV,CROSS_CLASS," + line[len(header):], "CROSS_CLASS",
+                          "codes code_zero scales scale_zero scale_pow2 dots dot_zero dot_pow2 "
+                          "weight_pow2 mul_zero mul_pow2 term_zero term_pow2 acc_zero logit_zero")
+            if (r["codes"], r["scales"], r["dots"]) != (512, 16, 12288):
+                raise ValueError("wrong crossed operand dimensions")
+            if (r["code_zero"] > 512 or r["scale_zero"] + r["scale_pow2"] > 16
+                    or r["weight_pow2"] > 12288 or r["logit_zero"] > 768
+                    or not r["logit_zero"] <= r["acc_zero"] <= 12288
+                    or any(r[k+"_zero"] + r[k+"_pow2"] > 12288 for k in ("dot", "mul", "term"))
+                    or r["term_zero"] < max(r["dot_zero"], r["mul_zero"])
+                    or r["mul_zero"] < r["scale_zero"]*768):
+                raise ValueError("inconsistent scalar contribution counts")
+            signature = (r["code_zero"], r["scale_zero"], r["scale_pow2"])
+            if (inputs.setdefault(operand, signature) != signature or
+                    weights.setdefault(weight, r["weight_pow2"]) != r["weight_pow2"]):
+                raise ValueError("operand class changed across pairings")
+            classes.append(dict(weights=weight, input=operand, **r))
+    return classes
+
+
+def _case(rows, name, winners, crossed):
     swap = int(name.startswith("swap"))
+    cross = int(name.startswith("cross"))
     _expect(rows, f"SDOV,PLACE_CASE,case={name},swap={swap},bands=24,calls=384")
+    if crossed:
+        _expect(rows, f"SDOV,CROSS_CASE,case={name},cross={cross}")
     bands, totals = [], [0, 0]
     for expert in range(2):
+        operand = "ab"[expert ^ cross]
         for band in range(16, 28):
-            r = sd.record(next(rows, ""), "PLACE_BAND", "case expert band slot lo hi winner bad")
+            keys = "case expert band slot lo hi winner bad" + (" input" if crossed else "")
+            r = sd.record(next(rows, ""), "PLACE_BAND", keys)
             if (r["case"], r["expert"], r["band"], r["slot"]) != (name, expert, band, expert ^ swap):
                 raise ValueError("wrong expert, down band or operand slot")
-            if r["bad"] or r["winner"] >= 64 or winners.setdefault((expert, band), r["winner"]) != r["winner"]:
+            if crossed and r["input"] != operand:
+                raise ValueError("wrong crossed input")
+            key = (expert, operand, band)
+            if r["bad"] or r["winner"] >= 64 or winners.setdefault(key, r["winner"]) != r["winner"]:
                 raise ValueError("invalid or changed local winner")
             if not bands:
                 start, last = r["lo"], 0
@@ -60,16 +100,20 @@ def _case(rows, name, winners):
             bands.append(dict(**r, count=hi-lo))
     _expect(rows, f"SDOV,PLACE_END,case={name},operand_bad=0,logit_bad=0,payload_bad=0,"
                   "guard_bad=0,pi_idle=1,errors=0")
-    return dict(case=name, swap=swap, bands=bands, a=totals[0], b=totals[1],
-                timed_count=sum(totals), elapsed_count=last, inter_band_count=last-sum(totals))
+    result = dict(case=name, swap=swap, bands=bands, a=totals[0], b=totals[1],
+                  timed_count=sum(totals), elapsed_count=last, inter_band_count=last-sum(totals))
+    if crossed:
+        result["cross"] = cross
+    return result
 
 
-def verify(lines):
+def verify(lines, *, crossed=False):
     rows = iter(lines)
-    for header in (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, PLAN):
+    plans = (CROSS_PLACE, CROSS_PLAN) if crossed else (PLAN,)
+    for header in (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, *plans):
         _expect(rows, header)
     checks = []
-    if lines[4].startswith("SDOV,SLICE_PREFLIGHT,"):
+    if lines[3+len(plans)].startswith("SDOV,SLICE_PREFLIGHT,"):
         checks = duo._preflight(rows, gated=True)
     fallback = lines[-1] == sd.FALLBACK
     sources = []
@@ -108,19 +152,20 @@ def verify(lines):
             sources.append(r)
     _expect(rows, PREP)
     winners = {}
-    cases = [_case(rows, name, winners) for name in NAMES]
+    cases = [_case(rows, name, winners, crossed) for name in (CROSS_NAMES if crossed else NAMES)]
+    extra = dict(classes=_classes(rows)) if crossed else {}
     if fallback:
         _expect(rows, "SDOV,PLACE_SMOKE,cases=4,errors=0")
     if list(rows) != [sd.FALLBACK if fallback else sd.JOIN_END]:
         raise ValueError("unexpected placement terminal")
     if fallback:
         return dict(mode="fallback", reason=reason, timing_usable=False, smoke_cases=len(cases),
-                    logits=len(cases)*24*64, layout=layout)
+                    logits=len(cases)*24*64, layout=layout, **extra)
     summary = {}
+    base, alt = ("original", "cross") if crossed else ("normal", "swap")
     for expert in ("a", "b"):
-        normal, swap = ([c[expert] for c in cases if c["swap"] == flag] for flag in (0, 1))
-        summary[expert] = dict(normal=mean(normal), swap=mean(swap),
-                               swap_minus_normal=mean(swap)-mean(normal),
-                               normal_spread=abs(normal[1]-normal[0]), swap_spread=abs(swap[1]-swap[0]))
+        x, y = ([c[expert] for c in cases if c[alt] == flag] for flag in (0, 1))
+        summary[expert] = {base: mean(x), alt: mean(y), f"{alt}_minus_{base}": mean(y)-mean(x),
+                           base+"_spread": abs(x[1]-x[0]), alt+"_spread": abs(y[1]-y[0])}
     return dict(mode="image_c", timing_usable=True, preflight=checks, files=sources, layout=layout,
-                cases=cases, summary=summary, logits=len(cases)*24*64)
+                cases=cases, summary=summary, logits=len(cases)*24*64, **extra)
