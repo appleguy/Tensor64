@@ -339,6 +339,7 @@ static uint32_t split_ticks(uint32_t *last)
     return elapsed;
 }
 
+#ifndef Q8_REDUCE
 typedef struct {
     uint32_t quant, setup_cache, repack, sp_in, run_wait, sp_out, reduce, winner, total;
 } band_ticks;
@@ -396,6 +397,7 @@ static int run_timed_band(bool runtime_pack, band_ticks *ticks)
     ticks->total = finish - start;
     return best;
 }
+#endif
 
 static void check_export(void)
 {
@@ -428,6 +430,9 @@ static void check_export(void)
            (unsigned)sizeof(q8_fp16_scales), ROWS * BLOCKS, errors);
 }
 
+#ifdef Q8_REDUCE
+#include "q8_reduce_bench.inc"
+#else
 static void timed_head_band(void)
 {
 #ifdef __mips__
@@ -460,13 +465,18 @@ static void timed_head_band(void)
     check_export();
 }
 #endif
+#endif
 
 int main(void)
 {
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
+#ifdef Q8_REDUCE
+    t64_status_init("q8_reducer", T64_BUILD_SHA);
+#else
     t64_status_init("q8_head_band", T64_BUILD_SHA);
+#endif
     debug_init_usblog();
 #endif
     debug_init_emulog();
