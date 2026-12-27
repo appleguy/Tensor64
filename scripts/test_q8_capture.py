@@ -1823,16 +1823,35 @@ class Capture(unittest.TestCase):
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
-               verify_timeout=None, handoff_layout=None, serial="SC64TEST", label=None):
+               verify_timeout=None, handoff_layout=None, scatter_watch=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
-                               after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout)
+                               after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
+                               after_scatter_watch=scatter_watch)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_rejected_scatter_returns_only_exact_failure_to_idle(self):
+        raw = (b"PROJ,END,mode=image_c,cases=1,errors=1\nQ8PIPE,END,pass=0,errors=1\n"
+               b"Q8,END,pass=0,errors=1\n")
+        with self.assertRaisesRegex(ValueError, "wrong or unsuccessful guest terminal"):
+            self.invoke("pi-scatter", output=raw)
+        failed = self.out/"capture.json"
+        prior = failed.read_text()
+        with self.assertRaisesRegex(ValueError, "unexpected scatter failure log"):
+            self.invoke("idle", start="pi-scatter", scatter_watch=failed, label="unreviewed")
+        self.assertFalse(self.link.synced)
+        with patch.object(runner, "SCATTER_FAILED_LOG", raw.hex()):
+            with self.assertRaisesRegex(ValueError, "resident ROM"):
+                self.invoke("idle", start="pi-scatter", scatter_watch=failed, fault="resident", label="changed")
+            self.assertFalse(self.link.aux)
+            data = self.invoke("idle", start="pi-scatter", scatter_watch=failed, output=IDLE)
+        self.assertEqual(data["sram_after"], data["expected_sram"])
+        self.assertEqual(failed.read_text(), prior)
 
     def test_rejected_layout_rechecks_log_and_live_state_before_idle(self):
         raw = duo_fixture(handoff=True)

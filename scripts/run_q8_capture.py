@@ -330,6 +330,9 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     receipt["state"] = target
 
 
+SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89779192"
+
+
 def run(args, *, session, serial, revision, physical=False):
     target = args.fixture
     start = "idle"
@@ -341,7 +344,31 @@ def run(args, *, session, serial, revision, physical=False):
     silent_idle = getattr(args, "after_silent_checkpoint", None)
     failed_verify = getattr(args, "after_verify_timeout", None)
     rejected_layout = getattr(args, "after_handoff_layout", None)
-    if rejected_layout:
+    rejected_scatter = getattr(args, "after_scatter_watch", None)
+    if rejected_scatter:
+        # s1 drained the post list (HEAD=TAIL=26) and cleared the recorder,
+        # then rejected the edge count. This identifies the start for idle
+        # only. Do not accept the failed run as a measurement.
+        previous = json.loads(rejected_scatter.read_text())
+        start = "pi-scatter"
+        if (target != "idle" or args.action != "restore" or previous.get("action") != "capture"
+                or previous.get("start") != "idle" or previous.get("target") != start
+                or previous.get("status") != "failed" or previous.get("state") != "unresolved"
+                or previous.get("phase") != "capture" or previous.get("evidence") != mode+"-attempt"
+                or previous.get("error") != "ValueError: wrong or unsuccessful guest terminal"
+                or previous.get("readback_verified") is not True or previous.get("serial") != args.serial
+                or (previous.get("rom_bytes"), previous.get("rom_zhash")) != IMAGES[start]
+                or not previous.get("firmware") or not previous.get("sram_before")
+                or previous.get("sram_after")):
+            raise ValueError("expected the reviewed scatter watch failure")
+        raw = rejected_scatter.with_name("usb.log").read_bytes()
+        if digest(raw) != SCATTER_FAILED_LOG or raw.splitlines()[-3:] != [
+                b"PROJ,END,mode=image_c,cases=1,errors=1", b"Q8PIPE,END,pass=0,errors=1",
+                b"Q8,END,pass=0,errors=1"]:
+            raise ValueError("unexpected scatter failure log")
+        receipt.update(scatter_failure_receipt=str(rejected_scatter), failed_log_zhash=SCATTER_FAILED_LOG,
+                       expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
+    elif rejected_layout:
         # The linked guest prints the eight page rows before CHAIN_LAYOUT.
         # A corrected replay supplies the terminal only. The failed receipt
         # stays untouched and all live checks in transition still apply.
@@ -549,6 +576,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
+            prior.add_argument("--after-scatter-watch", type=Path,
+                               help="idle only after the reviewed rejected scatter trace")
             prior.add_argument("--after-handoff-layout", type=Path,
                                help="return to idle after replaying the reviewed handoff page ordering")
             prior.add_argument("--after-verify-timeout", type=Path,
