@@ -196,7 +196,8 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False)
             raise ValueError("inconsistent pre-disarm FAST minimum")
         # Reset writes set this field to 31. An unprimed window has no minimum.
         case["fifo_min_halfwords"] = level if r["sampled"] else None
-    on = 1 if "release" in case or "bridge" in case else (i & 1) ^ ((i >> 2) & 1)
+    all_on = "release" in case or "bridge" in case or "sectors_per_descriptor" in case
+    on = 1 if all_on else (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or (not chain and r["vi_in"] >> 1 != 89) or r["vi_out"] > 1023):
         raise ValueError("incorrect recorder arm, phase or origin")
@@ -347,6 +348,19 @@ def _chain_readback(rows, case, index):
     if not case["watch"]["on"] or case["trace"]["problems"]:
         return
     jobs = case["trace"]["jobs"]
+    if "sectors_per_descriptor" in case:
+        # Index by the actual release geometry. The three experiments
+        # end at the same sector but have different descriptor ordinals.
+        cuts = case["sectors_per_descriptor"]
+        for i, job in enumerate(jobs):
+            ordinal, local = divmod(i, len(cuts))
+            job.update(ordinal=ordinal, first_sector=sum(cuts[:local]), sectors=cuts[local])
+        for field, event in (("first", jobs[0]), ("last", jobs[-1])):
+            case[field+"_raw_lo"], case[field+"_raw_hi"] = event["endpoint_count"]
+            case[field+"_lag_lo"], case[field+"_lag_hi"] = event["observation_tail_count"]
+        case["raw_dat_ns"] = sum(j["dat_ns"] for j in jobs)
+        case["raw_gap_ns"] = sum(j["gap_ns"] for j in jobs[1:])
+        return
     # Keep DMA and DAT on one axis, and preserve the entire clock bound.
     # The trace clock advances every 320 ns, even for multiple changes in a bin.
     for name, job in (("a11_b1", 11), ("b11_c1", 22), ("c11_d1", 33)):
@@ -356,13 +370,23 @@ def _chain_readback(rows, case, index):
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
 
 
-def verify_chain_watch(lines, *, tile=False):
-    result = duo.verify_chain(lines, watch=_chain_readback, tile=tile)
+def verify_chain_watch(lines, *, tile=False, partition=False):
+    result = duo.verify_chain(lines, watch=_chain_readback, tile=tile, partition=partition)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
     enabled = [c for c in cases if c["watch"]["on"]]
     result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
+    if partition:
+        if result["trace_usable"]:
+            for arm, stats in result["summary"].items():
+                group = [c for c in enabled if c["arm"] == arm]
+                for k in ("first_raw_lo", "first_raw_hi", "first_lag_lo", "first_lag_hi",
+                          "last_raw_lo", "last_raw_hi", "last_lag_lo", "last_lag_hi",
+                          "raw_dat_ns", "raw_gap_ns"):
+                    stats[k] = mean(c[k] for c in group)
+                stats["max_records"] = max(c["trace"]["declared"] for c in group)
+        return result
     control, treatment = ("serial", "tile") if tile else ("pair", "chain")
     _paired_effect(result, enabled, control, treatment, "d_last_head")
     if result["trace_usable"]:

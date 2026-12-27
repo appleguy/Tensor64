@@ -873,9 +873,10 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
-                tile=False, probes=False, hot=False):
+                tile=False, probes=False, hot=False, partition=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    tile = tile or probes or hot
+    tile = tile or probes or hot or partition
+    watch = watch or partition
     slots = slots or length or tile
     chain = chain or slots
     if chain:
@@ -944,13 +945,19 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         rows = rows[:3] + [duo.CHAIN_PLAN, "SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,"
                            "a_lba=8992,b_lba=11440,whole=0,checked=1", file_a, file_b,
                            file_a.replace("bundle=a", "bundle=c"), file_b.replace("bundle=b", "bundle=d")]
-        first = 0
-        for job, n in enumerate(duo.SECTORS, 11):
-            rows.append(f"SDOV,SLICE_ORACLE,job={job},first={first},sectors={n},equal=1,different={n-1}")
-            first += n
-        rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
+        for kind, cuts in (duo.PARTITIONS.items() if partition else [("", duo.SECTORS)]):
+            label = f"kind={kind}," if kind else ""
+            first = 0
+            for job, n in enumerate(cuts, len(cuts)):
+                equal = int(not partition)
+                rows.append(f"SDOV,SLICE_ORACLE,{label}job={job},first={first},sectors={n},"
+                            f"equal={equal},different={n-equal}")
+                first += n
+        if not partition:
+            rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.CHAIN_PROBE_CODE if probes else duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
+            code = (duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
+                    duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
                     duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
                     0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
             ram = 0 if slots else 0xa01b0000+j*0x133000
@@ -962,6 +969,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                          file_a.replace("bundle=a", "bundle=b"), file_b.replace("bundle=b", "bundle=c"),
                          file_a.replace("bundle=a", "bundle=d")]
             rows[3:4] = duo.CHAIN_HOT_PLANS
+        elif partition:
+            names = duo.PARTITION_NAMES
+            rows[3:4] = duo.PARTITION_PLANS
         elif probes:
             names = duo.CHAIN_PROBE_NAMES
             rows[3:4] = duo.CHAIN_PROBE_PLANS
@@ -996,6 +1006,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             f"ram={(0xa01b0000, 0xa0416000)[j]:#010x},cart=0x02000000")
         events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
+        jobs = 11
+        retire_band = 13
+        if partition:
+            kind = name[:-1]
+            cuts = duo.PARTITIONS[kind]
+            jobs = len(cuts)
+            retire_band = 14 if kind == "aligned" else 13
+            rows.append(f"SDOV,EXTENT,kind={kind},jobs={jobs}")
+            rows.append(f"SDOV,CHAIN_PARTITION,case={name},kind={kind},jobs={jobs},total_jobs={4*jobs},"
+                        f"head={jobs-2},prefix_jobs=6,prefix_sectors={sum(cuts[:6])},tail_jobs={jobs-6}")
         if slots:
             small = length or tile or name.startswith("slots")
             num, capacity = (2, 52224) if small else (4, 1253376)
@@ -1026,7 +1046,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         t = origin
         look = tile or not name.startswith("serial")
         if tile:
-            mode = "tile" if hot or probes else name[:-1]
+            mode = "tile" if hot or probes or partition else name[:-1]
             early = 2192 if mode == "tile" else 0
             rows.append(f"SDOV,CHAIN_TILE,case={name},mode={mode},launches=2304,reads=2304,"
                         f"early={early},fills=112,drains=112,ok=1")
@@ -1073,9 +1093,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 yield [(start, cut-start)] + ([(cut, end-cut)] if cut < end else [])
 
         if not hot:
-            publish()
+            publish(jobs)
             poll(0)
-            poll(9)
+            poll(jobs-2)
         trigger = dict(early=0, head=1, drain=28, dual=0, single=13 if look else 14)[policy]
         tail_band = 27 if look else 28
         if release:
@@ -1120,10 +1140,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         publish(11, i, 2448)
                         poll(33)
                     elif j+1 < len(indices) and (j != 1 or not name.startswith("pair")):
-                        if b == 13:
-                            publish(6, i, 1428)
+                        if b == retire_band:
+                            publish(6, i, 102*(b+1))
                         if b == 27:
-                            publish(5, i, 2448)
+                            publish(jobs-6, i, 2448)
                 elif not hot and i == trigger:
                     dispatch = head
                     publish(6 if single else 11)
@@ -1236,7 +1256,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
-                on = (case_no & 1) ^ (case_no >> 2)
+                on = 1 if partition else (case_no & 1) ^ (case_no >> 2)
                 events.append((t-origin+75, 4, 0x6202))
                 prev, triples = 0, []
                 for ts, kind, value in events:
@@ -1302,7 +1322,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if on:
                 rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                 rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
-    terminal = duo.END if release or probes else sd.END if watch and not bridge else sd.JOIN_END if sliced else duo.END
+    terminal = (duo.END if release or probes or partition else sd.END if watch and not bridge
+                else sd.JOIN_END if sliced else duo.END)
     if length:
         terminal = sd.END
     return ("\n".join(rows+[terminal])+"\n").encode()
@@ -1379,6 +1400,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-tile-watch": b"T64STATUS1T64WORK1sd-chain-tile-watch",
                        "sd-chain-probe": b"T64STATUS1T64WORK1sd-chain-probe",
                        "sd-chain-hot": b"T64STATUS1T64WORK1sd-chain-hot",
+                       "sd-chain-partition": b"T64STATUS1T64WORK1sd-chain-partition",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -2228,13 +2250,15 @@ class Capture(unittest.TestCase):
                                ("sd-chain-tile", duo.CHAIN_TILE_PLANS),
                                ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS),
                                ("sd-chain-hot", duo.CHAIN_HOT_PLANS),
+                               ("sd-chain-partition", duo.PARTITION_PLANS),
                                ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe", "sd-chain-hot"):
+            if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe", "sd-chain-hot",
+                           "sd-chain-partition"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     sd.RSP_RAW, *gated,
@@ -2248,6 +2272,26 @@ class Capture(unittest.TestCase):
             self.assertFalse(runner.logs.verify(fixture, raw)["timing_usable"])
             with self.assertRaises(ValueError):
                 runner.logs.verify(fixture, raw.replace(b"repeat_winners=112", b"repeat_winners=56"))
+
+    def test_chain_partition_changes_fences_and_ack_thresholds(self):
+        raw = duo_fixture(partition=True)
+        data = runner.logs.verify("sd-chain-partition", raw)
+        self.assertTrue(data["trace_usable"])
+        for c, n in zip(data["cases"], (11, 10, 10, 10, 10, 11), strict=True):
+            self.assertEqual(len(c["trace"]["jobs"]), 4*n)
+            self.assertEqual([p["jobs"] for p in c["publications"]], [n]+[6, n-6]*3)
+            self.assertEqual(c["publications"][1]["band"], 14 if c["arm"] == "aligned" else 13)
+            self.assertEqual(c["trace"]["jobs"][-1]["ordinal"], 3)
+            self.assertEqual(sum(j["sectors"] for j in c["trace"]["jobs"]), 4*2448)
+        for old, new in ((b"kind=compact,job=10", b"kind=aligned,job=10"),
+                         (b"kind=aligned,jobs=10", b"kind=compact,jobs=10"),
+                         (b"prefix_sectors=1479", b"prefix_sectors=1424"),
+                         (b"band=14,head=10,ack=1530", b"band=13,head=10,ack=1428"),
+                         (b"jobs=4,band=27", b"jobs=5,band=27"),
+                         (b"on=1,band=0", b"on=0,band=0")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-partition", raw.replace(old, new, 1))
 
     def test_chain_probe_matches_nested_head_launch_and_fallback(self):
         raw = duo_fixture(probes=True)
