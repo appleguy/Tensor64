@@ -1,4 +1,4 @@
-"""Score a matched S1 export on frozen byte continuations and optional answer panels."""
+"""Score a matched S1 export on frozen continuations and answer panels or stock ARC."""
 import argparse
 import json
 import math
@@ -12,7 +12,7 @@ from experiments.native_lm_eval import NativeLM
 from n1data.corpus import TOKENIZER_SHA
 from n1data.matched import vocabulary
 from n1stack.manifest import file_sha256
-from training.identity import atomic_json, check_arm
+from training.identity import atomic_json, atomic_write, check_arm
 
 
 PANELS = {
@@ -68,14 +68,29 @@ def likelihood(lm, records):
     return dict(records=rows, bytes=size, bits_per_byte=math.fsum(row["bits"] for row in rows) / size)
 
 
+def stock_arc(lm):
+    """The full zero-shot protocol used by the saved controls. Keep item-level records."""
+    from lm_eval import simple_evaluate
+    expected = {"arc_easy": 2376, "arc_challenge": 1172}
+    result = simple_evaluate(model=lm, tasks=list(expected), num_fewshot=0, log_samples=True)
+    for task, count in expected.items():
+        samples = result["samples"][task]
+        if len(samples) != count or any(row["doc_id"] != i for i, row in enumerate(samples)):
+            raise ValueError(f"Expected the full ordered {task} panel")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("arm", "l1", "stage", "out", "panels", "compass"):
         parser.add_argument("--" + name, type=Path, required=name not in ("panels", "compass"))
     parser.add_argument("--tokenizer", required=True, help="Pinned tokenizer.json, or - for a byte stream")
+    parser.add_argument("--arc-only", action="store_true", help="Score ARC Easy and Challenge instead of held text")
     args = parser.parse_args()
     if bool(args.panels) != bool(args.compass):
         parser.error("Use --panels and --compass together")
+    if args.arc_only and args.panels:
+        parser.error("ARC is a separate evaluation from the answer panels")
     arm = check_arm(args.arm)
     recipe = arm["resolved"]
     vocab = vocabulary(recipe)
@@ -84,6 +99,15 @@ def main():
     if (not vocab or receipt["binding_sha"] != arm["binding_sha"]
             or file_sha256(export) != receipt["export_sha256"]):
         raise ValueError("Expected the saved export of this matched arm")
+    meta = dict(run_id=arm["run_id"], step=receipt["step"], export_sha256=receipt["export_sha256"],
+                tokenizer_sha256=vocab.sha256, manifest_sha256=recipe["data_sha"], precision="bf16")
+    tokenizer = sys.stdin.buffer.read() if args.tokenizer == "-" else args.tokenizer
+    lm = NativeLM.from_export(args.arm, args.l1, export, tokenizer, batch_size=16)
+    if args.arc_only:
+        result = stock_arc(lm)
+        result["tensor64"] = meta
+        atomic_write(args.out / "full.json", json.dumps(result, default=str, allow_nan=False).encode())
+        return
     root = Path(recipe["data"]["path"])
     source = json.loads((root / "source.json").read_bytes())
     held = root / "held.jsonl"
@@ -93,10 +117,6 @@ def main():
     if len(records) != 128:
         raise ValueError("Expected all 128 held continuations")
     panels = {name: prompts(args.panels, args.compass, name) for name in PANELS} if args.panels else {}
-    meta = dict(run_id=arm["run_id"], step=receipt["step"], export_sha256=receipt["export_sha256"],
-                tokenizer_sha256=vocab.sha256, manifest_sha256=recipe["data_sha"], precision="bf16")
-    tokenizer = sys.stdin.buffer.read() if args.tokenizer == "-" else args.tokenizer
-    lm = NativeLM.from_export(args.arm, args.l1, export, tokenizer, batch_size=16)
     result = likelihood(lm, records)
     atomic_json(args.out / "bpb.json", dict(**meta, held_sha256=source["held_sha256"], **result))
     print(json.dumps(dict(**meta, bits_per_byte=result["bits_per_byte"], bytes=result["bytes"])), flush=True)

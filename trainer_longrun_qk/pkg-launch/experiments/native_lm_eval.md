@@ -55,7 +55,7 @@ piece when counting generated pieces. Special text such as role markers stays
 visible. No prompt template or BOS is added.
 
 For a fresh matched arm use the S1 recipe as the base, `env={}`,
-`parent_step=null`, `micro_rows=32`, `looks=[8192]`, `stop=8192`, and
+`parent_step=null`, `micro_rows=32`, `looks=[256,8192]`, `stop=8192`, and
 `matched` with the shared absolute `path`, `manifest_sha256` and arm-specific
 `tokenizer`. Both arms use the same ordered text. The first 524,288 rows are
 consumed, with 64 additional rows reserved for the next-batch digest. Only an
@@ -65,8 +65,20 @@ saved stage as `parent_stage`, `parent_step=8192`, `looks=[8192,32768]`,
 export, and a new `matched` shard starting at row 524,352 linked by
 `prefix_sha256`. It inherits the microbatch and WSD schedule.
 
+The first save at 256 doubles as the clean KLM control for a separate
+same-map student. Training resumes at update 257. For an 8,192-step export,
+`python -m experiments.matched_score` takes `--arm`, `--stage`, `--l1`,
+`--tokenizer` (use `-` for a byte stream) and `--out`. Use `--panels` and
+`--compass` together for both English forms alongside held bits per byte.
+Use `--arc-only` separately for the full zero-shot
+[ARC Easy](https://github.com/EleutherAI/lm-evaluation-harness/blob/v0.4.12/lm_eval/tasks/arc/arc_easy.yaml)
+and [Challenge](https://github.com/EleutherAI/lm-evaluation-harness/blob/v0.4.12/lm_eval/tasks/arc/arc_challenge.yaml)
+panels, batch 16. This produces `full.json` with the ordered samples and
+the scored arm identity in `tensor64`. Accuracy normalized by the harness
+uses the number of characters in the choice. Keep it separate from bits per byte.
+
 Run the synthetic CPU check with
 `python -B -m unittest experiments.test_native_lm_eval`. It uses real
 harness requests and needs no dataset or model downloads.
 
-Author · Codex GPT-6 · tensor64-training-lead · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.38.5
+Author · Codex GPT-6 · tensor64-training-lead · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.38.5 / .49

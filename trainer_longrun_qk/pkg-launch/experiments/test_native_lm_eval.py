@@ -136,6 +136,19 @@ class MatchedAnswersTest(unittest.TestCase):
 
 
 class MatchedScoreTest(unittest.TestCase):
+    def test_arc_full_ordered_zeroshot(self):
+        from experiments.matched_score import stock_arc
+        lm = object()
+        records = {task: [{"doc_id": i} for i in range(n)]
+                   for task, n in (("arc_easy", 2376), ("arc_challenge", 1172))}
+        with patch("lm_eval.simple_evaluate", return_value={"samples": records}) as score:
+            self.assertIs(stock_arc(lm)["samples"], records)
+            score.assert_called_once_with(model=lm, tasks=["arc_easy", "arc_challenge"],
+                                          num_fewshot=0, log_samples=True)
+            records["arc_easy"][0], records["arc_easy"][1] = records["arc_easy"][1], records["arc_easy"][0]
+            with self.assertRaisesRegex(ValueError, "ordered arc_easy"):
+                stock_arc(lm)
+
     def test_byte_pooled_likelihood_and_split_boundary(self):
         from experiments.matched_score import likelihood
         import math
