@@ -155,6 +155,8 @@ def completion(c):
     end = c["band_ready_ticks"][-1]
     if c["consumer_spans"]:
         end = c["consumer_spans"][-1]["end"]
+    if c.get("joins"):
+        end = max(end, c["joins"][-1]["end"])
     tail = [p for p in c["transfers"] if p["kind"] == "background" and p["start"] >= end]
     busy = sum(t["end"] - t["start"] for t in tail)
     return dict(expert_or_consumer_end=end, tail_background_requests=len(tail),
@@ -236,6 +238,58 @@ def volume(data, baseline, prior):
                 samples=samples, pairs=pairs, one_and_a_half_minus_one=movement)
 
 
+def joined(data, baseline, prior):
+    """Predeclared serial / overlap response and same-linked measured work."""
+    capture = logs.verify("join", data)
+    if not capture["timing_usable"]:
+        raise ValueError(f"SD measurement unavailable: {capture['reason']}")
+    old, = [p["observed_band_counts"] for p in prior["pairs"] if p["background_kib"] == 32]
+    if len(old) != len(tick.EXPERT_BANDS):
+        raise ValueError("expected the historical 32 KiB checksum vector")
+    model = feedback.overlap_controls(baseline, old)
+    samples = []
+    for c in capture["cases"]:
+        r = _summarize_consumer(c)
+        # Both arms consume. In the ABBA order the inner pair overlaps.
+        # Start through observation includes CPU in one arm. Only time
+        # remaining after the checksum is observed by the final PI wait.
+        r.pop("on")
+        r.update(completion(c), overlap=c["overlap"], joins=c["joins"],
+                 joined_requests=len(c["joins"]), joined_wait_count=c["joined_wait_count"],
+                 joined_wall_count=c["joined_wall_count"], nested_count=c["nested_count"],
+                 joined_launch_to_observation=sum(j["span"] for j in c["joins"]),
+                 scan_count=c["consumer_count"]-c["invalidate_count"])
+        r["exposed_pi_count"] = r.pop("pi_count")
+        samples.append(r)
+    means, delta, _ = _pair_means(samples)
+    serial, concurrent = means["off"], means["on"]
+
+    def ranges(rows):
+        return {key: [min(r[key] for r in rows), max(r[key] for r in rows)] for key in rows[0]}
+
+    frozen = {}
+    for key, actual in (("serial", serial), ("overlap", concurrent)):
+        predicted = ranges([f["arms"][key] for f in model["fits"]])
+        frozen[key] = dict(predicted=predicted,
+                           residual={k: [actual[k]-n for n in reversed(span)]
+                                     for k, span in predicted.items() if k in actual})
+    scenarios = []
+    for f in model["fits"]:
+        a = f["arms"]
+        scenarios.append({name: a["serial"]["total"] - r["total"]
+                          for name, r in a.items() if name.startswith("overlap") and "_join_" not in name})
+    savings = ranges(scenarios)
+    saved = -delta["total"]
+    counts = {name: [round(mean(s["count"] for s in span)) for span in
+                     zip(*(c["consumer_spans"] for c in samples if c["overlap"] == overlap))]
+              for name, overlap in (("serial", False), ("overlap", True))}
+    return dict(count_hz=tick.TICK_HZ, scope="32 KiB joined PI with checksum on disjoint completed band",
+                frozen_counts=old, samples=samples, serial=serial, overlap=concurrent, delta=delta,
+                saved_count=saved, saved_ms=saved*1000/tick.TICK_HZ, saved_fraction=saved/serial["total"],
+                observed_band_counts=counts, frozen=frozen, predicted_savings=savings,
+                residual_saving=[saved-n for n in reversed(savings["overlap"])])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("usb", help="USB log or - to read the raw stream")
@@ -245,10 +299,14 @@ def main():
     options.add_argument("--consumer-baseline", type=Path, help="score checksum responses from zero-load fits")
     options.add_argument("--volume-controls", type=Path, nargs=2, metavar=("SD", "CONSUMER"),
                          help="verified zero-load fit source and 32 KiB checksum comparison")
+    options.add_argument("--join-controls", type=Path, nargs=2, metavar=("SD", "CONSUMER"),
+                         help="score serial and overlapped 32 KiB reads with fixed prior service")
     args = p.parse_args()
     raw = sys.stdin.buffer.read() if args.usb == "-" else Path(args.usb).read_bytes()
-    if args.volume_controls:
-        print(json.dumps(volume(raw, *(json.loads(p.read_text()) for p in args.volume_controls)), indent=2))
+    if args.volume_controls or args.join_controls:
+        fn = volume if args.volume_controls else joined
+        sources = args.volume_controls or args.join_controls
+        print(json.dumps(fn(raw, *(json.loads(p.read_text()) for p in sources)), indent=2))
         return
     if args.consumer_baseline:
         print(json.dumps(consumer(raw, json.loads(args.consumer_baseline.read_text())), indent=2))
