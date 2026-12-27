@@ -42,9 +42,13 @@ _Static_assert(CART_SCRATCH + SD_BYTES <= DUO_B_CART &&
                DUO_BUNDLES * DUO_JOBS <= RING_USABLE, "duo scratch and ring layout");
 
 static const unsigned duo_cart[] = {CART_SCRATCH, DUO_B_CART};
+#ifdef SDOV_GATED_LOOK
+static const unsigned duo_window[] = {2 * SD_BYTES, 3 * SD_BYTES};
+#else
 static const unsigned duo_window[] = {WINDOW_BYTES, 0};
+#endif
 
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || (defined(SDOV_GATED_LOOK) && defined(__mips__))
 static unsigned duo_order_source(unsigned ordinal, unsigned reverse)
 {
     return ordinal ^ reverse;
@@ -155,6 +159,13 @@ static unsigned extent_job_fence(const extent_plan *plan, unsigned band_end)
     unsigned second_bytes = plan->second_sectors * SECTOR_BYTES;
     return plan->first_jobs + (band_end - split + second_bytes - 1) / second_bytes;
 }
+
+#ifdef SDOV_GATED_LOOK
+static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsigned fence)
+{
+    return enabled && band < BANDS && observed >= fence;
+}
+#endif
 
 static inline unsigned extent_dat_command(unsigned sectors)
 {
@@ -574,7 +585,19 @@ int main(int argc, char **argv)
             }
         }
         assert(chunks == 37 && offset == SD_BYTES);
+#ifdef SDOV_GATED_LOOK
+        assert(duo_window[b] == SD_BYTES * (2 + b));
+        for (unsigned band = 1, end = band_size(0); band < BANDS; ++band) {
+            end += band_size(band);
+            unsigned fence = b * DUO_JOBS + extent_job_fence(&extent_plans[HYBRID_PLAN], end);
+            assert(!duo_look_ready(false, band, fence, fence));
+            assert(!duo_look_ready(true, band, fence - 1, fence));
+            assert(duo_look_ready(true, band, fence, fence));
+        }
+        assert(!duo_look_ready(true, BANDS, (b + 1) * DUO_JOBS, (b + 1) * DUO_JOBS));
+#else
         assert(duo_window[b] == WINDOW_BYTES * (1 - b));
+#endif
     }
     assert(!duo_ready(DUO_DRAIN, 11, 27) && duo_ready(DUO_DRAIN, 11, 28));
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
@@ -1514,7 +1537,7 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
                    e->offset, e->n, rsp_blocks(band), lo, hi, (int)e->part - 1,
                    rsp_bad[e->first]
 #ifdef SDOV_GATED
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
                    , band >= GATE_BANDS ? "gated" : "base"
 #else
                    , name[0] == 'g' && band >= GATE_BANDS ? "gated" : "base"
@@ -1815,6 +1838,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_GATED_LOOK)
+    t64_status_init("q8_sd_gated_look", T64_BUILD_SHA);
 #elif defined(SDOV_FACTOR)
     t64_status_init("q8_sd_gated_factor", T64_BUILD_SHA);
 #elif defined(SDOV_CROSS)
@@ -1880,7 +1905,11 @@ int main(void)
 #elif defined(SDOV_EXTENT)
     debugf("SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50\n");
 #ifdef SDOV_WINDOW
+#ifdef SDOV_GATED_LOOK
+    debugf("SDOV,WINDOW,offset=4896,sectors=2448\n");
+#else
     debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
+#endif
 #endif
 #ifdef SDOV_RSP
 #ifdef SDOV_PLACE
@@ -1904,6 +1933,8 @@ int main(void)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED_LOOK)
+           "serial0/look1/look2/serial3"
 #elif defined(SDOV_GATED) && defined(SDOV_WATCH)
            "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
 #elif defined(SDOV_GATED)
@@ -1927,6 +1958,8 @@ int main(void)
     debugf("SDOV,SLICE_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_GATED_LOOK)
+           "serial0/look1/look2/serial3"
 #elif defined(SDOV_GATED) && defined(SDOV_WATCH)
            "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
 #elif defined(SDOV_GATED)
@@ -1937,8 +1970,14 @@ int main(void)
            ",head=9,prefix_jobs=6,prefix_sectors=1382,tail_jobs=5\n");
 #endif
 #ifdef SDOV_GATED
+#ifdef SDOV_GATED_LOOK
+    debugf("SDOV,GATED_PLAN,policy=single,b_offset=7344,gate_inputs=512,down_blocks=16,"
+           "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=file_bytes\n");
+    debugf("SDOV,GATED_LOOK_PLAN,a_offset=4896,b_offset=7344,gated=all,cross_bundle=0\n");
+#else
     debugf("SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
            "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic\n");
+#endif
 #ifdef SDOV_ORDER
     debugf("SDOV,ORDER_PLAN,arms=forward0/reverse1/reverse2/forward3,a_offset=2448,b_offset=4896,"
            "gated=all,slots=ordinal,oracle=source\n");

@@ -6,36 +6,10 @@ typedef struct {
     int winner;
 } place_band;
 
-#ifdef SDOV_FACTOR
-typedef struct {
-    unsigned gate_nonzero, up_nonzero, cutoff_negative, gated_nonzero;
-    unsigned code_nonzero, scale_nonzero, cutoff_with_up;
-} place_upstream;
-
-static place_upstream rsp_place_upstream(unsigned expert, const float logits[BANDS][RSP_ROWS])
-{
-    place_upstream stats = {0};
-    const rsp_gated_input *input = &rsp_down[expert];
-    for (unsigned i = 0; i < GATED_ROWS; ++i) {
-        unsigned band = i / RSP_ROWS, row = i % RSP_ROWS;
-        float gate = logits[band][row], up = logits[band + GATED_UP_BAND][row];
-        stats.gate_nonzero += gate != 0.0f;
-        stats.up_nonzero += up != 0.0f;
-        stats.cutoff_negative += gate < -80.0f;
-        stats.gated_nonzero += input->intermediate[i] != 0.0f;
-        stats.code_nonzero += input->codes[i / RSP_K][i % RSP_K] != 0;
-        stats.cutoff_with_up += gate < -80.0f && up != 0.0f;
-    }
-    for (unsigned block = 0; block < RSP_DOWN_BLOCKS; ++block)
-        stats.scale_nonzero += input->scales[block] != 0.0f;
-    return stats;
-}
-#endif
-
 static unsigned duo_place_prepare(rsp_gated_reference prepared[DUO_BUNDLES],
                                   rsp_gated_reference reference[DUO_BUNDLES]
 #ifdef SDOV_FACTOR
-                                  , place_upstream upstream[DUO_BUNDLES]
+                                  , gated_upstream upstream[DUO_BUNDLES]
 #endif
                                   )
 {
@@ -61,7 +35,7 @@ static unsigned duo_place_prepare(rsp_gated_reference prepared[DUO_BUNDLES],
         rsp_gated_prepare(expert, logits);
         bad += rsp_gated_check(expert, logits, &reference[expert]);
 #ifdef SDOV_FACTOR
-        upstream[expert] = rsp_place_upstream(expert, logits);
+        upstream[expert] = rsp_gated_upstream(expert, logits);
 #endif
         memcpy(prepared[expert].codes, rsp_down[expert].codes, sizeof(prepared[expert].codes));
         memcpy(prepared[expert].scales, rsp_down[expert].scales, sizeof(prepared[expert].scales));
@@ -218,7 +192,7 @@ static unsigned duo_place_suite(unsigned *cases, bool original)
 #ifdef SDOV_FACTOR
     static const char *const names[] = {"aa0", "ab1", "bb2", "ba3", "ba4", "bb5", "ab6", "aa7"};
     static const unsigned inputs[] = {0, 1, 3, 2, 2, 3, 1, 0};
-    place_upstream upstream[DUO_BUNDLES];
+    gated_upstream upstream[DUO_BUNDLES];
 #elif defined(SDOV_CROSS)
     static const char *const names[] = {"original0", "cross1", "cross2", "original3"};
 #else
@@ -260,7 +234,7 @@ static unsigned duo_place_suite(unsigned *cases, bool original)
     rsp_select_base_input();
 #ifdef SDOV_FACTOR
     for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
-        const place_upstream *s = &upstream[expert];
+        const gated_upstream *s = &upstream[expert];
         debugf("SDOV,UPSTREAM,source=%c,rows=%u,gate_nonzero=%u,up_nonzero=%u,cutoff_negative=%u,"
                "gated_nonzero=%u,code_nonzero=%u,scale_nonzero=%u,cutoff_with_up=%u\n",
                'a' + expert, GATED_ROWS, s->gate_nonzero, s->up_nonzero, s->cutoff_negative,

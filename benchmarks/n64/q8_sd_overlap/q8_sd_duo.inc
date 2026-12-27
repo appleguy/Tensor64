@@ -51,6 +51,7 @@ static unsigned slice_compare_oracles(void)
     return whole;
 }
 
+#ifndef SDOV_GATED_LOOK
 static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t lba)
 {
     unsigned whole = slice_compare_oracles();
@@ -79,6 +80,7 @@ static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t
     return "identical_descriptor";
 }
 #endif
+#endif
 
 static const char *duo_prepare(void)
 {
@@ -99,14 +101,29 @@ static const char *duo_prepare(void)
 #endif
     const unsigned cluster_bytes = csize * SECTOR_BYTES;
     const uint64_t lba = (uint64_t)fs->database + (uint64_t)(first - 2) * csize;
-    if (lba + DUO_BUNDLES * EXTENT_SECTORS > (1ull << 32) ||
-        !duo_contiguous(&file, DUO_BUNDLES * SD_BYTES, cluster_bytes))
+#ifdef SDOV_GATED_LOOK
+    const unsigned required = duo_window[1] + SD_BYTES;
+    reason = "gated_window_unavailable";
+#else
+    const unsigned required = DUO_BUNDLES * SD_BYTES;
+#endif
+    if (lba + required / SECTOR_BYTES > (1ull << 32) ||
+        !duo_contiguous(&file, required, cluster_bytes))
         goto finish;
+#ifndef SDOV_GATED_LOOK
     reason = "oracle_read";
+#endif
     for (unsigned i = 0; i < DUO_BUNDLES; ++i)
         if (!duo_read(&file, duo_window[i], lba, &bundles[i]))
             goto finish;
-#ifdef SDOV_SLICE
+#ifdef SDOV_GATED_LOOK
+    slice_b_offset = duo_window[1];
+    unsigned whole = slice_compare_oracles();
+    debugf("SDOV,SLICE_PREFLIGHT,offset=7344,whole=%u,checked=1\n", whole);
+    if (whole)
+        debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
+    reason = whole ? "identical_descriptor" : NULL;
+#elif defined(SDOV_SLICE)
     reason = slice_pick_window(&file, cluster_bytes, lba);
 #else
     reason = NULL;
@@ -138,6 +155,9 @@ typedef struct {
 #endif
 #ifdef SDOV_GATED
     bool gated;
+#endif
+#ifdef SDOV_GATED_LOOK
+    bool look;
 #endif
 } duo_result;
 
@@ -240,8 +260,14 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             part = 0;
             if (band < BANDS)
                 end += band_size(band);
-            bool lookahead = band < BANDS &&
+            bool lookahead =
+#ifdef SDOV_GATED_LOOK
+                duo_look_ready(d->look, band, observed,
+                               b * DUO_JOBS + extent_job_fence(active_extent, end));
+#else
+                band < BANDS &&
                 observed >= b * DUO_JOBS + extent_job_fence(active_extent, end);
+#endif
             event look;
             if (lookahead) {
                 unsigned cart = cart_base + offset;
@@ -289,7 +315,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
     return observed == DUO_BUNDLES * DUO_JOBS;
 }
 
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
 typedef struct {
     uint8_t winners[DUO_BUNDLES][BANDS];
     bool seen[DUO_BUNDLES];
@@ -316,8 +342,13 @@ static unsigned duo_order_report(const char *name, unsigned reverse,
             reference->seen[source] = true;
         }
         encoded[2 * BANDS] = '\0';
+#ifdef SDOV_GATED_LOOK
+        debugf("SDOV,LOOK_WIN,case=%s,source=%c,winners=%s,repeat_bad=%u\n",
+               name, 'a' + source, encoded, repeat_bad);
+#else
         debugf("SDOV,ORDER_WIN,case=%s,ordinal=%u,source=%c,winners=%s,repeat_bad=%u\n",
                name, ordinal, 'a' + source, encoded, repeat_bad);
+#endif
         errors += repeat_bad;
     }
     return errors;
@@ -331,9 +362,15 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
 #ifdef SDOV_ORDER
                         , unsigned reverse, duo_order_reference *order_reference
 #endif
+#ifdef SDOV_GATED_LOOK
+                        , bool look, duo_order_reference *order_reference
+#endif
                         )
 {
-#ifdef SDOV_ORDER
+#ifdef SDOV_GATED_LOOK
+    duo_result d = {.gated = true, .look = look};
+    uint8_t winners[DUO_BUNDLES][BANDS] = {{0}};
+#elif defined(SDOV_ORDER)
     duo_result d = {.gated = true};
     uint8_t winners[DUO_BUNDLES][BANDS] = {{0}};
 #elif defined(SDOV_GATED)
@@ -402,7 +439,7 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
             const uint8_t *original = run[b].oracle + e->offset;
             const float *logits = rsp_logits[e->first];
             int winner = (int)e->part - 1;
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
             winners[b][band] = winner;
 #endif
 #ifdef SDOV_GATED
@@ -435,7 +472,13 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
     static const char *const policies[] = {"drain", "head", "early"};
     const char *label = policies[policy];
 #endif
-    debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
+    debugf("SDOV,CASE,case=%s,bg=0,full=0,look=%u,start=%lu\n", name,
+#ifdef SDOV_GATED_LOOK
+           look,
+#else
+           1u,
+#endif
+           (unsigned long)r->start);
     report_events(r, name, 0);
 #ifdef SDOV_SLICE
     debugf("SDOV,SLICE,case=%s,policy=%s,first_band=%u,first_head=%u,first_ack=%u,"
@@ -447,7 +490,18 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
            "bands=%u,pi=%u,calls=%u,a_bad=%u,b_bad=%u,a_guard=%u,b_guard=%u\n",
            name, label, d.dispatch_band, d.dispatch_head, (unsigned long)d.a_end,
            d.bands, d.pi, d.calls, sd_bad[0], sd_bad[1], guard_bad[0], guard_bad[1]);
-#ifdef SDOV_ORDER
+#ifdef SDOV_GATED_LOOK
+    if (ok && checked == DUO_BUNDLES) {
+        for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+            gated_upstream s = rsp_gated_upstream(b, rsp_logits + b * BANDS);
+            debugf("SDOV,UPSTREAM,case=%s,source=%c,rows=%u,gate_nonzero=%u,up_nonzero=%u,cutoff_negative=%u,"
+                   "gated_nonzero=%u,code_nonzero=%u,scale_nonzero=%u,cutoff_with_up=%u\n",
+                   name, 'a' + b, GATED_ROWS, s.gate_nonzero, s.up_nonzero, s.cutoff_negative,
+                   s.gated_nonzero, s.code_nonzero, s.scale_nonzero, s.cutoff_with_up);
+        }
+        errors += duo_order_report(name, 0, winners, order_reference) != 0;
+    }
+#elif defined(SDOV_ORDER)
     if (ok)
         errors += duo_order_report(name, reverse, winners, order_reference) != 0;
 #endif
@@ -472,6 +526,10 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     static const char *const names[] = {"forward0", "reverse1", "reverse2", "forward3"};
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
     duo_order_reference order_reference = {0};
+#elif defined(SDOV_GATED_LOOK)
+    static const char *const names[] = {"serial0", "look1", "look2", "serial3"};
+    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    duo_order_reference order_reference = {0};
 #elif defined(SDOV_WATCH)
     static const char *const names[] = {
         "base0", "gated1", "gated2", "base3", "base4", "gated5", "gated6", "base7"
@@ -490,7 +548,7 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     static const char *const names[] = {"drain0", "head1", "early2", "early3", "head4", "drain5"};
     static const duo_policy order[] = {DUO_DRAIN, DUO_HEAD, DUO_EARLY, DUO_EARLY, DUO_HEAD, DUO_DRAIN};
 #endif
-    int source[DUO_BUNDLES];
+    int source[DUO_BUNDLES] = {0};
     for (unsigned i = 0; i < DUO_BUNDLES; ++i) {
         const duo_bundle *b = &bundles[i];
 #ifdef SDOV_SLICE
@@ -500,12 +558,16 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 #endif
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
                'a' + i, (unsigned long)b->lba, offset / SECTOR_BYTES,
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
                CART_SCRATCH
 #else
                duo_cart[i]
 #endif
                );
+#ifdef SDOV_GATED_LOOK
+        if (i != 0)
+            continue;
+#endif
         source[i] = prefill_source(b->oracle);
         if (source[i] < 0) {
             debugf("SDOV,PREFILL_ERROR,bundle=%c,reason=no_distinct_source\n", 'a' + i);
@@ -533,7 +595,7 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     prepare_rsp_consumer();
     active_extent = &extent_plans[HYBRID_PLAN];
     debugf("SDOV,EXTENT,kind=hybrid,jobs=%u\n", active_extent->jobs);
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
     debugf("SDOV,ORDER_LAYOUT,ram0=0x%08lx,ram1=0x%08lx,code0=0x%08lx,scale0=0x%08lx,"
            "code1=0x%08lx,scale1=0x%08lx\n",
            (unsigned long)(uintptr_t)bundles[0].ram, (unsigned long)(uintptr_t)bundles[1].ram,
@@ -580,6 +642,9 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 #endif
 #ifdef SDOV_ORDER
                          , reverse, &order_reference
+#endif
+#ifdef SDOV_GATED_LOOK
+                         , i == 1 || i == 2, &order_reference
 #endif
                          ))
             return 1;

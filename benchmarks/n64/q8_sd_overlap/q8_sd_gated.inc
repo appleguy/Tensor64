@@ -9,7 +9,7 @@ typedef struct {
     float scales[RSP_DOWN_BLOCKS], intermediate[GATED_ROWS];
 } rsp_gated_input;
 
-#if defined(SDOV_PLACE) || defined(SDOV_ORDER)
+#if defined(SDOV_PLACE) || defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
 enum { PLACE_COLOR_BYTES = 8192, PLACE_COLOR_PREFIX = 0x1a0 };
 _Static_assert(sizeof(rsp_gated_input) == 0xc40, "match .134 gated input stride");
 static _Alignas(PLACE_COLOR_BYTES) struct {
@@ -19,6 +19,32 @@ static _Alignas(PLACE_COLOR_BYTES) struct {
 #define rsp_down rsp_place_storage.slots
 #else
 static rsp_gated_input rsp_down[DUO_BUNDLES];
+#endif
+
+#if defined(SDOV_FACTOR) || (defined(SDOV_GATED_LOOK) && defined(__mips__))
+typedef struct {
+    unsigned gate_nonzero, up_nonzero, cutoff_negative, gated_nonzero;
+    unsigned code_nonzero, scale_nonzero, cutoff_with_up;
+} gated_upstream;
+
+static gated_upstream rsp_gated_upstream(unsigned expert, const float logits[BANDS][RSP_ROWS])
+{
+    gated_upstream stats = {0};
+    const rsp_gated_input *input = &rsp_down[expert];
+    for (unsigned i = 0; i < GATED_ROWS; ++i) {
+        unsigned band = i / RSP_ROWS, row = i % RSP_ROWS;
+        float gate = logits[band][row], up = logits[band + GATED_UP_BAND][row];
+        stats.gate_nonzero += gate != 0.0f;
+        stats.up_nonzero += up != 0.0f;
+        stats.cutoff_negative += gate < -80.0f;
+        stats.gated_nonzero += input->intermediate[i] != 0.0f;
+        stats.code_nonzero += input->codes[i / RSP_K][i % RSP_K] != 0;
+        stats.cutoff_with_up += gate < -80.0f && up != 0.0f;
+    }
+    for (unsigned block = 0; block < RSP_DOWN_BLOCKS; ++block)
+        stats.scale_nonzero += input->scales[block] != 0.0f;
+    return stats;
+}
 #endif
 
 static void rsp_select_base_input(void)
@@ -168,7 +194,7 @@ static unsigned rsp_gated_smoke(void)
 #endif
     bad += edge_bad;
 
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
     uint8_t winners[DUO_BUNDLES][BANDS];
     unsigned repeat_bad = 0;
     const unsigned experts = 2 * DUO_BUNDLES;
@@ -177,9 +203,13 @@ static unsigned rsp_gated_smoke(void)
 #endif
     for (unsigned i = 0; i < experts; ++i) {
         unsigned expert = i % DUO_BUNDLES;
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
         unsigned reverse = i / DUO_BUNDLES;
+#ifdef SDOV_ORDER
         unsigned source = duo_order_source(expert, reverse);
+#else
+    unsigned source = expert;
+#endif
         seed = 0xb746cb39u + 0x9e3779b9u * source;
 #endif
         rsp_select_base_input();
@@ -198,7 +228,7 @@ static unsigned rsp_gated_smoke(void)
                 bad += rsp_gated_check(expert, logits, &reference);
             }
             int winner = rsp_consume_clear(band, blocks, logits[b]);
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
             if (!reverse)
                 winners[source][b] = winner;
             else
@@ -214,12 +244,17 @@ static unsigned rsp_gated_smoke(void)
             bad += guard_errors(band, bytes);
         }
     }
-#ifdef SDOV_ORDER
+#if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
     bad += repeat_bad;
-#ifdef __mips__
-    debugf("SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", repeat_bad, bad);
+#ifdef SDOV_GATED_LOOK
+    const char *smoke_name = "LOOK_SMOKE";
 #else
-    printf("SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", repeat_bad, bad);
+    const char *smoke_name = "ORDER_SMOKE";
+#endif
+#ifdef __mips__
+    debugf("SDOV,%s,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", smoke_name, repeat_bad, bad);
+#else
+    printf("SDOV,%s,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", smoke_name, repeat_bad, bad);
 #endif
 #endif
 #ifdef SDOV_PLACE
