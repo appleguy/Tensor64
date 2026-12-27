@@ -291,6 +291,65 @@ class ExpertReplay:
         return self.observed_ticks[job], tuple(_price_pi(n) for _, n in parts)
 
 
+@dataclass(frozen=True)
+class ConsumedExpertReplay(ExpertReplay):
+    """Case-relative HEAD and synchronous per-band service in the .95 workload."""
+
+    consumer_ticks: tuple[int, ...] = ()
+    pi_ticks: tuple[tuple[int, ...], ...] = ()
+    prefetch: bool = False
+
+    def __post_init__(self):
+        super().__post_init__()
+        if (len(self.consumer_ticks) != len(EXPERT_BANDS)
+                or any(type(t) is not int or t <= 0 for t in self.consumer_ticks)
+                or type(self.prefetch) is not bool):
+            raise ValueError("expected 28 positive consumer durations and a prefetch policy")
+        if self.pi_ticks and (len(self.pi_ticks) != len(EXPERT_BANDS)
+                or any(len(bursts) != len(super(ConsumedExpertReplay, self).band(i)[1])
+                       or any(type(t) is not int or t <= 0 for t in bursts)
+                       for i, bursts in enumerate(self.pi_ticks))):
+            raise ValueError("expected one duration for each page-safe PI burst")
+
+    def band(self, index):
+        release, default_pi = super().band(index)
+        return release, self.pi_ticks[index] if self.pi_ticks else default_pi
+
+    def transport_wall(self):
+        """One isolated miss with fixed HEAD and zero wrapper/poll costs."""
+        tasks = []
+        for i, consumer in enumerate(self.consumer_ticks):
+            release, bursts = self.band(i)
+            deps = (f"pi.{i - 1}",) if i else ()
+            guard = i - (2 if self.prefetch else 1)
+            if guard >= 0:
+                deps += (f"consume.{guard}",)
+            tasks.append(Task(f"pi.{i}", sum(bursts), ("pi",), deps, release))
+            deps = (f"pi.{i}",) + ((f"consume.{i - 1}",) if i else ())
+            tasks.append(Task(f"consume.{i}", consumer, ("consumer",), deps))
+        scheduled = schedule_tasks(tasks, {"pi": 1, "consumer": 1})
+        return dict(wall=scheduled.makespan_ticks, last_head=self.observed_ticks[-1],
+                    first_ready=scheduled.span("pi.0").end,
+                    first_consumed=scheduled.span("consume.0").end,
+                    final_pi=scheduled.span(f"pi.{len(EXPERT_BANDS) - 1}").end)
+
+
+def measured_consumer(case):
+    """Read checked .95 service marks without adding nested SP/CPU terms."""
+    spans = case["consumer_spans"]
+    if (len(spans) != len(EXPERT_BANDS) or spans[-1]["end"] != case["total_count"]
+            or [b["band"] for b in spans] != list(range(len(EXPERT_BANDS)))
+            or [b["role"] for b in spans] != ["gate"] * 8 + ["up"] * 8 + ["down"] * 12
+            or any(b["count"] != b["end"] - b["start"] for b in spans)):
+        raise ValueError("expected verified gate/up/down consumer spans")
+    bursts = [[] for _ in EXPERT_BANDS]
+    for part in case["transfers"]:
+        if part["kind"] != "expert":
+            raise ValueError("measured expert consumer expects no background PI")
+        bursts[part["index"]].append(part["end"] - part["start"])
+    return tuple(b["count"] for b in spans), tuple(tuple(b) for b in bursts)
+
+
 def _matched_pi(observed_ticks, background_bytes, full_bundle, descriptor_ends=None):
     """Replay PI dispatch conditional on fixed HEAD visibility.
 
