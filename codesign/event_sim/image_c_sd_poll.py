@@ -49,6 +49,7 @@ def replay_polls(replay, visible, *, enabled, publication, read_count, idle_coun
     observed = []
     polls = []
     prefixes = []
+    decisions = []
     carried = False
     probed = False
     exposed_join = 0
@@ -77,6 +78,8 @@ def replay_polls(replay, visible, *, enabled, publication, read_count, idle_coun
         carried = False
         if enabled and i + 1 < len(fences):
             fence = fences[i + 1]
+            decisions.append(dict(incoming_band=i + 1, fence=fence, tick=now,
+                                  observed=len(observed)))
             # Forecast-guided diagnostic. Never insert a read during work or
             # when the selected fence would remain unavailable at the sample.
             if (not probed and fence == additional_fence and len(observed) < fence
@@ -94,7 +97,7 @@ def replay_polls(replay, visible, *, enabled, publication, read_count, idle_coun
             now = max(now, pi_end) + ack_count
         poll("join" if carried else "consume")
     return dict(wall=now, last_head=observed[-1], observed_ticks=observed,
-                prefixes=prefixes, exposed_join=exposed_join, polls=polls,
+                prefixes=prefixes, exposed_join=exposed_join, polls=polls, decisions=decisions,
                 empty_polls=sum(p["before"] == p["after"] for p in polls))
 
 
