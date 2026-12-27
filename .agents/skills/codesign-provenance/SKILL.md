@@ -48,6 +48,14 @@ reproducible code and non-sensitive aggregates. Coordinate compute with Infra.
 - A RAM-only band cannot measure cart service. Separate controller costs
   from transfer curves. Powers of two may accelerate an FP multiply.
   Preserve a representative non-dyadic case to check generalization.
+- For [two-slot prefetch](../../../scripts/q8_pipe_log.py), price launch,
+  occupied compute, exposed join and intervening work once. Pair the same
+  payload positions. Estimate service from serial reads and subtract the
+  time already overlapped. The [boot run](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e98cf8606c8c4ec0b0effc38e983db08)
+  found all 14 later transfers busy at join. On [tuned image C](https://studio.scottgoodson.com:15201/#/experiments/9/runs/308661f1df0647cba364e74fcad032bb)
+  all 14 were idle, yet occupied compute increased. Retain a separate
+  compute comparison when changing code placement, VI phase or PI traffic.
+  Charge page padding against expert capacity or model each dense split.
 - [Replay and head comparison](../../../benchmarks/n64/tinybrain/V6-REPLAY.md)
   compares the same normalized vector and route history before testing
   independent continuations. A token change forks the two histories. Count
