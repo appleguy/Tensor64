@@ -215,6 +215,12 @@ def decode(lines, spans):
                        c_pub=pub[3]["end"], c_first_head=observed[22]*C,
                        c_first_ready=transfers[74]["end"], c_end=cpu[83][1]*C,
                        d_last_head=observed[43]*C, b11_c1_ns=jobs[22]["gap_ns"])
+        if "scale" in sim["plan"]:
+            summary.update(tick_ns=sim["plan"]["scale"]*10,
+                           phase_spread=sim["plan"]["phase_spread"], trace_records=arm["trace_records"],
+                           a11_b1_ns=jobs[11]["gap_ns"], c11_d1_ns=jobs[33]["gap_ns"],
+                           b_raw=jobs[21]["raw_close"], c_first_raw=jobs[22]["raw_close"],
+                           c_raw=jobs[32]["raw_close"], d_first_raw=jobs[33]["raw_close"])
     if mid:
         taken = [p for p in polls if p["kind"] == 4]
         summary.update(tile=mid, probe_count=len(taken),

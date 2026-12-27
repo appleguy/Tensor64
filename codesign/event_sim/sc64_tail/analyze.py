@@ -62,11 +62,23 @@ def retire(r):
                 status_count=(r["status"]-raw)*COUNT_PER_TICK)
 
 
+def verify_changes(internal, changes, scale):
+    """Each timestamp shares one prescaler phase. Equal bins retain edge order."""
+    check(len(internal) == len(changes) > 0, "missing Type 5 state transition")
+    offsets = []
+    for (edge, level), (stamp, value) in zip(internal, changes):
+        check(value == level, "Type 5 state mismatch")
+        offsets.append(edge-stamp*scale)
+    spread = max(offsets)-min(offsets)
+    check(spread < scale, "Type 5 relative clock mismatch")
+    return spread
+
+
 def _arm(plan, rows, changes, trace, result):
     sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2, 44: HYBRID*4}[plan["jobs"]]
     check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
           "incorrect descriptor geometry")
-    if plan["jobs"] == 44:
+    if plan["jobs"] == 44 and "scale" not in plan:
         check(trace is None and not changes, "four-window experiment requires recorder off")
     else:
         check(trace is not None and trace[1:] == [len(changes), 2] and
@@ -97,10 +109,9 @@ def _arm(plan, rows, changes, trace, result):
             level ^= change
             internal.append((tick, level))
     if trace is not None:
-        check(len(internal) == len(changes), "missing Type 5 state transition")
-        offset = internal[0][0]-changes[0][0]
-        for (edge, level), (stamp, value) in zip(internal, changes):
-            check((stamp+offset, value) == (edge, level), "Type 5 relative clock or state mismatch")
+        spread = verify_changes(internal, changes, plan.get("scale", 1))
+        if "scale" in plan:
+            plan["phase_spread"] = spread
     return dict(shared=shared, pi=pi, pi_words=result["reads"],
                 minfill=result["minfill"] if pi else None, trace_records=trace[0] if trace else 0,
                 trace_changes=len(changes), jobs=decoded, internal=rows)
@@ -121,6 +132,9 @@ def parse(lines, *, guest=False):
             check(plan["jobs"] in (3, 11, 22, 44), "invalid job count")
         elif plan is None:
             raise ValueError("missing simulation plan")
+        elif key == "SDSCALE" and not rows and "scale" not in plan:
+            check(plan["jobs"] == 44 and values == [32], "unexpected prescaler")
+            plan["scale"] = values[0]
         elif key == "SDTAIL" and trace is None and not changes:
             rows.append(_fields(TAIL, values))
         elif key == "SDRAW" and rows and trace is None:

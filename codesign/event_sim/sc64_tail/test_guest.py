@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from . import analyze_guest as guest
+from .analyze import verify_changes
 from .profile_guest import profile
 from .publication import calibrate, score
 
@@ -46,6 +47,16 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_coarse_trace_common_phase_and_order(self):
+        edges = [(100, 1), (131, 3), (201, 2), (233, 0)]
+        bins = [(0, 1), (0, 3), (3, 2), (4, 0)]
+        self.assertEqual(verify_changes(edges, bins, 32), 31)
+        for invalid in (bins[1:], [(0, 3), (0, 1)]+bins[2:], bins[:3]+[(3, 0)]):
+            with self.assertRaises(ValueError):
+                verify_changes(edges, invalid, 32)
+        with self.assertRaises(ValueError):
+            verify_changes(edges, bins, 1)
+
     def test_pair_barrier_and_cold_chain(self):
         arms = [(0, 11), (11, 6), (17, 5)]
         end = [(33, 6), (39, 5)]

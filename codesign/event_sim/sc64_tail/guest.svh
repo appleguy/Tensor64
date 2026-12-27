@@ -7,7 +7,7 @@ int gw_compute [0:55], gw_prep [0:55];
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
 int gw_work, gw_mid_tile, gw_windows, gw_retired [0:3];
-bit gw_look, gw_bridge, gw_barrier;
+bit gw_look, gw_bridge, gw_barrier, gw_slow_trace;
 
 function automatic int gw_size(input int band);
     return (band % 28 < 16) ? 52224 : 34816;
@@ -219,6 +219,8 @@ task guest_suite(input string file_name);
     gw_work = 0;
     gw_look = !$test$plusargs("SERIAL");
     gw_windows = $test$plusargs("QUAD") ? 4 : 2;
+    gw_slow_trace = $test$plusargs("SLOW_TRACE");
+    if (gw_slow_trace && gw_windows != 4) $fatal(1, "slow trace requires four windows");
     gw_barrier = $test$plusargs("BARRIER");
     gw_bridge = $test$plusargs("BRIDGE");
     if (gw_bridge && !gw_look) $fatal(1, "bridge requires lookahead");
@@ -282,17 +284,17 @@ task guest_suite(input string file_name);
     $display("GW_PLAN,%0d,%0d,%0d,%0d,%0d", gw_look, gw_idle, gw_poll_extra, gw_overhead, gw_delay);
     arm(6);
     pw32(32'h1FFF_0050, 32'h5353);
-    // Four complete experts exceed the recorder's silence budget. Preserve
-    // the guest's recorder-off path and observe internal edges from the bench.
-    if (gw_windows == 2) begin
-        pwr(32'h1FFF_001C, 16'h5409);
+    // Slow mode prescales elapsed ticks only. State capture remains at 100 MHz.
+    if (gw_windows == 2 || gw_slow_trace) begin
+        if (gw_slow_trace) $display("SDSCALE,32");
+        pwr(32'h1FFF_001C, gw_slow_trace ? 16'h540b : 16'h5409);
         pwr(32'h1FFF_001E, 16'h6201);
     end
     rt_active = 1;
     gw_run();
     rt_active = 0;
     prd32(32'h1FFF_0050, ls);
-    if (gw_windows == 2) read_sd_trace();
+    if (gw_windows == 2 || gw_slow_trace) read_sd_trace();
     mismatches = 0;
     for (int i = 0; i < GW_BYTES; i++)
         if (ram8(GW_CART+i) !== card.data(lba_[11]+i/512, i%512)) mismatches++;

@@ -5,9 +5,10 @@ run_profile() {
     profile=$1
     read -r turn work poll <"$profile-timing.txt"
     for mode in pair chain; do
-        name=$profile-$mode
+        name=${PREFIX:-}$profile-$mode
         set --
         if [ "$mode" = pair ]; then set -- +BARRIER; fi
+        if [ "${SLOW_TRACE:-0}" = 1 ]; then set -- "$@" +SLOW_TRACE; fi
         ./Vtb_chip "+GUEST=$profile-active.txt" "+SERVICE=$profile-service.txt" \
             +LIMIT=60000000 "+DIGEST=$name.digest" "$turn" "$work" "$poll" +QUAD "$@" \
             >"$name.log" 2>&1 || {

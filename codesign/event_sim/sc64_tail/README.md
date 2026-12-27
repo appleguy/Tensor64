@@ -96,4 +96,6 @@ python3 -B publication.py "$QUAD_FORECAST" "$BUILD" --score "$QUAD_MEASURED"
 
 The primary profile uses the earlier paired recorder study. The early-release profile is a sensitivity. The guest leaves the recorder off for these longer spans. Internal simulated DAT, DMA and status edges allow the decoder to compare the gap before expert C with the end of D. Only guest timestamps can be compared directly to a recorder-off hardware run. Repeating two service vectors cannot predict card variation or the effects of placing four different payloads in RDRAM.
 
+For the full recorder experiment, prepare a separate build with the same input command. Run `SLOW_TRACE=1 sh "$SOURCE/quad.sh"` in that build and use the same quad analysis. This selects Image C control 0x0b. The prescaler divides elapsed time by 32 while the capture logic continues to compare the SD state every system clock. The analyzer pairs each ordered change with its internal clock, including changes sharing a timestamp. One common phase must fit the entire trace. A gap or duration reported by the console has up to one 320 ns bin of uncertainty before guest marker alignment.
+
 Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181 and .185
