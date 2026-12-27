@@ -1985,12 +1985,24 @@ class Capture(unittest.TestCase):
                 runner.logs.verify(fixture, raw.replace(b"repeat_winners=112", b"repeat_winners=56"))
 
     def test_chain_tile_watch_pairs_the_recorded_cases(self):
+        import q8_sd_frontier
         raw = duo_fixture(tile=True, watch=True)
         data = runner.logs.verify("sd-chain-tile-watch", raw)
         self.assertTrue(data["trace_usable"])
         self.assertEqual([len(p["jobs"]) for p in data["contrasts"]], [44, 44])
         self.assertEqual([c["sp"]["early"] for c in data["cases"]], [0, 2192, 2192, 0]*2)
         self.assertEqual([c["watch"]["on"] for c in data["cases"]], [0, 1, 0, 1, 1, 0, 1, 0])
+        opportunities = q8_sd_frontier.analyze(data)
+        self.assertEqual(set(opportunities["misses"]), {"tile1", "serial3", "serial4", "tile6"})
+        for c in (c for c in data["cases"] if c["watch"]["on"]):
+            rows = opportunities["misses"][c["case"]]
+            self.assertEqual(len(rows) + len(c["launch_ids"]), 4*27)
+            for r in rows:
+                self.assertNotEqual(r["incoming"] % 28, 0)
+                self.assertLess(r["head"], r["required"])
+                self.assertLessEqual(r["local_ceiling"], min(r["span"]+1, r["synchronous_count"]))
+        with self.assertRaises(ValueError):
+            q8_sd_frontier.analyze(dict(data, trace_usable=False))
         for old, new in ((b"early=2192", b"early=2193"), (b"on=1,band=0", b"on=0,band=0"),
                          (b"control=0x0b\nTE", b"control=0x09\nTE"), (b"tile6,mode=tile", b"tile6,mode=serial")):
             self.assertIn(old, raw)
