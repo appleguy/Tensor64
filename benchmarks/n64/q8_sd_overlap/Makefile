@@ -71,7 +71,8 @@ q8_sd_bridge.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_
 q8_sd_mid.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2200 $(N64_LDFLAGS)
 q8_sd_chain.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2a00 $(N64_LDFLAGS)
 q8_sd_chain_watch.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2200 $(N64_LDFLAGS)
-q8_sd_chain_slots.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2200 $(N64_LDFLAGS)
+# The fixed-length slots link places rsp_read_data at the old clear color.
+q8_sd_chain_slots.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x1900 $(N64_LDFLAGS)
 q8_sd_chain_length.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_sd_rsp_cache.ld --defsym=q8_alias_distance=0x10000 --defsym=q8_clear_index=0x2200 $(N64_LDFLAGS)
 q8_sd_watch.z64: N64_ROM_TITLE = "T64 Q8 SD Watch"
 q8_sd_scan.z64: N64_ROM_TITLE = "T64 Q8 SD HEAD Scan"
