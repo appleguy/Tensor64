@@ -1,7 +1,7 @@
 """Read the Q8 PI waveform fixture, including the explicit Ares fallback."""
 
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "codesign/event_sim"))
@@ -37,6 +37,16 @@ def payload_windows(capture):
         gaps = [e for e in active if e.kind == 2 and begin.ns < e.ns < boundary.ns]
         windows[label] = dict(latch_to_end_ns=boundary.ns-begin.ns, gaps=len(gaps),
                               first_rd_ns=gaps[0].value*10 if gaps else None)
+        # Only this aligned, fixed-size transfer and one gap per 128 bytes
+        # permit a group cadence interpretation. Exclude the first /RD wait.
+        if len(gaps) == length // 128 and all(g.value != 4095 for g in gaps):
+            pauses = [g.value * 10 for g in gaps[1:]]
+            intervals = [b.ns - a.ns for a, b in zip(gaps, gaps[1:])]
+            windows[label].update(
+                intervals=len(intervals), median_128B_ns=median(intervals),
+                mean_128B_ns=mean(intervals), median_pause_ns=median(pauses),
+                pause_sum_ns=sum(pauses), max_pause_ns=max(pauses),
+                mean_nonpause_ns=mean(intervals)-mean(pauses))
     return windows
 
 
