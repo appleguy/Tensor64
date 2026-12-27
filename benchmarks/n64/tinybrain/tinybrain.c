@@ -395,7 +395,12 @@ static int expert(const struct layer *l, int e, int count) {
 static int mix(int layer, int count) {
     const struct layer *l = &layers[layer];
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
-    for (int t = 0; t < count; ++t) route(&tile[t]);
+    for (int t = 0; t < count; ++t) {
+        route(&tile[t]);
+#ifdef TB_ROUTE
+        TB_ROUTE(position + t, layer, tile[t].ffn.ids, tile[t].ffn.prob);
+#endif
+    }
     for (int e = 0; e < EXPERTS; ++e)
         if (expert(l, e, count)) return -1;
     for (int t = 0; t < count; ++t) {
