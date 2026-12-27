@@ -6,6 +6,7 @@ Renumbering the second-book keys (the same renumbering in every head, keys and v
 the exporter is free to number keys that are picked together next to each other, and one card read then fetches several.
 
   collect TREE RESOLVED.json CKPT SET.npy OUT.npz [WINDOWS]   picks of a trained lookup on held-out documents (torch)
+  decode TREE RESOLVED.json CKPT TOKENIZER GEN SAVED OUT.npz  P1c fixed-history decode, [prompt, step, site, head, rank]
   order OUT.npz PERM.npy                                      the renumbering, built on every other document and
                                                               measured on the rest (numpy only)
 
@@ -76,6 +77,70 @@ def collect(tree, resolved, ckpt, data, out, windows=256):
         keep[f"index{s}"] = np.concatenate([i.reshape(len(i), -1) for t, _, i in seen if t == s])
         keep[f"window{s}"] = np.concatenate([w for t, w, _ in seen if t == s])
     np.savez(out, n=pkm.n, ckpt=str(ckpt), **keep)
+
+
+def decode_picks(model, prompts, saved):
+    """Replay the original full batch that has eight reply inputs for every row.
+
+    Step 1 consumes the first saved reply token, predicting piece 2. Keep only
+    the last real input per history. panel.Model right-pads with live zeros.
+    """
+    from unittest.mock import patch
+
+    batch = range(192, 224)
+    steps = range(1, 9)
+    if any(len(saved["tokens"][i]) < 8 or saved["length"][i] < 9 for i in batch):
+        raise ValueError("incomplete decode histories for rows 192–223")
+    early, late = model.m.pkm, model.m.pkm.deep
+    picks = np.empty((len(batch), len(steps), 2, 4, 32), dtype=np.uint32)
+    match = np.empty((len(batch), len(steps)), dtype=bool)
+
+    def observe(pick, site):
+        def picked(q, k):
+            index, score = pick(q, k)
+            if index.shape != (len(batch) * width, 4, 32) or site in seen:
+                raise ValueError("unexpected P1c lookup geometry or repeated site")
+            seen.add(site)
+            picks[:, step - 1, site] = index[last].cpu().numpy()
+            return index, score
+        return picked
+
+    with patch.object(early, "pick", observe(early.pick, 0)), patch.object(late, "pick", observe(late.pick, 1)):
+        for step in steps:
+            hist = [prompts[i] + saved["tokens"][i][:step] for i in batch]
+            width = max(map(len, hist))
+            last = [b * width + len(h) - 1 for b, h in enumerate(hist)]
+            seen = set()
+            predicted = model.step(hist).argmax(-1)
+            if seen != {0, 1}:
+                raise ValueError("missing P1c lookup")
+            expected = [saved["tokens"][i][step] if step < len(saved["tokens"][i]) else saved["stop"][i]
+                        for i in batch]
+            match[:, step - 1] = predicted == expected
+    if picks.max() >= 512 * 512:
+        raise ValueError("row outside the shared P1c value bank")
+    return dict(ids=picks, prompt_id=np.array(batch), step=np.array(steps), site=np.array([3, 7]),
+                n=512, next_match=match)
+
+
+def decode(tree, resolved, ckpt, tokenizer, gen, saved_path, out):
+    """Use the frozen long317 BF16 scorer with its saved tokens and batch order."""
+    with open(resolved) as f:
+        os.environ.update({key: str(value) for key, value in json.load(f)["env"].items()})
+    os.environ.update(T64_FLEX_ATTN="0", T64_COMPILE_ATTN="0", T64_COMPILE_ROUTE="0",
+                      T64_COMPILE_TAIL="0", T64_COMPILE_VISIT="0")
+    sys.path.insert(0, os.path.dirname(tokenizer))
+    from panel import Model
+
+    with open(gen) as f:
+        prompts = [list(map(int, line.split()[2:])) for line in f]
+    with open(saved_path) as f:
+        saved = json.load(f)
+    if len(prompts) != 317 or saved["cap"] != 40 or not os.path.samefile(saved["ckpt"], ckpt):
+        raise ValueError("expected matching long317 cap40 history and export")
+    result = decode_picks(Model(tree, ckpt, tokenizer, "cuda", 4), prompts, saved)
+    np.savez(out, **result)
+    print("rows", result["ids"].shape, "matched predictions", int(result["next_match"].sum()), "/ 256")
 
 
 def cooccur(index, n):
@@ -195,5 +260,7 @@ def order(picks, out):
 if __name__ == "__main__":
     if sys.argv[1] == "collect":
         collect(*sys.argv[2:7], *(int(a) for a in sys.argv[7:8]))
+    elif sys.argv[1] == "decode":
+        decode(*sys.argv[2:])
     else:
         order(sys.argv[2], sys.argv[3])
