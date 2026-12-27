@@ -96,14 +96,11 @@ with the saved outputs. Matching files stay in place. A conflicting file
 on either side stops recovery. Preserve it and compare the run, set,
 source and destination digests before deciding how to recover.
 
-For a file-level check, use
-`python -m training.artifact_publish --verify-only RUN_ID score/SET/FILE`.
-This checks the tracking service's bytes against the original digest.
-Without `--verify-only`, the command can restore a missing file from the
-configured writer store, preserving existing files and verifying the result.
-It leaves run status and metrics unchanged. Use individual files for scores.
-Both modes require the original digest and an HTTP(S) tracking server.
-For ordinary training and profile paths, `--verify-only` checks visibility.
+Use `training.artifact_publish` for ordinary training and profile files.
+Its `--verify-only` option checks visibility. Score files use the original
+`training.score_log` command and its reservation check so every recovery
+compares the original digests.
+
 
 Training reserves the stage before its first update. The stage marker preserves
 its manifest paths for retry. A publication error keeps the training receipt
