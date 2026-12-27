@@ -63,6 +63,33 @@ $(BUILD_DIR)/q8_issue_host: $(Q8_ISSUE_SOURCE)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
 	    -fsanitize=address,undefined $(Q8_ISSUE_FLAGS) $< -o $@ -lm
 
+# Same packet geometry and band harness with a biased FP32 treatment.
+q8-packet: $(BUILD_DIR)/q8_packet.z64
+.PHONY: q8-packet q8-packet-host
+$(BUILD_DIR)/q8_packet.z64: $(BUILD_DIR)/q8_packet.elf
+$(BUILD_DIR)/q8_packet.z64: N64_ROM_TITLE = "T64 Q8 FP32 Packet"
+$(BUILD_DIR)/q8_packet.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_packet.z64:
+	$(N64_SYM) $< $<.sym
+	$(N64_OBJCOPY) --strip-all $< $<.stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $<.stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym
+$(BUILD_DIR)/q8_packet.elf: $(BUILD_DIR)/q8_packet.o $(BUILD_DIR)/rsp_wfmt_q8_issue.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_packet.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+    $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_packet.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/rsp_wfmt_q8_packet.o: $(SOURCE_DIR)/rsp_wfmt_q8_issue.S
+$(BUILD_DIR)/q8_packet.o: CFLAGS += -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8packet27\"
+Q8_PACKET_FLAGS := $(Q8_ISSUE_FLAGS) -DQ8_PACKET
+Q8_PACKET_SOURCE := $(Q8_ISSUE_SOURCE) $(SOURCE_DIR)/q8_packet_reduce.inc
+$(BUILD_DIR)/q8_packet.o: $(Q8_PACKET_SOURCE)
+	$(CC) $(CFLAGS) $(Q8_PACKET_FLAGS) -c $< -o $@
+q8-packet-host: $(BUILD_DIR)/q8_packet_host
+	$(BUILD_DIR)/q8_packet_host
+$(BUILD_DIR)/q8_packet_host: $(Q8_PACKET_SOURCE)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+	    -fsanitize=address,undefined $(Q8_PACKET_FLAGS) $< -o $@ -lm
+
 q8_reduce_test.z64: $(BUILD_DIR)/q8_reduce_test.elf
 q8_reduce_test.z64: N64_ROM_TITLE = "T64 Q8 Reducer"
 q8_reduce_test.z64: N64_ROM_SAVETYPE =

@@ -13,6 +13,9 @@ static int issue_winner(const float *logits)
     return best;
 }
 
+#ifdef Q8_PACKET
+#include "q8_packet_reduce.inc"
+#else
 static void issue_reduce(int row, int first, const uint16_t *scales)
 {
     for (int b = 0; b < SLAB; ++b)
@@ -22,8 +25,16 @@ static void issue_reduce(int row, int first, const uint16_t *scales)
         }
 }
 
+#endif
+
 static void issue_band(const char *arm, int cols)
 {
+#ifdef Q8_PACKET
+    const bool packet = arm[0] == 'b';
+    void (*reduce)(int, int, const uint16_t *) = packet ? issue_reduce_packet : issue_reduce_slices;
+#else
+    void (*reduce)(int, int, const uint16_t *) = issue_reduce;
+#endif
     const int blocks = cols / BLOCK;
     const int slabs = blocks / SLAB;
     const int tiles = ROWS / LANES * slabs;
@@ -54,13 +65,17 @@ static void issue_band(const char *arm, int cols)
 #endif
         /* The previous output stays in RDRAM while the next RSP call runs. */
         if (previous_scales)
-            issue_reduce(previous_row, previous_first, previous_scales);
+            reduce(previous_row, previous_first, previous_scales);
         t.reduce += split_ticks(&last);
 #ifdef __mips__
         rsp_wait();
 #else
         /* The host model writes directly into the single RDRAM output. */
         transfer_input(first, codes);
+#ifdef Q8_PACKET
+        if (packet)
+            issue_host_packet();
+#endif
 #endif
         t.wait += split_ticks(&last);
         transfer_output();
@@ -69,7 +84,7 @@ static void issue_band(const char *arm, int cols)
         previous_first = first;
         previous_scales = scales;
     }
-    issue_reduce(previous_row, previous_first, previous_scales);
+    reduce(previous_row, previous_first, previous_scales);
     t.reduce += split_ticks(&last);
     int best = issue_winner(timed_logits);
     uint32_t finish = count_read();
@@ -106,6 +121,9 @@ static void issue_band(const char *arm, int cols)
 static void issue_raw(const char *arm)
 {
     static _Alignas(16) uint8_t codes[TILE_CODES];
+#ifdef Q8_PACKET
+    const bool packet = arm[0] == 'b';
+#endif
     int32_t expected[SLAB][LANES] = {{0}};
     for (int b = 0; b < SLAB; ++b)
         for (int c = 0; c < BLOCK; ++c) {
@@ -124,7 +142,11 @@ static void issue_raw(const char *arm)
 #endif
     uint32_t last = count_read();
 #ifdef __mips__
+#ifdef Q8_PACKET
+    rsp_load(packet ? &rsp_wfmt_q8_packet : &rsp_wfmt_q8_issue);
+#else
     rsp_load(arm[0] == 'a' ? &rsp_wfmt_q8_pre : &rsp_wfmt_q8_issue);
+#endif
 #endif
     uint32_t load = split_ticks(&last);
     transfer_input(0, codes);
@@ -135,9 +157,21 @@ static void issue_raw(const char *arm)
     transfer_output();
     uint32_t read = split_ticks(&last);
 
+#if defined(Q8_PACKET) && !defined(__mips__)
+    if (packet)
+        issue_host_packet();
+#endif
     unsigned errors = 0;
     for (int b = 0; b < SLAB; ++b)
         for (int l = 0; l < LANES; ++l) {
+#ifdef Q8_PACKET
+            if (packet) {
+                errors += issue_packet_bits(b, l) != (uint32_t)(0x4b400000 + expected[b][l]);
+                errors += issue_packet_dot(b, l) != (float)expected[b][l];
+                continue;
+            }
+            errors += issue_slice_dot(b, l) != (float)expected[b][l];
+#endif
             uint32_t bits = (uint32_t)expected[b][l];
             errors += sums[b].high[l] != (uint16_t)(bits >> 8);
             errors += sums[b].middle[l] != (uint16_t)(bits << 8);
@@ -152,8 +186,17 @@ static void issue_bench(void)
 {
     static const char *const arms[] = {"a0", "b1", "b2", "a3", "a4", "b5", "b6", "a7"};
     fill_band();
-    REPORT("Q8,ISSUE_PLAN,arms=a0/b1/b2/a3/a4/b5/b6/a7,repeats=%d,cols=768/512,mode=overlap,imem=0\n",
-           ISSUE_REPEATS);
+    REPORT("Q8,ISSUE_PLAN,arms=a0/b1/b2/a3/a4/b5/b6/a7,repeats=%d,cols=768/512,mode=overlap,imem=0"
+#ifdef Q8_PACKET
+           ",packet=biased"
+#endif
+           "\n", ISSUE_REPEATS);
+#ifdef Q8_PACKET
+    for (unsigned i = 0; i < sizeof(q8_fp16_scales) / sizeof(q8_fp16_scales[0]); ++i)
+        mismatches += q8_fp16_scales[i] < 0x0400 || q8_fp16_scales[i] >= 0x7c00;
+    if (mismatches)
+        return;
+#endif
     for (unsigned i = 0; i < sizeof(arms) / sizeof(arms[0]); ++i) {
         issue_raw(arms[i]);
         issue_band(arms[i], 768);

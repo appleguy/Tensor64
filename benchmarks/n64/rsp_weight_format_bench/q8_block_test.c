@@ -19,6 +19,9 @@ DEFINE_RSP_UCODE(rsp_wfmt_q8_block);
 DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
 #ifdef Q8_ISSUE
 DEFINE_RSP_UCODE(rsp_wfmt_q8_issue);
+#ifdef Q8_PACKET
+DEFINE_RSP_UCODE(rsp_wfmt_q8_packet);
+#endif
 #endif
 #ifdef Q8_PI_PIPE_RESIDENT
 DEFINE_RSP_UCODE(rsp_q8_resident);
@@ -292,6 +295,7 @@ static int16_t resident_widened[BLOCKS][BLOCK];
 #endif
 #endif
 
+#ifndef Q8_PACKET
 static float fp16_scale(uint16_t half)
 {
     uint32_t exponent = half & 0x7c00u;
@@ -306,6 +310,8 @@ static float fp16_scale(uint16_t half)
     memcpy(&value, &bits, sizeof(value));
     return value;
 }
+
+#endif
 
 #ifdef Q8_ISSUE
 static void quantize_activations(int blocks)
@@ -626,6 +632,8 @@ int main(void)
     t64_status_init("q8_pi_pipe_c", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE)
     t64_status_init("q8_pi_pipe", T64_BUILD_SHA);
+#elif defined(Q8_PACKET)
+    t64_status_init("q8_packet", T64_BUILD_SHA);
 #elif defined(Q8_ISSUE)
     t64_status_init("q8_issue", T64_BUILD_SHA);
 #elif defined(Q8_REDUCE)

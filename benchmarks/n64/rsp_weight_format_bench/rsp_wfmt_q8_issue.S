@@ -34,6 +34,21 @@ _start:
     addiu t1, zero, 512
     addiu t2, zero, 2560
     addiu t3, zero, 8
+#ifdef Q8_BIASED_PACKET
+    addiu t4, zero, 256
+    mtc2 t4, $v26, 0
+    addiu t4, zero, 1
+    mtc2 t4, $v27, 0
+    addiu t4, zero, 0x4b40
+    mtc2 t4, $v28, 0
+    vxor $v23, $v23, $v23
+    /* Wait for v23 before broadcasting 1 from v27. */
+    nop
+    nop
+    nop
+    vor $v27, $v23, $v27.e0
+    .balign 8
+#endif
 .Lblock:
     lqv $v24, 0, 0, t0
     lpv $v00, 0, 0, t1
@@ -56,8 +71,27 @@ _start:
     vmadh $v30, $v07, $v25.e7
     vsar $v31, COP2_ACC_HI
     vsar $v30, COP2_ACC_MD
+#ifdef Q8_BIASED_PACKET
+    /* M is unsigned and only its high byte contributes. H is signed. */
+    nop
+    nop
+    nop
+    vmudl $v29, $v30, $v26.e0
+    vmadm $v29, $v31, $v26.e0
+    vmadh $v29, $v27, $v28.e0
+    vsar $v31, COP2_ACC_MD
+    vsar $v30, COP2_ACC_LO
+    nop
+    nop
+    nop
+    .irp lane,0,1,2,3,4,5,6,7
+        ssv $v31, (2 * \lane), (4 * \lane), t2
+        ssv $v30, (2 * \lane), (4 * \lane + 2), t2
+    .endr
+#else
     sqv $v31, 0, 0, t2
     sqv $v30, 0, 16, t2
+#endif
     bgtz t3, .Lblock
     addiu t2, t2, 32
     mtc0 zero, COP0_SEMAPHORE
