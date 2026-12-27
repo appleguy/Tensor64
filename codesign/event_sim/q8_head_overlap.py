@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from math import ceil, isfinite
+from math import ceil, gcd, isfinite
 from pathlib import Path
 from statistics import mean
 
@@ -207,12 +207,12 @@ def tuned_dense_forecast(result, *, extra_request_count=0):
                 larger_first_checkpoint=replay(larger_first=True, checkpoint=True))
 
 
-def checkpoint_controls(result, *, extra_request_count=0):
+def checkpoint_controls(result, *, extra_request_count=0, band_counts=(8, BANDS)):
     """Freeze larger-first one-probe cost and byte-weighted miss sensitivities."""
     prior = tuned_dense_forecast(result, extra_request_count=extra_request_count)
     compute = prior["larger_first"]["final_compute"]
     cases = {}
-    for bands in (8, BANDS):
+    for bands in band_counts:
         first_fill = tuned_pi_count(BAND_BYTES)
         exposed = [first_fill]
         suffixes = []
@@ -258,6 +258,35 @@ def checkpoint_controls(result, *, extra_request_count=0):
     return cases
 
 
+def checkpoint_page_period(result, *, extra_request_count=0):
+    """Expose the frozen one-probe rule and risk for every residue in one cart page period."""
+    bands = PAGE_BYTES // gcd(BAND_BYTES, PAGE_BYTES)
+    prior = tuned_dense_forecast(result, extra_request_count=extra_request_count)
+    compute = prior["larger_first"]["final_compute"]
+    projection = checkpoint_controls(result, extra_request_count=extra_request_count,
+                                     band_counts=(bands,))[bands]
+    # Separate timing stresses from the nominal tile calculation.
+    fast_compute = 124_387  # fastest isolated band in the .18 capture
+    slow_pi_ratio = 101_315 / tuned_pi_count(BAND_BYTES)  # .23 active-phase sensitivity
+    probe = 256
+    for row in projection["suffixes"]:
+        band = row["band"]
+        parts = page_fragments(band, aligned=False)
+        first = tuned_pi_count(max(parts))
+        second = row["suffix_service"]
+        tile = row["tile"]
+        at_probe = tile * compute / CALLS
+        fast_probe = tile * fast_compute / CALLS
+        row.update(cart_page_offset=(band * BAND_BYTES) % PAGE_BYTES, file_order_bytes=parts,
+                   first_service=first, nominal_hit_margin=at_probe - first,
+                   nominal_suffix_margin=compute - at_probe - probe - second,
+                   active_fast_hit_margin=fast_probe - first * slow_pi_ratio,
+                   active_fast_suffix_margin=fast_compute - fast_probe - probe
+                   - tuned_pi_count(min(parts)) * slow_pi_ratio - extra_request_count)
+    return dict(bands=bands, layout=layout(bands), compute_count=compute, fast_compute_count=fast_compute,
+                slow_pi_ratio=slow_pi_ratio, probe_count=probe, **projection)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="verified padded BREAK comparison")
@@ -268,6 +297,8 @@ def main():
                       help="forecast the eight dense tuned bands using the verified padded BREAK capture")
     mode.add_argument("--checkpoint-controls", action="store_true",
                       help="price dense tuned one-probe hit/miss and dispatch overhead scenarios")
+    mode.add_argument("--checkpoint-page-period", action="store_true",
+                      help="price all dense checkpoint residues in one cart page period")
     parser.add_argument("--extra-request-count", type=float,
                         help="extra launch/ack Count per second dense fragment")
     for option in ("pi-count", "launch", "join", "concurrent-pi-extra", "concurrent-compute-extra"):
@@ -277,13 +308,14 @@ def main():
     boot_receipt = args.pop("boot_receipt")
     tuned_dense = args.pop("tuned_dense")
     checkpoint = args.pop("checkpoint_controls")
+    page_period = args.pop("checkpoint_page_period")
     extra = args.pop("extra_request_count")
     result = result.get("result", result)
     prices = {key: value for key, value in args.items() if value is not None}
-    if boot_receipt or tuned_dense or checkpoint:
+    if boot_receipt or tuned_dense or checkpoint or page_period:
         if prices:
             parser.error("generic forecast costs cannot be combined with a dense projection")
-        project = (checkpoint_controls if checkpoint else
+        project = (checkpoint_page_period if page_period else checkpoint_controls if checkpoint else
                    boot_receipt_projection if boot_receipt else tuned_dense_forecast)
         projection = project(result, **({"extra_request_count": extra} if extra is not None else {}))
     else:
