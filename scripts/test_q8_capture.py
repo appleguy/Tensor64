@@ -679,6 +679,94 @@ class FakeLink:
         return self.frames.popleft()
 
 
+def duo_fixture():
+    """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
+    rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
+            "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
+            "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
+            "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
+    for name in duo.NAMES:
+        key = f"case={name},bg=0"
+        policy = name[:-1]
+        for bundle, source in (("a", 6545), ("b", 4097)):
+            rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
+                        "chunk=128,tail=16,reads=20,bad=0,ok=1")
+        origin = 2**32-240
+        t = origin
+        rows.append(f"SDOV,CASE,{key},full=0,look=1,start={origin}")
+        head = sent = polls = 0
+
+        def step(n=1):
+            nonlocal t
+            t += n
+            return t & sd.MASK
+
+        def publish():
+            nonlocal sent
+            rows.append(f"SDOV,PUB,{key},first={sent},jobs=11,lo={step()},hi={step(3)}")
+            sent += 11
+
+        def poll(value):
+            nonlocal polls, head
+            status = 0x80000000 | (value << 16) | sent
+            rows.append(f"SDOV,HEAD,{key},first={head},jobs={value-head},lo={step()},hi={step(2)},"
+                        f"head={value},sent={sent},status={status:#x},ok=1")
+            head = value
+            polls += 1
+
+        def parts(base):
+            for band, size in enumerate(sd.SIZES):
+                start = base + sum(sd.SIZES[:band])
+                end = start+size
+                cut = min(end, (start//sd.PAGE+1)*sd.PAGE)
+                yield [(start, cut-start)] + ([(cut, end-cut)] if cut < end else [])
+
+        publish()
+        poll(0)
+        poll(9)
+        trigger = dict(early=0, head=1, drain=28)[policy]
+        for j, base in enumerate((0x02000000, 0x02140000)):
+            plan = list(parts(base))
+            for b, chunks in enumerate(plan):
+                i = b+28*j
+                if i == trigger:
+                    dispatch = head
+                    publish()
+                    if j:
+                        poll(22)
+                for k, (address, n) in enumerate(chunks):
+                    if b and not k:
+                        continue
+                    rows.append(f"SDOV,PI,{key},kind=expert,index={i},part={k},offset={address},"
+                                f"bytes={n},start={step()},end={step(10)}")
+                    if head < sent:
+                        poll(sent)
+                if b < 27:
+                    lo, issued, hi = step(), step(), step()
+                role = "gate" if b < 8 else "up" if b < 16 else "down"
+                rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={chunks[0][0]-base},"
+                            f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={step()},"
+                            f"hi={step(90)},winner={i},bad=0")
+                if b < 27:
+                    addr, n = plan[b+1][0]
+                    wait, end = step(), step()
+                    rows.append(f"SDOV,PI,{key},kind=expert,index={i+1},part=0,offset={addr},"
+                                f"bytes={n},start={issued},end={end}")
+                    rows.append(f"SDOV,RSP_LOOK,case={name},from={i},to={i+1},offset={addr},bytes={n},"
+                                f"launch_lo={lo},len={issued},launch_hi={hi},join_lo={wait},"
+                                f"join_hi={end},status=0,ok=1")
+                if i == 27:
+                    a_end = t & sd.MASK
+                if head < sent:
+                    poll(sent)
+        rows.append(f"SDOV,DUO,case={name},policy={policy},dispatch_band={trigger},dispatch_head={dispatch},"
+                    f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
+        rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue=6,observe={2*polls},total={t-origin},"
+                    f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
+    return ("\n".join(rows+[duo.END])+"\n").encode()
+
+
 class Transport(unittest.TestCase):
     def test_pinned_capture_and_restore_read_the_same_git_tree(self):
         with patch.dict(os.environ, {"T64_Q8_REVISION": "abc123"}, clear=True), \
@@ -729,6 +817,7 @@ class Capture(unittest.TestCase):
                        "sd-scan": b"T64STATUS1T64WORK1sd-scan",
                        "sd-retire": b"T64STATUS1T64WORK1sd-retire",
                        "sd-cache": b"T64STATUS1T64WORK1sd-cache",
+                       "sd-duo": b"T64STATUS1T64WORK1sd-duo",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1218,6 +1307,27 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_two_bundle_publication_boundaries_and_replay(self):
+        raw = duo_fixture()
+        result = self.invoke("sd-duo", output=raw)["result"]
+        self.assertEqual([c["publications"][1]["band"] for c in result["cases"]], [28, 1, 0, 0, 1, 28])
+        for case in result["cases"]:
+            self.assertEqual(len(case["transfers"]), 74)
+            self.assertEqual(len(case["observed_ticks"]), 22)
+            self.assertEqual(case["consumer_count"], 56*90)
+            self.assertEqual(case["exposed_pi_count"], 20*10 + 54*5)
+            self.assertEqual(case["look_count"], 54)
+            self.assertGreater(case["b_first_pi"], case["a_end"])
+        self.invoke("idle", output=IDLE, start="sd-duo", after=self.out / "capture.json")
+        for a, b in [(b"cart=0x02140000", b"cart=0x02000000"), (b"lba=6544", b"lba=6545"),
+                     (b"bundle=b,source_lba=4097", b"bundle=b,source_lba=4096"),
+                     (b"dispatch_head=9", b"dispatch_head=11"), (b"first=11,jobs=11", b"first=10,jobs=11"),
+                     (b"b_guard=0", b"b_guard=1"), (b"winner=46,", b"winner=45,"),
+                     (b"offset=34865152,", b"offset=33554432,"), (b"from=28,to=29", b"from=27,to=28"),
+                     (b"head=0,sent=11", b"head=11,sent=11"), (b"disarmed=1", b"disarmed=0")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-duo", raw.replace(a, b, 1))
 
     def test_cache_pair_pins_reducer_addresses_and_shared_helpers(self):
         raw = sd_fixture(cache=True)
