@@ -45,6 +45,113 @@ def _profile(cap, origin, releases):
     return info
 
 
+def _watch_profile(cap, origin, case):
+    """Bound visible activity independently of completion and guest observation."""
+    raw = engine._levels(cap)
+    if raw["problems"]:
+        return raw
+    left, right = [e.ns for e in cap.events if e.kind == 4 and e.value]
+    states = raw["states_ns"]
+    if (raw["error_seen"] or any(v and not left <= t <= right for t, v in states)
+            or any(raw[key]["open_ns"] is not None for key in ("dma", "dat", "clock_stop"))):
+        raw["problems"].append("open, out-of-window or failed SD activity")
+        return raw
+
+    dma, dat = (raw[key]["pulses_ns"] for key in ("dma", "dat"))
+    try:
+        a, b = cap.alignment(origin)
+    except ValueError as exc:
+        raw["problems"].append(str(exc))
+        return raw
+    raw.update(origin_count=origin, offset_ns=(a, b))
+    if not dma or not dat:
+        raw["problems"].append("missing engine levels")
+        return raw
+
+    # Retain the final observed edges even if adjacent pulses coalesced.
+    # An unassigned edge is not sufficient to infer a per-descriptor price.
+    raw["final_visible_ns"] = max(dma[-1][1], dat[-1][1])
+    count = len(case["observed_ticks"])
+    if (len(dma) != count or len(dat) != count or
+            any(max(d, t) >= min(e, u) for (d, e), (t, u) in zip(dma, dat)) or
+            any(max(dma[i-1][1], dat[i-1][1]) > min(dma[i][0], dat[i][0])
+                for i in range(1, count))):
+        raw["problems"].append("ambiguous job boundaries")
+        return raw
+    jobs = []
+    last = None
+    for i, ((d0, d1), (t0, t1)) in enumerate(zip(dma, dat)):
+        start, finish = min(d0, t0), max(d1, t1)
+        # Extend the Count read by its final quantized bin and the FPGA edge by
+        # a recorder tick. Keep both ends of the clock intersection throughout.
+        edge = ((finish+a-cap.tick_ns)*3/64, (finish+b+cap.tick_ns)*3/64)
+        lo, hi = case["observed_lo_ticks"][i], case["observed_ticks"][i]
+        if edge[0] > hi+1:
+            raw["problems"].append("observed release precedes raw activity")
+            return raw
+        jobs.append(dict(job=i, dat_ns=t1-t0, dma_ns=d1-d0,
+                         gap_ns=start-last if last is not None else None,
+                         endpoint_count=edge, observed_count=hi, poll_lo_count=lo,
+                         observation_tail_count=(hi-edge[1], hi+1-edge[0])))
+        last = finish
+    raw["jobs"] = jobs
+    return raw
+
+
+def _watch(rows, case, i):
+    name = case["case"]
+    r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear")
+    on = (i & 1) ^ (i >> 2)
+    if (r["case"] != name or r["start"] != case["origin_count"] or
+            r["on"] != on or r["clear"] != 1 or r["vi_in"] >> 1 != 89 or r["vi_out"] > 1023):
+        raise ValueError("incorrect recorder arm, phase or origin")
+    markers = [next(rows, "") for _ in engine.TAGS]
+    x, y = [engine._mark(line, name, tag) for line, tag in zip(markers, engine.TAGS)]
+    duration = case["total_count"]
+    if not ((x[1]-x[0]) & MASK <= (r["start"]-x[0]) & MASK < 2**31 and
+            duration <= (y[0]-r["start"]) & MASK <= (y[1]-r["start"]) & MASK < 2**31):
+        raise ValueError("markers do not bracket the entire guest run")
+    case.update(watch=r, block=i//4, policy="look" if i%4 in (1, 2) else "serial",
+                launch_ids=[t["index"] for t in case["transfers"] if "nested_band" in t],
+                markers=[x, y])
+    if not on:
+        if r["reg"] or r["stable"]:
+            raise ValueError("unexpected recorder activity")
+        return
+    header = next(rows, "")
+    n = trace.uint(trace.fields(header.split(",")[2:]).get("events", ""), 13)
+    block = deque([header])
+    while n:
+        line = next(rows, "")
+        words = line.split()
+        if not line.startswith("TE ") or not 0 < len(words)-1 <= n:
+            raise ValueError("incomplete or excessive recorder rows")
+        n -= len(words)-1
+        block.append(line)
+    case["trace"] = engine._trace(block, markers, r, case, _watch_profile)
+
+
+def verify_watch(lines):
+    result = sd.verify(lines, watch=_watch)
+    if not result["timing_usable"]:
+        return result
+    cases = result["cases"]
+    effects = {}
+    for policy in ("serial", "look"):
+        pairs = []
+        for name in dict.fromkeys(c["case"] for c in cases if c["policy"] == policy):
+            off, on = sorted((c for c in cases if c["case"] == name), key=lambda c: c["watch"]["on"])
+            pairs.append(dict(case=name, wall=on["total_count"]-off["total_count"],
+                              head=on["last_head"]-off["last_head"],
+                              changed_ids=off["launch_ids"] != on["launch_ids"]))
+        effects[policy] = dict(wall=mean(p["wall"] for p in pairs),
+                               head=mean(p["head"] for p in pairs), pairs=pairs)
+    effects["interaction"] = {k: effects["look"][k]-effects["serial"][k] for k in ("wall", "head")}
+    result["recorder_effect"] = effects
+    result["trace_usable"] = all(not c["trace"]["problems"] for c in cases if c["watch"]["on"])
+    return result
+
+
 def _treatment(n, pace=False):
     block, pos = divmod(n, 4)
     arm = ((0, 1, 3, 2)[pos if n < 16 else 3-pos] + block) % 4
