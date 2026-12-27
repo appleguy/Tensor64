@@ -1,7 +1,8 @@
 """Synthetic event tests. Run as codesign.event_sim.sc64_tail.test_analyze."""
 import unittest
 
-from .analyze import TAIL, _arm, _fields, parse, retire
+from .analyze import TAIL, _arm, _fields, _recorder_edges, parse, retire
+from .phase_follow import expected_joins, matched_costs
 from .calibrate import HYBRID, fit
 from .continuation import directed, prices
 
@@ -50,6 +51,34 @@ class RetirementTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CMD17"):
             retire(sample(0, 1), incoming=True)
 
+    def test_type5_sd_clock_release_after_two_word_trace(self):
+        self.assertEqual(_recorder_edges([(100, 4), (107, 6), (108, 2), (125, 3)]),
+                         [(100, 4), (107, 6), (111, 2), (125, 3)])
+        with self.assertRaisesRegex(ValueError, "coalesced"):
+            _recorder_edges([(100, 4), (101, 6), (103, 2)])
+
+    def test_continuation_matches_compact_command_width(self):
+        self.assertEqual(expected_joins(10, 3), [i for i in range(40) if i%10])
+        self.assertEqual(expected_joins(11, 2), [i for i in range(44) if 2 <= i%11 <= 8])
+        with self.assertRaisesRegex(ValueError, "protected cut"):
+            parse(["FOLLOW_PLAN,3,50", "GUEST_PARTITION,144", "SDPLAN,40,1000,4,450,40,9792,5"]
+                  + ["SDTAIL," + ",".join(["0"]*23)]*9 + ["FOLLOW_JOIN,10,800"], guest=True)
+
+    def test_matched_price_is_source_and_position_specific(self):
+        split = dict(mode="image_c", trace_usable=True, timing_usable=True,
+                     files=[dict(offset=x) for x in (4896, 7344)], cases=[])
+        for src in ("a", "b"):
+            for cut in (0, 96, 96, 0):
+                values = [dict(sector=144+256*i,
+                               dat_ns=5000000+(1080+20*i+(2000 if src == "b" else 0) if cut else 0))
+                          for i in range(8)]
+                split["cases"].append(dict(source=src, k=144, cut=cut, jobs=18 if cut else 10, groups=values))
+        paid, notes = matched_costs(split, 144, 96, [102]*40)
+        self.assertEqual(paid[:10], [0, 0, 101, 100, 99, 98, 97, 96, 95, 0])
+        self.assertEqual(paid[10:20], [0, 0, 1, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual([c["job"] for c in notes["clipped"]], [14,15,16,17,18,34,35,36,37,38])
+        self.assertEqual(paid[:20], paid[20:])
+
     def test_continuation_policy_boundaries(self):
         plan = ["FOLLOW_PLAN,2,0", "SDPLAN,40,1000,4,450,44,9792,5"]
         with self.assertRaisesRegex(ValueError, "protected cut"):
@@ -88,8 +117,10 @@ class RetirementTest(unittest.TestCase):
     def test_recorder_clock_relative_to_internal_edges(self):
         plan = dict(jobs=3, sectors=85, busy=40)
         jobs = [sample(i, n) for i, n in enumerate((1, 16, 68))]
-        changes = [(j[k]-9, value) for j in jobs for k, value in
-                   (("dat_on", 2), ("dma_on", 3), ("dma", 2), ("dat", 0))]
+        # The synthetic edges are three ticks apart, one less than two
+        # acknowledged 16-bit writes. The second record waits one tick.
+        changes = [(j[k]-9+wait, value) for j in jobs for k, value, wait in
+                   (("dat_on", 2, 0), ("dma_on", 3, 1), ("dma", 2, 0), ("dat", 0, 1))]
         result = dict(shared=1, pi=0, status=0x80030003, jobs=3, stops=2, commands=5,
                       mismatch=0, reads=0, bad=0, violations=0, minfill=99)
         self.assertEqual(len(_arm(plan, jobs, changes, [16, 12, 2], result)["jobs"]), 3)

@@ -98,6 +98,7 @@ def extend(name, body, change, *, address_plane=False):
     else:
         replace("sd_model card(.ck(sd_clk),", "sd_model card(.job(dut.sd_list_inst.head), .ck(sd_clk),")
         replace("task job(input int e,", """int follow_mode = 0;
+    int follow_width = 11;
     int joins = 0;
     initial void'($value$plusargs("FOLLOW=%d", follow_mode));
     always @(negedge clk) if (dut.sd_list_inst.carried && dut.sd_list_inst.state == 0) begin
@@ -107,21 +108,21 @@ def extend(name, body, change, *, address_plane=False):
     task job(input int e,""")
         replace("{20'd0, 8'(cnt_[e]-1), 4'd5};", """{20'd0, 8'(cnt_[e]-1), 4'd5};
         // 1 pairs adjacent 256s. 2 spans the center. 3 attempts every link in each window.
-        h[1][12] = (follow_mode == 1 && e%11 inside {1,3,5,7}) ||
-                   (follow_mode == 2 && e%11 inside {[1:7]}) ||
-                   (follow_mode == 3 && e%11 != 10) || follow_mode == 4;""")
+        h[1][12] = (follow_mode == 1 && e%follow_width inside {1,3,5,7}) ||
+                   (follow_mode == 2 && e%follow_width inside {[1:7]}) ||
+                   (follow_mode == 3 && e%follow_width != follow_width-1) || follow_mode == 4;""")
         replace("    gw_look = !$test$plusargs(\"SERIAL\");", """    gw_look = !$test$plusargs("SERIAL");
     if (card.paid < 0 || card.paid > 100 || follow_mode < 0 || follow_mode > 4)
         $fatal(1, "invalid continuation options");
     $display("FOLLOW_PLAN,%0d,%0d", follow_mode, card.paid);""")
         replace("card.stops != gw_width*gw_windows", "card.stops + joins != gw_width*gw_windows || card.cmds != 2*card.stops")
         replace("gw_width = gw_partition ? 10 : 11;", """gw_width = gw_partition ? 10 : 11;
-    if (gw_partition && follow_mode) $fatal(1, "continuation profiles require hybrid geometry");""")
+    follow_width = gw_width;""")
         replace("    if (gw_work) $display", """    if ($value$plusargs("RETAIN_FILE=%s", service_name)) begin
         if (!card.use_service || card.paid || follow_mode != 2) $fatal(1, "invalid price source");
         f = $fopen(service_name, "r");
         if (!f) $fatal(1, "missing retained price file");
-        for (int j = 0; j < (gw_full_profile ? 44 : 22); j++) begin
+        for (int j = 0; j < (gw_full_profile ? gw_width*gw_windows : 22); j++) begin
             n = $fscanf(f, "%d %d", id, work_ticks);
             if (n != 2 || id != j || work_ticks < 0 || work_ticks > 100000)
                 $fatal(1, "invalid retained price %0d", j);

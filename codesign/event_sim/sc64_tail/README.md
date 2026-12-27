@@ -191,4 +191,21 @@ The default model adds each isolated change relative to K144 to the recorded act
 
 After the measured sweep, run `python3 -B phase_chain.py --score "$SHIFT_FORECAST" "$DIRECT_FORECAST" "$CHAIN_PHASE_JSON"`. The score uses measured minus predicted Count. It keeps both marker limits for raw close, reverses those limits for post-close observation lag and lists the added and missed prefix IDs in each repeat. A zero count error can still conceal a different launch set.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248 and .259
+## Continuing reads at compact boundaries
+
+With the `--continuation` build, compare K144 and K160 while retaining the same logical ten-job windows. The source of service timings is the recorded 40-job case for each K. These are conditional chip replays. The physical card has only been measured through 256 sectors per command.
+
+```sh
+python3 -B phase_follow.py "$BUILD" "$CHAIN_PHASE_JSON" --prepare
+(cd "$BUILD" && sh "$SOURCE/phase_follow.sh")
+python3 -B phase_follow.py "$BUILD" "$CHAIN_PHASE_JSON"
+python3 -B phase_follow.py "$BUILD" "$CHAIN_PHASE_JSON" --split "$SPLIT_JSON" --prepare
+(cd "$BUILD" && sh "$SOURCE/phase_follow.sh" --split)
+python3 -B phase_follow.py "$BUILD" "$CHAIN_PHASE_JSON" --split "$SPLIT_JSON"
+```
+
+Policy 0 issues a command per job. Policy 1 pairs interior jobs, 2 carries the middle eight, and 3 attempts every internal handoff. The second pass uses the excess of two matched DAT spans over one 256-sector span to price the incoming interior job. Zero is the minimum modeled startup latency. The score reports clipping by position. The chip still supplies all stop and retirement costs. This extrapolation does not measure service beyond 256 sectors.
+
+During a carried read, a Type 5 trace includes a clock hold. In the SD-only bench the earliest next record follows two 16-bit requests and their acknowledgements. A one-tick transition can be delayed while those writes finish. The decoder checks the captured level order and shared prescaler phase separately from the underlying pin times. This model assumes no conflicting BRAM traffic during the transition.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259 and .266

@@ -76,6 +76,22 @@ def retire(r, *, incoming=False, outgoing=False):
                 status_count=(r["status"]-raw)*COUNT_PER_TICK)
 
 
+def _recorder_edges(events):
+    """Apply the two 16-bit trace writes to the SD-only bench stream.
+
+    A header request, its acknowledgement, the value request and its
+    acknowledgement occupy four clocks with trace_ready high. An edge
+    arriving within that period is still pending only if its level lasts.
+    Keep the pin edges for interval and retirement scoring.
+    """
+    recorded = []
+    for j, (edge, level) in enumerate(events):
+        taken = max(edge, recorded[-1][0]+4) if recorded else edge
+        check(j+1 == len(events) or taken < events[j+1][0], "coalesced Type 5 state")
+        recorded.append((taken, level))
+    return recorded
+
+
 def verify_changes(internal, changes, scale):
     """Each timestamp shares one prescaler phase. Equal bins retain edge order."""
     check(len(internal) == len(changes) > 0, "missing Type 5 state transition")
@@ -84,7 +100,10 @@ def verify_changes(internal, changes, scale):
         check(value == level, "Type 5 state mismatch")
         offsets.append(edge-stamp*scale)
     spread = max(offsets)-min(offsets)
-    check(spread < scale, "Type 5 relative clock mismatch")
+    if spread >= scale:
+        low, high = offsets.index(min(offsets)), offsets.index(max(offsets))
+        raise ValueError(f"Type 5 relative clock mismatch, spread {spread}, "
+                         f"limits {[(j, internal[j], changes[j], offsets[j]) for j in (low, high)]}")
     return spread
 
 
@@ -123,12 +142,20 @@ def _arm(plan, rows, changes, trace, result):
         events = {}
         for key, bit in (("dat_on", 2), ("dma_on", 1), ("dat", 2), ("dma", 1)):
             events[r[key]] = events.get(r[key], 0) ^ bit
-        level = 0
+        # At a continued read the receiver holds the SD clock on the
+        # final DAT edge. The hold survives rearm for one more tick.
+        # Type 5 includes clock_stop in bit 2, even across job boundaries.
+        if i+1 in joins:
+            events[r["dat"]] ^= 4
+        if i in joins:
+            release = r["dat_on"] + 1
+            events[release] = events.get(release, 0) ^ 4
+        level = 4 if i in joins else 0
         for tick, change in sorted(events.items()):
             level ^= change
             internal.append((tick, level))
     if trace is not None:
-        spread = verify_changes(internal, changes, plan.get("scale", 1))
+        spread = verify_changes(_recorder_edges(internal), changes, plan.get("scale", 1))
         if "scale" in plan:
             plan["phase_spread"] = spread
     return dict(shared=shared, pi=pi, pi_words=result["reads"],
@@ -160,9 +187,10 @@ def parse(lines, *, guest=False):
             check(follow and plan and done is None and len(rows)+1 == target < plan["jobs"]
                   and target not in follow["joins"], "unexpected continuation")
             mode = follow["follow"]
-            source = (target-1) % 11
+            width = len(shape(partition))
+            source = (target-1) % width
             check((mode == 1 and source in (1, 3, 5, 7)) or (mode == 2 and 1 <= source <= 7)
-                  or (mode == 3 and source != 10), "continuation crosses a protected cut")
+                  or (mode == 3 and source != width-1), "continuation crosses a protected cut")
             follow["joins"][target] = tick
             continue
         if not key.startswith("SD"):
@@ -175,8 +203,8 @@ def parse(lines, *, guest=False):
                 check(plan["jobs"] == 40, "partition requires four ten-command windows")
                 plan["partition"] = partition
             if follow is not None:
-                check(plan["jobs"] == 44 or (partition and not follow["follow"]),
-                      "continuation study requires four hybrid windows")
+                check(plan["jobs"] == 4*len(shape(partition)),
+                      "continuation study requires four complete windows")
                 plan.update(follow)
             check(plan["jobs"] in (3, 11, 22, 33, 44) or partition, "invalid job count")
         elif plan is None:
