@@ -679,13 +679,15 @@ class FakeLink:
         return self.frames.popleft()
 
 
-def duo_fixture(sliced=False, alternate=False):
+def duo_fixture(sliced=False, alternate=False, gated=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
             "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
+    if gated:
+        sliced = alternate = True
     b_lba = 8992 if alternate else 4096
     if sliced:
         rows[3:4] = [duo.SLICE_DUO_PLAN, duo.SLICE_PLAN,
@@ -698,9 +700,12 @@ def duo_fixture(sliced=False, alternate=False):
             rows.insert(-2, f"SDOV,SLICE_ORACLE,job={job},first={start},sectors={n},equal=1,different={n-1}")
             start += n
         rows[-2] = "SDOV,DUO_ORACLE,equal_sectors=11,sectors=2448"
-    for name in duo.SLICE_NAMES if sliced else duo.NAMES:
+    if gated:
+        rows[3:5] = duo.GATED_PLANS
+    names = duo.GATED_NAMES if gated else duo.SLICE_NAMES if sliced else duo.NAMES
+    for name in names:
         key = f"case={name},bg=0"
-        policy = name[:-1]
+        policy = "single" if gated else name[:-1]
         single = policy == "single"
         for bundle, source in (("a", 6545), ("b", b_lba+1)):
             if bundle == "b" and single:
@@ -762,9 +767,11 @@ def duo_fixture(sliced=False, alternate=False):
                 if b < 27:
                     lo, issued, hi = step(), step(), step()
                 role = "gate" if b < 8 else "up" if b < 16 else "down"
+                prepared = name.startswith("gated") and role == "down"
+                source = (",input=gated" if prepared else ",input=base") if gated else ""
                 rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={chunks[0][0]-base},"
                             f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={step()},"
-                            f"hi={step(90)},winner={i},bad=0")
+                            f"hi={step(90)},winner={i+int(prepared)},bad=0{source}")
                 if b < 27:
                     addr, n = plan[b+1][0]
                     wait, end = step(), step()
@@ -777,6 +784,9 @@ def duo_fixture(sliced=False, alternate=False):
                     a_end = t & sd.MASK
                 if head < sent:
                     poll(sent)
+                if b == 15 and name.startswith("gated"):
+                    rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
+                                f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
         if sliced:
             ack = "first_ack=1428,tail_band=27,tail_head=17,tail_ack=2448" if single else (
                 "first_ack=0,tail_band=0,tail_head=9,tail_ack=0")
@@ -840,6 +850,7 @@ class Capture(unittest.TestCase):
                        "sd-cache": b"T64STATUS1T64WORK1sd-cache",
                        "sd-duo": b"T64STATUS1T64WORK1sd-duo",
                        "sd-slice": b"T64STATUS1T64WORK1sd-slice",
+                       "sd-gated": b"T64STATUS1T64WORK1sd-gated",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1329,6 +1340,43 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_gated_experts_prepare_only_after_up_join_and_poll(self):
+        raw = duo_fixture(gated=True)
+        result = self.invoke("sd-gated", output=raw)["result"]
+        self.assertEqual(result["files"][1]["offset"], 4896)
+        self.assertEqual(result["clear"], 0x80039000)
+        self.assertEqual([c["gate_count"] for c in result["cases"]], [0, 55, 55, 0])
+        self.assertEqual(result["summary"]["gated"]["saved_vs_base"], -57)
+        for c in result["cases"]:
+            self.assertEqual(c["policy"], "single")
+            self.assertEqual(c["total_count"], sum(c[k + "_count"] for k in
+                ("issue", "observe", "exposed_pi", "consumer", "gate", "unmarked")))
+        self.invoke("idle", output=IDLE, start="sd-gated", after=self.out / "capture.json")
+        for a, b in [(b"input=gated", b"input=base"), (b"input=base", b"input=gated"),
+                     (b"expert=1,after=43", b"expert=0,after=43"), (b"blocks=16,sp_bytes", b"blocks=24,sp_bytes"),
+                     (b"sp_bytes=1024,bad=0", b"sp_bytes=1024,bad=1"), (b"before=16,lo=", b"before=17,lo="),
+                     (b"winner=17,bad=0,input=gated", b"winner=18,bad=0,input=gated"),
+                     (b"winner=0,bad=0,input=base", b"winner=1,bad=0,input=base"),
+                     (b"offset=4896,whole=0", b"offset=0,whole=0"), (b"clear=0x80039000", b"clear=0x80035000")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-gated", raw.replace(a, b, 1))
+        rows = raw.splitlines()
+        idx = next(i for i, r in enumerate(rows) if r.startswith(b"SDOV,GATE,"))
+        rows.insert(idx-1, rows.pop(idx))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-gated", b"\n".join(rows)+b"\n")
+
+    def test_gated_always_requires_same_second_window(self):
+        raw = duo_fixture(gated=True).replace(b"offset=0,whole=1", b"offset=0,whole=0")
+        self.assertTrue(runner.logs.verify("sd-gated", raw)["timing_usable"])
+        start = raw.split(b"SDOV,SLICE_PREFLIGHT,offset=4896", 1)[0]
+        unable = (start + b"SDOV,SLICE_PREFLIGHT,offset=4896,whole=0,checked=0\n"
+                  b"SDOV,UNSUPPORTED,reason=gated_window_unavailable\n"
+                  b"SDOV,END,mode=fallback,cases=0,errors=0\n")
+        self.assertFalse(runner.logs.verify("sd-gated", unable)["timing_usable"])
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-gated", unable.replace(b"checked=0", b"checked=1"))
 
     def test_single_slice_reuse_requires_pi_ack_and_descriptor_changes(self):
         raw = duo_fixture(sliced=True)

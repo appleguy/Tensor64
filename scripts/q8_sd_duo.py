@@ -13,6 +13,7 @@ import q8_sd_log as sd
 
 NAMES = ("drain0", "head1", "early2", "early3", "head4", "drain5")
 SLICE_NAMES = ("dual0", "single1", "single2", "dual3")
+GATED_NAMES = ("base0", "gated1", "gated2", "base3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -24,7 +25,10 @@ END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
 def _case(rows, name):
-    policy = name[:-1]
+    gating = name in GATED_NAMES
+    policy = "single" if gating else name[:-1]
+    prepare = name.startswith("gated")
+    gates = []
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
@@ -55,7 +59,7 @@ def _case(rows, name):
         a, b = span(row)
         published.append(dict(start=a, end=b, count=b-a, first=first,
                               jobs=jobs, band=band, head=len(observed)))
-        if name in SLICE_NAMES:
+        if name in SLICE_NAMES or gating:
             published[-1]["a_retired_sectors"] = retired
 
     def poll(reason):
@@ -121,7 +125,7 @@ def _case(rows, name):
                 if offset == end:
                     break
             ready.append(pi[-1]["end"])
-            r = read("RSP", "band role offset bytes calls lo hi winner bad")
+            r = read("RSP", "band role offset bytes calls lo hi winner bad" + (" input" if gating else ""))
             role = "gate" if band < 8 else "up" if band < 16 else "down"
             if ((r["band"], r["role"], r["offset"], r["bytes"], r["calls"]) !=
                     (index, role, end-size, size, 24 if band < 16 else 16)
@@ -131,6 +135,10 @@ def _case(rows, name):
             a, b = span(r)
             cpu.append(dict(band=index, role=role, start=a, end=b, count=b-a,
                             calls=r["calls"], winner=r["winner"], bytes=size))
+            if gating:
+                if r["input"] != ("gated" if prepare and role == "down" else "base"):
+                    raise ValueError("incorrect activation for expert projection")
+                cpu[-1]["input"] = r["input"]
             part = 0
             if band+1 < BANDS:
                 next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
@@ -143,8 +151,19 @@ def _case(rows, name):
                     offset += n
                     part = 1
             poll("join" if part else "consume")
+            # The following band's PI may be carried across the last up
+            # projection. Its ACK and the ordinary poll both precede prep.
+            if prepare and band == 15:
+                g = sd.record(next(rows, ""), "GATE",
+                              "case expert after before lo hi inputs blocks sp_bytes bad")
+                if g != dict(case=name, expert=bundle, after=index, before=index+1,
+                             lo=g["lo"], hi=g["hi"], inputs=512, blocks=16, sp_bytes=1024, bad=0):
+                    raise ValueError("incorrect gated intermediate or down activation")
+                a, b = span(g)
+                gates.append(dict(expert=bundle, after=index, before=index+1,
+                                  start=a, end=b, count=b-a))
 
-    if name in SLICE_NAMES:
+    if name in SLICE_NAMES or gating:
         r = sd.record(next(rows, ""), "SLICE", "case policy first_band first_head first_ack "
                       "tail_band tail_head tail_ack")
         first, tail = published[1], published[-1]
@@ -172,9 +191,11 @@ def _case(rows, name):
     nested = sum(cpu[p["nested_band"]]["count"] for p in looks)
     compute = sum(t["count"] for t in cpu)
     exposed = sum(p["end"]-p.get("launch_lo", p["start"]) for p in pi)-nested
-    unmarked = last-issue-observe-compute-exposed
+    gate_count = sum(g["count"] for g in gates)
+    unmarked = last-issue-observe-compute-exposed-gate_count
     if unmarked < 0 or last != cpu[-1]["end"]:
         raise ValueError("two-expert timing components do not close")
+    extra = dict(arm=name[:-1], gate_spans=gates, gate_count=gate_count) if gating else {}
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -187,16 +208,23 @@ def _case(rows, name):
                 b_first_wait=ready[BANDS]-a_end, tail_count=last-observed[-1],
                 launch_ids=[p["index"] for p in looks], look_count=len(looks),
                 exposed_pi_count=exposed, nested_count=nested, unmarked_count=unmarked,
-                total_count=last)
+                total_count=last, **extra)
 
 
 CLEAR = 0x80035000
+GATED_CLEAR = 0x80039000
 PLAN = ("SDOV,DUO_PLAN,arms=" + "/".join(NAMES) + ",extent=hybrid,rows=64,"
         "bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
         f"poll_us=50,head=all,recorder=off,clear={CLEAR:#010x}")
 SLICE_DUO_PLAN = PLAN.replace("/".join(NAMES), "/".join(SLICE_NAMES))
 SLICE_PLAN = ("SDOV,SLICE_PLAN,arms=" + "/".join(SLICE_NAMES) +
               ",head=9,prefix_jobs=6,prefix_sectors=1382,tail_jobs=5")
+GATED_PLANS = (PLAN.replace("/".join(NAMES), "/".join(GATED_NAMES)).replace(hex(CLEAR), hex(GATED_CLEAR)),
+               SLICE_PLAN.replace("/".join(SLICE_NAMES), "/".join(GATED_NAMES)),
+               "SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
+               "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic")
+GATE_SMOKE = ("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,"
+              "logits=3584,edge_bad=0,errors=0")
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -213,8 +241,8 @@ def _prefill(rows, name, file):
         raise ValueError("unverified, changed or self-matching bundle prefill")
 
 
-def _preflight(rows):
-    """Take the first read-only window that differs in every descriptor."""
+def _preflight(rows, gated):
+    """The gated pair always rechecks +4896, even when offset zero qualifies."""
     checks = []
     for offset in (0, 4896):
         item = sd.record(next(rows, ""), "SLICE_PREFLIGHT", "offset whole checked")
@@ -223,7 +251,7 @@ def _preflight(rows):
                                                    (offset == 0 or item["whole"]))):
             raise ValueError("invalid slice preflight")
         checks.append(item)
-        if item["checked"] and not item["whole"]:
+        if not gated and item["checked"] and not item["whole"]:
             break
     return checks
 
@@ -241,18 +269,22 @@ def _oracle(rows):
     return descriptors
 
 
-def verify(lines, *, sliced=False):
+def verify(lines, *, sliced=False, gated=False):
     rows = iter(lines)
-    plans = (SLICE_DUO_PLAN, SLICE_PLAN) if sliced else (PLAN,)
-    for expected in (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, *plans):
+    sliced = sliced or gated
+    plans = GATED_PLANS if gated else (SLICE_DUO_PLAN, SLICE_PLAN) if sliced else (PLAN,)
+    header = (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, *plans)
+    for expected in header:
         if next(rows, "") != expected:
             raise ValueError("incorrect two-bundle plan")
     extra = {}
     second = 0
-    if sliced and len(lines) > 5 and lines[5].startswith("SDOV,SLICE_PREFLIGHT,"):
-        checks = extra["preflight"] = _preflight(rows)
+    if sliced and len(lines) > len(header) and lines[len(header)].startswith("SDOV,SLICE_PREFLIGHT,"):
+        checks = extra["preflight"] = _preflight(rows, gated)
         second = checks[-1]["offset"]
-        if checks[-1]["whole"] or not checks[-1]["checked"]:
+        if gated and not checks[-1]["checked"]:
+            extra["unsupported"] = dict(reason="gated_window_unavailable")
+        elif checks[-1]["whole"] or not checks[-1]["checked"]:
             skip = sd.record(next(rows, ""), "SLICE_UNSUPPORTED", "reason jobs")
             whole = checks[-1]["whole"] if checks[-1]["checked"] else checks[0]["whole"]
             if skip != dict(reason="identical_descriptor", jobs=whole):
@@ -262,12 +294,12 @@ def verify(lines, *, sliced=False):
         raise ValueError("missing slice selection preflight")
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE, sd.RSP_SMOKE]
+        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE] + ([GATE_SMOKE] if gated else []) + [sd.RSP_SMOKE]
         if "unsupported" in extra:
             smoke = []
-            supported = reason == "identical_descriptor"
+            supported = reason == extra["unsupported"]["reason"]
         else:
-            supported = reason in sd.REASONS
+            supported = not extra and reason in sd.REASONS
         if not supported or list(rows) != smoke+[sd.FALLBACK]:
             raise ValueError("invalid two-bundle arithmetic fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False, **extra)
@@ -291,19 +323,29 @@ def verify(lines, *, sliced=False):
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
     cases = []
-    for name in SLICE_NAMES if sliced else NAMES:
-        for f in files[:1] if name.startswith("single") else files:
+    names = GATED_NAMES if gated else SLICE_NAMES if sliced else NAMES
+    for name in names:
+        for f in files[:1] if gated or name.startswith("single") else files:
             _prefill(rows, name, f)
         cases.append(_case(rows, name))
     if next(rows, "") != (sd.JOIN_END if sliced else END) or next(rows, None) is not None:
         raise ValueError("incorrect two-bundle terminal")
-    if len({tuple(s["winner"] for s in c["consumer_spans"]) for c in cases}) != 1:
-        raise ValueError("local winners changed across publication policies")
+    # Gated down projections have different inputs. They must agree within
+    # each arm. Gate and up must agree across the entire experiment.
+    winners = {}
+    for case in cases:
+        for s in case["consumer_spans"]:
+            key = (s["band"], s.get("input"))
+            if winners.setdefault(key, s["winner"]) != s["winner"]:
+                raise ValueError("local winners changed with identical inputs")
     summary = {}
-    for policy in dict.fromkeys(c["policy"] for c in cases):
-        group = [c for c in cases if c["policy"] == policy]
-        summary[policy] = {k: mean(c[k] for c in group) for k in FIELDS}
-        reference = "dual" if sliced else "drain"
+    arm_key = "arm" if gated else "policy"
+    fields = FIELDS + (("gate_count",) if gated else ())
+    for policy in dict.fromkeys(c[arm_key] for c in cases):
+        group = [c for c in cases if c[arm_key] == policy]
+        summary[policy] = {k: mean(c[k] for c in group) for k in fields}
+        reference = "base" if gated else "dual" if sliced else "drain"
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
-                clear=CLEAR, sectors_per_descriptor=SECTORS, cases=cases, summary=summary, **extra)
+                clear=GATED_CLEAR if gated else CLEAR, sectors_per_descriptor=SECTORS,
+                cases=cases, summary=summary, **extra)
