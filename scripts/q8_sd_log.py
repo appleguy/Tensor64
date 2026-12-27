@@ -9,6 +9,9 @@ from sc64_trace import MASK, fields, uint
 
 BOOT = "SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16"
 END = "SDOV,END,mode=image_c,cases=8,errors=0"
+CADENCE_END = "SDOV,END,mode=image_c,cases=12,errors=0"
+CADENCE_PLAN = "SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16"
+INTERVALS = (16384, 32768, 65536)
 FALLBACK = "SDOV,END,mode=fallback,cases=0,errors=0"
 CASES = ("full0", "band1", "band2", "full3")
 SIZES = (52224,) * 16 + (34816,) * 12
@@ -30,7 +33,7 @@ def record(line, tag, keys):
             for k, v in data.items()}
 
 
-def trial(rows, name, bg, lba):
+def trial(rows, name, bg, lba, stride=BURST):
     header = record(next(rows, ""), "CASE", "case bg lba start")
     if (header["case"], header["bg"], header["lba"]) != (name, bg, lba):
         raise ValueError("changed extent or incorrect case order")
@@ -86,8 +89,8 @@ def trial(rows, name, bg, lba):
                         cut += SIZES[len(ready)]
                     part = 0
             elif background < bg:
-                expect = ("background", background // BURST, 0, BG_OFFSET, BURST)
-                background += BURST
+                expect = ("background", background // stride, 0, BG_OFFSET + background % BURST, stride)
+                background += stride
             else:
                 raise ValueError("PI before release or after the end")
             if tuple(r[k] for k in ("kind", "index", "part", "offset", "bytes")) != expect:
@@ -107,20 +110,22 @@ def trial(rows, name, bg, lba):
             and r["polls"] >= head_batches and poll_busy <= r["observe"]
             and issued + r["observe"] + busy <= total):
         raise ValueError("invalid SD case timing or totals")
-    return dict(case=name, background_bytes=bg, origin_count=origin,
+    return dict(case=name, background_bytes=bg, burst_bytes=stride, origin_count=origin,
                 total_count=total, issue_count=issued, observe_count=r["observe"],
                 polls=r["polls"], head_batches=head_batches, pi_count=busy,
                 other_count=total-issued-r["observe"]-busy, published_ticks=published,
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi)
 
 
-def verify(lines):
+def verify(lines, *, cadence=False):
     rows = iter(lines)
     if next(rows, "") != BOOT:
         raise ValueError("wrong SD overlap image")
+    if cadence and next(rows, "") != CADENCE_PLAN:
+        raise ValueError("wrong background cadence plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if reason not in REASONS or len(lines) != 3:
+        if reason not in REASONS or len(lines) != 3 + int(cadence):
             raise ValueError("unexpected SD overlap fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False)
     f = record(next(rows, ""), "FILE", "lba sectors contiguous block")
@@ -128,15 +133,18 @@ def verify(lines):
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     cases, deltas = [], []
-    for bg in (0, 2**21):
-        group = [trial(rows, name, bg, lba) for name in CASES]
+    plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
+    for bg, stride in plans:
+        if cadence and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
+            raise ValueError("unexpected background cadence")
+        group = [trial(rows, name, bg, lba, stride) for name in CASES]
         cases.extend(group)
         full, band = group[::3], group[1:3]
-        deltas.append(dict(background_bytes=bg,
+        deltas.append(dict(background_bytes=bg, burst_bytes=stride,
                            full_mean_count=mean(t["total_count"] for t in full),
                            band_mean_count=mean(t["total_count"] for t in band),
                            full_first_count=mean(t["band_ready_ticks"][0] for t in full),
                            band_first_count=mean(t["band_ready_ticks"][0] for t in band)))
-    if next(rows, "") != END or next(rows, None) is not None:
+    if next(rows, "") != (CADENCE_END if cadence else END) or next(rows, None) is not None:
         raise ValueError("unexpected SD terminal or trailing records")
     return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, pairs=deltas)
