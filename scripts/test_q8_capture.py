@@ -38,6 +38,23 @@ def padded_reducer():
     return ("\n".join(rows + original[27:]) + "\n").encode()
 
 
+def break_reducer():
+    original = padded_reducer().decode().splitlines()
+    rows = original[:12]
+    restore = "Q8,BREAK_RESTORE,intr_break=1,sp_status=0x43"
+    for n, flag in enumerate((1, 0, 0, 1, 1, 0, 0, 1) * 3):
+        arm = "live_pos_fp16" if n % 8 in (0, 1, 6, 7) else "live_fp32"
+        for row in original[12+3*n:15+3*n]:
+            prefix, rest = row.split(",arm=")
+            rows.append(f"{prefix},arm={arm}," + rest.split(",", 1)[1])
+        rows.append(f"Q8,BREAK_STATE,arm={arm},pass={n},intr_break={flag},cpu_irq=1,"
+                    f"sp_irq_mask=1,sp_status={3+64*flag:#04x}")
+    rows.extend([restore, *original[84:-2]])
+    for flag in range(2):
+        rows.extend([original[-2], f"Q8,BREAK_SUMS,intr_break={flag},calls=48,sums=3072,errors=0"])
+    return ("\n".join(rows + [restore, original[-1]]) + "\n").encode()
+
+
 def selector():
     rows = []
     for name, first, second, bits, gate in runner.logs.CHECKS:
@@ -261,6 +278,19 @@ class FakeLink:
 
 
 class Transport(unittest.TestCase):
+    def test_pinned_capture_and_restore_read_the_same_git_tree(self):
+        with patch.dict(os.environ, {"T64_Q8_REVISION": "abc123"}, clear=True), \
+                patch.object(run_q8_mac.subprocess, "check_output") as read, \
+                patch.object(run_q8_mac.subprocess, "run") as run, \
+                patch.object(Path, "read_bytes", side_effect=AssertionError("read working tree")):
+            read.side_effect = lambda cmd, **kw: "abc123\n" if cmd[1] == "rev-parse" else b"pass"
+            for action in ("capture", "restore", "replay"):
+                run_q8_mac.main([action, "example"])
+                self.assertIn(b"source_revision='abc123'", run.call_args.kwargs["input"])
+            expected = ["abc123:" + rel for rel in run_q8_mac.SOURCES.values()]
+            self.assertEqual([call.args[0][2] for call in read.call_args_list
+                              if call.args[0][1] == "show"], expected * 3)
+
     def test_reservation_follows_all_transitions_without_claiming_a_lock(self):
         with patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "q8-test",
                                      "T64_SC64_LOCK_HELD": "1"}, clear=True):
@@ -282,6 +312,7 @@ class Capture(unittest.TestCase):
                        "sd": b"T64STATUS1T64WORK1sd",
                        "phase": b"T64STATUS1T64WORK1phase",
                        "cadence": b"T64STATUS1T64WORK1cadence",
+                       "break": b"T64STATUS1T64WORK1break",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -574,6 +605,23 @@ class Capture(unittest.TestCase):
                 runner.logs.verify("phase", data.replace(old, new, 1))
         with self.assertRaises(ValueError):
             runner.logs.verify("phase", pi_fixture(True))
+
+    def test_checked_break_reducer(self):
+        raw = break_reducer()
+        result = self.invoke("break", output=raw)["result"]
+        self.assertEqual(len(result["padded_passes"]), 24)
+        self.assertEqual(result["intr_delta_count"]["live_pos_fp16"]["band_total"], 0)
+        self.assertTrue(all(len(b["totals"]) == 6 for b in result["bands"].values()))
+        self.invoke("idle", output=IDLE, start="break", after=self.out / "capture.json")
+        for old, new in ((b"cpu_irq=1", b"cpu_irq=0"), (b"sp_irq_mask=1", b"sp_irq_mask=0"),
+                         (b"0x43", b"0x03"), (b"0x03", b"0x07"), (b"intr_break=0", b"intr_break=1"),
+                         (b"BREAK_RESTORE", b"MISSING"), (b"calls=48,sums=3072", b"calls=48,sums=3071")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("break", raw.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("padded", raw)
+        with self.assertRaises(ValueError):
+            runner.logs.verify("break", padded_reducer())
 
     def test_checked_padded_reducer(self):
         data = padded_reducer()

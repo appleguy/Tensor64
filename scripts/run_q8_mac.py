@@ -4,6 +4,8 @@
 Use the same arguments as run_q8_capture.py with absolute Mac paths. The
 operator owns capture and restore. Replay reads files and opens no hardware.
 Keep the operator checkout, transport, hold, reservation and lock in place.
+Use the same T64_Q8_REVISION for capture and restore to pin a reviewed commit
+while other fixtures are developed. Replay defaults to local working sources.
 """
 import os
 from pathlib import Path
@@ -23,10 +25,12 @@ SOURCES = {
 }
 
 
-def program(revision):
+def program(revision, *, committed=True):
     # The console host already has the cart helpers and ROMs. Stream only
     # the Python source modules to the interpreter, with no install.
-    sources = [(name, rel, (ROOT / rel).read_bytes()) for name, rel in SOURCES.items()]
+    sources = [(name, rel, subprocess.check_output(
+        ["git", "show", f"{revision}:{rel}"], cwd=ROOT)
+        if committed else (ROOT / rel).read_bytes()) for name, rel in SOURCES.items()]
     return f"""import sys, types, pathlib
 for name, rel, source in {sources!r}:
     module = sys.modules[name] = types.ModuleType(name)
@@ -51,14 +55,17 @@ def main(args):
         raise SystemExit("expected replay, capture, or restore (see run_q8_capture.py --help)")
     if args[0] == "replay" and "-" in args:
         raise SystemExit("provide a log path on the Mac Pro")
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    if args[0] != "replay":
+    pin = os.environ.get("T64_Q8_REVISION")
+    revision = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                        (pin or "HEAD") + "^{commit}"], cwd=ROOT, text=True).strip()
+    committed = args[0] != "replay" or bool(pin)
+    if committed:
+        # The launcher itself is local. Read the entire remote program from
+        # one Git tree so a concurrent edit cannot mix two source versions.
         subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
-                        *SOURCES.values(), "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
-        for rel in [*SOURCES.values(), "scripts/run_q8_mac.py"]:
-            subprocess.run(["git", "cat-file", "-e", f"{revision}:{rel}"], cwd=ROOT, check=True)
+                        "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
     return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args)],
-                          input=program(revision)).returncode
+                          input=program(revision, committed=committed)).returncode
 
 
 if __name__ == "__main__":
