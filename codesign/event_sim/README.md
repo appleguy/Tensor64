@@ -47,6 +47,12 @@ remaining expert budget and scenario gaps at contexts 128 and 384. A positive
 gap means the projected time exceeds the target. Omit both options for the
 baseline output schema.
 
+In each scenario's `count` breakdown, `fixed_body` includes routing at
+2,400 µs per layer. `final_norm` is the separate 160 µs per token for
+normalization before the output head. The original .313 report labeled
+that same 7,500 Count as `router`. The budget reader accepts either key
+and counts the cost once.
+
 The head and chains are hardware fixtures. Timing a complete decoder would
 also require the integrated layout, embedding gather and shared contention.
 Do not add the gains of overlapping fixture comparisons.
