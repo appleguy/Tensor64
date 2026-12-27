@@ -208,4 +208,16 @@ Policy 0 issues a command per job. Policy 1 pairs interior jobs, 2 carries the m
 
 During a carried read, a Type 5 trace includes a clock hold. In the SD-only bench the earliest next record follows two 16-bit requests and their acknowledgements. A one-tick transition can be delayed while those writes finish. The decoder checks the captured level order and shared prescaler phase separately from the underlying pin times. This model assumes no conflicting BRAM traffic during the transition.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259 and .266
+## Prior compute transfer to the compact guest
+
+In a continuation-enabled bench build, use three independent receipts. The recorded K144 arm supplies card service per descriptor, the unrecorded K144 arm supplies the host schedule, and the 64-band dense resident test supplies a per-tile cost difference and one 1,536-byte upload. The 1,024-byte down upload uses two thirds of that cost. This assumes proportional cost and leaves existing input writebacks inside measured work. A sensitivity halves only the per-tile benefit.
+
+```sh
+python3 -B resident_chain.py BUILD CARD.json BALANCE.json DENSE.json --prepare
+(cd BUILD && sh /path/to/resident_chain.sh)
+python3 -B resident_chain.py BUILD CARD.json BALANCE.json DENSE.json
+```
+
+For separate simulation and analysis hosts use `--stream` with the three complete logs in tile, half, resident order. The chip uses ordinary command boundaries in each case. Consumer and gate times are inputs. Publication, polls, overlapping PI, card completion and actual launch decisions are simulated. No future guest timestamps enter the forecast.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259 and .266, .283

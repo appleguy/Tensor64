@@ -11,6 +11,7 @@ from .continuation import compare_chain, prices, residual_metrics
 from .partition import COST_NS, prices as media_prices, recut
 from .analyze import shape
 from .phase_chain import average_dat, residuals
+from .resident_chain import dense_costs, transform
 
 
 def serial():
@@ -51,6 +52,29 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_activation_placement_and_width(self):
+        spans = [dict(band=b, count=40000, calls=24 if b % 28 < 16 else 16) for b in range(112)]
+        case = dict(consumer_spans=spans, sectors_per_descriptor=shape(144),
+                    gate_spans=[dict(after=b, count=30000) for b in range(15, 112, 28)])
+        reduced = transform(case, 100, 300)
+        self.assertEqual([b["count"] for b in reduced["consumer_spans"]],
+                         ([37900] + [37600]*15 + [38400]*12)*4)
+        self.assertEqual([g["count"] for g in reduced["gate_spans"]], [30200]*4)
+        self.assertEqual(spans[0]["count"], 40000)
+        spans[44]["calls"] = 24
+        with self.assertRaises(ValueError):
+            transform(case, 100, 300)
+
+    def test_resident_rate_uses_the_unchanged_probe_schedule(self):
+        modes = ["retimed", "resident", "adjusted"]
+        dense = dict(timing_usable=True, mode="image_c", cases=[dict(mode=m) for m in modes + modes[::-1]],
+                     retimed=dict(tile_launches=3072, compute_without_probe=4000000, activation_count=200),
+                     resident=dict(tile_launches=3072, compute_without_probe=3692800, activation_count=500))
+        self.assertEqual(dense_costs(dense), (100, 300))
+        dense["mode"] = "fallback"
+        with self.assertRaises(ValueError):
+            dense_costs(dense)
+
     def test_constant_length_center_keeps_full_k204_edges(self):
         self.assertEqual(shape(1), shape(144))
         self.assertNotEqual(shape(2), shape(204))
