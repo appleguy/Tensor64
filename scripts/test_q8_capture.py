@@ -315,7 +315,8 @@ def engine_fixture():
     return ("\n".join(lines + [sd.CADENCE_END]) + "\n").encode()
 
 
-def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False):
+def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False, window=False):
+    extent = extent or window
     consumer = consumer or volume or join
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT]
@@ -325,6 +326,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.CADENCE_PLAN)
     if extent:
         rows.append(sd.EXTENT_PLAN)
+    if window:
+        rows.append(sd.WINDOW)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -341,11 +344,11 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
     if join:
         plans = [(2097152, 32768)]
     if extent:
-        plans = [(0, 65536)] * 3
+        plans = [(0, 65536)] * (5 if window else 3)
     for plan, (bg, stride) in enumerate(plans):
         jobs = 153
         if extent:
-            kind, jobs = (("short", 153), ("natural", 28), ("uniform", 12))[plan]
+            kind, jobs = (("short", 153), ("natural", 28), ("uniform", 12), ("hybrid", 11), ("compact", 10))[plan]
             rows.append(f"SDOV,EXTENT,kind={kind},jobs={jobs}")
         if volume:
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
@@ -378,6 +381,10 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 previous = band
                 first_event = len(rows)
                 covered = 8192*done if jobs == 153 else 104448*done if jobs == 12 else sum(sizes[:done])
+                if jobs == 11:
+                    covered = 512 * sum(([102] + [256]*8 + [230, 68])[:done])
+                elif jobs == 10:
+                    covered = 512 * (144 + 256*(done-1)) if done else 0
                 if band < 28 and (done == jobs or (consumer or name.startswith("band")) and limit <= covered):
                     size = min(limit-pos, 131072-pos%131072)
                     rows.append(f"SDOV,PI,{key},kind=expert,index={band},part={part},"
@@ -441,7 +448,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    terminal = sd.JOIN_END if join else sd.CADENCE_END if cadence or volume or extent else sd.END
+    terminal = sd.WINDOW_END if window else sd.JOIN_END if join else sd.CADENCE_END if cadence or volume or extent else sd.END
     return ("\n".join(rows + [terminal]) + "\n").encode()
 
 
@@ -597,6 +604,7 @@ class Capture(unittest.TestCase):
                        "engine": b"T64STATUS1T64WORK1engine",
                        "stream": b"T64STATUS1T64WORK1stream",
                        "extent": b"T64STATUS1T64WORK1extent",
+                       "window": b"T64STATUS1T64WORK1window",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1020,6 +1028,23 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_sd_window_uses_an_independent_range_and_long_descriptors(self):
+        raw = sd_fixture(window=True)
+        result = self.invoke("window", output=raw)["result"]
+        self.assertEqual(result["file_sector"], 2448)
+        self.assertEqual(len(result["cases"]), 20)
+        for kind, expected in (("hybrid", 11), ("compact", 10)):
+            sectors = result["summary"][kind]["sectors"]
+            self.assertEqual((sum(sectors), max(sectors), len(sectors)), (2448, 256, expected))
+            for c in result["cases"]:
+                if c["geometry"] == kind:
+                    self.assertEqual((len(c["observed_ticks"]), len(c["transfers"])), (expected, 37))
+        self.invoke("idle", output=IDLE, start="window", after=self.out / "capture.json")
+        for old, new in ((b"offset=2448", b"offset=0"), (b"kind=hybrid,jobs=11", b"kind=compact,jobs=11"),
+                         (b"kind=compact,jobs=10", b"kind=compact,jobs=11")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("window", raw.replace(old, new, 1))
 
     def test_extent_byte_fences(self):
         raw = sd_fixture(extent=True)

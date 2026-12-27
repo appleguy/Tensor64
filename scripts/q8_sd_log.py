@@ -28,6 +28,10 @@ CASES = ("full0", "band1", "band2", "full3")
 SIZES = (52224,) * 16 + (34816,) * 12
 JOBS, JOB_BYTES, CREDITS = 153, 8192, 63
 EXTENTS = {"short": (16,)*153, "natural": (102,)*16 + (68,)*12, "uniform": (204,)*12}
+WINDOW = "SDOV,WINDOW,offset=2448,sectors=2448"
+WINDOW_END = "SDOV,END,mode=image_c,cases=20,errors=0"
+WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
+                  "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
 BASE, BG_OFFSET, BURST, PAGE = 0x02000000, 0x60000, 65536, 131072
 REASONS = {"sc64_signature", "list_unsupported", "expansion_pak", "rdram_allocation",
@@ -266,10 +270,11 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def _extent_trials(rows, lba):
+def _extent_trials(rows, lba, window):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
-    for kind, sectors in EXTENTS.items():
+    plans = WINDOW_EXTENTS if window else EXTENTS
+    for kind, sectors in plans.items():
         if record(next(rows, ""), "EXTENT", "kind jobs") != dict(kind=kind, jobs=len(sectors)):
             raise ValueError("incorrect SD extent geometry")
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
@@ -294,13 +299,14 @@ def _extent_trials(rows, lba):
         for policy, arm in (("full", group[::3]), ("band", group[1:3])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind]["full"]["total_count"] - summary[kind]["band"]["total_count"]
-    if next(rows, "") != CADENCE_END or next(rows, None) is not None:
+    if next(rows, "") != (WINDOW_END if window else CADENCE_END) or next(rows, None) is not None:
         raise ValueError("unexpected extent terminal or trailing records")
     return dict(mode="image_c", timing_usable=True, lba=lba, prefill_lba=source,
-                cases=cases, summary=summary)
+                cases=cases, summary=summary, **({"file_sector": 2448} if window else {}))
 
 
-def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False):
+def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False, window=False):
+    extent = extent or window
     consumer = consumer or volume or join
     rows = iter(lines)
     if next(rows, "") != BOOT:
@@ -309,12 +315,14 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong background cadence plan")
     if extent and next(rows, "") != EXTENT_PLAN:
         raise ValueError("wrong SD extent plan")
+    if window and next(rows, "") != WINDOW:
+        raise ValueError("wrong file window")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer or extent):
+        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer or extent) + int(window):
             raise ValueError("unexpected SD overlap fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False)
     f = record(next(rows, ""), "FILE", "lba sectors contiguous block")
@@ -322,7 +330,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba)
+        return _extent_trials(rows, lba, window)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]

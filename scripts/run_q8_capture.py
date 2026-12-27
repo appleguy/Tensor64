@@ -48,6 +48,7 @@ IMAGES = {
     "dense": (0x14c000, "fce65b339b1dc349fb7f8830d41d01b6a9cd059206308e8815ecf4d69993a4f2"),
     "checkpoint": (0x14c000, "cd01578ea688b4219c7f82243e49d51c569f3ea237d686e01b70c032c0e72416"),
     "extent": (507904, "e34d35fdbb96a553defc2b690b7fadcb5aa4927d55e68b1ec585b355f9c98740"),
+    "window": (507904, "7cb32afafa279c4c0d689e8404c9cc2fe454c34fa0f206b0f096e7b62c0fb5c1"),
     "checkpoint-text": (0x14c000, "83adaba33b21dadd693c90b0b3de4c9e9157f083e2a8eda8c2832709ff9faecd"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
