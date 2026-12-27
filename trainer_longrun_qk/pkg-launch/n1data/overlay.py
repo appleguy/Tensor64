@@ -1,8 +1,10 @@
 # Claude Sonnet 5.6 (tensor64-training-infra).
 """Rows that replace part of the last updates of a run (chat, facts), in the trainer's splice format."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
+import subprocess
 
 import numpy as np
 
@@ -20,10 +22,14 @@ def _bins(lengths):
     return [list(b) for b in binpacking.to_constant_volume(dict(enumerate(lengths.tolist())), CONTEXT)]
 
 
+def _index(prefix):
+    from megatron.core.datasets.indexed_dataset import IndexedDataset
+    return IndexedDataset(str(prefix))
+
+
 def _whole_index(prefix):
     """One sequence per document, one whole-document bin per row."""
-    from megatron.core.datasets.indexed_dataset import IndexedDataset
-    ds = IndexedDataset(str(prefix))
+    ds = _index(prefix)
     return ds, _bins(ds.sequence_lengths)
 
 
@@ -110,7 +116,7 @@ def _pack(ds, bins, *, qa, tokenizer=None, keep_prompt=None, seed=None):
     return out, stats
 
 
-def qa_rows(folder):
+def qa_rows(folder, indices=None):
     """Use the original one-pass Question/Answer index, one sequence per document."""
     manifest = folder / "manifest.json"
     meta = json.loads(manifest.read_bytes())
@@ -118,11 +124,29 @@ def qa_rows(folder):
             or meta["bin_sha256"] != sha(folder / "chat.bin") or meta["idx_sha256"] != sha(folder / "chat.idx")):
         raise ValueError("Expected a matching one-pass N1 Question/Answer index")
     prefix = folder / "chat"
-    planes, stats = whole_rows(prefix, None, qa=True)
+    expected = dict(documents=meta["unique_documents"], tokens=meta["unique_tokens"])
+    if meta["written"] != expected:
+        raise ValueError("Question/Answer coverage differs from the one-pass manifest")
+    if indices is None:
+        planes, stats = whole_rows(prefix, None, qa=True)
+    else:
+        ds = _index(prefix)
+        if len(ds) != expected["documents"] or sum(map(int, ds.sequence_lengths)) != expected["tokens"]:
+            raise ValueError("Original Question/Answer index differs from its manifest")
+        ids = np.asarray(list(indices))
+        if (ids.ndim != 1 or not ids.size or ids.dtype.kind not in "iu"
+                or ids[0] < 0 or ids[-1] >= len(ds) or np.any(ids[1:] <= ids[:-1])):
+            raise ValueError("Selected document IDs must be nonempty, unique and in source order")
+        docs = [ds[int(i)] for i in ids]
+        lengths = list(map(len, docs))
+        planes, stats = _pack(docs, _bins(lengths), qa=True)
+        selected = "".join(f"{i}\n" for i in ids).encode("ascii")
+        stats.update(original_documents=len(ds), selected_ids_sha256=subprocess.check_output(
+            ["zhash", "-"], input=selected).split()[0].decode("ascii"))
+        expected = dict(documents=len(docs), tokens=sum(lengths))
     eos = int(((planes[:, 1] == 0) & (planes[:, 4] == 1)).sum())
     tokens = int((planes[:, 0] != 0).sum()) + eos
-    if (eos != stats["documents"] or eos != meta["unique_documents"] or tokens != meta["unique_tokens"]
-            or meta["written"] != dict(documents=eos, tokens=tokens)):
+    if eos != stats["documents"] or expected != dict(documents=eos, tokens=tokens):
         raise ValueError("Question/Answer coverage differs from the one-pass manifest")
     stats.update(manifest_sha256=sha(manifest), eos_targets=eos, supervised_targets=int(planes[:, 4].sum()))
     return planes, stats, prefix
@@ -133,9 +157,20 @@ def openthink_rows(source, tokenizer, seed):
     if sha(tokenizer) != TOKENIZER_SHA:
         raise ValueError("OpenThink requires the N1 tokenizer")
     from tokenizers import Tokenizer
-    digest = sha(source)
-    with source.open(encoding="utf-8") as stream:
-        docs, mix = examples(stream, Tokenizer.from_file(str(tokenizer)), seed)
+    # A screening iterator may verify the upstream digest only as it exits.
+    # Consume it once and finish both checks before creating any output.
+    reader = source.open("rb") if isinstance(source, Path) else nullcontext(source)
+    with reader as stream, subprocess.Popen(["zhash", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        def hashed():
+            for line in stream:
+                proc.stdin.write(line)
+                yield line
+        docs, mix = examples(hashed(), Tokenizer.from_file(str(tokenizer)), seed)
+        proc.stdin.close()
+        result = proc.stdout.read()
+        if proc.wait():
+            raise RuntimeError("zhash failed for screened OpenThink rows")
+        digest = result.split()[0].decode("ascii")
     planes, stats = _pack(docs, _bins(list(map(len, docs))), qa=True)
     eos = int(((planes[:, 1] == 0) & (planes[:, 4] == 1)).sum())
     targets = int(planes[:, 4].sum())
@@ -143,10 +178,11 @@ def openthink_rows(source, tokenizer, seed):
         raise ValueError("OpenThink reply or EOS coverage changed during packing")
     stats.update(eos_targets=eos, supervised_targets=targets, openthink=mix,
                  jsonl_sha256=digest, tokenizer_sha256=TOKENIZER_SHA)
-    return planes, stats, source
+    return planes, stats, source if isinstance(source, Path) else None
 
 
-def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None, openthink=None, tokenizer=None):
+def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None, qa_indices=None,
+          openthink=None, tokenizer=None, screening=None):
     """sources: {name: (prefix, rows)}; whole: {name: (planes, stats, prefix)} from whole_rows. Returns the splice spec for resolved["data"]["splice"]."""
     info = resolved["data"]
     total = resolved["updates"] * ROWS_PER_STEP
@@ -154,6 +190,8 @@ def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None, 
     whole = whole or {}
     first, end = start, total
     finish = qa is not None or openthink is not None
+    if qa_indices is not None and qa is None:
+        raise ValueError("Selected IDs require an original Question/Answer index")
     if finish:
         if openthink is not None and (qa is not None or tokenizer is None):
             raise ValueError("Use --openthink with --tokenizer as the only reply source")
@@ -161,7 +199,14 @@ def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None, 
             raise ValueError("Use one Question/Answer source with the native N1 batch geometry")
         if info.get("splice") or sha(base / "manifest.json") != resolved["data_sha"]:
             raise ValueError("Question/Answer decay needs the original unspliced base")
-        whole = {"qa": qa_rows(qa) if qa is not None else openthink_rows(openthink, tokenizer, info["random_seed"])}
+        whole = {"qa": qa_rows(qa, qa_indices) if qa is not None
+                 else openthink_rows(openthink, tokenizer, info["random_seed"])}
+        if screening is not None or qa_indices is not None or (openthink is not None and not isinstance(openthink, Path)):
+            original = (screening or {}).get("source_sha256", "")
+            if (len(original) != 64 or any(c not in "0123456789abcdef" for c in original)
+                    or (qa is not None and original != whole["qa"][1]["manifest_sha256"])):
+                raise ValueError("Expected the screened source's original digest")
+            json.dumps(screening, allow_nan=False)
         # The parent pins the first batch. The terminal WSD update has zero LR.
         first += ROWS_PER_STEP
         end -= ROWS_PER_STEP
@@ -188,17 +233,18 @@ def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None, 
     for name, (p, stats, prefix) in whole.items():
         record["rows"][name] = len(p)
         if openthink is not None:
-            record["sources"][name] = dict(jsonl=str(prefix), whole=stats)
+            record["sources"][name] = dict(jsonl=str(prefix) if prefix else None, whole=stats)
         else:
             record["sources"][name] = dict(prefix=str(prefix), bin_sha256=sha(str(prefix)+".bin"), idx_sha256=sha(str(prefix)+".idx"), whole=stats)
     if finish:
+        if screening is not None:
+            record["sources"]["qa"]["screening"] = screening
         record["splice_sha256"] = sha(output / "splice.json")
     (output/"overlay.json").write_text(json.dumps(record, sort_keys=True, indent=2)+"\n")
     return splice
 
 
 if __name__ == "__main__":
-    from contextlib import nullcontext
     import tempfile
     p = argparse.ArgumentParser()
     p.add_argument("--arm", type=Path, required=True, help="resolved.json that gives updates, data path, seed and reader options")

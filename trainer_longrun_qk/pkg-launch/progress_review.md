@@ -55,6 +55,14 @@ The selector keeps the first fitting agreed answer per case- and whitespace-norm
 
 Read `overlay.json` at `sources.qa.whole.openthink` or the MLflow tag `tensor64.openthink.mix` for exclusions, unavailable traces, requested and realized counts, example share and supervised target share including EOS. The overlay manifest also records the source JSONL and tokenizer digests. Measure native answer quality against the shared control. A multiline training trace can contain a newline before the final answer, and the fixed scorer stops at that newline.
 
+### Screen in the producer without intermediate payloads
+
+Call `n1data.overlay.build(base, dict(resolved, updates=34816), {}, 2048, output, None, screening=metadata, **source)` with absolute `Path` objects for the original base and a new output. For indexed replies pass `source=dict(qa=folder, qa_indices=ids)` with increasing zero-based original sequence IDs. The original manifest and index stay intact. The selection digest covers one ASCII decimal ID and LF per retained document.
+
+For OpenThink pass `source=dict(openthink=screened_lines, tokenizer=tokenizer_path)`. Yield one complete JSONL record as bytes per iteration. The producer verifies the complete upstream digest before returning and raises on failure, including at EOF. The adapter hashes the exact screened stream as it consumes it. A producer exception prevents output creation. Use the direct iterator for streams because a shell pipe can hide upstream failure.
+
+Supply a JSON-safe `metadata` dictionary with `source_sha256` (original index manifest or original publisher file), source revision and exclusion counts. The generator can finalize these fields at EOF. The adapter records them under `sources.qa.screening` separately from the selected ID or screened JSONL digest in `sources.qa.whole`.
+
 Author · tensor64-lead (GPT-6 Astra High) · thread 01a2ae42-1118-7330-b05d-5223a6fe2e96
 
 Reply decay and OpenThink · tensor64-training-lead (Codex GPT-6) · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.14 and trial-dlq.12.21

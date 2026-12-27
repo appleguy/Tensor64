@@ -207,6 +207,58 @@ def openthink_finish(tmp_path, arm, monkeypatch):
     return finish
 
 
+def test_screened_sources_are_single_pass_and_bound(fork, indexed, tmp_path, monkeypatch):
+    arm, options, _ = fork
+    folder, docs, _ = indexed
+    resolved = dict(check_arm(arm)["resolved"], updates=STOP)
+
+    class Index(list):
+        sequence_lengths = list(map(len, docs))
+
+    monkeypatch.setattr(overlay, "_index", lambda prefix: Index(docs))
+    monkeypatch.setattr(overlay, "_bins", lambda lengths: [[i] for i in range(len(lengths))])
+    b, c = tmp_path / "b", tmp_path / "c"
+    meta = dict(source_sha256=sha256_file(folder/"manifest.json"), excluded=1)
+    for invalid in ([], [0, 0], [2, 1], [-1, 1], [3], [0.5]):
+        with pytest.raises(ValueError, match="document IDs"):
+            overlay.qa_rows(folder, invalid)
+    with pytest.raises(ValueError, match="original digest"):
+        overlay.build(tmp_path, resolved, {}, STEPS, b, None, qa=folder, qa_indices=[0, 2],
+                      screening=dict(source_sha256="0"*64))
+    assert not b.exists()
+    overlay.build(tmp_path, resolved, {}, STEPS, b, None, qa=folder, qa_indices=iter([0, 2]), screening=meta)
+    item = json.loads((b / "overlay.json").read_bytes())["sources"]["qa"]
+    assert item["screening"] == meta and item["whole"]["original_documents"] == 3
+    assert item["whole"]["selected_ids_sha256"] == subprocess.check_output(
+        ["zhash", "-"], input=b"0\n2\n").split()[0].decode()
+    assert item["whole"]["documents"] == 2 and item["whole"]["turns"] == 3
+    assert 16 not in np.load(b / "planes.npy")[:, 1]
+
+    openthink_finish(tmp_path, arm, monkeypatch)
+    screened = {}
+    lines = [(example(i)+"\n").encode() for i in range(50)]
+    def once(fail):
+        yield from lines
+        if fail:
+            raise RuntimeError("original verification failed at EOF")
+        screened.update(source_sha256="e"*64, excluded=12)
+    def stream(fail):
+        overlay.build(tmp_path, resolved, {}, STEPS, c, None, openthink=once(fail),
+                      tokenizer=tmp_path / "tokenizer.json", screening=screened)
+    with pytest.raises(RuntimeError, match="at EOF"):
+        stream(True)
+    assert not c.exists()
+    stream(False)
+    item = json.loads((c / "overlay.json").read_bytes())["sources"]["qa"]
+    assert item["jsonl"] is None and item["screening"] == screened
+    assert item["whole"]["jsonl_sha256"] == subprocess.check_output(
+        ["zhash", "-"], input=b"".join(lines)).split()[0].decode()
+    assert {p.name for p in c.iterdir()} == {"positions.npy", "planes.npy", "splice.json", "overlay.json"}
+    children = [longrun.Recipe(**options, finish=str(d) if d else None).resolve(arm)[0] for d in (None, b, c)]
+    assert len({child["run_id"] for child in children}) == 3
+    assert all(child["lineage"] == children[0]["lineage"] for child in children)
+
+
 @pytest.mark.parametrize("openthink", [False, True])
 def test_pinned_pair(fork, tmp_path, monkeypatch, openthink):
     arm, options, finish = fork
