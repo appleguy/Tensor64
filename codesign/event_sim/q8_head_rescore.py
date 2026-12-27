@@ -20,6 +20,9 @@ GROUP_SCALES = BLOCKS * LANES * 2
 SECTOR = 512
 THRESHOLDS = (0.05, 0.1, 0.25, 0.5)
 HELDOUT_GAP = 0.05
+# Same-linked 066262e0 selector calls over 128,000 B resident fixture logits.
+# Mean top-two minus mean top-one, including the top-two gate and return.
+MEASURED_SELECTOR_INCREMENT = {"scrambled": 61117.5, "ascending": 48474.25}
 
 
 @dataclass(frozen=True)
@@ -124,7 +127,7 @@ def _tail(ids, embedding_pi, placement, threshold):
 
 
 def estimate(steps, *, gap_threshold=None, placement="cart", rsp_cycles=(517, 517),
-             linked_selection=None):
+             linked_selection=None, measured_selection_fixture=None):
     """Cost ranked Q8 top four IDs and the absolute top1–top2 gap per step.
 
     Cart and SD stage grouped fallback reads after selection. Retained means
@@ -132,6 +135,10 @@ def estimate(steps, *, gap_threshold=None, placement="cart", rsp_cycles=(517, 51
     """
     if placement not in ("cart", "sd", "retained"):
         raise ValueError("expected cart, sd, or retained placement")
+    if measured_selection_fixture is not None and (
+        linked_selection is None or measured_selection_fixture not in MEASURED_SELECTOR_INCREMENT
+    ):
+        raise ValueError("measured selection requires linked selection and a known fixture")
     if gap_threshold is None:
         gap_threshold = 0.1 if linked_selection is None else HELDOUT_GAP
     if linked_selection is not None and gap_threshold != HELDOUT_GAP:
@@ -210,6 +217,21 @@ def estimate(steps, *, gap_threshold=None, placement="cart", rsp_cycles=(517, 51
                 schedule["ideal_overlap_count"], baseline["ideal_overlap_count"], average)),
             "steps": records,
         }
+        if measured_selection_fixture is not None:
+            aggregate = MEASURED_SELECTOR_INCREMENT[measured_selection_fixture]
+            # The measured call already includes the gate. The history
+            # only supplies fallback incidence and group addresses here.
+            fallback = tuple(
+                mean(row["known_tail_count"][i] - row["threshold_count"][i] for row in records)
+                if records else 0 for i in range(2)
+            )
+            arms[name]["measured_selection_serial"] = {
+                "evidence": "MEASURED-PHYS selector differential + SIM-UNVALIDATED fallback",
+                "fixture": measured_selection_fixture,
+                "selector_delta_including_gate_count": aggregate,
+                "fallback_mean_count": fallback,
+                "increment_mean_count": tuple(aggregate + cost for cost in fallback),
+            }
     return {
         "evidence": "SIM-UNVALIDATED", "count_hz": TICK_HZ, "placement": placement,
         "gap_threshold": gap_threshold, "vector_prep_count": prep,
@@ -231,6 +253,8 @@ def main():
     parser.add_argument("--gap", type=float, nargs="+")
     parser.add_argument("--linked-selection", type=Path,
                         help="JSON Count bounds for linked local scans, interleaved merges and gate")
+    parser.add_argument("--measured-selection", choices=MEASURED_SELECTOR_INCREMENT,
+                        help="add measured whole selector differential to the serialized comparison")
     parser.add_argument("--placement", choices=("cart", "retained", "sd"), default="cart")
     parser.add_argument("--details", action="store_true")
     args = parser.parse_args()
@@ -238,7 +262,8 @@ def main():
     linked = LinkedSelection(**json.loads(args.linked_selection.read_text())) if args.linked_selection else None
     gaps = args.gap or (THRESHOLDS if linked is None else (HELDOUT_GAP,))
     result = [estimate(steps, gap_threshold=gap, placement=args.placement,
-                       linked_selection=linked) for gap in gaps]
+                       linked_selection=linked, measured_selection_fixture=args.measured_selection)
+              for gap in gaps]
     if not args.details:
         for scenario in result:
             for arm in scenario["arms"].values():

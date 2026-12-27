@@ -69,3 +69,20 @@ class HeadRescore(unittest.TestCase):
         self.assertEqual(plan["merge_count"], (249 * 20, 249 * 20))
         self.assertEqual(plan["serial_count"], (7 + BANDS * 195 + 249 * 20,) * 2)
         self.assertEqual(plan["ideal_overlap_count"], (7 + 100 + 100 + 249 * 115,) * 2)
+
+    def test_measured_selector_is_serial_only_and_includes_gate(self):
+        linked = LinkedSelection((451, 451), (705, 705), (5, 5), (7, 7), (6, 8))
+        baseline = estimate(self.steps, linked_selection=linked)["arms"]["gap_top2"]
+        arm = estimate(
+            self.steps, linked_selection=linked, measured_selection_fixture="scrambled",
+        )["arms"]["gap_top2"]
+        measured = arm.pop("measured_selection_serial")
+        self.assertEqual(arm, baseline)
+        self.assertEqual(measured["fallback_mean_count"], (0, 0))
+        self.assertEqual(measured["increment_mean_count"], (61117.5, 61117.5))
+        triggering = [{**self.steps[0], "gap": .05}]
+        arms = estimate(
+            triggering, linked_selection=linked, measured_selection_fixture="ascending",
+        )["arms"]
+        self.assertEqual(arms["top2"]["measured_selection_serial"],
+                         arms["gap_top2"]["measured_selection_serial"])
