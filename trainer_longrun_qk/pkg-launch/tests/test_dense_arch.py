@@ -10,8 +10,9 @@ from training.longrun import L1, PACKAGE
 
 @pytest.mark.parametrize("arch", ["h1", "k1", "s1", "s2", "s3", "s4"])
 def test_dense_arch(arch):
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(PACKAGE), os.environ.get("PYTHONPATH", "")]))
     subprocess.run([sys.executable, "-B", __file__, arch, str(L1), "cpu"],
-                   cwd=PACKAGE, check=True, env=dict(os.environ, PYTHONPATH=str(PACKAGE)))
+                   cwd=PACKAGE, check=True, env=env)
 
 
 if __name__ == "__main__":

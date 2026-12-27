@@ -42,6 +42,7 @@ S1_MODEL = "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c"
 S2_MODEL = "69b018a8c321fc3d31a173d6b8d46172db72c783071ac2eac7bf6a1d83a2a60f"
 S34_MODEL = "2a41c540ba2f2ac54810678fdca243a50ec8e8216283073f84bf730c5cc9183f"
 S1_VOCAB_MODEL = "4c6fe7aba5adb120d7a1385b9c85ad08d4a3e1a1a8b9481d9a5f8813938c05f9"
+S1_REFINED_MODEL = "623b32f42b5281850540f5382621b9527cbb0481d67140cb4bcc8bce2dc43ecb"
 
 
 def file_sha256(path: Path) -> str:
@@ -53,7 +54,7 @@ def _verify_sha256(path: Path, expected: str) -> str:
     # Keep earlier source pins readable. Always report the bytes actually loaded.
     if (path.name == "model.py" and expected == _SOURCE_SHA256["model.py"]
             and actual in (GATED_MODEL, M1_MODEL, P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL, S1_MODEL,
-                           S2_MODEL, S34_MODEL, S1_VOCAB_MODEL)):
+                           S2_MODEL, S34_MODEL, S1_VOCAB_MODEL, S1_REFINED_MODEL)):
         return actual
     if path.name == "distributed.py" and expected == DENSE_DISTRIBUTED and actual == REPLY_DISTRIBUTED:
         return actual

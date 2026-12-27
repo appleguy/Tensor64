@@ -43,6 +43,9 @@ SCALED_GQA = DENSE_ARCH in ("s1", "s3", "s4")
 VOCAB = int(os.environ.get("T64_VOCAB_SIZE", "2048"))
 if VOCAB != 2048 and (DENSE_ARCH != "s1" or VOCAB not in (4100, 16384)):
     raise ValueError("Alternate vocabularies require native S1 with 4100 or 16384 assigned IDs")
+S1_REFINEMENT = os.environ.get("T64_S1_REFINEMENT", "")
+if S1_REFINEMENT and (VOCAB == 2048 or S1_REFINEMENT not in ("lexical-v13", "block-attnres")):
+    raise ValueError("Select one matched S1 refinement: lexical-v13 or block-attnres")
 if not SCALED_GQA and DENSE_ARCH not in ("", "h1", "k1", "s2"):
     raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
@@ -373,7 +376,7 @@ class Engram(nn.Module):
             key, value = qat.linear(self.key, features), qat.linear(self.value, features)
         gate = torch.sigmoid((rms(x) * rms(key)).sum(-1, keepdim=True) / math.sqrt(WIDTH))
         x = x + gate * value.float()
-        if not RF.ENGRAM_SITE2:
+        if not RF.ENGRAM_SITE2 and S1_REFINEMENT != "lexical-v13":
             return x
         if stored == width:  # reuse: the second site reads the same features
             return x, features
@@ -711,7 +714,7 @@ class ScaledAttention(Attention):
         if reuse_value:
             self.value_gain = nn.Parameter(torch.zeros(2))
 
-    def forward(self, z, geometry, history, first_value):
+    def forward(self, z, geometry, history, first_value, lexical=None):
         mask, cos, sin = geometry
         projections = (self.q(z), self.k(z), self.v(z))
         if hasattr(self, "canon"):
@@ -721,7 +724,22 @@ class ScaledAttention(Attention):
         k = rotate(self._qk_norm(k, self.k_norm), cos, sin)
         if first_value is not None:
             v = v + first_value * self.value_gain.to(v.dtype)[None, :, None, None]
+        if lexical is not None:
+            # Reuse the single block-2 lookup, after its causal filter and before its early gate.
+            gate = F.linear(z, self.lexical_gate[None]).sigmoid()
+            extra = gate * F.linear(lexical, self.lexical_value)
+            v = v + extra.unflatten(-1, (2, HEAD)).transpose(1, 2).to(v.dtype)
         return self._attend(q, k, v, z, mask, True), v
+
+
+def depth_mix(bank, partial, query):
+    """Block Attention Residuals (arXiv:2603.15031), independently at each token."""
+    values, keys = bank
+    # Completed groups are constant for eight sublayers. Only the active group changes.
+    with torch.autocast(query.device.type, enabled=False):
+        scores = torch.cat((keys @ query, (rms(partial) @ query).unsqueeze(-1)), dim=-1)
+        weights = scores.softmax(-1)
+        return (values * weights[..., :-1, None]).sum(-2) + weights[..., -1:] * partial
 
 
 class ScaledDense(nn.Module):
@@ -879,6 +897,12 @@ class R1(nn.Module):
             # Only S3 reuses the middle. Never register a module twice in the checkpoint.
             self.block_order = (*range(20), *range(4, 24)) if DENSE_ARCH == "s3" else tuple(range(len(blocks)))
             visits = len(self.block_order)
+            if S1_REFINEMENT == "lexical-v13":
+                self.dense[12].attention.lexical_value = nn.Parameter(torch.zeros(2 * HEAD, WIDTH))
+                self.dense[12].attention.lexical_gate = nn.Parameter(torch.zeros(WIDTH))
+            elif S1_REFINEMENT == "block-attnres":
+                # No choice before attention 1. The last query mixes the inputs to the head.
+                self.depth_queries = nn.ParameterList(nn.Parameter(torch.zeros(WIDTH)) for _ in range(2 * visits))
         elif DENSE_ARCH == "s2":
             if (EXPERTS, EXPERT_HIDDEN, TOPK, EXPERT_FORM) != (8, 384, 2, "std") or TILE <= 1:
                 raise ValueError("S2 requires tiled, fully private 8 × 384 experts with top 2")
@@ -923,21 +947,37 @@ class R1(nn.Module):
         loads = []
         x = self.embedding(ids)
         first_value = None
+        lexical = None
+        use_depth = S1_REFINEMENT == "block-attnres"
+        if use_depth:
+            completed = []
         order = self.block_order if SCALED_GQA else range(len(self.dense))
         for site, index in enumerate(order):
             block = self.dense[index]
             if DENSE_ARCH in ("s3", "s4") and site in (4, 20):
                 x = x + self.pass_vectors[(site - 4) // 16]
             # Norms, attention windows and fresh Q/K/V history belong to the visit.
-            z = norm_in(x, self.attention_gain[site])
+            source = depth_mix(bank, x, self.depth_queries[2 * site - 1]) if use_depth and site else x
+            z = norm_in(source, self.attention_gain[site])
             if isinstance(block, DeltaDense):
                 read = block.read(z, indexes, offsets).float()
             else:
                 geometry = global_ if site % period == period - 1 else local
-                read, value = block.attention(z, geometry, history, first_value)
+                read, value = block.attention(z, geometry, history, first_value, lexical if site == 12 else None)
                 if SCALED_GQA and site == 0:
                     first_value = value
-            x, h = add_norm(x, read, self.ffn_gain[site])
+            if use_depth:
+                if site % 4 == 0:
+                    # The first source is the embedding. Thereafter add one completed group.
+                    completed.append(x)
+                    values = torch.stack(completed, dim=-2)
+                    bank = values, rms(values)
+                    x = read.float()
+                else:
+                    x = x + read
+                h = norm_in(depth_mix(bank, x, self.depth_queries[2 * site]), self.ffn_gain[site])
+            else:
+                x, h = add_norm(x, read, self.ffn_gain[site])
             if isinstance(block.ffn, ScaledMoE):
                 ff, counts = block.ffn(h, indexes, self.route_offset[len(loads)])
                 loads.append(counts)
@@ -946,6 +986,10 @@ class R1(nn.Module):
             x = x + ff
             if site == 1:
                 x = self.engram(x, ids, pos)
+                if S1_REFINEMENT == "lexical-v13":
+                    x, lexical = x
+        if use_depth:
+            x = depth_mix(bank, x, self.depth_queries[-1])
         logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
         if VOCAB != 2048:
             # Exclude PAD, KLM's BOS, and alignment rows before CE, ARC or sampling.

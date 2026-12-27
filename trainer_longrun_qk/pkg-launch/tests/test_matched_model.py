@@ -10,10 +10,15 @@ from training.longrun import L1, PACKAGE
 
 def test_matched_s1_initialization_and_loss():
     digests = []
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(PACKAGE), os.environ.get("PYTHONPATH", "")]))
     for key in VOCABS:
-        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(PACKAGE), os.environ.get("PYTHONPATH", "")]))
-        out = subprocess.check_output([sys.executable, "-B", __file__, key], env=env, cwd=PACKAGE, text=True)
-        digests.append(out.splitlines()[-1])
+        runs = {}
+        for refinement in ("", "lexical-v13", "block-attnres"):
+            out = subprocess.check_output([sys.executable, "-B", __file__, key, refinement],
+                                          env=env, cwd=PACKAGE, text=True)
+            body, runs[refinement] = out.splitlines()[-1].split()
+            digests.append(body)
+        assert runs["lexical-v13"] == runs[""] != runs["block-attnres"]
     assert len(set(digests)) == 1 and len(digests[0]) == 64
 
 
@@ -22,11 +27,13 @@ if __name__ == "__main__":
     from training.fit import load_trainer
     from training.module import state_digest
 
-    v = VOCABS[sys.argv[1]]
+    v, refinement = VOCABS[sys.argv[1]], sys.argv[2] if len(sys.argv) > 2 else ""
     env = dict(T64_DENSE_ARCH="s1", T64_CONTEXT="512", T64_TOPK="0", T64_VOCAB_SIZE=str(v.size),
                T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh", T64_QK_NORM="1", T64_FUSED_ATTN="0",
                T64_ENGRAM_WIDTH="64", T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14", T64_OPT="muon")
     torch.set_num_threads(1)
+    if refinement:
+        env["T64_S1_REFINEMENT"] = refinement
     lib = load_trainer(L1, env, cpu=True)
     torch.manual_seed(73)
     net = lib.model.R1(gqa=True, grouped=True)
@@ -37,7 +44,10 @@ if __name__ == "__main__":
     keys, active = lib.model.ngram_keys(ids, pos)
     # The old 2048 stride aliases (18, 2057) with (19, 9) before hashing.
     assert keys[0, 1, 0] != keys[0, 4, 0] and not active[0, 3].any()
+    lookups = []
+    net.engram.register_forward_hook(lambda *_: lookups.append(1))
     logits = net(ids, seg, pos)[0][0]
+    assert len(lookups) == 1
     with torch.no_grad():
         prob = logits.softmax(-1)
         assert not prob[:, :v.eos].any() and not prob[:, v.size:].any() and prob[:, v.eos].all()
@@ -50,5 +60,39 @@ if __name__ == "__main__":
     loss.backward()
     grad = net.embedding.weight.grad
     assert grad.isfinite().all() and not grad[:v.eos].any() and not grad[v.size:].any() and grad[v.eos].any()
-    body = {k: t for k, t in net.state_dict().items() if k != "embedding.weight"}
-    print(state_digest(SimpleNamespace(state_dict=lambda: body), SimpleNamespace(state_dict=dict)))
+    body = {k: t for k, t in net.state_dict().items()
+            if k != "embedding.weight" and not k.startswith(("depth_queries.", "dense.12.attention.lexical_"))}
+    def digest(state):
+        return state_digest(SimpleNamespace(state_dict=lambda: state), SimpleNamespace(state_dict=dict))
+    original = digest(body)
+    if refinement:
+        opt, _, _ = lib.train.optimizers(net)
+        new = [p for k, p in net.named_parameters() if k not in body and k != "embedding.weight"]
+        for p in new:
+            assert p.grad is not None and p.grad.isfinite().all()
+            groups = (opt.muon if p.ndim == 2 else opt.adamw).param_groups
+            assert sum(q is p for group in groups for q in group["params"]) == 1
+        if refinement == "lexical-v13":
+            assert sum(p.numel() for p in new) == 66048
+            layer = net.dense[12].attention
+            assert layer.lexical_value.grad.any() and not layer.lexical_gate.grad.any()
+            # Isolate the later path through the same sparse lookup, even with the first value off.
+            with torch.no_grad():
+                layer.lexical_value.normal_(std=.01)
+                net.engram.value.weight.zero_()
+            net.zero_grad(set_to_none=True)
+            after = net(ids, seg, pos)[0][0]
+            after[live, 9].sum().backward()
+            assert layer.lexical_gate.grad.any() and net.engram.filter.grad.any()
+            assert net.engram.rows.weight.grad.coalesce().values().any()
+            with torch.no_grad():
+                alone = net(ids[:, 3:6], seg[:, 3:6], pos[:, 3:6])[0][0]
+                torch.testing.assert_close(after[3:6], alone, atol=2e-5, rtol=2e-5)
+        else:
+            assert len(new) == 48 and all(p.grad.any() for p in new)
+            sources, q = torch.randn(2, 3, 7, 512), torch.randn(512) * .05
+            normed = lib.model.rms(sources)
+            expected = ((normed @ q).softmax(-1)[..., None] * sources).sum(-2)
+            bank = (sources[..., :-1, :], normed[..., :-1, :])
+            torch.testing.assert_close(lib.model.depth_mix(bank, sources[..., -1, :], q), expected)
+    print(original, digest({"logits": logits}))
