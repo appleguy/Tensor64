@@ -3,7 +3,7 @@
 from math import ceil, isfinite
 
 from ..tick_e2e.sp_dma_count_spin import PARAMETERS, estimate_count
-from .projection_tick import TICK_HZ
+from .projection_tick import PI_MB_S, PI_SETUP_US, TICK_HZ, W8_MMAC_S
 from .resource_dag import Task, schedule_tasks
 
 ROWS, COLUMNS = 128, 768
@@ -15,7 +15,7 @@ OUTPUT_BYTES = BLOCKS_PER_CALL * LANES * 2 * 2
 SCALE_BYTES = ROWS * (COLUMNS // BLOCK) * 2
 BAND_BYTES = CALLS * WEIGHT_BYTES + SCALE_BYTES
 PI_LIMIT = 64 * 1024
-TARGET_TICKS = 70875  # 1.512 ms in CPU Count ticks.
+TARGET_TICKS = ceil(ROWS * COLUMNS * TICK_HZ / (W8_MMAC_S * 1e6))
 BAND_CPU = ("quantize", "activation_writeback", "winner")
 CALL_CPU = ("activation_copy", "weight_copy", "output_cache", "controller",
             "scale_and_reduce")
@@ -49,6 +49,11 @@ def layout():
     }
 
 
+def tuned_pi(*, separate_planes=False):
+    """Price an optional serialized refill using the existing tuned PI proxy."""
+    return PI_MB_S, PI_SETUP_US, separate_planes
+
+
 def predict(rsp_cycles, cpu=None, *, pi=None):
     """Price the synchronous band. CPU ranges are Count ticks per scope.
 
@@ -56,6 +61,7 @@ def predict(rsp_cycles, cpu=None, *, pi=None):
     are per invocation. Omitted terms stay unpriced. The direct DMA layout
     defaults to zero remaining staging copies. Controller is the
     exposed residual outside DMA command/observation and RSP polling overlap.
+    Charge output cache handling once, outside the DMA diagnostic envelope.
     Optional pi=(MB/s, setup_us, separate_planes) adds a serialized refill
     outside the resident interval. Omit pi when the parent already charges it.
     """
