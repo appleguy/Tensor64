@@ -103,6 +103,8 @@ IMAGES = {
     "head-banks": (0x6e0000, "c106e76842b7974637fdafafd0023466ae75be5eebd3b7f462d823e54883a591"),
     "pi-window": (0x6e0000, "f30b1690a291e2b9864fad8088f90db2e3d503129c3a8582bcc9449d7009ec5e"),
     "pi-vi": (0x6e0000, "720ae93ea3cd04963f7955797dbf515b3870a3d5cf74f2422dbce85a34b7d60b"),
+    "pi-origin": (0x6e0000, "d6c17eca8f160896236928d80f0b15bdedf203d2fc68e609ba5cb44e1ddc0ed0"),
+    "pi-far": (0x6e0000, "59b0b99960f616ff2882c9e964f6c4cce36cadab85f717da0464b5852edb3c65"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).

@@ -35,7 +35,13 @@ def _config(rows, name, when):
     return state
 
 
-def _vi_target(band, high):
+def _vi_target(band, high, origin_test=False):
+    if origin_test:
+        if band < 8:
+            return (0x200000 if high ^ (band >= 4) else 0x100000) + (band % 4)*0xe000
+        if band < 17:
+            return 0x080000 + (band-8)*0xe000
+        return 0x138000 + (band-17)*0xd000
     if band < 8:
         upper = high ^ (band >= 4)
         start, local = (0x180000 if upper else 0x80000), band % 4
@@ -107,7 +113,8 @@ def fragments(vi=None):
         while offset < 52224:
             cart = 0x10087000 + 52224*band + offset
             size = min(52224-offset, PAGE-cart%PAGE)
-            dram = 0x3b000+0xd000*band if vi is None else _vi_target(band, vi["dram"] == "high")
+            dram = (0x3b000+0xd000*band if vi is None else
+                    _vi_target(band, vi["dram"] == "high", vi.get("origin_test", False)))
             yield band, cart, dram+offset, size
             offset += size
 
@@ -177,7 +184,7 @@ def _join(item, stamps, pi, vi=None):
         item["vi"] = vi
 
 
-def verify(lines, *, video=False):
+def verify(lines, *, video=False, origin_test=False):
     rows = deque(lines)
     image = pipe._read(deque([engine._pop(rows).split(",")]), "IMAGE", "mode boot tuned fast_raw trace_raw ok")
     if ((image["boot"], image["tuned"], image["ok"]) != (0x03071240, 0x000f0028, 1)
@@ -196,6 +203,8 @@ def verify(lines, *, video=False):
     for i, name in enumerate(() if fallback else (VI_NAMES if video else NAMES)):
         vi = dict(dram="high" if name.startswith("high") else "low",
                   target=196 if "196" in name else 430) if video else None
+        if origin_test:
+            vi["origin_test"] = True
         n = 8 if video else int(name[1])
         pages, source = _pages(rows, name, base, n, vi)
         if poison is not None and source != poison:

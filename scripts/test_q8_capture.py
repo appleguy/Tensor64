@@ -1596,6 +1596,8 @@ class Capture(unittest.TestCase):
                        "head-banks": b"T64STATUS1T64WORK1head-banks",
                        "pi-window": b"T64STATUS1T64WORK1pi-window",
                        "pi-vi": b"T64STATUS1T64WORK1pi-vi",
+                       "pi-origin": b"T64STATUS1T64WORK1pi-origin",
+                       "pi-far": b"T64STATUS1T64WORK1pi-far",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -2006,6 +2008,22 @@ class Capture(unittest.TestCase):
         starts = sorted(min(dram for i,_,dram,_ in a if i == band) for band in range(32))
         self.assertEqual(len(starts), 32)
         self.assertTrue(all(y-x >= 52224+32 for x,y in zip(starts,starts[1:])))
+
+    def test_origin_quartets_match_low_bits_and_clear_display(self):
+        w = runner.logs.q8_window_log
+        seen = []
+        for side,base in (("low",0x100000),("high",0x200000)):
+            pi = list(w.fragments(dict(dram=side,origin_test=True)))
+            seen.append(pi)
+            self.assertEqual(pi[0][2],base)
+            self.assertEqual(len(pi),43)
+            starts = sorted(min(dram for i,_,dram,_ in pi if i == band) for band in range(32))
+            self.assertGreaterEqual(starts[0]-16, 0x7f800)
+            self.assertLessEqual(starts[-1]+52224+16,0x244000)
+            self.assertTrue(all(y-x>=52224+32 for x,y in zip(starts,starts[1:])))
+        for (i,cart,dram,n),(j,other,alt,k) in zip(*seen,strict=True):
+            self.assertEqual((i,cart,n),(j,other,k))
+            self.assertEqual(alt-dram,0x100000 if i<4 else (-0x100000 if i<8 else 0))
 
     def test_window_fragment_join_order_across_wrap(self):
         w = runner.logs.q8_window_log
