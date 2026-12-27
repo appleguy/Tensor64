@@ -14,7 +14,7 @@ IDLE_COUNT = 2344
 
 
 def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
-           publication_feedback=True):
+           publication_feedback=True, final_publication_floor=None):
     """Price legal host actions against observed HEAD stamps as visibility proxies."""
     ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
     fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
@@ -26,6 +26,8 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             or [r["jobs"] for r in publications] != [11, 6, 5]
             or len(observed_proxy) != 22 or min(gate_counts) < 0):
         raise ValueError("expected verified two-expert single-slice case and nonnegative gate cost")
+    if final_publication_floor is not None and final_publication_floor < 0:
+        raise ValueError("final publication floor must be nonnegative")
     parts = [[] for _ in consumers]
     nested = []
     for r in case["transfers"]:
@@ -46,6 +48,8 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
     heads, prefixes, gates, batches, starts = [], [], [], [], []
     polls = empties = idle_polls = 0
     carried = False
+    final_release = {"eligible": None, "last_deferred": None, "test": None,
+                     "unpublished_idle_count": 0}
 
     def poll():
         nonlocal now, head, polls, empties
@@ -60,7 +64,7 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             heads.append(now)
         empties += int(head == before)
 
-    def publish_b():
+    def publish_b(index):
         nonlocal now, sent
         if sent == 11 and head >= 9 and offset >= 1382 * 512:
             now += publications[1]["count"]
@@ -71,6 +75,14 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             observed_proxy[11:] = [t + delay for t in observed_proxy[11:]]
             sent += 6
         if sent == 17 and offset >= ends[-1]:
+            if final_publication_floor is not None:
+                attempt = {"band": index, "tick": now}
+                if final_release["eligible"] is None:
+                    final_release["eligible"] = attempt
+                if now < final_publication_floor:
+                    final_release["last_deferred"] = attempt
+                    return
+                final_release["test"] = attempt
             now += publications[2]["count"]
             batches.append(now)
             # A late second publication can exhaust the first B batch.
@@ -81,21 +93,28 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
     for index, consumer in enumerate(consumers):
         expert, band = divmod(index, len(EXPERT_BANDS))
         fence = expert * 11 + fences[band]
-        publish_b()
+        publish_b(index)
         while head < fence:
             if head == sent:
-                raise ValueError("current band requires an unpublished descriptor")
+                if (final_publication_floor is None or sent != 17
+                        or now >= final_publication_floor):
+                    raise ValueError("current band requires an unpublished descriptor")
+                delay = min(IDLE_COUNT, final_publication_floor - now)
+                now += delay
+                final_release["unpublished_idle_count"] += delay
+                publish_b(index)
+                continue
             now += IDLE_COUNT
             idle_polls += 1
             poll()
-            publish_b()
+            publish_b(index)
         for part, duration, size in parts[index][int(carried):]:
             now += duration
             if expert == 0:
                 offset += size
             poll()
             if part + 1 < len(parts[index]):
-                publish_b()
+                publish_b(index)
         carried = (lookahead and band + 1 < len(fences)
                    and head >= expert * 11 + fences[band + 1])
         if carried:
@@ -113,9 +132,12 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             duration = gate_counts[expert]
             gates.append((now, now + duration))
             now += duration
-    return dict(wall=now, heads=heads, prefixes=prefixes, gates=gates, publications=batches,
-                polls=polls, empty_polls=empties, idle_polls=idle_polls,
-                first_down_consume=[starts[i + 1] for i in GATE_AFTER])
+    result = dict(wall=now, heads=heads, prefixes=prefixes, gates=gates, publications=batches,
+                  polls=polls, empty_polls=empties, idle_polls=idle_polls,
+                  first_down_consume=[starts[i + 1] for i in GATE_AFTER])
+    if final_publication_floor is not None:
+        result["final_release"] = final_release
+    return result
 
 
 def compare(payload, costs):
