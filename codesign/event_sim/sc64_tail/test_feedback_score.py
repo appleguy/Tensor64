@@ -1,7 +1,7 @@
 """Offline controller pricing, with synthetic legal polls and missed probes."""
 import unittest
 
-from .feedback_score import BLOCKS, PATTERNS, OBSERVE, score
+from .feedback_score import BLOCKS, PATTERNS, OBSERVE, GATES, score
 
 
 def examples():
@@ -34,6 +34,32 @@ def examples():
 
 
 class FeedbackScore(unittest.TestCase):
+    def test_priced_blocks_use_the_real_poll_delay(self):
+        capture, prior = examples()
+        src = capture["cases"][0]
+        rows = []
+        for b,policy in enumerate(("fixed8","priced","priced","fixed8")):
+            for j,gate in enumerate(GATES):
+                first = gate+120
+                end = first+100
+                # Single successful observation and a zero drain.
+                facts = dict(block=b,position=j,policy=policy,pattern="j",target=gate,
+                             issued=8,ready=8,clean=0,strikes=0,wait=0,
+                             next_n=8,next_clean=0,next_strikes=0,decision_count=9)
+                rows.append(dict(src,case=f"w{len(rows):02d}",poll_total=1,first_head=8,
+                                 second_start=1350100,second_done=1900000,first_sample=first,
+                                 last_sample=end,guest_count=100+end,wall_count=120+end,
+                                 polls=[dict(index=0,head=8,lo=100+first,hi=100+end)],feedback=facts))
+        capture["cases"] = rows
+        self.assertEqual(score(capture,prior,priced=True)["metrics"]["saved_jobs"],0)
+        rows[11]["feedback"]["wait"] = 10
+        with self.assertRaisesRegex(ValueError,"does not replay"):
+            score(capture,prior,priced=True)
+        rows[11]["feedback"]["wait"] = 0
+        rows[11]["second_done"] = rows[11]["first_sample"]+1
+        with self.assertRaisesRegex(ValueError,"PI still occupied"):
+            score(capture,prior,priced=True)
+
     def test_policy_cost_paid_once(self):
         result = score(*examples())
         m = result["metrics"]
