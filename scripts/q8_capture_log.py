@@ -113,6 +113,7 @@ TERMINALS = {
     "packet-layout": q8_pipe_log.END,
     "packet-path": q8_pipe_log.END,
     "packet-scope": q8_pipe_log.END,
+    "packet-fixed": q8_pipe_log.END,
     "pi-projection": q8_pipe_log.END,
     "pi-scatter": q8_pipe_log.END,
     "head-sd": q8_pipe_log.END,
@@ -292,15 +293,16 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_window_log.verify(relevant, priced=True)
     retry = fixture in ("packet-retry", "packet-layout")
     path = fixture == "packet-path"
-    full = retry or path or fixture in ("full-head", "full-resident", "full-packet")
-    resident = retry or path or fixture in ("period-resident", "full-resident", "full-packet")
+    fixed = fixture == "packet-fixed"
+    full = retry or path or fixed or fixture in ("full-head", "full-resident", "full-packet")
+    resident = retry or path or fixed or fixture in ("period-resident", "full-resident", "full-packet")
     tiled = full or resident or fixture in ("period-tile", "period-tile-clear", "period-tile-lean")
     if tiled or fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text", "period"):
         return q8_pipe_log.verify(relevant, tuned=fixture != "pipe", dense=fixture == "dense",
                                   checkpoint=fixture in ("checkpoint", "checkpoint-text"),
                                   period=fixture == "period", pipeline=tiled, lean=fixture == "period-tile-lean",
                                   full=full, resident=resident, packet=fixture == "full-packet",
-                                  retry=retry, path=path)
+                                  retry=retry, path=path, fixed=fixed)
     if fixture in ("sd", "cadence", "consumer", "volume", "join", "extent", "window", "sd-rsp", "sd-look"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join", extent=fixture == "extent",

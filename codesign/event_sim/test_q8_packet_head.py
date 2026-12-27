@@ -97,6 +97,32 @@ class FullPackets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nested"):
             score(record)
 
+    def test_fixed_single_observation_contrasts(self):
+        raw = dense_fixture(full=True, resident=True, fixed=True)
+        record = runner.logs.verify("packet-fixed", raw)
+        pipe = runner.logs.q8_pipe_log
+        fixed = dict(control=pipe.PACKET_TILES, alternate_single=pipe.PACKET_SINGLE,
+                     primary=list(pipe.PACKET_EARLY))
+        estimate = dict(saved_ms=1, hits=180, retries=0, suffix_ms=30)
+        prior = dict(old_reference_replay=dict(frozen_fast=dict(central=dict(
+            control=estimate, single=estimate, primary_only=estimate))))
+        for i, charge in enumerate((1100, 500, 100, 200, 500, 1000)):
+            c = record["cases"][i]
+            c["total"] += charge
+            c["counts"]["other"] += charge
+            c["counts"]["through_merge"] += charge
+        scored = score(record, prior, fixed=fixed)
+        self.assertEqual(scored["metrics"]["single_saved"], 550)
+        self.assertEqual(scored["metrics"]["primary_saved"], 350)
+        self.assertEqual(scored["metrics"]["combined_saved"], 900)
+        self.assertEqual(scored["predictions"]["central_primary_only"]["measured_retries"], 0)
+        self.assertEqual(len(scored["fixed_splits"]), 196)
+        with self.assertRaisesRegex(ValueError, "control schedules"):
+            score(record, retry=True, fixed=fixed)
+        fixed["primary"][5] = 48
+        with self.assertRaisesRegex(ValueError, "checkpoint"):
+            score(record, fixed=fixed)
+
     def test_boot_and_wrong_order(self):
         record = self.fixture()
         record["mode"] = "boot"

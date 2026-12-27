@@ -17,6 +17,7 @@ from .q8_head_band import TICK_HZ
 ORDER = "abccba"
 RETRY_ORDER = "cdeedc"
 PATH_ORDER = "fceecf"
+FIXED_ORDER = "cdppdc"
 BANDS = 250
 BYTES = 104448
 SPLITS = 196
@@ -120,17 +121,37 @@ def layout_contrasts(control, cases):
     return results
 
 
-def score(record, prior=None, reference=None, *, retry=False, path=False, layout_control=None):
-    if path and (retry or layout_control is not None):
+def fixed_splits(cases, tables):
+    """Match each transfer by incoming band. No retry or ranking by hit count."""
+    keys = {"c":"control", "d":"alternate_single", "p":"primary"}
+    rows = []
+    for columns in zip(*(case["cuts"] for case in cases), strict=True):
+        band = columns[0]["band"]
+        row = dict(band=band, residue=band % 64, second_bytes=columns[0]["second_bytes"])
+        for case, cut in zip(cases, columns, strict=True):
+            mode = case["mode"]
+            if ("initial_tile" in cut or cut["tile"] != tables[keys[mode]][band % 64]
+                    or cut["band"] != band or cut["second_bytes"] != row["second_bytes"]):
+                raise ValueError("fixed checkpoint or geometry mismatch")
+            row.setdefault(mode, []).append(cut)
+        rows.append(row)
+    return rows
+
+
+def score(record, prior=None, reference=None, *, retry=False, path=False, fixed=None, layout_control=None):
+    if sum((path, retry, fixed is not None)) > 1 or (layout_control is not None and not retry):
         raise ValueError("different control schedules")
-    order = PATH_ORDER if path else RETRY_ORDER if retry else ORDER
+    order = FIXED_ORDER if fixed is not None else PATH_ORDER if path else RETRY_ORDER if retry else ORDER
+    followup = retry or path or fixed is not None
     if (record["mode"] != "image_c" or not record["timing_usable"]
             or record["rows"] != 32000 or len(record["cases"]) != len(order)):
         raise ValueError("need six physical sweeps")
     cases = [split_case(c, record["vector_prep"]["total"]) for c in record["cases"]]
     if [(x["index"], x["mode"]) for x in cases] != list(enumerate(order)):
         raise ValueError("expected the packet mirror")
-    if (retry or path) and prior:
+    if fixed is not None:
+        splits = fixed_splits(cases, fixed)
+    elif (retry or path) and prior:
         for case in cases:
             primary, second = prior["plans"][dict(c="control", f="control", d="single", e="retry")[case["mode"]]]
             for cut in case["cuts"]:
@@ -151,7 +172,7 @@ def score(record, prior=None, reference=None, *, retry=False, path=False, layout
         for name in ("head", "sweep", "hits"):
             metrics[f"{arm}_{name}"] = mean(c[name] for c in group)
         metrics[f"{arm}_ms"] = metrics[f"{arm}_head"]/PER_MS
-        if retry or path:
+        if followup:
             extra = [cut for c in group for cut in c["cuts"] if "initial_tile" in cut]
             metrics[f"{arm}_retries"] = len(extra)/len(group)
             metrics[f"{arm}_retry_hits"] = sum(p["hit"] for p in extra)/len(group)
@@ -163,6 +184,8 @@ def score(record, prior=None, reference=None, *, retry=False, path=False, layout
     pairs = {}
     names = ("single","retry","combined") if retry else ("packet","retime","combined")
     comparisons = dict(zip(names, ((0,1),(1,2),(0,2)), strict=True))
+    if fixed is not None:
+        comparisons = {"single": (0,1), "primary": (1,2), "combined": (0,2)}
     if path:
         # Positive fast is c minus f at the same C checkpoints. Positive
         # retime is f minus e, including any new observation and callback.
@@ -175,7 +198,7 @@ def score(record, prior=None, reference=None, *, retry=False, path=False, layout
         for k in pair[0]["terms"]:
             metrics[f"{name}_{k}"] = mean(p["terms"][k] for p in pair)
         metrics[f"{name}_wins"] = sum(p["saved"] > 0 for p in pair)
-    if (retry or path) and reference is not None:
+    if followup and reference is not None:
         for arm in order[:3]:
             for old in ("a","c"):
                 metrics[f"prior_{old}_minus_{arm}_ms"] = reference["metrics"][old+"_ms"]-metrics[arm+"_ms"]
@@ -185,11 +208,16 @@ def score(record, prior=None, reference=None, *, retry=False, path=False, layout
         for arm in "abc":
             metrics[f"prior_minus_{arm}_ms"] = base/PER_MS - metrics[f"{arm}_ms"]
     predictions = {}
-    if (retry or path) and prior:
+    if followup and prior:
         baseline = "f" if path else "c"
-        forecast = (("control", "f"), ("retry", "e")) if path else (
-            ("control", "c"), ("single", "d"), ("retry", "e"))
-        for price, plans in prior["heldout"]["results"].items():
+        if fixed is not None:
+            forecast = (("control", "c"), ("single", "d"), ("primary_only", "p"))
+            scenarios = prior["old_reference_replay"]["frozen_fast"]
+        else:
+            forecast = (("control", "f"), ("retry", "e")) if path else (
+                ("control", "c"), ("single", "d"), ("retry", "e"))
+            scenarios = prior["heldout"]["results"]
+        for price, plans in scenarios.items():
             for plan, arm in forecast:
                 p = plans[plan]
                 measured = (metrics[baseline+"_sweep"]-metrics[arm+"_sweep"])/PER_MS
@@ -214,9 +242,9 @@ def score(record, prior=None, reference=None, *, retry=False, path=False, layout
                   scope="Count except _ms. Synthetic 32,000-row projection, same packed PI addresses. "
                         "One preparation, kernel, preload, sweep and global merge. "
                         "Separate prior comparison is across binaries.")
+    if fixed is not None:
+        result["fixed_splits"] = splits
     if layout_control is not None:
-        if not retry:
-            raise ValueError("layout comparison requires retry mirror")
         rows = result["layout"] = layout_contrasts(layout_control, cases)
         for arm in RETRY_ORDER[:3]:
             matched = [row for row in rows if row["mode"] == arm]
@@ -232,12 +260,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--retry", action="store_true", help="score the CDEEDC checkpoint experiment")
     p.add_argument("--path", action="store_true", help="score matched control paths in FCEECF order")
+    p.add_argument("--fixed", type=Path, help="frozen checkpoint tables for CDPPDC, one probe per split")
     p.add_argument("--layout-control", type=Path, help="earlier CDEEDC score before relocating data")
     for name in ("capture", "prior", "reference", "metrics"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
     result = score(*(json.loads(f.read_text()) for f in (args.capture, args.prior, args.reference)),
                    retry=args.retry, path=args.path,
+                   fixed=json.loads(args.fixed.read_text()) if args.fixed else None,
                    layout_control=json.loads(args.layout_control.read_text()) if args.layout_control else None)
     args.metrics.write_text(json.dumps(result["metrics"], indent=2, allow_nan=False)+"\n")
     print(json.dumps(result, indent=2, allow_nan=False))

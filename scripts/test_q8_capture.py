@@ -225,14 +225,14 @@ def scope_fixture():
 
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
                   resident=False, banks=False, projection=False, scatter=False, packet=False, retry=False,
-                  path=False):
+                  path=False, fixed=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
     n = 250 if full else 64 if period else 8
     checkpoint = checkpoint or period
     rows = pipe_fixture(tuned=True).decode().splitlines()[:13]
-    if packet or retry or path:
+    if packet or retry or path or fixed:
         rows = rows[10:]
     rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
     rows.append(f"Q8PIPE,LAYOUT,base=0x10080000,stride=104448,bands={n},page=131072")
@@ -256,6 +256,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                     modes = ("c", "d", "e", "e", "d", "c")
                 if path:
                     modes = ("f", "c", "e", "e", "c", "f")
+                if fixed:
+                    modes = ("c", "d", "p", "p", "d", "c")
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
@@ -271,6 +273,9 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
         if path:
             rows.append("Q8PIPE,PATH_PLAN,order=f/c/e/e/c/f,"
                         "f=fast_control,c=retry_control,e=fast_primary_retry")
+        if fixed:
+            rows.append("Q8PIPE,FIXED_PLAN,order=c/d/p/p/d/c,"
+                        "c=control,d=alternate_single,p=primary")
     for p, mode in enumerate(modes):
         total = n*1000
         key = f"pass={p},mode={mode}"
@@ -305,7 +310,7 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                     tile = runner.logs.q8_pipe_log.PACKET_TILES[band % 64]
                 elif mode == "d":
                     tile = runner.logs.q8_pipe_log.PACKET_SINGLE[band % 64]
-                elif mode == "e":
+                elif mode in ("e", "p"):
                     tile = runner.logs.q8_pipe_log.PACKET_EARLY[band % 64]
                 lo = 1000*band-400
                 if mode == "e" and band % 3 and runner.logs.q8_pipe_log.PACKET_RETRY[band % 64]:
@@ -1930,6 +1935,7 @@ class Capture(unittest.TestCase):
                        "packet-layout": b"T64STATUS1T64WORK1packet-layout",
                        "packet-path": b"T64STATUS1T64WORK1packet-path",
                        "packet-scope": b"T64STATUS1T64WORK1packet-scope",
+                       "packet-fixed": b"T64STATUS1T64WORK1packet-fixed",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
                   "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
@@ -2709,6 +2715,21 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("packet-path", raw.replace(old, new, 1))
+
+    def test_packet_fixed_controls_and_no_retry(self):
+        raw = dense_fixture(full=True, resident=True, fixed=True)
+        result = self.invoke("packet-fixed", output=raw)["result"]
+        self.assertEqual([c["mode"] for c in result["cases"]], list("cdppdc"))
+        self.assertTrue(all(not s["retry_tile"] for s in result["splits"]))
+        self.assertEqual(result["p"]["retries"], 0)
+        self.assertEqual(result["single_saved"]["wall"] + result["primary_saved"]["wall"],
+                         result["saved"]["wall"])
+        for old, new in ((b"p=primary", b"p=primary_retry"),
+                         (b"PROBE,pass=2,band=2", b"RETRY,pass=2,band=2"),
+                         (b"pass=2,band=5,tile=1,", b"pass=2,band=5,tile=48,")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("packet-fixed", raw.replace(old, new, 1))
 
     def test_packet_scope_pairing_and_interaction(self):
         from codesign.event_sim.q8_packet_scope import score
