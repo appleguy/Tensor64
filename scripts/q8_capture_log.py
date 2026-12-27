@@ -23,6 +23,7 @@ import q8_issue_log  # noqa: E402
 
 TERMINALS = {
     "issue": q8_issue_log.END,
+    "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
     "reduce": "Q8,END,pass=1,errors=0",
     "padded": "Q8,END,pass=1,errors=0",
@@ -198,8 +199,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
-    if fixture == "issue":
-        return q8_issue_log.verify(relevant)
+    if fixture in ("issue", "packet"):
+        return q8_issue_log.verify(relevant, packet=fixture == "packet")
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return q8_pi_log.verify(relevant, phase=fixture == "phase", mixed=fixture == "mixed",
                                 anchor=fixture == "anchor", dither=fixture == "dither",

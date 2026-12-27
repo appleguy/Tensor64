@@ -20,6 +20,13 @@ def sample():
 
 
 class IssueTests(unittest.TestCase):
+    def test_separate_kernels(self):
+        packet = sample().replace(b"imem=0", b"imem=0,packet=biased")
+        self.assertEqual(capture.verify("packet", packet)["mode"], "packet")
+        for kind, rows in (("packet", sample()), ("issue", packet)):
+            with self.assertRaises(ValueError):
+                capture.verify(kind, rows)
+
     def test_equal_work(self):
         data = capture.verify("issue", sample().replace(b"\nQ8,", b"\n\x00Q8,"))
         self.assertEqual([x["case"] for x in data["cases"]], list(issue.ARMS))

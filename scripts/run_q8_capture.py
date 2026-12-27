@@ -26,6 +26,7 @@ import q8_capture_log as logs  # noqa: E402
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
     "issue": (376832, "4ac9244af3ff15869fe0fec27f86863f77d0deaa9f2658db046c27864cab47e7"),
+    "packet": (376832, "c929f096ef7e1e2cfad028916ba6ec266d0867e64d98e5646e6ef6659d13f802"),
     "idle": (131072, "8d6d74d3ca20ffa012089ba9bd24532344062bde789c68ae52cb19bc3cc5dc66"),
     "reduce": (540672, "6530bc988b9affaa2794a189794330ab93cc9999a9d86d878fdbee6c9e96a541"),
     "select": (262144, "30a3e8e5caf12cd5b3d9187032398ca16acc6b165631db916b26af7294eef76b"),

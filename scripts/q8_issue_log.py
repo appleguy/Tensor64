@@ -27,9 +27,10 @@ def _fields(records, prefix, expected):
     return result
 
 
-def verify(lines):
+def verify(lines, *, packet=False):
     records = iter(lines)
-    if next(records, None) != PLAN:
+    expected_plan = PLAN + (",packet=biased" if packet else "")
+    if next(records, None) != expected_plan:
         raise ValueError("wrong Q8 issue order, widths or repeat count")
     cases = []
     for arm in ARMS:
@@ -53,5 +54,5 @@ def verify(lines):
         cases.append({"case": arm, "raw": raw, "bands": bands})
     if next(records, None) != END or next(records, None) is not None:
         raise ValueError("expected a single final Q8 issue terminal")
-    return {"mode": "issue", "cases": cases, "timing_usable": True,
+    return {"mode": "packet" if packet else "issue", "cases": cases, "timing_usable": True,
             "unit": "Count", "repeats": REPEATS, "logits": len(ARMS) * 2 * 128}
