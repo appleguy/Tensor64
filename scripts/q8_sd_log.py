@@ -38,6 +38,11 @@ LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,"
              "release=band,depth=1,chunk=file_first")
 LOOK_CASES = ("serial0", "look1", "look2", "serial3")
 WATCH_PLAN = "SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010"
+LIVE_CASES = ("base0", "live1", "live2", "base3")
+LIVE_LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,"
+                  "release=band,depth=1,chunk=file_first")
+LIVE_PLAN = "SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all"
+LIVE_SMOKE = "SDOV,RSP_LIVE_SMOKE,bands=28,logits=1792,scales=65536,errors=0"
 WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
                   "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
@@ -124,7 +129,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
     head_lo = []
     polls, cpu, idle = [], [], []
     joins, need_poll = [], False
-    prefetch = look and name.startswith("look")
+    prefetch = look and (name.startswith("look") or name in LIVE_CASES)
     prefixes = []
     issued = poll_busy = head_batches = last = background = part = offset = 0
     cut = SIZES[0]
@@ -355,7 +360,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None):
+def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live=False):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
     plans = WINDOW_EXTENTS if window else EXTENTS
@@ -366,7 +371,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None):
             raise ValueError("incorrect SD extent geometry")
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
         group = []
-        names = LOOK_CASES if look else CASES
+        names = LIVE_CASES if live else LOOK_CASES if look else CASES
         for i, name in enumerate(names * (2 if watch else 1)):
             p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
             if source is None:
@@ -375,12 +380,19 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None):
                     or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
                                  tail=16, reads=20, bad=0, ok=1)):
                 raise ValueError("unverified, changed or self-matching scratch prefill")
+            if live:
+                reducer = "live" if i in (1, 2) else "base"
+                if next(rows, "") != f"SDOV,RSP_REDUCER,case={name},id={reducer}":
+                    raise ValueError("unexpected reducer assignment")
             c = trial(rows, name, 0, lba, ends=ends, rsp=rsp, look=look, watch=bool(watch))
             c.update(geometry=kind, first_pi=c["transfers"][0]["start"],
                      first_ready=c["band_ready_ticks"][0], last_head=c["observed_ticks"][-1],
                      first_head=c["observed_ticks"][0], first_pub=c["published_ticks"][0])
             if watch:
                 watch(rows, c, i)
+            if live:
+                c.update(reducer=reducer, launch_ids=[t["index"] for t in c["transfers"]
+                                                      if "nested_band" in t])
             group.append(c)
         cases.extend(group)
         fields = ("first_pub", "first_head", "first_pi", "first_ready", "last_head",
@@ -394,7 +406,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None):
             fields += ("look_count", "look_bytes", "nested_count", "look_setup_count",
                        "look_join_count", "look_exposed_count")
         summary[kind] = {"sectors": sectors}
-        a, b = ("serial", "look") if look else ("full", "band")
+        a, b = ("base", "live") if live else ("serial", "look") if look else ("full", "band")
         for policy, arm in ((a, group[::4]+group[3::4]), (b, group[1::4]+group[2::4])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind][a]["total_count"] - summary[kind][b]["total_count"]
@@ -406,8 +418,8 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None):
 
 
 def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
-           window=False, rsp=False, look=False, watch=None):
-    look = look or bool(watch)
+           window=False, rsp=False, look=False, watch=None, live=False):
+    look = look or bool(watch) or live
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -423,8 +435,10 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong file window")
     if rsp and next(rows, "") != RSP_PLAN:
         raise ValueError("wrong RSP expert plan")
-    if look and next(rows, "") != LOOK_PLAN:
+    if look and next(rows, "") != (LIVE_LOOK_PLAN if live else LOOK_PLAN):
         raise ValueError("wrong RSP prefetch policy")
+    if live and next(rows, "") != LIVE_PLAN:
+        raise ValueError("wrong matched live reducer plan")
     if watch and next(rows, "") != WATCH_PLAN:
         raise ValueError("wrong SD recorder plan")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
@@ -432,7 +446,8 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if rsp and (next(rows, "") != RSP_RAW or next(rows, "") != RSP_SMOKE):
+        if rsp and (next(rows, "") != RSP_RAW or live and next(rows, "") != LIVE_SMOKE
+                    or next(rows, "") != RSP_SMOKE):
             raise ValueError("missing or failed RSP arithmetic smoke")
         allowed = REASONS | {"recorder_not_idle"} if watch else REASONS
         if reason not in allowed or next(rows, "") != FALLBACK or next(rows, None) is not None:
@@ -443,7 +458,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch)
+        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch, live=live)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
