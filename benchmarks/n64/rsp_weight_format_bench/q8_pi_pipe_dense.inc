@@ -82,6 +82,9 @@ enum pipe_tile_arm {
     PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
 #ifdef Q8_PI_PIPE_RESIDENT
     PIPE_TILE_RESIDENT, PIPE_TILE_ADJUSTED,
+#ifdef Q8_FULL_PACKET
+    PIPE_TILE_PACKET_RETIMED,
+#endif
 #endif
 };
 
@@ -109,6 +112,10 @@ static const uint8_t adjusted_tile[sizeof(retimed_tile)] = {
     26, 34, 47,  0, 38, 25, 35,  0,
 };
 #endif
+#endif
+
+#ifdef Q8_FULL_PACKET
+#include "q8_full_packet_tiles.inc"
 #endif
 
 static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
@@ -141,6 +148,10 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
 #ifdef Q8_PI_PIPE_RESIDENT
         if (arm == PIPE_TILE_ADJUSTED)
             tile = adjusted_tile[band % sizeof(adjusted_tile)];
+#ifdef Q8_FULL_PACKET
+        if (arm == PIPE_TILE_PACKET_RETIMED)
+            tile = packet_retimed_tile[band % sizeof(packet_retimed_tile)];
+#endif
 #endif
 #endif
         checkpoints[band] = (pipe_checkpoint){
@@ -220,11 +231,15 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #ifdef Q8_PI_PIPE_CHECKPOINT
               , pipe_checkpoint checkpoints[PIPE_BANDS]
 #endif
+#ifdef Q8_FULL_PACKET
+              , pipe_packet_reducer reduce
+#else
 #ifdef Q8_PI_PIPE_TILE
               , bool overlap
 #endif
 #ifdef Q8_PI_PIPE_RESIDENT
               , bool resident
+#endif
 #endif
               )
 {
@@ -241,6 +256,10 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
         if (probe->tile)
             probe->transfers = bands[next].transfer;
 #endif
+#ifdef Q8_FULL_PACKET
+        bands[band].winner = reduce(&pipe_slots[band % 2].payload, pipe_logits[band],
+                                    &bands[band].compute, probe->tile, probe);
+#else
         bands[band].winner = run_pipe_reduce(&pipe_slots[band % 2].payload,
                                             pipe_logits[band], &bands[band].compute
 #ifdef Q8_PI_PIPE_CHECKPOINT
@@ -253,6 +272,7 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
                                             , resident
 #endif
                                             );
+#endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
         if (probe->result == PROBE_ERROR)
             return false;

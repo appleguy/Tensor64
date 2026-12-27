@@ -81,7 +81,7 @@ $(BUILD_DIR)/q8_packet.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/rsp_wfmt_q8_packet.o: $(SOURCE_DIR)/rsp_wfmt_q8_issue.S
 $(BUILD_DIR)/q8_packet.o: CFLAGS += -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8packet27\"
 Q8_PACKET_FLAGS := $(Q8_ISSUE_FLAGS) -DQ8_PACKET
-Q8_PACKET_SOURCE := $(Q8_ISSUE_SOURCE) $(SOURCE_DIR)/q8_packet_reduce.inc
+Q8_PACKET_SOURCE := $(Q8_ISSUE_SOURCE) $(SOURCE_DIR)/q8_packet_reduce.inc $(SOURCE_DIR)/q8_packet_dot.inc
 $(BUILD_DIR)/q8_packet.o: $(Q8_PACKET_SOURCE)
 	$(CC) $(CFLAGS) $(Q8_PACKET_FLAGS) -c $< -o $@
 q8-packet-host: $(BUILD_DIR)/q8_packet_host
@@ -140,6 +140,41 @@ Q8_PERIOD_ROMS = q8_pi_pipe_checkpoint_period_test.z64 q8_pi_pipe_checkpoint_til
     q8_pi_pipe_checkpoint_tile_clear_test.z64 q8_pi_pipe_checkpoint_tile_lean_test.z64 q8_pi_sd_mixed_test.z64 \
     q8_pi_pipe_resident_test.z64
 q8_pi_sd_mixed_test.z64: N64_ROM_TITLE = "T64 Q8 SD Mixed"
+# The full packet carrier reuses the dense PI harness and links only local RSP sources.
+Q8_FULL_PACKET_FLAGS = $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -DQ8_PI_PIPE_DENSE \
+    -DQ8_PI_PIPE_CHECKPOINT -DQ8_PI_PIPE_PERIOD -DQ8_PI_PIPE_TILE -DQ8_PI_PIPE_TILE_LEAN \
+    -DQ8_PI_PIPE_RESIDENT -DQ8_PI_PIPE_FULL_HEAD -DQ8_FULL_PACKET
+Q8_FULL_PACKET_SOURCE = $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc \
+    $(SOURCE_DIR)/q8_pi_pipe_mode6.inc $(SOURCE_DIR)/q8_packet_dot.inc $(SOURCE_DIR)/q8_full_packet_tiles.inc
+.PHONY: q8-full-packet q8-full-packet-host
+q8-full-packet: $(BUILD_DIR)/q8_full_packet.z64
+$(BUILD_DIR)/q8_full_packet.z64: N64_ROM_TITLE = "T64 Q8 Full Packet"
+$(BUILD_DIR)/q8_full_packet.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_full_packet.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_full_packet.ld \
+    $(subst -Tn64.ld,-T$(BUILD_DIR)/q8_pi_fixed_slots.ld,$(N64_LDFLAGS))
+$(BUILD_DIR)/q8_full_packet.z64: $(BUILD_DIR)/q8_full_packet.elf $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
+	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $(filter %.elf,$^).stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $(filter %.elf,$^).stripped \
+	    --align 8 $(filter %.elf,$^).sym --offset 520192 $(filter %.bin,$^)
+	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py --full-head $(filter %.bin,$^) --verify-rom $@
+$(BUILD_DIR)/q8_full_packet.elf: $(BUILD_DIR)/q8_full_packet.o $(BUILD_DIR)/rsp_wfmt_q8_full_slices.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_full_packet.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+    $(BUILD_DIR)/t64_status_romfs_text.o $(BUILD_DIR)/q8_pi_fixed_slots.ld $(SOURCE_DIR)/q8_full_packet.ld
+$(BUILD_DIR)/q8_full_packet.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/rsp_wfmt_q8_full_slices.o $(BUILD_DIR)/rsp_wfmt_q8_full_packet.o: $(SOURCE_DIR)/rsp_wfmt_q8_issue.S
+$(BUILD_DIR)/q8_full_packet.o: $(Q8_FULL_PACKET_SOURCE)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(Q8_FULL_PACKET_FLAGS) -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8fullpkt27\" -c $< -o $@
+q8-full-packet-host: $(BUILD_DIR)/q8_full_packet_host $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(BUILD_DIR)/q8_full_packet_host
+$(BUILD_DIR)/q8_full_packet_host: $(Q8_FULL_PACKET_SOURCE)
+	@mkdir -p $(@D)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+	    -fsanitize=address,undefined $(filter-out -DQ8_PI_PIPE_TUNED,$(Q8_FULL_PACKET_FLAGS)) \
+	    -DPIPE_HOST_ROM=\"$(BUILD_DIR)/q8_pi_pipe_full_head.bin\" $< -o $@ -lm
+
 $(Q8_PERIOD_ROMS): Q8_PIPE_EXPORT_FLAGS = --period
 Q8_FULL_HEAD_ROMS = q8_pi_pipe_full_head_test.z64 q8_pi_pipe_full_resident_test.z64
 q8_pi_pipe_full_head_test.z64: N64_ROM_TITLE = "T64 Q8 Full Head"

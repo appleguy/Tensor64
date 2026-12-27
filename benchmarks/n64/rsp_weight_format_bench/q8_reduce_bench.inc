@@ -1,5 +1,9 @@
 /* Same-linked CPU epilogues over the existing 48-call Q8_0 projection. */
-enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT };
+enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT
+#ifdef Q8_FULL_PACKET
+    , REDUCE_PACKET
+#endif
+};
 
 #ifdef Q8_PI_PIPE_CHECKPOINT
 typedef struct pipe_checkpoint pipe_checkpoint;
@@ -149,6 +153,10 @@ static inline void collect_tile(reduce_ticks *ticks, uint32_t *last
 }
 #endif
 
+#ifdef Q8_FULL_PACKET
+#include "q8_packet_dot.inc"
+#endif
+
 /* Constant reducer arguments specialize the loop in the three linked
  * wrappers. The live variants name all eight accumulators so the compiler
  * can keep them in FPRs across reduction blocks and DMA calls. */
@@ -181,6 +189,10 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #else
     ticks->setup = split_ticks(&last);
 #endif
+#if defined(Q8_FULL_PACKET) && !defined(__mips__)
+    if (reducer == REDUCE_PACKET)
+        issue_host_packet();
+#endif
     int tile = 0;
     for (int row = 0; row < ROWS; row += LANES) {
         float live[LANES] = {0};
@@ -210,6 +222,16 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                     for (int l = 0; l < LANES; ++l)
                         logits[row + l] = add_block(logits[row + l], unpack_sum(b, l), xs,
                                                    fp16_scale(half[scale_base + l]));
+#ifdef Q8_FULL_PACKET
+                } else if (reducer == REDUCE_PACKET) {
+#define PACKET_LANE(lane) do {                                                   \
+    float scale = xs * positive_fp16(half[scale_base + (lane)]);                  \
+    live[lane] += issue_packet_dot(b, lane) * scale;                              \
+} while (0)
+                    PACKET_LANE(0); PACKET_LANE(1); PACKET_LANE(2); PACKET_LANE(3);
+                    PACKET_LANE(4); PACKET_LANE(5); PACKET_LANE(6); PACKET_LANE(7);
+#undef PACKET_LANE
+#endif
                 } else {
 #define ACCUMULATE_LANE(lane) do {                                                \
     float ws = reducer == REDUCE_HALF ? finite_fp16(half[scale_base + (lane)])     \
@@ -250,6 +272,10 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                 if (!overlap)
                     launch_tile(next_first, next_codes, ticks, &last TILE_MODE);
                 collect_tile(ticks, &last TILE_MODE);
+#if defined(Q8_FULL_PACKET) && !defined(__mips__)
+                if (reducer == REDUCE_PACKET)
+                    issue_host_packet();
+#endif
             }
 #endif
         }

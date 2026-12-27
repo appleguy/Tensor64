@@ -9,7 +9,7 @@
 
 #ifdef __mips__
 #include <libdragon.h>
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 DEFINE_RSP_UCODE(rsp_wfmt_q8_block);
 #endif
 #ifdef Q8_PREINTERLEAVED
@@ -23,7 +23,10 @@ DEFINE_RSP_UCODE(rsp_wfmt_q8_issue);
 DEFINE_RSP_UCODE(rsp_wfmt_q8_packet);
 #endif
 #endif
-#ifdef Q8_PI_PIPE_RESIDENT
+#if defined(Q8_FULL_PACKET)
+DEFINE_RSP_UCODE(rsp_wfmt_q8_full_slices);
+DEFINE_RSP_UCODE(rsp_wfmt_q8_full_packet);
+#elif defined(Q8_PI_PIPE_RESIDENT)
 DEFINE_RSP_UCODE(rsp_q8_resident);
 #endif
 #endif
@@ -60,7 +63,7 @@ _Static_assert(sizeof(dmem_input) == OUT_OFFSET, "DMEM output base");
 _Static_assert(sizeof(dmem_sums) == 32, "DMEM result stride");
 _Static_assert(OUT_OFFSET + SLAB * sizeof(dmem_sums) <= 4096, "DMEM capacity");
 
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 static _Alignas(16) dmem_input input;
 #endif
 static _Alignas(16) dmem_sums sums[SLAB];
@@ -68,12 +71,12 @@ static int8_t weights[ROWS][COLS];
 static int8_t active[COLS];
 static float original[COLS];
 static float active_scale[BLOCKS], weight_scale[ROWS][BLOCKS];
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 static float q8_logits[ROWS], reference_logits[ROWS], float_logits[ROWS];
 #endif
 static unsigned mismatches;
 
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 static void execute(unsigned count)
 {
     input.count = count;
@@ -121,7 +124,7 @@ static inline int32_t unpack_live_sum(int block, int lane)
 }
 #endif
 
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 static int32_t signed_sum(int block, int lane)
 {
     mismatches += (sums[block].middle[lane] & 255u) != 0;
@@ -208,7 +211,7 @@ static void fill_band(void)
     }
 }
 
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
 static void head_band(void)
 {
     fill_band();
@@ -612,7 +615,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#if defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
+#if defined(Q8_FULL_PACKET)
+    t64_status_init("q8_full_packet", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
     t64_status_init("q8_pi_full_resident", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_RESIDENT)
     t64_status_init("q8_pi_resident", T64_BUILD_SHA);
@@ -645,11 +650,13 @@ int main(void)
 #endif
     debug_init_emulog();
     rsp_init();
-#ifndef Q8_ISSUE
+#if !defined(Q8_ISSUE) && !defined(Q8_FULL_PACKET)
     rsp_load(&rsp_wfmt_q8_block);
 #endif
 #endif
-#ifndef Q8_ISSUE
+#ifdef Q8_FULL_PACKET
+    fill_band();
+#elif !defined(Q8_ISSUE)
     signed_block();
     head_band();
 #endif

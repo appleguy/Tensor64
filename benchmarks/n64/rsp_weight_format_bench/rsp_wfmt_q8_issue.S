@@ -30,10 +30,29 @@
 .endm
 
 _start:
+#ifdef Q8_ISSUE_RESIDENT
+    b .Lsetup
+    addiu t0, zero, 0
+    b .Lsetup
+    addiu t0, zero, 512
+    b .Lsetup
+    addiu t0, zero, 1024
+.Lsetup:
+    addiu t1, zero, 1536
+    addiu t2, zero, 3584
+#else
     addiu t0, zero, 0
     addiu t1, zero, 512
     addiu t2, zero, 2560
+#endif
+#if defined(Q8_ISSUE_RESIDENT) && !defined(Q8_BIASED_PACKET)
+    /* Match the packet dot loop PC while skipping its constant setup. */
+    b .Lblock
     addiu t3, zero, 8
+    .org 0x50
+#else
+    addiu t3, zero, 8
+#endif
 #ifdef Q8_BIASED_PACKET
     addiu t4, zero, 256
     mtc2 t4, $v26, 0
