@@ -113,6 +113,40 @@ build. Use `--bands 250` for a 32,000-row projection with one vector
 preparation. The widened arm adds 6,144 bytes per band and 384 bytes to
 a tied eight-row gather. Keep the embedding access outside the head total.
 
+## Check the full output head
+
+Run on the host from this directory. The only changed calculation is the
+32,000-row projection of the final normalized activation. The original
+GGUF, prior expert routes, KV cache arithmetic and tokenizer are shared.
+Use the publisher prompt IDs in the same order as the native route trace.
+For a JSON prompt file, use its `prompt_ids` field only. The reference
+decisions come from the native port.
+
+```sh
+set -o pipefail
+cc -std=c11 -O3 -fno-fast-math -ffp-contract=off q8_head_probe.c vocab.c -lm -o tb-head
+prompts() { jq -er '.results[] | [.name, .prompt_ids[]] | @tsv' "$SHOWCASE"; }
+prompts | ./tb-head "$MODEL" matched "$TRACE" | jq -se 'select(length>0)' > matched.json
+prompts | ./tb-head "$MODEL" free | jq -se 'select(length>0)' > free.json
+prompts | ./tb-head "$MODEL" free 2 0.05 | jq -se 'select(length>0)' > gap.json
+python3 q8_head_quality.py matched.json free.json gap.json --gap 0.05
+```
+
+The matched run checks each native winner and all ordered expert IDs,
+including prompt prefill, against the `trace_v6.c` TSV. It scores both
+heads on the same vector and recomputes the original four-accumulator dot
+for the quantized top two and top four. Ties favor the smaller token ID.
+Each free run feeds back its own winner. A gap at or below the threshold
+rescans the two selected rows with the original FP32 activation.
+The comparison checks the common prefix, then reports the first different
+token and whether the bytes after the last closing think tag changed.
+Later decisions in divergent histories are separate observations.
+
+From the repository root pass the matched JSON array to
+`python3 -m codesign.event_sim.q8_head_rescore MATCHED --placement cart`.
+The optional cost model charges grouped reads of the pre-interleaved head.
+The host check reads native rows directly and supplies no N64 timing.
+
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
 
-Band integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 and trial-v35.6
+Band and head integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 through trial-v35.7
