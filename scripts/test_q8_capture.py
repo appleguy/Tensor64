@@ -1004,8 +1004,13 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
     return ("\n".join(lines)+"\n").encode()
 
 
+TABLE_OWNERS = {"3222": ("A0","A1","B1","D0","D1","C0","C1","A2","B0"),
+                "3320": ("A0","C0","B0","A1","A2","C1","B1","B2"),
+                "2222": ("A0","A1","B0","B1","C0","C1","D0","D1")}
+
+
 def handoff_rows(name, origin, end, demand, first):
-    """Six synthetic arms including a wrapping demand interval."""
+    """Synthetic arms including a wrapping demand interval."""
     h = runner.logs.q8_handoff_log
     n = h.depth(name)
     prefix = "SDOV,HANDOFF_"
@@ -1014,7 +1019,12 @@ def handoff_rows(name, origin, end, demand, first):
         for i in range(8):
             yield (f"{prefix}LANDING,case={name},phase={phase},slot={i},cart={0x3700000+131072*i:#010x},"
                    f"bytes=131072,expect={want},bad=0,guard=0,ok=1")
+    def permanent(phase):
+        if name in h.TABLE_NAMES:
+            yield (f"{prefix}PERMANENT,case={name},phase={phase},owner=B0,cart=0x02e60000,"
+                   "bytes=131072,bad=0,guard_lo=0,guard_hi=0,ok=1")
     yield from landing("pre")
+    yield from permanent("pre")
     post = origin-2252200
     start = post-20
     pi = []
@@ -1030,7 +1040,12 @@ def handoff_rows(name, origin, end, demand, first):
            f"first_done={first_done},second_lo={post+1610483},second_done={at+6},router_lo={gate},"
            f"router_head={n},join_hi={gate+12},switch_lo={gate+13},switch_hi={gate+14},"
            f"demand_lo={origin},demand_hi={end},end_head={first},ok=1")
-    if name in h.CHOICE_NAMES or name in h.RANGE_NAMES:
+    if name in h.TABLE_NAMES:
+        code = {"3222":437, "3320":460, "2222":312}[name[1:5]]
+        ranks = 8 if name[0] == "a" else 14
+        yield (f"SDOV,CHOICE,case={name},code={code},ranks={ranks},lo={gate+13},"
+               f"hi={gate+14},mask=255")
+    elif name in h.CHOICE_NAMES or name in h.RANGE_NAMES:
         code, mask = {"32":(425,31), "33":(450,63), "43":(575,127)}[name[1:3]]
         ranks = ((12 if code == 425 else 14) if name in h.RANGE_NAMES else
                  {"b":0, "r":8, "t":14}[name[0]])
@@ -1048,24 +1063,26 @@ def handoff_rows(name, origin, end, demand, first):
         if line.startswith("SDOV,PI,"):
             p = dict(field.split("=") for field in line.split(",")[2:])
             addr = int(p["offset"])
-            if addr >= 0x3700000:
-                slot, local = divmod(addr-0x3700000,131072)
-                page = (0,0,1,2,1,2,3,1)[slot] if name in h.DEEP else slot//2
+            if addr >= 0x3700000 or name in h.TABLE_NAMES and 0x2e60000 <= addr < 0x2e80000:
+                slot, local = divmod(addr-0x3700000,131072) if addr >= 0x3700000 else (8,addr-0x2e60000)
+                page = (int(TABLE_OWNERS[name[1:5]][slot][1]) if name in h.TABLE_NAMES else
+                        (0,0,1,2,1,2,3,1)[slot] if name in h.DEEP else slot//2)
                 yield (f"{prefix}ROUTE,case={name},band={p['index']},part={p['part']},slot={slot},"
                        f"logical={page*131072+local},cart={addr},bytes={p['bytes']},ready_head=8")
     yield from pi
     yield f"{prefix}PI_CHECK,case={name},bytes={32*52224},bad=0,guard=0,ok=1"
     yield from landing("post")
     yield f"{prefix}GUARD,case={name},cart=0x036ffe00,bytes=512,bad=0,ok=1"
+    yield from permanent("post")
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
                 all_hot=False, distinct=False, prefix=False, handoff=False, rank=False, depth_sweep=False,
-                long_first=False, choice=False, range_release=False):
+                long_first=False, choice=False, range_release=False, table=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    depth_sweep = depth_sweep or long_first or choice or range_release
+    depth_sweep = depth_sweep or long_first or choice or range_release or table
     handoff = handoff or rank or depth_sweep
     resident = resident or prefix or handoff
     phase_cuts = phase_cuts or distinct
@@ -1223,21 +1240,32 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if range_release:
                 names = h.RANGE_NAMES
                 lengths = "33/33/35/35/34/34/34/34/35/35/33/33"
+            if table:
+                names = h.TABLE_NAMES
+                lengths = "31/31/32/32/32/32/32/32/32/32/31/31"
             if watch:
                 names = h.WATCH_NAMES
                 lengths += "/" + lengths
             rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
-                "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(
-                    list(h.RANGE_PLANS) if range_release else
+                "40/39/39/40", lengths).replace("0x80039400", "0x8003d600" if table else "0x80039400")
+                         for r in duo.PREFIX_PLANS[:-1]]+(
+                    list(h.TABLE_PLANS) if table else list(h.RANGE_PLANS) if range_release else
                     list(h.CHOICE_PLANS) if choice else list(h.LONG_PLANS) if long_first else
                     list(h.DEPTH_PLANS) if depth_sweep else
                     list(h.WATCH_PLANS) if watch else list(h.RANK_PLANS) if rank else [h.PLAN])
             if watch:
                 rows[3] = rows[3].replace("recorder=off","recorder=0101010101/1010101010")
-            for i, off in enumerate(h.DEPTH_OFFSETS if depth_sweep else h.OFFSETS):
-                rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
-                            f"cart={0x3700000+i*131072},sectors=256")
+            if table:
+                for layout, owners in TABLE_OWNERS.items():
+                    for i, owner in enumerate(owners[:8]):
+                        off = (7344 if owner[0] in "BD" else 4896)+int(owner[1])*256
+                        rows.insert(-4, f"SDOV,HANDOFF_PAGE,layout={layout},slot={i},owner={owner},"
+                                    f"file_sector={off},lba={4096+off},cart={0x3700000+i*131072:#010x},sectors=256")
+            else:
+                for i, off in enumerate(h.DEPTH_OFFSETS if depth_sweep else h.OFFSETS):
+                    rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
+                                f"cart={0x3700000+i*131072},sectors=256")
         elif prefix:
             names = duo.PREFIX_NAMES
             rows[3:4] = duo.PREFIX_PLANS
@@ -1412,7 +1440,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             minimum = duo.TAIL_MIN[case_no]
             tail_band = 28 if minimum else 27
         def frontier(i):
-            if range_release and name.startswith("r") and i < 13:
+            if (table or range_release and name.startswith("r")) and i < 13:
                 return sent-2
             if pinned and i == 0:
                 return int(polls > 0)
@@ -1444,12 +1472,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     page, inner = divmod(addr-base, 131072)
                     if page >= used[j]:
                         return addr
+                    if table:
+                        slot = TABLE_OWNERS[name[1:5]].index("ABCD"[j]+str(page))
+                        return (0x2e60000 if slot == 8 else 0x3700000+131072*slot)+inner
                     slot = ((0,2,3,6),(1,4,5))[j][page] if depth_sweep else 2*page+j
                     return 0x3700000+131072*slot+inner
                 plan = [[(resolve(addr), size) for addr, size in row] for row in plan]
             def first_piece(band):
                 # All eligible in this synthetic sweep. Fixed physical page cuts.
                 selected = (long_first and name.startswith("l") or
+                            table and (j == 3 or j > 0 and name.startswith("b")) or
                             range_release and j >= (2 if name[1:3] == "32" else 1) or
                             choice and (name[0] == "t" and j > 0 or name[0] == "r" and j == 3))
                 return int(selected and band in (5,10,15,18,22))
@@ -1804,6 +1836,7 @@ class Capture(unittest.TestCase):
                        "sd-long": b"T64STATUS1T64WORK1sd-long",
                        "sd-choice": b"T64STATUS1T64WORK1sd-choice",
                        "sd-range": b"T64STATUS1T64WORK1sd-range",
+                       "sd-table": b"T64STATUS1T64WORK1sd-table",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -3321,6 +3354,31 @@ class Capture(unittest.TestCase):
             self.assertIn(old,raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-range", raw.replace(old,new,1))
+
+    def test_table_mirror_distinguishes_permanent_b0_from_d0(self):
+        raw = duo_fixture(table=True)
+        result = runner.logs.verify("sd-table",raw)
+        self.assertEqual(len(result["cases"]),12)
+        for case in result["cases"]:
+            name = case["case"]
+            early = case["handoff"]
+            n = 9 if name[1:5] == "3222" else 8
+            self.assertEqual(early["choice"]["ranks"], 8 if name[0] == "a" else 14)
+            self.assertEqual(early["timing"]["end_head"], 48-n)
+            self.assertEqual({x["slot"] for x in early["routes"]},set(range(n)))
+            self.assertEqual(sum(x["bytes"] for x in early["routes"] if x["slot"] == 8), (n-8)*131072)
+            self.assertEqual(case["routed_bytes"],n*131072)
+        for old, new in [(b"code=437,ranks=8",b"code=437,ranks=14"),
+                         (b"code=460,ranks=14",b"code=450,ranks=14"),
+                         (b"slot=3,owner=D0",b"slot=3,owner=B0"),
+                         (b"guard_hi=0,ok=1", b"guard_hi=1,ok=1"),
+                         (b"slot=8,logical=0", b"slot=3,logical=0"),
+                         (f"index=28,part=0,offset={0x2e60000},".encode(),
+                          f"index=28,part=0,offset={0x3760000},".encode()),
+                         (b"head=13,ack=1428",b"head=13,ack=1423")]:
+            self.assertIn(old,raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-table", raw.replace(old,new,1))
 
     def test_choice_uses_routed_depths_and_actual_rank_order(self):
         raw = duo_fixture(choice=True)

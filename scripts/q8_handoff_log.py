@@ -51,11 +51,32 @@ RANGE_NAMES = ("g43_0","r43_1","g32_2","r32_3","g33_4","r33_5",
 RANGE_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(RANGE_NAMES)),
                "SDOV,RANK_PLAN,used=127/127/31/31/63/63/63/63/31/31/127/127",
                "SDOV,RANGE_PLAN,g=min(8;10-d),r=6-d,tail=10-d,prefix_ack=1424,tail_ack=2448")
+TABLE_NAMES = ("a3222_0","b3222_1","a3320_2","b3320_3","a2222_4","b2222_5",
+               "b2222_6","a2222_7","b3320_8","a3320_9","b3222_10","a3222_11")
+PERMANENT = 0x02e60000
+TABLE_CLEAR, TABLE_RAM_MIN = 0x8003d600, 0xa02577a0
+# The file is ABAB. B0 and D0 have identical contents but different owners.
+# The ninth slot is a permanent pin, never an extra early-list descriptor.
+TABLE_LAYOUTS = {
+    "3222": (437, 2, 108, 10, ("A0","A1","B1","D0","D1","C0","C1","A2"), "B0"),
+    "3320": (460, 0, 1, 0, ("A0","C0","B0","A1","A2","C1","B1","B2"), "none"),
+    "2222": (312, 1, 60, 1, ("A0","A1","B0","B1","C0","C1","D0","D1"), "none"),
+}
+TABLE_PLANS = ("SDOV,HANDOFF_PLAN,arms="+"/".join(TABLE_NAMES)+
+               ",layouts=3222/3320/2222,mask=255,early_jobs="+"/".join(["8"]*12)+
+               ",pi=43,second=1610483,router=2252109",
+               "SDOV,RANK_PLAN,used="+"/".join(["255"]*12), RANGE_PLANS[2],
+               "SDOV,TABLE_PLAN,a=old,b=new,release=r,permanent_slot=8,permanent_cart=0x02e60000") + tuple(
+    f"SDOV,TABLE_LAYOUT,depths={layout},code={code},fold={fold},step={step},layer={layer},"
+    f"owners={'/'.join(owners)},permanent={pin}"
+    for layout, (code, fold, step, layer, owners, pin) in TABLE_LAYOUTS.items())
 DEEP = frozenset(DEPTH_NAMES + LONG_NAMES + CHOICE_NAMES + RANGE_NAMES)
 
 
 def carry_mask(name):
     """Derive policy independently of both the reported mask and PI order."""
+    if name in TABLE_NAMES:
+        return 8 if name[0] == "a" else 14
     if name in CHOICE_NAMES:
         return {"b": 0, "r": 8, "t": 14}[name[0]]
     if name in RANGE_NAMES:
@@ -68,7 +89,9 @@ def depth(name):
 
 
 def hot(name):
-    """Verified logical prefix length per rank. Ordinals 2 and 3 stay cold."""
+    """Verified logical prefix length per rank."""
+    if name in TABLE_NAMES:
+        return tuple(map(int, name[1:5]))
     if name in DEEP:
         return int(name[1]), int(name[2]), 0, 0
     a, b = {"cold":(0,0), "discard":(0,0), "hit":(2,2),
@@ -78,6 +101,39 @@ def hot(name):
 
 def demand(name):
     return 40 - sum(hot(name))
+
+
+def source_address(name, rank, offset):
+    page, inner = divmod(offset, sd.PAGE)
+    if name in TABLE_NAMES:
+        *_, owners, pin = TABLE_LAYOUTS[name[1:5]]
+        owner = "ABCD"[rank]+str(page)
+        if owner == pin:
+            return PERMANENT+inner
+        slot = owners.index(owner)
+    elif name in DEEP:
+        slot = DEPTH_SLOTS[rank][page]
+    else:
+        slot = 2*page+rank
+    return LAND+slot*sd.PAGE+inner
+
+
+def table_pages(rows, a_lba):
+    base = a_lba-4896
+    if not 0 < base <= 2**32-9792:
+        raise ValueError("invalid table file extent")
+    pages = {}
+    for layout, (_, _, _, _, owners, _) in TABLE_LAYOUTS.items():
+        pages[layout] = []
+        for slot, owner in enumerate(owners):
+            off = (4896 if owner[0] in "AC" else 7344)+256*int(owner[1])
+            cart = LAND+slot*sd.PAGE
+            if next(rows, "") != (f"SDOV,HANDOFF_PAGE,layout={layout},slot={slot},owner={owner},"
+                                  f"file_sector={off},lba={base+off},cart={cart:#010x},sectors=256"):
+                raise ValueError("incorrect table slot owner, file sector or landing address")
+            pages[layout].append(dict(slot=slot, owner=owner, file_sector=off,
+                                      lba=base+off, cart=cart, sectors=256))
+    return pages
 
 
 def pages(rows, a_lba, offsets=OFFSETS):
@@ -104,6 +160,10 @@ def _landing(rows, name, phase):
     if phase == "post" and next(rows, "") != (f"SDOV,HANDOFF_GUARD,case={name},cart={LAND-512:#010x},"
                                              "bytes=512,bad=0,ok=1"):
         raise ValueError("changed lower landing guard")
+    if name in TABLE_NAMES and next(rows, "") != (
+            f"SDOV,HANDOFF_PERMANENT,case={name},phase={phase},owner=B0,cart={PERMANENT:#010x},"
+            f"bytes={sd.PAGE},bad=0,guard_lo=0,guard_hi=0,ok=1"):
+        raise ValueError("incorrect permanent B0 data, address or guard")
 
 
 def _read(rows, name, tag, fields):
@@ -184,13 +244,13 @@ def read(rows, name):
             or t["second_lo"]-t["post_hi"] < window.SECOND or t["router_lo"]-t["post_hi"] < window.OBSERVE):
         raise ValueError("incorrect early-list timing, switch or terminal HEAD")
     choice = {}
-    if name in CHOICE_NAMES or name in RANGE_NAMES:
+    if name in CHOICE_NAMES or name in RANGE_NAMES or name in TABLE_NAMES:
         c = sd.record(next(rows, ""), "CHOICE", "case code ranks lo hi mask")
-        a, b, _, _ = hot(name)
-        slots = DEPTH_SLOTS[0][:a] + DEPTH_SLOTS[1][:b]
+        a, b, c_depth, d = hot(name)
+        slots = range(8) if name in TABLE_NAMES else DEPTH_SLOTS[0][:a] + DEPTH_SLOTS[1][:b]
         for k in ("lo", "hi"):
             c[k] = (c[k]-base) & sd.MASK
-        if (c["case"] != name or c["code"] != 125*a + 25*b
+        if (c["case"] != name or c["code"] != 125*a + 25*b + 5*c_depth + d
                 or c["ranks"] != carry_mask(name) or c["mask"] != sum(1 << s for s in slots)
                 or not t["switch_lo"] <= c["lo"] < c["hi"] <= t["switch_hi"]):
             raise ValueError("incorrect rank choice, lookup window or landing mask")
@@ -205,8 +265,7 @@ def read(rows, name):
                 <= r["post_lo"] < r["post_hi"] <= t["demand_hi"]):
             raise ValueError("invalid demand descriptor stage or TAIL interval")
         pubs.append(r)
-        # ROUTE rows follow PUB in the guest's event order. Only A and B
-        # may use a verified prefix from the joined landing.
+        # ROUTE rows follow PUB in the guest's event order.
         while (rows.current or "").startswith("SDOV,HANDOFF_ROUTE,"):
             piece = _read(rows, name, "ROUTE", "band part slot logical cart bytes ready_head")
             routes.append(dict(piece, publication=len(pubs)))
@@ -230,11 +289,20 @@ def finish(case, early):
             raise ValueError("demand stages disagree with publication")
     expected = []
     for x in case["transfers"]:
-        if not LAND <= x["offset"] < LAND+8*sd.PAGE:
+        if LAND <= x["offset"] < LAND+8*sd.PAGE:
+            slot, inner = divmod(x["offset"]-LAND, sd.PAGE)
+        elif case["case"] in TABLE_NAMES and PERMANENT <= x["offset"] < PERMANENT+sd.PAGE:
+            slot, inner = 8, x["offset"]-PERMANENT
+        else:
             continue
-        slot, inner = divmod(x["offset"]-LAND, sd.PAGE)
         page = slot//2
-        if case["case"] in DEEP:
+        if case["case"] in TABLE_NAMES:
+            *_, owners, pin = TABLE_LAYOUTS[case["case"][1:5]]
+            owner = (owners+(pin,))[slot]
+            if owner[0] != "ABCD"[x["index"]//28]:
+                raise ValueError("physical source belongs to another rank")
+            page = int(owner[1])
+        elif case["case"] in DEEP:
             rank = x["index"]//28
             if rank >= 2 or slot not in DEPTH_SLOTS[rank][:hot(case["case"])[rank]]:
                 raise ValueError("read outside selected deep prefix")

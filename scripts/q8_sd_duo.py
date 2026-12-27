@@ -287,15 +287,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
 
     def source_address(ordinal, offset):
         if handoff and offset < pages[ordinal]*sd.PAGE:
-            slot = (handoff.DEPTH_SLOTS[ordinal][offset//sd.PAGE] if name in handoff.DEEP
-                    else 2*(offset//sd.PAGE)+ordinal)
-            return handoff.LAND + slot*sd.PAGE + offset%sd.PAGE
+            return handoff.source_address(name, ordinal, offset)
         if pinned and ordinal == 0 and offset < sd.PAGE:
             return PREFIX_CART + offset
         return bases[ordinal] + offset
 
     prefix_sectors = sum(sectors[:FIRST_JOBS])
-    range_case = handoff and name in handoff.RANGE_NAMES
+    table_case = handoff and name in handoff.TABLE_NAMES
+    range_case = table_case or handoff and name in handoff.RANGE_NAMES
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -370,7 +369,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 publish(index, JOBS, retired)
             elif (not posted and target == bundle+1
                   and len(observed) >= (job_starts[bundle]+FIRST_JOBS-pages[bundle]
-                                        if range_case and name.startswith("r") else
+                                        if table_case or (range_case and name.startswith("r")) else
                                         min(job_starts[bundle]+jobs_per_window-2, job_starts[target]))
                   and retired >= prefix_sectors):
                 publish(index, FIRST_JOBS-pages[target], retired)
@@ -995,7 +994,8 @@ def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distin
     """Read only the current case's live allocations, with both guards included."""
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
     if handoff:
-        first = handoff.WATCH_RAM_MIN if watch else handoff.RAM_MIN
+        first = (handoff.WATCH_RAM_MIN if watch else
+                 handoff.TABLE_RAM_MIN if name in handoff.TABLE_NAMES else handoff.RAM_MIN)
     elif name in CHAIN_PROBE_NAMES:
         first = CHAIN_PROBE_RAM_MIN
     elif distinct:
@@ -1141,7 +1141,7 @@ def _chain_tile(rows, name, hot=False):
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
                  distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False, long_first=False,
-                 choice=False, range_release=False):
+                 choice=False, range_release=False, table=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1152,16 +1152,20 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     elif resident:
         tile = slots = True
         if handoff:
-            names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
+            names = handoff.RANK_NAMES if rank else handoff.NAMES
+            clear = handoff.TABLE_CLEAR if table else PREFIX_CLEAR
             if depth_sweep:
-                names = (handoff.RANGE_NAMES if range_release else handoff.CHOICE_NAMES if choice else
+                names = (handoff.TABLE_NAMES if table else handoff.RANGE_NAMES if range_release else
+                         handoff.CHOICE_NAMES if choice else
                          handoff.LONG_NAMES if long_first else handoff.DEPTH_NAMES)
             if watch:
                 names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
+                          .replace(hex(PREFIX_CLEAR), hex(clear))
                           .replace("40/39/39/40", lengths)
-                          for p in PREFIX_PLANS[:-1]) + (handoff.RANGE_PLANS if range_release else
+                          for p in PREFIX_PLANS[:-1]) + (handoff.TABLE_PLANS if table else
+                                                         handoff.RANGE_PLANS if range_release else
                                                          handoff.CHOICE_PLANS if choice else
                                                          handoff.LONG_PLANS if long_first else
                                                          handoff.DEPTH_PLANS if depth_sweep else
@@ -1300,7 +1304,9 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         oracle = [] if all_hot else _oracle(rows)
     if not partition and not all_hot and next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11":
         raise ValueError("missing chain extent")
-    if handoff:
+    if table:
+        landing = handoff.table_pages(rows, pre["a_lba"])
+    elif handoff:
         landing = handoff.pages(rows, pre["a_lba"], handoff.DEPTH_OFFSETS if depth_sweep else handoff.OFFSETS)
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")

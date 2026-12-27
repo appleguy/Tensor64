@@ -92,6 +92,7 @@ IMAGES = {
     "sd-long": (7307264, "ac04c7cc4577d7411db348befd91f6a48c0bb7250bc87fafdf966b9ac08ec163"),
     "sd-choice": (7307264, "4309f8bb3bcc73bebf54bd1a8f06d36be1415b585070816cd1021234cf0b5f0a"),
     "sd-range": (7307264, "76b53ea08c7a90845211dc18eccdffefcae08fdb277e3a20902730b9087420bc"),
+    "sd-table": (7307264, "ec03ef8831b53ad1fd577c030b7c177fb748e25ff7233acdfbef908969dc63c9"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),
     "sd-chain-all-hot": (507904, "50f80403aeeae014c60bf850cb78e8396a10efdce4218de640997949821e3097"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),
@@ -166,7 +167,7 @@ class Wire:
     def __init__(self, link, output, fixture=None):
         self.link = link
         self.output = output
-        self.text_limit = RANGE_TEXT_LIMIT if fixture == "sd-range" else TEXT_LIMIT
+        self.text_limit = RANGE_TEXT_LIMIT if fixture in ("sd-range", "sd-table") else TEXT_LIMIT
         self.listening = False
         self.text = bytearray()
         self.other_packets = 0
@@ -288,7 +289,7 @@ class Wire:
             # Pay for received range rows only. A silent guest never gets
             # the worst-case transmission budget, even after a long stream.
             limit = deadline
-            if fixture == "sd-range":
+            if fixture in ("sd-range", "sd-table"):
                 limit = min(deadline + len(self.text)/WIRE_BYTES_PER_SECOND, time.monotonic()+300)
             if self.frame(limit):
                 raise ValueError("unexpected response during capture")
@@ -543,7 +544,7 @@ def run(args, *, session, serial, revision, physical=False):
             # also cover reading the resident image, upload and full readback
             # at the same slow serial rate used by Wire.exchange.
             wire_budget = (IMAGES[start][0] + 2*len(image)) // WIRE_BYTES_PER_SECOND + 1
-            if target == "sd-range":
+            if target in ("sd-range", "sd-table"):
                 wire_budget += RANGE_TEXT_LIMIT // WIRE_BYTES_PER_SECOND + 1
             with session("Tensor64 Q8 " + target, wait_timeout=2, preflight_ping=False,
                          teardown_reboot=False, hold_timeout=args.timeout + 360 + wire_budget) as locked:
