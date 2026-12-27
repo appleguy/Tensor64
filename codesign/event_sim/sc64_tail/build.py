@@ -63,7 +63,7 @@ def source(path):
     return data
 
 
-def filter_inputs(continuation=False):
+def filter_inputs(continuation=False, address_plane=False):
     # Verilator --pipe-filter protocol. This avoids a second RTL tree.
     if continuation:
         from follow import extend
@@ -75,7 +75,7 @@ def filter_inputs(continuation=False):
             raise ValueError(f"unexpected Verilator filter input {line!r}")
         body = source(Path(args[1]))
         if continuation:
-            body = extend(Path(args[1]).name, body, change)
+            body = extend(Path(args[1]).name, body, change, address_plane=address_plane)
         out = sys.stdout.buffer
         out.write(f"Content-Length: {len(body)}\n".encode())
         out.write(body)
@@ -89,7 +89,11 @@ def main():
     parser.add_argument("--generate-only", action="store_true")
     parser.add_argument("--continuation", action="store_true",
                         help="enable the experimental CMD18 continuation design in this build")
+    parser.add_argument("--address-plane", action="store_true",
+                        help="decode SDRAM issue addresses in parallel with the command")
     args = parser.parse_args()
+    if args.address_plane and not args.continuation:
+        parser.error("--address-plane requires --continuation")
     rtl = args.fpga.resolve() / "rtl-e"
     sim = rtl.parent / "sim/chip"
     build = args.build.resolve()
@@ -99,7 +103,7 @@ def main():
         if f.name not in ("pll.sv", "sc64_dd_page_ram.sv"):
             (interfaces if f.name.endswith(("scb.sv", "bus.sv")) else sources).append(f)
     models = [sim / name for name in ("models.sv", "sd_model.sv", "dd_page_ram_model.sv", "tb_chip.sv")]
-    mode = "--filter-follow" if args.continuation else "--filter"
+    mode = "--filter-plane" if args.address_plane else "--filter-follow" if args.continuation else "--filter"
     command = ["verilator", "--cc", "--main", "--exe", "--timing", "-O3",
                "--pipe-filter", shlex.join([sys.executable, "-B", str(HERE / "build.py"), mode]),
                "+define+HAVE_LIST", "+define+HAVE_SHARE", "-Wno-fatal", "-Wno-lint",
@@ -116,7 +120,7 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["--filter"], ["--filter-follow"]):
-        filter_inputs(sys.argv[1] == "--filter-follow")
+    if sys.argv[1:] in (["--filter"], ["--filter-follow"], ["--filter-plane"]):
+        filter_inputs(sys.argv[1] != "--filter", sys.argv[1] == "--filter-plane")
     else:
         main()

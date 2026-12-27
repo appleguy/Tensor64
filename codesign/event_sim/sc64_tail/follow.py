@@ -4,7 +4,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def extend(name, body, change):
+def extend(name, body, change, *, address_plane=False):
+    if address_plane and name == "memory_sdram.sv":
+        code = body.decode().replace("\r\n", "\n")
+        reference = "{sdram_ba, sdram_a} <="
+        if code.count(reference) != 5:
+            raise ValueError("unexpected SDRAM address assignments")
+        # The reference output has no synthesis fanout. Keep it as a
+        # simulation check against the original command decoder.
+        start = code.index("    always_ff @(posedge clk)")
+        end = code.index("    assign sdram_dq =", start)
+        old = code[start:end]
+        replacement = "    logic [14:0] expected_address;\n" + old.replace(reference, "expected_address <=")
+        code = change(code, old, replacement)
+        return change(code, "endmodule", (HERE/"address.svh").read_text()+"\nendmodule").encode()
     if name not in {"sd_scb.sv", "sd_top.sv", "sd_dat.sv", "top.sv", "sd_model.sv", "tb_chip.sv"}:
         return body
     code = body.decode().replace("\r\n", "\n")

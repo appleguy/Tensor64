@@ -115,4 +115,6 @@ The simulation filter enables a hint in SD_DAT bit 12. During S_WAIT the idle ri
 
 Mode 0 keeps ordinary stops. Mode 1 joins pairs of consecutive 256-sector descriptors. Mode 2 joins the eight middle descriptors. Mode 3 permits every in-window join. No mode continues across expert boundaries. Retain 0%, 50% or 100% of each original fitted delay after a continuation. The extra `split` mode 2 result subtracts the measured extra DAT time per added command when two 128s replace one 256, bounded by each descriptor's available delay. It extrapolates beyond the longest measured command. Neither the card's long-stream timing nor physical timing closure is established by this bench. Price wall from the replayed schedule with its new HEAD reads and PI launches.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189 and .195
+For the placement experiment add `--address-plane` to the `build.py --continuation` invocation. This computes SDRAM address inputs alongside the command logic and drives the original output registers on the same clock. The Verilator bench checks bank and address pins against the command decoder on every non-reset clock, including no-ops and precharge. The default build leaves Image C unchanged. The simulation cannot establish placement, timing closure or external setup and hold.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195 and .208
