@@ -60,23 +60,47 @@ struct pipe_checkpoint {
     pipe_transfer *transfers;
 };
 
+#ifdef Q8_PI_PIPE_PERIOD
+_Static_assert(PIPE_BANDS * (sizeof(pipe_band) + sizeof(pipe_plan) + sizeof(pipe_checkpoint)) <= 16384,
+               "full-period trace arrays must fit within the benchmark stack budget");
+
+static unsigned period_checkpoint_tile(unsigned bytes)
+{
+    /* Frozen .77: ceil((bytes / 49.33 + 1.612) * 46.875) Count,
+     * then ceil((service + 2500) / ((382031 / 3) / 48)).
+     * Exact rational arithmetic keeps rounding independent of the FPU. */
+    uint64_t numerator = (uint64_t)bytes * 75000u + 1209u * 4933u;
+    unsigned service = (numerator + 78928u - 1) / 78928u;
+    return ((service + 2500u) * 144u + 382031u - 1) / 382031u;
+}
+#endif
+
 static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
                                    pipe_checkpoint checkpoints[PIPE_BANDS])
 {
+#ifndef Q8_PI_PIPE_PERIOD
     /* Frozen first-fragment service plus 2500 Count, rounded up to the next
      * of 48 nominal 2653-Count tiles. Table keyed by larger fragment size. */
     static const struct { unsigned bytes, tile; } table[] = {
         {53248, 21}, {55296, 21}, {75776, 29},
         {77824, 29}, {79872, 30}, {102400, 38},
     };
+#endif
     for (unsigned band = 1; band < PIPE_BANDS; ++band) {
         if (plans[band].count != 2)
             continue;
+#ifdef Q8_PI_PIPE_PERIOD
+        checkpoints[band] = (pipe_checkpoint){
+            .band = band, .tile = period_checkpoint_tile(plans[band].chunks[0].bytes),
+            .plan = &plans[band],
+        };
+#else
         for (unsigned i = 0; i < sizeof(table) / sizeof(table[0]); ++i)
             if (plans[band].chunks[0].bytes == table[i].bytes)
                 checkpoints[band] = (pipe_checkpoint){
                     .band = band, .tile = table[i].tile, .plan = &plans[band],
                 };
+#endif
     }
 }
 

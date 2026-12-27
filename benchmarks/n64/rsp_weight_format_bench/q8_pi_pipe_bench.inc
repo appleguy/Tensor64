@@ -1,6 +1,11 @@
 /* Two ROM payloads, two coherent RDRAM slots, and one polling-only reducer. */
 enum {
-    PIPE_BANDS = 8, PIPE_PAGE = 0x20000, PIPE_OFFSET = 0x80000,
+#ifdef Q8_PI_PIPE_PERIOD
+    PIPE_BANDS = 64,
+#else
+    PIPE_BANDS = 8,
+#endif
+    PIPE_PAGE = 0x20000, PIPE_OFFSET = 0x80000,
     PIPE_SCALAR_BYTES = TILES * TILE_SCALES * 2, PIPE_CODE_BYTES = TILES * TILE_CODES,
     PIPE_BYTES = PIPE_CODE_BYTES + PIPE_SCALAR_BYTES, PIPE_GUARD = 16,
 };
@@ -63,7 +68,10 @@ static unsigned pipe_cart_offset(unsigned band)
 #include "q8_pi_pipe_mode6.inc"
 #endif
 #else
-#ifdef Q8_PI_PIPE_DENSE
+#ifdef Q8_PI_PIPE_PERIOD
+#define PIPE_HOST_ROM "obj/q8_pi_pipe_period.bin"
+static pipe_payload host_rom[PIPE_BANDS];
+#elif defined(Q8_PI_PIPE_DENSE)
 #define PIPE_HOST_ROM "obj/q8_pi_pipe_dense.bin"
 static pipe_payload host_rom[PIPE_BANDS];
 #else
