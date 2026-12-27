@@ -13,7 +13,7 @@ from statistics import mean
 
 from ..planner import route_cache
 from .projection_tick import TICK_HZ, PI_MB_S, PI_SETUP_US, W8_MMAC_S
-from .q8_head_band import predict as predict_q8_head_band
+from . import q8_head_band
 from .resource_dag import Task, schedule_tasks
 from .v6_trace import compare, direct_stats, read_trace
 
@@ -197,13 +197,22 @@ def main():
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
                         help="report the optional resident pre-interleaved band using "
                              "the supplied RSP cycles per invocation")
+    parser.add_argument("--q8-head-cpu-issue-floor", action="store_true",
+                        help="include the linked nonzero fixture CPU issue floors")
     args = parser.parse_args()
+    if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
+        parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
     control = read_trace(args.trace)[0][8, "free"]
     data = dict(evidence="SIM-UNVALIDATED", deep=args.deep,
                 direct={str(c): direct_stats(control, c) for c in (128, 384)},
                 q8=solve(control, (8, 8, 8), args.deep), probes={})
     if args.q8_head_band is not None:
-        data["q8_preinterleaved_head_band"] = predict_q8_head_band(tuple(args.q8_head_band))
+        cycles = tuple(args.q8_head_band)
+        cpu = q8_head_band.linked_cpu_issue_floors() if args.q8_head_cpu_issue_floor else None
+        band = q8_head_band.predict(cycles, cpu)
+        if cpu is not None:
+            band["cpu_scenario"] = "linked_nonzero_fixture_issue_floors"
+        data["q8_preinterleaved_head_band"] = band
     for stream in args.probes:
         arms, meta = read_trace(stream)
         b = int(meta["BYTES"][0])

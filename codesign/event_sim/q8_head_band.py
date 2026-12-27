@@ -49,6 +49,16 @@ def layout():
     }
 
 
+def linked_cpu_issue_floors():
+    """Per-stage Count floors for the linked nonzero fixture, at one IPC."""
+    quantize = (7 + 16) * COLUMNS // 2
+    scale_and_reduce = 32 * (BLOCKS_PER_CALL * LANES) // 2
+    winner = 9 * (ROWS - 1) // 2
+    return {"quantize": (quantize, quantize),
+            "scale_and_reduce": (scale_and_reduce, scale_and_reduce),
+            "winner": (winner, winner)}
+
+
 def tuned_pi(*, separate_planes=False):
     """Price an optional serialized refill using the existing tuned PI proxy."""
     return PI_MB_S, PI_SETUP_US, separate_planes
