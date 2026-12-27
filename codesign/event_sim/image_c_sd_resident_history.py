@@ -10,7 +10,7 @@ from statistics import mean
 from .image_c_sd_gated_history import BITS, COMBINE_COUNT
 from .tinybrain_v6 import (
     LAYERS, TICK_HZ, TOP, W8_MMAC_S, dense_cart_placement, dense_embedding_pi,
-    dense_head_full, experts, fixed_body, policies,
+    count32_elapsed, dense_head_full, dense_head_through_merge, experts, fixed_body, policies,
 )
 from .v6_trace import read_trace
 
@@ -36,13 +36,14 @@ def resident_head(receipt):
         rows = []
         for case in (c for c in cases if c["mode"] == arm):
             kernel, activation, merge = (case[key] for key in ("kernel", "activation", "global"))
+            through_merge = dense_head_through_merge(case)
+            k0, k1, a0, a1 = (count32_elapsed(row[key], case["start"])
+                              for row in (kernel, activation) for key in ("lo", "hi"))
             if (len(case["bands"]) != 250 or case["ok"] != 1 or prep < 0
-                    or case["end"] - case["start"] != case["total"]
-                    or not kernel["hi"] <= activation["lo"] <= activation["hi"] <= case["start"]
+                    or not k0 >= k1 >= a0 >= a1 > 0
+                    or k0 + through_merge >= 1 << 31
                     or activation["preload"] != (1536 if arm == "adjusted" else 0)
-                    or any(r["hi"] - r["lo"] != r["total"] or r["total"] < 0
-                           for r in (kernel, activation, merge))
-                    or merge["lo"] - case["end"] != merge["gap"] or merge["gap"] < 0):
+                    or (k0 - k1, a0 - a1) != (kernel["total"], activation["total"])):
                 raise ValueError("invalid full-head timing boundaries")
             rows.append(dict(band=case["total"], prep=prep, kernel=kernel["total"],
                              activation=activation["total"], merge=merge["total"],
