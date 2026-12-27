@@ -2373,6 +2373,18 @@ class Capture(unittest.TestCase):
         self.assertEqual(b["cross"]["descriptors"][57]["slot"], 56)
         self.assertEqual(b["post"]["tail"], 90)
         self.assertEqual(sum(b["costs"].values()), b["total"])
+        from codesign.event_sim.v6_projection_score import score, MS
+        plan = {k: [dict(d, file_sector=d["lba"]-100001) for d in b[name]["descriptors"]]
+                for k, name in (("projection", "cross"), ("post", "post"))}
+        timing = dict(pre_choose=14, post8=dict(total=100),
+                      sweeps=[dict(added=96, tail_after_chooser=80, pressure=6)]*2)
+        report = score(result, timing, plan)
+        self.assertEqual(report["metrics"]["min_first_ready"], 62)
+        self.assertEqual(report["metrics"]["residual_ms"], -4*MS)
+        self.assertEqual(report["rows"][1]["cross"]["wait_after_first"], 15)
+        plan["projection"][0]["cart"] += 128
+        with self.assertRaises(ValueError):
+            score(result, timing, plan)
 
     def test_projection_rejects_broken_transport_or_arithmetic(self):
         raw = projection_fixture()
