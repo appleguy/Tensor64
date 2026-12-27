@@ -21,6 +21,7 @@ LOOK_WATCH_NAMES = LOOK_NAMES + ("serial4", "look5", "look6", "serial7")
 TAIL_NAMES = ("early0", "before1", "after2", "after3", "before4", "early5")
 TAIL_MIN = (0, 3750000, 4218750, 4218750, 3750000, 0)
 BRIDGE_NAMES = ("within0", "bridge1", "bridge2", "within3")
+MID_NAMES = ("bridge0", "mid1", "mid2", "bridge3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -53,8 +54,8 @@ def upstream(rows, case=None):
     return result
 
 
-class _ReleaseRows:
-    """A publication may be deferred at a legal dispatch. Inspect the next tag."""
+class _PeekRows:
+    """Inspect the next event at an optional publication or poll."""
     def __init__(self, lines):
         self.lines = iter(lines)
         self.current = next(self.lines, None)
@@ -109,7 +110,33 @@ def _tail_release(line, name, origin, attempts, minimum):
     return r
 
 
-def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
+def _mid_result(line, name, origin, state, cpu, probe, transfer):
+    """Check the one nested poll against its pre-compute release and post-compute join."""
+    row = sd.record(line, "MID", "case enabled candidate polled launched head0 head1 sent pi_status lo hi")
+    if any(row[k] != v for k, v in state.items()) or row["case"] != name:
+        raise ValueError("incorrect pre-probe dispatch or observation")
+    active = state["candidate"] and state["enabled"]
+    status = row["pi_status"]
+    if (status & 4 or (status and not active) or
+            bool(probe) != bool(active and not (status & 3))):
+        raise ValueError("PI status inconsistent with mid-band read")
+    if not state["candidate"]:
+        if row["lo"] or row["hi"]:
+            raise ValueError("unexpected probe on a regular launch")
+        return dict(row, count=0)
+    lo, hi = ((row[k]-origin) & sd.MASK for k in ("lo", "hi"))
+    if not cpu["start"] <= lo < hi <= cpu["end"]:
+        raise ValueError("checkpoint outside band 33")
+    if probe and not lo <= probe["lo"] < probe["hi"] <= hi:
+        raise ValueError("HEAD read outside checkpoint")
+    if state["launched"] and not (probe and transfer["index"] == 34
+                                  and probe["hi"] <= transfer["launch_lo"]
+                                  and transfer["launch_hi"] <= hi):
+        raise ValueError("late prefix launched outside checkpoint")
+    return dict(row, lo=lo, hi=hi, count=hi-lo)
+
+
+def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False):
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -119,6 +146,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
     origin = head["start"]
     allow_look = not active or name.startswith("look") or tail_min is not None or bridge
     bridge_state = None
+    probe = mid_transfer = None
     if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
         raise ValueError("incorrect two-expert case or control")
     observed, polls, published, pi, cpu, ready = [], [], [], [], [], []
@@ -219,6 +247,20 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
                 if offset == end:
                     break
             ready.append(pi[-1]["end"])
+            if mid and index == 33:
+                head0 = len(observed)
+                sent = sum(p["jobs"] for p in published)
+                candidate = head0 < 15 <= sent
+                enabled = name.startswith("mid")
+                if enabled and candidate and (rows.current or "").startswith("SDOV,HEAD,"):
+                    # Stored before RSP, but the read occurs inside this consumer.
+                    boundary = last
+                    poll("mid")
+                    probe = polls[-1]
+                    last = boundary
+                mid_state = dict(enabled=int(enabled), candidate=int(candidate), sent=sent,
+                                 head0=head0, head1=len(observed), polled=int(probe is not None),
+                                 launched=int(candidate and len(observed) >= 15))
             r = read("RSP", "band role offset bytes calls lo hi winner bad" + (" input" if gating else ""))
             role = "gate" if band < 8 else "up" if band < 16 else "down"
             if ((r["band"], r["role"], r["offset"], r["bytes"], r["calls"]) !=
@@ -238,7 +280,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
                 # The observed HEAD here precedes the consumer and is the only
                 # legal input to this decision. Never use the post-join read.
                 sent = sum(p["jobs"] for p in published)
-                enabled = name.startswith("bridge")
+                enabled = mid or name.startswith("bridge")
                 if offset != ENDS[-1]:
                     raise ValueError("A still owns unacknowledged cartridge bytes")
                 hit = enabled and sent >= JOBS+1 and len(observed) >= JOBS+1
@@ -255,7 +297,11 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
                 if len(observed) >= next_fence:
                     addr = base + offset
                     n = min(sd.BURST, sd.SIZES[band+1], sd.PAGE-addr % sd.PAGE)
-                    carried = sd._lookahead(rows, name, origin, cpu[-1], addr-sd.BASE, n, previous)
+                    during = mid and index == 33 and probe is not None
+                    carried = sd._lookahead(rows, name, origin, cpu[-1], addr-sd.BASE, n,
+                                            probe["hi"] if during else previous, during=during)
+                    if during:
+                        mid_transfer = carried
                     pi.append(carried)
                     last = carried["end"]
                     offset += n
@@ -287,6 +333,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
         reported = sd.record(next(rows, ""), "BRIDGE", "case enabled hit head sent a_acked b_bytes")
         if reported != bridge_state:
             raise ValueError("bridge claim differs from A retirement or B release")
+    if mid:
+        checkpoint = _mid_result(next(rows, ""), name, origin, mid_state, cpu[33], probe, mid_transfer)
     duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
                     "bands pi calls a_bad b_bad a_guard b_guard")
     a_end = cpu[BANDS-1]["end"]
@@ -316,11 +364,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
                     disarmed=1, overflow=0, errors=0, rsp_bad=0):
         raise ValueError("two-expert timer, validation or disarm mismatch")
     looks = [p for p in pi if "nested_band" in p]
-    nested = sum(cpu[p["nested_band"]]["count"] for p in looks)
+    # A late launch only overlaps the suffix of the current computation.
+    nested = sum(cpu[p["nested_band"]]["end"] -
+                 max(cpu[p["nested_band"]]["start"], p["launch_lo"]) for p in looks)
     compute = sum(t["count"] for t in cpu)
     exposed = sum(p["end"]-p.get("launch_lo", p["start"]) for p in pi)-nested
     gate_count = sum(g["count"] for g in gates)
-    unmarked = last-issue-observe-compute-exposed-gate_count
+    nested_poll = probe["hi"]-probe["lo"] if probe else 0
+    unmarked = last-issue-(observe-nested_poll)-compute-exposed-gate_count
     if unmarked < 0 or last != cpu[-1]["end"]:
         raise ValueError("two-expert timing components do not close")
     extra = dict(arm=name[:-1], gate_spans=gates, gate_count=gate_count) if gating else {}
@@ -333,6 +384,9 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
     if bridge:
         extra["bridge"] = bridge_state
         extra["b2_observed"] = observed[JOBS+1]
+    if mid:
+        extra.update(mid=checkpoint, nested_poll_count=nested_poll, b4_observed=observed[14],
+                     probe_count=checkpoint["count"], b4_at_33=observed[14]-cpu[33]["start"])
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -397,6 +451,11 @@ BRIDGE_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(BRIDGE_NAMES))
                      .replace("cross_bundle=0", "cross_bundle=bridge") for row in LOOK_PLANS) + (
     "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=1111",
     "SDOV,BRIDGE_PLAN,from_band=27,to_band=28,head=12,bytes=52224,enabled=0110")
+MID_CLEAR = 0x8003a200
+MID_PLANS = tuple(row.replace("/".join(BRIDGE_NAMES), "/".join(MID_NAMES))
+                  .replace(hex(BRIDGE_CLEAR), hex(MID_CLEAR))
+                  .replace("enabled=0110", "enabled=1111") for row in BRIDGE_PLANS) + (
+    "SDOV,MID_PLAN,from_band=33,to_band=34,tile=6,tiles=24,head=15,enabled=0110",)
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -465,12 +524,15 @@ def _order_sources(rows, name, layout, files):
 
 
 def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False,
-           release=False, bridge=False):
-    rows = _ReleaseRows(lines) if release else iter(lines)
+           release=False, bridge=False, mid=False):
+    rows = _PeekRows(lines) if release or mid else iter(lines)
+    bridge = bridge or mid
     active = active or release or bridge
     gated = gated or watch is not None or order or active
     sliced = sliced or gated
-    if bridge:
+    if mid:
+        plans, names, clear, terminal = MID_PLANS, MID_NAMES, MID_CLEAR, sd.JOIN_END
+    elif bridge:
         plans, names, clear, terminal = BRIDGE_PLANS, BRIDGE_NAMES, BRIDGE_CLEAR, sd.JOIN_END
     elif release:
         plans, names, clear, terminal = TAIL_PLANS, TAIL_NAMES, TAIL_CLEAR, END
@@ -513,6 +575,8 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         if active and not extra and reason == "gated_window_unavailable":
             extra["unsupported"] = dict(reason=reason)
         gate_smoke = LOOK_SMOKE if active else ORDER_SMOKE if order else [GATE_SMOKE] if gated else []
+        if mid:
+            gate_smoke = gate_smoke + ["SDOV,MID_SMOKE,tiles=6,logits=64,errors=0"]
         smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE] + gate_smoke + [sd.RSP_SMOKE]
         if "unsupported" in extra:
             smoke = []
@@ -542,7 +606,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
     if order or active:
-        extra["layout"] = _order_layout(rows, 0x800a6000 if watch else 0x800a4000)
+        extra["layout"] = _order_layout(rows, 0x800a8000 if mid else 0x800a6000 if watch else 0x800a4000)
     cases = []
     for i, name in enumerate(names):
         sources = ["a", "b"] if active else None
@@ -551,7 +615,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         else:
             for f in files[:1] if gated or name.startswith("single") else files:
                 _prefill(rows, name, f)
-        cases.append(_case(rows, name, sources, active, TAIL_MIN[i] if release else None, bridge))
+        cases.append(_case(rows, name, sources, active, TAIL_MIN[i] if release else None, bridge, mid))
         if active and cases[-1]["upstream"] != cases[0]["upstream"]:
             raise ValueError("upstream activity changed across policies")
         if watch:
@@ -577,6 +641,12 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
             reference = "within"
             summary[policy].update(hits=sum(c["bridge"]["hit"] for c in group),
                                    b2_observed=mean(c["b2_observed"] for c in group))
+            if mid:
+                reference = "bridge"
+                for k in ("nested_poll_count", "probe_count", "b4_observed", "b4_at_33"):
+                    summary[policy][k] = mean(c[k] for c in group)
+                for k in ("candidate", "polled", "launched"):
+                    summary[policy]["mid_"+k] = sum(c["mid"][k] for c in group)
         elif release:
             reference = "early"
             for k in ("eligible_count", "release_band", "release_count", "overshoot", "idle_ticks"):

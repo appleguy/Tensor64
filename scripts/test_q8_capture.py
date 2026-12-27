@@ -751,8 +751,10 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
-                release=False, bridge=False, bridge_head=17):
+                release=False, bridge=False, bridge_head=17, mid=None):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    if mid:
+        bridge, bridge_head = True, 12
     if release or bridge:
         watch = active = True
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
@@ -797,12 +799,17 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 if bridge:
                     rows[3:8] = duo.BRIDGE_PLANS
                     names = duo.BRIDGE_NAMES
+                if mid:
+                    rows[3:9] = duo.MID_PLANS
+                    names = duo.MID_NAMES
         rows = [s.replace("cart=0x02140000", "cart=0x02000000") for s in rows]
         rows.append("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a41a0,"
                     "scale0=0x800a45a0,code1=0x800a4de0,scale1=0x800a51e0")
         if watch:
             rows[-1] = ("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a61a0,"
                         "scale0=0x800a65a0,code1=0x800a6de0,scale1=0x800a71e0")
+    if mid:
+        rows[-1] = rows[-1].replace("0x800a6", "0x800a8").replace("0x800a7", "0x800a9")
     for case_no, name in enumerate(names):
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
         if order:
@@ -826,7 +833,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         origin = 2**32-240
         t = origin
         look = not name.startswith("serial")
-        enabled = bridge and name.startswith("bridge")
+        enabled = bool(mid) or (bridge and name.startswith("bridge"))
         hit = enabled and bridge_head >= 12
         rows.append(f"SDOV,CASE,{key},full=0,look={int(look)},start={origin}")
         head = sent = polls = 0
@@ -868,6 +875,14 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if release:
             minimum = duo.TAIL_MIN[case_no]
             tail_band = 28 if minimum else 27
+        def frontier(i):
+            if bridge and 13 <= i < 27:
+                return bridge_head
+            if mid and 27 <= i < 33:
+                return 15 if mid == "ordinary" else 14
+            return sent
+
+        late = False
         for j, base in enumerate((0x02000000, 0x02000000 if single else 0x02140000)):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
@@ -884,26 +899,47 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         published_at = step(minimum) if minimum else eligible
                     publish(5)
                 for k, (address, n) in enumerate(chunks):
-                    if look and (b or (i == 28 and hit)) and not k:
+                    if look and (b or (i == 28 and hit)) and not k and not (i == 34 and late):
                         continue
                     rows.append(f"SDOV,PI,{key},kind=expert,index={i},part={k},offset={address},"
                                 f"bytes={n},start={step()},end={step(10)}")
                     if head < sent:
-                        poll(bridge_head if bridge and 13 <= i < 27 else sent)
+                        poll(frontier(i-1) if mid and i == 33 else frontier(i))
                 if i == 27:
                     before_head = head
-                if look and (b < 27 or (i == 27 and hit)):
-                    lo, issued, hi = step(), step(), step()
+                carry = look and (b < 27 or (i == 27 and hit))
+                if mid and i == 33 and head < 15:
+                    rsp_start = step()
+                    hook_lo = step(20)
+                    probe_on = name.startswith("mid")
+                    busy = probe_on and mid == "busy"
+                    polled = probe_on and not busy
+                    if polled:
+                        poll(15 if mid == "hit" else 14)
+                    carry = head >= 15
+                    late = not carry
+                    if carry:
+                        lo, issued, hi = step(), step(), step()
+                    checkpoint = (f"enabled={int(probe_on)},candidate=1,polled={int(polled)},"
+                                  f"launched={int(carry)},head0=14,head1={head},sent=22,"
+                                  f"pi_status={int(busy)},lo={hook_lo},hi={step()}")
+                else:
+                    if mid and i == 33:
+                        checkpoint = (f"enabled={int(name.startswith('mid'))},candidate=0,polled=0,"
+                                      "launched=0,head0=15,head1=15,sent=22,pi_status=0,lo=0,hi=0")
+                    if carry:
+                        lo, issued, hi = step(), step(), step()
+                    rsp_start = step()
                 role = "gate" if b < 8 else "up" if b < 16 else "down"
                 prepared = (order or active or name.startswith("gated")) and role == "down"
                 winner = 28*indices[j]+b+int(prepared)
                 source = (",input=gated" if prepared else ",input=base") if gated else ""
                 rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={chunks[0][0]-base},"
-                            f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={step()},"
+                            f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={rsp_start},"
                             f"hi={step(90)},winner={winner},bad=0{source}")
                 if i == 27:
                     a_end = t & sd.MASK
-                if look and (b < 27 or (i == 27 and hit)):
+                if carry:
                     addr, n = plan[(b+1) % 28][0]
                     wait, end = step(), step()
                     rows.append(f"SDOV,PI,{key},kind=expert,index={i+1},part=0,offset={addr},"
@@ -912,7 +948,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                                 f"launch_lo={lo},len={issued},launch_hi={hi},join_lo={wait},"
                                 f"join_hi={end},status=0,ok=1")
                 if head < sent:
-                    poll(bridge_head if bridge and 13 <= i < 27 else sent)
+                    poll(frontier(i))
                 if b == 15 and (order or active or name.startswith("gated")):
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
@@ -925,6 +961,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if bridge:
             rows.append(f"SDOV,BRIDGE,case={name},enabled={int(enabled)},hit={int(hit)},head={before_head},"
                         f"sent=22,a_acked=2448,b_bytes={52224 if hit else 0}")
+        if mid:
+            rows.append(f"SDOV,MID,case={name},{checkpoint}")
         if release:
             rows.append(f"SDOV,TAIL_RELEASE,case={name},min_count={minimum},eligible_band=27,"
                         f"eligible_count={eligible},deferred={int(bool(minimum))},"
@@ -1029,6 +1067,7 @@ class Capture(unittest.TestCase):
                        "sd-gated-look-watch": b"T64STATUS1T64WORK1sd-gated-look-watch",
                        "sd-tail-release": b"T64STATUS1T64WORK1sd-tail-release",
                        "sd-bridge": b"T64STATUS1T64WORK1sd-bridge",
+                       "sd-mid": b"T64STATUS1T64WORK1sd-mid",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1604,6 +1643,33 @@ class Capture(unittest.TestCase):
             self.assertIn(a, raw)
             with self.subTest(a=a), self.assertRaises(ValueError):
                 runner.logs.verify("sd-bridge", raw.replace(a, b, 1))
+
+    def test_mid_read_hit_late_busy_or_already_ready(self):
+        for mode in ("hit", "late", "busy", "ordinary"):
+            with self.subTest(mode=mode):
+                data = runner.logs.verify("sd-mid", duo_fixture(mid=mode))
+                self.assertTrue(data["trace_usable"])
+                for case in data["cases"]:
+                    m = case["mid"]
+                    self.assertEqual(m["candidate"], mode != "ordinary")
+                    self.assertEqual(m["polled"], m["enabled"] and mode in ("hit", "late"))
+                    self.assertEqual(m["launched"], m["enabled"] and mode == "hit")
+                    self.assertEqual(34 in case["launch_ids"], m["launched"] or mode == "ordinary")
+                    self.assertEqual(case["nested_poll_count"], 2*m["polled"])
+                    self.assertEqual(case["total_count"], case["issue_count"]+case["observe_count"]
+                                     -case["nested_poll_count"]+case["consumer_count"]+case["gate_count"]
+                                     +case["exposed_pi_count"]+case["unmarked_count"])
+
+    def test_mid_rejects_false_launch_and_bad_timestamps(self):
+        raw = duo_fixture(mid="hit")
+        for a, b in [(b"pi_status=0", b"pi_status=4"), (b"launched=1", b"launched=0"),
+                     (b"head0=14,head1=15", b"head0=14,head1=14"),
+                     (b"mid1,from=33,to=34", b"mid1,from=34,to=35"),
+                     (b"sent=22,pi_status=0,lo=", b"sent=22,pi_status=0,lo=999"),
+                     (b"tile=6,tiles=24", b"tile=8,tiles=24")]:
+            self.assertIn(a, raw)
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-mid", raw.replace(a, b, 1))
 
     def test_place_matches_slots_winners_and_wraparound(self):
         raw = placement_fixture()

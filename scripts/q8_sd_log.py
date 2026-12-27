@@ -105,7 +105,7 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def _lookahead(rows, name, origin, current, offset, n, earliest):
+def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False):
     """Match the one immediately eligible prefix to the consumer it encloses."""
     pi = record(next(rows, ""), "PI", "case bg kind index part offset bytes start end")
     step = record(next(rows, ""), "RSP_LOOK",
@@ -118,8 +118,10 @@ def _lookahead(rows, name, origin, current, offset, n, earliest):
         raise ValueError("lookahead identity, status or page cut mismatch")
     lo, issued, hi, wait, end = ((step[k]-origin) & MASK for k in
                                  ("launch_lo", "len", "launch_hi", "join_lo", "join_hi"))
-    if not earliest <= lo <= issued <= hi <= current["start"] < current["end"] <= wait <= end < 2**31:
-        raise ValueError("PI lookahead does not enclose exactly one RSP consumer")
+    limit = current["end"] if during else current["start"]
+    if not (earliest <= lo <= issued <= hi <= limit and current["end"] <= wait <= end < 2**31
+            and (not during or current["start"] <= lo)):
+        raise ValueError("PI lookahead launch or join outside its consumer window")
     return dict(kind="expert", index=i+1, part=0, offset=BASE+offset, bytes=n,
                 start=issued, end=end, launch_lo=lo, launch_hi=hi, join_lo=wait,
                 status=step["status"], nested_band=i)

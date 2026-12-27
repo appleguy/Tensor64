@@ -331,9 +331,10 @@ def _gated_readback(rows, case, index):
         case["head21"][key+"_minus_raw_count"] = (p["lo"]-hi, p["hi"]+1-lo)
 
 
-def verify_gated_watch(lines, *, active=False, release=False, bridge=False):
+def verify_gated_watch(lines, *, active=False, release=False, bridge=False, mid=False):
     """Verify paired recorder controls or a fully recorded scheduling study."""
-    result = duo.verify(lines, watch=_gated_readback, active=active, release=release, bridge=bridge)
+    bridge = bridge or mid
+    result = duo.verify(lines, watch=_gated_readback, active=active, release=release, bridge=bridge, mid=mid)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
@@ -347,6 +348,15 @@ def verify_gated_watch(lines, *, active=False, release=False, bridge=False):
                     ends = [c["trace"]["jobs"][12]["endpoint_count"] for c in group]
                     result["summary"][arm].update(b2_raw_lo=mean(a for a, _ in ends),
                                                   b2_raw_hi=mean(b for _, b in ends))
+                if mid:
+                    for c in group:
+                        lo, hi = c["trace"]["jobs"][14]["endpoint_count"]
+                        start = c["consumer_spans"][33]["start"]
+                        c["b4_raw_at_33"] = [lo-start, hi-start]
+                    result["summary"][arm].update(
+                        b4_raw_at_33_lo=mean(c["b4_raw_at_33"][0] for c in group),
+                        b4_raw_at_33_hi=mean(c["b4_raw_at_33"][1] for c in group),
+                        carried_39=sum(39 in c["launch_ids"] for c in group))
                 result["summary"][arm].update(
                     b6_b7_ns=mean(c["handoff"]["b6_b7_ns"] for c in group),
                     tail_published=mean(c["publications"][2]["end"] for c in group),
