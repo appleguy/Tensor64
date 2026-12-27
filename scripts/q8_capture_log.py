@@ -34,6 +34,7 @@ TERMINALS = {
     "stream": q8_sd_stream.END,
     "pace": q8_sd_stream.END,
     "extent": q8_sd_log.CADENCE_END,
+    "window": q8_sd_log.WINDOW_END,
     "pipe": q8_pipe_log.END,
     "tuned": q8_pipe_log.END,
     "dense": q8_pipe_log.END,
@@ -59,7 +60,7 @@ CHECKS = (
 def terminals(fixture):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
-    if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine", "stream", "extent", "pace"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine", "stream", "extent", "pace", "window"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -122,9 +123,10 @@ def verify(fixture, data, *, diagnose_splits=False):
     if fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text"):
         return q8_pipe_log.verify(relevant, tuned=fixture != "pipe", dense=fixture == "dense",
                                   checkpoint=fixture in ("checkpoint", "checkpoint-text"))
-    if fixture in ("sd", "cadence", "consumer", "volume", "join", "extent"):
+    if fixture in ("sd", "cadence", "consumer", "volume", "join", "extent", "window"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
-                                volume=fixture == "volume", join=fixture == "join", extent=fixture == "extent")
+                                volume=fixture == "volume", join=fixture == "join", extent=fixture == "extent",
+                                window=fixture == "window")
     if fixture == "idle":
         if relevant != ["STATUS,heldout_x5_v6,passed", TERMINALS["idle"]]:
             raise ValueError("unexpected idle record")
