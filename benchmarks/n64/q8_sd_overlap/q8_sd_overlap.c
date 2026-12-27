@@ -115,6 +115,8 @@ static bool chain_probe_enabled(chain_probe_policy policy, unsigned from, unsign
 }
 #elif defined(SDOV_CHAIN_HOT)
 #define CHAIN_ARMS "serial0/early1/early2/serial3"
+#elif defined(SDOV_CHAIN_RESIDENT) && defined(SDOV_CHAIN_WATCH)
+#define CHAIN_ARMS "tile0/resident1/resident2/tile3/tile4/resident5/resident6/tile7"
 #elif defined(SDOV_CHAIN_RESIDENT)
 #define CHAIN_ARMS "tile0/resident1/resident2/tile3"
 #elif defined(SDOV_CHAIN_BALANCE)
@@ -346,6 +348,9 @@ static const uint16_t aligned_prefix[] = {
 static const unsigned chain_partition_arms[] = {
 #ifdef SDOV_CHAIN_RESIDENT
     COMPACT_PLAN, COMPACT_PLAN, COMPACT_PLAN, COMPACT_PLAN,
+#ifdef SDOV_CHAIN_WATCH
+    COMPACT_PLAN, COMPACT_PLAN, COMPACT_PLAN, COMPACT_PLAN,
+#endif
 #else
     HYBRID_PLAN, COMPACT_PLAN, ALIGNED_PLAN, ALIGNED_PLAN, COMPACT_PLAN, HYBRID_PLAN,
 #endif
@@ -426,7 +431,8 @@ static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsig
     return enabled && band < BANDS && observed >= fence;
 }
 
-#if defined(SDOV_WATCH) && !defined(SDOV_TAIL_RELEASE) && !defined(SDOV_BRIDGE) && !defined(SDOV_CHAIN_PARTITION)
+#if defined(SDOV_WATCH) && !defined(SDOV_TAIL_RELEASE) && !defined(SDOV_BRIDGE) && \
+    (!defined(SDOV_CHAIN_PARTITION) || defined(SDOV_CHAIN_RESIDENT))
 #define GATED_LOOK_WATCH_ARMS "serial0/look1/look2/serial3/serial4/look5/look6/serial7"
 
 static bool gated_look_case(unsigned index)
@@ -1328,7 +1334,7 @@ int main(int argc, char **argv)
     }
     puts("SDOV,HOST_CHAIN_ALL_HOT,windows=4,bands=112,pi=148,carry=108,jobs=0,guards=16");
 #elif defined(SDOV_GATED_LOOK) && (defined(SDOV_WATCH) || defined(SDOV_CHAIN_BALANCE) || defined(SDOV_CHAIN_RESIDENT))
-#ifndef SDOV_CHAIN_PARTITION
+#if !defined(SDOV_CHAIN_PARTITION) || (defined(SDOV_CHAIN_RESIDENT) && defined(SDOV_CHAIN_WATCH))
     unsigned look_mask = 0, record_mask = 0;
     for (unsigned i = 0; i < 8; ++i) {
         look_mask |= (unsigned)gated_look_case(i) << i;
@@ -1368,10 +1374,18 @@ int main(int argc, char **argv)
     }
     const unsigned arms = sizeof(chain_partition_arms) / sizeof(chain_partition_arms[0]);
 #ifdef SDOV_CHAIN_RESIDENT
+#ifdef SDOV_CHAIN_WATCH
+    assert(arms == 8);
+#else
     assert(arms == 4);
+#endif
     for (unsigned i = 0; i < arms; ++i)
         assert(chain_partition_arms[i] == COMPACT_PLAN);
+#ifdef SDOV_CHAIN_WATCH
+    puts("SDOV,HOST_CHAIN_RESIDENT,arms=8,jobs=10,prefix=1424,release=exact,record=0101/1010");
+#else
     puts("SDOV,HOST_CHAIN_RESIDENT,arms=4,jobs=10,prefix=1424,release=exact,record=off");
+#endif
 #elif defined(SDOV_CHAIN_BALANCE)
     assert(arms == CHAIN_PARTITION_PLANS * BALANCE_BLOCK_CASES);
     for (unsigned i = 0; i < arms; ++i) {
@@ -2695,6 +2709,8 @@ int main(void)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_ALL_HOT)
     t64_status_init("q8_sd_chain_all_hot", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_RESIDENT) && defined(SDOV_CHAIN_WATCH)
+    t64_status_init("q8_sd_chain_resident_watch", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_RESIDENT)
     t64_status_init("q8_sd_chain_resident", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_BALANCE)
@@ -2862,7 +2878,12 @@ int main(void)
            "tail_jobs=0,poll_us=0,recorder=off"
 #elif defined(SDOV_CHAIN_RESIDENT)
            ",bands=112,pi=148,calls=2304,head=8,prefix_jobs=6,prefix_sectors=1424,"
-           "tail_jobs=4,poll_us=50,recorder=off"
+           "tail_jobs=4,poll_us=50,recorder="
+#ifdef SDOV_CHAIN_WATCH
+           "0101/1010"
+#else
+           "off"
+#endif
 #elif defined(SDOV_CHAIN_BALANCE)
            ",bands=112,pi=148,calls=2304,head=9/8/8,prefix_jobs=6,prefix_sectors=1382/1424/1440,"
            "tail_jobs=5/4/4,poll_us=50,recorder=off"
@@ -2925,6 +2946,8 @@ int main(void)
 #ifdef SDOV_CHAIN_PHASE
     debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111\n");
     debugf("SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10\n");
+#elif defined(SDOV_CHAIN_RESIDENT)
+    debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=0101/1010\n");
 #elif defined(SDOV_CHAIN_PARTITION)
     debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=111111\n");
     debugf("SDOV,CHAIN_PARTITION_PLAN,variants=hybrid/compact/aligned,parts=102+8x256+230+68/144+9x256/204+8x255+204\n");

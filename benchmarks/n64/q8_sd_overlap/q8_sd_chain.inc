@@ -606,6 +606,9 @@ static unsigned duo_suite(unsigned *cases)
         "serial0", "early1", "early2", "serial3",
 #elif defined(SDOV_CHAIN_RESIDENT)
         "tile0", "resident1", "resident2", "tile3",
+#ifdef SDOV_CHAIN_WATCH
+        "tile4", "resident5", "resident6", "tile7",
+#endif
 #elif defined(SDOV_CHAIN_BALANCE)
         "h0", "c1", "s2", "s3", "c4", "h5",
         "c6", "s7", "h8", "h9", "s10", "c11",
@@ -760,14 +763,18 @@ static unsigned duo_suite(unsigned *cases)
         ++*cases;
 #ifdef SDOV_CHAIN_SLOTS
         bool ok = chain_measure(names[i], experts, true, reference,
-#if defined(SDOV_CHAIN_PARTITION) && defined(SDOV_CHAIN_WATCH)
+#if defined(SDOV_CHAIN_PARTITION) && defined(SDOV_CHAIN_WATCH) && !defined(SDOV_CHAIN_RESIDENT)
                                 true,
 #elif defined(SDOV_CHAIN_WATCH)
                                 gated_look_record(i),
 #endif
                                 slots
 #if defined(SDOV_CHAIN_RESIDENT)
+#ifdef SDOV_CHAIN_WATCH
+                                , true, gated_look_case(i)
+#else
                                 , true, i == 1 || i == 2
+#endif
 #elif defined(SDOV_CHAIN_PARTITION)
                                 , true
 #elif defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
