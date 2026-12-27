@@ -11,15 +11,17 @@ from unittest.mock import patch
 
 if __package__:
     from . import run_n1_display as runner
+    from . import measure_n1_display as measure
     from .test_n1_display_log import synthetic
 else:
     import run_n1_display as runner
+    import measure_n1_display as measure
     from test_n1_display_log import synthetic
 
 
 IDLE = b"idle" * 4
 SERIAL = "SC64test"
-REVISIONS = {"transport": "example", "runner": "test"}
+REVISIONS = {"transport": runner.TRANSPORT, "runner": "test"}
 TAIL = 32
 USB = 530
 SIZE = 1216
@@ -150,6 +152,29 @@ class TestN1Capture(unittest.TestCase):
         self.assertFalse(self.hw.boots)
         record = json.loads((self.work / "capture/0-W062/capture.json").read_text())
         self.assertEqual((record["status"], record["phase"]), ("failed", "readback"))
+
+    def test_replay_matched_sessions_and_detect_drift(self):
+        for display in ("P", "W"):
+            self.run_task(display=display)
+            self.run_task("restore", self.work / f"capture/3-{display}062/capture.json")
+            (self.work / "capture").rename(self.work / f"{display.lower()}-hw")
+            (self.work / "restore").rename(self.work / f"{display.lower()}-idle")
+        data, metrics, _ = measure.measure(self.work, "PW")
+        self.assertTrue(data["matched_across_displays"])
+        self.assertEqual(metrics["measured_tokens"], 464)
+        self.assertEqual(metrics["p_60_minus_62_ms"], 0)
+        self.assertEqual(metrics["at_60_wide_minus_padded_ms"], 0)
+        self.assertEqual(data["groups"]["W"]["pair_ms"], [0, 0])
+        log = self.work / "p-hw/2-P060/usb.log"
+        log.write_bytes(log.read_bytes().replace(b"res=800fa2b0", b"res=800fa2c0"))
+        with self.assertRaisesRegex(ValueError, "receipt differs"):
+            measure.measure(self.work, "P")
+        receipt = log.with_name("capture.json")
+        record = json.loads(receipt.read_text())
+        record["result"] = runner.verify("P060", log.read_bytes())
+        receipt.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "allocation"):
+            measure.measure(self.work, "P")
 
     def test_restore_checks_both_sides_of_guest_scratch(self):
         self.run_task(display="W")
