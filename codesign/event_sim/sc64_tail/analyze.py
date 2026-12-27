@@ -23,6 +23,14 @@ def check(ok, why):
         raise ValueError(why)
 
 
+def shape(partition):
+    """Named historical layouts 0..2, or a prefix K with eight full middle reads."""
+    if 0 <= partition < len(PARTITIONS):
+        return PARTITIONS[partition]
+    check(144 <= partition <= 256, "invalid SD partition")
+    return (partition,) + (256,)*8 + (400-partition,)
+
+
 def _fields(schema, values):
     return dict(zip(schema.split(), values, strict=True))
 
@@ -82,7 +90,7 @@ def verify_changes(internal, changes, scale):
 
 def _arm(plan, rows, changes, trace, result):
     sectors = (SHORT if plan["jobs"] == 3 else
-               PARTITIONS[plan.get("partition", 0)]*4 if plan["jobs"] == 40 else
+               shape(plan["partition"])*4 if plan["jobs"] == 40 else
                HYBRID*(plan["jobs"]//11))
     check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
           "incorrect descriptor geometry")
@@ -136,9 +144,10 @@ def parse(lines, *, guest=False):
     for line in lines:
         key, *fields = line.strip().split(",")
         if key == "GUEST_PARTITION":
-            check(guest and plan is None and not partition and fields in (["1"], ["2"]),
+            check(guest and plan is None and not partition and len(fields) == 1 and int(fields[0]) > 0,
                   "invalid SD partition")
             partition = int(fields[0])
+            shape(partition)
             continue
         if key == "FOLLOW_PLAN":
             check(guest and follow is None and plan is None, "unexpected continuation plan")

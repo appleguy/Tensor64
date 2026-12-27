@@ -9,6 +9,8 @@ from .profile_guest import profile
 from .publication import calibrate, card_service, score, slow_contrasts
 from .continuation import compare_chain, prices, residual_metrics
 from .partition import COST_NS, prices as media_prices, recut
+from .analyze import shape
+from .phase_chain import average_dat
 
 
 def serial():
@@ -49,6 +51,27 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_constant_length_center_keeps_full_k204_edges(self):
+        self.assertEqual(shape(1), shape(144))
+        self.assertNotEqual(shape(2), shape(204))
+        for k in (144, 160, 176, 204, 256):
+            cuts = shape(k)
+            self.assertEqual(cuts[1:9], (256,)*8)
+            self.assertEqual(sum(cuts), 2448)
+            self.assertEqual(sum(cuts[:6]), k+1280)
+            self.assertTrue(all(1 <= n <= 256 for n in cuts))
+        for k in (-1, 3, 143, 257):
+            with self.assertRaises(ValueError):
+                shape(k)
+        a = dict(trace=dict(jobs=[dict(job=i, dat_ns=3000+i) for i in range(10)]))
+        b = dict(jobs=10, trace=dict(jobs=[dict(job=i, dat_ns=4000+i) for i in range(10)]))
+        self.assertEqual(average_dat([a, b], 10), [3500+i for i in range(10)])
+        with self.assertRaises(ValueError):
+            average_dat([b], 10)
+        b["trace"]["jobs"][5]["job"] = 4
+        with self.assertRaises(ValueError):
+            average_dat([a, b], 10)
+
     def test_partition_boundary_is_inclusive_and_ack_is_local(self):
         for shape, sector, second in zip(guest.PARTITIONS, (1382, 1424, 1479), (2, 2, 1)):
             ends = tuple(accumulate(n*512 for n in shape))

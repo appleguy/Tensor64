@@ -177,4 +177,16 @@ python3 -B partition.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" > "$
 
 The shared runs spread each hybrid descriptor's payload time uniformly and charge 14,500 Count per command. Forward runs use each layout's first-pass DAT durations. Both score against the reverse passes. The PI master reads actual simulated HEAD and enforces prefix and full-window acknowledgement before overwriting cart data. With separate hosts, use `--stream` for six complete logs in shell execution order. These comparisons test timing transfer on repeated source bytes. They do not predict the service of arbitrary cards or file locations.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239 and .248
+## Predicting fixed-size interior reads
+
+The first descriptor has K sectors. The eight middle descriptors each have 256 sectors, and the last one has 400−K. For the four-expert schedule the first six descriptors of a new window require at least K+1,280 sectors retired in the previous one. K204 here differs from the historical aligned case with 255-sector reads.
+
+```sh
+python3 -B phase_chain.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" "$ISOLATED_PHASE_JSON" --prepare
+(cd "$BUILD" && sh -s) < phase_chain.sh
+python3 -B phase_chain.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" "$ISOLATED_PHASE_JSON" > "$RESULT"
+```
+
+The default model adds each isolated change relative to K144 to the recorded active K144 service for the matching descriptor. The optional `--direct` argument on all three calls uses absolute isolated service. These forecasts need no four-expert K160, K176 or K204 observations. A PI read is the simulated CPU's only source of list progress.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248 and .259

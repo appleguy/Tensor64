@@ -225,7 +225,8 @@ task guest_suite(input string file_name);
     if (gw_full_profile && gw_windows != 4) $fatal(1, "full profile requires four windows");
     gw_partition = 0;
     void'($value$plusargs("PARTITION=%d", gw_partition));
-    if (gw_partition < 0 || gw_partition > 2 || (gw_partition && !gw_full_profile))
+    if (gw_partition < 0 || (gw_partition > 2 && gw_partition < 144) ||
+        gw_partition > 256 || (gw_partition && !gw_full_profile))
         $fatal(1, "a non-hybrid partition requires a full four-window profile");
     gw_width = gw_partition ? 10 : 11;
     if (gw_partition) $display("GUEST_PARTITION,%0d", gw_partition);
@@ -292,7 +293,8 @@ task guest_suite(input string file_name);
         case (gw_partition)
           1: cnt_[i] = (i%10 == 0) ? 144 : 256;
           2: cnt_[i] = (i%10 == 0 || i%10 == 9) ? 204 : 255;
-          default: cnt_[i] = (i%11 == 0) ? 102 : (i%11 < 9) ? 256 : (i%11 == 9) ? 230 : 68;
+          0: cnt_[i] = (i%11 == 0) ? 102 : (i%11 < 9) ? 256 : (i%11 == 9) ? 230 : 68;
+          default: cnt_[i] = (i%10 == 0) ? gw_partition : (i%10 == 9) ? 400-gw_partition : 256;
         endcase
         lba_[i] = 7000 + total%4896;
         total += cnt_[i];

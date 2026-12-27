@@ -7,10 +7,10 @@ from pathlib import Path
 from statistics import mean
 
 if __package__:
-    from .analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse
+    from .analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse, shape
     from .profile_guest import profile
 else:
-    from analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse
+    from analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse, shape
     from profile_guest import profile
 
 PAGE = 128 * 1024
@@ -82,7 +82,7 @@ def decode(lines, spans):
     windows = 4 if quad else 2
     total = 28*windows
     barrier = quad == [1]
-    ends = tuple(accumulate(n*512 for n in PARTITIONS[sim["plan"].get("partition", 0)]))
+    ends = tuple(accumulate(n*512 for n in shape(sim["plan"].get("partition", 0))))
     width = len(ends)
     geometry = batches(windows, barrier, width)
     tiles = [int(l.split(",")[1]) for l in lines if l.startswith("GUEST_MID_TILE,")]

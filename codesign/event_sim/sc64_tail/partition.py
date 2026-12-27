@@ -7,11 +7,11 @@ from pathlib import Path
 from statistics import mean
 
 if __package__:
-    from .analyze import PARTITIONS, COUNT_PER_TICK as C, check
+    from .analyze import PARTITIONS, COUNT_PER_TICK as C, check, shape
     from .analyze_guest import compare, compare_raw, decode, profile
     from .publication import host_costs, prepare
 else:
-    from analyze import PARTITIONS, COUNT_PER_TICK as C, check
+    from analyze import PARTITIONS, COUNT_PER_TICK as C, check, shape
     from analyze_guest import compare, compare_raw, decode, profile
     from publication import host_costs, prepare
 
@@ -63,16 +63,21 @@ def configs(control, measured):
             yield mode+"-"+name, i, controls, dict(config, latencies=prices(lengths, times)), held
 
 
-def score(lines, i, controls, config, held):
+def replay(lines, i, controls, config):
     expected = [f"GUEST_LAT,{j},{t}" for j, t in enumerate(config["latencies"])]
     check([s for s in lines if s.startswith("GUEST_LAT,")] == expected, "different media profile")
     check(f"GW_PLAN,1,5000,{config['poll']},{config['turn']},0" in lines and
           f"GUEST_WORK,{config['work']}" in lines, "unexpected CPU overhead")
     run = decode(lines, list(profile(controls, "tile")))
     plan = run["plan"]
-    check(plan.get("partition", 0) == i and plan["jobs"] == 4*len(PARTITIONS[i]) and
+    check(plan.get("partition", 0) == i and plan["jobs"] == 4*len(shape(i)) and
           plan["pi_gap"] == 450 and plan["scale"] == 32 and not run["summary"]["barrier"],
           "wrong chip run")
+    return run
+
+
+def score(lines, i, controls, config, held):
+    run = replay(lines, i, controls, config)
     residual = compare(run, [held])
     raw = compare_raw(run, dict(trace_usable=True, cases=[held]), NAMES[i])[held["case"]]
     summary = run["summary"]
