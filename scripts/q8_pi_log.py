@@ -16,6 +16,7 @@ CASES = ("off0", "on1", "on2", "off3")
 PHASE_CASES = ("active0", "blank0", "blank1", "active1",
                "active2", "blank2", "blank3", "active3")
 MIXED_CASES = ("a2b0", "b2a0", "b2a1", "a2b1", "a2b2", "b2a2", "b2a3", "a2b3")
+DITHER_CASES = ("low0", "high0", "high1", "low1", "low2", "high2", "high3", "low3")
 TAGS = (0x6101, 0x6102, 0x6103, 0x6104)
 PLANES = (("weights", 98304, 0x60000), ("scales", 6144, 0x78000))
 
@@ -36,7 +37,20 @@ def pause_edge(pauses, *, initial_active, threshold=700):
     return scores.index(change)
 
 
-def payload_windows(capture, *, mixed=False, launch_origin=None):
+def shoulder_index(pauses, sustained, after_edge):
+    """First post-edge group of modest pauses before sustained long pauses."""
+    if sustained is None:
+        return None
+    for i in range(sustained-11):
+        if not 520 <= pauses[i] <= 540 or not after_edge(i):
+            continue
+        window = pauses[i:i+12]
+        if max(window) < 650 and sum(520 <= t <= 540 for t in window) >= 5:
+            return i
+    return None
+
+
+def payload_windows(capture, *, mixed=False, launch_origin=None, reference=None):
     """Read only data latches between tagged calls, excluding PI register I/O."""
     windows = {}
     tags = [e for e in capture.events if e.kind == 4 and e.value]
@@ -90,6 +104,19 @@ def payload_windows(capture, *, mixed=False, launch_origin=None):
                             intervals=index, fpga_ns=ns,
                             after_pi_start=[(ns + off) * 3/64 for off in offsets])
                     windows[label]["pause_edge"] = edges
+                    if reference is not None and not capture.case.startswith("a2b"):
+                        ref_lo, ref_hi = reference
+                        change = edges["700"]
+                        index = shoulder_index(
+                            pauses, change["intervals"] if change else None,
+                            lambda i: (gaps[i+1].ns + offsets[0])*3/64 >= ref_hi)
+                        shoulder = None
+                        if index is not None:
+                            ns = gaps[index+1].ns
+                            lo, hi = [(ns + off)*3/64 for off in offsets]
+                            shoulder = dict(index=index, fpga_ns=ns, after_pi_start=[lo, hi],
+                                            relative_to_reference=[lo-ref_hi, hi-ref_lo])
+                        windows[label]["shoulder"] = shoulder
     return windows
 
 
@@ -153,10 +180,11 @@ def phase_span(record, config, case, *, probe=False, mixed=False, anchor=False):
     tag = ("MIXED" if mixed else "PHASE") + ("_PROBE" if probe else "")
     row = record(f"Q8PI,{tag},{case}", "phase on target vi_in " + ("vi_mid " if mixed else "") +
                  "vi_out ok")
-    phase = case[:-1]
+    group = case[:-1]
+    phase = "b2a" if group in ("low", "high") else group
     on = case[-1] in "12"
     initial = {"a2b": "active", "b2a": "blank"}.get(phase, phase)
-    target = config[initial + "_target"]
+    target = config[(group if group in ("low", "high") else initial) + "_target"]
     raw_in, raw_out = (trace.uint(row[k], 10) for k in ("vi_in", "vi_out"))
     lo, hi = raw_in & 0x3fe, raw_out & 0x3fe
     extra = {}
@@ -182,8 +210,9 @@ def phase_span(record, config, case, *, probe=False, mixed=False, anchor=False):
     return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out, **extra)
 
 
-def verify(lines, *, phase=False, mixed=False, anchor=False):
+def verify(lines, *, phase=False, mixed=False, anchor=False, dither=False):
     """Validate a PI guest, retaining emulator probes apart from timings."""
+    anchor = anchor or dither
     mixed = mixed or anchor
     phase = phase or mixed
     terminal = PHASE_END if phase else END
@@ -217,8 +246,13 @@ def verify(lines, *, phase=False, mixed=False, anchor=False):
         diagnostics[arm] = d
 
     config = video_config(record, mixed, anchor) if phase else None
+    if dither:
+        params = record("Q8PI,DITHER_CONFIG", "low_target high_target edge")
+        if params != dict(low_target="128", high_target="132", edge="146"):
+            raise ValueError("wrong VI dither plan")
+        config.update(low_target=128, high_target=132)
     probes, video = {}, {}
-    cases = MIXED_CASES if mixed else PHASE_CASES if phase else CASES
+    cases = DITHER_CASES if dither else MIXED_CASES if mixed else PHASE_CASES if phase else CASES
     enabled = cases[2:6] if phase else cases[1:3]
     if measured:
         probes = trace.parse(lines)
@@ -269,7 +303,8 @@ def verify(lines, *, phase=False, mixed=False, anchor=False):
                 raise ValueError(f"{case}: invalid recorder window")
             results[case]["trace"] = capture.summary()
             results[case]["windows"] = payload_windows(
-                capture, mixed=mixed, launch_origin=stamps[0][0] if anchor else None)
+                capture, mixed=mixed, launch_origin=stamps[0][0] if anchor else None,
+                reference=video[case]["reference_after_pi_start"] if anchor else None)
             if anchor:
                 ref_lo, ref_hi = video[case]["reference_after_pi_start"]
                 for estimate in results[case]["windows"]["weights"].get("pause_edge", {}).values():
@@ -288,7 +323,8 @@ def verify(lines, *, phase=False, mixed=False, anchor=False):
         result.update(on_count=on, off_count=off, recorder_delta_count=on-off)
         if phase:
             comparisons = {}
-            for label in (("a2b", "b2a") if mixed else ("active", "blank")):
+            groups = ("low", "high") if dither else ("a2b", "b2a") if mixed else ("active", "blank")
+            for label in groups:
                 samples = [results[label+str(i)] for i in range(4)]
                 comparisons[label] = dict(
                     on_count=mean(s["total"] for s in samples[1:3]),
