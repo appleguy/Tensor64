@@ -9,7 +9,17 @@ typedef struct {
     float scales[RSP_DOWN_BLOCKS], intermediate[GATED_ROWS];
 } rsp_gated_input;
 
+#ifdef SDOV_PLACE
+enum { PLACE_COLOR_BYTES = 8192, PLACE_COLOR_PREFIX = 0x1a0 };
+_Static_assert(sizeof(rsp_gated_input) == 0xc40, "match .134 gated input stride");
+static _Alignas(PLACE_COLOR_BYTES) struct {
+    uint8_t prefix[PLACE_COLOR_PREFIX];
+    rsp_gated_input slots[DUO_BUNDLES];
+} rsp_place_storage;
+#define rsp_down rsp_place_storage.slots
+#else
 static rsp_gated_input rsp_down[DUO_BUNDLES];
+#endif
 
 static void rsp_select_base_input(void)
 {
@@ -53,6 +63,29 @@ typedef struct {
     int16_t codes[RSP_DOWN_BLOCKS][RSP_K];
     float scales[RSP_DOWN_BLOCKS];
 } rsp_gated_reference;
+
+#ifdef SDOV_PLACE
+static void rsp_place_upload(unsigned slot, const rsp_gated_reference *input)
+{
+    memcpy(rsp_down[slot].codes, input->codes, sizeof(input->codes));
+    memcpy(rsp_down[slot].scales, input->scales, sizeof(input->scales));
+#ifdef __mips__
+    data_cache_hit_writeback(rsp_down[slot].codes, sizeof(input->codes));
+#endif
+}
+
+static unsigned rsp_place_check(unsigned slot, const rsp_gated_reference *input)
+{
+    return (memcmp(rsp_down[slot].codes, input->codes, sizeof(input->codes)) != 0) +
+           (memcmp(rsp_down[slot].scales, input->scales, sizeof(input->scales)) != 0);
+}
+
+static void rsp_place_select(unsigned slot)
+{
+    rsp_codes = rsp_down[slot].codes;
+    rsp_scales = rsp_down[slot].scales;
+}
+#endif
 
 static unsigned rsp_gated_check(unsigned expert, const float logits[BANDS][RSP_ROWS],
                                 rsp_gated_reference *reference)
@@ -143,6 +176,22 @@ static unsigned rsp_gated_smoke(void)
             bad += guard_errors(band, bytes);
         }
     }
+#ifdef SDOV_PLACE
+    /* Republishing identical data at the other address must move both planes. */
+    rsp_gated_reference saved[DUO_BUNDLES];
+    for (unsigned i = 0; i < DUO_BUNDLES; ++i) {
+        memcpy(saved[i].codes, rsp_down[i].codes, sizeof(saved[i].codes));
+        memcpy(saved[i].scales, rsp_down[i].scales, sizeof(saved[i].scales));
+    }
+    for (unsigned i = 0; i < DUO_BUNDLES; ++i) {
+        unsigned slot = i ^ 1;
+        rsp_place_upload(slot, &saved[i]);
+        rsp_place_select(slot);
+        bad += rsp_codes != rsp_down[slot].codes || rsp_scales != rsp_down[slot].scales;
+        bad += rsp_place_check(slot, &saved[i]);
+    }
+    bad += memcmp(&saved[0], &saved[1], sizeof(saved[0])) == 0;
+#endif
     rsp_select_base_input();
 #ifdef __mips__
     debugf("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,logits=3584,edge_bad=%u,errors=%u\n",

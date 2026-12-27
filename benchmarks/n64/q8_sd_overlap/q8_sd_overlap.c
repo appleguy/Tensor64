@@ -1571,6 +1571,9 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
 
 #ifdef SDOV_DUO
 #include "q8_sd_duo.inc"
+#ifdef SDOV_PLACE
+#include "q8_sd_place.inc"
+#endif
 #else
 #ifdef SDOV_JOIN
 static bool measure(const char *name, uint32_t lba, unsigned bg, bool overlap)
@@ -1799,7 +1802,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+#ifdef SDOV_PLACE
+    t64_status_init("q8_sd_gated_place", T64_BUILD_SHA);
+#elif defined(SDOV_GATED) && defined(SDOV_WATCH)
     t64_status_init("q8_sd_gated_watch", T64_BUILD_SHA);
 #elif defined(SDOV_GATED)
     t64_status_init("q8_sd_gated", T64_BUILD_SHA);
@@ -1861,7 +1866,11 @@ int main(void)
     debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
 #endif
 #ifdef SDOV_RSP
-#ifdef SDOV_DUO
+#ifdef SDOV_PLACE
+    debugf("SDOV,PLACE_PLAN,arms=normal0/swap1/swap2/normal3,a_offset=2448,b_offset=4896,"
+           "bands=12,calls_per_band=16,pi=idle,clear=0x%08lx\n",
+           (unsigned long)(uintptr_t)rsp_consume_clear);
+#elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
 #if defined(SDOV_GATED) && defined(SDOV_WATCH)
            "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
@@ -2010,10 +2019,16 @@ int main(void)
             errors += rsp_gated_smoke();
 #endif
             debugf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", errors);
+#ifdef SDOV_PLACE
+            if (!errors && !strcmp(reason, "sc64_signature"))
+                errors += duo_place_smoke();
+#endif
         }
 #endif
     } else {
-#ifdef SDOV_DUO
+#ifdef SDOV_PLACE
+        errors = duo_place_suite(&cases, true);
+#elif defined(SDOV_DUO)
         errors = duo_suite(&cases);
 #elif defined(SDOV_ENGINE)
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);

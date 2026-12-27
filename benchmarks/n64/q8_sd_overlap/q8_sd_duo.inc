@@ -416,7 +416,7 @@ static bool duo_measure(const char *name, duo_policy policy
     return errors == 0;
 }
 
-static unsigned duo_suite(unsigned *cases)
+static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 {
 #ifdef SDOV_WATCH
     static const char *const names[] = {

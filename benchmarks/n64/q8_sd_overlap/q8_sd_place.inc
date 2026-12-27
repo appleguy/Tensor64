@@ -1,0 +1,144 @@
+/* Physical timing uses the stock file oracles and no PI during down compute. */
+enum { PLACE_DOWN_OFFSET = GATE_BANDS * GATE_BYTES };
+
+typedef struct {
+    span time;
+    int winner;
+} place_band;
+
+static unsigned duo_place_prepare(rsp_gated_reference prepared[DUO_BUNDLES],
+                                  rsp_gated_reference reference[DUO_BUNDLES])
+{
+    unsigned bad = 0;
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+        const duo_bundle *bundle = &bundles[expert];
+        float (*logits)[RSP_ROWS] = rsp_logits + expert * BANDS;
+        set_guards(bundle->ram, SD_BYTES);
+        for (unsigned i = 0; i < SD_BYTES; ++i)
+            bundle->ram[i] = bundle->oracle[i];
+        MEMORY_BARRIER();
+        rsp_select_base_input();
+        for (unsigned band = 0, offset = 0; band < GATE_BANDS; ++band) {
+            unsigned bytes = band_size(band);
+            uint8_t *weights = CachedAddr(bundle->ram + offset);
+            data_cache_hit_invalidate(weights, bytes);
+            int winner = rsp_consume_clear(weights, rsp_blocks(band), logits[band]);
+            if (winner < 0)
+                return bad + 1;
+            bad += rsp_compare(bundle->oracle + offset, rsp_blocks(band), logits[band], winner, false);
+            offset += bytes;
+        }
+        rsp_gated_prepare(expert, logits);
+        bad += rsp_gated_check(expert, logits, &reference[expert]);
+        memcpy(prepared[expert].codes, rsp_down[expert].codes, sizeof(prepared[expert].codes));
+        memcpy(prepared[expert].scales, rsp_down[expert].scales, sizeof(prepared[expert].scales));
+    }
+    return bad;
+}
+
+static bool duo_place_measure(const char *name, unsigned swap,
+                              const rsp_gated_reference prepared[DUO_BUNDLES],
+                              const rsp_gated_reference reference[DUO_BUNDLES])
+{
+    place_band bands[DUO_BUNDLES][DOWN_BANDS];
+    unsigned operand_bad = 0, logit_bad = 0, payload_bad = 0, guard_bad = 0;
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert)
+        rsp_place_upload(expert ^ swap, &prepared[expert]);
+    bool idle_before = pi_idle();
+    if (!idle_before) {
+        debugf("SDOV,PLACE_END,case=%s,operand_bad=0,logit_bad=0,payload_bad=0,guard_bad=0,pi_idle=0,errors=1\n",
+               name);
+        return false;
+    }
+
+    disable_interrupts();
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+        rsp_place_select(expert ^ swap);
+        for (unsigned band = 0, offset = PLACE_DOWN_OFFSET; band < DOWN_BANDS; ++band) {
+            uint8_t *weights = CachedAddr(bundles[expert].ram + offset);
+            float *logits = rsp_logits[expert * BANDS + GATE_BANDS + band];
+            place_band *b = &bands[expert][band];
+            b->time.start = stamp();
+            data_cache_hit_invalidate(weights, DOWN_BYTES);
+            b->winner = rsp_consume_clear(weights, RSP_DOWN_BLOCKS, logits);
+            b->time.end = stamp();
+            offset += DOWN_BYTES;
+        }
+    }
+    enable_interrupts();
+    bool idle_after = pi_idle();
+    debugf("SDOV,PLACE_CASE,case=%s,swap=%u,bands=24,calls=384\n", name, swap);
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+        const duo_bundle *bundle = &bundles[expert];
+        const unsigned slot = expert ^ swap;
+        const rsp_gated_reference *expected = &reference[expert];
+        for (unsigned band = 0, offset = PLACE_DOWN_OFFSET; band < DOWN_BANDS; ++band) {
+            const place_band *b = &bands[expert][band];
+            const float *logits = rsp_logits[expert * BANDS + GATE_BANDS + band];
+            unsigned bad = b->winner < 0 ? 1 : rsp_compare_input(bundle->oracle + offset,
+                RSP_DOWN_BLOCKS, logits, b->winner, false, expected->codes, expected->scales);
+            logit_bad += bad;
+            debugf("SDOV,PLACE_BAND,case=%s,expert=%u,band=%u,slot=%u,lo=%lu,hi=%lu,winner=%d,bad=%u\n",
+                   name, expert, GATE_BANDS + band, slot, (unsigned long)b->time.start,
+                   (unsigned long)b->time.end, b->winner, bad);
+            offset += DOWN_BYTES;
+        }
+        operand_bad += rsp_place_check(slot, &prepared[expert]);
+        for (unsigned i = 0; i < SD_BYTES; ++i)
+            payload_bad += bundle->ram[i] != bundle->oracle[i];
+        guard_bad += guard_errors(bundle->ram, SD_BYTES);
+    }
+    unsigned errors = operand_bad + logit_bad + payload_bad + guard_bad + !idle_after;
+    debugf("SDOV,PLACE_END,case=%s,operand_bad=%u,logit_bad=%u,payload_bad=%u,guard_bad=%u,pi_idle=%d,errors=%u\n",
+           name, operand_bad, logit_bad, payload_bad, guard_bad, idle_after, errors);
+    return errors == 0;
+}
+
+static unsigned duo_place_suite(unsigned *cases, bool original)
+{
+    static const char *const names[] = {"normal0", "swap1", "swap2", "normal3"};
+    rsp_gated_reference prepared[DUO_BUNDLES], reference[DUO_BUNDLES];
+    debugf("SDOV,PLACE_LAYOUT,source=%s,code_a=0x%08lx,scale_a=0x%08lx,code_b=0x%08lx,scale_b=0x%08lx,"
+           "weights_a=0x%08lx,weights_b=0x%08lx,logits_a=0x%08lx,logits_b=0x%08lx\n",
+           original ? "file" : "synthetic",
+           (unsigned long)(uintptr_t)rsp_down[0].codes, (unsigned long)(uintptr_t)rsp_down[0].scales,
+           (unsigned long)(uintptr_t)rsp_down[1].codes, (unsigned long)(uintptr_t)rsp_down[1].scales,
+           (unsigned long)(uintptr_t)CachedAddr(bundles[0].ram),
+           (unsigned long)(uintptr_t)CachedAddr(bundles[1].ram),
+           (unsigned long)(uintptr_t)rsp_logits[0], (unsigned long)(uintptr_t)rsp_logits[BANDS]);
+    if (original) {
+        for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert)
+            debugf("SDOV,PLACE_SOURCE,expert=%u,offset=%u,lba=%lu,sectors=%u\n", expert,
+                   (expert ? slice_b_offset : duo_window[0]) / SECTOR_BYTES,
+                   (unsigned long)bundles[expert].lba, EXTENT_SECTORS);
+    }
+    prepare_rsp_consumer();
+    unsigned bad = duo_place_prepare(prepared, reference);
+    debugf("SDOV,PLACE_PREP,experts=2,pairs=1024,blocks=32,bad=%u\n", bad);
+    if (bad)
+        return 1;
+    for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+        ++*cases;
+        if (!duo_place_measure(names[i], i == 1 || i == 2, prepared, reference))
+            return 1;
+    }
+    rsp_select_base_input();
+    return 0;
+}
+
+static unsigned duo_place_smoke(void)
+{
+    if (!duo_allocate())
+        return 1;
+    uint32_t seed = 0xb746cb39u;
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+        uint8_t *oracle = bundles[expert].oracle;
+        for (unsigned i = 0; i < SD_BYTES; ++i) {
+            seed = next_payload(seed);
+            oracle[i] = seed >> 24;
+        }
+    }
+    unsigned cases = 0, errors = duo_place_suite(&cases, false);
+    debugf("SDOV,PLACE_SMOKE,cases=%u,errors=%u\n", cases, errors);
+    return errors;
+}
