@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import struct
 import subprocess
@@ -205,6 +206,7 @@ def run(args, *, session, serial, revision, physical=False):
     mode = "physical" if physical else "synthetic"
     receipt = dict(status="incomplete", action=args.action, evidence=mode + "-attempt",
                    started_utc=utc(), state="unverified", serial=args.serial, target=target,
+                   reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
     if args.after:
         previous = json.loads(args.after.read_text())
@@ -252,7 +254,7 @@ def run(args, *, session, serial, revision, physical=False):
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")
     except BaseException as exc:
-        receipt.update(status="failed", state="unresolved",
+        receipt.update(status="failed", state="unverified" if wire is None else "unresolved",
                        error=f"{type(exc).__name__}: {exc}")
         checkpoint(receipt["phase"])
         raise

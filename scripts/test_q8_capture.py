@@ -4,7 +4,9 @@ from collections import deque
 from contextlib import contextmanager
 import io
 import json
+import os
 from pathlib import Path
+import shlex
 import struct
 import sys
 import tempfile
@@ -14,6 +16,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_q8_capture as runner  # noqa: E402
+import run_q8_mac  # noqa: E402
 from benchmarks.n64.tinybrain import test_q8_band, test_q8_reduce  # noqa: E402
 
 
@@ -133,6 +136,19 @@ class FakeLink:
         if not self.frames:
             raise TimeoutError("no more packets")
         return self.frames.popleft()
+
+
+class Transport(unittest.TestCase):
+    def test_reservation_follows_all_transitions_without_claiming_a_lock(self):
+        with patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "q8-test",
+                                     "T64_SC64_LOCK_HELD": "1"}, clear=True):
+            for action in ("capture", "restore", "replay"):
+                argv = shlex.split(run_q8_mac.remote_command([action, "a b"]))
+                self.assertIn("T64_SC64_RESERVATION_NAME=q8-test", argv)
+                self.assertNotIn("T64_SC64_LOCK_HELD=1", argv)
+                self.assertEqual(argv[-2:], [action, "a b"])
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertNotIn("RESERVATION_NAME", run_q8_mac.remote_command(["capture"]))
 
 
 class Capture(unittest.TestCase):
