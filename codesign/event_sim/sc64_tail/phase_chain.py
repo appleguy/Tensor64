@@ -56,12 +56,15 @@ def metrics(run):
                 polls=row["polls"], trace_edges=row["trace_changes"], minfill=row["minfill"])
 
 
-def residuals(run, capture, k):
+def residuals(run, capture, k, *, arm=None, names=None):
     """Keep the two recorder alignments separate until the final paired mean."""
-    arm = f"k{k}"
+    if arm is None:
+        arm = f"k{k}"
+    if names is None:
+        idx = PREFIXES.index(k)
+        names = [f"{arm}_{idx}", f"{arm}_{7-idx}"]
     pair = [c for c in capture["cases"] if c["arm"] == arm]
-    idx = PREFIXES.index(k)
-    check([c["case"] for c in pair] == [f"{arm}_{idx}", f"{arm}_{7-idx}"] and
+    check(len(pair) == 2 and [c["case"] for c in pair] == names and
           all(c["watch"]["on"] and tuple(c["sectors_per_descriptor"]) == shape(k) for c in pair)
           and run["plan"]["partition"] == k, "incorrect case order or shape")
     guest = compare(run, pair)
@@ -87,6 +90,10 @@ def residuals(run, capture, k):
                launches=mean(len(c["launch_ids"]) for c in pair))
     for i, label in enumerate("abcd"):
         out[label+"_dat_delta"] = sum(dat[10*i:10*(i+1)])
+        end = 10*i+9
+        for side, column in enumerate(("lo", "hi")):
+            out[label+"_raw_"+column] = mean(v[end]["raw_close"][side] for v in raw.values())
+        out[label+"_head_delta"] = guest["observed_delta"][end]
     return dict(metrics=out, guest=guest, publications=publications, raw=raw)
 
 

@@ -230,4 +230,18 @@ python3 -B resident_score.py BUILD FORECAST.json OBSERVED.json
 
 Score residuals are hardware minus chip. Paired residuals are the error in the saving, control minus resident. Positive means that hardware saved more. The observed final HEAD includes poll delay. Only the simulated side has raw card times here.
 
+### Transfer from six isolated file regions
+
+Use the same continuation-capable chip with ordinary stops. The isolated sweep supplies ten DAT pulse lengths per source and partition. The controller, guest master and PI pins generate the publications, gaps, polls and transfers. Reuse the unrecorded consumer profile for the two ABAB runs and its tiled profile for both CDEF runs. Actual CDEF compute cost is unknown at prediction time.
+
+```sh
+python3 -B window_service.py "$BUILD" "$PRIOR" "$ISOLATED" "$COMPUTE" --prepare
+(cd "$BUILD" && sh /path/to/resident_chain.sh --windows)
+python3 -B window_service.py "$BUILD" "$PRIOR" "$ISOLATED" "$COMPUTE" > "$FORECAST"
+python3 -B window_service.py "$BUILD" "$PRIOR" "$ISOLATED" "$COMPUTE" --score "$FORECAST" "$WATCH" abab --control "$BUILD"
+python3 -B window_service.py "$BUILD" "$PRIOR" "$ISOLATED" "$COMPUTE" --score "$FORECAST" "$DISTINCT" cdef
+```
+
+Use the resident chain forecast for PRIOR, the six-window phase capture for ISOLATED, and the unrecorded K144 tile/resident comparison for COMPUTE. WATCH is its paired recorder capture and DISTINCT is the CDEF chain. For ABAB, the optional control reads the older observed-tile and observed-resident logs from the preceding comparison. This keeps compute fixed when measuring the effect of substituting a new service table. ABAB is diagnostic. Save the forecast before consuming any CDEF result. Preserve raw clock bounds separately from guest read delay.
+
 Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266 and .283

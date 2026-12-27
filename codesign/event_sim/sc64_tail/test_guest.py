@@ -13,6 +13,7 @@ from .analyze import shape
 from .phase_chain import average_dat, residuals
 from .resident_chain import dense_costs, transform
 from .resident_score import groups, compute_profile, paired
+from .window_service import isolated_service
 
 
 def serial():
@@ -112,6 +113,26 @@ class GuestTest(unittest.TestCase):
         b["trace"]["jobs"][5]["job"] = 4
         with self.assertRaises(ValueError):
             average_dat([a, b], 10)
+
+    def test_isolated_transfers_only_dat_by_actual_file_offset(self):
+        receipt = dict(mode="image_c", timing_usable=True, trace_usable=True, cases=[], files=[])
+        for n, source in enumerate("abcdef"):
+            receipt["files"].append(dict(bundle=source, offset=(n+2)*2448))
+            for a, k in enumerate((144, 160, 160, 144)):
+                jobs = [dict(job=i, dat_ns=22030+(length-1)*20940+20*(100*n+2*a+i+1))
+                        for i, length in enumerate(shape(k))]
+                receipt["cases"].append(dict(source=source, k=k, arm=a, unit=256, tail=400-k,
+                                             jobs=10, trace=dict(jobs=jobs)))
+        for seq, expected in [("abab", [0, 1, 0, 1]), ("cdef", [2, 3, 4, 5])]:
+            for k in (144, 160):
+                self.assertEqual(isolated_service(receipt, seq, k),
+                                 [n*100+i+4 for n in expected for i in range(10)])
+        receipt["files"][5]["offset"] -= 1
+        with self.assertRaises(ValueError):
+            isolated_service(receipt, "cdef", 160)
+        receipt["cases"][0]["tail"] -= 1
+        with self.assertRaises(ValueError):
+            isolated_service(receipt, "abab", 144)
 
     def test_phase_comparison_pairs_before_scoring_poll_lag(self):
         common = dict.fromkeys(("total_count b_pub a_end consumer_count gate_count exposed_pi_count "
