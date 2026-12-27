@@ -24,6 +24,7 @@ BRIDGE_NAMES = ("within0", "bridge1", "bridge2", "within3")
 MID_NAMES = ("bridge0", "mid1", "mid2", "bridge3")
 CHAIN_NAMES = ("pair0", "chain1", "chain2", "pair3")
 CHAIN_WATCH_NAMES = CHAIN_NAMES + ("pair4", "chain5", "chain6", "pair7")
+CHAIN_SLOTS_NAMES = ("full0", "slots1", "slots2", "full3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -160,8 +161,8 @@ def _chain_reports(rows, name, origin, published, cpu):
     return counts
 
 
-def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False):
-    four = name in CHAIN_WATCH_NAMES
+def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None):
+    four = name in CHAIN_WATCH_NAMES or buffers is not None
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -370,7 +371,11 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                                   start=a, end=b, count=b-a))
 
     if four:
+        if buffers:
+            _chain_destinations(rows, name, buffers, pi, cpu)
         counts = _chain_reports(rows, name, origin, published, cpu)
+        if buffers and buffers["mode"] == "slots":
+            buffers["retained"] = _slot_checks(rows, name)
     elif name in SLICE_NAMES or gating:
         r = sd.record(next(rows, ""), "SLICE", "case policy first_band first_head first_ack "
                       "tail_band tail_head tail_ack")
@@ -433,6 +438,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         extra["sources"] = sources
     if active:
         extra["upstream"] = counts
+    if buffers:
+        extra["buffers"] = buffers
     if four:
         extra.update(b_end=cpu[55]["end"], c_pub=published[3]["end"],
                      c_first_head=observed[22], c_first_pi=pi[74]["start"],
@@ -531,6 +538,13 @@ CHAIN_WATCH_PLANS = (
     CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_WATCH_NAMES))
     .replace("recorder=off", "recorder=0101/1010").replace(hex(CHAIN_CLEAR), hex(CHAIN_WATCH_CLEAR)),
     "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=0101/1010")
+CHAIN_SLOTS_CLEAR = 0x8003a200
+CHAIN_SLOTS_CODE = 0x800ac1a0
+CHAIN_SLOTS_RAM_MIN = 0xa00b3770
+CHAIN_SLOTS_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_SLOTS_NAMES))
+    .replace(hex(CHAIN_CLEAR), hex(CHAIN_SLOTS_CLEAR)),
+    "SDOV,CHAIN_SLOTS_PLAN,full=4x1253376,slots=2x52224,guard=16,parity=global,chain=always")
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -594,9 +608,85 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def verify_chain(lines, watch=None):
+def _chain_buffers(rows, name):
+    """Read only the current case's live allocations, with both guards included."""
+    mode = name[:-1]
+    count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
+    if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
+                          f"bytes={size},total={count*size},oracle={ENDS[-1]}"):
+        raise ValueError("incorrect active RDRAM allocation plan")
+    addresses = []
+    for i in range(count):
+        r = sd.record(next(rows, ""), "CHAIN_BUFFER", "case index ram bytes")
+        addr = r["ram"]
+        if (r != dict(case=name, index=i, ram=addr, bytes=size) or addr % 4096 or
+                not CHAIN_SLOTS_RAM_MIN+4096 <= addr <= 0xa0800000-size-16 or
+                any(abs(addr-other) < size+4096+16 for other in addresses)):
+            raise ValueError("misaligned or overlapping active RDRAM buffers")
+        addresses.append(addr)
+    return dict(mode=mode, count=count, bytes=size, total=count*size, oracle=ENDS[-1],
+                addresses=addresses, requested_bytes=count*(4096+size+16))
+
+
+def _chain_destinations(rows, name, buffers, transfers, cpu):
+    """Match all RAM ranges to their owner in buffered event order.
+
+    A nested prefix is printed after the current consumer, despite starting
+    before it. The shared timing verifier already checks the launch and join.
+    """
+    addrs = buffers["addresses"]
+    slots = buffers["mode"] == "slots"
+    previous = [None]*len(addrs)
+    incoming = iter(transfers)
+    for band, consume in enumerate(cpu):
+        slot = band % 2 if slots else band // BANDS
+        start = sum(sd.SIZES[:band % BANDS])
+        base = addrs[slot] + (0 if slots else start)
+        size = consume["bytes"]
+        done = 0
+        while done < size:
+            p = next(incoming, None)
+            if (p is None or p["index"] != band or p["offset"] != sd.BASE+start+done
+                    or p["bytes"]+done > size):
+                raise ValueError("incorrect destination split")
+            r = sd.record(next(rows, ""), "CHAIN_DEST", "case kind band part ram bytes")
+            if r != dict(case=name, kind="pi", band=band, part=p["part"],
+                         ram=base+done, bytes=p["bytes"]):
+                raise ValueError("misaddressed PI destination")
+            if (slots and previous[slot] is not None and p.get("launch_lo", p["start"]) < previous[slot]
+                    or p["end"] > consume["start"]):
+                raise ValueError("PI overlaps live RDRAM consumer")
+            p["ram"] = r["ram"]
+            done += p["bytes"]
+        r = sd.record(next(rows, ""), "CHAIN_DEST", "case kind band part ram bytes")
+        if r != dict(case=name, kind="rsp", band=band, part=0, ram=base, bytes=size):
+            raise ValueError("incorrect consumer slot")
+        consume["ram"] = r["ram"]
+        previous[slot] = consume["end"]
+    if next(incoming, None) is not None:
+        raise ValueError("unconsumed PI destination")
+
+
+def _slot_checks(rows, name):
+    retained = []
+    for i in range(2):
+        r = sd.record(next(rows, ""), "SLOT_CHECK",
+                      "case slot band tail_band retained_bad tail_bad guard_bad")
+        if r != dict(case=name, slot=i, band=110+i, tail_band=98+i,
+                     retained_bad=0, tail_bad=0, guard_bad=0):
+            raise ValueError("incorrect final slot prefix, tail or guards")
+        retained.append(r)
+    return retained
+
+
+def verify_chain(lines, watch=None, *, slots=False):
     rows = iter(lines)
-    plans = CHAIN_WATCH_PLANS if watch else (CHAIN_PLAN,)
+    if slots:
+        names, plans, clear = CHAIN_SLOTS_NAMES, CHAIN_SLOTS_PLANS, CHAIN_SLOTS_CLEAR
+    elif watch:
+        names, plans, clear = CHAIN_WATCH_NAMES, CHAIN_WATCH_PLANS, CHAIN_WATCH_CLEAR
+    else:
+        names, plans, clear = CHAIN_NAMES, (CHAIN_PLAN,), CHAIN_CLEAR
     header = (sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans)
     if any(next(rows, "") != expected for expected in header):
         raise ValueError("incorrect four-expert plan")
@@ -640,26 +730,29 @@ def verify_chain(lines, watch=None):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
+        code = (CHAIN_SLOTS_CODE if slots else 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
         first_ram = 0xa00b1780 if watch else 0xa00ab010
-        if (slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024) or ram % 4096 or
-                not first_ram <= ram <= 0xa0800000-ENDS[-1]-16 or
-                any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
+        if slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024):
+            raise ValueError("incorrect linked chain activation layout")
+        if slots and ram:
+            raise ValueError("unexpected destination before per-arm allocation")
+        if not slots and (ram % 4096 or not first_ram <= ram <= 0xa0800000-ENDS[-1]-16 or
+                          any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
             raise ValueError("incorrect linked operands or overlapping guarded destinations")
         layout.append(slot)
     cases = []
-    names = CHAIN_WATCH_NAMES if watch else CHAIN_NAMES
     for i, name in enumerate(names):
+        buffers = _chain_buffers(rows, name) if slots else None
         _prefill(rows, name, files[0])
-        cases.append(_case(rows, name, list("abab"), active=True))
+        cases.append(_case(rows, name, list("abab"), active=True, buffers=buffers))
         if watch:
             watch(rows, cases[-1], i)
         if cases[-1]["upstream"] != cases[0]["upstream"]:
             raise ValueError("different upstream activity across chain arms")
     if list(rows) != [sd.END if watch else sd.JOIN_END]:
         raise ValueError("wrong four-expert terminal")
-    return _summarize(cases, files, CHAIN_WATCH_CLEAR if watch else CHAIN_CLEAR, sum(r["equal"] for r in oracle),
-                      dict(preflight=pre, oracle=oracle, layout=layout),
+    extra = dict(preflight=pre, oracle=oracle, layout=layout)
+    return _summarize(cases, files, clear, sum(r["equal"] for r in oracle), extra,
                       gated=True, order=True, chain=True)
 
 
@@ -785,7 +878,11 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
         if chain:
-            reference = "pair"
+            reference = "full" if "buffers" in group[0] else "pair"
+            if reference == "full":
+                layout = group[0]["buffers"]
+                summary[policy].update(payload_bytes=layout["total"], requested_bytes=layout["requested_bytes"],
+                                       oracle_bytes=layout["oracle"])
         elif bridge:
             reference = "within"
             summary[policy].update(hits=sum(c["bridge"]["hit"] for c in group),

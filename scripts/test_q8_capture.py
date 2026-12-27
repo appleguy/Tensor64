@@ -751,8 +751,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
-                release=False, bridge=False, bridge_head=17, mid=None, chain=False):
+                release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    chain = chain or slots
     if chain:
         active = True
     coarse = watch and chain
@@ -825,12 +826,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             first += n
         rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
-            rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={0xa01b0000+j*0x133000:#x},"
+            code = (0x800ac1a0 if slots else 0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
+            ram = 0 if slots else 0xa01b0000+j*0x133000
+            rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={ram:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
         if coarse:
             names = duo.CHAIN_WATCH_NAMES
             rows[3:4] = duo.CHAIN_WATCH_PLANS
+        elif slots:
+            names = duo.CHAIN_SLOTS_NAMES
+            rows[3:4] = duo.CHAIN_SLOTS_PLANS
     for case_no, name in enumerate(names):
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
         if chain:
@@ -842,6 +847,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             f"ram={(0xa01b0000, 0xa0416000)[j]:#010x},cart=0x02000000")
         events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
+        if slots:
+            small = name.startswith("slots")
+            num, capacity = (2, 52224) if small else (4, 1253376)
+            addresses = [0xa01b0000+j*(0xe000 if small else 0x134000) for j in range(num)]
+            rows.append(f"SDOV,CHAIN_BUFFERS,case={name},mode={name[:-1]},count={num},"
+                        f"bytes={capacity},total={num*capacity},oracle=1253376")
+            for j, addr in enumerate(addresses):
+                rows.append(f"SDOV,CHAIN_BUFFER,case={name},index={j},ram={addr:#x},bytes={capacity}")
+            destinations = []
         policy = "single" if gated else name[:-1]
         single = policy == "single"
         for bundle, source in (("a", 6545), ("b", b_lba+1)):
@@ -919,11 +933,18 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
                 i = b+28*j
+                if slots:
+                    dest = addresses[i%2] if small else addresses[j]+sum(sd.SIZES[:b])
+                    for part, (addr, n) in enumerate(chunks):
+                        destinations.append(f"SDOV,CHAIN_DEST,case={name},kind=pi,band={i},part={part},"
+                                            f"ram={dest+addr-chunks[0][0]:#x},bytes={n}")
+                    destinations.append(f"SDOV,CHAIN_DEST,case={name},kind=rsp,band={i},part=0,"
+                                        f"ram={dest:#x},bytes={sd.SIZES[b]}")
                 if chain:
                     if j == 2 and b == 0 and name.startswith("pair"):
                         publish(11, i, 2448)
                         poll(33)
-                    elif j < 3 and (j != 1 or name.startswith("chain")):
+                    elif j < 3 and (j != 1 or not name.startswith("pair")):
                         if b == 13:
                             publish(6, i, 1428)
                         if b == 27:
@@ -996,6 +1017,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
         if chain:
+            if slots:
+                rows.extend(destinations)
             rows.extend(releases)
             for j, src in enumerate(indices):
                 win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
@@ -1005,6 +1028,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             "scale_nonzero=16,cutoff_with_up=10")
                 rows.append(f"SDOV,CHAIN_EXPERT,{label},end={ends[j]},bytes_bad=0,guard_bad=0,"
                             f"rsp_bad=0,winners={win},repeat_bad=0")
+            if slots and small:
+                for j in range(2):
+                    rows.append(f"SDOV,SLOT_CHECK,case={name},slot={j},band={110+j},tail_band={98+j},"
+                                "retained_bad=0,tail_bad=0,guard_bad=0")
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
@@ -1143,6 +1170,7 @@ class Capture(unittest.TestCase):
                        "sd-mid": b"T64STATUS1T64WORK1sd-mid",
                        "sd-chain": b"T64STATUS1T64WORK1sd-chain",
                        "sd-chain-watch": b"T64STATUS1T64WORK1sd-chain-watch",
+                       "sd-chain-slots": b"T64STATUS1T64WORK1sd-chain-slots",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1741,11 +1769,30 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain", raw.replace(old, new, 1))
 
+    def test_chain_reuses_two_guarded_destinations(self):
+        raw = duo_fixture(slots=True)
+        result = runner.logs.verify("sd-chain-slots", raw)
+        self.assertEqual(result["summary"]["slots"]["payload_bytes"], 104448)
+        self.assertEqual(result["summary"]["full"]["payload_bytes"], 5013504)
+        for i in (1, 2):
+            case = result["cases"][i]
+            self.assertEqual(len(case["transfers"]), 148)
+            self.assertEqual([r["ram"] for r in case["consumer_spans"]], [0xa01b0000, 0xa01be000]*56)
+        for old, new in ((b"index=1,ram=0xa01be000", b"index=1,ram=0xa01b0000"),
+                         (b"slots1,kind=rsp,band=3,part=0,ram=0xa01be000", b"slots1,kind=rsp,band=3,part=0,ram=0xa01b0000"),
+                         (b"slots2,kind=pi,band=2,part=1,ram=0xa01b6800", b"slots2,kind=pi,band=2,part=1,ram=0xa01b0000"),
+                         (b"tail_band=98", b"tail_band=96"), (b"tail_bad=0", b"tail_bad=1"),
+                         (b"retained_bad=0", b"retained_bad=1")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-slots", raw.replace(old, new, 1))
+
     def test_chain_fallback_checks_all_four_experts_per_arm(self):
         import q8_sd_duo as duo
         import q8_sd_log as sd
         for fixture, plans in (("sd-chain", [duo.CHAIN_PLAN]),
-                               ("sd-chain-watch", duo.CHAIN_WATCH_PLANS)):
+                               ("sd-chain-watch", duo.CHAIN_WATCH_PLANS),
+                               ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",

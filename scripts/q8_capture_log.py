@@ -58,6 +58,7 @@ TERMINALS = {
     "sd-mid": q8_sd_log.JOIN_END,
     "sd-chain": q8_sd_log.JOIN_END,
     "sd-chain-watch": q8_sd_log.END,
+    "sd-chain-slots": q8_sd_log.JOIN_END,
     "sd-live": q8_sd_log.JOIN_END,
     "sd-resident": q8_sd_log.JOIN_END,
     "pipe": q8_pipe_log.END,
@@ -90,7 +91,8 @@ def terminals(fixture):
                    "pace", "window", "sd-rsp", "sd-look", "sd-watch", "sd-live", "sd-scan",
                    "sd-retire", "sd-resident", "sd-cache", "sd-duo", "sd-slice", "sd-gated",
                    "sd-gated-watch", "sd-place", "sd-cross", "sd-factor", "sd-order", "sd-gated-look",
-                   "sd-gated-look-watch", "sd-tail-release", "sd-bridge", "sd-mid", "sd-chain", "sd-chain-watch"):
+                   "sd-gated-look-watch", "sd-tail-release", "sd-bridge", "sd-mid", "sd-chain", "sd-chain-watch",
+                   "sd-chain-slots"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -162,6 +164,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_duo.verify_chain(relevant)
     if fixture == "sd-chain-watch":
         return q8_sd_stream.verify_chain_watch(relevant)
+    if fixture == "sd-chain-slots":
+        return q8_sd_duo.verify_chain(relevant, slots=True)
     if fixture in ("sd-place", "sd-cross", "sd-factor"):
         return q8_sd_place.verify(relevant, crossed=fixture == "sd-cross", factor=fixture == "sd-factor")
     if fixture in ("sd-duo", "sd-slice", "sd-gated", "sd-order", "sd-gated-look"):
