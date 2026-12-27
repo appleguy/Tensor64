@@ -41,6 +41,9 @@ static pipe_slot pipe_slots[2];
 static float pipe_logits[PIPE_BANDS][ROWS];
 #ifdef Q8_PI_PIPE_TUNED
 /* Keep the linked PI destinations at the boot-control addresses. */
+#ifdef Q8_PI_PIPE_CHECKPOINT
+__attribute__((section(".q8_pi_slots")))
+#endif
 static pipe_slot pipe_slots[2];
 #endif
 static float pipe_expected[2][ROWS];
@@ -89,18 +92,34 @@ static bool read_host_rom(void)
 #endif
 
 static __attribute__((noinline))
-int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_ticks *ticks)
+int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_ticks *ticks
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                    , unsigned after_tile, pipe_checkpoint *checkpoint
+#endif
+                    )
 {
-    return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks);
+    return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                           , after_tile, checkpoint
+#endif
+                           );
 }
 
 static inline __attribute__((always_inline))
-bool pipe_launch(unsigned band, unsigned offset, unsigned size, bool first, pipe_transfer *trace)
+bool pipe_launch(unsigned band, unsigned offset, unsigned size, bool first, pipe_transfer *trace
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                 , bool known_idle
+#endif
+                 )
 {
     unsigned slot = band % 2;
     trace->launch_lo = count_read();
 #ifdef __mips__
+#ifdef Q8_PI_PIPE_CHECKPOINT
+    if (!known_idle && (*PI_STATUS & 7u))
+#else
     if (*PI_STATUS & 7u)
+#endif
         return false;
     pipe_payload *payload = &pipe_slots[slot].payload;
     /* The RSP consumes codes directly from RDRAM. Only the CPU's scale
@@ -114,6 +133,9 @@ bool pipe_launch(unsigned band, unsigned offset, unsigned size, bool first, pipe
     *PI_WR_LEN = size - 1;
     MEMORY_BARRIER();
 #else
+#ifdef Q8_PI_PIPE_CHECKPOINT
+    (void)known_idle;
+#endif
     if (host_pending != -1)
         return false;
     (void)slot;
@@ -292,9 +314,18 @@ static void timed_head_band(void)
     static const bool order[] = {false, true, true, false};
     for (unsigned pass = 0; pass < sizeof(order) / sizeof(order[0]); ++pass) {
 #ifdef Q8_PI_PIPE_DENSE
+#ifdef Q8_PI_PIPE_CHECKPOINT
+        const char *mode = order[pass] ? "checkpoint" : "larger_first";
+        pipe_plan plans[PIPE_BANDS];
+        build_pipe_plan(true, plans);
+        pipe_checkpoint checkpoints[PIPE_BANDS] = {0};
+        if (order[pass])
+            build_pipe_checkpoints(plans, checkpoints);
+#else
         const char *mode = order[pass] ? "larger_first" : "file_order";
         pipe_plan plans[PIPE_BANDS];
         build_pipe_plan(order[pass], plans);
+#endif
 #else
         const char *mode = order[pass] ? "overlap" : "serial";
 #endif
@@ -313,7 +344,9 @@ static void timed_head_band(void)
 #if !defined(__mips__) || !defined(Q8_PI_PIPE_TUNED)
         bool armed = true;
 #endif
-#ifdef Q8_PI_PIPE_DENSE
+#ifdef Q8_PI_PIPE_CHECKPOINT
+        bool ok = armed && run_pipe(plans, bands, checkpoints);
+#elif defined(Q8_PI_PIPE_DENSE)
         bool ok = armed && run_pipe(plans, bands);
 #else
         bool ok = armed && run_pipe(order[pass], bands);
@@ -359,6 +392,10 @@ static void timed_head_band(void)
                (unsigned long)pi_status, (unsigned long)sp_status, ok);
 #else
         (void)end;
+#endif
+#ifdef Q8_PI_PIPE_CHECKPOINT
+        for (unsigned band = 1; band < PIPE_BANDS; ++band)
+            pipe_report_probe(pass, &checkpoints[band]);
 #endif
         if (!ok) {
             ++mismatches;

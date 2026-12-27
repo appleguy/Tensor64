@@ -75,11 +75,15 @@ Q8_PI_PIPE_SOURCE = $(SOURCE_DIR)/q8_block_test.c $(SOURCE_DIR)/q8_reduce_bench.
 q8_pi_pipe_test.z64: N64_ROM_TITLE = "T64 Q8 PI Pipeline"
 q8_pi_pipe_image_c_test.z64: N64_ROM_TITLE = "T64 Q8 PI C Mode6"
 q8_pi_pipe_dense_test.z64: N64_ROM_TITLE = "T64 Q8 Dense PI C"
-q8_pi_pipe_dense_test.z64: Q8_PIPE_EXPORT_FLAGS = --dense
-Q8_PIPE_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 q8_pi_pipe_dense_test.z64
+q8_pi_pipe_checkpoint_test.z64: N64_ROM_TITLE = "T64 Q8 PI Checkpoint"
+# ld processes the INSERT script before the SDK's complete script.
+q8_pi_pipe_checkpoint_test.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
+Q8_DENSE_ROMS = q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64
+$(Q8_DENSE_ROMS): Q8_PIPE_EXPORT_FLAGS = --dense
+Q8_PIPE_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 $(Q8_DENSE_ROMS)
 $(Q8_PIPE_ROMS): N64_ROM_SAVETYPE =
 q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64: $(BUILD_DIR)/q8_pi_pipe.bin
-q8_pi_pipe_dense_test.z64: $(BUILD_DIR)/q8_pi_pipe_dense.bin
+$(Q8_DENSE_ROMS): $(BUILD_DIR)/q8_pi_pipe_dense.bin
 $(Q8_PIPE_ROMS): %.z64: $(BUILD_DIR)/%.elf
 	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
 	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
@@ -92,6 +96,7 @@ $(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf)): %.elf: %.o \
     $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
     $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs.o
 $(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf)): LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_pi_pipe_checkpoint_test.elf: $(SOURCE_DIR)/q8_pi_checkpoint.ld
 $(BUILD_DIR)/q8_pi_pipe_test.o: $(Q8_PI_PIPE_SOURCE)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -c $< -o $@
@@ -99,10 +104,11 @@ $(BUILD_DIR)/q8_pi_pipe_image_c_test.o: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi
     $(SOURCE_DIR)/../common/t64_pi_profile.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -c $< -o $@
-$(BUILD_DIR)/q8_pi_pipe_dense_test.o: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_mode6.inc \
+$(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECKPOINT
+$(addprefix $(BUILD_DIR)/,$(Q8_DENSE_ROMS:.z64=.o)): $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_mode6.inc \
     $(SOURCE_DIR)/q8_pi_pipe_dense.inc $(SOURCE_DIR)/../common/t64_pi_profile.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -DQ8_PI_PIPE_DENSE -c $< -o $@
+	$(CC) $(CFLAGS) $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_TUNED -DQ8_PI_PIPE_DENSE $(Q8_CHECKPOINT_FLAG) -c $< -o $@
 $(BUILD_DIR)/q8_pi_pipe.bin: $(SOURCE_DIR)/export_q8_pi_pipe.py $(SOURCE_DIR)/export_q8_band.py
 	@mkdir -p $(dir $@)
 	python3 $< $@
@@ -110,7 +116,7 @@ $(BUILD_DIR)/q8_pi_pipe_dense.bin: $(SOURCE_DIR)/export_q8_pi_pipe.py $(SOURCE_D
 	@mkdir -p $(dir $@)
 	python3 $< --dense $@
 
-.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host
+.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host q8-pi-pipe-checkpoint-host
 q8-pi-pipe-host: $(BUILD_DIR)/q8_pi_pipe_host $(BUILD_DIR)/q8_pi_pipe.bin
 	$(BUILD_DIR)/q8_pi_pipe_host
 $(BUILD_DIR)/q8_pi_pipe_host: $(Q8_PI_PIPE_SOURCE)
@@ -119,10 +125,13 @@ $(BUILD_DIR)/q8_pi_pipe_host: $(Q8_PI_PIPE_SOURCE)
 	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) $< -o $@ -lm
 q8-pi-pipe-dense-host: $(BUILD_DIR)/q8_pi_pipe_dense_host $(BUILD_DIR)/q8_pi_pipe_dense.bin
 	$(BUILD_DIR)/q8_pi_pipe_dense_host
-$(BUILD_DIR)/q8_pi_pipe_dense_host: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc
+q8-pi-pipe-checkpoint-host: $(BUILD_DIR)/q8_pi_pipe_checkpoint_host $(BUILD_DIR)/q8_pi_pipe_dense.bin
+	$(BUILD_DIR)/q8_pi_pipe_checkpoint_host
+$(BUILD_DIR)/q8_pi_pipe_checkpoint_host: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECKPOINT
+$(BUILD_DIR)/q8_pi_pipe_dense_host $(BUILD_DIR)/q8_pi_pipe_checkpoint_host: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
-	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_DENSE $< -o $@ -lm
+	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_DENSE $(Q8_CHECKPOINT_FLAG) $< -o $@ -lm
 
 $(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
 	@mkdir -p $(dir $@)
