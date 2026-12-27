@@ -97,21 +97,64 @@ static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES]
     return f_close(&file) == FR_OK && ok;
 }
 
-static bool chain_measure(const char *name, bool chain, chain_reference *repeat)
+#ifdef SDOV_CHAIN_WATCH
+static bool chain_watch_open(duo_result *d)
+{
+    /* The empty list is armed, but no timed PI or SD work has been submitted. */
+    engine_run *w = &d->watch;
+    d->open_pi_status = *PI_STATUS;
+    if (d->open_pi_status & 7u)
+        return false;
+    w->setup.start = stamp();
+    engine_recording = d->record;
+    bool ok = cart_write(ENGINE_TRACE, d->record ? 0x540b0000u : 0x54000000u);
+    w->setup.end = stamp();
+    if (!ok || !engine_mark(&w->mark[0], OPEN_TAG))
+        return false;
+    w->vi_in = engine_vi();
+    d->opened = true;
+    return true;
+}
+#endif
+
+static bool chain_measure(const char *name, bool chain, chain_reference *repeat
+#ifdef SDOV_CHAIN_WATCH
+                          , bool record
+#endif
+                          )
 {
     duo_result d = {.chain = chain, .gated = true, .look = true};
+#ifdef SDOV_CHAIN_WATCH
+    d.record = record;
+#endif
     case_result *r = &d.common;
     disable_interrupts();
     uint32_t fast;
     fast_armed = true;
     bool ok = cart_write(FAST_CTL, 0x53430006u) &&
               cart_read(FAST_CTL, &fast) && fast >> 16 == 0x5b06 &&
-              open_empty_list() && duo_run(&d, DUO_SINGLE, bundles);
+              open_empty_list();
+#ifdef SDOV_CHAIN_WATCH
+    ok = ok && chain_watch_open(&d);
+#endif
+    ok = ok && duo_run(&d, DUO_SINGLE, bundles);
     if (!ok)
         r->end = stamp();
+#ifdef SDOV_CHAIN_WATCH
+    engine_run *w = &d.watch;
+    w->vi_out = engine_vi();
+    bool closed = ok && d.opened && engine_mark(&w->mark[1], CLOSE_TAG);
+    /* Keep FAST occupancy and snapshot reads beyond the final consumer stamp. */
+    uint32_t fast_raw = 0;
+    bool fast_ok = closed && cart_read(FAST_CTL, &fast_raw) && fast_raw >> 16 == 0x5b06;
+    unsigned min_words = fast_ok ? fast_raw & 31u : 31;
+    bool clean = engine_finish(w, record, closed);
+    bool trace_ok = !record || (w->stable && w->events >= 2 && !(w->reg & 0x6000));
+#else
     bool clean = stop_and_disarm();
     if (!clean)
         recovery_disarm();
+#endif
     enable_interrupts();
 
     chain_check checks[DUO_BUNDLES] = {0};
@@ -157,6 +200,9 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat)
                       (repeat_bad != 0) + r->overflow +
                       (d.bands != DUO_BANDS || d.pi != 148 || d.calls != 2304 ||
                        d.releases != (chain ? 7 : 6));
+#ifdef SDOV_CHAIN_WATCH
+    errors += !fast_ok + !trace_ok;
+#endif
     if (!errors && !repeat->seen) {
         memcpy(repeat->winners, winners, sizeof(winners));
         repeat->seen = true;
@@ -166,12 +212,27 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat)
            name, (unsigned long)r->end, (unsigned long)r->issue, (unsigned long)r->observe,
            (unsigned long)(r->end - r->start), r->polls, bytes_bad, disarmed,
            r->overflow, errors, fp_bad);
+#ifdef SDOV_CHAIN_WATCH
+    debugf("SDOV,CHAIN_WATCH,case=%s,on=%d,band=%u,head=0,sent=0,pi_status=0x%02lx,"
+           "vi_in=%u,vi_out=%u,arm_lo=%lu,arm_hi=%lu,reg=0x%04x,stable=%d,clear=%d,"
+           "fast_raw=0x%08lx,fast_ok=%d,min_words=%u,sampled=%d\n",
+           name, record, CHAIN_WATCH_BAND, (unsigned long)d.open_pi_status,
+           w->vi_in, w->vi_out, (unsigned long)w->setup.start, (unsigned long)w->setup.end,
+           w->reg, w->stable, clean, (unsigned long)fast_raw, fast_ok, min_words, min_words != 31);
+    if (clean)
+        engine_dump(name, w, record);
+#endif
     return !errors;
 }
 
 static unsigned duo_suite(unsigned *cases)
 {
-    static const char *const names[] = {"pair0", "chain1", "chain2", "pair3"};
+    static const char *const names[] = {
+        "pair0", "chain1", "chain2", "pair3",
+#ifdef SDOV_CHAIN_WATCH
+        "pair4", "chain5", "chain6", "pair7",
+#endif
+    };
     chain_reference repeat = {0};
     for (unsigned b = 0; b < DUO_BUNDLES; ++b)
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
@@ -196,7 +257,12 @@ static unsigned duo_suite(unsigned *cases)
             return 1;
         }
         ++*cases;
-        if (!chain_measure(names[i], i == 1 || i == 2, &repeat))
+#ifdef SDOV_CHAIN_WATCH
+        bool ok = chain_measure(names[i], gated_look_case(i), &repeat, gated_look_record(i));
+#else
+        bool ok = chain_measure(names[i], i == 1 || i == 2, &repeat);
+#endif
+        if (!ok)
             return 1;
     }
     return 0;

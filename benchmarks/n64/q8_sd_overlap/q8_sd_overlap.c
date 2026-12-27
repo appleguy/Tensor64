@@ -87,6 +87,10 @@ enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 
 #ifdef SDOV_CHAIN
 #define CHAIN_ARMS "pair0/chain1/chain2/pair3"
+#ifdef SDOV_CHAIN_WATCH
+#define CHAIN_WATCH_ARMS CHAIN_ARMS "/pair4/chain5/chain6/pair7"
+enum { CHAIN_WATCH_BAND = 0 };
+#endif
 
 static unsigned chain_jobs(bool chain, unsigned expert, unsigned band, unsigned observed,
                            unsigned acked, unsigned sent)
@@ -783,7 +787,11 @@ int main(int argc, char **argv)
         record_mask |= (unsigned)gated_look_record(i) << i;
     }
     assert(look_mask == 0x66 && record_mask == 0x5a);
+#ifdef SDOV_CHAIN_WATCH
+    puts("SDOV,HOST_CHAIN_WATCH,arms=8,band=0,chain=0110/0110,record=0101/1010");
+#else
     puts("SDOV,HOST_GATED_LOOK_WATCH,arms=8,look=0110/0110,record=0101/1010");
+#endif
 #endif
 #ifdef SDOV_SLICE
     assert(hybrid_prefix[SLICE_PREFIX_JOBS] == SLICE_PREFIX_SECTORS);
@@ -2122,10 +2130,24 @@ int main(void)
     debugf("SDOV,CROSS_PLAN,weights=ordinal,slots=ordinal,input=original/cross,classes=post_sweep\n");
 #endif
 #elif defined(SDOV_CHAIN)
-    debugf("SDOV,CHAIN_PLAN,arms=" CHAIN_ARMS ",windows=4896/7344/4896/7344,"
+    debugf("SDOV,CHAIN_PLAN,arms="
+#ifdef SDOV_CHAIN_WATCH
+           CHAIN_WATCH_ARMS
+#else
+           CHAIN_ARMS
+#endif
+           ",windows=4896/7344/4896/7344,"
            "jobs=44,bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
-           "tail_jobs=5,poll_us=50,recorder=off,clear=0x%08lx\n",
-           (unsigned long)(uintptr_t)rsp_consume_clear);
+           "tail_jobs=5,poll_us=50,recorder="
+#ifdef SDOV_CHAIN_WATCH
+           "0101/1010"
+#else
+           "off"
+#endif
+           ",clear=0x%08lx\n", (unsigned long)(uintptr_t)rsp_consume_clear);
+#ifdef SDOV_CHAIN_WATCH
+    debugf("SDOV,CHAIN_WATCH_PLAN,band=%u,control=0x0b,record=0101/1010\n", CHAIN_WATCH_BAND);
+#endif
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER

@@ -18,6 +18,7 @@ static unsigned engine_vi(void)
     return *(volatile uint32_t *)0xa4400010u & 1023u;
 }
 
+#ifndef SDOV_CHAIN_WATCH
 static bool engine_line(unsigned target)
 {
     uint32_t begin = stamp();
@@ -26,6 +27,7 @@ static bool engine_line(unsigned target)
             return false;
     return true;
 }
+#endif
 
 /* I selects a sector. s reads into a volatile SDRAM address. No list or
  * recorder is running when the MCU sector pointer is changed. */
@@ -166,8 +168,13 @@ static void engine_dump(const char *name, const engine_run *r, bool record)
 #endif
     if (!record)
         return;
-    debugf("TRC,%s,events=%u,lost=%u,full=%u,control=0x09\n", name, r->events,
-           (r->reg>>14)&1, (r->reg>>13)&1);
+    debugf("TRC,%s,events=%u,lost=%u,full=%u,control="
+#ifdef SDOV_CHAIN_WATCH
+           "0x0b"
+#else
+           "0x09"
+#endif
+           "\n", name, r->events, (r->reg>>14)&1, (r->reg>>13)&1);
     volatile uint16_t *w = UncachedAddr(engine_words);
     for (unsigned i = 0; i < r->events;) {
         char line[240] = "TE";
@@ -202,6 +209,7 @@ static bool engine_finish(engine_run *r, bool record, bool ok)
     return ok && clear;
 }
 
+#ifndef SDOV_CHAIN_WATCH
 static bool engine_start(engine_run *r, bool record)
 {
     if (!engine_line(176))
@@ -216,6 +224,7 @@ static bool engine_start(engine_run *r, bool record)
     r->vi_in = engine_vi();
     return (r->vi_in & 1022) == 178;
 }
+#endif
 
 #ifdef SDOV_STREAM
 #include "q8_sd_stream.inc"

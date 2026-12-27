@@ -274,6 +274,11 @@ typedef struct {
     bool chain;
     unsigned releases;
     chain_release release[2 * DUO_BUNDLES - 1];
+#ifdef SDOV_CHAIN_WATCH
+    engine_run watch;
+    uint32_t open_pi_status;
+    bool record, opened;
+#endif
 #endif
 #ifdef SDOV_TAIL_RELEASE
     tail_release_clock tail;
