@@ -755,6 +755,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     if chain:
         active = True
+    coarse = watch and chain
     if mid:
         bridge, bridge_head = True, 12
     if release or bridge:
@@ -792,7 +793,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows[7:9] = ["SDOV,SLICE_PREFLIGHT,offset=7344,whole=0,checked=1"]
             rows[8] = rows[8].replace("6544", "8992").replace("offset=2448", "offset=4896")
             rows[9] = rows[9].replace("8992", "11440").replace("offset=4896", "offset=7344")
-            if watch:
+            if watch and not chain:
                 rows[3:7] = duo.LOOK_WATCH_PLANS
                 names = duo.LOOK_WATCH_NAMES
                 if release:
@@ -824,9 +825,12 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             first += n
         rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = 0x800a81a0+j*0xc40
+            code = (0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
             rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={0xa01b0000+j*0x133000:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
+        if coarse:
+            names = duo.CHAIN_WATCH_NAMES
+            rows[3:4] = duo.CHAIN_WATCH_PLANS
     for case_no, name in enumerate(names):
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
         if chain:
@@ -875,8 +879,12 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             nonlocal polls, head
             if watch:
                 for _ in range(head, value):
-                    step(6)
-                    events.extend([(t-origin-4, 5, 3), (t-origin-1, 5, 0)])
+                    step(90 if coarse else 6)
+                    if coarse:
+                        events.extend([(t-origin-60, 5, 1), (t-origin-60, 5, 3),
+                                       (t-origin-20, 5, 2), (t-origin-20, 5, 0)])
+                    else:
+                        events.extend([(t-origin-4, 5, 3), (t-origin-1, 5, 0)])
             status = 0x80000000 | (value << 16) | sent
             rows.append(f"SDOV,HEAD,{key},first={head},jobs={value-head},lo={step()},hi={step(2)},"
                         f"head={value},sent={sent},status={status:#x},ok=1")
@@ -999,6 +1007,23 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             f"rsp_bad=0,winners={win},repeat_bad=0")
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
+            if coarse:
+                on = (case_no & 1) ^ (case_no >> 2)
+                events.append((t-origin+75, 4, 0x6202))
+                prev, triples = 0, []
+                for ts, kind, value in events:
+                    tick = round((ts+80)/15)
+                    triples.append(f"{kind}:{tick-prev}:{value}")
+                    prev = tick
+                reg = 0x8800 + 2*len(triples) if on else 0
+                rows.extend([f"SDOV,CHAIN_WATCH,case={name},on={on},band=0,head=0,sent=0,pi_status=0,"
+                             f"vi_in=124,vi_out=455,arm_lo={origin-160},arm_hi={origin-120},"
+                             f"reg={reg:#06x},stable={on},clear=1,fast_raw=0x5b060002,fast_ok=1,min_words=2,sampled=1",
+                             f"MARK,{name},tag=0x6201,lo={origin-93},hi={origin-52}",
+                             f"MARK,{name},tag=0x6202,lo={step(53)},hi={step(45)}"])
+                if on:
+                    rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x0b")
+                    rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
             continue
         if sliced:
             ack = f"first_ack=1428,tail_band={tail_band},tail_head=17,tail_ack=2448" if single else (
@@ -1117,6 +1142,7 @@ class Capture(unittest.TestCase):
                        "sd-bridge": b"T64STATUS1T64WORK1sd-bridge",
                        "sd-mid": b"T64STATUS1T64WORK1sd-mid",
                        "sd-chain": b"T64STATUS1T64WORK1sd-chain",
+                       "sd-chain-watch": b"T64STATUS1T64WORK1sd-chain-watch",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1714,6 +1740,42 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain", raw.replace(old, new, 1))
+
+    def test_chain_fallback_checks_all_four_experts_per_arm(self):
+        import q8_sd_duo as duo
+        import q8_sd_log as sd
+        for fixture, plans in (("sd-chain", [duo.CHAIN_PLAN]),
+                               ("sd-chain-watch", duo.CHAIN_WATCH_PLANS)):
+            rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
+                    "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
+                    "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
+                    "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
+                    sd.RSP_SMOKE, sd.FALLBACK]
+            raw = ("\n".join(rows)+"\n").encode()
+            self.assertFalse(runner.logs.verify(fixture, raw)["timing_usable"])
+            with self.assertRaises(ValueError):
+                runner.logs.verify(fixture, raw.replace(b"repeat_winners=112", b"repeat_winners=56"))
+
+    def test_chain_watch_with_coincident_clock_bins(self):
+        raw = duo_fixture(chain=True, watch=True)
+        decoded = runner.logs.verify("sd-chain-watch", raw)
+        self.assertTrue(decoded["trace_usable"])
+        self.assertEqual([len(p["jobs"]) for p in decoded["contrasts"]], [44, 44])
+        self.assertEqual(decoded["recorder_effect"]["interaction"]["wall"], 0)
+        for case in decoded["cases"]:
+            if not case["watch"]["on"]:
+                self.assertNotIn("trace", case)
+                continue
+            self.assertEqual(case["trace"]["tick_ns"], 320)
+            self.assertGreaterEqual(case["d11_raw_hi"]-case["d11_raw_lo"], 30)
+            self.assertGreater(case["b11_c1_ns"], 0)
+        for old, new in ((b"control=0x0b\nTE", b"control=0x09\nTE"),
+                         (b"head=0,sent=0,pi_status=0", b"head=0,sent=0,pi_status=2"),
+                         (b"band=0,head=0,sent=0", b"band=0,head=0,sent=6"),
+                         (b"arm_lo=4294966896", b"arm_lo=400")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-watch", raw.replace(old, new, 1))
 
     def test_mid_read_hit_late_busy_or_already_ready(self):
         for mode in ("hit", "late", "busy", "ordinary"):

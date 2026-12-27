@@ -96,7 +96,7 @@ def _profile(cap, origin, release):
     return info
 
 
-def _trace(rows, marks, r, release, profile=_profile):
+def _trace(rows, marks, r, release, profile=_profile, *, control=0x09):
     name = r["case"]
     header = _pop(rows)
     if not header.startswith(f"TRC,{name},"):
@@ -105,7 +105,7 @@ def _trace(rows, marks, r, release, profile=_profile):
     while rows and rows[0].startswith("TE "):
         block.append(_pop(rows))
     cap = trace.parse(block)[name]
-    if (cap.control != 0x09 or cap.declared != len(cap.events) or
+    if (cap.control != control or cap.declared != len(cap.events) or
             any(e.kind not in (0, 4, 5) for e in cap.events)):
         raise ValueError(f"{name}: wrong trace mode or length")
     if r["stable"] != 1:

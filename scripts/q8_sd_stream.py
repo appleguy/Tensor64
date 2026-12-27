@@ -176,12 +176,19 @@ def _quiet_window(case, record, dense):
                                         for p in sample))
 
 
-def _watch(rows, case, i, *, scan=False, retire=False, gated=False):
+def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False):
     name = case["case"]
     if retire:
         probe = sd.record(next(rows, ""), "RETIRE", "case dense entered begin end index reads before after pi")
     extra = " fast_raw fast_ok min_words sampled" if gated else ""
-    r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear" + extra)
+    if chain:
+        r = sd.record(next(rows, ""), "CHAIN_WATCH",
+                      "case on band head sent pi_status vi_in vi_out arm_lo arm_hi reg stable clear" + extra)
+        if (r["band"] or r["sent"] or r["head"] or r["pi_status"] & 7 or r["vi_in"] > 1023):
+            raise ValueError("recorder opened after first dispatch or with outstanding PI")
+        r["start"] = case["origin_count"]
+    else:
+        r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear" + extra)
     if gated:
         level = r["fast_raw"] & 31
         if (r["fast_raw"] != 0x5b060000 | level or r["fast_ok"] != 1 or
@@ -191,10 +198,13 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False):
         case["fifo_min_halfwords"] = level if r["sampled"] else None
     on = 1 if "release" in case or "bridge" in case else (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
-            r["on"] != on or r["clear"] != 1 or r["vi_in"] >> 1 != 89 or r["vi_out"] > 1023):
+            r["on"] != on or r["clear"] != 1 or (not chain and r["vi_in"] >> 1 != 89) or r["vi_out"] > 1023):
         raise ValueError("incorrect recorder arm, phase or origin")
     markers = [next(rows, "") for _ in engine.TAGS]
     x, y = [engine._mark(line, name, tag) for line, tag in zip(markers, engine.TAGS)]
+    if chain and not (0 < (r["arm_hi"]-r["arm_lo"]) & MASK <=
+                      (x[0]-r["arm_lo"]) & MASK <= (r["start"]-r["arm_lo"]) & MASK < 2**31):
+        raise ValueError("chain recorder not armed before the first marker")
     duration = case["total_count"]
     if not ((x[1]-x[0]) & MASK <= (r["start"]-x[0]) & MASK < 2**31 and
             duration <= (y[0]-r["start"]) & MASK <= (y[1]-r["start"]) & MASK < 2**31):
@@ -221,7 +231,7 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False):
             raise ValueError("incomplete or excessive recorder rows")
         n -= len(words)-1
         block.append(line)
-    case["trace"] = engine._trace(block, markers, r, case, _watch_profile)
+    case["trace"] = engine._trace(block, markers, r, case, _watch_profile, control=0x0b if chain else 0x09)
     if scan and not case["trace"]["problems"]:
         for j, window in zip(case["trace"]["jobs"], case["release_brackets"]):
             a, b = j["endpoint_count"]
@@ -331,6 +341,39 @@ def _gated_readback(rows, case, index):
         case["head21"][key+"_minus_raw_count"] = (p["lo"]-hi, p["hi"]+1-lo)
 
 
+def _chain_readback(rows, case, index):
+    case["observed_lo_ticks"] = [p["lo"] for p in case["poll_spans"] for _ in range(p["first"], p["head"])]
+    _watch(rows, case, index, gated=True, chain=True)
+    if not case["watch"]["on"] or case["trace"]["problems"]:
+        return
+    jobs = case["trace"]["jobs"]
+    # Keep DMA and DAT on one axis, and preserve the entire clock bound.
+    # The trace clock advances every 320 ns, even for multiple changes in a bin.
+    for name, job in (("a11_b1", 11), ("b11_c1", 22), ("c11_d1", 33)):
+        case[name+"_ns"] = jobs[job]["gap_ns"]
+    for name, job in (("b11", 21), ("c1", 22), ("c11", 32), ("d1", 33), ("d11", 43)):
+        case[name+"_raw_lo"], case[name+"_raw_hi"] = jobs[job]["endpoint_count"]
+    case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
+
+
+def verify_chain_watch(lines):
+    result = duo.verify_chain(lines, watch=_chain_readback)
+    if not result["timing_usable"]:
+        return result
+    cases = result["cases"]
+    enabled = [c for c in cases if c["watch"]["on"]]
+    result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
+    _paired_effect(result, enabled, "pair", "chain", "d_last_head")
+    if result["trace_usable"]:
+        for arm, stats in result["summary"].items():
+            on = [c for c in enabled if c["arm"] == arm]
+            for k in ("a11_b1_ns", "b11_c1_ns", "c11_d1_ns", "d11_tail_lo", "d11_tail_hi",
+                      *(f"{job}_raw_{side}" for job in ("b11", "c1", "c11", "d1", "d11") for side in ("lo", "hi"))):
+                stats[k] = mean(c[k] for c in on)
+            stats["max_records"] = max(c["trace"]["declared"] for c in on)
+    return result
+
+
 def verify_gated_watch(lines, *, active=False, release=False, bridge=False, mid=False):
     """Verify paired recorder controls or a fully recorded scheduling study."""
     bridge = bridge or mid
@@ -362,15 +405,21 @@ def verify_gated_watch(lines, *, active=False, release=False, bridge=False, mid=
                     tail_published=mean(c["publications"][2]["end"] for c in group),
                     b7_dat_ns=mean(c["trace"]["jobs"][17]["dat_ns"] for c in group))
         return result
+    control, treatment = ("serial", "look") if active else ("base", "gated")
+    _paired_effect(result, enabled, control, treatment, "b_last_head")
+    return result
+
+
+def _paired_effect(result, enabled, control, treatment, head_key):
+    cases = result["cases"]
     pairs = []
     for first, second in zip(cases[:4], cases[4:]):
         off, on = sorted((first, second), key=lambda c: c["watch"]["on"])
         pairs.append(dict(arm=first["arm"], off=off["case"], on=on["case"],
                           wall=on["total_count"]-off["total_count"],
-                          head=on["b_last_head"]-off["b_last_head"],
+                          head=on[head_key]-off[head_key],
                           changed_ids=on["launch_ids"] != off["launch_ids"]))
     effect = {}
-    control, treatment = ("serial", "look") if active else ("base", "gated")
     for arm in (control, treatment):
         group = [p for p in pairs if p["arm"] == arm]
         effect[arm] = dict(wall=mean(p["wall"] for p in group),

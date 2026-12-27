@@ -23,6 +23,7 @@ TAIL_MIN = (0, 3750000, 4218750, 4218750, 3750000, 0)
 BRIDGE_NAMES = ("within0", "bridge1", "bridge2", "within3")
 MID_NAMES = ("bridge0", "mid1", "mid2", "bridge3")
 CHAIN_NAMES = ("pair0", "chain1", "chain2", "pair3")
+CHAIN_WATCH_NAMES = CHAIN_NAMES + ("pair4", "chain5", "chain6", "pair7")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -160,7 +161,7 @@ def _chain_reports(rows, name, origin, published, cpu):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False):
-    four = name in CHAIN_NAMES
+    four = name in CHAIN_WATCH_NAMES
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -520,11 +521,16 @@ FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
           "unmarked_count", "issue_count", "observe_count", "polls", "empty_polls", "look_count")
 CHAIN_CLEAR = 0x8003aa00
+CHAIN_WATCH_CLEAR = 0x8003a200
 CHAIN_PLAN = ("SDOV,CHAIN_PLAN,arms=" + "/".join(CHAIN_NAMES) + ",windows=4896/7344/4896/7344,"
               "jobs=44,bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
               f"tail_jobs=5,poll_us=50,recorder=off,clear={CHAIN_CLEAR:#010x}")
 CHAIN_FIELDS = ("b_end", "c_pub", "c_first_head", "c_first_pi", "c_first_ready",
                 "c_end", "c_last_head", "d_pub", "d_first_head", "d_first_ready", "d_last_head")
+CHAIN_WATCH_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_WATCH_NAMES))
+    .replace("recorder=off", "recorder=0101/1010").replace(hex(CHAIN_CLEAR), hex(CHAIN_WATCH_CLEAR)),
+    "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=0101/1010")
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -588,9 +594,10 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def verify_chain(lines):
+def verify_chain(lines, watch=None):
     rows = iter(lines)
-    header = (sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", CHAIN_PLAN)
+    plans = CHAIN_WATCH_PLANS if watch else (CHAIN_PLAN,)
+    header = (sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans)
     if any(next(rows, "") != expected for expected in header):
         raise ValueError("incorrect four-expert plan")
     pre = None
@@ -606,7 +613,8 @@ def verify_chain(lines):
             return dict(mode="fallback", reason="identical_descriptor", timing_usable=False, preflight=pre)
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE, LOOK_SMOKE[0],
+        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE,
+                 "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                  "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                  sd.RSP_SMOKE]
         if reason == "gated_window_unavailable":
@@ -632,21 +640,25 @@ def verify_chain(lines):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = 0x800a81a0 + j*0xc40
+        code = (0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
+        first_ram = 0xa00b1780 if watch else 0xa00ab010
         if (slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024) or ram % 4096 or
-                not 0xa00ab010 <= ram <= 0xa0800000-ENDS[-1]-16 or
+                not first_ram <= ram <= 0xa0800000-ENDS[-1]-16 or
                 any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
             raise ValueError("incorrect linked operands or overlapping guarded destinations")
         layout.append(slot)
     cases = []
-    for name in CHAIN_NAMES:
+    names = CHAIN_WATCH_NAMES if watch else CHAIN_NAMES
+    for i, name in enumerate(names):
         _prefill(rows, name, files[0])
         cases.append(_case(rows, name, list("abab"), active=True))
+        if watch:
+            watch(rows, cases[-1], i)
         if cases[-1]["upstream"] != cases[0]["upstream"]:
             raise ValueError("different upstream activity across chain arms")
-    if list(rows) != [sd.JOIN_END]:
+    if list(rows) != [sd.END if watch else sd.JOIN_END]:
         raise ValueError("wrong four-expert terminal")
-    return _summarize(cases, files, CHAIN_CLEAR, sum(r["equal"] for r in oracle),
+    return _summarize(cases, files, CHAIN_WATCH_CLEAR if watch else CHAIN_CLEAR, sum(r["equal"] for r in oracle),
                       dict(preflight=pre, oracle=oracle, layout=layout),
                       gated=True, order=True, chain=True)
 
