@@ -44,8 +44,8 @@ def predict(root, budget):
                 pi_ends=[1047420, 2086583])
 
 
-def measure(c, prediction):
-    n = int(c["case"][1])
+def measure(c, prediction, *, issued=None):
+    n = int(c["case"][1]) if issued is None else issued
     trace = c["trace"]
     if (trace["problems"] or trace["lost"] or trace["full"] or trace["error_seen"] or
             len(trace["jobs"]) != n or len(c["pi"]) != 43 or len(c["pages"]) != n):
@@ -75,7 +75,7 @@ def measure(c, prediction):
              second_error=c["second_done"]-prediction["pi_ends"][1], trains=trains,
              first_sample=first, first_head=c["first_head"], polls=c["poll_total"],
              head=final, elapsed=c["wall_count"], margin=first-ends[-1],
-             lag=final-ends[-1], late=first-DEADLINE,
+             lag=final-ends[-1], late=first-prediction.get("observe", DEADLINE),
              retry=final-(c["polls"][0]["hi"]-c["post_count"]),
              lba=[p["lba"] for p in c["pages"]])
     for name, control in prediction["controls"].items():
