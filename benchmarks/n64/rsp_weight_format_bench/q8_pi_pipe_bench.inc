@@ -99,6 +99,9 @@ static bool read_host_rom(void)
 }
 #endif
 
+#ifdef Q8_PI_PIPE_TILE_CLEAR
+__attribute__((section(".q8_pi_reduce_clear")))
+#endif
 static __attribute__((noinline))
 int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_ticks *ticks
 #ifdef Q8_PI_PIPE_CHECKPOINT
