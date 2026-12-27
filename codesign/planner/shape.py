@@ -1,8 +1,12 @@
 """The bytes of one token, from the packed model's own manifest and the experts the decoder really chose. Nothing here is typed by hand
 except the order in which the decoder asks for matrices (n1.h: n1_dense, n1_core, n1_engram, n1_head)."""
-import json, os
+import json, os, sys
 from collections import namedtuple
 HERE = os.path.dirname(os.path.abspath(__file__))
+if not __package__:  # The stand-alone planner scripts import shape directly.
+    sys.path.insert(0, os.environ.get("T64_REPO", os.path.join(HERE, "..", "..")))
+from codesign.event_sim.pi_cuts import pi_cuts
+
 LAYERS = "ABCDE"; PASSES = 3; SITES = 15; TOPK = 32
 Obj = namedtuple("Obj", "name kind bytes pieces")         # pieces: (cart address, bytes), contiguous neighbours joined
 
@@ -59,10 +63,12 @@ def expert_addresses():
 def transfers(o, piece=True, page=131072):
     """The PI transfers that fetch one object: a cut at every page edge and, as built (piece=True), one transfer per matrix piece
     (33,024 bytes; 66,048 for the n-gram pair and the head). piece=False joins neighbours up to the page edge."""
-    unit = (66048 if o.name[:4] in ("head", "ngra") else 33024) if piece and o.kind == "dense" else 1 << 30; out = []
+    unit = None
+    if piece and o.kind == "dense":
+        unit = 66048 if o.name.startswith(("head", "ngra")) else 33024
+    out = []
     for a, n in o.pieces:
-        while n:
-            k = min(n, page - a % page, unit - (a - o.pieces[0][0]) % unit); out.append((a, k)); a += k; n -= k
+        out.extend(pi_cuts(a, n, page, stride=unit, origin=o.pieces[0][0]))
     return out
 
 def routes(): return json.load(open(f"{HERE}/data/routes.json"))

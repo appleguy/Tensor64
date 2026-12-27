@@ -9,6 +9,7 @@ from math import ceil, isfinite
 from pathlib import Path
 from statistics import mean
 
+from .pi_cuts import pi_cuts
 from .projection_tick import PI_SETUP_US, TICK_HZ
 from .resource_dag import Task, schedule_tasks
 
@@ -258,11 +259,7 @@ def probe_rate_control(**kwargs):
 
 
 def _bench_parts(offset, size):
-    while size:
-        part = min(size, PI_CHUNK_BYTES, PI_PAGE_BYTES - offset % PI_PAGE_BYTES)
-        yield offset, part
-        offset += part
-        size -= part
+    return pi_cuts(offset, size, PI_PAGE_BYTES, cap=PI_CHUNK_BYTES)
 
 
 def _head_index(cut, descriptor_ends):
