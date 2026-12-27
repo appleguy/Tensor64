@@ -671,6 +671,26 @@ class Capture(unittest.TestCase):
             self.assertEqual(pair["calibrated"]["delta"]["first_ready"], [0, 0])
             self.assertEqual(pair["observed_service"]["delta"]["first_ready"], [0, 0])
 
+    def test_volume_keeps_prior_and_measured_counts_distinct(self):
+        import q8_sd_replay
+        baseline = {"samples": [dict(background_bytes=0, case="full0", first_published=12100,
+                                     head_batches=153, observe=155000, polls=1000, issue=55300,
+                                     first_head=43000, final_head=4330000, other=2400000)]}
+        prior = {"pairs": [dict(background_kib=kib, observed_band_counts=[kib*2000]*28)
+                           for kib in (16, 32)]}
+        result = q8_sd_replay.volume(sd_fixture(volume=True), baseline, prior)
+        self.assertEqual(result["frozen_counts"], [64000]*28)
+        for p in result["pairs"]:
+            self.assertEqual(p["observed_band_counts"], [7]*28)
+            on = p["on"]
+            self.assertEqual(on["tail_background_pi_count"], 5*on["tail_background_requests"])
+            self.assertEqual(on["total"], on["expert_or_consumer_end"] + on["tail_other_count"]
+                             + on["tail_background_pi_count"])
+            self.assertEqual(p["frozen"]["on"]["residual"]["total"][0],
+                             on["total"]-p["frozen"]["on"]["predicted"]["total"][1])
+        self.assertEqual(result["pairs"][0]["on"]["tail_background_requests"], 0)
+        self.assertEqual(result["one_and_a_half_minus_one"]["on"]["tail_background_requests"], 16)
+
     def test_three_cadences_keep_identical_bytes(self):
         raw = sd_fixture(True)
         data = self.invoke("cadence", output=raw)
