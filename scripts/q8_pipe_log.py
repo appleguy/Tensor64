@@ -116,13 +116,42 @@ def _conditional(serial, case):
                                            for i in (0, 1)])
 
 
-def verify(lines):
+def _profile(rows, image, number):
+    p = _read(rows, "PROFILE", "pass mode boot data restored fast_on fast_end fast_off ok")
+    if ((p["pass"], p["mode"], p["boot"], p["restored"], p["ok"]) !=
+            (number, image["mode"], image["boot"], image["boot"], 1)):
+        raise ValueError("PI profile or restoration mismatch")
+    registers = [p[k] for k in ("fast_on", "fast_end", "fast_off")]
+    if p["mode"] == "image_c":
+        if p["data"] != 0x000f0028 or [v >> 16 for v in registers] != [0x5b06, 0x5b06, 0x5b00]:
+            raise ValueError("expected armed, still active, then disarmed mode 6")
+    elif p["data"] != p["boot"] or any(registers):
+        raise ValueError("fallback must use boot PI without a fast arm")
+    return p
+
+
+def verify(lines, *, tuned=False):
     rows = deque(line.split(",") for line in lines)
     verify_q8_band.checked_prefix(rows)
+    image = _read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok") if tuned else None
     prep = _read(rows, "PREP", "start end total")
     _duration(prep)
     board = _board(rows)
-    cases = [_case(rows, number, mode) for number, mode in enumerate(ORDER)]
+    if image:
+        boot = sum(board[k] << (8*i) for i, k in enumerate(("lat", "pwd", "pgs", "rls")))
+        fast, trace = image["fast_raw"] >> 16, image["trace_raw"] >> 16
+        supported = fast == 0x5b00 and trace == 0x0800
+        if (image["mode"] != ("image_c" if supported else "fallback") or
+                (image["boot"], image["tuned"], image["ok"]) != (boot, 0x000f0028, 1) or
+                (fast >> 8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))):
+            raise ValueError("inconsistent idle image C signatures or PI timing")
+    cases = []
+    for number, mode in enumerate(ORDER):
+        profile = _profile(rows, image, number) if image else None
+        case = _case(rows, number, mode)
+        if profile:
+            case["profile"] = profile
+        cases.append(case)
     if _read(rows, "END", "pass errors") != {"pass": 1, "errors": 0} or list(rows) != [END.split(",")]:
         raise ValueError("missing or duplicate pipeline terminal")
     summary = {}
@@ -134,5 +163,8 @@ def verify(lines):
     for c in cases[1:3]:
         c["conditional"] = _conditional((cases[0], cases[3]), c)
     delta = {k: summary["serial"][k] - summary["overlap"][k] for k in summary["serial"]}
-    return dict(mode="boot", vector_prep=prep, board=board, cases=cases,
-                serial=summary["serial"], overlap=summary["overlap"], saved=delta)
+    result = dict(mode="boot", vector_prep=prep, board=board, cases=cases,
+                  serial=summary["serial"], overlap=summary["overlap"], saved=delta)
+    if image:
+        result.update(mode=image["mode"], image=image, timing_usable=image["mode"] == "image_c")
+    return result
