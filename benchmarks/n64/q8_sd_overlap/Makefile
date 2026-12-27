@@ -13,9 +13,9 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident watch scan
+.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident watch scan retire
 all: q8_sd_overlap.z64
-RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident
+RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire
 GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window $(RSP_GUESTS)
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
@@ -39,6 +39,8 @@ q8_sd_rsp_live.z64: N64_ROM_TITLE = "T64 Q8 SD RSP Live"
 q8_sd_rsp_resident.z64: N64_ROM_TITLE = "T64 Q8 SD Resident"
 q8_sd_watch.z64: N64_ROM_TITLE = "T64 Q8 SD Watch"
 q8_sd_scan.z64: N64_ROM_TITLE = "T64 Q8 SD HEAD Scan"
+q8_sd_retire.z64: N64_ROM_TITLE = "T64 Q8 HEAD Window"
+q8_sd_retire.z64: $(SOURCE_DIR)/Makefile
 q8_sd_pace.z64: N64_ROM_TITLE = "T64 Q8 SD Pace"
 $(GUEST_ELFS): $(BUILD_DIR)/%.elf: $(BUILD_DIR)/%.o $(BUILD_DIR)/crash_recovery.o \
                         $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
@@ -88,11 +90,12 @@ $(BUILD_DIR)/q8_sd_rsp_live.o $(BUILD_DIR)/q8_sd_rsp_live_host: RSP_LOOK_DEFINE 
 $(BUILD_DIR)/q8_sd_rsp_resident.o $(BUILD_DIR)/q8_sd_rsp_resident_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_RSP_RESIDENT
 $(BUILD_DIR)/q8_sd_watch.o $(BUILD_DIR)/q8_sd_watch_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH
 $(BUILD_DIR)/q8_sd_scan.o $(BUILD_DIR)/q8_sd_scan_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH -DSDOV_SCAN
+$(BUILD_DIR)/q8_sd_retire.o $(BUILD_DIR)/q8_sd_retire_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD -DSDOV_WATCH -DSDOV_SCAN -DSDOV_RETIRE
 $(RSP_OBJECTS): $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
 	@mkdir -p $(@D)
 	$(CC) $(filter-out -ffast-math,$(CFLAGS)) -fno-fast-math -ffp-contract=off \
 		-DSDOV_EXTENT -DSDOV_WINDOW -DSDOV_RSP $(RSP_LOOK_DEFINE) -c $< -o $@
-$(BUILD_DIR)/q8_sd_watch.o $(BUILD_DIR)/q8_sd_scan.o: $(SOURCE_DIR)/q8_sd_engine.inc
+$(BUILD_DIR)/q8_sd_watch.o $(BUILD_DIR)/q8_sd_scan.o $(BUILD_DIR)/q8_sd_retire.o: $(SOURCE_DIR)/q8_sd_engine.inc
 $(BUILD_DIR)/q8_sd_rsp_live.o $(BUILD_DIR)/q8_sd_rsp_live_host: $(SOURCE_DIR)/q8_sd_rsp_live.inc
 $(BUILD_DIR)/q8_sd_rsp_resident.o $(BUILD_DIR)/q8_sd_rsp_resident_host: $(SOURCE_DIR)/q8_sd_rsp_resident.inc
 
@@ -140,7 +143,7 @@ rsp-resident: $(BUILD_DIR)/q8_sd_rsp_resident_host q8_sd_rsp_resident.z64
 	$(BUILD_DIR)/q8_sd_rsp_resident_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_rsp_resident.z64
 
-watch scan: %: $(BUILD_DIR)/q8_sd_%_host q8_sd_%.z64
+watch scan retire: %: $(BUILD_DIR)/q8_sd_%_host q8_sd_%.z64
 	$(BUILD_DIR)/q8_sd_$@_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_$@.z64
 

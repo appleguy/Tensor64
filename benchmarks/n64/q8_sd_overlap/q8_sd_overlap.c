@@ -571,6 +571,11 @@ typedef struct {
     uint32_t start, end, issue, observe;
     unsigned used, polls;
     bool overflow;
+#ifdef SDOV_RETIRE
+    bool dense_poll, probed;
+    unsigned first_poll, extra_polls, before_head, after_head;
+    uint32_t pi_state, probe_begin, probe_end;
+#endif
 #ifdef SDOV_RSP_LOOKAHEAD
     bool lookahead;
 #endif
@@ -1099,6 +1104,34 @@ static unsigned calibrate_consumer(void)
 }
 #endif
 
+#ifdef SDOV_RETIRE
+enum { QUIET_AT = 2450000, SINGLE_AT = 2597300, DENSE_AT = 2588000, STOP_AT = 2597800 };
+
+/* Enter only at the outer dispatch boundary, after any outstanding PI join.
+ * Keep a skipped or late opportunity in the record. The hold deliberately
+ * displaces useful work, so this target measures visibility only. */
+static bool probe_release(case_result *r, unsigned *observed, unsigned sent)
+{
+    r->probed = true;
+    r->probe_begin = stamp();
+    r->before_head = *observed;
+    r->first_poll = r->polls;
+    r->pi_state = *PI_STATUS;
+    unsigned target = r->dense_poll ? DENSE_AT : SINGLE_AT;
+    if (*observed < sent && !(r->pi_state & 7) && r->probe_begin - r->start < target) {
+        while (stamp() - r->start < target) {}
+        do {
+            if (!poll(r, observed, sent))
+                return false;
+        } while (r->dense_poll && *observed < sent && stamp() - r->start < STOP_AT);
+    }
+    r->probe_end = stamp();
+    r->extra_polls = r->polls - r->first_poll;
+    r->after_head = *observed;
+    return true;
+}
+#endif
+
 static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 {
     unsigned observed = 0, sent = 0, band = 0, part = 0;
@@ -1119,6 +1152,10 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #endif
         if (stamp() - r->start >= TICKS_FROM_MS(2500))
             return false;
+#ifdef SDOV_RETIRE
+        if (!r->probed && stamp() - r->start >= QUIET_AT && !probe_release(r, &observed, sent))
+            return false;
+#endif
         unsigned jobs = jobs_to_send(sent, observed, total_jobs);
         if (jobs && !publish(r, lba, sent, jobs))
             return false;
@@ -1353,13 +1390,18 @@ static bool measure(const char *name, uint32_t lba, bool resident, unsigned bg)
 {
     case_result r = {.lookahead = true};
 #else
-#ifdef SDOV_WATCH
+#ifdef SDOV_RETIRE
+static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg, bool record, bool dense)
+#elif defined(SDOV_WATCH)
 static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg, bool record)
 #else
 static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg)
 #endif
 {
     case_result r = {.lookahead = lookahead};
+#ifdef SDOV_RETIRE
+    r.dense_poll = dense;
+#endif
 #endif
     const bool full = false;
 #else
@@ -1495,6 +1537,12 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
            (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow,
            errors, rsp_errors);
 #ifdef SDOV_WATCH
+#ifdef SDOV_RETIRE
+    debugf("SDOV,RETIRE,case=%s,dense=%d,entered=%d,begin=%lu,end=%lu,index=%u,reads=%u,"
+           "before=%u,after=%u,pi=0x%08lx\n", name, r.dense_poll, r.probed,
+           (unsigned long)r.probe_begin, (unsigned long)r.probe_end, r.first_poll,
+           r.extra_polls, r.before_head, r.after_head, (unsigned long)r.pi_state);
+#endif
     debugf("SDOV,WATCH,case=%s,on=%d,vi_in=%u,vi_out=%u,start=%lu,reg=0x%04x,stable=%d,clear=%d\n",
            name, record, watch.vi_in, watch.vi_out, (unsigned long)r.start,
            watch.reg, watch.stable, !cleanup_failed);
@@ -1541,7 +1589,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_SCAN
+#ifdef SDOV_RETIRE
+    t64_status_init("q8_sd_retire", T64_BUILD_SHA);
+#elif defined(SDOV_SCAN)
     t64_status_init("q8_sd_scan", T64_BUILD_SHA);
 #elif defined(SDOV_WATCH)
     t64_status_init("q8_sd_watch", T64_BUILD_SHA);
@@ -1605,7 +1655,11 @@ int main(void)
 #endif
 #ifdef SDOV_WATCH
     debugf("SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
-#ifdef SDOV_SCAN
+#ifdef SDOV_RETIRE
+    debugf("SDOV,SCAN_PLAN,head=all,capacity=%u,added_reads=window\n", ENGINE_POLLS);
+    debugf("SDOV,RETIRE_PLAN,quiet=%u,single=%u,dense=%u,stop=%u,blocks=2\n",
+           QUIET_AT, SINGLE_AT, DENSE_AT, STOP_AT);
+#elif defined(SDOV_SCAN)
     debugf("SDOV,SCAN_PLAN,head=all,capacity=%u,added_reads=0\n", ENGINE_POLLS);
 #endif
 #endif
@@ -1728,7 +1782,12 @@ int main(void)
         for (unsigned bg = 0; bg <= BACKGROUND_BYTES && !errors; bg += BACKGROUND_BYTES) {
 #endif
 #ifdef SDOV_WATCH
-            for (unsigned j = 0; j < 8 && !errors; ++j) {
+#ifdef SDOV_RETIRE
+            const unsigned watch_cases = 16;
+#else
+            const unsigned watch_cases = 8;
+#endif
+            for (unsigned j = 0; j < watch_cases && !errors; ++j) {
                 unsigned i = j & 3;
 #else
             for (unsigned i = 0; i < 4 && !errors; ++i) {
@@ -1740,7 +1799,10 @@ int main(void)
                 }
 #endif
                 ++cases;
-#ifdef SDOV_WATCH
+#ifdef SDOV_RETIRE
+                errors += !measure(names[i], lba, i == 1 || i == 2, bg,
+                                   (i & 1) ^ ((j >> 2) & 1), j >= 8);
+#elif defined(SDOV_WATCH)
                 errors += !measure(names[i], lba, i == 1 || i == 2, bg, (i & 1) ^ (j >> 2));
 #elif defined(SDOV_RSP_LOOKAHEAD)
                 errors += !measure(names[i], lba, i == 1 || i == 2, bg);
