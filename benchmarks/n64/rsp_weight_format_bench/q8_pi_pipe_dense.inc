@@ -78,7 +78,12 @@ static unsigned period_checkpoint_tile(unsigned bytes)
 #endif
 
 #ifdef Q8_PI_PIPE_TILE
-enum pipe_tile_arm { PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED };
+enum pipe_tile_arm {
+    PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
+#ifdef Q8_PI_PIPE_RESIDENT
+    PIPE_TILE_RESIDENT, PIPE_TILE_ADJUSTED,
+#endif
+};
 
 /* Frozen .210 forecast, indexed by the incoming band. Unsplit bands are zero. */
 static const uint8_t retimed_tile[] = {
@@ -91,6 +96,19 @@ static const uint8_t retimed_tile[] = {
     43,  0, 36, 25, 32, 44,  0, 36,
     24, 32, 44,  0, 35, 23, 33,  0,
 };
+#ifdef Q8_PI_PIPE_RESIDENT
+/* Frozen .272 resident-DMEM forecast, indexed by incoming band. */
+static const uint8_t adjusted_tile[PIPE_BANDS] = {
+     0, 35, 25, 37,  0, 47, 34, 26,
+    39,  0, 47, 34, 27, 39,  0, 45,
+    33, 27, 40,  0, 45, 32, 29, 41,
+     0, 44, 31, 30, 41,  0, 42, 30,
+    30, 43,  0, 42, 29, 31, 41,  0,
+    41, 28, 32, 44,  0, 40, 28, 33,
+    46,  0, 39, 27, 34, 47,  0, 39,
+    26, 34, 47,  0, 38, 25, 35,  0,
+};
+#endif
 #endif
 
 static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
@@ -114,8 +132,16 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
 #ifdef Q8_PI_PIPE_PERIOD
         unsigned tile = period_checkpoint_tile(plans[band].chunks[0].bytes);
 #ifdef Q8_PI_PIPE_TILE
-        if (arm == PIPE_TILE_RETIMED)
+        if (arm == PIPE_TILE_RETIMED
+#ifdef Q8_PI_PIPE_RESIDENT
+            || arm == PIPE_TILE_RESIDENT
+#endif
+            )
             tile = retimed_tile[band % sizeof(retimed_tile)];
+#ifdef Q8_PI_PIPE_RESIDENT
+        if (arm == PIPE_TILE_ADJUSTED)
+            tile = adjusted_tile[band];
+#endif
 #endif
         checkpoints[band] = (pipe_checkpoint){
             .band = band, .tile = tile,
@@ -197,6 +223,9 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #ifdef Q8_PI_PIPE_TILE
               , bool overlap
 #endif
+#ifdef Q8_PI_PIPE_RESIDENT
+              , bool resident
+#endif
               )
 {
     if (!launch_chunk(0, &plans[0].chunks[0], true, &bands[0].transfer[0]) ||
@@ -219,6 +248,9 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #endif
 #ifdef Q8_PI_PIPE_TILE
                                             , overlap
+#endif
+#ifdef Q8_PI_PIPE_RESIDENT
+                                            , resident
 #endif
                                             );
 #ifdef Q8_PI_PIPE_CHECKPOINT

@@ -87,32 +87,63 @@ static const uint8_t *pending_codes;
 #endif
 
 static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_ticks *ticks,
-                               uint32_t *last)
+                               uint32_t *last
+#ifdef Q8_PI_PIPE_RESIDENT
+                               , bool resident
+#endif
+                               )
 {
     REDUCE_STAGE(ticks, setup, last);
 #ifdef __mips__
-    transfer_input(first, codes);
+    transfer_input(first, codes
+#ifdef Q8_PI_PIPE_RESIDENT
+                   , resident
+#endif
+                   );
 #else
+#ifdef Q8_PI_PIPE_RESIDENT
+    (void)resident;
+#endif
     pending_first = first;
     pending_codes = codes;
 #endif
     REDUCE_STAGE(ticks, sp_in, last);
 #ifdef __mips__
-    __rsp_run_async(break_flag);
+#ifdef Q8_PI_PIPE_RESIDENT
+    if (resident) {
+        /* Each entry skips to the correct permanently resident activation slab. */
+        *SP_PC = first;
+        MEMORY_BARRIER();
+        *SP_STATUS = SP_WSTATUS_CLEAR_HALT | SP_WSTATUS_CLEAR_BROKE | SP_WSTATUS_CLEAR_INTR_BREAK;
+    } else
+#endif
+        __rsp_run_async(break_flag);
 #endif
     REDUCE_STAGE(ticks, run_wait, last);
     ++ticks->launches;
 }
 
-static inline void collect_tile(reduce_ticks *ticks, uint32_t *last)
+static inline void collect_tile(reduce_ticks *ticks, uint32_t *last
+#ifdef Q8_PI_PIPE_RESIDENT
+                                , bool resident
+#endif
+                                )
 {
 #ifdef __mips__
     rsp_wait();
 #else
-    transfer_input(pending_first, pending_codes);
+    transfer_input(pending_first, pending_codes
+#ifdef Q8_PI_PIPE_RESIDENT
+                   , resident
+#endif
+                   );
 #endif
     REDUCE_STAGE(ticks, run_wait, last);
-    transfer_output();
+    transfer_output(
+#ifdef Q8_PI_PIPE_RESIDENT
+                    resident
+#endif
+                    );
     REDUCE_STAGE(ticks, sp_out, last);
     ++ticks->reads;
 }
@@ -130,6 +161,9 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #ifdef Q8_PI_PIPE_TILE
                     , bool overlap
 #endif
+#ifdef Q8_PI_PIPE_RESIDENT
+                    , bool resident
+#endif
                     )
 {
     uint32_t start = count_read();
@@ -137,8 +171,13 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
     if (reducer == REDUCE_REF)
         memset(logits, 0, ROWS * sizeof(*logits));
 #ifdef Q8_PI_PIPE_TILE
-    launch_tile(0, packed, ticks, &last);
-    collect_tile(ticks, &last);
+#ifdef Q8_PI_PIPE_RESIDENT
+#define TILE_MODE , resident
+#else
+#define TILE_MODE
+#endif
+    launch_tile(0, packed, ticks, &last TILE_MODE);
+    collect_tile(ticks, &last TILE_MODE);
 #else
     ticks->setup = split_ticks(&last);
 #endif
@@ -151,7 +190,7 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             const unsigned next_first = first + SLAB == BLOCKS ? 0 : first + SLAB;
             const uint8_t *next_codes = &packed[(tile + 1) * TILE_CODES];
             if (next && overlap) {
-                launch_tile(next_first, next_codes, ticks, &last);
+                launch_tile(next_first, next_codes, ticks, &last TILE_MODE);
                 ++ticks->early;
             }
 #else
@@ -209,8 +248,8 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             /* No readback overwrites the scratch before its CPU reduction. */
             if (next) {
                 if (!overlap)
-                    launch_tile(next_first, next_codes, ticks, &last);
-                collect_tile(ticks, &last);
+                    launch_tile(next_first, next_codes, ticks, &last TILE_MODE);
+                collect_tile(ticks, &last TILE_MODE);
             }
 #endif
         }
@@ -219,6 +258,7 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             REDUCE_STAGE(ticks, reduce, &last);
         }
     }
+#undef TILE_MODE
     int best = 0;
     for (int r = 1; r < ROWS; ++r)
         if (logits[r] > logits[best])

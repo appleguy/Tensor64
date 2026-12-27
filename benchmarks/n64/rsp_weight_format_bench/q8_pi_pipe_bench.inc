@@ -115,6 +115,9 @@ int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_tick
 #ifdef Q8_PI_PIPE_TILE
                     , bool overlap
 #endif
+#ifdef Q8_PI_PIPE_RESIDENT
+                    , bool resident
+#endif
                     )
 {
     return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks
@@ -123,6 +126,9 @@ int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_tick
 #endif
 #ifdef Q8_PI_PIPE_TILE
                            , overlap
+#endif
+#ifdef Q8_PI_PIPE_RESIDENT
+                           , resident
 #endif
                            );
 }
@@ -345,13 +351,17 @@ static void timed_head_band(void)
         return;
     }
 #endif
+#ifndef Q8_PI_PIPE_RESIDENT
     rsp_load(&rsp_wfmt_q8_pre);
+#endif
     break_flag = SP_WSTATUS_CLEAR_INTR_BREAK;
     uint32_t prep_start = count_read();
 #endif
     quantize_activations();
 #ifdef __mips__
+#ifndef Q8_PI_PIPE_RESIDENT
     data_cache_hit_writeback(widened, sizeof(widened));
+#endif
     uint32_t prep_end = count_read();
     REPORT("Q8PIPE,PREP,start=%lu,end=%lu,total=%lu\n", (unsigned long)prep_start,
            (unsigned long)prep_end, (unsigned long)(prep_end - prep_start));
@@ -395,7 +405,9 @@ static void timed_head_band(void)
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
-#ifdef Q8_PI_PIPE_SD_MIXED
+#ifdef Q8_PI_PIPE_RESIDENT
+    REPORT("Q8PIPE,TILE_PLAN,order=retimed/resident/adjusted/adjusted/resident/retimed,"
+#elif defined(Q8_PI_PIPE_SD_MIXED)
     REPORT("Q8PIPE,TILE_PLAN,order=retimed/retimed/retimed/retimed,"
 #elif defined(Q8_PI_PIPE_FULL_HEAD)
     REPORT("Q8PIPE,TILE_PLAN,order=serial/retimed/retimed/serial,"
@@ -406,8 +418,14 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_TILE_LEAN
     REPORT("Q8PIPE,TIMING,scope=band,stages=absent\n");
 #endif
+#ifdef Q8_PI_PIPE_RESIDENT
+    REPORT("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16\n");
+#endif
     static const enum pipe_tile_arm order[] = {
-#ifdef Q8_PI_PIPE_SD_MIXED
+#ifdef Q8_PI_PIPE_RESIDENT
+        PIPE_TILE_RETIMED, PIPE_TILE_RESIDENT, PIPE_TILE_ADJUSTED,
+        PIPE_TILE_ADJUSTED, PIPE_TILE_RESIDENT, PIPE_TILE_RETIMED,
+#elif defined(Q8_PI_PIPE_SD_MIXED)
         PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED,
 #elif defined(Q8_PI_PIPE_FULL_HEAD)
         PIPE_TILE_SERIAL, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_SERIAL,
@@ -426,7 +444,15 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_DENSE
 #ifdef Q8_PI_PIPE_CHECKPOINT
 #ifdef Q8_PI_PIPE_TILE
-        static const char *const modes[] = {"serial", "tile", "retimed"};
+        static const char *const modes[] = {
+            "serial", "tile", "retimed",
+#ifdef Q8_PI_PIPE_RESIDENT
+            "resident", "adjusted",
+#endif
+        };
+#ifdef Q8_PI_PIPE_RESIDENT
+        const bool resident = order[pass] != PIPE_TILE_RETIMED;
+#endif
         const char *mode = modes[order[pass]];
 #else
         const char *mode = order[pass] ? "checkpoint" : "larger_first";
@@ -463,6 +489,16 @@ static void timed_head_band(void)
         memset(pipe_slots, 0xa5, sizeof(pipe_slots));
 #ifdef __mips__
         data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
+#ifdef Q8_PI_PIPE_RESIDENT
+        const uint32_t kernel_lo = count_read();
+        rsp_load(resident ? &rsp_q8_resident : &rsp_wfmt_q8_pre);
+        const uint32_t kernel_hi = count_read();
+        const uint32_t act_lo = count_read();
+        data_cache_hit_writeback(widened, sizeof(widened));
+        if (resident)
+            rsp_load_data(widened, sizeof(widened), 0);
+        const uint32_t act_hi = count_read();
+#endif
 #ifdef Q8_PI_PIPE_SD_MIXED
         const bool concurrent = pass == 1 || pass == 2;
         static const char *const case_names[] = {"serial0","overlap1","overlap2","serial3"};
@@ -485,6 +521,9 @@ static void timed_head_band(void)
 #endif
 #endif
         unsigned vi_in = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
+#elif defined(Q8_PI_PIPE_RESIDENT)
+        if (resident)
+            memcpy(resident_widened, widened, sizeof(widened));
 #endif
 #if !defined(__mips__) || !defined(Q8_PI_PIPE_TUNED)
         bool armed = true;
@@ -493,6 +532,9 @@ static void timed_head_band(void)
         bool ok = armed && run_pipe(plans, bands, checkpoints
 #ifdef Q8_PI_PIPE_TILE
                                     , order[pass] != PIPE_TILE_SERIAL
+#endif
+#ifdef Q8_PI_PIPE_RESIDENT
+                                    , resident
 #endif
                                     );
 #elif defined(Q8_PI_PIPE_DENSE)
@@ -575,6 +617,15 @@ static void timed_head_band(void)
                pass, mode, (unsigned long)bands[0].transfer[0].launch_lo, (unsigned long)end,
                (unsigned long)(end - bands[0].transfer[0].launch_lo), vi_in, vi_out,
                (unsigned long)pi_status, (unsigned long)sp_status, ok);
+#ifdef Q8_PI_PIPE_RESIDENT
+        REPORT("Q8PIPE,KERNEL,pass=%u,mode=%s,lo=%lu,hi=%lu,total=%lu\n",
+               pass, mode, (unsigned long)kernel_lo, (unsigned long)kernel_hi,
+               (unsigned long)(kernel_hi - kernel_lo));
+        REPORT("Q8PIPE,ACT,pass=%u,mode=%s,lo=%lu,hi=%lu,total=%lu,writeback=%u,preload=%u\n",
+               pass, mode, (unsigned long)act_lo, (unsigned long)act_hi,
+               (unsigned long)(act_hi - act_lo), (unsigned)sizeof(widened),
+               resident ? (unsigned)sizeof(widened) : 0);
+#endif
 #else
         (void)end;
 #endif

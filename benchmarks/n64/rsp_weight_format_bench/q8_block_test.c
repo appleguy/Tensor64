@@ -15,6 +15,9 @@ DEFINE_RSP_UCODE(rsp_wfmt_q8_block);
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 DEFINE_RSP_UCODE(rsp_wfmt_q8_pre);
+#ifdef Q8_PI_PIPE_RESIDENT
+DEFINE_RSP_UCODE(rsp_q8_resident);
+#endif
 #endif
 #define REPORT debugf
 #else
@@ -259,6 +262,16 @@ _Static_assert(sizeof(q8_fp16_scales) == TILES * TILE_SCALES * 2, "scale export 
 _Static_assert(sizeof(widened[0]) * SLAB == PRE_WEIGHT_OFFSET, "activation DMA size");
 _Static_assert(PRE_OUT_OFFSET + sizeof(sums) <= 4096, "split DMEM capacity");
 
+#ifdef Q8_PI_PIPE_RESIDENT
+enum { RESIDENT_WEIGHT_OFFSET = sizeof(widened), RESIDENT_OUT_OFFSET = RESIDENT_WEIGHT_OFFSET + TILE_CODES };
+_Static_assert(RESIDENT_WEIGHT_OFFSET == 1536 && RESIDENT_OUT_OFFSET == 3584 &&
+               RESIDENT_OUT_OFFSET + sizeof(sums) == 3840 && SLAB == 8 && BLOCKS == 24,
+               "resident DMEM layout and PC entries");
+#ifndef __mips__
+static int16_t resident_widened[BLOCKS][BLOCK];
+#endif
+#endif
+
 static float fp16_scale(uint16_t half)
 {
     uint32_t exponent = half & 0x7c00u;
@@ -304,9 +317,19 @@ static void repack_tile(int row, int first)
 }
 #endif
 
-static void transfer_input(int first, const uint8_t *codes)
+static void transfer_input(int first, const uint8_t *codes
+#ifdef Q8_PI_PIPE_RESIDENT
+                           , bool resident
+#endif
+                           )
 {
 #ifdef __mips__
+#ifdef Q8_PI_PIPE_RESIDENT
+    if (resident) {
+        rsp_load_data((void *)codes, TILE_CODES, RESIDENT_WEIGHT_OFFSET);
+        return;
+    }
+#endif
     rsp_load_data(widened[first], PRE_WEIGHT_OFFSET, 0);
     rsp_load_data((void *)codes, TILE_CODES, PRE_WEIGHT_OFFSET);
 #else
@@ -315,7 +338,12 @@ static void transfer_input(int first, const uint8_t *codes)
             int64_t accumulator = 0;
             for (int c = 0; c < BLOCK; ++c) {
                 int signed_code = (codes[(b * BLOCK + c) * LANES + l] ^ 128) - 128;
-                accumulator += (int64_t)widened[first + b][c] * signed_code * 16777216;
+#ifdef Q8_PI_PIPE_RESIDENT
+                const int16_t active = resident ? resident_widened[first + b][c] : widened[first + b][c];
+#else
+                const int16_t active = widened[first + b][c];
+#endif
+                accumulator += (int64_t)active * signed_code * 16777216;
             }
             sums[b].high[l] = (uint16_t)((uint64_t)accumulator >> 32);
             sums[b].middle[l] = (uint16_t)((uint64_t)accumulator >> 16);
@@ -354,10 +382,22 @@ static void run_pre_rsp(void)
 }
 #endif
 
-static void transfer_output(void)
+static void transfer_output(
+#ifdef Q8_PI_PIPE_RESIDENT
+                            bool resident
+#else
+                            void
+#endif
+                            )
 {
 #ifdef __mips__
+#ifdef Q8_PI_PIPE_RESIDENT
+    rsp_read_data(sums, sizeof(sums), resident ? RESIDENT_OUT_OFFSET : PRE_OUT_OFFSET);
+#else
     rsp_read_data(sums, sizeof(sums), PRE_OUT_OFFSET);
+#endif
+#elif defined(Q8_PI_PIPE_RESIDENT)
+    (void)resident;
 #endif
 }
 
@@ -534,7 +574,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#if defined(Q8_PI_PIPE_SD_MIXED)
+#if defined(Q8_PI_PIPE_RESIDENT)
+    t64_status_init("q8_pi_resident", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE_SD_MIXED)
     t64_status_init("q8_pi_sd_mixed", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_FULL_HEAD)
     t64_status_init("q8_pi_full_head", T64_BUILD_SHA);
