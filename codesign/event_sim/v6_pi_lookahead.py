@@ -32,6 +32,27 @@ class Policy:
     rank_mask: int = 15
 
 
+@dataclass(frozen=True)
+class RankBridge:
+    """Incremental first-band PI over the preceding terminal Down consumer.
+
+    Price a check at *every* eligible boundary, including a fallback. Mask
+    bits 0,1,2 enable A→B, B→C, C→D. The durations are transferred estimates,
+    not a measurement of the joint operation. No change to normal carries.
+    """
+    mask: int = 7
+    branch: int = 256
+    extra_work: int = 1790
+    to_len: int = 63
+    lead: int = 155
+    join: int = 507
+
+    def __post_init__(self):
+        if (any(type(v) is not int or v < 0 for v in vars(self).values())
+                or self.mask >= 1 << (TOP-1) or self.to_len > self.lead):
+            raise ValueError("invalid terminal carry calibration")
+
+
 # Each extra check is serialized on the CPU. A row hook pays the listed
 # extra amount once in addition to the second issue, join, HEAD and PI wait.
 POLICIES = {
@@ -73,7 +94,7 @@ def geometry(depths, slots):
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
-             timing=None):
+             timing=None, bridge=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -88,7 +109,11 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     An optional operation clock prices the two-slot guest's actual control
     flow, including gaps, normal and idle reads, and concurrent PI work.
     It supplies the full host cost, so no synthetic split-test fee is used.
+    bridge is a separate priced, opt-in rank crossing on this clock. There
+    is no speculative read and there is no publication during the carry.
     """
+    if bridge is not None and (not isinstance(bridge, RankBridge) or timing is None):
+        raise ValueError("terminal carry requires the measured event clock")
     if timing is not None:
         if (queue is not None or policy.rank or policy.gate or policy.checkpoint or
                 policy.test or idle_extra or idle_poll is not None):
@@ -194,7 +219,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             issue = now
             ticks = timing.wire[size] if size in timing.wire else _price_pi(size)
             if work:
-                to_len, lead, work, join = timing.carry(band-1,size)
+                if label == "rank":
+                    if band % BANDS or part or len(parts) != 1 or offset or size != 52224:
+                        raise ValueError("expected one whole initial band")
+                    to_len, lead, join = bridge.to_len, bridge.lead, bridge.join
+                    work = timing.consume[band-1] + bridge.extra_work
+                    stats["cold_bridge" if need else "warm_bridge"] += 1
+                else:
+                    to_len, lead, work, join = timing.carry(band-1,size)
                 finish = issue + to_len + ticks
                 now = max(issue + lead + work, finish) + join
                 stats["work"] += work
@@ -322,7 +354,20 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             continue
         cross = local+1 == BANDS
         nxt = i+1
-        if nxt < len(bands) and (not cross or policy.rank):
+        if bridge is not None and cross and nxt < len(bands):
+            # At this point the prior slot is still owned by its consumer.
+            # Use only the alternate slot, with the previously sampled HEAD.
+            # If unavailable, keep the ordinary consume/read then sync path.
+            now += bridge.branch
+            stats["host_gap"] += bridge.branch
+            stats["boundary_tests"] += 1
+            if (bridge.mask >> rank) & 1:
+                if ready >= bands[nxt][0]:
+                    piece(nxt,0,work,"rank")
+                    work = 0
+                else:
+                    stats["bridge_blocked"] += 1
+        elif nxt < len(bands) and (not cross or policy.rank):
             required, following = bands[nxt]
             split_band = len(following) == 2
             longer = policy.longer and (policy.rank_mask >> rank) & 1
