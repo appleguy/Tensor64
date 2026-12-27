@@ -14,7 +14,7 @@ IDLE_COUNT = 2344
 
 
 def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
-           publication_feedback=True, final_publication_floor=None):
+           publication_feedback=True, final_publication_floor=None, bridge=False):
     """Price legal host actions against observed HEAD stamps as visibility proxies."""
     ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
     fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
@@ -115,8 +115,10 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             poll()
             if part + 1 < len(parts[index]):
                 publish_b(index)
-        carried = (lookahead and band + 1 < len(fences)
-                   and head >= expert * 11 + fences[band + 1])
+        cross_expert = (bridge and expert == 0 and band + 1 == len(fences)
+                        and offset == ends[-1] and head >= 11 + fences[0])
+        carried = cross_expert or (lookahead and band + 1 < len(fences)
+                                   and head >= expert * 11 + fences[band + 1])
         if carried:
             prefixes.append(index + 1)
             now += launch
@@ -125,7 +127,7 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
         now += consumer["count"]
         if carried:
             now = max(now, pi_done) + ack
-            if expert == 0:
+            if expert == 0 and not cross_expert:
                 offset += parts[index + 1][0][2]
         poll()
         if index in GATE_AFTER:
