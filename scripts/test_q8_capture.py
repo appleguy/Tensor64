@@ -527,6 +527,9 @@ class FakeLink:
         self.frames.append((b"CMP", code, result))
         if code == b"X" and arg == runner.REBOOT:
             assert self.staged or self.aux == [runner.PING, runner.REBOOT]
+            if self.fault == "header_only":
+                self.frames.extend((debug(bytes(4), kind=5), debug(bytes(16), kind=3)))
+                return
             self.frames.append(debug(b"Q8,END,pass=1,errors=0\n", kind=4))
             if self.fault == "silent":
                 self.frames.append(debug(b"synthetic binary", kind=2))
@@ -613,6 +616,24 @@ class Capture(unittest.TestCase):
                                resume_silent_mixed=silent)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_checkpoint_silent_boot(self):
+        with self.assertRaises(TimeoutError):
+            self.invoke("checkpoint", fault="header_only")
+        failed = self.out / "capture.json"
+        with self.assertRaises(ValueError):
+            self.invoke("checkpoint", start="checkpoint", silent=failed, label="different", fault="resident")
+        self.assertFalse(self.link.aux)
+        result = self.invoke("checkpoint", start="checkpoint", silent=failed, label="resumed",
+                             output=dense_fixture(checkpoint=True))
+        self.assertEqual(result["silent_boot_receipt"], str(failed))
+        self.assertEqual(self.link.aux, [runner.PING, runner.REBOOT])
+        self.assertFalse(self.link.staged)
+        with self.assertRaises(TimeoutError):
+            self.invoke("checkpoint", fault="silent", label="unrecognized")
+        with self.assertRaises(ValueError):
+            self.invoke("checkpoint", start="checkpoint", silent=self.out / "capture.json", label="refused")
+        self.assertFalse(self.link.synced)
 
     def test_empty_mixed_boot_requires_live_match_and_ping(self):
         with self.assertRaises(TimeoutError):
