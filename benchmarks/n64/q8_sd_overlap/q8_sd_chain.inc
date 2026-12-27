@@ -536,6 +536,8 @@ static unsigned duo_suite(unsigned *cases)
         "off0", "one1", "all2", "all3", "one4", "off5",
 #elif defined(SDOV_CHAIN_HOT)
         "serial0", "early1", "early2", "serial3",
+#elif defined(SDOV_CHAIN_PARTITION)
+        "hybrid0", "compact1", "aligned2", "aligned3", "compact4", "hybrid5",
 #elif defined(SDOV_CHAIN_TILE)
         "serial0", "tile1", "tile2", "serial3",
 #elif defined(SDOV_CHAIN_SLOTS)
@@ -543,7 +545,7 @@ static unsigned duo_suite(unsigned *cases)
 #else
         "pair0", "chain1", "chain2", "pair3",
 #endif
-#ifdef SDOV_CHAIN_WATCH
+#if defined(SDOV_CHAIN_WATCH) && !defined(SDOV_CHAIN_PARTITION)
 #ifdef SDOV_CHAIN_TILE
         "serial4", "tile5", "tile6", "serial7",
 #else
@@ -551,6 +553,10 @@ static unsigned duo_suite(unsigned *cases)
 #endif
 #endif
     };
+#ifdef SDOV_CHAIN_PARTITION
+    _Static_assert(sizeof(names) / sizeof(names[0]) == sizeof(chain_partition_arms) / sizeof(chain_partition_arms[0]),
+                   "every partition arm needs a case name");
+#endif
 #ifdef SDOV_CHAIN_PROBE
     _Static_assert(sizeof(names) / sizeof(names[0]) == sizeof(chain_probe_arms) / sizeof(chain_probe_arms[0]),
                    "every probe policy needs a case name");
@@ -571,15 +577,30 @@ static unsigned duo_suite(unsigned *cases)
                CART_SCRATCH
 #endif
                );
+#ifdef SDOV_CHAIN_PARTITION
+    for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
+        const extent_plan *plan = &extent_plans[HYBRID_PLAN + k];
+        for (unsigned job = 0; job < plan->jobs; ++job) {
+            const unsigned first = extent_sector(plan, job);
+            const unsigned sectors = extent_sector(plan, job + 1) - first;
+            const unsigned equal = partition_equal[k][job];
+            debugf("SDOV,SLICE_ORACLE,kind=%s,job=%u,first=%u,sectors=%u,equal=%u,different=%u\n",
+                   plan->name, plan->jobs + job, first, sectors, equal, sectors - equal);
+        }
+    }
+#else
     for (unsigned job = 0; job < DUO_JOBS; ++job) {
         unsigned first = hybrid_prefix[job], sectors = hybrid_prefix[job + 1] - first;
         debugf("SDOV,SLICE_ORACLE,job=%u,first=%u,sectors=%u,equal=%u,different=%u\n",
                DUO_JOBS + job, first, sectors, slice_equal[job], sectors - slice_equal[job]);
     }
+#endif
     data_cache_hit_writeback_invalidate(ring, sizeof(ring));
     prepare_rsp_consumer();
+#ifndef SDOV_CHAIN_PARTITION
     active_extent = &extent_plans[HYBRID_PLAN];
     debugf("SDOV,EXTENT,kind=hybrid,jobs=%u\n", active_extent->jobs);
+#endif
     for (unsigned b = 0; b < DUO_BUNDLES; ++b)
         debugf("SDOV,CHAIN_LAYOUT,ordinal=%u,ram=0x%08lx,code=0x%08lx,scale=0x%08lx\n",
                b, (unsigned long)(uintptr_t)bundles[b].ram,
@@ -594,6 +615,15 @@ static unsigned duo_suite(unsigned *cases)
 #else
         const unsigned experts = DUO_BUNDLES;
         chain_reference *reference = &repeat;
+#endif
+#ifdef SDOV_CHAIN_PARTITION
+        active_extent = &extent_plans[chain_partition_arms[i]];
+        const unsigned jobs = active_extent->jobs;
+        debugf("SDOV,EXTENT,kind=%s,jobs=%u\n", active_extent->name, jobs);
+        debugf("SDOV,CHAIN_PARTITION,case=%s,kind=%s,jobs=%u,total_jobs=%u,head=%u,prefix_jobs=6,"
+               "prefix_sectors=%u,tail_jobs=%u\n",
+               names[i], active_extent->name, jobs, experts * jobs, jobs - 2,
+               extent_sector(active_extent, SLICE_PREFIX_JOBS), jobs - SLICE_PREFIX_JOBS);
 #endif
 #ifdef SDOV_CHAIN_SLOTS
 #if defined(SDOV_CHAIN_LENGTH) || defined(SDOV_CHAIN_TILE)
@@ -617,11 +647,15 @@ static unsigned duo_suite(unsigned *cases)
         ++*cases;
 #ifdef SDOV_CHAIN_SLOTS
         bool ok = chain_measure(names[i], experts, true, reference,
-#ifdef SDOV_CHAIN_WATCH
+#ifdef SDOV_CHAIN_PARTITION
+                                true,
+#elif defined(SDOV_CHAIN_WATCH)
                                 gated_look_record(i),
 #endif
                                 slots
-#if defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
+#if defined(SDOV_CHAIN_PARTITION)
+                                , true
+#elif defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
                                 , gated_look_case(i)
 #elif defined(SDOV_CHAIN_PROBE)
                                 , true, chain_probe_arms[i]
