@@ -6,6 +6,7 @@ import verify_q8_band
 from sc64_trace import MASK, fields, uint
 
 ORDER = ("serial", "overlap", "overlap", "serial")
+DENSE = ("file_order", "larger_first", "larger_first", "file_order")
 N = 8
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
@@ -27,10 +28,10 @@ def _duration(r):
         raise ValueError("invalid wall endpoints")
 
 
-def _board(rows):
+def _board(rows, dense):
     b = _read(rows, "BOARD", "cart_a cart_b bytes scale_offset slot_a slot_b lat pwd pgs rls")
     if (b["cart_a"], b["cart_b"], b["bytes"], b["scale_offset"]) != (
-            0x10080000, 0x100a0000, 104448, 98304):
+            0x10080000, 0x10099800 if dense else 0x100a0000, 104448, 98304):
         raise ValueError("wrong Q8 pipeline ROM layout")
     left, right = b["slot_a"], b["slot_b"]
     if (left % 2048 or right % 2048 or left < 16 or left+b["bytes"]+32 > right
@@ -39,6 +40,45 @@ def _board(rows):
     if any(b[key] >= 1 << bits for key, bits in zip(("lat", "pwd", "pgs", "rls"), (8, 8, 4, 2))):
         raise ValueError("invalid domain 1 timing")
     return b
+
+
+def _dense_band(rows, r, index):
+    b = _read(rows, "BAND", "pass band slot chunks first_part compute_lo compute_hi "
+              "sp_in run_wait sp_out reduce winner")
+    prefix = min(104448, 131072 - (index * 104448) % 131072)
+    pieces = [(0, 0, prefix)]
+    if prefix < 104448:
+        pieces.append((1, prefix, 104448-prefix))
+    if r["mode"] == "larger_first":
+        pieces.sort(key=lambda x: -x[2])
+    if (b["pass"], b["band"], b["slot"], b["winner"], b["chunks"], b["first_part"]) != (
+            r["pass"], index, index % 2, (15, 31)[index % 2], len(pieces), pieces[0][0]):
+        raise ValueError("wrong packed band, slot, count or winner")
+    parts = []
+    for order, (part, offset, size) in enumerate(pieces):
+        x = _read(rows, "CHUNK", "pass band part order offset bytes launch_lo len_lo "
+                  "launch_hi join_lo join_hi wait join_status")
+        if (x["pass"], x["band"], x["part"], x["order"], x["offset"], x["bytes"]) != (
+                r["pass"], index, part, order, offset, size):
+            raise ValueError("fragment address, length or order does not match the page cut")
+        for k in POINTS[:5]:
+            x[k] = (x[k]-r["start"]) & MASK
+        if not (x["launch_lo"] < x["len_lo"] < x["launch_hi"] <= x["join_lo"] < x["join_hi"]
+                <= r["total"] and x["wait"] == x["join_hi"]-x["join_lo"] and
+                not x["join_status"] & 4 and (not parts or parts[-1]["join_hi"] <= x["launch_lo"])):
+            raise ValueError("invalid or overlapping PI fragment intervals")
+        x["launch"] = x["launch_hi"] - x["launch_lo"]
+        parts.append(x)
+    for k in ("compute_lo", "compute_hi"):
+        b[k] = (b[k]-r["start"]) & MASK
+    for k in ("launch_lo", "launch_hi", "join_lo", "join_status"):
+        b[k] = parts[0][k]
+    b["join_hi"] = parts[-1]["join_hi"]
+    if not b["join_hi"] <= b["compute_lo"] < b["compute_hi"] <= r["total"]:
+        raise ValueError("consumer before final fragment")
+    b.update(parts=parts, wait=sum(p["wait"] for p in parts),
+             launch=sum(p["launch"] for p in parts))
+    return _compute(b)
 
 
 def _band(rows, r, index):
@@ -56,6 +96,10 @@ def _band(rows, r, index):
     if b["wait"] != b["join_hi"] - b["join_lo"]:
         raise ValueError("join interval disagrees with wait")
     b["launch"] = b["launch_hi"] - b["launch_lo"]
+    return _compute(b)
+
+
+def _compute(b):
     b["compute"] = b["compute_hi"] - b["compute_lo"]
     b["setup_and_winner"] = b["compute"] - sum(b[k] for k in STAGES)
     if b["setup_and_winner"] <= 0 or any(b[k] == 0 for k in STAGES):
@@ -69,7 +113,8 @@ def _case(rows, number, mode):
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
-    bands = [_band(rows, r, i) for i in range(N)]
+    read_band = _dense_band if mode in DENSE else _band
+    bands = [read_band(rows, r, i) for i in range(N)]
     if bands[0]["launch_lo"] != 0:
         raise ValueError("initial PI launch must start the wall")
     for prior, now in zip(bands, bands[1:]):
@@ -91,6 +136,13 @@ def _case(rows, number, mode):
     parts["drain"] = bands[-1]["compute"]
     parts["later_wait"] = parts["wait"] - bands[0]["wait"]
     parts["busy_later"] = sum(bool(b["join_status"] & 3) for b in bands[1:])
+    if mode in DENSE:
+        follow = [b["parts"][1] for b in bands if b["chunks"] == 2]
+        parts.update(first_fragment_wait=sum(b["parts"][0]["wait"] for b in bands[1:]),
+                     extra_bytes=sum(p["bytes"] for p in follow),
+                     extra_wait=sum(p["wait"] for p in follow),
+                     extra_launch=sum(p["launch"] for p in follow),
+                     extra_occupied=sum(p["join_hi"]-p["launch_lo"] for p in follow))
     for k in (*STAGES, "setup_and_winner"):
         parts[k] = sum(b[k] for b in bands)
     return dict(**r, bands=bands, counts=parts)
@@ -130,13 +182,16 @@ def _profile(rows, image, number):
     return p
 
 
-def verify(lines, *, tuned=False):
+def verify(lines, *, tuned=False, dense=False):
     rows = deque(line.split(",") for line in lines)
     verify_q8_band.checked_prefix(rows)
     image = _read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok") if tuned else None
     prep = _read(rows, "PREP", "start end total")
     _duration(prep)
-    board = _board(rows)
+    board = _board(rows, dense)
+    if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
+            base=0x10080000, stride=104448, bands=N, page=131072):
+        raise ValueError("unexpected packed placement")
     if image:
         boot = sum(board[k] << (8*i) for i, k in enumerate(("lat", "pwd", "pgs", "rls")))
         fast, trace = image["fast_raw"] >> 16, image["trace_raw"] >> 16
@@ -146,7 +201,8 @@ def verify(lines, *, tuned=False):
                 (fast >> 8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))):
             raise ValueError("inconsistent idle image C signatures or PI timing")
     cases = []
-    for number, mode in enumerate(ORDER):
+    order = DENSE if dense else ORDER
+    for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
         case = _case(rows, number, mode)
         if profile:
@@ -155,16 +211,17 @@ def verify(lines, *, tuned=False):
     if _read(rows, "END", "pass errors") != {"pass": 1, "errors": 0} or list(rows) != [END.split(",")]:
         raise ValueError("missing or duplicate pipeline terminal")
     summary = {}
-    for mode in ("serial", "overlap"):
+    for mode in order[:2]:
         group = [c for c in cases if c["mode"] == mode]
         parts = {k: mean(c["counts"][k] for c in group) for k in group[0]["counts"]}
         wall = mean(c["total"] for c in group)
         summary[mode] = dict(**parts, wall=wall, with_prep=wall + prep["total"])
-    for c in cases[1:3]:
-        c["conditional"] = _conditional((cases[0], cases[3]), c)
-    delta = {k: summary["serial"][k] - summary["overlap"][k] for k in summary["serial"]}
-    result = dict(mode="boot", vector_prep=prep, board=board, cases=cases,
-                  serial=summary["serial"], overlap=summary["overlap"], saved=delta)
+    if not dense:
+        for c in cases[1:3]:
+            c["conditional"] = _conditional((cases[0], cases[3]), c)
+    baseline, alternative = (summary[k] for k in order[:2])
+    delta = {k: baseline[k] - alternative[k] for k in baseline}
+    result = dict(mode="boot", vector_prep=prep, board=board, cases=cases, **summary, saved=delta)
     if image:
         result.update(mode=image["mode"], image=image, timing_usable=image["mode"] == "image_c")
     return result
