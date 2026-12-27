@@ -226,10 +226,13 @@ def decode(lines, spans):
 
 def compare(run, cases):
     """Residuals are hardware minus model, in N64 Count unless labeled."""
-    check(cases and all(len(c["observed_ticks"]) == 22 for c in cases),
-          "missing two-window physical control")
+    jobs = len(run["jobs"])
+    check(cases and jobs in (22, 44) and all(len(c["observed_ticks"]) == jobs for c in cases),
+          "missing or mismatched physical control")
     shared = ("total_count", "b_pub", "a_end", "consumer_count", "gate_count",
               "exposed_pi_count", "b_first_pi", "b_last_head", "tail_count", "polls", "look_count")
+    if jobs == 44:
+        shared += ("b_end", "c_pub", "c_first_head", "c_first_ready", "c_end", "d_last_head")
     delta = {k: mean(c[k] for c in cases)-run["summary"][k] for k in shared}
     launches = set(run["launch_ids"])
     by_case = {c["case"]: dict(added=sorted(set(c["launch_ids"])-launches),

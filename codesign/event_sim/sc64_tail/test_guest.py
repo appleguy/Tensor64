@@ -74,6 +74,33 @@ class GuestTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             guest.joined_overlap(75, 135, 100, 100)
 
+    def test_quad_score_uses_last_expert_and_requires_all_releases(self):
+        base = dict(total_count=100, b_pub=3, a_end=24, consumer_count=61, gate_count=6,
+                    exposed_pi_count=15, b_first_pi=25, b_last_head=44, tail_count=4,
+                    polls=45, look_count=8, b_end=50, c_pub=51, c_first_head=53,
+                    c_first_ready=54, c_end=75, d_last_head=96)
+        model = dict(summary=base, transfers=[dict(end=26)]*148, launch_ids=[],
+                     jobs=[dict(observed=i) for i in range(44)])
+        pred = dict(runs={"watch-pair": model, "watch-chain": model})
+        cases = []
+        for name in ("pair0", "chain1", "chain2", "pair3"):
+            arm = name[:-1]
+            case = dict(base, case=name, arm=arm, b_first_ready=26, observed_ticks=list(range(44)),
+                        launch_ids=[])
+            if arm == "chain":
+                case.update(total_count=85, d_last_head=78, b_last_head=46, c_pub=42)
+            cases.append(case)
+        actual = dict(mode="image_c", timing_usable=True, cases=cases,
+                      summary={c["arm"]: c for c in cases})
+        result = score(pred, actual)["residuals"]["watch-chain"]
+        self.assertNotIn("traces", result)
+        self.assertEqual(result["delta"]["head_shift"], -18)
+        self.assertEqual(result["delta"]["saving"], 15)
+        self.assertEqual(result["delta"]["c_pub_shift"], -9)
+        cases[1]["observed_ticks"].pop()
+        with self.assertRaises(ValueError):
+            score(pred, actual)
+
     def test_mid_read_rejected_outside_enabled_tile(self):
         sim, lines, spans = serial()
         with patch.object(guest, "parse", return_value=sim):

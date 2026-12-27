@@ -91,6 +91,7 @@ Use the two earlier bridge cases for the primary profile and the two early-publi
 python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --quad "$TAIL_JSON" --prepare
 (cd "$BUILD" && sh "$SOURCE/quad.sh")
 python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --quad "$TAIL_JSON" > "$QUAD_FORECAST"
+python3 -B publication.py "$QUAD_FORECAST" "$BUILD" --score "$QUAD_MEASURED"
 ```
 
 The primary profile uses the earlier paired recorder study. The early-release profile is a sensitivity. The guest leaves the recorder off for these longer spans. Internal simulated DAT, DMA and status edges allow the decoder to compare the gap before expert C with the end of D. Only guest timestamps can be compared directly to a recorder-off hardware run. Repeating two service vectors cannot predict card variation or the effects of placing four different payloads in RDRAM.

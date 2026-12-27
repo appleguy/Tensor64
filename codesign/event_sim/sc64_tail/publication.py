@@ -181,25 +181,39 @@ def quad_sweep(folder, control, early):
 
 def score(prediction, measured):
     """Compare each frozen pair and retain the predictions and the signed residuals."""
-    check(measured["mode"] == "image_c" and measured["timing_usable"] and measured["trace_usable"],
-          "need a physical run with usable raw SD timing")
+    quad = "watch-chain" in prediction["runs"]
+    check(measured["mode"] == "image_c" and measured["timing_usable"], "physical run required")
+    if quad:
+        check([c["case"] for c in measured["cases"]] == ["pair0", "chain1", "chain2", "pair3"],
+              "missing pair and chain controls")
+    else:
+        check(measured["trace_usable"], "need usable raw SD timing")
     result, metrics = {}, {}
     for name, run in prediction["runs"].items():
         series, arm = name.split("-")
         cases = [c for c in measured["cases"] if c["arm"] == arm]
         rows = result[name] = compare(run, cases)
-        rows["traces"] = compare_raw(run, measured, arm)
+        if not quad:
+            rows["traces"] = compare_raw(run, measured, arm)
         rows["delta"]["b_first_ready"] = mean(c["b_first_ready"] for c in cases) - (
             run["summary"].get("b_first_ready", run["transfers"][37]["end"]))
-        rows["delta"]["b6_b7_ns"] = mean(c["handoff"]["b6_b7_ns"] for c in cases)-run["summary"]["b6_b7_ns"]
-        reference = ("bridge" if series in ("fresh", "prior") else
+        if not quad:
+            rows["delta"]["b6_b7_ns"] = mean(c["handoff"]["b6_b7_ns"] for c in cases)-run["summary"]["b6_b7_ns"]
+        reference = ("pair" if quad else "bridge" if series in ("fresh", "prior") else
                      "within" if series in ("early", "watch") else "early")
         base = prediction["runs"][series+"-"+reference]["summary"]
         delta = rows["delta"]
         delta["wall_shift"] = (measured["summary"][arm]["total_count"]-measured["summary"][reference]["total_count"]
                                - (run["summary"]["total_count"]-base["total_count"]))
-        delta["head_shift"] = (measured["summary"][arm]["b_last_head"]-measured["summary"][reference]["b_last_head"]
-                               - (run["summary"]["b_last_head"]-base["b_last_head"]))
+        head = "d_last_head" if quad else "b_last_head"
+        delta["head_shift"] = (measured["summary"][arm][head]-measured["summary"][reference][head]
+                               - (run["summary"][head]-base[head]))
+        if quad:
+            delta["saving"] = -delta["wall_shift"]
+            delta["head_mae"] = rows["head_mae"]
+            for field in ("b_end", "c_pub", "c_first_head", "c_first_ready", "c_end", "tail_count"):
+                delta[field+"_shift"] = (measured["summary"][arm][field]-measured["summary"][reference][field]
+                                        - (run["summary"][field]-base[field]))
         metrics.update({name.replace("-", "_")+"_residual_"+k: v for k, v in delta.items()})
     return dict(metrics=metrics, residuals=result)
 
