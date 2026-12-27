@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Run the checked Q8 entry point on the Mac Pro using existing files in place.
+
+Use the same arguments as run_q8_capture.py with absolute Mac paths. The
+operator owns capture and restore. Replay reads files and opens no hardware.
+Keep the operator checkout, transport, hold, reservation and lock in place.
+"""
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+OPERATOR = "/Users/tech/T64-build/scan32-v4"
+SOURCES = {
+    "verify_q8_band": "benchmarks/n64/tinybrain/verify_q8_band.py",
+    "q8_capture_log": "scripts/q8_capture_log.py",
+    "run_q8_capture": "scripts/run_q8_capture.py",
+}
+
+
+def program(revision):
+    # The console host already has the cart helpers and ROMs. Stream only
+    # these three Python source modules to the interpreter, with no install.
+    sources = [(name, rel, (ROOT / rel).read_bytes()) for name, rel in SOURCES.items()]
+    return f"""import sys, types, pathlib
+for name, rel, source in {sources!r}:
+    module = sys.modules[name] = types.ModuleType(name)
+    module.__file__ = str(pathlib.Path.cwd() / rel)
+    exec(compile(source, module.__file__, 'exec'), module.__dict__)
+sys.modules['run_q8_capture'].main(source_revision={revision!r})
+""".encode()
+
+
+def main(args):
+    if not args or args[0] not in ("replay", "capture", "restore"):
+        raise SystemExit("expected replay, capture, or restore (see run_q8_capture.py --help)")
+    if args[0] == "replay" and "-" in args:
+        raise SystemExit("provide a log path on the Mac Pro")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    if args[0] != "replay":
+        subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
+                        *SOURCES.values(), "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
+        for rel in [*SOURCES.values(), "scripts/run_q8_mac.py"]:
+            subprocess.run(["git", "cat-file", "-e", f"{revision}:{rel}"], cwd=ROOT, check=True)
+    # Same authoritative hold path as sc64/n1/run_console.sh on this host.
+    command = shlex.join(["env", f"T64_SC64_HOLD_PATH={OPERATOR}/state/cdb3-hold.json",
+                          "python3", "-B", "-", *args])
+    return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", command],
+                          input=program(revision)).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
