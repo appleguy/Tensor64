@@ -24,6 +24,20 @@ def reducer():
     return ("\n".join(test_q8_reduce.ReducerLog.capture()) + "\n").encode()
 
 
+def padded_reducer():
+    original = test_q8_reduce.ReducerLog.capture()
+    rows = original[:11] + ["Q8,PREP_STAMP,start=4294967285,quantized=0,end=2"]
+    for n in range(24):
+        i = n % 8
+        check, count = original[11 + 2*i:13 + 2*i]
+        rows.extend(r.replace(f"pass={i},", f"pass={n},") for r in (check, count))
+        arm = count.split(",")[2]
+        start = (2**32-11+100*n) % 2**32
+        rows.append(f"Q8,REDUCE_STAMP,{arm},pass={n},start={start},last={(start+11)%2**32},"
+                    f"end={(start+12)%2**32},vi_in=440,vi_out=33")
+    return ("\n".join(rows + original[27:]) + "\n").encode()
+
+
 def selector():
     rows = []
     for name, first, second, bits, gate in runner.logs.CHECKS:
@@ -492,6 +506,22 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_checked_padded_reducer(self):
+        data = padded_reducer()
+        r = runner.logs.verify("padded", data)
+        self.assertEqual(len(r["padded_passes"]), 24)
+        self.assertEqual(r["padded_passes"][0]["last"], 0)
+        self.assertEqual(len(r["bands"]["live_pos_fp16"]["totals"]), 6)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            runner.logs.verify("reduce", data)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            runner.logs.verify("padded", reducer())
+        for old, new in ((b"quantized=0", b"quantized=1"), (b"vi_out=33", b"vi_out=1024"),
+                         (b"last=0", b"last=4294967295"), (b"end=1,", b"end=2,"),
+                         (b"pass=23", b"pass=22"), (b"reduce=3", b"reduce=4")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("padded", data.replace(old, new, 1))
 
     def test_plane_cadence_excludes_startup_and_saturated_counts(self):
         rows = pi_fixture().replace(b"events=10", b"events=57").replace(
