@@ -13,13 +13,14 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 ROMS = q8_pi_capture.z64 q8_pi_capture_image_c.z64
 PHASE_ROM = q8_pi_capture_phase_image_c.z64
+MIXED_ROM = q8_pi_capture_mixed_image_c.z64
 COMMON = $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
 
 .PHONY: all test
 all: $(ROMS)
 
 # The packer's offset excludes the 4 KiB boot header. ROM offset is 0x60000.
-$(ROMS) $(PHASE_ROM): %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
+$(ROMS) $(PHASE_ROM) $(MIXED_ROM): %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
 	$(N64_SYM) $< $<.sym
 	$(N64_OBJCOPY) --strip-all $< $<.stripped
 	$(N64_ELFCOMPRESS) -o $(dir $<) -c 0 $<.stripped
@@ -29,7 +30,9 @@ $(BUILD_DIR)/q8_pi_capture.elf: $(BUILD_DIR)/q8_pi_capture.o $(COMMON)
 $(BUILD_DIR)/q8_pi_capture_image_c.elf: $(BUILD_DIR)/q8_pi_capture_image_c.o $(COMMON)
 $(PHASE_ROM): N64_ROM_TITLE = "T64 Q8 PI Phase"
 $(BUILD_DIR)/q8_pi_capture_phase_image_c.elf: $(BUILD_DIR)/q8_pi_capture_phase_image_c.o $(COMMON)
-$(BUILD_DIR)/q8_pi_capture.elf $(BUILD_DIR)/q8_pi_capture_image_c.elf $(BUILD_DIR)/q8_pi_capture_phase_image_c.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(MIXED_ROM): N64_ROM_TITLE = "T64 Q8 PI Mixed"
+$(BUILD_DIR)/q8_pi_capture_mixed_image_c.elf: $(BUILD_DIR)/q8_pi_capture_mixed_image_c.o $(COMMON)
+$(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(basename $(ROMS) $(PHASE_ROM) $(MIXED_ROM)))): LDFLAGS += --wrap=debug_assert_func_f
 
 $(BUILD_DIR)/q8_pi_capture.o: $(SOURCE_DIR)/q8_pi_capture.c
 	@mkdir -p $(@D)
@@ -42,6 +45,10 @@ $(BUILD_DIR)/q8_pi_capture_image_c.o: $(SOURCE_DIR)/q8_pi_capture.c
 $(BUILD_DIR)/q8_pi_capture_phase_image_c.o: $(SOURCE_DIR)/q8_pi_capture.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DQ8PI_IMAGE_C -DQ8PI_PHASE_CONTROL -c $< -o $@
+
+$(BUILD_DIR)/q8_pi_capture_mixed_image_c.o: $(SOURCE_DIR)/q8_pi_capture.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DQ8PI_IMAGE_C -DQ8PI_PHASE_CONTROL -DQ8PI_MIXED_PHASE -c $< -o $@
 
 $(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c
 	@mkdir -p $(@D)
