@@ -24,6 +24,13 @@ FEEDBACK_WINDOW = ("MIX,WINDOW_PLAN,arms=w00..w31,jobs=1..8,bands=32,fragments=4
                    "band_bytes=52224,poll_us=50,control=0x0b,second=1610483,observe=2150000")
 FEEDBACK_PLAN = ("MIX,FEEDBACK_PLAN,blocks=fixed8/ready4/ready4/fixed8,sequence=jjjjcccj,"
                  "windows=32,initial=8,clean=0,probe=4,cart=0x03700000")
+PRICED_TARGETS = (2150000, 2000000, 2252109) + (2000000,)*7
+PRICED_NAMES = tuple(f"w{i:02d}" for i in range(4*len(PRICED_TARGETS)))
+PRICED_WINDOW = ("MIX,WINDOW_PLAN,arms=w00..w39,jobs=6..8,bands=32,fragments=43,"
+                 "band_bytes=52224,poll_us=50,control=0x0b,second=1350000,"
+                 "observe=2150000/2000000/2252109/2000000x7")
+PRICED_PLAN = ("MIX,FEEDBACK_PLAN,blocks=fixed8/priced/priced/fixed8,sequence=jjjjjjjjjj,"
+               "windows=40,initial=8,clean=0,strikes=0,probe=4,cart=0x03700000")
 
 
 def _vi_row(rows, tag, name, key, expected, ints):
@@ -152,7 +159,7 @@ def _trains(rows, name, vi=None):
     return r, pi
 
 
-def _join(item, stamps, pi, vi=None, *, target=OBSERVE):
+def _join(item, stamps, pi, vi=None, *, target=OBSERVE, second_target=SECOND):
     """Normalize times to the end of the list post across a Count wrap."""
     base = item["origin_count"] + item["post_count"]
     first_poll = item["first_poll"] - item["post_count"]
@@ -177,9 +184,9 @@ def _join(item, stamps, pi, vi=None, *, target=OBSERVE):
     first, second, done, observe = ((stamps[k]-base) & MASK for k in
                                     ("first_done","second_lo","second_done","observe_lo"))
     if (first != pi[28]["join_hi"] or done != pi[42]["join_hi"]
-            or not max(first, SECOND) <= second <= pi[29]["launch_lo"]
+            or not max(first, second_target) <= second <= pi[29]["launch_lo"]
             or not max(done, target) <= observe <= first_poll
-            or pi[29]["launch_lo"]-SECOND != stamps["second_late"]
+            or pi[29]["launch_lo"]-second_target != stamps["second_late"]
             or first_poll-target != stamps["observe_late"]):
         raise ValueError("incorrect PI phase or HEAD timestamp")
     item.update(pi=pi, stage_count=a-b, first_done=first, second_start=pi[29]["launch_lo"],
@@ -195,16 +202,21 @@ def _join(item, stamps, pi, vi=None, *, target=OBSERVE):
         item["vi"] = vi
 
 
+def _decision(rows, item, policy, extra=""):
+    data = _vi_row(rows, "FEEDBACK", item["case"], "policy", policy,
+                   "block position clean issued ready decision_lo decision_hi next_n next_clean ok " + extra)
+    lo, hi = ((data.pop(k)-item["origin_count"]) & MASK for k in ("decision_lo", "decision_hi"))
+    if not item["guest_count"] <= lo < hi <= item["wall_count"]:
+        raise ValueError("feedback decision outside completed list interval")
+    return data, lo, hi
+
+
 def _feedback(rows, item, index, issued, clean):
     """Check the choice against the first legal read, before any later polls."""
     block, pos = divmod(index, 8)
     policy = POLICIES[block]
     ready = item["first_head"]
-    data = _vi_row(rows, "FEEDBACK", item["case"], "policy", policy,
-                   "block position clean issued ready decision_lo decision_hi next_n next_clean ok")
-    lo, hi = ((data.pop(k)-item["origin_count"]) & MASK for k in ("decision_lo", "decision_hi"))
-    if not item["guest_count"] <= lo < hi <= item["wall_count"]:
-        raise ValueError("feedback decision outside completed list interval")
+    data, lo, hi = _decision(rows, item, policy)
     if policy == "fixed8" or ready == 8:
         next_n, next_clean = 8, 0
     elif ready < issued:
@@ -220,13 +232,49 @@ def _feedback(rows, item, index, issued, clean):
     return next_n, next_clean
 
 
-def verify(lines, *, video=False, origin_test=False, feedback=False):
+def _priced_choice(issued, clean, strikes, ready, wait):
+    """Keep on a tie. A costly failed probe immediately restores the lower depth."""
+    if ready == issued:
+        if issued == 8:
+            return 8, 0, 0
+        return (issued+1, 0, 1) if clean == 3 else (issued, clean+1, 0)
+    cut = issued
+    if issued == 8 and ready <= 6 and wait > 147456:
+        cut = 6
+    elif issued == 8 and wait > 65536:
+        cut = 7
+    elif issued == 7 and wait > 81920:
+        cut = 6
+    if cut == issued:
+        return issued, 0, 0
+    return (cut, 0, 0) if strikes else (issued, 0, 1)
+
+
+def _priced(rows, item, index, issued, clean, strikes):
+    block, pos = divmod(index, len(PRICED_TARGETS))
+    policy = "priced" if block in (1, 2) else "fixed8"
+    data, lo, hi = _decision(rows, item, policy, "strikes wait target next_strikes")
+    ready = item["first_head"]
+    wait = item["guest_count"] - item["polls"][0]["hi"]
+    choice = (8, 0, 0) if policy == "fixed8" else _priced_choice(issued, clean, strikes, ready, wait)
+    n, c, s = choice
+    if data != dict(block=block, position=pos, clean=clean, strikes=strikes, issued=issued,
+                    target=PRICED_TARGETS[pos], ready=ready, wait=wait, next_n=n,
+                    next_clean=c, next_strikes=s, ok=1):
+        raise ValueError(f"{item['case']}: invalid priced decision or elapsed wait")
+    item["feedback"] = dict(data, policy=policy, pattern="j",
+                            decision_lo=lo, decision_hi=hi, decision_count=hi-lo)
+    return choice
+
+
+def verify(lines, *, video=False, origin_test=False, feedback=False, priced=False):
     rows = deque(lines)
     image = pipe._read(deque([engine._pop(rows).split(",")]), "IMAGE", "mode boot tuned fast_raw trace_raw ok")
-    plan = FEEDBACK_WINDOW if feedback else VI_PLAN if video else PLAN
+    plan = PRICED_WINDOW if priced else FEEDBACK_WINDOW if feedback else VI_PLAN if video else PLAN
     if ((image["boot"], image["tuned"], image["ok"]) != (0x03071240, 0x000f0028, 1)
             or engine._pop(rows) != plan
-            or (feedback and engine._pop(rows) != FEEDBACK_PLAN)):
+            or (feedback and engine._pop(rows) != FEEDBACK_PLAN)
+            or (priced and engine._pop(rows) != PRICED_PLAN)):
         raise ValueError("unexpected boot tuple or window plan")
     boot_vi = _config(rows, "boot", "boot") if video and image["mode"] == "fallback" else None
     fallback = bool(rows and rows[0] == "MIX,UNSUPPORTED,reason=sc64_signature")
@@ -238,14 +286,18 @@ def verify(lines, *, video=False, origin_test=False, feedback=False):
         raise ValueError("need idle Image C")
     base = None if fallback else _source(rows)
     cases, poison = [], None
-    names = FEEDBACK_NAMES if feedback else VI_NAMES if video else NAMES
+    names = PRICED_NAMES if priced else FEEDBACK_NAMES if feedback else VI_NAMES if video else NAMES
     for i, name in enumerate(() if fallback else names):
         vi = dict(dram="high" if name.startswith("high") else "low",
                   target=196 if "196" in name else 430) if video else None
         if origin_test:
             vi["origin_test"] = True
         pattern = None
-        if feedback:
+        if priced:
+            if i % len(PRICED_TARGETS) == 0:
+                n, clean, strikes = 8, 0, 0
+            pattern = "j"
+        elif feedback:
             if i % 8 == 0:
                 n, clean = 8, 0
             pattern = PATTERNS[i % 8]
@@ -260,8 +312,12 @@ def verify(lines, *, video=False, origin_test=False, feedback=False):
         profile = pipe._profile(deque([engine._pop(rows).split(",")]), image, i)
         if profile["fast_end"] != item["fast"]:
             raise ValueError("inconsistent FAST state")
-        _join(item, stamps, pi, vi, target=FEEDBACK_OBSERVE if feedback else OBSERVE)
-        if feedback:
+        target = (PRICED_TARGETS[i % len(PRICED_TARGETS)] if priced
+                  else FEEDBACK_OBSERVE if feedback else OBSERVE)
+        _join(item, stamps, pi, vi, target=target, second_target=1350000 if priced else SECOND)
+        if priced:
+            n, clean, strikes = _priced(rows, item, i, n, clean, strikes)
+        elif feedback:
             n, clean = _feedback(rows, item, i, n, clean)
         item.update(pages=pages, profile=profile)
         cases.append(item)

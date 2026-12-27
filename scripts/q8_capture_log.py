@@ -105,6 +105,7 @@ TERMINALS = {
     "pi-origin": q8_pipe_log.END,
     "pi-far": q8_pipe_log.END,
     "pi-feedback": q8_pipe_log.END,
+    "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,", "MIX,")
@@ -259,6 +260,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_window_log.verify(relevant, video=True, origin_test=True)
     if fixture == "pi-feedback":
         return q8_window_log.verify(relevant, feedback=True)
+    if fixture == "pi-priced":
+        return q8_window_log.verify(relevant, priced=True)
     full = fixture in ("full-head", "full-resident")
     resident = fixture in ("period-resident", "full-resident")
     tiled = full or resident or fixture in ("period-tile", "period-tile-clear", "period-tile-lean")

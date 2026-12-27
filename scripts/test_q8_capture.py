@@ -1696,6 +1696,7 @@ class Capture(unittest.TestCase):
                        "pi-origin": b"T64STATUS1T64WORK1pi-origin",
                        "pi-far": b"T64STATUS1T64WORK1pi-far",
                        "pi-feedback": b"T64STATUS1T64WORK1pi-feedback",
+                       "pi-priced": b"T64STATUS1T64WORK1pi-priced",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -2116,6 +2117,34 @@ class Capture(unittest.TestCase):
         text = raw.replace(window.PLAN, window.FEEDBACK_WINDOW+"\n"+window.FEEDBACK_PLAN)
         result = runner.logs.verify("pi-feedback", text.encode())
         self.assertFalse(result["timing_usable"] or result["trace_usable"])
+        text = raw.replace(window.PLAN, window.PRICED_WINDOW+"\n"+window.PRICED_PLAN)
+        self.assertFalse(runner.logs.verify("pi-priced", text.encode())["timing_usable"])
+        with self.assertRaises(ValueError):
+            runner.logs.verify("pi-priced", text.replace("1350000", "1610483").encode())
+
+    def test_priced_decisions_use_polled_wait_and_two_consecutive_losses(self):
+        w = runner.logs.q8_window_log
+        choose = w._priced_choice
+        self.assertEqual(choose(8, 0, 1, 7, 65536), (8, 0, 0))
+        self.assertEqual(choose(8, 0, 0, 7, 65537), (8, 0, 1))
+        self.assertEqual(choose(8, 0, 1, 6, 147456), (7, 0, 0))
+        self.assertEqual(choose(8, 0, 1, 6, 147457), (6, 0, 0))
+        self.assertEqual(choose(7, 0, 1, 6, 81920), (7, 0, 0))
+        self.assertEqual(choose(7, 0, 1, 6, 81921), (6, 0, 0))
+        self.assertEqual(choose(6, 0, 1, 3, 210000), (6, 0, 0))
+        self.assertEqual(choose(7, 3, 0, 7, 0), (8, 0, 1))
+        self.assertEqual(choose(8, 0, 1, 7, 65537), (7, 0, 0))
+        item = dict(case="w14", origin_count=2**32-2000000, guest_count=2174000,
+                    wall_count=2174080, first_head=7, polls=[dict(hi=2000130)])
+        row = ("MIX,FEEDBACK,case=w14,block=1,position=4,policy=priced,clean=0,strikes=1,"
+               "issued=8,ready=7,wait=173870,target=2000000,decision_lo=174010,"
+               "decision_hi=174070,next_n=7,next_clean=0,next_strikes=0,ok=1")
+        self.assertEqual(w._priced(deque([row]), item, 14, 8, 0, 1), (7, 0, 0))
+        self.assertEqual(item["feedback"]["decision_count"], 60)
+        for before, after in [("173870","174000"), ("next_n=7","next_n=8"),
+                              ("ready=7","ready=8"), ("174010","173999")]:
+            with self.assertRaises(ValueError):
+                w._priced(deque([row.replace(before, after)]), item, 14, 8, 0, 1)
 
     def test_window_feedback_uses_first_poll_and_full_poison_range(self):
         w = runner.logs.q8_window_log
