@@ -268,7 +268,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = 0 if hot_slots else windows - int(hot)
-    arm = name.rstrip("0123456789") if handoff else name[:-1] if kernel else geometry or name[:-1]
+    arm = name.rstrip("0123456789").rstrip("_") if handoff else name[:-1] if kernel else geometry or name[:-1]
     sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
@@ -287,7 +287,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
 
     def source_address(ordinal, offset):
         if handoff and offset < pages[ordinal]*sd.PAGE:
-            slot = 2*(offset//sd.PAGE)+ordinal
+            slot = (handoff.DEPTH_SLOTS[ordinal][offset//sd.PAGE] if name in handoff.DEPTH_NAMES
+                    else 2*(offset//sd.PAGE)+ordinal)
             return handoff.LAND + slot*sd.PAGE + offset%sd.PAGE
         if pinned and ordinal == 0 and offset < sd.PAGE:
             return PREFIX_CART + offset
@@ -363,7 +364,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 if index != 2*BANDS:
                     return
                 publish(index, JOBS, retired)
-            elif (not posted and target == bundle+1 and len(observed) >= job_starts[bundle]+jobs_per_window-2
+            elif (not posted and target == bundle+1
+                  and len(observed) >= min(job_starts[bundle]+jobs_per_window-2, job_starts[target])
                   and retired >= prefix_sectors):
                 publish(index, FIRST_JOBS-pages[target], retired)
             else:
@@ -1111,7 +1113,7 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False, prefix=False, handoff=None, rank=False):
+                 distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1123,12 +1125,15 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         tile = slots = True
         if handoff:
             names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
+            if depth_sweep:
+                names = handoff.DEPTH_NAMES
             if watch:
                 names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
                           .replace("40/39/39/40", lengths)
-                          for p in PREFIX_PLANS[:-1]) + (handoff.RANK_PLANS if rank else (handoff.PLAN,))
+                          for p in PREFIX_PLANS[:-1]) + (handoff.DEPTH_PLANS if depth_sweep else
+                                                         handoff.RANK_PLANS if rank else (handoff.PLAN,))
             if watch:
                 plans = tuple(p.replace("recorder=off","recorder="+handoff.WATCH_PATTERN)
                               for p in plans[:-len(handoff.RANK_PLANS)]) + handoff.WATCH_PLANS
@@ -1264,7 +1269,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     if not partition and not all_hot and next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11":
         raise ValueError("missing chain extent")
     if handoff:
-        landing = handoff.pages(rows, pre["a_lba"])
+        landing = handoff.pages(rows, pre["a_lba"], handoff.DEPTH_OFFSETS if depth_sweep else handoff.OFFSETS)
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]

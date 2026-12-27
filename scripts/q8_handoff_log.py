@@ -29,6 +29,15 @@ WATCH_PLANS = (PLAN.replace("/".join(NAMES), "/".join(WATCH_NAMES))
                "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record="+WATCH_PATTERN)
 WATCH_END = "SDOV,END,mode=image_c,cases=20,errors=0"
 WATCH_CODE, WATCH_RAM_MIN = 0x802541a0, 0xa025b790
+DEPTH_NAMES = ("d22_0","d32_1","d42_2","d43_3","d33_4","d23_5",
+               "d23_6","d33_7","d43_8","d42_9","d32_10","d22_11")
+DEPTH_OFFSETS = (4896,7344,5152,5408,7600,7856,5664,10048)
+DEPTH_SLOTS = ((0,2,3,6), (1,4,5))
+DEPTH_PLANS = ("SDOV,HANDOFF_PLAN,arms="+"/".join(DEPTH_NAMES)+
+               ",fold=4,step=21,token=31920,code=19,mask=127,early_jobs="+"/".join(["8"]*12)+
+               ",pi=43,second=1610483,router=2252109",
+               "SDOV,RANK_PLAN,used=23/31/95/127/63/55/55/63/127/95/31/23")
+DEPTH_END = "SDOV,END,mode=image_c,cases=12,errors=0"
 
 
 def depth(name):
@@ -37,6 +46,8 @@ def depth(name):
 
 def hot(name):
     """Verified logical prefix length per rank. Ordinals 2 and 3 stay cold."""
+    if name in DEPTH_NAMES:
+        return int(name[1]), int(name[2]), 0, 0
     a, b = {"cold":(0,0), "discard":(0,0), "hit":(2,2),
             "stack":(2,0), "split":(1,1), "late":(0,2)}[name.rstrip("0123456789")]
     return a, b, 0, 0
@@ -46,13 +57,13 @@ def demand(name):
     return 40 - sum(hot(name))
 
 
-def pages(rows, a_lba):
+def pages(rows, a_lba, offsets=OFFSETS):
     """The eight destinations end exactly at the start of the USB reserve."""
-    base = a_lba - OFFSETS[0]
-    if not 0 < base <= 2**32-OFFSETS[-1]-256:
+    base = a_lba - offsets[0]
+    if not 0 < base <= 2**32-max(offsets)-256:
         raise ValueError("out of range handoff extents")
     result = []
-    for i, off in enumerate(OFFSETS):
+    for i, off in enumerate(offsets):
         r = sd.record(next(rows, ""), "HANDOFF_PAGE", "slot file_sector lba cart sectors")
         if r != dict(slot=i, file_sector=off, lba=base+off, cart=LAND+i*sd.PAGE, sectors=256):
             raise ValueError("wrong handoff source, length or landing address")
@@ -160,7 +171,7 @@ def read(rows, name):
             raise ValueError("invalid demand descriptor stage or TAIL interval")
         pubs.append(r)
         # ROUTE rows follow PUB in the guest's event order. Only A and B
-        # may source their first two pages from the joined landing.
+        # may use a verified prefix from the joined landing.
         while (rows.current or "").startswith("SDOV,HANDOFF_ROUTE,"):
             piece = _read(rows, name, "ROUTE", "band part slot logical cart bytes ready_head")
             routes.append(dict(piece, publication=len(pubs)))
@@ -186,7 +197,13 @@ def finish(case, early):
         if not LAND <= x["offset"] < LAND+8*sd.PAGE:
             continue
         slot, inner = divmod(x["offset"]-LAND, sd.PAGE)
-        expected.append(dict(band=x["index"], part=x["part"], slot=slot, logical=(slot//2)*sd.PAGE+inner,
+        page = slot//2
+        if case["case"] in DEPTH_NAMES:
+            rank = x["index"]//28
+            if rank >= 2 or slot not in DEPTH_SLOTS[rank][:hot(case["case"])[rank]]:
+                raise ValueError("read outside selected deep prefix")
+            page = DEPTH_SLOTS[rank].index(slot)
+        expected.append(dict(band=x["index"], part=x["part"], slot=slot, logical=page*sd.PAGE+inner,
                              cart=x["offset"], bytes=x["bytes"], ready_head=8,
                              publication=sum(p["end"] <= x["start"] for p in case["publications"])))
     if expected != early["routes"] or sum(x["bytes"] for x in expected) != sum(hot(case["case"]))*sd.PAGE:

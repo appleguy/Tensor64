@@ -967,8 +967,9 @@ def handoff_rows(name, origin, end, demand, first):
             addr = int(p["offset"])
             if addr >= 0x3700000:
                 slot, local = divmod(addr-0x3700000,131072)
+                page = (0,0,1,2,1,2,3,1)[slot] if name.startswith("d") and "_" in name else slot//2
                 yield (f"{prefix}ROUTE,case={name},band={p['index']},part={p['part']},slot={slot},"
-                       f"logical={slot//2*131072+local},cart={addr},bytes={p['bytes']},ready_head=8")
+                       f"logical={page*131072+local},cart={addr},bytes={p['bytes']},ready_head=8")
     yield from pi
     yield f"{prefix}PI_CHECK,case={name},bytes={32*52224},bad=0,guard=0,ok=1"
     yield from landing("post")
@@ -978,9 +979,9 @@ def handoff_rows(name, origin, end, demand, first):
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
-                all_hot=False, distinct=False, prefix=False, handoff=False, rank=False):
+                all_hot=False, distinct=False, prefix=False, handoff=False, rank=False, depth_sweep=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    handoff = handoff or rank
+    handoff = handoff or rank or depth_sweep
     resident = resident or prefix or handoff
     phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
@@ -1125,16 +1126,20 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             h = runner.logs.q8_handoff_log
             names = h.RANK_NAMES if rank else h.NAMES
             lengths = "40/38/38/38/36/36/38/38/38/40" if rank else "40/40/36/36/40/40"
+            if depth_sweep:
+                names = h.DEPTH_NAMES
+                lengths = "36/35/34/33/34/35/35/34/33/34/35/36"
             if watch:
                 names = h.WATCH_NAMES
                 lengths += "/" + lengths
             rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
                 "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(
+                    list(h.DEPTH_PLANS) if depth_sweep else
                     list(h.WATCH_PLANS) if watch else list(h.RANK_PLANS) if rank else [h.PLAN])
             if watch:
                 rows[3] = rows[3].replace("recorder=off","recorder=0101010101/1010101010")
-            for i, off in enumerate(h.OFFSETS):
+            for i, off in enumerate(h.DEPTH_OFFSETS if depth_sweep else h.OFFSETS):
                 rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
                             f"cart={0x3700000+i*131072},sectors=256")
         elif prefix:
@@ -1339,7 +1344,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if used[j]:
                 def resolve(addr):
                     page, inner = divmod(addr-base, 131072)
-                    return addr if page >= used[j] else 0x3700000+131072*(2*page+j)+inner
+                    if page >= used[j]:
+                        return addr
+                    slot = ((0,2,3,6),(1,4,5))[j][page] if depth_sweep else 2*page+j
+                    return 0x3700000+131072*slot+inner
                 plan = [[(resolve(addr), size) for addr, size in row] for row in plan]
             for b, chunks in enumerate(plan):
                 i = b+28*j
@@ -1584,7 +1592,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if resident:
         terminal = sd.END if watch else sd.JOIN_END
     if handoff:
-        terminal = h.WATCH_END if watch else h.RANK_END if rank else h.TERMINAL
+        terminal = h.DEPTH_END if depth_sweep else h.WATCH_END if watch else h.RANK_END if rank else h.TERMINAL
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1668,6 +1676,7 @@ class Capture(unittest.TestCase):
                        "sd-handoff": b"T64STATUS1T64WORK1sd-handoff",
                        "sd-rank": b"T64STATUS1T64WORK1sd-rank",
                        "sd-rank-watch": b"T64STATUS1T64WORK1sd-rank-watch",
+                       "sd-depth": b"T64STATUS1T64WORK1sd-depth",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -3041,6 +3050,22 @@ class Capture(unittest.TestCase):
                 self.assertIn(a,raw)
                 with self.assertRaises(ValueError):
                     runner.logs.verify("sd-handoff", raw.replace(a,b,1))
+
+    def test_deep_prefixes_use_joined_ack_and_all_short_jobs(self):
+        raw = duo_fixture(depth_sweep=True)
+        cases = runner.logs.verify("sd-depth",raw)["cases"]
+        counts = [44,43,42,41,42,43]
+        self.assertEqual([c["handoff"]["timing"]["end_head"] for c in cases],counts+counts[::-1])
+        self.assertEqual([p["jobs"] for p in cases[3]["publications"]],[6,3,4,6,4,6,4])
+        self.assertEqual({r["slot"] for r in cases[3]["handoff"]["routes"]},set(range(7)))
+        self.assertEqual(cases[2]["arm"],"d42")
+        for old,new in ((b"slot=6,logical=393216",b"slot=6,logical=262144"),
+                        (b"first=14,jobs=3",b"first=14,jobs=4"),
+                        (b"file_sector=5408",b"file_sector=7600"),
+                        (b"slot=6,logical=393216",b"slot=7,logical=393216")):
+            self.assertIn(old,raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-depth",raw.replace(old,new,1))
 
     def test_same_early_slate_different_consumer_ranks(self):
         raw = duo_fixture(rank=True)
