@@ -57,6 +57,19 @@ def emit_array(output, ctype, name, values, digits):
     output.write("};\n")
 
 
+def emit_fp32(output, name, fp16_bits):
+    output.write(f"static const _Alignas(16) float {name}[] = {{\n")
+    for first in range(0, len(fp16_bits), 8):
+        values = (struct.unpack("<e", struct.pack("<H", bits))[0].hex() + "f"
+                  for bits in fp16_bits[first:first + 8])
+        output.write(f"    {', '.join(values)},\n")
+    output.write("};\n")
+
+
+def positive_normal(fp16_bits):
+    return 0x0400 <= fp16_bits < 0x7c00
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -68,6 +81,24 @@ def main():
         emit_array(output, "uint8_t", "q8_disk_blocks", source, 2)
         emit_array(output, "uint8_t", "q8_lpv_weights", weights, 2)
         emit_array(output, "uint16_t", "q8_fp16_scales", scales, 4)
+        output.write("#ifdef Q8_REDUCE\n")
+        if not all(map(positive_normal, scales)):
+            raise ValueError("the timed positive-normal fixture contains an incompatible scale")
+        emit_fp32(output, "q8_fp32_scales", scales)
+        # Cycle through signed zero, subnormals, normal boundaries and
+        # nonzero mantissas on the same signed dots as the measured band.
+        magnitudes = (0, 1, 0x017b, 0x03ff, 0x0400, 0x3a19, 0x7bff)
+        edge_pattern = tuple(sign | bits for bits in magnitudes for sign in (0, 0x8000))
+        edge_scales = [edge_pattern[index % len(edge_pattern)] for index in range(len(scales))]
+        emit_array(output, "uint16_t", "q8_edge_fp16", edge_scales, 4)
+        emit_fp32(output, "q8_edge_fp32", edge_scales)
+        # Untimed fixture covers the specialized path on non-power-of-two
+        # positive normals as well as the dyadic measurement input.
+        pattern = (0x041d, 0x0ae5, 0x1a71, 0x2b35, 0x3437, 0x3a19, 0x7a0b)
+        positive_scales = [pattern[index % len(pattern)] for index in range(len(scales))]
+        emit_array(output, "uint16_t", "q8_positive_fp16", positive_scales, 4)
+        emit_fp32(output, "q8_positive_fp32", positive_scales)
+        output.write("#endif\n")
 
 
 if __name__ == "__main__":

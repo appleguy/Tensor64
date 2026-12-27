@@ -1,0 +1,255 @@
+/* Same-linked CPU epilogues over the existing 48-call Q8_0 projection. */
+enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT };
+
+typedef struct {
+    uint32_t setup, sp_in, run_wait, sp_out, reduce, winner, total;
+} reduce_ticks;
+
+_Static_assert(sizeof(q8_fp32_scales) == TILES * TILE_SCALES * 4, "binary32 scale plane size");
+_Static_assert(sizeof(q8_edge_fp16) == sizeof(q8_fp16_scales), "binary16 edge plane size");
+_Static_assert(sizeof(q8_edge_fp32) == sizeof(q8_fp32_scales), "binary32 edge plane size");
+_Static_assert(sizeof(q8_positive_fp16) == sizeof(q8_fp16_scales), "binary16 positive plane size");
+_Static_assert(sizeof(q8_positive_fp32) == sizeof(q8_fp32_scales), "binary32 positive plane size");
+
+static uint32_t float_bits(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+/* This export format accepts finite scales. Positive/negative zero and
+ * binary16 subnormals all have exact binary32 representations. */
+static inline float finite_fp16(uint16_t half)
+{
+    uint32_t magnitude = half & 0x7fffu;
+    uint32_t bits = (magnitude << 13) + 0x38000000u;
+    if (magnitude < 0x0400u)
+        bits = float_bits(magnitude * 0x1p-24f);
+    bits |= (uint32_t)(half & 0x8000u) << 16;
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+/* Selected only for fixtures checked by the exporter to be positive normals. */
+static inline float positive_fp16(uint16_t half)
+{
+    uint32_t bits = ((uint32_t)half << 13) + 0x38000000u;
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+static inline float add_block(float acc, int b, int lane, float xs, float ws)
+{
+    float scale = xs * ws;
+    float dot = unpack_sum(b, lane) * scale;
+    return acc + dot;
+}
+
+/* Constant reducer arguments specialize the loop in the three linked
+ * wrappers. The live variants name all eight accumulators so the compiler
+ * can keep them in FPRs across reduction blocks and DMA calls. */
+static inline __attribute__((always_inline))
+int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wide,
+                    reduce_ticks *ticks)
+{
+    uint32_t start = count_read();
+    uint32_t last = start;
+    if (reducer == REDUCE_REF)
+        memset(timed_logits, 0, sizeof(timed_logits));
+    ticks->setup = split_ticks(&last);
+    int tile = 0;
+    for (int row = 0; row < ROWS; row += LANES) {
+        float live[LANES] = {0};
+        for (int first = 0; first < BLOCKS; first += SLAB, ++tile) {
+            const uint8_t *codes = &q8_lpv_weights[tile * TILE_CODES];
+            ticks->setup += split_ticks(&last);
+            transfer_input(first, codes);
+            ticks->sp_in += split_ticks(&last);
+            run_pre_rsp();
+            ticks->run_wait += split_ticks(&last);
+            transfer_output();
+            ticks->sp_out += split_ticks(&last);
+            for (int b = 0; b < SLAB; ++b) {
+                size_t scale_base = tile * TILE_SCALES + b * LANES;
+                float xs = active_scale[first + b];
+                if (reducer == REDUCE_REF) {
+                    for (int l = 0; l < LANES; ++l)
+                        timed_logits[row + l] = add_block(timed_logits[row + l], b, l, xs,
+                                                          fp16_scale(half[scale_base + l]));
+                } else {
+#define ACCUMULATE_LANE(lane) do {                                                \
+    float ws = reducer == REDUCE_HALF ? finite_fp16(half[scale_base + (lane)])     \
+             : reducer == REDUCE_POS ? positive_fp16(half[scale_base + (lane)])   \
+                                    : wide[scale_base + (lane)];                \
+    live[lane] = add_block(live[lane], b, lane, xs, ws);                           \
+} while (0)
+                    ACCUMULATE_LANE(0);
+                    ACCUMULATE_LANE(1);
+                    ACCUMULATE_LANE(2);
+                    ACCUMULATE_LANE(3);
+                    ACCUMULATE_LANE(4);
+                    ACCUMULATE_LANE(5);
+                    ACCUMULATE_LANE(6);
+                    ACCUMULATE_LANE(7);
+#undef ACCUMULATE_LANE
+                }
+            }
+            ticks->reduce += split_ticks(&last);
+        }
+        if (reducer != REDUCE_REF) {
+            memcpy(&timed_logits[row], live, sizeof(live));
+            ticks->reduce += split_ticks(&last);
+        }
+    }
+    int best = 0;
+    for (int r = 1; r < ROWS; ++r)
+        if (timed_logits[r] > timed_logits[best])
+            best = r;
+    uint32_t finish = count_read();
+    ticks->winner = finish - last;
+    ticks->total = finish - start;
+    return best;
+}
+
+static __attribute__((noinline))
+int run_reduce_ref(const uint16_t *half, reduce_ticks *ticks)
+{
+    return run_reduce_band(REDUCE_REF, half, NULL, ticks);
+}
+
+static __attribute__((noinline))
+int run_reduce_half(const uint16_t *half, reduce_ticks *ticks)
+{
+    return run_reduce_band(REDUCE_HALF, half, NULL, ticks);
+}
+
+static __attribute__((noinline))
+int run_reduce_pos(const uint16_t *half, reduce_ticks *ticks)
+{
+    return run_reduce_band(REDUCE_POS, half, NULL, ticks);
+}
+
+static __attribute__((noinline))
+int run_reduce_float(const float *wide, reduce_ticks *ticks)
+{
+    return run_reduce_band(REDUCE_FLOAT, NULL, wide, ticks);
+}
+
+static void check_finite_decode(void)
+{
+    unsigned tested = 0, positives = 0, errors = 0;
+    for (unsigned h = 0; h < 65536; ++h) {
+        unsigned exp = (h >> 10) & 31u;
+        if (exp == 31)
+            continue;
+        unsigned sig = (h & 1023u) + (exp ? 1024 : 0);
+        float value = ldexpf(sig, exp ? (int)exp - 25 : -24);
+        if (h & 0x8000u)
+            value = -value;
+        errors += float_bits(finite_fp16((uint16_t)h)) != float_bits(value);
+        if (h >= 0x0400u && h < 0x7c00u) {
+            errors += float_bits(positive_fp16((uint16_t)h)) != float_bits(value);
+            ++positives;
+        }
+        ++tested;
+    }
+    for (size_t i = 0; i < TILES * TILE_SCALES; ++i) {
+        errors += float_bits(q8_fp32_scales[i]) != float_bits(finite_fp16(q8_fp16_scales[i]));
+        errors += float_bits(q8_edge_fp32[i]) != float_bits(finite_fp16(q8_edge_fp16[i]));
+        errors += float_bits(q8_positive_fp32[i]) != float_bits(positive_fp16(q8_positive_fp16[i]));
+    }
+    mismatches += errors;
+    REPORT("Q8,FINITE_DECODE,patterns=%u,positive_normals=%u,export_values=%d,errors=%u\n",
+           tested, positives, 3 * TILES * TILE_SCALES, errors);
+}
+
+typedef struct {
+    const char *name;
+    const uint16_t *half;
+    const float *wide;
+    bool timed;
+} scale_fixture;
+
+static void check_reducer(enum reducer arm, unsigned pass, const scale_fixture *fixture,
+                          const float *expected)
+{
+    static const char *const names[] = {"ref_fp16", "live_fp16", "live_pos_fp16", "live_fp32"};
+    reduce_ticks t = {0};
+    int best;
+    switch (arm) {
+    case REDUCE_REF: best = run_reduce_ref(fixture->half, &t); break;
+    case REDUCE_HALF: best = run_reduce_half(fixture->half, &t); break;
+    case REDUCE_POS: best = run_reduce_pos(fixture->half, &t); break;
+    case REDUCE_FLOAT: best = run_reduce_float(fixture->wide, &t); break;
+    default: abort();
+    }
+    unsigned errors = 0;
+    int expected_best = 0;
+    for (int r = 0; r < ROWS; ++r) {
+        errors += float_bits(timed_logits[r]) != float_bits(expected[r]);
+        if (expected[r] > expected[expected_best])
+            expected_best = r;
+    }
+    errors += best != expected_best;
+    mismatches += errors;
+    REPORT("Q8,REDUCE_CHECK,fixture=%s,arm=%s,pass=%u,calls=%d,logits=%d,winner=%d,bit_errors=%u\n",
+           fixture->name, names[arm], pass, TILES, ROWS, best, errors);
+#ifdef __mips__
+    if (fixture->timed)
+        REPORT("Q8,REDUCE_COUNT,arm=%s,pass=%u,band_total=%lu,setup=%lu,sp_in=%lu,run_wait=%lu,"
+               "sp_out=%lu,reduce=%lu,winner=%lu\n", names[arm], pass, (unsigned long)t.total,
+               (unsigned long)t.setup, (unsigned long)t.sp_in, (unsigned long)t.run_wait,
+               (unsigned long)t.sp_out, (unsigned long)t.reduce, (unsigned long)t.winner);
+#endif
+}
+
+static void reference_for_scales(const uint16_t *half, float expected[ROWS])
+{
+    for (int r = 0; r < ROWS; ++r) {
+        expected[r] = 0;
+        for (int b = 0; b < BLOCKS; ++b) {
+            int tile = (r / LANES) * (BLOCKS / SLAB) + b / SLAB;
+            int scale = tile * TILE_SCALES + (b % SLAB) * LANES + r % LANES;
+            float s = active_scale[b] * fp16_scale(half[scale]);
+            expected[r] += oracle(r, b * BLOCK) * s;
+        }
+    }
+}
+
+static void timed_head_band(void)
+{
+#ifdef __mips__
+    rsp_load(&rsp_wfmt_q8_pre);
+    uint32_t start = count_read();
+#endif
+    quantize_activations();
+#ifdef __mips__
+    uint32_t quantized = count_read();
+    data_cache_hit_writeback(widened, sizeof(widened));
+    uint32_t ready = count_read();
+    REPORT("Q8,PREP_COUNT,quant=%lu,writeback=%lu,total=%lu\n",
+           (unsigned long)(quantized - start), (unsigned long)(ready - quantized),
+           (unsigned long)(ready - start));
+#endif
+    static const scale_fixture dyadic = {"dyadic", q8_fp16_scales, q8_fp32_scales, true};
+    static const scale_fixture signed_finite = {"signed_finite", q8_edge_fp16, q8_edge_fp32, false};
+    static const scale_fixture positive = {"positive_normal", q8_positive_fp16, q8_positive_fp32, false};
+    static const enum reducer order[] = {REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT,
+                                         REDUCE_FLOAT, REDUCE_POS, REDUCE_HALF, REDUCE_REF};
+    for (unsigned i = 0; i < sizeof(order) / sizeof(order[0]); ++i)
+        check_reducer(order[i], i, &dyadic, reference_logits);
+
+    check_finite_decode();
+    float expected[ROWS];
+    reference_for_scales(signed_finite.half, expected);
+    check_reducer(REDUCE_REF, 0, &signed_finite, expected);
+    check_reducer(REDUCE_HALF, 0, &signed_finite, expected);
+    check_reducer(REDUCE_FLOAT, 0, &signed_finite, expected);
+    reference_for_scales(positive.half, expected);
+    for (int arm = REDUCE_REF; arm <= REDUCE_FLOAT; ++arm)
+        check_reducer(arm, 0, &positive, expected);
+    check_export();
+}
