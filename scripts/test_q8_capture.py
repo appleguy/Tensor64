@@ -150,11 +150,15 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False, holdo
     return ("\n".join(rows) + "\n").encode()
 
 
-def pipe_fixture():
+def pipe_fixture(tuned=False):
     rows = test_q8_band.TimingLog.capture()[:10] + [
         "Q8PIPE,PREP,start=120,end=150,total=30",
         "Q8PIPE,BOARD,cart_a=0x10080000,cart_b=0x100a0000,bytes=104448,scale_offset=98304,"
         "slot_a=0x2f800,slot_b=0x4a000,lat=64,pwd=18,pgs=7,rls=3"]
+
+    if tuned:
+        rows.insert(10, "Q8PIPE,IMAGE,mode=image_c,boot=0x03071240,tuned=0x000f0028,"
+                    "fast_raw=0x5b000000,trace_raw=0x08000000,ok=1")
 
     def stamp(value):
         return (value - 52) % 2**32
@@ -169,6 +173,9 @@ def pipe_fixture():
                 joins.append(t + (79 if mode == "overlap" else 78))
         total = computes[-1] + 73
         key = f"pass={p},mode={mode}"
+        if tuned:
+            rows.append(f"Q8PIPE,PROFILE,pass={p},mode=image_c,boot=0x03071240,data=0x000f0028,"
+                        "restored=0x03071240,fast_on=0x5b060080,fast_end=0x5b060012,fast_off=0x5b000001,ok=1")
         rows.append(f"Q8PIPE,CASE,{key},start={stamp(0)},end={stamp(total)},total={total},"
                     "vi_in=520,vi_out=9,pi_status=0x0,sp_status=0x3,ok=1")
         for i, (a, j, c) in enumerate(zip(launches, joins, computes)):
@@ -472,6 +479,7 @@ class Capture(unittest.TestCase):
                        "join": b"T64STATUS1T64WORK1join",
                        "engine": b"T64STATUS1T64WORK1engine",
                        "pipe": b"T64STATUS1T64WORK1pipe",
+                       "tuned": b"T64STATUS1T64WORK1tuned",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
                        "holdout": b"T64STATUS1T64WORK1holdout",
@@ -699,6 +707,23 @@ class Capture(unittest.TestCase):
             m = data[mode]
             self.assertEqual(m["wall"], sum(m[k] for k in ("launch", "compute", "wait", "other")))
         self.invoke("idle", output=IDLE, start="pipe", after=self.out / "capture.json")
+
+    def test_tuned_pipe_profile_is_checked_per_pass(self):
+        raw = pipe_fixture(tuned=True)
+        data = self.invoke("tuned", output=raw)["result"]
+        self.assertEqual(data["mode"], "image_c")
+        self.assertTrue(data["timing_usable"])
+        self.invoke("idle", output=IDLE, start="tuned", after=self.out / "capture.json")
+        for old, new in ((b"0x5b060012", b"0x5b000012"), (b"0x5b000001", b"0x5b060001"),
+                         (b"0x08000000", b"0x88000000"), (b"0x5b060080", b"0x5b000080"),
+                         (b"data=0x000f0028", b"data=0x03071240"), (b"lat=64", b"lat=65"),
+                         (b"restored=0x03071240", b"restored=0x000f0028")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("tuned", raw.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("tuned", pipe_fixture())
+        with self.assertRaises(ValueError):
+            runner.logs.verify("pipe", raw)
 
     def test_pipe_rejects_misordered_schedule_and_numeric_faults(self):
         raw = pipe_fixture()

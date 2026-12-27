@@ -31,6 +31,7 @@ TERMINALS = {
     "join": q8_sd_log.JOIN_END,
     "engine": q8_sd_log.CADENCE_END,
     "pipe": q8_pipe_log.END,
+    "tuned": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
@@ -109,8 +110,8 @@ def verify(fixture, data, *, diagnose_splits=False):
                                 holdout=fixture == "holdout")
     if fixture == "engine":
         return q8_sd_engine.verify(relevant)
-    if fixture == "pipe":
-        return q8_pipe_log.verify(relevant)
+    if fixture in ("pipe", "tuned"):
+        return q8_pipe_log.verify(relevant, tuned=fixture == "tuned")
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join")
