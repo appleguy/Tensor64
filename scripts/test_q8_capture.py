@@ -97,8 +97,8 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
-    anchor = anchor or dither
+def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False, holdout=False):
+    anchor = anchor or dither or holdout
     mixed = mixed or anchor
     pi = runner.logs.q8_pi_log
     base = pi_fixture(fallback).decode().splitlines()
@@ -109,6 +109,8 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
                     "active_target=370,blank_target=112")
     if anchor:
         rows[-1] = rows[-1].replace("370", "386").replace("112", "130")
+    if holdout:
+        rows[-1] = rows[-1].replace("386", "390").replace("130", "134")
     if dither:
         rows.append("Q8PI,DITHER_CONFIG,low_target=128,high_target=132,edge=146")
     if fallback:
@@ -121,6 +123,8 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
             target = 370 if case.startswith("a2b") else 112
         if anchor:
             target = 386 if case.startswith("a2b") else 130
+        if holdout:
+            target += 4
         if dither:
             target = 128 if case.startswith("low") else 132
         mid = f"vi_mid={target+64}," if mixed else ""
@@ -129,8 +133,9 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
                     f"vi_in={target+1},{mid}vi_out={target+70},ok=1")
         if anchor:
             first = 2**32-70
+            edge = 146 if dither else target + (12 if holdout else 16)
             for kind, offset, line in (("ref_target", 782000, target),
-                                       ("ref_edge", 758160, 146 if dither else target+16), ("request", 400, target)):
+                                       ("ref_edge", 782000-1490*(edge-target), edge), ("request", 400, target)):
                 rows.append(f"Q8PI,VI_EDGE,{case},kind={kind},target={line},prev={line-1},raw={line+1},"
                             f"lo={first-offset},hi={first-offset+35},ok=1")
             if not fallback:
@@ -410,6 +415,7 @@ class Capture(unittest.TestCase):
                        "join": b"T64STATUS1T64WORK1join",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
+                       "holdout": b"T64STATUS1T64WORK1holdout",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -852,6 +858,18 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_holdout_does_not_accept_the_original_positions(self):
+        raw = phase_fixture(holdout=True)
+        result = self.invoke("holdout", output=raw)["result"]
+        self.assertEqual(result["phases"]["a2b1"]["target"], 390)
+        self.assertEqual(result["phases"]["b2a2"]["target"], 134)
+        self.assertEqual(result["phases"]["b2a2"]["edges"]["ref_edge"]["target"], 146)
+        self.invoke("idle", output=IDLE, start="holdout", after=self.out / "capture.json")
+        with self.assertRaises(ValueError):
+            runner.logs.verify("holdout", phase_fixture(anchor=True))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("anchor", raw)
 
     def test_dither_keeps_a_single_reference_and_two_reverse_placements(self):
         raw = phase_fixture(dither=True)

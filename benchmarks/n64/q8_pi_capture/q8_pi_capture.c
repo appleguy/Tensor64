@@ -131,11 +131,11 @@ static bool valid_mixed_sample(unsigned target, unsigned sync, mixed_sample phas
 }
 
 #if defined(Q8PI_PHASE_ANCHOR) || !defined(__mips__)
-static vi_window anchor_window(uint32_t video, unsigned sync)
+static vi_window anchor_window(uint32_t video, unsigned sync, unsigned lead)
 {
     vi_window window = mixed_window(video, sync);
-    window.active_target = 386;
-    window.blank_target = 130;
+    window.active_target = 402 - lead;
+    window.blank_target = 146 - lead;
     return window;
 }
 
@@ -205,10 +205,13 @@ int main(int argc, char **argv)
     assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 432, 2}));
     assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 522, 526}));
     puts("Q8PI,HOST,mixed_targets=2,mixed_boundaries=ok");
-    window = anchor_window(0x00920192, 525);
+    window = anchor_window(0x00920192, 525, 12);
+    assert(window.valid && window.active_target == 390 && window.blank_target == 134);
+    assert(enters_line(388, 390, 390) && enters_line(133, 135, 134));
+    window = anchor_window(0x00920192, 525, 16);
     assert(window.valid && window.active_target + 16 == window.end);
     assert(window.blank_target + 16 == window.start);
-    assert(!anchor_window(0x00920194, 525).valid);
+    assert(!anchor_window(0x00920194, 525, 16).valid);
     assert(enters_line(384, 386, 386) && enters_line(129, 131, 130));
     assert(!enters_line(386, 386, 386) && !enters_line(383, 387, 386));
     assert(!enters_line(385, 386, 386) && !enters_line(524, 130, 130));
@@ -428,7 +431,11 @@ static vi_window read_vi_window(void)
     uint32_t video = VI_REG(0x28);
     unsigned sync = VI_REG(0x18) & 0x3ff;
 #ifdef Q8PI_PHASE_ANCHOR
-    vi_window window = anchor_window(video, sync);
+#ifdef Q8PI_HOLDOUT
+    vi_window window = anchor_window(video, sync, 12);
+#else
+    vi_window window = anchor_window(video, sync, 16);
+#endif
 #elif defined(Q8PI_MIXED_PHASE)
     vi_window window = mixed_window(video, sync);
 #else

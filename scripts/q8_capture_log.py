@@ -21,6 +21,7 @@ TERMINALS = {
     "mixed": q8_pi_log.PHASE_END,
     "anchor": q8_pi_log.PHASE_END,
     "dither": q8_pi_log.PHASE_END,
+    "holdout": q8_pi_log.PHASE_END,
     "sd": q8_sd_log.END,
     "cadence": q8_sd_log.CADENCE_END,
     "consumer": q8_sd_log.END,
@@ -44,7 +45,7 @@ CHECKS = (
 
 
 def terminals(fixture):
-    if fixture in ("pi", "phase", "mixed", "anchor", "dither"):
+    if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
@@ -98,9 +99,10 @@ def verify(fixture, data, *, diagnose_splits=False):
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
-    if fixture in ("pi", "phase", "mixed", "anchor", "dither"):
+    if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return q8_pi_log.verify(relevant, phase=fixture == "phase", mixed=fixture == "mixed",
-                                anchor=fixture == "anchor", dither=fixture == "dither")
+                                anchor=fixture == "anchor", dither=fixture == "dither",
+                                holdout=fixture == "holdout")
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join")
