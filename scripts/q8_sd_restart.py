@@ -15,6 +15,12 @@ PHASE_PLAN = ("SDOV,PHASE_PLAN,windows=4896/7344,k=144/145/146/148/152/160/176/2
               "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
               "vi_target=178,order=forward/reverse,cases=32")
 PHASE_END = "SDOV,END,mode=image_c,cases=32,errors=0"
+HOLDOUT_OFFSETS = (4896, 7344, 9792, 12240, 14688, 17136)
+HOLDOUT_ORDER = (144, 160, 160, 144)
+HOLDOUT_PLAN = ("SDOV,PHASE_HOLDOUT_PLAN,windows=4896/7344/9792/12240/14688/17136,"
+                "k=144/160/160/144,center=8x256,tail=400-k,sectors=2448,jobs=10,"
+                "poll_us=50,control=0x09,vi_target=178,controls=a/b,cases=24")
+HOLDOUT_END = "SDOV,END,mode=image_c,cases=24,errors=0"
 CROSS_PLAN = ("SDOV,PHASE_CROSS_PLAN,windows=4896/7344,k=144/204,d=144/204,center=8x256,"
               "tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,vi_target=178,"
               "order=144:144/204:144/204:204/144:204/reverse,origin=0x02020000,"
@@ -163,10 +169,11 @@ def _case(rows, f, index, value, phase, d=None, cut=None):
     return item
 
 
-def _summary(cases, phase, crossed):
+def _summary(cases, phase, crossed, holdout=False):
     result = {}
-    for source in "ab":
-        axes = CROSS_PAIRS if crossed else [(v, None) for v in (PHASE_K if phase else ORDER[:3])]
+    sizes = HOLDOUT_ORDER[:2] if holdout else PHASE_K if phase else ORDER[:3]
+    axes = CROSS_PAIRS if crossed else [(v, None) for v in sizes]
+    for source in dict.fromkeys(c["source"] for c in cases):
         for unit, d in axes:
             group = [c for c in cases if c["source"] == source and c["k" if phase else "unit"] == unit
                      and c.get("d") == d]
@@ -234,35 +241,47 @@ def _split_summary(cases):
     return summary
 
 
-def verify(lines, phase=False, crossed=False, split=False):
-    phase = phase or crossed or split
+def verify(lines, phase=False, crossed=False, split=False, holdout=False):
+    phase = phase or crossed or split or holdout
     plan = SPLIT_PLAN if split else CROSS_PLAN if crossed else PHASE_PLAN if phase else PLAN
     terminal = CROSS_END if crossed else PHASE_END if phase else sd.CADENCE_END
+    offsets = (4896, 7344)
+    if holdout:
+        plan, terminal, offsets = HOLDOUT_PLAN, HOLDOUT_END, HOLDOUT_OFFSETS
     rows = deque(lines)
     if pop(rows) != sd.BOOT or pop(rows) != plan:
         raise ValueError("unexpected restart plan")
     if lines[-1] == sd.FALLBACK:
+        extra = {}
+        if holdout and rows and rows[0].startswith("SDOV,PHASE_ERROR,source="):
+            err = sd.record(pop(rows).replace(",source=", ",bundle=", 1), "PHASE_ERROR", "bundle reason")
+            if (err["bundle"] not in tuple("abcdef") or
+                    err["reason"] not in sd.REASONS | {"no_distinct_source"}):
+                raise ValueError("invalid window preflight error")
+            extra["preflight"] = dict(source=err["bundle"], reason=err["reason"])
         reason = sd.record(pop(rows), "UNSUPPORTED", "reason")["reason"]
-        if reason not in sd.REASONS | {"recorder_not_idle"} or len(rows) != 1:
+        allowed = {extra["preflight"]["reason"]} if extra else sd.REASONS | {"recorder_not_idle"}
+        if reason not in allowed or len(rows) != 1:
             raise ValueError("invalid restart fallback")
-        return dict(mode="fallback", reason=reason, timing_usable=False, trace_usable=False)
+        return dict(mode="fallback", reason=reason, timing_usable=False, trace_usable=False, **extra)
     files, cases = [], []
-    for bundle, offset in zip("ab", (4896, 7344)):
+    for bundle, offset in zip("abcdef", offsets):
         f = sd.record(pop(rows), "FILE", "bundle lba sectors offset cart contiguous block")
         if (not 0 < f["lba"] <= 2**32-2448 or
                 f != dict(bundle=bundle, lba=f["lba"], sectors=2448, offset=offset,
                           cart=CROSS_ORIGIN if crossed else sd.BASE, contiguous=1, block=1) or
-                (files and abs(files[0]["lba"]-f["lba"]) < 2448)):
+                any(abs(prev["lba"]-f["lba"]) < 2448 for prev in files)):
             raise ValueError("invalid or overlapping restart windows")
         files.append(f)
         if split:
             for i, cut in enumerate(SPLIT_ORDER*2):
                 cases.append(_case(rows, f, i, 144 if i < 8 else 160, True, cut=cut))
             continue
-        order = CROSS_PAIRS + CROSS_PAIRS[::-1] if crossed else [
-            (v, None) for v in (PHASE_ORDER if phase else ORDER)]
+        sizes = HOLDOUT_ORDER if holdout else PHASE_ORDER if phase else ORDER
+        order = CROSS_PAIRS + CROSS_PAIRS[::-1] if crossed else [(v, None) for v in sizes]
         cases.extend(_case(rows, f, i, value, phase, d) for i, (value, d) in enumerate(order))
     if pop(rows) != terminal or rows:
         raise ValueError("unexpected restart terminal")
     return dict(mode="image_c", timing_usable=True, trace_usable=all(not c["trace"]["problems"] for c in cases),
-                files=files, cases=cases, summary=_split_summary(cases) if split else _summary(cases, phase, crossed))
+                files=files, cases=cases,
+                summary=_split_summary(cases) if split else _summary(cases, phase, crossed, holdout))

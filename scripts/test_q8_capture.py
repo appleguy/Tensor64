@@ -395,16 +395,19 @@ def stream_fixture(pace=False):
     return ("\n".join(rows + [stream.END, ""])).encode()
 
 
-def restart_fixture(phase=False, crossed=False, split=False):
+def restart_fixture(phase=False, crossed=False, split=False, holdout=False):
     sd, restart = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
-    phase = phase or crossed or split
+    phase = phase or crossed or split or holdout
     rows = [sd.BOOT, restart.SPLIT_PLAN if split else restart.CROSS_PLAN if crossed else restart.PHASE_PLAN if phase else restart.PLAN]
+    if holdout:
+        rows[1] = restart.HOLDOUT_PLAN
     origin = 2**32-128
 
     def stamp(t):
         return (origin+t) & restart.MASK
 
-    for source, offset in zip("ab", (4896, 7344)):
+    offsets = (4896, 7344, 9792, 12240, 14688, 17136) if holdout else (4896, 7344)
+    for source, offset in zip("abcdef", offsets):
         lba = 12345+offset
         nominal = 0x02020000 if crossed else 0x02000000
         rows.append(f"SDOV,FILE,bundle={source},lba={lba},sectors=2448,offset={offset},"
@@ -413,6 +416,8 @@ def restart_fixture(phase=False, crossed=False, split=False):
             (v, None) for v in (restart.PHASE_ORDER if phase else restart.ORDER)]
         if split:
             order = [(k, None) for k in (144, 160) for _ in range(8)]
+        if holdout:
+            order = [(k, None) for k in (144, 160, 160, 144)]
         for n, (unit, d) in enumerate(order):
             name, jobs = f"{source}{unit}_{n}", 10 if phase else 2048//unit+3
             tag = "PHASE" if phase else "RESTART"
@@ -457,6 +462,8 @@ def restart_fixture(phase=False, crossed=False, split=False):
                 previous = ticks
             rows += [f"TRC,{name},events={count},lost=0,full=0,control=0x09", "TE " + " ".join(triples)]
     terminal = restart.CROSS_END if crossed else restart.PHASE_END if phase else sd.CADENCE_END
+    if holdout:
+        terminal = restart.HOLDOUT_END
     return ("\n".join(rows + [terminal, ""])).encode()
 
 
@@ -1513,6 +1520,7 @@ class Capture(unittest.TestCase):
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
                        "sd-phase-cross": b"T64STATUS1T64WORK1sd-phase-cross",
                        "sd-phase-split": b"T64STATUS1T64WORK1sd-phase-split",
+                       "sd-phase-holdout": b"T64STATUS1T64WORK1sd-phase-holdout",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -2141,6 +2149,36 @@ class Capture(unittest.TestCase):
                          (b"0x800a000a", b"0x800a800a"), (b"case=b144_0", b"case=a144_0")):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-phase", raw.replace(old, new, 1))
+
+    def test_phase_holdout_boundaries_and_source_identity(self):
+        raw = restart_fixture(holdout=True)
+        result = runner.logs.verify("sd-phase-holdout", raw)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(len(result["cases"]), 24)
+        self.assertEqual([f["bundle"] for f in result["files"]], list("abcdef"))
+        self.assertEqual([c["case"] for c in result["cases"][-4:]],
+                         ["f144_0", "f160_1", "f160_2", "f144_3"])
+        self.assertEqual(sum(s["clean_traces"] for s in result["summary"].values()), 24)
+        self.assertEqual(result["summary"]["f160"]["raw_delta_vs_144"], 0)
+        for old, new in ((b"offset=17136", b"offset=14688"), (b"case=c144_0", b"case=b144_0"),
+                         (b"case=f160_1,source=f", b"case=f160_1,source=a"),
+                         (b"bundle=e,lba=27033", b"bundle=e,lba=24585"),
+                         (b"case=e144_3,source=e,arm=3", b"case=e144_3,source=e,arm=2")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-phase-holdout", raw.replace(old, new, 1))
+
+    def test_phase_holdout_preflight_stops_before_timing(self):
+        sd, r = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
+        raw = "\n".join([sd.BOOT, r.HOLDOUT_PLAN, "SDOV,PHASE_ERROR,source=d,reason=extent",
+                         "SDOV,UNSUPPORTED,reason=extent", sd.FALLBACK, ""]).encode()
+        result = runner.logs.verify("sd-phase-holdout", raw)
+        self.assertFalse(result["timing_usable"])
+        self.assertEqual(result["preflight"]["source"], "d")
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-phase-holdout", raw.replace(b"source=d", b"source=z"))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-phase-holdout", raw.replace(b"reason=extent", b"reason=file_open", 1))
 
     def test_crossed_phase_checks_real_addresses_and_splits(self):
         raw = restart_fixture(crossed=True)
