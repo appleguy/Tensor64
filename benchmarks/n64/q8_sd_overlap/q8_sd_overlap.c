@@ -44,17 +44,44 @@ _Static_assert(CART_SCRATCH + SD_BYTES <= DUO_B_CART &&
 static const unsigned duo_cart[] = {CART_SCRATCH, DUO_B_CART};
 static const unsigned duo_window[] = {WINDOW_BYTES, 0};
 
-typedef enum { DUO_DRAIN, DUO_HEAD, DUO_EARLY } duo_policy;
+typedef enum {
+    DUO_DRAIN, DUO_HEAD, DUO_EARLY,
+#ifdef SDOV_SLICE
+    DUO_SINGLE,
+#endif
+} duo_policy;
 
+#if !defined(SDOV_SLICE) || !defined(__mips__)
 static bool duo_ready(duo_policy policy, unsigned head, unsigned band)
 {
     switch (policy) {
     case DUO_DRAIN: return band >= BANDS;
     case DUO_HEAD: return head >= DUO_JOBS;
     case DUO_EARLY: return head >= 9;
+#ifdef SDOV_SLICE
+    case DUO_SINGLE: break;
+#endif
     }
     return false;
 }
+#endif
+/* Slice mode publishes only media ranges whose former bytes are retired. */
+#ifdef SDOV_SLICE
+enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
+
+static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, unsigned posted)
+{
+    if (!posted && head >= 9) {
+        if (policy != DUO_SINGLE)
+            return DUO_JOBS;
+        if (sectors >= SLICE_PREFIX_SECTORS)
+            return SLICE_PREFIX_JOBS;
+    }
+    if (posted == SLICE_PREFIX_JOBS && sectors == EXTENT_SECTORS)
+        return DUO_JOBS - SLICE_PREFIX_JOBS;
+    return 0;
+}
+#endif
 #endif
 
 #if !defined(SDOV_DUO) || !defined(__mips__)
@@ -534,6 +561,17 @@ int main(int argc, char **argv)
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
     assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
+#ifdef SDOV_SLICE
+    assert(hybrid_prefix[SLICE_PREFIX_JOBS] == SLICE_PREFIX_SECTORS);
+    assert(!slice_jobs(DUO_SINGLE, 8, 1382, 0));
+    assert(!slice_jobs(DUO_SINGLE, 9, 1381, 0));
+    assert(slice_jobs(DUO_SINGLE, 9, 1382, 0) == 6);
+    assert(!slice_jobs(DUO_SINGLE, 9, 2447, 6));
+    assert(slice_jobs(DUO_SINGLE, 9, 2448, 6) == 5);
+    assert(!slice_jobs(DUO_SINGLE, 11, 2448, 11));
+    assert(slice_jobs(DUO_EARLY, 9, 0, 0) == 11);
+    puts("SDOV,HOST_SLICE,prefix=6,tail=5,ack_fences=1382/2448,dispatch=exact");
+#endif
 #endif
 #endif
 #ifdef SDOV_RSP
@@ -1006,6 +1044,9 @@ static bool add_event(case_result *r, event e)
 static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs
 #ifdef SDOV_DUO
                     , unsigned bundle
+#ifdef SDOV_SLICE
+                    , unsigned cart
+#endif
 #endif
                     )
 {
@@ -1014,7 +1055,9 @@ static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs
 #ifdef SDOV_EXTENT
 #ifdef SDOV_DUO
     const unsigned base_job = bundle * DUO_JOBS;
+#ifndef SDOV_SLICE
     const unsigned cart = duo_cart[bundle];
+#endif
 #else
     const unsigned base_job = 0, cart = CART_SCRATCH;
 #endif
@@ -1710,7 +1753,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_DUO
+#ifdef SDOV_SLICE
+    t64_status_init("q8_sd_slice", T64_BUILD_SHA);
+#elif defined(SDOV_DUO)
     t64_status_init("q8_sd_duo", T64_BUILD_SHA);
 #elif defined(SDOV_RETIRE)
     t64_status_init("q8_sd_retire", T64_BUILD_SHA);
@@ -1767,10 +1812,19 @@ int main(void)
 #endif
 #ifdef SDOV_RSP
 #ifdef SDOV_DUO
-    debugf("SDOV,DUO_PLAN,arms=drain0/head1/early2/early3/head4/drain5,extent=hybrid,"
+    debugf("SDOV,DUO_PLAN,arms="
+#ifdef SDOV_SLICE
+           "dual0/single1/single2/dual3"
+#else
+           "drain0/head1/early2/early3/head4/drain5"
+#endif
+           ",extent=hybrid,"
            "rows=64,bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
            "poll_us=50,head=all,recorder=off,clear=0x%08lx\n",
            (unsigned long)(uintptr_t)rsp_consume_clear);
+#ifdef SDOV_SLICE
+    debugf("SDOV,SLICE_PLAN,arms=dual0/single1/single2/dual3,head=9,prefix_jobs=6,prefix_sectors=1382,tail_jobs=5\n");
+#endif
 #else
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
            "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling\n");
@@ -1861,7 +1915,11 @@ int main(void)
         debugf("SDOV,UNSUPPORTED,reason=%s\n", reason);
 #ifdef SDOV_RSP
         /* No card or register prerequisites for this resident arithmetic smoke. */
-        if (usb_safe && !fast_armed && !list_active) {
+        if (usb_safe && !fast_armed && !list_active
+#ifdef SDOV_SLICE
+            && strcmp(reason, "identical_descriptor") != 0
+#endif
+            ) {
             prepare_rsp_consumer();
 #ifdef SDOV_RSP_RESIDENT
             errors = rsp_resident_suite();
