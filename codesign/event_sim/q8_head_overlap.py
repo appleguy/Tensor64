@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import mean
 
 from .projection_tick import PI_MB_S, PI_SETUP_US, TICK_HZ
-from .q8_head_padded import BANDS, resident_costs
+from .q8_head_padded import BANDS, CALLS, resident_costs
 from .q8_pi_phase import PAIR_BYTES
 
 BAND_BYTES = sum(PAIR_BYTES)
@@ -160,28 +160,78 @@ def forecast(result, *, pi_count=None, launch=0, join=0,
                 concurrent_compute_extra=concurrent_compute_extra, comparisons=comparisons)
 
 
+def tuned_dense_forecast(result, *, extra_request_count=0):
+    """Forecast the eight dense ABAB fills with the frozen tuned byte price."""
+    if not isfinite(extra_request_count) or extra_request_count < 0:
+        raise ValueError("expected nonnegative extra request control Count")
+    measured = resident_costs(result, break_control=True)
+    compute = measured["arms"]["live_pos_fp16_intr0"]["mean_count"]["band_total"]
+    prep = measured["vector_prep"]["total"]
+    parts = [page_fragments(band, aligned=False) for band in range(8)]
+
+    def pi(size):
+        return ceil((size / PI_MB_S + PI_SETUP_US) * TICK_HZ / 1e6)
+
+    def replay(*, larger_first=False, checkpoint=False):
+        rows = []
+        for band, split in enumerate(parts[1:], 1):
+            ordered = sorted(split, reverse=True) if larger_first else split
+            first = pi(ordered[0])
+            second = pi(ordered[1]) + extra_request_count if len(ordered) == 2 else 0
+            first_wait = max(0, first - compute)
+            second_wait = second
+            tile = None
+            if checkpoint and second:
+                # A nominal first attempt, rounded up to the next tile. Guest
+                # status must still confirm completion before it issues LEN.
+                candidate = ceil((first + 2500) / (compute / CALLS))
+                if candidate < CALLS:
+                    tile = candidate
+                    second_wait = max(0, tile * compute / CALLS + second - compute)
+            rows.append(dict(band=band, issue_bytes=ordered, first_service=first,
+                             second_service=second, checkpoint_after_tile=tile,
+                             exposed_first_wait=first_wait, exposed_second_count=second_wait))
+        work = dict(first_fill=pi(BAND_BYTES), concurrent_compute=7 * compute,
+                    exposed_join_and_suffix=sum(r["exposed_first_wait"] + r["exposed_second_count"]
+                                                for r in rows),
+                    final_compute=compute)
+        wall = sum(work.values())
+        return dict(**work, wall=wall, with_prep=wall + prep, fills=rows)
+
+    return dict(count_hz=TICK_HZ, prep_count=prep, extra_request_count=extra_request_count,
+                request_count=sum(map(len, parts)), file_order=replay(),
+                larger_first=replay(larger_first=True),
+                file_order_checkpoint=replay(checkpoint=True),
+                larger_first_checkpoint=replay(larger_first=True, checkpoint=True))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="verified padded BREAK comparison")
-    parser.add_argument("--boot-receipt", action="store_true",
-                        help="use the verified boot ABBA pipeline comparison instead")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--boot-receipt", action="store_true",
+                      help="use the verified boot ABBA pipeline comparison instead")
+    mode.add_argument("--tuned-dense", action="store_true",
+                      help="forecast the eight dense tuned bands using the verified padded BREAK capture")
     parser.add_argument("--extra-request-count", type=float,
-                        help="extra launch/ack Count for each dense suffix in the boot projection")
+                        help="extra launch/ack Count per second dense fragment")
     for option in ("pi-count", "launch", "join", "concurrent-pi-extra", "concurrent-compute-extra"):
         parser.add_argument("--" + option, type=float)
     args = vars(parser.parse_args())
     result = json.loads(args.pop("capture").read_text())
     boot_receipt = args.pop("boot_receipt")
+    tuned_dense = args.pop("tuned_dense")
     extra = args.pop("extra_request_count")
     result = result.get("result", result)
     prices = {key: value for key, value in args.items() if value is not None}
-    if boot_receipt:
+    if boot_receipt or tuned_dense:
         if prices:
-            parser.error("generic forecast costs cannot be combined with --boot-receipt")
-        projection = boot_receipt_projection(result, **({"extra_request_count": extra} if extra is not None else {}))
+            parser.error("generic forecast costs cannot be combined with a dense projection")
+        project = boot_receipt_projection if boot_receipt else tuned_dense_forecast
+        projection = project(result, **({"extra_request_count": extra} if extra is not None else {}))
     else:
         if extra is not None:
-            parser.error("--extra-request-count requires --boot-receipt")
+            parser.error("--extra-request-count requires --boot-receipt or --tuned-dense")
         projection = forecast(result, **prices)
     print(json.dumps(projection, indent=2))
 
