@@ -45,7 +45,7 @@ class Reducer:
 
 
 def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
-            activation_quantize=None, activation_writeback=None):
+            activation_quantize=None, activation_writeback=None, adjacent_cvt_s_w=None):
     """Compare modeled subtotal ranges in Count, with omitted work explicit.
 
     PI fills the next band once, before that band's consumers. The overlapped
@@ -53,12 +53,18 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
     assumes no PI overlap. Neither overlaps CPU reduction with the synchronous
     RSP invocation. Embedding traffic is reported outside both schedules.
     Activation quantization and writeback prices apply once per vector.
+    An explicit adjacency count enables the manual's ordinary CVT.S.W
+    occupancy and immediate consumer sensitivity for one conversion per dot.
     """
     if type(bands) is not int or bands < 1:
         raise ValueError("expected a positive band count")
     for cost in (activation_quantize, activation_writeback):
         if cost is not None and (type(cost) is not int or cost < 0):
             raise ValueError("expected nonnegative vector preparation Count")
+    if adjacent_cvt_s_w is not None and (
+        type(adjacent_cvt_s_w) is not int or not 0 <= adjacent_cvt_s_w <= CONTRIBUTIONS
+    ):
+        raise ValueError("expected adjacent conversions within the band contribution count")
     quantize = (linked_cpu_issue_floors()["quantize"][0]
                 if activation_quantize is None else activation_quantize)
     vector = quantize + (activation_writeback or 0)
@@ -84,6 +90,14 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
                   "blocking_fpu": reducer.blocking_fpu_count()}
     if reducer.mul_s == 2 * CONTRIBUTIONS:
         reductions["fixture_pow2_first_mul"] = reducer.blocking_fpu_count(fast_muls=CONTRIBUTIONS)
+    if adjacent_cvt_s_w is not None:
+        # NEC VR4300 User's Manual, Table 7-14. Single issue already
+        # accounts for the first of five clocks per ordinary conversion.
+        conversion_cycles = 4 * CONTRIBUTIONS
+        blocking_cycles = reducer.instructions + 4 * reducer.mul_s + 2 * reducer.add_s
+        reductions["blocking_fpu_with_cvt"] = (blocking_cycles + conversion_cycles + 1) // 2
+        reductions["blocking_fpu_with_cvt_interlock"] = (
+            blocking_cycles + conversion_cycles + adjacent_cvt_s_w + 1) // 2
     for name, reduction in reductions.items():
         resident = tuple(t + reduction for t in band["resident_subtotal_ticks"])
         scenarios[name] = {
@@ -107,9 +121,10 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
         "scenarios": scenarios,
         "unpriced": band["unpriced_cpu"] + [
             "activation writeback cache service", "vector quantization FP stalls",
-            "FP conversion and bypass stalls", "band setup and loop overhead",
+            "FP interlocks beyond the selected scenario", "band setup and loop overhead",
             "PI contention", "embedding gather", "cross-band winner merge",
-        ] + (["activation_writeback"] if activation_writeback is None else []),
+        ] + (["FP conversion occupancy"] if adjacent_cvt_s_w is None else [])
+        + (["activation_writeback"] if activation_writeback is None else []),
     }
 
 
@@ -125,6 +140,8 @@ def main():
     parser.add_argument("--rsp-cycles", type=int, nargs=2, default=(517, 517),
                         metavar=("LOW", "HIGH"))
     parser.add_argument("--contiguous-planes", action="store_true")
+    parser.add_argument("--adjacent-cvt-s-w", type=int,
+                        help="enable linked conversion sensitivity with this many adjacent consumers per arm")
     args = parser.parse_args()
     arms = {
         "baseline_fp16": Reducer(2, args.baseline_instructions),
@@ -137,7 +154,8 @@ def main():
         name: compare(reducer, args.rsp_cycles, bands=args.bands,
                       separate_planes=not args.contiguous_planes,
                       activation_quantize=args.activation_quantize,
-                      activation_writeback=args.activation_writeback)
+                      activation_writeback=args.activation_writeback,
+                      adjacent_cvt_s_w=args.adjacent_cvt_s_w)
         for name, reducer in arms.items()
     }, indent=2))
 

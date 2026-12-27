@@ -38,3 +38,12 @@ class HeadReducer(unittest.TestCase):
         for key in ("serial_count", "ideal_double_buffer_count"):
             self.assertEqual(tuple(b - a for a, b in zip(default[key], linked[key])),
                              (13638, 13638))
+
+    def test_linked_conversion_sensitivity(self):
+        reducer = Reducer(2, 57216)
+        unpriced = compare(reducer)["scenarios"]
+        self.assertNotIn("blocking_fpu_with_cvt", unpriced)
+        priced = compare(reducer, adjacent_cvt_s_w=3072)["scenarios"]
+        blocking = priced["blocking_fpu"]["reduction_count"]
+        self.assertEqual(priced["blocking_fpu_with_cvt"]["reduction_count"], blocking + 6144)
+        self.assertEqual(priced["blocking_fpu_with_cvt_interlock"]["reduction_count"], blocking + 7680)
