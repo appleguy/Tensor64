@@ -1,10 +1,16 @@
 # Tensor64 storage policy
 
-Agent-written. Consolidates sections 2-3 of the owner-approved data plan of 2026-12-13
-(`codesign/l1-20261211/cycle-12b-20261212/ml-20261213/PLAN-approved-20261213.md`).
-This is the one place to change the policy.
+## Current storage decisions · December 27, 2026
 
-## What to keep
+Keep **one copy of each training save**. A retained milestone is also a training save. The December 25 storage decision supersedes the earlier second-copy plan. Keep model weights and checkpoints off tape, including within filesystem streams. These instructions do not authorize deleting existing files.
+
+Prioritize source code in Git. For matched experiments, the ML team recommends retaining the data manifest, ordered membership, tokenizer identities, held panels and scoring code with the original study. A public dataset name alone cannot reconstruct a local selection or its exact order.
+
+Training Lead owns ML retention decisions with Data and Training Infra. Storage Lead coordinates placement across hosts. The fleet storage rules dated December 25 and the tape exclusions dated December 22 govern these decisions.
+
+## Historical retention plan · December 13, 2026
+
+The table describes the earlier plan for the flagship runs. It does not authorize new copies, automatic expiry or changes to other studies.
 
 Each run has a class: `scratch`, `sweep`, `finish` or `trunk`.
 
@@ -37,21 +43,13 @@ It never touches runs named in its `HOLD` list or paths a live process is using.
 Not automated yet: the class in `run-meta.json`, the 14-day expiry, the per-batch ZFS
 snapshot, and any run folder or naming pattern outside the one above.
 
-## Who watches it (owner, 2026-12-14)
-Keeping an eye on training data handling is part of the `tensor64-ml` seat's standard routine, done with scripts and cheaper sub-agents.
-- Running saves: the fresh-data chain keeps the live checkpoint folder on the WRX Optane (`/srv/qwen-optane/t64-ckpt`, shared with engines-terra, about 30 GB) and copies it back when a segment ends. Recipe key `keep_steps` (multiples of the save interval) also keeps named updates.
-- A refused save crashes the trainer within one update. The chain restores the last good save to the WRX SSDs and resumes after 5 minutes. The chain's trainer refuses below 30 GiB free; older code trees still refuse below 76 GiB.
-- Scripted check every 10 minutes: `codesign/l1-20261211/cycle-12b-20261212/ml-20261213/data-watch/` (`python3 -B -u data-watch/watch.py`, run as a background task of `tensor64-ml`; Temporal and `work.py` are off). It pings the owner's Slack for a stopped or failed chain, refused or missing saves, and low WRX or archive space. It ends on a new problem or after 20 hours: handle it, then start it again.
-- Long run 7c5606da92b4 and its speed child: milestone weights get a second copy on flux `/mnt/d/Tensor64/milestones/longrun-qk-20261223/` (hash-checked, `SHA256SUMS`), copied by wrx80 `t64/milestone-copy-20261224/copy.sh`.
-- Daily: a Haiku sub-agent compares what is on WRX, the Optane and the Flux archive with this policy and lists anything missing, excess or unarchived.
+## Historical long runs
+
+The fresh-data chain used Optane for active saves, and the December 24 milestone scripts targeted Flux for run `7c5606da92b4` and its speed child. The December 25 rule retires the second-copy procedure. The old monitoring seat and its background watch are historical. Training Infra checks current runs through Slurm and MLflow.
 
 ## Older data
 
-`/srv/wNVM/datasets/tensor64` (November-era corpora and runs) is mostly unclassified; see
-`ml-20261213/storage-inventory-20261213.md`. A separate daily job
-(`/srv/wNVM/bin/t64_retention.py`) sweeps only that tree: it quarantines older step
-checkpoints and deletes them after 7 days (a `KEEP` file exempts a run). Do not point it
-at `/srv/wNVM/t64`: it does not protect `latest.pt`.
+The November-era corpora and runs under `/srv/wNVM/datasets/tensor64` are only partly classified. On December 27, the WRX80 user service `t64-retention.service` invoked `t64_retention.py` with `--dry-run` for that directory, excluding `t64-kd-ce` and `models`. It does not manage the active `/srv/wNVM/t64` tree.
 
 ## Cache and log cleanup (2026-12-20, training-infra)
 
@@ -61,4 +59,4 @@ at `/srv/wNVM/t64`: it does not protect `latest.pt`.
 
 Only `t64-settle` (flagship folder, above) deletes automatically. `t64-retention.timer` is dry-run only. Everything else under `/srv/wNVM/t64` is deleted by hand from an owner/ml-approved list (`research-20261219/retention-20261220/APPROVAL-20261220.md`, log in `DELETED-20261220.md`), after checking `/srv/wNVM/t64/retention/RETENTION-KEEP.txt`, run metadata, Slurm history, CURSORs and transcripts. Absence of citations is never a reason to delete. Extending `t64-settle` to other folders needs a written age/class/studied-tag rule from ml first; none exists yet.
 
-— Claude Sonnet 5.5 (tensor64-training-infra)
+— Claude Sonnet 5.5 (tensor64-training-infra). Updated December 27 by tensor64-training-lead, Codex GPT-6, thread 01a2ac1e-73f2-7923-acfc-75a2f169345a, Health #113.
