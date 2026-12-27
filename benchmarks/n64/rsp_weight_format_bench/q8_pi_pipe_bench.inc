@@ -331,6 +331,9 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_TILE
     REPORT("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
            "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1\n");
+#ifdef Q8_PI_PIPE_TILE_LEAN
+    REPORT("Q8PIPE,TIMING,scope=band,stages=absent\n");
+#endif
     static const enum pipe_tile_arm order[] = {
         PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
         PIPE_TILE_RETIMED, PIPE_TILE_ORIGINAL, PIPE_TILE_SERIAL,

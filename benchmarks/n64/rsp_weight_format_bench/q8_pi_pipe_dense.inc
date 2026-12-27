@@ -129,9 +129,17 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
     }
 }
 
-static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint, uint32_t *last)
+static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint
+#ifndef Q8_PI_PIPE_TILE_LEAN
+                                                 , uint32_t *last
+#endif
+                                                 )
 {
+#ifdef Q8_PI_PIPE_TILE_LEAN
+    checkpoint->lo = count_read();
+#else
     checkpoint->lo = *last;
+#endif
 #ifdef __mips__
     uint32_t status = *PI_STATUS;
 #else
@@ -160,7 +168,11 @@ static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint, ui
                                               false, &transfers[1], true);
         checkpoint->result = launched ? PROBE_HIT : PROBE_ERROR;
     }
+#ifdef Q8_PI_PIPE_TILE_LEAN
+    checkpoint->hi = count_read();
+#else
     checkpoint->hi = *last = count_read();
+#endif
 }
 
 static void pipe_report_probe(unsigned pass, const pipe_checkpoint *checkpoint)
@@ -225,25 +237,43 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #ifdef Q8_PI_PIPE_TILE
 static bool pipe_tile_ok(const reduce_ticks *t, bool overlap)
 {
-    return t->launches == TILES && t->reads == TILES && t->early == (overlap ? TILES - 1 : 0) &&
+    bool work_done = t->launches == TILES && t->reads == TILES && t->early == (overlap ? TILES - 1 : 0);
+#ifdef Q8_PI_PIPE_TILE_LEAN
+    return work_done;
+#else
+    return work_done &&
            t->total == t->setup + t->sp_in + t->run_wait + t->sp_out + t->reduce + t->probe + t->winner;
+#endif
 }
 #endif
 
 static void pipe_report_band(unsigned pass, unsigned band, const pipe_plan *plan, const pipe_band *t)
 {
     REPORT("Q8PIPE,BAND,pass=%u,band=%u,slot=%u,chunks=%u,first_part=%u,"
-           "compute_lo=%lu,compute_hi=%lu,sp_in=%lu,run_wait=%lu,sp_out=%lu,reduce=%lu,winner=%d\n",
+           "compute_lo=%lu,compute_hi=%lu,"
+#ifndef Q8_PI_PIPE_TILE_LEAN
+           "sp_in=%lu,run_wait=%lu,sp_out=%lu,reduce=%lu,"
+#endif
+           "winner=%d\n",
            pass, band, band % 2, plan->count, plan->chunks[0].part,
            (unsigned long)t->compute.start, (unsigned long)t->compute.end,
+#ifndef Q8_PI_PIPE_TILE_LEAN
            (unsigned long)t->compute.sp_in, (unsigned long)t->compute.run_wait,
-           (unsigned long)t->compute.sp_out, (unsigned long)t->compute.reduce, t->winner);
+           (unsigned long)t->compute.sp_out, (unsigned long)t->compute.reduce,
+#endif
+           t->winner);
 #ifdef Q8_PI_PIPE_TILE
     const reduce_ticks *ticks = &t->compute;
-    REPORT("Q8PIPE,TILE,pass=%u,band=%u,setup=%lu,probe=%lu,winner_count=%lu,"
+    REPORT("Q8PIPE,TILE,pass=%u,band=%u,"
+#ifndef Q8_PI_PIPE_TILE_LEAN
+           "setup=%lu,probe=%lu,winner_count=%lu,"
+#endif
            "launches=%u,reads=%u,early=%u,fill=%d,drain=%d\n",
-           pass, band, (unsigned long)ticks->setup, (unsigned long)ticks->probe,
-           (unsigned long)ticks->winner, ticks->launches, ticks->reads, ticks->early,
+           pass, band,
+#ifndef Q8_PI_PIPE_TILE_LEAN
+           (unsigned long)ticks->setup, (unsigned long)ticks->probe, (unsigned long)ticks->winner,
+#endif
+           ticks->launches, ticks->reads, ticks->early,
            ticks->reads > 0, ticks->reads == TILES);
 #endif
     for (unsigned issue = 0; issue < plan->count; ++issue) {

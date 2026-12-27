@@ -382,6 +382,7 @@ static uint32_t count_read(void)
 #endif
 }
 
+#ifndef Q8_PI_PIPE_TILE_LEAN
 static uint32_t split_ticks(uint32_t *last)
 {
     uint32_t now = count_read();
@@ -389,6 +390,7 @@ static uint32_t split_ticks(uint32_t *last)
     *last = now;
     return elapsed;
 }
+#endif
 
 #if !defined(Q8_REDUCE)
 typedef struct {

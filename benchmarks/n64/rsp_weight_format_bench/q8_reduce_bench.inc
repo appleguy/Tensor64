@@ -3,16 +3,26 @@ enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT };
 
 #ifdef Q8_PI_PIPE_CHECKPOINT
 typedef struct pipe_checkpoint pipe_checkpoint;
+#ifdef Q8_PI_PIPE_TILE_LEAN
+static void pipe_probe(pipe_checkpoint *checkpoint);
+#else
 static void pipe_probe(pipe_checkpoint *checkpoint, uint32_t *last);
+#endif
 #endif
 
 typedef struct {
+#ifdef Q8_PI_PIPE_TILE_LEAN
+    uint32_t start, end;
+#else
     uint32_t setup, sp_in, run_wait, sp_out, reduce, winner, total;
 #ifdef Q8_REDUCE_PADDED
     uint32_t start, last, end;
 #endif
 #ifdef Q8_PI_PIPE_TILE
     uint32_t probe;
+#endif
+#endif
+#ifdef Q8_PI_PIPE_TILE
     unsigned launches, reads, early;
 #endif
 } reduce_ticks;
@@ -62,6 +72,13 @@ static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
     return acc + dot;
 }
 
+/* Keep one arithmetic/DMA loop for the stage-timed and band-timed builds. */
+#ifdef Q8_PI_PIPE_TILE_LEAN
+#define REDUCE_STAGE(ticks, member, last) ((void)(last))
+#else
+#define REDUCE_STAGE(ticks, member, last) ((ticks)->member += split_ticks(last))
+#endif
+
 #ifdef Q8_PI_PIPE_TILE
 #ifndef __mips__
 /* Native arithmetic writes the scratch at collection, like the SP readback. */
@@ -72,18 +89,18 @@ static const uint8_t *pending_codes;
 static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_ticks *ticks,
                                uint32_t *last)
 {
-    ticks->setup += split_ticks(last);
+    REDUCE_STAGE(ticks, setup, last);
 #ifdef __mips__
     transfer_input(first, codes);
 #else
     pending_first = first;
     pending_codes = codes;
 #endif
-    ticks->sp_in += split_ticks(last);
+    REDUCE_STAGE(ticks, sp_in, last);
 #ifdef __mips__
     __rsp_run_async(break_flag);
 #endif
-    ticks->run_wait += split_ticks(last);
+    REDUCE_STAGE(ticks, run_wait, last);
     ++ticks->launches;
 }
 
@@ -94,9 +111,9 @@ static inline void collect_tile(reduce_ticks *ticks, uint32_t *last)
 #else
     transfer_input(pending_first, pending_codes);
 #endif
-    ticks->run_wait += split_ticks(last);
+    REDUCE_STAGE(ticks, run_wait, last);
     transfer_output();
-    ticks->sp_out += split_ticks(last);
+    REDUCE_STAGE(ticks, sp_out, last);
     ++ticks->reads;
 }
 #endif
@@ -172,15 +189,19 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #undef ACCUMULATE_LANE
                 }
             }
-            ticks->reduce += split_ticks(&last);
+            REDUCE_STAGE(ticks, reduce, &last);
 #ifdef Q8_PI_PIPE_CHECKPOINT
             if ((unsigned)(tile + 1) == after_tile) {
+#ifdef Q8_PI_PIPE_TILE_LEAN
+                pipe_probe(checkpoint);
+#else
 #ifdef Q8_PI_PIPE_TILE
                 uint32_t before_probe = last;
 #endif
                 pipe_probe(checkpoint, &last);
 #ifdef Q8_PI_PIPE_TILE
                 ticks->probe += last - before_probe;
+#endif
 #endif
             }
 #endif
@@ -195,7 +216,7 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
         }
         if (reducer != REDUCE_REF) {
             memcpy(&logits[row], live, sizeof(live));
-            ticks->reduce += split_ticks(&last);
+            REDUCE_STAGE(ticks, reduce, &last);
         }
     }
     int best = 0;
@@ -203,15 +224,21 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
         if (logits[r] > logits[best])
             best = r;
     uint32_t finish = count_read();
+#ifndef Q8_PI_PIPE_TILE_LEAN
     ticks->winner = finish - last;
     ticks->total = finish - start;
+#endif
 #ifdef Q8_REDUCE_PADDED
     ticks->start = start;
+#ifndef Q8_PI_PIPE_TILE_LEAN
     ticks->last = last;
+#endif
     ticks->end = finish;
 #endif
     return best;
 }
+
+#undef REDUCE_STAGE
 
 #ifdef Q8_PI_PIPE
 #include "q8_pi_pipe_bench.inc"
